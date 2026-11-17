@@ -541,8 +541,8 @@ class WasmPlugin final : public Plugin {
   std::chrono::steady_clock::duration slowest_{};
   std::string slowest_report_;
   wasm::profile::SlowFrame slowest_frame_;
-  // minute_ totals the frames the mod ran for the log's summary of them once
-  // a minute.
+  // minute_ totals the frames the mod ran, while the profiler reads it, for
+  // the log's summary of them once a minute.
   gameinterop::ModFrames minute_;
 
   // service_calls_ holds the running instance's started service calls until

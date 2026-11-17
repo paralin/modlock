@@ -247,6 +247,44 @@ func TestProfilerWarnsOnceThenFolds(t *testing.T) {
 	}
 }
 
+func TestProfilerBoundsWhatAModHolds(t *testing.T) {
+	// Follow one mod that names a new slow event and a new handler at each
+	// read, and runs no frame.
+	prof := newProfiler(&printer{}, nil, false)
+	said := 0
+	prof.say = func(string) { said++ }
+	follow := prof.follow(func(*control.HostEvent) {})
+	follow(&control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: "bounty"}}})
+	for read := range 1000 {
+		payload, err := json.Marshal(timingRead{
+			Sites: []timingRow{{Kind: "onFrame", At: fmt.Sprintf("/a/bots.go:%d", read)}},
+			Slow:  []slowRead{{Event: fmt.Sprintf("Event%d", read), Ms: 5}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		follow(&control.HostEvent{Body: &control.HostEvent_Called{Called: &control.ModCallResult{
+			Id: profileCallPrefix + fmt.Sprint(read), Mod: "bounty", Payload: payload,
+		}}})
+		if read%100 == 99 {
+			prof.take(10 * time.Second)
+		}
+	}
+
+	// It is warned of at most maxWarned, the rest fold, and a report drops
+	// its sites.
+	held := prof.mods["bounty"]
+	if said != maxWarned || len(held.warned) != maxWarned {
+		t.Fatalf("warned %d times and holds %d warnings, want %d", said, len(held.warned), maxWarned)
+	}
+	if held.folded.count != 1000-maxWarned {
+		t.Fatalf("folded %d events, want %d", held.folded.count, 1000-maxWarned)
+	}
+	if len(held.sites) != 0 || len(held.order) != 0 {
+		t.Fatalf("holds %d sites after the last report, want none", len(held.sites))
+	}
+}
+
 func TestTimingTableAndLocations(t *testing.T) {
 	if file, line := locateSite("", "/a/b/main.go:12"); file != "/a/b/main.go" || line != 12 {
 		t.Errorf("Go location split as %s:%d", file, line)

@@ -1,15 +1,18 @@
 // Contract tests for server frame timing: window boundaries, interval and work
-// percentiles, late-frame counting and the log line.
+// percentiles, late-frame counting, the log line, and the split and mod
+// summaries only a profiled mod turns on.
 #include <gtest/gtest.h>
 
 #include <chrono>
 #include <optional>
+#include <string>
 
 #include "modlock/gameinterop/frame_timing.h"
 
 namespace {
 
 using modlock::gameinterop::FormatFrameTiming;
+using modlock::gameinterop::FrameProfiling;
 using modlock::gameinterop::FrameTiming;
 using modlock::gameinterop::FrameTimingSummary;
 using modlock::gameinterop::ModFrames;
@@ -17,12 +20,15 @@ using std::chrono::microseconds;
 using std::chrono::milliseconds;
 
 // RunFrames records frames every interval, each working for work, of which
-// the mods take mods, until one returns a summary, and returns it.
+// the mods take mods when a mod is profiled, until one returns a summary, and
+// returns it.
 std::optional<FrameTimingSummary> RunFrames(FrameTiming& timing, FrameTiming::Clock::time_point& at,
                                             microseconds interval, microseconds work, int frames,
-                                            microseconds mods = microseconds(0)) {
+                                            std::optional<microseconds> mods = std::nullopt) {
   for (int frame = 0; frame < frames; ++frame) {
-    if (auto summary = timing.Record(at, at + work - mods, at + work)) {
+    auto summary =
+        mods ? timing.Record(at, at + work - *mods, at + work) : timing.Record(at, at + work);
+    if (summary) {
       return summary;
     }
     at += interval;
@@ -89,6 +95,21 @@ TEST(FrameTiming, SplitsTheEngineFromTheMods) {
   EXPECT_NEAR(summary->engine_max_ms, 1.8, 1e-9);
   EXPECT_NEAR(summary->modlock_p50_ms, 1.25, 1e-9);
   EXPECT_NEAR(summary->modlock_max_ms, 1.25, 1e-9);
+  EXPECT_EQ(summary->split, 3601u);
+}
+
+TEST(FrameTiming, SplitsNothingWithoutAProfiledMod) {
+  // Run a minute of frames timed as a whole.
+  FrameTiming timing;
+  FrameTiming::Clock::time_point at{};
+  const auto summary = RunFrames(timing, at, microseconds(16'667), microseconds(3'050), 4000);
+
+  // The summary and its line carry no split.
+  ASSERT_TRUE(summary);
+  EXPECT_EQ(summary->split, 0u);
+  EXPECT_EQ(summary->engine_max_ms, 0);
+  EXPECT_EQ(summary->modlock_max_ms, 0);
+  EXPECT_EQ(FormatFrameTiming(*summary).find("engine"), std::string::npos);
 }
 
 TEST(FrameTiming, FormatsOneLogLine) {
@@ -107,17 +128,32 @@ TEST(FrameTiming, FormatsOneLogLine) {
       .modlock_p50_ms = 1.2,
       .modlock_p99_ms = 3.8,
       .modlock_max_ms = 24.0,
+      .split = 3600,
       .late = 2,
   };
   EXPECT_EQ(FormatFrameTiming(summary),
             "[modlock] frames: 3600 in 60.0s, interval p50 16.7 p99 17.3 max 48.2 ms, "
             "work p50 3.1 p99 6.4 max 31.0 ms (engine p50 1.9 p99 2.6 max 7.0, "
             "mods p50 1.2 p99 3.8 max 24.0), late 2");
+
+  // A window without a profiled mod keeps the line it had before the split.
+  EXPECT_EQ(FormatFrameTiming({.frames = 3600,
+                               .seconds = 60.02,
+                               .interval_p50_ms = 16.7,
+                               .interval_p99_ms = 17.3,
+                               .interval_max_ms = 48.25,
+                               .work_p50_ms = 3.1,
+                               .work_p99_ms = 6.4,
+                               .work_max_ms = 31.0,
+                               .late = 2}),
+            "[modlock] frames: 3600 in 60.0s, interval p50 16.7 p99 17.3 max 48.2 ms, "
+            "work p50 3.1 p99 6.4 max 31.0 ms, late 2");
 }
 
 TEST(ModFrames, SummarizesAMinuteOfOneModsFrames) {
-  // Run a minute of a mod's frames, every hundredth of them slow.
+  // Run a minute of a profiled mod's frames, every hundredth of them slow.
   ModFrames mod;
+  mod.Profile(true);
   ModFrames::Clock::time_point at{};
   std::optional<std::string> line;
   int frames = 0;
@@ -132,6 +168,36 @@ TEST(ModFrames, SummarizesAMinuteOfOneModsFrames) {
   EXPECT_EQ(frames, 3601);
   EXPECT_EQ(*line, "frames: 3601 in 60 s, mean 1.18 ms, max 9.10 ms, 36 over 4 ms");
   EXPECT_FALSE(mod.Record(at, at + microseconds(1'000)));
+}
+
+TEST(ModFrames, SummarizesNothingUntilProfiled) {
+  // Run more than a minute of a mod nobody profiles.
+  EXPECT_FALSE(FrameProfiling());
+  std::optional<ModFrames> mod(std::in_place);
+  ModFrames::Clock::time_point at{};
+  for (int frame = 0; frame < 4000; ++frame) {
+    ASSERT_FALSE(mod->Record(at, at + microseconds(1'000)));
+    at += microseconds(16'667);
+  }
+  EXPECT_FALSE(FrameProfiling());
+
+  // Profiling it splits the frames, and its summary starts from then.
+  mod->Profile(true);
+  EXPECT_TRUE(FrameProfiling());
+  std::optional<std::string> line;
+  for (int frame = 0; !line && frame < 4000; ++frame) {
+    line = mod->Record(at, at + microseconds(1'000));
+    at += microseconds(16'667);
+  }
+  ASSERT_TRUE(line);
+  EXPECT_TRUE(line->starts_with("frames: 3601 in 60 s"));
+
+  // Stopping, or the mod's end, stops the split.
+  mod->Profile(false);
+  EXPECT_FALSE(FrameProfiling());
+  mod->Profile(true);
+  mod.reset();
+  EXPECT_FALSE(FrameProfiling());
 }
 
 }  // namespace

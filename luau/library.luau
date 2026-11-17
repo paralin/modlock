@@ -1612,16 +1612,18 @@ local handlers: ModHandlers = {
 	end,
 
 	-- A line arrives under the same CPU budget as a command, so its handlers
-	-- run with the next frame.
+	-- run with the next frame, each timed on its own: the timer that runs
+	-- them is the library's, so it has no kind, and no time of its own.
 	chat = function(event)
-		modlock.after(0, function()
+		schedule(0, function()
 			if profiling then
 				each("onChat", chats, event)
-				return
+				return nil
 			end
 			for _, handler in chats do
 				handler(event)
 			end
+			return nil
 		end)
 	end,
 
@@ -1655,10 +1657,11 @@ local handlers: ModHandlers = {
 	end,
 
 	serve = function(event)
-		if event.service == profileService then
+		-- A service the mod serves itself comes before the library's own.
+		local handler = services[event.service]
+		if handler == nil and event.service == profileService then
 			return { payload = readProfile(event.method) }
 		end
-		local handler = services[event.service]
 		if handler == nil then
 			error(`the mod serves no service {event.service}`, 0)
 		end

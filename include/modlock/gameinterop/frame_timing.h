@@ -12,9 +12,11 @@ namespace modlock::gameinterop {
 
 // FrameTimingSummary describes the server frames of one reporting window.
 // Interval is the time from one frame's start to the next frame's start; work
-// is the time a frame spent in GameFrame and modlock's frame callbacks, which
-// engine and modlock split: the engine's GameFrame, then modlock's mods. Late
-// frames started more than twice the median interval after the previous one.
+// is the time a frame spent in GameFrame and modlock's frame callbacks. While a
+// mod is profiled, split counts the frames that also split work by phase: the
+// engine's GameFrame, then modlock's mods; the engine and modlock figures cover
+// only those frames. Late frames started more than twice the median interval
+// after the previous one.
 struct FrameTimingSummary {
   uint32_t frames = 0;
   double seconds = 0;
@@ -30,6 +32,7 @@ struct FrameTimingSummary {
   double modlock_p50_ms = 0;
   double modlock_p99_ms = 0;
   double modlock_max_ms = 0;
+  uint32_t split = 0;
   uint32_t late = 0;
 };
 
@@ -44,10 +47,13 @@ class MODLOCK_API FrameTiming {
   static constexpr Clock::duration kBucket = std::chrono::microseconds(100);
   static constexpr Clock::duration kRange = std::chrono::milliseconds(250);
 
-  // Record adds a frame that ran from start to end, in which the engine's own
-  // frame ended at engine_end and modlock's work took the rest. Once the window
-  // that began at its first frame spans kWindow, Record returns its summary and
-  // starts the next window.
+  // Record adds a frame that ran from start to end. Once the window that began
+  // at its first frame spans kWindow, Record returns its summary and starts the
+  // next window.
+  std::optional<FrameTimingSummary> Record(Clock::time_point start, Clock::time_point end);
+
+  // Record adds a frame that ran from start to end, as above, in which the
+  // engine's own frame ended at engine_end and modlock's work took the rest.
   std::optional<FrameTimingSummary> Record(Clock::time_point start, Clock::time_point engine_end,
                                            Clock::time_point end);
 
@@ -70,29 +76,52 @@ class MODLOCK_API FrameTiming {
   std::optional<Clock::time_point> previous_start_;
   Clock::time_point window_start_;
   uint32_t frames_ = 0;
+  uint32_t split_ = 0;
   Histogram intervals_;
   Histogram work_;
   Histogram engine_;
   Histogram modlock_;
 };
 
+// FrameProfiling reports whether any mod is profiled, so the frame hook
+// splits each frame's work between the engine and modlock.
+MODLOCK_API bool FrameProfiling();
+
 // ModFrames totals one mod's frames for the summary the log takes of them
-// once a minute: on a production server, the only timing a mod gets.
+// once a minute, while the mod is profiled. A mod nobody profiles, as on a
+// production server, costs it one flag test a frame.
 class MODLOCK_API ModFrames {
  public:
   using Clock = FrameTiming::Clock;
+
+  ModFrames() = default;
+  ModFrames(const ModFrames&) = delete;
+  ModFrames& operator=(const ModFrames&) = delete;
+  ~ModFrames();
 
   static constexpr Clock::duration kPeriod = std::chrono::minutes(1);
   // kOver is the time a mod may spend of a server frame.
   static constexpr Clock::duration kOver = std::chrono::milliseconds(4);
 
-  // Record adds a frame of the mod that ran from start to end. Once the
-  // period that began at its first frame spans kPeriod, Record returns the
-  // period's summary line, such as "frames: 3600 in 60 s, mean 1.20 ms, max
-  // 9.10 ms, 3 over 4 ms", and starts the next period.
+  // Profile turns the summary on or off. Turning it off drops the period so
+  // far. While any ModFrames is on, FrameProfiling is true.
+  void Profile(bool on);
+
+  // profiling reports whether the summary is on.
+  [[nodiscard]] bool profiling() const { return on_; }
+
+  // Record adds a frame of the mod that ran from start to end, while the
+  // summary is on. Once the period that began at its first frame spans
+  // kPeriod, Record returns the period's summary line, such as "frames: 3600
+  // in 60 s, mean 1.20 ms, max 9.10 ms, 3 over 4 ms", and starts the next
+  // period.
   std::optional<std::string> Record(Clock::time_point start, Clock::time_point end);
 
  private:
+  // Reset starts a period with no frames.
+  void Reset();
+
+  bool on_ = false;
   Clock::time_point started_;
   uint32_t frames_ = 0;
   uint32_t over_ = 0;

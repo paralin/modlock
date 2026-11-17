@@ -28,6 +28,9 @@ constexpr auto kFrameAllowance = std::chrono::milliseconds(8);
 // kShedLogPeriod is how often the log reports the frames a slow mod skipped.
 constexpr auto kShedLogPeriod = std::chrono::minutes(1);
 
+// kProfileService is the service the profiler calls each mod's library on.
+constexpr std::string_view kProfileService = "modlock.profile";
+
 // kRestartCommand is the chat command that restarts a stopped or slow mod,
 // alone for every such mod or followed by one mod's name. kWarnPeriod is how
 // often the players hear of it, and kOfferWindow how long a slow event keeps
@@ -239,6 +242,14 @@ std::expected<void, std::string> WasmPlugin::Action(int32_t slot, std::string_vi
 }
 
 std::expected<std::string, std::string> WasmPlugin::Serve(const wasm::ServiceCall& call) {
+  // The profiler's read turns the mod's frame summary on, and its stop off.
+  if (call.service() == kProfileService) {
+    if (call.method() == "read") {
+      minute_.Profile(true);
+    } else if (call.method() == "stop") {
+      minute_.Profile(false);
+    }
+  }
   auto reply = mod_.Serve(call);
   if (!reply) {
     return std::unexpected(reply.error());
@@ -579,9 +590,11 @@ void WasmPlugin::Tick() {
     frames_resume_ = ended + spent;
   }
 
-  // Log a summary of the mod's frames once a minute.
-  if (auto summary = minute_.Record(began, ended)) {
-    Log(*summary);
+  // Log a summary of the profiled mod's frames once a minute.
+  if (minute_.profiling()) {
+    if (auto summary = minute_.Record(began, ended)) {
+      Log(*summary);
+    }
   }
 
   // Log the skipped frames at most once a period.

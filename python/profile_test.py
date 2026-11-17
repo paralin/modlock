@@ -3,12 +3,14 @@
 #
 #   python3 -I python/profile_test.py
 
+import gc
 import json
 import pathlib
 import sys
 import time
 import types
 import unittest
+import weakref
 from unittest import mock
 
 # The stand-in runtime answers every host call with an empty reply and keeps
@@ -129,6 +131,46 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(first["at"].endswith(f"profile_test.py:{line_of('@modlock.on_world')}"))
         self.assertEqual(profile("read")["slow"], [])
         profile("stop")
+
+    def test_4_a_finished_handler_is_not_held(self) -> None:
+        profile("read")
+        with mock.patch.object(time, "perf_counter", side_effect=lambda: fake["now"]):
+            # Each frame defines a callable class and runs one of it once.
+            classes = []
+            for i in range(20, 30):
+
+                class Once:
+                    def __call__(self) -> None:
+                        pass
+
+                classes.append(weakref.ref(Once))
+                modlock.after(0, Once())
+                del Once
+                frame(i)
+            frame(30)
+
+            # Many handlers, each from its own code, hold a bounded table.
+            for i in range(2 * modlock._SITES_KEPT):
+                code = compile("lambda: None", f"generated{i}.py", "eval")
+                modlock.after(0, eval(code))
+            frame(31)
+            read = profile("read")
+        profile("stop")
+        gc.collect()
+        self.assertEqual([ref for ref in classes if ref() is not None], [])
+        self.assertLessEqual(len(modlock._sites_by_code), modlock._SITES_KEPT + 1)
+        self.assertEqual(sum(row["calls"] for row in read["sites"] if row["kind"] == "after"), 2 * modlock._SITES_KEPT + 10)
+
+    def test_5_a_mods_own_profile_service_comes_first(self) -> None:
+        @modlock.serve("modlock.profile")
+        def own(method: str, payload: bytes) -> bytes:
+            return b'"own ' + method.encode() + b'"'
+
+        try:
+            self.assertEqual(profile("read"), "own read")
+            self.assertFalse(modlock._profiling)
+        finally:
+            del modlock._services["modlock.profile"]
 
 
 if __name__ == "__main__":

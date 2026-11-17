@@ -688,6 +688,23 @@ TEST(WasmInstance, SamplesACallThatRunsSlow) {
             std::format("; hottest spin, {} of {} samples", hot.samples(), samples.total()));
 }
 
+// A name a mod gives its function reaches the log on one short line.
+TEST(WasmInstance, HottestKeepsAModsNamesShortAndOnOneLine) {
+  modlock::wasm::profile::StackSamples samples;
+  samples.set_total(4);
+  auto* stack = samples.add_stacks();
+  stack->set_samples(3);
+  auto* leaf = stack->add_frames();
+  leaf->set_function("spin\nfake log line\x01\\");
+  leaf->set_file(std::string(500, 'a') + "\xc3\xa9");
+
+  const auto line = Hottest(samples);
+  EXPECT_EQ(line.find('\n'), std::string::npos);
+  EXPECT_TRUE(line.starts_with("; hottest spin\\nfake log line\\x01\\\\ ("));
+  EXPECT_NE(line.find(std::string(modlock::wasm::kMaxNameBytes, 'a') + "...)"), std::string::npos);
+  EXPECT_LT(line.size(), 2 * modlock::wasm::kMaxNameBytes);
+}
+
 // A call that ends within sample_after takes no sample.
 TEST(WasmInstance, DoesNotSampleAFastCall) {
   Runtime runtime;

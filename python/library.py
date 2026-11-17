@@ -1423,9 +1423,10 @@ def _console(method: str, payload: bytes) -> bytes:
 
 
 def _serve(event: ServiceCall) -> ServiceReply:
-    if event.service == _PROFILE_SERVICE:
-        return ServiceReply(payload=_read_profile(event.method))
+    # A service the mod serves itself comes before the library's own.
     handler = _services.get(event.service)
+    if handler is None and event.service == _PROFILE_SERVICE:
+        return ServiceReply(payload=_read_profile(event.method))
     if handler is None and event.service == "console":
         handler = _console
     if handler is None:
@@ -1681,9 +1682,12 @@ class _Site:
 
 
 # _sites holds every handler that ran while profiling, in the order they
-# first ran, and _sites_by_code finds each by its kind and function's code.
+# first ran, and _sites_by_code finds each by its kind and where its function
+# is defined, held as text so a finished handler's code and class are freed.
+# Past _SITES_KEPT sites, each kind's further handlers share one site.
 _sites: list[_Site] = []
-_sites_by_code: dict[tuple[str, object], _Site] = {}
+_sites_by_code: dict[tuple[str, str], _Site] = {}
+_SITES_KEPT = 512
 
 # _frame_site counts whole frames.
 _frame_site = _Site("frame", "")
@@ -1700,13 +1704,22 @@ _busiest_ms = 0.0
 def _site_of(kind: str, fn: object) -> _Site:
     """_site_of returns the site of a handler of kind, by where its function
     is defined, made on first use."""
-    # One function's code is one site, however many closures it makes.
+    # One function's code is one site, however many closures it makes, and
+    # one callable class is one site, however many times it is defined.
     code = getattr(fn, "__code__", None)
-    key = (kind, code if code is not None else type(fn))
+    at = f"{code.co_filename}:{code.co_firstlineno}" if code is not None else ""
+    of = type(fn)
+    key = (kind, at or f"{of.__module__}.{of.__qualname__}")
     held = _sites_by_code.get(key)
     if held is not None:
         return held
-    at = f"{code.co_filename}:{code.co_firstlineno}" if code is not None else ""
+
+    # Past the limit, the kind's handlers share one site.
+    if len(_sites_by_code) >= _SITES_KEPT:
+        key, at = (kind, ""), ""
+        held = _sites_by_code.get(key)
+        if held is not None:
+            return held
     made = _sites_by_code[key] = _Site(kind, at)
     _sites.append(made)
     return made

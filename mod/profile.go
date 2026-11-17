@@ -69,6 +69,13 @@ func track(kind string) *site {
 	return tracked
 }
 
+// trackOne records the one handler of kind that the mod registers, which a
+// later registration of kind replaces, so unlike track it keeps no list. Call
+// it directly from the function the mod called.
+func trackOne(kind string) *site {
+	return siteAt(kind, caller(3))
+}
+
 // caller returns the file and line skip frames up, counting caller's own
 // caller as 1, or empty.
 func caller(skip int) string {

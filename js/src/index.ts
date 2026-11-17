@@ -622,9 +622,14 @@ export function onModifierEvent(
   name: string,
   handler: (event: ModifierFiredEvent) => void,
 ): void {
+  // Add the handler to the name's list, and its site to the list the
+  // profiler times it by.
   const handlers = modifierEvents.get(name) ?? []
   handlers.push(handler)
   modifierEvents.set(name, handlers)
+  const sites = modifierSites.get(name) ?? []
+  sites.push(site(`onModifierEvent ${name}`))
+  modifierSites.set(name, sites)
 }
 
 /**

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <wasmtime.hh>
 #include <wasmtime/profiling.h>
@@ -12,9 +13,17 @@
 
 namespace modlock::wasm {
 
+// kMaxNameBytes is the most of a function or file name a log line carries.
+constexpr size_t kMaxNameBytes = 120;
+
+// Printable returns a name the mod gave, cut to kMaxNameBytes with "..." and
+// with each control character and backslash escaped, so it fits one log line.
+std::string Printable(std::string_view text);
+
 // Hottest describes the stack with the most samples for the log line that
 // reports a slow event or frame, such as "; hottest hotLoop (mod.js:5), 8 of
-// 9 samples". It returns nothing when nothing was sampled.
+// 9 samples", its names made Printable. It returns nothing when nothing was
+// sampled.
 std::string Hottest(const profile::StackSamples& samples);
 
 // StackTally folds the stacks sampled during one call into counts by stack.

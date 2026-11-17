@@ -66,3 +66,16 @@ func TestProfileWritesAFlameGraph(t *testing.T) {
 	}
 	t.Logf("%s", data)
 }
+
+func TestProfileLengthStaysWithinAnHour(t *testing.T) {
+	// An hour is the most, and a length that would overflow is refused.
+	for seconds, ok := range map[int]bool{0: false, 1: true, 3600: true, 3601: false, 9223372037: false} {
+		length, err := profileLength(seconds)
+		if (err == nil) != ok {
+			t.Errorf("profileLength(%d) = %v, %v; want ok %v", seconds, length, err, ok)
+		}
+		if ok && length != time.Duration(seconds)*time.Second {
+			t.Errorf("profileLength(%d) = %v", seconds, length)
+		}
+	}
+}

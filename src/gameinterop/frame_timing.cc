@@ -1,6 +1,7 @@
 #include "modlock/gameinterop/frame_timing.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <format>
@@ -11,6 +12,9 @@ namespace {
 double Milliseconds(FrameTiming::Clock::duration duration) {
   return std::chrono::duration<double, std::milli>(duration).count();
 }
+
+// g_profiled counts the ModFrames that are on.
+std::atomic<uint32_t> g_profiled{0};
 
 }  // namespace
 
@@ -47,6 +51,15 @@ uint32_t FrameTiming::Histogram::CountAbove(Clock::duration duration) const {
 std::optional<FrameTimingSummary> FrameTiming::Record(Clock::time_point start,
                                                       Clock::time_point engine_end,
                                                       Clock::time_point end) {
+  // Split the frame's work, then add the frame.
+  engine_.Add(engine_end - start);
+  modlock_.Add(end - engine_end);
+  ++split_;
+  return Record(start, end);
+}
+
+std::optional<FrameTimingSummary> FrameTiming::Record(Clock::time_point start,
+                                                      Clock::time_point end) {
   // Add the frame to the window.
   if (frames_ == 0) {
     window_start_ = start;
@@ -56,8 +69,6 @@ std::optional<FrameTimingSummary> FrameTiming::Record(Clock::time_point start,
   }
   previous_start_ = start;
   work_.Add(end - start);
-  engine_.Add(engine_end - start);
-  modlock_.Add(end - engine_end);
   ++frames_;
   if (end - window_start_ < kWindow) {
     return std::nullopt;
@@ -68,14 +79,17 @@ std::optional<FrameTimingSummary> FrameTiming::Record(Clock::time_point start,
   frames_ = 0;
   intervals_ = {};
   work_ = {};
-  engine_ = {};
-  modlock_ = {};
+  if (split_ > 0) {
+    split_ = 0;
+    engine_ = {};
+    modlock_ = {};
+  }
   return summary;
 }
 
 FrameTimingSummary FrameTiming::Summarize(Clock::time_point now) const {
   const Clock::duration median = intervals_.Percentile(0.5);
-  return {
+  FrameTimingSummary summary{
       .frames = frames_,
       .seconds = std::chrono::duration<double>(now - window_start_).count(),
       .interval_p50_ms = Milliseconds(median),
@@ -84,17 +98,57 @@ FrameTimingSummary FrameTiming::Summarize(Clock::time_point now) const {
       .work_p50_ms = Milliseconds(work_.Percentile(0.5)),
       .work_p99_ms = Milliseconds(work_.Percentile(0.99)),
       .work_max_ms = Milliseconds(work_.max),
-      .engine_p50_ms = Milliseconds(engine_.Percentile(0.5)),
-      .engine_p99_ms = Milliseconds(engine_.Percentile(0.99)),
-      .engine_max_ms = Milliseconds(engine_.max),
-      .modlock_p50_ms = Milliseconds(modlock_.Percentile(0.5)),
-      .modlock_p99_ms = Milliseconds(modlock_.Percentile(0.99)),
-      .modlock_max_ms = Milliseconds(modlock_.max),
       .late = intervals_.CountAbove(2 * median),
   };
+
+  // Only a window with a profiled mod splits its work.
+  if (split_ > 0) {
+    summary.engine_p50_ms = Milliseconds(engine_.Percentile(0.5));
+    summary.engine_p99_ms = Milliseconds(engine_.Percentile(0.99));
+    summary.engine_max_ms = Milliseconds(engine_.max);
+    summary.modlock_p50_ms = Milliseconds(modlock_.Percentile(0.5));
+    summary.modlock_p99_ms = Milliseconds(modlock_.Percentile(0.99));
+    summary.modlock_max_ms = Milliseconds(modlock_.max);
+    summary.split = split_;
+  }
+  return summary;
+}
+
+bool FrameProfiling() {
+  return g_profiled.load(std::memory_order_relaxed) > 0;
+}
+
+ModFrames::~ModFrames() {
+  Profile(false);
+}
+
+void ModFrames::Profile(bool on) {
+  if (on == on_) {
+    return;
+  }
+  on_ = on;
+  if (on) {
+    g_profiled.fetch_add(1, std::memory_order_relaxed);
+  } else {
+    g_profiled.fetch_sub(1, std::memory_order_relaxed);
+    Reset();
+  }
+}
+
+void ModFrames::Reset() {
+  started_ = {};
+  frames_ = 0;
+  over_ = 0;
+  spent_ = {};
+  slowest_ = {};
 }
 
 std::optional<std::string> ModFrames::Record(Clock::time_point start, Clock::time_point end) {
+  // A mod nobody profiles adds nothing.
+  if (!on_) {
+    return std::nullopt;
+  }
+
   // Add the frame to the period.
   if (frames_ == 0) {
     started_ = start;
@@ -115,12 +169,22 @@ std::optional<std::string> ModFrames::Record(Clock::time_point start, Clock::tim
       std::format("frames: {} in {:.0f} s, mean {:.2f} ms, max {:.2f} ms, {} over 4 ms", frames_,
                   std::chrono::duration<double>(end - started_).count(),
                   Milliseconds(spent_) / frames_, Milliseconds(slowest_), over_);
-  *this = {};
+  Reset();
   return line;
 }
 
 std::string FormatFrameTiming(const FrameTimingSummary& summary) {
+  // A window without a profiled mod has no split to show.
   char line[384];
+  if (summary.split == 0) {
+    std::snprintf(line, sizeof(line),
+                  "[modlock] frames: %u in %.1fs, interval p50 %.1f p99 %.1f max %.1f ms, "
+                  "work p50 %.1f p99 %.1f max %.1f ms, late %u",
+                  summary.frames, summary.seconds, summary.interval_p50_ms,
+                  summary.interval_p99_ms, summary.interval_max_ms, summary.work_p50_ms,
+                  summary.work_p99_ms, summary.work_max_ms, summary.late);
+    return line;
+  }
   std::snprintf(line, sizeof(line),
                 "[modlock] frames: %u in %.1fs, interval p50 %.1f p99 %.1f max %.1f ms, "
                 "work p50 %.1f p99 %.1f max %.1f ms (engine p50 %.1f p99 %.1f max %.1f, "

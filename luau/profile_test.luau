@@ -28,6 +28,7 @@ local schema: any = {
 	FrameEvent = { { number = 2, name = "timeSeconds", kind = "double" } },
 	CommandEvent = { { number = 1, name = "player", kind = "int32" }, { number = 2, name = "line", kind = "string" } },
 	WorldEvent = { { number = 1, name = "map", kind = "string" } },
+	ChatEvent = { { number = 1, name = "player", kind = "int32" }, { number = 2, name = "text", kind = "string" } },
 	ServiceCall = {
 		{ number = 1, name = "service", kind = "string" },
 		{ number = 2, name = "method", kind = "string" },
@@ -109,4 +110,26 @@ fake = nil
 reads = 0
 deliver("Frame", "FrameEvent", { timeSeconds = 14 })
 check(reads == 0, `read the clock {reads} times after stop`)
+
+-- A chat line's handler is timed once, as onChat, and the timer that runs it
+-- is not a row of its own.
+local chats = 0
+modlock.onChat(function() chats += 1 end)
+profile("read")
+deliver("Chat", "ChatEvent", { player = 0, text = "hi" })
+deliver("Frame", "FrameEvent", { timeSeconds = 15 })
+read = profile("read")
+check(chats == 1, `ran {chats} chat handlers`)
+check(string.find(read, '"kind":"onChat","at":"[^"]*","calls":1,') ~= nil, `onChat row: {read}`)
+check(string.find(read, '"kind":"after"', 1, true) == nil, `a timer row for the chat: {read}`)
+profile("stop")
+
+-- A mod's own modlock.profile service comes before the library's.
+modlock.serve("modlock.profile", function(method: string): string
+	return "own " .. method
+end)
+check(profile("read") == "own read", "the library answered the mod's own service")
+reads = 0
+deliver("Frame", "FrameEvent", { timeSeconds = 16 })
+check(reads == 0, `read the clock {reads} times with the mod's own service`)
 print("ok")

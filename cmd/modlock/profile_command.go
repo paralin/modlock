@@ -20,17 +20,22 @@ func profileCommand(out *printer) *cli.Command {
 		Description: "profile builds the mod and runs it alone in the sandbox for --seconds, timing each\n" +
 			"handler by the line that registered it. It prints the table modlock dev prints and\n" +
 			"writes the timings to --out in speedscope's format: open the file at\n" +
-			"https://www.speedscope.app, where each handler's width is the time it spent.",
+			"https://www.speedscope.app, where each handler's width is the time it spent.\n\n" +
+			"While a mod is profiled, the server's [modlock] frames line splits each frame by\n" +
+			"phase, not by owner: engine is the game's own frame and mods the work modlock runs\n" +
+			"after it, so a mod's event handler the game's frame calls at once, such as a damage\n" +
+			"handler, counts as engine.",
 		Flags: []cli.Flag{
 			releaseFlag,
-			&cli.IntFlag{Name: "seconds", Value: 10, Usage: "how long to run the mod"},
+			&cli.IntFlag{Name: "seconds", Value: 10, Usage: "how long to run the mod, at most an hour"},
 			&cli.StringFlag{Name: "out", Value: "profile.speedscope.json", Usage: "the file to write the flame graph to"},
 		},
 		Action: func(c *cli.Context) error {
 			// Build the mod.
 			seconds := c.Int("seconds")
-			if seconds < 1 {
-				return errors.New("--seconds must be at least 1")
+			length, err := profileLength(seconds)
+			if err != nil {
+				return err
 			}
 			opened, err := openProject(c)
 			if err != nil {
@@ -43,7 +48,7 @@ func profileCommand(out *printer) *cli.Command {
 			// Time it, printing the table.
 			out.note("profiling", opened.Manifest.GetSlug(), "for", seconds, "s in the sandbox")
 			prof := newProfiler(out, []string{opened.Output()}, true)
-			taken := timeInSandbox(c.Context, prof, opened.Output(), hostInterpreters, time.Duration(seconds)*time.Second)
+			taken := timeInSandbox(c.Context, prof, opened.Output(), hostInterpreters, length)
 			if err := c.Context.Err(); err != nil {
 				return err
 			}
@@ -136,4 +141,16 @@ func speedscopeFile(taken []*modcli.ModTimings) ([]byte, error) {
 		"shared":   map[string]any{"frames": frames},
 		"profiles": profiles,
 	}, "", "  ")
+}
+
+// maxProfileSeconds is the longest modlock profile runs a mod.
+const maxProfileSeconds = 60 * 60
+
+// profileLength returns how long to profile for --seconds, which runs from 1
+// to maxProfileSeconds.
+func profileLength(seconds int) (time.Duration, error) {
+	if seconds < 1 || seconds > maxProfileSeconds {
+		return 0, errors.Errorf("--seconds must be from 1 to %d", maxProfileSeconds)
+	}
+	return time.Duration(seconds) * time.Second, nil
 }

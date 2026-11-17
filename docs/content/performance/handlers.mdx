@@ -94,19 +94,26 @@ than 4 ms. It publishes the mod either way.
 The library times handlers only while `modlock dev` or `modlock play` asks for
 the timings. A published mod on a server never times its handlers; there each
 dispatch costs one check. The server still reports a mod whose frames run past
-[8 ms](/performance/frame-budget#frames-over-the-allowance), and logs one line
-a minute for each mod, its frames' mean and slowest time:
+[8 ms](/performance/frame-budget#frames-over-the-allowance).
+
+While `modlock dev` or `modlock profile` reads a mod's timings, the host also
+logs one line a minute for it, its frames' mean and slowest time:
 
 ```text
 [prophunt] frames: 3601 in 60 s, mean 1.18 ms, max 9.10 ms, 36 over 4 ms
 ```
 
-The server's own frame line splits each frame's work between the game and
+and the server's own frame line splits each frame's work between the game and
 the mods together:
 
 ```text
 [modlock] frames: 3840 in 60.0s, interval p50 15.6 p99 16.4 max 31.0 ms, work p50 3.1 p99 6.4 max 31.0 ms (engine p50 1.9 p99 2.6 max 7.0, mods p50 1.2 p99 3.8 max 24.0), late 2
 ```
+
+The split is by phase, not by owner: engine is the game's own frame, and mods
+is the work modlock runs after it. A mod's event handler that the game's frame
+calls at once, such as a damage handler, counts as engine, and is not in that
+mod's minute line either.
 
 ## Which languages
 

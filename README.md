@@ -87,6 +87,15 @@ starter mod replies to `/hello` in chat, and
 [Your first mod](https://paralin.github.io/modlock/start/first-mod) walks
 through the rest.
 
+`modlock dev` also times each of the mod's handlers and prints a table of the
+slowest every 10 seconds once a frame passes 1 ms, and `modlock profile` writes
+the timings as a flame graph. While a mod is profiled, the server's
+`[modlock] frames:` line splits each frame by phase, not by owner: engine is the
+game's own frame, so a mod's event handler the game calls during it, such as a
+damage handler, counts as engine.
+[Handler timing](https://paralin.github.io/modlock/performance/handlers) explains
+the table.
+
 Complete game modes to start from include [`arena`](examples/arena) in
 TypeScript, [`bounty`](examples/bounty) in Luau and [`race`](examples/race) in
 Go, all in the [`examples`](examples) directory.

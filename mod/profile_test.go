@@ -115,6 +115,26 @@ func TestProfileTimesHandlersOnlyWhenAsked(t *testing.T) {
 	}
 }
 
+func TestProfileReplacingACommandKeepsOneSite(t *testing.T) {
+	// Replace one command's handler many times from the same line.
+	sites := len(profiled)
+	for range 100 {
+		Command("again", func(Player, string) {})
+	}
+	t.Cleanup(func() {
+		delete(registered.commands, "again")
+		delete(registered.commandSites, "again")
+	})
+
+	// The command keeps one site, and no list grows.
+	if got := len(sitesOf["Command /again"]); got != 0 {
+		t.Fatalf("sitesOf holds %d sites for the command, want none", got)
+	}
+	if got := len(profiled) - sites; got > 1 {
+		t.Fatalf("profiled grew by %d sites, want at most 1", got)
+	}
+}
+
 func TestProfileListsSlowEvents(t *testing.T) {
 	resetClock(t)
 	t.Cleanup(func() { profiling = false })

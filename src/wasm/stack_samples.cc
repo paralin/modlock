@@ -149,6 +149,36 @@ profile::StackSamples GuestSampler::Finish() {
   return result;
 }
 
+std::string Printable(std::string_view text) {
+  // Cut a long name at a character's start.
+  bool cut = false;
+  if (text.size() > kMaxNameBytes) {
+    auto end = kMaxNameBytes;
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) {
+      --end;
+    }
+    text = text.substr(0, end);
+    cut = true;
+  }
+
+  // Escape each control character so the name stays on one line.
+  std::string out;
+  out.reserve(text.size() + 3);
+  for (const char c : text) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (c == '\\') {
+      out += "\\\\";
+    } else if (c == '\n') {
+      out += "\\n";
+    } else if (byte < 0x20 || byte == 0x7F) {
+      out += std::format("\\x{:02x}", byte);
+    } else {
+      out += c;
+    }
+  }
+  return cut ? out + "..." : out;
+}
+
 std::string Hottest(const profile::StackSamples& samples) {
   // A frame without a sampled leaf has nothing to attribute.
   if (samples.stacks().empty() || samples.stacks(0).frames().empty()) {
@@ -156,10 +186,10 @@ std::string Hottest(const profile::StackSamples& samples) {
   }
   const auto& stack = samples.stacks(0);
   const auto& leaf = stack.frames(0);
-  std::string text =
-      std::format("; hottest {}", leaf.function().empty() ? "<anonymous>" : leaf.function());
+  std::string text = std::format(
+      "; hottest {}", leaf.function().empty() ? "<anonymous>" : Printable(leaf.function()));
   if (!leaf.file().empty()) {
-    text += std::format(" ({}", leaf.file());
+    text += std::format(" ({}", Printable(leaf.file()));
     if (leaf.line() > 0) {
       text += std::format(":{}", leaf.line());
     }

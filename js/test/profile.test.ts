@@ -9,8 +9,15 @@ import {
   ServiceReply,
   WorldEvent,
 } from '../../src/wasm/wasm.pb.js'
+import { ModifierFiredEvent } from '../../src/wasm/combat/combat.pb.js'
 import { bind, deliver as dispatch } from '../src/host.js'
-import { command, every, onFrame, onWorld } from '../src/index.js'
+import {
+  command,
+  every,
+  onFrame,
+  onModifierEvent,
+  onWorld,
+} from '../src/index.js'
 import { caller, methodOf } from '../src/profile.js'
 
 // The library answers every host call it makes with an empty reply.
@@ -92,6 +99,9 @@ onFrame(() => {
   fake += spend
 })
 onWorld(() => {
+  fake += spend
+})
+onModifierEvent('PARRY_SUCCESS', () => {
   fake += spend
 })
 
@@ -201,6 +211,36 @@ test('the profiler lists each event over 4 ms with its busiest handler', () => {
 
     // The next read starts afresh.
     expect(profileCall('read')?.slow).toEqual([])
+  } finally {
+    now.mockRestore()
+    profileCall('stop')
+  }
+})
+
+test('the profiler times a modifier event handler where it was registered', () => {
+  const now = spyOn(performance, 'now').mockImplementation(() => fake)
+  try {
+    profileCall('read')
+    spend = 5
+    deliver(
+      'ModifierFired',
+      ModifierFiredEvent.toBinary({ name: 'PARRY_SUCCESS' }),
+    )
+    spend = 0
+
+    // The handler has its own row, and the slow event names it.
+    const read = profileCall('read')
+    const row = read?.sites.find(
+      (site) => site.kind === 'onModifierEvent PARRY_SUCCESS',
+    )
+    expect(row).toMatchObject({ calls: 1, ms: 5 })
+    expect(row?.at).toMatch(registeredAt("onModifierEvent('PARRY_SUCCESS'"))
+    expect(read?.slow[0]).toMatchObject({
+      event: 'ModifierFired',
+      ms: 5,
+      kind: 'onModifierEvent PARRY_SUCCESS',
+      siteMs: 5,
+    })
   } finally {
     now.mockRestore()
     profileCall('stop')

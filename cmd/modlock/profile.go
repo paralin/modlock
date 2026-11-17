@@ -108,10 +108,16 @@ type modProfile struct {
 	sites  map[string]*timingRow
 	order  []string
 	// warned holds each slow event and handler warned of since the mod
-	// started; a repeat only counts in folded until the next report.
+	// started, at most maxWarned; a repeat, and a new one once it is full,
+	// only counts in folded until the next report.
 	warned map[string]bool
 	folded slowFold
 }
+
+// maxWarned is the most slow events and handlers a mod is warned of one by
+// one, so a mod that names a new one at each read holds the profiler's memory
+// to a bound.
+const maxWarned = 256
 
 // slowFold counts the slow events a period did not warn of one by one.
 type slowFold struct {
@@ -222,7 +228,7 @@ func (p *profiler) answered(result *control.ModCallResult) {
 			name = handlerName(&modcli.HandlerTiming{Kind: slow.Kind, File: file, Line: line})
 		}
 		key := slow.Event + " " + name
-		if !held.warned[key] {
+		if !held.warned[key] && len(held.warned) < maxWarned {
 			held.warned[key] = true
 			p.say(slowWarning(result.GetMod(), slow, name))
 			continue
@@ -329,7 +335,12 @@ func (p *profiler) take(length time.Duration) []*modcli.ModTimings {
 	var taken []*modcli.ModTimings
 	for _, mod := range p.order {
 		held := p.mods[mod]
-		if held.silent || held.frames.Calls == 0 {
+		if held.silent {
+			continue
+		}
+		if held.frames.Calls == 0 {
+			// A mod that ran no frame reports nothing, and keeps no sites.
+			held.sites, held.order = map[string]*timingRow{}, nil
 			continue
 		}
 		timings := &modcli.ModTimings{
