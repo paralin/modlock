@@ -11,7 +11,8 @@
 // which panics and so stops the mod; and the later service, whose "start"
 // starts a call to the service, method and payload its payload names,
 // separated by "|", with a timeout in milliseconds after them, and whose
-// "ended" lists the calls that ended so far, one line each.
+// "ended" lists the calls that ended so far, one line each; and the stall
+// service, whose "arm" makes the next frame call the host's stall service.
 package main
 
 import (
@@ -36,6 +37,9 @@ func hostRead(data unsafe.Pointer, size uint32)
 
 // ended lists the later service's calls that ended, in order.
 var ended []string
+
+// stallArmed makes the next frame call the host's stall service.
+var stallArmed bool
 
 // init registers the service before the host starts the mod.
 func init() {
@@ -90,6 +94,16 @@ func init() {
 	})
 	mod.Serve("crash", func(string, []byte) ([]byte, error) {
 		panic("crash")
+	})
+	mod.Serve("stall", func(string, []byte) ([]byte, error) {
+		stallArmed = true
+		return nil, nil
+	})
+	mod.OnFrame(func(*mod.FrameEvent) {
+		if stallArmed {
+			stallArmed = false
+			_, _ = mod.CallService("stall", "wait", nil)
+		}
 	})
 }
 

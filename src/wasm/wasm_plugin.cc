@@ -561,6 +561,12 @@ void WasmPlugin::Tick() {
   // End the started service calls that ended, which need no game.
   DeliverServiceReplies();
 
+  // Stop the profiling a reader left without a stop, whether or not the mod
+  // runs frames. A mod nobody profiles reads no clock for it.
+  if (minute_.profiling() && minute_.Unread(std::chrono::steady_clock::now())) {
+    StopProfiling();
+  }
+
   // Run the game's frame work, and deliver the frame to a mod that wants it.
   if (GameOpen()) {
     Play();
@@ -603,14 +609,9 @@ void WasmPlugin::Tick() {
     frames_resume_ = ended + spent;
   }
 
-  // Log a summary of the profiled mod's frames once a minute, and stop the
-  // profiling a reader left without a stop.
-  if (minute_.profiling()) {
-    if (minute_.Unread(ended)) {
-      StopProfiling();
-    } else if (auto summary = minute_.Record(began, ended)) {
-      Log(*summary);
-    }
+  // Log a summary of the profiled mod's frames once a minute.
+  if (auto summary = minute_.Record(began, ended)) {
+    Log(*summary);
   }
 
   // Log the skipped frames at most once a period.

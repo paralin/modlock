@@ -5,7 +5,8 @@
 // or a reload restarts it. A mod limited to some players reaches only them,
 // changes the whole server only while it holds the world, which one limited
 // mod holds at a time, and rules only the hits of its players. A mod hears
-// exactly one leave for each player it heard join.
+// exactly one leave for each player it heard join. Profiling ends 30 s after
+// the last read, even while the mod skips frames.
 #include "modlock/wasm_host.h"
 
 #include <cctype>
@@ -20,6 +21,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "modlock/gameinterop/frame_timing.h"
 #include "wasm/attendance.h"
 #include "wasm/call_profile.h"
 #include "wasm/player_scope.h"
@@ -275,6 +277,32 @@ TEST(WasmHost, StartedServiceCallsEndInALaterFrame) {
   (*plugin)->Stop();
   EXPECT_EQ(events.halted, (std::vector<size_t>{1, 2}));
   host.Unobserve(&events);
+}
+
+TEST(WasmHost, ProfilingEndsWithNoReaderWhileFramesAreSkipped) {
+  // Profile the mod from a read its library answers.
+  WasmHost host({});
+  host.Provide("stall", [](std::string_view, std::string_view, std::string_view) {
+    std::this_thread::sleep_for(std::chrono::seconds(20));
+    return std::expected<std::string, std::string>("");
+  });
+  auto plugin = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true});
+  ASSERT_TRUE(plugin) << plugin.error();
+  ASSERT_TRUE((*plugin)->Start());
+  const auto read = std::chrono::steady_clock::now();
+  auto report = host.Call("extension-go", "modlock.profile", "read", "");
+  ASSERT_TRUE(report) << report.error();
+  ASSERT_TRUE(modlock::gameinterop::FrameProfiling()) << *report;
+
+  // A 20 s frame makes the mod skip frames for 20 s more, past the 30 s with
+  // no read, and profiling still ends then.
+  ASSERT_TRUE(host.Call("extension-go", "stall", "arm", ""));
+  (*plugin)->Tick();
+  EXPECT_TRUE(modlock::gameinterop::FrameProfiling());
+  std::this_thread::sleep_until(read + modlock::gameinterop::ModFrames::kUnread +
+                                std::chrono::milliseconds(500));
+  (*plugin)->Tick();
+  EXPECT_FALSE(modlock::gameinterop::FrameProfiling());
 }
 
 TEST(PlayerScope, LimitedScopeRulesOnlyItsPlayersHits) {
