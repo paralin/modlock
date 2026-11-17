@@ -83,9 +83,19 @@ than 4 ms. It publishes the mod either way.
   but not in a frame.
 - Time is wall time inside the mod. A call into the game, such as reading a
   pawn, counts in the handler that made it.
-- `after` timers made before the table starts share one row, named `after`
-  without a line, since finding the line costs a stack. Once the profiler runs,
-  each `after` gets its own row. `every` and `sequence` always have their line.
+- A Go or TypeScript timer made while the mod loads, or while the profiler
+  runs, has its line. One made later, before the table starts, shares its
+  kind's row, `after`, `every` or `sequence` without a line, since finding the
+  line costs a stack. Luau and Python name a timer by its function's line
+  whenever it was made.
+- A row's time includes the time of any handler that ran inside it, so a
+  timer whose callback runs another timed handler counts that work in both
+  rows. Rows can add up to more than the frame, and the widths in a flame
+  graph are not shares of one total.
+- A mod holds at most 512 rows, and each kind and line keeps at most 120
+  bytes. Past that, new handlers, such as commands of new names, count to one
+  row named `other`. The session holds at most 1024 rows of a mod in one
+  table, the rest counted the same way.
 - Interface presses and input changes have one row each, `ui press` and
   `ui input`.
 
@@ -96,8 +106,9 @@ the timings. A published mod on a server never times its handlers; there each
 dispatch costs one check. The server still reports a mod whose frames run past
 [8 ms](/performance/frame-budget#frames-over-the-allowance).
 
-While `modlock dev` or `modlock profile` reads a mod's timings, the host also
-logs one line a minute for it, its frames' mean and slowest time:
+While `modlock dev` or `modlock profile` reads a mod's timings, and the mod's
+library answers, the host also logs one line a minute for it, its frames' mean
+and slowest time:
 
 ```text
 [prophunt] frames: 3601 in 60 s, mean 1.18 ms, max 9.10 ms, 36 over 4 ms
@@ -109,6 +120,11 @@ the mods together:
 ```text
 [modlock] frames: 3840 in 60.0s, interval p50 15.6 p99 16.4 max 31.0 ms, work p50 3.1 p99 6.4 max 31.0 ms (engine p50 1.9 p99 2.6 max 7.0, mods p50 1.2 p99 3.8 max 24.0), late 2
 ```
+
+When the profiler starts partway through a minute, that minute's interval
+and work cover all its frames, but the engine and mods split covers only the
+frames since the profiler started, and the line does not say how many those
+were.
 
 The split is by phase, not by owner: engine is the game's own frame, and mods
 is the work modlock runs after it. A mod's event handler that the game's frame
@@ -122,3 +138,13 @@ report the table, each handler named by the line of its function in Luau and
 Python. A TypeScript mod built with scriptc reports it with the handlers'
 kinds but without their lines. A mod built with an older library prints
 nothing.
+
+## Known limits
+
+- The session adds up the numbers in each mod's reply as given. A mod that
+  answers `modlock.profile` itself can send counts that wrap the session's
+  totals, or times that overflow them; a library's own reply in a session
+  comes nowhere near those limits.
+- The native SDK's exported frame timing classes changed size with the
+  profiler. A C++ consumer built against an earlier `modlock_sdk` must be
+  rebuilt against this one.
