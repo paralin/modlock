@@ -213,6 +213,18 @@ test('without the profiler a modifier event looks up no sites', () => {
   ).toEqual(['PLAYER_RESPAWNED', 'PARRY_SUCCESS'])
 })
 
+test('without the profiler a command registered again reads no stack', () => {
+  // The first registration records its line; replacing it, as a mod may each
+  // frame, reads no stack.
+  command('again', () => {})
+  const replaced = counting(() => {
+    for (let i = 0; i < 3; i++) {
+      command('again', () => {})
+    }
+  })
+  expect(replaced.stacks).toBe(0)
+})
+
 test('the profiler times each handler by where it was registered', () => {
   // The first read turns timing on and reports nothing yet.
   expect(profileCall('read')?.sites).toEqual([])

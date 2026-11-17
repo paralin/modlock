@@ -276,7 +276,12 @@ export function command(
   name: string,
   handler: (player: Player, args: string) => void,
 ): void {
-  commands.set(name, { handler, site: site(`command /${name}`) })
+  // A name registered again keeps its first site, so replacing a handler
+  // each frame reads no stack.
+  commands.set(name, {
+    handler,
+    site: commands.get(name)?.site ?? site(`command /${name}`),
+  })
 }
 
 /**

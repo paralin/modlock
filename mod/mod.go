@@ -108,8 +108,12 @@ var registered = &handlers{
 // text after the name, trimmed of surrounding spaces. Registering a name
 // again replaces its handler.
 func Command(name string, handler func(p Player, args string)) {
+	// A name registered again keeps its first site, so replacing a handler
+	// each frame reads no stack.
 	registered.commands[name] = handler
-	registered.commandSites[name] = trackOne("Command /" + name)
+	if _, ok := registered.commandSites[name]; !ok {
+		registered.commandSites[name] = trackOne("Command /" + name)
+	}
 }
 
 // Serve answers the host's calls to service with handler. Registering a

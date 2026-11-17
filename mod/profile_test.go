@@ -259,6 +259,28 @@ func TestProfileOffCommandFindsNoSite(t *testing.T) {
 	}
 }
 
+func TestProfileOffReplacingACommandReadsNoStack(t *testing.T) {
+	// Register a command once, which records its line.
+	Command("replaced", replacedCommand)
+	t.Cleanup(func() {
+		delete(registered.commands, "replaced")
+		delete(registered.commandSites, "replaced")
+	})
+	at := registered.commandSites["replaced"]
+
+	// Replacing it, as a mod may each frame, allocates no key and no
+	// location and keeps the first site.
+	if allocs := testing.AllocsPerRun(100, func() { Command("replaced", replacedCommand) }); allocs != 0 {
+		t.Fatalf("replacing a command allocated %v times", allocs)
+	}
+	if registered.commandSites["replaced"] != at {
+		t.Fatal("replacing a command changed its site")
+	}
+}
+
+// replacedCommand is a command handler that does nothing.
+func replacedCommand(Player, string) {}
+
 func TestProfileSiteTableIsBounded(t *testing.T) {
 	// Start from empty site tables.
 	heldProfiled, heldByKey, heldOverflow := profiled, sitesByKey, overflowSite
