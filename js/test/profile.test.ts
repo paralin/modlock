@@ -20,7 +20,14 @@ import {
   onWorld,
   sequence,
 } from '../src/index.js'
-import { caller, methodOf } from '../src/profile.js'
+import {
+  caller,
+  methodOf,
+  nameBytes,
+  siteAt,
+  siteCount,
+  sitesKept,
+} from '../src/profile.js'
 
 // The library answers every host call it makes with an empty reply.
 bind(() => Reply.toBinary({}))
@@ -292,4 +299,27 @@ test('methodOf reads the method of an encoded call', () => {
   expect(methodOf(Call.toBinary({ method: 'Frame' }))).toBe('Frame')
   expect(methodOf(new Uint8Array())).toBe('')
   expect(methodOf(new Uint8Array([0x0a, 9, 0x46]))).toBe('')
+})
+
+// This test fills the site table, so it runs last.
+test('the site table holds at most sitesKept sites and nameBytes of each name', () => {
+  // A long name keeps its first nameBytes bytes, in whole characters.
+  const long = 'é'.repeat(200)
+  const first = siteAt('x'.repeat(500), long)
+  expect(first.kind).toBe('x'.repeat(nameBytes))
+  expect(first.at).toBe('é'.repeat(nameBytes / 2))
+
+  // A thousand commands of distinct names and a thousand distinct sites
+  // leave the table at its limit and one overflow site, which every site
+  // past the limit shares.
+  for (let i = 0; i < 1000; i++) {
+    command(`${i}${long}`, () => {})
+  }
+  expect(siteCount()).toBe(sitesKept + 1)
+  for (let i = 0; i < 1000; i++) {
+    siteAt(`kind ${i}`, `${long}:${i}`)
+  }
+  expect(siteCount()).toBe(sitesKept + 1)
+  expect(siteAt('new kind', 'new place')).toBe(siteAt('another kind', ''))
+  expect(siteAt('x'.repeat(500), long)).toBe(first)
 })

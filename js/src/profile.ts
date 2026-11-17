@@ -89,18 +89,64 @@ export function site(kind: string): Site {
   return siteAt(kind, caller(new Error().stack ?? '', 2))
 }
 
+/**
+ * sitesKept is the most sites the table holds; past it, every new kind and
+ * location shares overflow, so a mod that names a new site at each command
+ * holds the profiler's memory to a bound.
+ */
+export const sitesKept = 512
+
+/** nameBytes is the most UTF-8 bytes a site keeps of its kind or location. */
+export const nameBytes = 120
+
+/** overflow counts the handlers past sitesKept, made when the table fills. */
+let overflow: Site | undefined
+
 /** siteAt returns the site of kind at a location, made on first use. */
 export function siteAt(kind: string, at: string): Site {
   // Reuse the site made for this kind and location, or make it.
+  kind = clipped(kind)
+  at = clipped(at)
   const key = `${kind} ${at}`
   const held = known.get(key)
   if (held) {
     return held
   }
+
+  // Past the limit, the handler shares the overflow site.
+  if (sites.length >= sitesKept) {
+    if (overflow === undefined) {
+      overflow = new Site('other', '')
+      sites.push(overflow)
+    }
+    return overflow
+  }
   const made = new Site(kind, at)
   known.set(key, made)
   sites.push(made)
   return made
+}
+
+/** siteCount returns the number of sites the table holds, for tests. */
+export function siteCount(): number {
+  return sites.length
+}
+
+/** clipped returns name cut to at most nameBytes of UTF-8, whole characters. */
+function clipped(name: string): string {
+  // Most names are short, and a string of n UTF-16 units is at most 3n bytes.
+  if (name.length * 3 <= nameBytes) {
+    return name
+  }
+  const bytes = new TextEncoder().encode(name)
+  if (bytes.length <= nameBytes) {
+    return name
+  }
+  let end = nameBytes
+  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) {
+    end--
+  }
+  return new TextDecoder().decode(bytes.subarray(0, end))
 }
 
 /**

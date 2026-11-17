@@ -5896,6 +5896,15 @@ type Site = { kind: string, at: string, calls: number, total: number, max: numbe
 local sites: { Site } = {}
 local sitesByKey: { [string]: Site } = {}
 
+-- SITES_KEPT is the most sites the table holds; past it, every new kind and
+-- location shares overflowSite, so a mod that names a new site at each command
+-- holds the profiler's memory to a bound. NAME_BYTES is the most bytes a site
+-- keeps of its kind or location.
+local SITES_KEPT = 512
+local NAME_BYTES = 120
+local overflowSite: Site? = nil
+local siteCount = 0
+
 -- newSite returns a site of kind at a location, with no calls.
 local function newSite(kind: string, at: string): Site
 	return { kind = kind, at = at, calls = 0, total = 0, max = 0, over = 0 }
@@ -5925,20 +5934,47 @@ local function addTime(site: Site, ms: number)
 	end
 end
 
+-- clipped returns name cut to at most NAME_BYTES, in whole UTF-8 characters.
+local function clipped(name: string): string
+	if #name <= NAME_BYTES then
+		return name
+	end
+	-- Drop the bytes of a character the cut splits, at most three.
+	local cut = string.sub(name, 1, NAME_BYTES)
+	for _ = 1, 3 do
+		if utf8.len(cut) then
+			break
+		end
+		cut = string.sub(cut, 1, -2)
+	end
+	return cut
+end
+
 -- siteOf returns the site of a handler of kind, by where its function is
 -- defined, made on first use.
 local function siteOf(kind: string, fn: any): Site
 	-- A function's source and line name it, however many closures it makes.
 	local source, line = debug.info(fn :: () -> (), "sl")
-	local at = if source then `{(string.gsub(source, "^[@=]", ""))}:{line}` else ""
+	local at = if source then clipped(`{(string.gsub(source, "^[@=]", ""))}:{line}`) else ""
+	kind = clipped(kind)
 	local key = kind .. " " .. at
 	local held = sitesByKey[key]
 	if held then
 		return held
 	end
+
+	-- Past the limit, the handler shares the overflow site.
+	if siteCount >= SITES_KEPT then
+		if overflowSite == nil then
+			overflowSite = newSite("other", "")
+			table.insert(sites, overflowSite)
+		end
+		return overflowSite :: Site
+	end
 	local made = newSite(kind, at)
 	sitesByKey[key] = made
 	table.insert(sites, made)
+	siteCount += 1
 	return made
 end
 

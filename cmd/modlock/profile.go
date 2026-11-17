@@ -119,6 +119,17 @@ type modProfile struct {
 // to a bound.
 const maxWarned = 256
 
+// maxReportSites is the most handlers one report of a mod holds; the rest of
+// the period's handlers count to one row of kind other, so a mod, or a reply,
+// that names a new handler at each read holds the profiler's memory to a
+// bound.
+const maxReportSites = 1024
+
+// otherSite is the key of the row past maxReportSites. Its space after the
+// kind is the one every key has, so it is also the key of the SDKs' own
+// overflow row of kind other.
+const otherSite = "other "
+
 // slowFold counts the slow events a period did not warn of one by one.
 type slowFold struct {
 	// count is the events, and slowest the time and handler of the slowest.
@@ -212,6 +223,12 @@ func (p *profiler) answered(result *control.ModCallResult) {
 	for _, row := range read.Sites {
 		key := row.Kind + " " + row.At
 		total := held.sites[key]
+		if total == nil && len(held.sites) >= maxReportSites {
+			// Past the limit, a new handler counts to the period's other row.
+			key = otherSite
+			total = held.sites[key]
+			row.Kind, row.At = "other", ""
+		}
 		if total == nil {
 			total = &timingRow{Kind: row.Kind, At: row.At}
 			held.sites[key] = total

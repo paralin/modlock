@@ -285,6 +285,41 @@ func TestProfilerBoundsWhatAModHolds(t *testing.T) {
 	}
 }
 
+func TestProfilerBoundsTheSitesOfAReport(t *testing.T) {
+	// Follow one mod whose replies, within one period, name three times
+	// maxReportSites handlers.
+	prof := newProfiler(&printer{}, nil, false)
+	follow := prof.follow(func(*control.HostEvent) {})
+	follow(&control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: "bounty"}}})
+	for read := range 3 {
+		sites := make([]timingRow, maxReportSites)
+		for i := range sites {
+			sites[i] = timingRow{Kind: "command /c" + fmt.Sprint(read*maxReportSites+i), Calls: 1, Ms: 1}
+		}
+		payload, err := json.Marshal(timingRead{Frames: timingRow{Calls: 1}, Sites: sites})
+		if err != nil {
+			t.Fatal(err)
+		}
+		follow(&control.HostEvent{Body: &control.HostEvent_Called{Called: &control.ModCallResult{
+			Id: profileCallPrefix + fmt.Sprint(read), Mod: "bounty", Payload: payload,
+		}}})
+	}
+
+	// The period holds maxReportSites handlers and the other row, which
+	// counts the rest's calls.
+	held := prof.mods["bounty"]
+	if len(held.sites) != maxReportSites+1 || len(held.order) != maxReportSites+1 {
+		t.Fatalf("holds %d sites in %d keys, want %d", len(held.sites), len(held.order), maxReportSites+1)
+	}
+	if other := held.sites[otherSite]; other == nil || other.Calls != 2*maxReportSites {
+		t.Fatalf("other row %+v, want %d calls", other, 2*maxReportSites)
+	}
+	taken := prof.take(10 * time.Second)
+	if len(taken) != 1 || len(taken[0].GetHandlers()) != maxReportSites+1 {
+		t.Fatalf("reported %d mods", len(taken))
+	}
+}
+
 func TestTimingTableAndLocations(t *testing.T) {
 	if file, line := locateSite("", "/a/b/main.go:12"); file != "/a/b/main.go" || line != 12 {
 		t.Errorf("Go location split as %s:%d", file, line)

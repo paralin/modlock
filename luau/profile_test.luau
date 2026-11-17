@@ -124,6 +124,26 @@ check(string.find(read, '"kind":"onChat","at":"[^"]*","calls":1,') ~= nil, `onCh
 check(string.find(read, '"kind":"after"', 1, true) == nil, `a timer row for the chat: {read}`)
 profile("stop")
 
+-- Six hundred commands of distinct long names, run while profiling, leave the
+-- table at 512 sites and one overflow site, and each name kept is at most 120
+-- bytes in whole characters.
+local long = string.rep("é", 200)
+profile("read")
+for i = 1, 600 do
+	modlock.command(i .. long, function() end)
+	deliver("Command", "CommandEvent", { player = 0, line = i .. long })
+end
+deliver("Frame", "FrameEvent", { timeSeconds = 17 })
+read = profile("read")
+local rows = select(2, string.gsub(read, '"kind":', ""))
+check(rows <= 513, `{rows} rows past the limit`)
+check(string.find(read, '"kind":"other","at":"","calls":', 1, true) ~= nil, `no overflow row: {read}`)
+check(string.find(read, `"kind":"command /1{string.rep("é", 55)}"`, 1, true) ~= nil, `no clipped command: {read}`)
+for kind in string.gmatch(read, '"kind":"([^"]*)"') do
+	check(#kind <= 120 and utf8.len(kind) ~= nil, `kept a kind of {#kind} bytes`)
+end
+profile("stop")
+
 -- A mod's own modlock.profile service comes before the library's.
 modlock.serve("modlock.profile", function(method: string): string
 	return "own " .. method

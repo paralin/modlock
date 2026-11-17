@@ -3,6 +3,7 @@
 #
 #   python3 -I python/profile_test.py
 
+import contextlib
 import gc
 import json
 import pathlib
@@ -74,6 +75,15 @@ def line_of(code: str) -> int:
     """line_of returns the line of this file that starts with code."""
     lines = pathlib.Path(__file__).read_text().splitlines()
     return next(i for i, text in enumerate(lines, 1) if text.startswith(code))
+
+
+def empty_sites() -> contextlib.AbstractContextManager[None]:
+    """empty_sites starts the library's site table empty for one test."""
+    stack = contextlib.ExitStack()
+    stack.enter_context(mock.patch.object(modlock, "_sites", []))
+    stack.enter_context(mock.patch.object(modlock, "_sites_by_code", {}))
+    stack.enter_context(mock.patch.object(modlock, "_overflow_site", None))
+    return stack
 
 
 class ProfileTest(unittest.TestCase):
@@ -159,7 +169,8 @@ class ProfileTest(unittest.TestCase):
         gc.collect()
         self.assertEqual([ref for ref in classes if ref() is not None], [])
         self.assertLessEqual(len(modlock._sites_by_code), modlock._SITES_KEPT + 1)
-        self.assertEqual(sum(row["calls"] for row in read["sites"] if row["kind"] == "after"), 2 * modlock._SITES_KEPT + 10)
+        calls = sum(row["calls"] for row in read["sites"] if row["kind"] in ("after", "other"))
+        self.assertEqual(calls, 2 * modlock._SITES_KEPT + 10)
 
     def test_5_a_mods_own_profile_service_comes_first(self) -> None:
         @modlock.serve("modlock.profile")
@@ -185,18 +196,47 @@ class ProfileTest(unittest.TestCase):
         # adds no row.
         chats = []
         modlock.on_chat(chats.append)
-        try:
-            profile("read")
-            deliver("Chat", "ChatEvent", modlock.ChatEvent(player=modlock.Player(slot=0), text="hi"))
-            frame(41)
-            read = profile("read")
-        finally:
-            modlock._chats.remove(chats.append)
-            profile("stop")
+        with empty_sites():
+            try:
+                profile("read")
+                deliver("Chat", "ChatEvent", modlock.ChatEvent(player=modlock.Player(slot=0), text="hi"))
+                frame(41)
+                read = profile("read")
+            finally:
+                modlock._chats.remove(chats.append)
+                profile("stop")
         self.assertEqual(len(chats), 1)
         kinds = [row["kind"] for row in read["sites"]]
         self.assertEqual(kinds.count("on_chat"), 1, read["sites"])
         self.assertNotIn("after", kinds, read["sites"])
+
+    def test_8_the_site_table_is_bounded(self) -> None:
+        # A long name keeps its first _NAME_BYTES bytes, in whole characters.
+        self.enterContext(empty_sites())
+        long = "é" * 200
+        first = modlock._site_of("x" * 500, go)
+        self.assertEqual(first.kind, "x" * modlock._NAME_BYTES)
+
+        # Six hundred commands of distinct long names run while profiling, and
+        # a thousand distinct sites, leave the table at its limit and one
+        # overflow site, which every site past the limit shares.
+        profile("read")
+        try:
+            for i in range(600):
+                name = f"{i}{long}"
+                modlock.command(name)(lambda player, args: None)
+                deliver("Command", "CommandEvent", modlock.CommandEvent(player=0, line=name))
+            frame(50)
+            for i in range(1000):
+                modlock._site_of(f"kind {i}", go)
+            read = profile("read")
+        finally:
+            profile("stop")
+        self.assertEqual(len(modlock._sites), modlock._SITES_KEPT + 1)
+        self.assertLessEqual(len(read["sites"]), modlock._SITES_KEPT + 1)
+        self.assertIs(modlock._site_of("new kind", go), modlock._site_of("another kind", frame))
+        self.assertIs(modlock._site_of("x" * 500, go), first)
+        self.assertTrue(all(len(row["kind"].encode()) <= modlock._NAME_BYTES for row in read["sites"]))
 
 
 if __name__ == "__main__":

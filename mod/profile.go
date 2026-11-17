@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	wasmpb "github.com/paralin/modlock/src/wasm"
 )
@@ -85,17 +87,50 @@ func caller(skip int) string {
 	return ""
 }
 
+// sitesKept is the most sites the table holds; past it, every new kind and
+// location shares overflowSite, so a mod that names a new site at each
+// command holds the profiler's memory to a bound.
+const sitesKept = 512
+
+// nameBytes is the most bytes a site keeps of its kind or location.
+const nameBytes = 120
+
+// overflowSite counts the handlers past sitesKept, made when the table fills.
+var overflowSite *site
+
 // siteAt returns the site of kind at a location, made on first use.
 func siteAt(kind, at string) *site {
 	// Reuse the site made for this kind and location, or make it.
+	kind, at = clipped(kind), clipped(at)
 	key := kind + " " + at
 	if held, ok := sitesByKey[key]; ok {
 		return held
+	}
+
+	// Past the limit, the handler shares the overflow site.
+	if len(profiled) >= sitesKept {
+		if overflowSite == nil {
+			overflowSite = &site{kind: "other"}
+			profiled = append(profiled, overflowSite)
+		}
+		return overflowSite
 	}
 	made := &site{kind: kind, at: at}
 	sitesByKey[key] = made
 	profiled = append(profiled, made)
 	return made
+}
+
+// clipped returns name cut to at most nameBytes, in whole UTF-8 characters.
+func clipped(name string) string {
+	if len(name) <= nameBytes {
+		return name
+	}
+	end := nameBytes
+	for end > 0 && !utf8.RuneStart(name[end]) {
+		end--
+	}
+	return strings.Clone(name[:end])
 }
 
 // timed calls fn and counts its time to at, noting the busiest handler of

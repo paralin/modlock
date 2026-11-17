@@ -1695,10 +1695,14 @@ class _Site:
 # _sites holds every handler that ran while profiling, in the order they
 # first ran, and _sites_by_code finds each by its kind and where its function
 # is defined, held as text so a finished handler's code and class are freed.
-# Past _SITES_KEPT sites, each kind's further handlers share one site.
+# Past _SITES_KEPT sites, every further handler shares _overflow_site, so a
+# mod that names a new site at each command holds the profiler's memory to a
+# bound. A site keeps at most _NAME_BYTES of its kind and location.
 _sites: list[_Site] = []
 _sites_by_code: dict[tuple[str, str], _Site] = {}
 _SITES_KEPT = 512
+_NAME_BYTES = 120
+_overflow_site: _Site | None = None
 
 # _frame_site counts whole frames.
 _frame_site = _Site("frame", "")
@@ -1717,23 +1721,33 @@ def _site_of(kind: str, fn: object) -> _Site:
     is defined, made on first use."""
     # One function's code is one site, however many closures it makes, and
     # one callable class is one site, however many times it is defined.
+    global _overflow_site
     code = getattr(fn, "__code__", None)
-    at = f"{code.co_filename}:{code.co_firstlineno}" if code is not None else ""
+    at = _clipped(f"{code.co_filename}:{code.co_firstlineno}") if code is not None else ""
     of = type(fn)
-    key = (kind, at or f"{of.__module__}.{of.__qualname__}")
+    kind = _clipped(kind)
+    key = (kind, at or _clipped(f"{of.__module__}.{of.__qualname__}"))
     held = _sites_by_code.get(key)
     if held is not None:
         return held
 
-    # Past the limit, the kind's handlers share one site.
+    # Past the limit, the handler shares the overflow site.
     if len(_sites_by_code) >= _SITES_KEPT:
-        key, at = (kind, ""), ""
-        held = _sites_by_code.get(key)
-        if held is not None:
-            return held
+        if _overflow_site is None:
+            _overflow_site = _Site("other", "")
+            _sites.append(_overflow_site)
+        return _overflow_site
     made = _sites_by_code[key] = _Site(kind, at)
     _sites.append(made)
     return made
+
+
+def _clipped(name: str) -> str:
+    """_clipped returns name cut to at most _NAME_BYTES of UTF-8, in whole
+    characters."""
+    if len(name) * 4 <= _NAME_BYTES:
+        return name
+    return name.encode(errors="replace")[:_NAME_BYTES].decode(errors="ignore")
 
 
 def _spent(site: _Site, ms: float) -> None:

@@ -233,3 +233,41 @@ func TestProfileOffLooksNothingUp(t *testing.T) {
 		t.Fatalf("a modifier event while not profiling allocated %v times", allocs)
 	}
 }
+
+func TestProfileSiteTableIsBounded(t *testing.T) {
+	// Start from empty site tables.
+	heldProfiled, heldByKey, heldOverflow := profiled, sitesByKey, overflowSite
+	profiled, sitesByKey, overflowSite = nil, map[string]*site{}, nil
+	t.Cleanup(func() { profiled, sitesByKey, overflowSite = heldProfiled, heldByKey, heldOverflow })
+
+	// A long name keeps its first nameBytes bytes, in whole characters.
+	long := strings.Repeat("é", 200)
+	first := siteAt(strings.Repeat("x", 500), long)
+	if first.kind != strings.Repeat("x", nameBytes) || first.at != strings.Repeat("é", nameBytes/2) {
+		t.Fatalf("kept a site of %d and %d bytes", len(first.kind), len(first.at))
+	}
+
+	// A thousand commands of distinct names and a thousand distinct sites
+	// leave the table at its limit and one overflow site, which every site
+	// past the limit shares.
+	for i := range 1000 {
+		name := strconv.Itoa(i) + long
+		Command(name, func(Player, string) {})
+		t.Cleanup(func() {
+			delete(registered.commands, name)
+			delete(registered.commandSites, name)
+		})
+	}
+	if len(profiled) != sitesKept+1 {
+		t.Fatalf("held %d sites after the commands, want %d", len(profiled), sitesKept+1)
+	}
+	for i := range 1000 {
+		siteAt("kind "+strconv.Itoa(i), long+":"+strconv.Itoa(i))
+	}
+	if len(profiled) != sitesKept+1 || len(sitesByKey) != sitesKept {
+		t.Fatalf("held %d sites and %d keys, want %d and %d", len(profiled), len(sitesByKey), sitesKept+1, sitesKept)
+	}
+	if siteAt("new kind", "new place") != overflowSite || siteAt(strings.Repeat("x", 500), long) != first {
+		t.Fatal("a site past the limit is not the overflow site")
+	}
+}
