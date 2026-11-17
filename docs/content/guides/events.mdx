@@ -148,7 +148,8 @@ Between joined and in play, the player is picking a team or a hero, or the game
 has not placed the hero yet. [`player.seat`](/guides/toolkit#seat-the-players)
 skips the team and hero screens. A call that needs a hero, such as a teleport, fails
 before the hero spawns. Make it in `onSpawn`, which fires for the first hero and
-each respawn. A bot joins as soon as it is added.
+each respawn. A bot joins as soon as it is added. [Set up each player's hero](/guides/hero-setup)
+picks each player's hero in `onPlayerJoin` and sets it up in `onSpawn`.
 
 ## Joins and leaves
 

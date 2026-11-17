@@ -1,0 +1,184 @@
+---
+title: Set up each player's hero
+description: Give each player a hero from the join, and set up its abilities each time it spawns.
+---
+
+A mode that gives each player a hero, such as one that sets every ability's
+cooldown, needs two handlers. The join picks the player's hero, and the spawn
+sets the hero up once the game has placed it, since a call that needs a hero
+fails before then. The spawn handler also asks again for the picked hero when
+the game spawned another one, such as the player's own pick from the hero
+screen.
+
+<Samples>
+
+```ts
+import { heroNamed, onPlayerJoin, onSpawn, type Hero } from 'modlock'
+
+// The hero the mod gives each human, by slot.
+const wanted = new Map<number, Hero>()
+
+onPlayerJoin(({ connection }) => {
+  const { player } = connection
+  wanted.delete(player.slot)
+  const hero = heroNamed(player.slot % 2 === 0 ? 'haze' : 'abrams')
+  if (connection.bot || !hero) return
+  wanted.set(player.slot, hero)
+  player.selectHero(hero.name, 2)
+})
+
+onSpawn((player, pawn) => {
+  const hero = wanted.get(player.slot)
+  if (!hero) return
+  if (pawn.hero !== hero.id) {
+    // Another hero spawned; ask for the wanted one and leave this one as it is.
+    player.selectHero(hero.name, 2)
+    return
+  }
+  // The wanted hero is in play: every ability key gets a three-second cooldown.
+  for (const ability of player.abilities()) {
+    if (ability.slot < 4)
+      player.setAbility({ ability: ability.name, cooldown: 3 })
+  }
+})
+```
+
+```luau
+-- The hero the mod gives each human, by slot.
+local wanted: { [number]: modlock.Hero } = {}
+
+modlock.onPlayerJoin(function(joined)
+	local player = joined.connection.player
+	wanted[player.slot] = nil
+	local hero = modlock.heroNamed(if player.slot % 2 == 0 then "haze" else "abrams")
+	if joined.connection.bot or not hero then
+		return
+	end
+	wanted[player.slot] = hero
+	player:selectHero(hero.name, 2)
+end)
+
+modlock.onSpawn(function(player, pawn)
+	local hero = wanted[player.slot]
+	if not hero then
+		return
+	end
+	if pawn.hero ~= hero.id then
+		-- Another hero spawned; ask for the wanted one and leave this one as it is.
+		player:selectHero(hero.name, 2)
+		return
+	end
+	-- The wanted hero is in play: every ability key gets a three-second cooldown.
+	for _, ability in player:abilities() do
+		if ability.slot < 4 then
+			player:setAbility({ ability = ability.name, cooldown = 3 })
+		end
+	end
+end)
+```
+
+```python
+# The hero the mod gives each human, by slot.
+wanted: dict[int, modlock.Hero] = {}
+
+
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    player = event.connection.player
+    wanted.pop(player.slot, None)
+    hero = modlock.hero_named("haze" if player.slot % 2 == 0 else "abrams")
+    if event.connection.bot or hero is None:
+        return
+    wanted[player.slot] = hero
+    player.select_hero(hero.name, 2)
+
+
+@modlock.on_spawn
+def spawned(player: modlock.Player, pawn: modlock.Pawn) -> None:
+    hero = wanted.get(player.slot)
+    if hero is None:
+        return
+    if pawn.hero != hero.id:
+        # Another hero spawned; ask for the wanted one and leave this one as it is.
+        player.select_hero(hero.name, 2)
+        return
+    # The wanted hero is in play: every ability key gets a three-second cooldown.
+    for ability in player.abilities():
+        if ability.slot < 4:
+            player.set_ability(modlock.AbilityOptions(ability=ability.name, cooldown=3))
+```
+
+```go
+// The hero the mod gives each human, by slot.
+var wanted = map[int32]mod.Hero{}
+
+func init() {
+	mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
+		slot := joined.GetConnection().GetPlayer()
+		delete(wanted, slot)
+		name := "abrams"
+		if slot%2 == 0 {
+			name = "haze"
+		}
+		hero, ok := mod.HeroNamed(name)
+		if joined.GetConnection().GetBot() || !ok {
+			return
+		}
+		wanted[slot] = hero
+		_, _ = mod.PlayerOf(slot).SelectHero(hero.Name, 2)
+	})
+
+	mod.OnSpawn(func(p mod.Player, pawn *mod.Pawn) {
+		hero, ok := wanted[p.Slot()]
+		if !ok {
+			return
+		}
+		if pawn.GetHero() != hero.ID {
+			// Another hero spawned; ask for the wanted one and leave this one as it is.
+			_, _ = p.SelectHero(hero.Name, 2)
+			return
+		}
+		// The wanted hero is in play: every ability key gets a three-second cooldown.
+		abilities, _ := p.Abilities()
+		for _, ability := range abilities {
+			if ability.GetSlot() < 4 {
+				_ = p.SetAbility(&mod.AbilityOptions{Ability: ability.GetName(), Cooldown: proto.Float32(3)})
+			}
+		}
+	})
+}
+```
+
+</Samples>
+
+The sample gives even slots Haze and odd slots Abrams, all on team 2, and sets
+up only the heroes it gave. Bots are left out because a bot keeps the hero
+`addBot` gave it and does not take `selectHero`; give a bot its hero with
+`addBot({ hero })`. Go's `proto.Float32` comes from
+`google.golang.org/protobuf/proto`.
+
+## Why the spawn checks the hero
+
+The spawn handler compares `pawn.hero`, the hero's fixed id, with the hero it
+wants before it changes anything:
+
+- A cooldown length holds for one ability of one hero, so it is set on the
+  hero that spawned. Setting it again on each respawn is harmless and also
+  covers a hero change. See [Cooldown length](/guides/abilities#cooldown-length).
+- When the join's `selectHero` did not land, or the player picked another hero,
+  the wrong hero spawns. The handler asks for the wanted one and returns
+  without setting up the hero it does not want.
+
+Whether a `selectHero` call inside `onSpawn` fires `onSpawn` again for the new
+hero has not been checked on a server. The pattern is safe either way:
+
+- If it fires again, the handler sees the wanted hero and sets it up. The check
+  keeps it from asking a second time, so it cannot loop.
+- If it does not, the wanted hero plays with the game's cooldowns until its
+  next spawn. A mode that needs the setup at once can, in place of the
+  `return`, run the same setup a few seconds later with
+  [`after`](/guides/timers), once `player.pawn()` reports the wanted hero.
+
+To skip the team and hero screens altogether, seat each player from the join
+with [`player.seat`](/guides/toolkit#seat-the-players), which asks the game
+again until the hero appears, and keep the same spawn handler for the setup.

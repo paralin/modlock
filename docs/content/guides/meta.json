@@ -2,6 +2,7 @@
   "pages": [
     "events",
     "players",
+    "hero-setup",
     "abilities",
     "timers",
     "damage",
