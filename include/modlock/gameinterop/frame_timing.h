@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "modlock/export.h"
 
@@ -106,6 +107,14 @@ class MODLOCK_API ModFrames {
   // Profile turns the summary on or off. Turning it off drops the period so
   // far. While any ModFrames is on, FrameProfiling is true.
   void Profile(bool on);
+
+  // Served turns the summary on or off after one call of method to the
+  // profiler service, which the mod answered with payload, or failed when
+  // served is false. Only a read the mod's library answered with its report,
+  // a JSON object that starts with its frames, turns the summary on: a mod
+  // that serves the service itself, a library that refuses it and a failed
+  // read leave it off. A stop turns it off whatever the answer.
+  void Served(std::string_view method, bool served, std::string_view payload);
 
   // profiling reports whether the summary is on.
   [[nodiscard]] bool profiling() const { return on_; }

@@ -200,4 +200,36 @@ TEST(ModFrames, SummarizesNothingUntilProfiled) {
   EXPECT_FALSE(FrameProfiling());
 }
 
+TEST(ModFrames, ProfilesOnlyWhenTheLibraryAnsweredTheRead) {
+  ModFrames mod;
+
+  // A mod that serves modlock.profile itself, a library that refuses it and
+  // a failed read leave the summary off.
+  mod.Served("read", true, R"("own read")");
+  EXPECT_FALSE(mod.profiling());
+  mod.Served("read", true, "");
+  EXPECT_FALSE(mod.profiling());
+  mod.Served("read", false, "");
+  EXPECT_FALSE(mod.profiling());
+  EXPECT_FALSE(FrameProfiling());
+
+  // The library's report turns it on, as Python writes it too, and a later
+  // failed read turns it off.
+  mod.Served("read", true, R"({"frames":{"kind":"frame"},"sites":[]})");
+  EXPECT_TRUE(mod.profiling());
+  mod.Served("read", false, "");
+  EXPECT_FALSE(mod.profiling());
+  mod.Served("read", true, R"({"frames": {"kind": "frame"}, "sites": []})");
+  EXPECT_TRUE(mod.profiling());
+  EXPECT_TRUE(FrameProfiling());
+
+  // A stop turns it off whatever the answer, and other methods change
+  // nothing.
+  mod.Served("other", false, "");
+  EXPECT_TRUE(mod.profiling());
+  mod.Served("stop", false, "");
+  EXPECT_FALSE(mod.profiling());
+  EXPECT_FALSE(FrameProfiling());
+}
+
 }  // namespace

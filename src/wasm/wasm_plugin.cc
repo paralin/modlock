@@ -242,15 +242,13 @@ std::expected<void, std::string> WasmPlugin::Action(int32_t slot, std::string_vi
 }
 
 std::expected<std::string, std::string> WasmPlugin::Serve(const wasm::ServiceCall& call) {
-  // The profiler's read turns the mod's frame summary on, and its stop off.
-  if (call.service() == kProfileService) {
-    if (call.method() == "read") {
-      minute_.Profile(true);
-    } else if (call.method() == "stop") {
-      minute_.Profile(false);
-    }
-  }
+  // The profiler's read turns the mod's frame summary on once the mod's
+  // library answered it, and its stop off.
   auto reply = mod_.Serve(call);
+  if (call.service() == kProfileService) {
+    minute_.Served(call.method(), reply.has_value(),
+                   reply ? std::string_view(reply->payload()) : std::string_view());
+  }
   if (!reply) {
     return std::unexpected(reply.error());
   }

@@ -135,6 +135,16 @@ void ModFrames::Profile(bool on) {
   }
 }
 
+void ModFrames::Served(std::string_view method, bool served, std::string_view payload) {
+  // Each library's report starts with its frames, as {"frames":{ or, from
+  // Python's encoder, {"frames": {.
+  if (method == "read") {
+    Profile(served && payload.starts_with(R"({"frames")"));
+  } else if (method == "stop") {
+    Profile(false);
+  }
+}
+
 void ModFrames::Reset() {
   started_ = {};
   frames_ = 0;
