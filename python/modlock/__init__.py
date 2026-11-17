@@ -6968,7 +6968,9 @@ def _chat(event: ChatEvent) -> None:
         for handler in _chats:
             handler(event)
 
-    after(0, run)
+    # The handlers time themselves as on_chat, so the timer that runs them is
+    # untimed rather than a second count as after.
+    _schedule(0, run)
 
 
 def _world(event: WorldEvent) -> None:

@@ -180,6 +180,24 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual([entry.kind for entry in modlock._entries[before:]], [None])
         frame(40)
 
+    def test_7_a_chat_line_is_timed_once(self) -> None:
+        # A chat line's handler is timed as on_chat, and the timer that runs it
+        # adds no row.
+        chats = []
+        modlock.on_chat(chats.append)
+        try:
+            profile("read")
+            deliver("Chat", "ChatEvent", modlock.ChatEvent(player=modlock.Player(slot=0), text="hi"))
+            frame(41)
+            read = profile("read")
+        finally:
+            modlock._chats.remove(chats.append)
+            profile("stop")
+        self.assertEqual(len(chats), 1)
+        kinds = [row["kind"] for row in read["sites"]]
+        self.assertEqual(kinds.count("on_chat"), 1, read["sites"])
+        self.assertNotIn("after", kinds, read["sites"])
+
 
 if __name__ == "__main__":
     unittest.main()
