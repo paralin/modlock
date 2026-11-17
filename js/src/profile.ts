@@ -144,17 +144,19 @@ export function each<E>(
 }
 
 /**
- * eachWith calls call with every handler, timing each while profiling, for
- * handlers that take more than the event.
+ * each2 calls every handler with a and b, timing each while profiling, for
+ * handlers that take two values. It takes the values rather than a closure so
+ * that a call while nobody profiles builds nothing.
  */
-export function eachWith<H>(
-  handlers: H[],
+export function each2<A, B>(
+  handlers: ((a: A, b: B) => void)[],
   at: Site[],
-  call: (handler: H) => void,
+  a: A,
+  b: B,
 ): void {
   if (!profile.on) {
     for (const handler of handlers) {
-      call(handler)
+      handler(a, b)
     }
     return
   }
@@ -163,7 +165,33 @@ export function eachWith<H>(
     const counted = at[i++]
     const start = clock()
     try {
-      call(handler)
+      handler(a, b)
+    } finally {
+      spent(counted, clock() - start)
+    }
+  }
+}
+
+/** each3 is each2 for handlers that take three values. */
+export function each3<A, B, C>(
+  handlers: ((a: A, b: B, c: C) => void)[],
+  at: Site[],
+  a: A,
+  b: B,
+  c: C,
+): void {
+  if (!profile.on) {
+    for (const handler of handlers) {
+      handler(a, b, c)
+    }
+    return
+  }
+  let i = 0
+  for (const handler of handlers) {
+    const counted = at[i++]
+    const start = clock()
+    try {
+      handler(a, b, c)
     } finally {
       spent(counted, clock() - start)
     }

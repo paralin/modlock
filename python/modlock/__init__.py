@@ -6944,8 +6944,17 @@ def _command(event: CommandEvent) -> CommandResult:
     # Claim the command and run its handler with the next frame. The server
     # reads a client's commands under a CPU budget and drops the client when
     # one handler spends it; slow work in a frame only delays that frame.
+    # The handler times itself while profiling, so a command while nobody
+    # profiles names no site.
     player, text = event.player, args.strip()
-    _schedule(0, lambda: handler(player, text), "command /" + name, handler)
+
+    def run() -> None:
+        if _profiling:
+            _timed_call("command /" + name, handler, player, text)
+            return
+        handler(player, text)
+
+    _schedule(0, run)
     return CommandResult(claimed=True)
 
 

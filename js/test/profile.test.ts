@@ -12,11 +12,13 @@ import {
 import { ModifierFiredEvent } from '../../src/wasm/combat/combat.pb.js'
 import { bind, deliver as dispatch } from '../src/host.js'
 import {
+  after,
   command,
   every,
   onFrame,
   onModifierEvent,
   onWorld,
+  sequence,
 } from '../src/index.js'
 import { caller, methodOf } from '../src/profile.js'
 
@@ -119,6 +121,45 @@ test('without the profiler the library reads no clock', () => {
   expect(ticks).toBeGreaterThan(0)
   expect(commands).toBe(5)
   expect(now).toHaveBeenCalledTimes(0)
+})
+
+test('without the profiler a timer made after loading reads no stack and finds no site', () => {
+  // Count the stacks made and the maps searched while the loaded mod makes
+  // timers.
+  frame(6)
+  const made = Error
+  let stacks = 0
+  globalThis.Error = new Proxy(made, {
+    // The library's build may call Error without new.
+    apply(target, self, args) {
+      stacks++
+      return Reflect.apply(target, self, args) as Error
+    },
+    construct(target, args) {
+      stacks++
+      return Reflect.construct(target, args) as Error
+    },
+  })
+  const spy = spyOn(Map.prototype, 'get')
+  const timers = []
+  let lookups = 0
+  try {
+    for (let i = 0; i < 3; i++) {
+      timers.push(after(60, () => {}))
+      timers.push(every(60, () => {}))
+      timers.push(sequence(() => 60))
+    }
+  } finally {
+    globalThis.Error = made
+    lookups = spy.mock.calls.length
+    spy.mockRestore()
+  }
+
+  // End the timers so that later tests count none of them.
+  for (const timer of timers) {
+    timer.cancel()
+  }
+  expect({ stacks, lookups }).toEqual({ stacks: 0, lookups: 0 })
 })
 
 test('the profiler times each handler by where it was registered', () => {

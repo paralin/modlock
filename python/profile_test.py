@@ -172,6 +172,14 @@ class ProfileTest(unittest.TestCase):
         finally:
             del modlock._services["modlock.profile"]
 
+    def test_6_a_command_while_not_profiling_names_no_site(self) -> None:
+        # The command's run waits for the next frame without a kind to time it
+        # by, since it times itself only while profiling.
+        before = len(modlock._entries)
+        deliver("Command", "CommandEvent", modlock.CommandEvent(player=0, line="go"))
+        self.assertEqual([entry.kind for entry in modlock._entries[before:]], [None])
+        frame(40)
+
 
 if __name__ == "__main__":
     unittest.main()

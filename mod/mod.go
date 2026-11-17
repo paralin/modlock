@@ -471,11 +471,14 @@ func (h *handlers) Serve(event *ServiceCall) (*ServiceReply, error) {
 func (h *handlers) Damage(event *DamageEvent) (*DamageResult, error) {
 	// Pass the hit through each handler, timed while profiling.
 	hit := event.CloneVT()
-	at := sitesOf["OnDamage"]
+	var at []*site
+	if profiling {
+		at = sitesOf["OnDamage"]
+	}
 	for i, handler := range h.damages {
 		var change *DamageResult
-		if profiling && i < len(at) {
-			timed(at[i], func() { change = handler(hit) })
+		if i < len(at) {
+			change = timedDamage(at[i], handler, hit)
 		} else {
 			change = handler(hit)
 		}
@@ -490,6 +493,14 @@ func (h *handlers) Damage(event *DamageEvent) (*DamageResult, error) {
 		return &DamageResult{}, nil
 	}
 	return &DamageResult{Amount: &hit.Amount}, nil
+}
+
+// timedDamage calls one damage handler with hit, timed against at. It holds
+// the closure timed needs, so the handler's change escapes only while
+// profiling.
+func timedDamage(at *site, handler func(*DamageEvent) *DamageResult, hit *DamageEvent) (change *DamageResult) {
+	timed(at, func() { change = handler(hit) })
+	return change
 }
 
 // Damaged runs the damaged handlers.
@@ -540,7 +551,14 @@ func (h *handlers) ModifierFired(event *ModifierFiredEvent) error {
 	if event.GetName() == respawnedEvent && len(spawns.handlers) != 0 {
 		respawned(PlayerOf(event.GetPlayer()))
 	}
-	eachTimed(h.modifiers[event.GetName()], "OnModifierEvent "+event.GetName(), event)
+	listed := h.modifiers[event.GetName()]
+	if !profiling {
+		for _, handler := range listed {
+			handler(event)
+		}
+		return nil
+	}
+	eachTimed(listed, "OnModifierEvent "+event.GetName(), event)
 	return nil
 }
 

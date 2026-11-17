@@ -202,3 +202,34 @@ func TestProfileListsSlowEvents(t *testing.T) {
 		t.Errorf("listed the slow events twice: %+v", again.Slow)
 	}
 }
+
+func TestProfileOffLooksNothingUp(t *testing.T) {
+	// Load the mod, then swap in empty site tables, which a lookup that misses
+	// would fill.
+	resetClock(t)
+	frame(1)
+	heldProfiled, heldByKey := profiled, sitesByKey
+	profiled, sitesByKey = nil, map[string]*site{}
+	t.Cleanup(func() { profiled, sitesByKey = heldProfiled, heldByKey })
+
+	// Make each kind of timer, as a loaded mod does each frame.
+	for range 3 {
+		After(time.Minute, func() {})
+		Every(time.Minute, func() {})
+		Sequence(func(int) (time.Duration, bool) { return time.Minute, true })
+	}
+	if len(sitesByKey) != 0 || len(profiled) != 0 {
+		t.Fatalf("making timers while not profiling looked up %d sites", len(sitesByKey))
+	}
+
+	// A modifier event of a long name, which no handler takes, allocates no
+	// kind for the profiler.
+	event := &ModifierFiredEvent{Name: "modifier_event_with_a_long_name_for_the_test"}
+	if allocs := testing.AllocsPerRun(100, func() {
+		if err := registered.ModifierFired(event); err != nil {
+			t.Fatal(err)
+		}
+	}); allocs != 0 {
+		t.Fatalf("a modifier event while not profiling allocated %v times", allocs)
+	}
+}

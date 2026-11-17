@@ -1603,11 +1603,17 @@ local handlers: ModHandlers = {
 		-- Claim the command and run its handler with the next frame. The server
 		-- reads a client's commands under a CPU budget and drops the client when
 		-- one handler spends it; slow work in a frame only delays that frame.
+		-- The handler times itself while profiling, so a command while nobody
+		-- profiles names no site.
 		local player = event.player
 		schedule(0, function()
+			if profiling then
+				timedCall("command /" .. (name :: string), handler, player, args or "")
+				return nil
+			end
 			handler(player, args or "")
 			return nil
-		end, "command /" .. (name :: string), handler)
+		end)
 		return { claimed = true }
 	end,
 

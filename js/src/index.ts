@@ -50,7 +50,8 @@ import { endServiceCall } from './service-later.js'
 import {
   clock,
   each,
-  eachWith,
+  each2,
+  each3,
   frameEnded,
   frameStarted,
   profile,
@@ -482,7 +483,7 @@ function respawned(player: Player): void {
     return
   }
   spawnedAt.set(player.slot, frameCount)
-  eachWith(spawns, spawnsSites, (handler) => handler(player, pawn))
+  each2(spawns, spawnsSites, player, pawn)
 }
 
 /** onFrame calls handler once per server frame. */
@@ -933,16 +934,12 @@ const handlers: ModHandlers = {
   },
 
   input(event) {
-    eachWith(inputs, inputsSites, (handler) =>
-      handler(event.player, event.pressed, event.released),
-    )
+    each3(inputs, inputsSites, event.player, event.pressed, event.released)
   },
 
   restored(event) {
     settleRestore(event.player, event.error || undefined)
-    eachWith(restoreds, restoredsSites, (handler) =>
-      handler(event.player, event.error || undefined),
-    )
+    each2(restoreds, restoredsSites, event.player, event.error || undefined)
   },
 
   npcsRestored(event) {
@@ -962,8 +959,12 @@ const handlers: ModHandlers = {
   },
 
   settingChanged(event) {
-    eachWith(settingChanges, settingChangesSites, (handler) =>
-      handler(event.player, event.key, event.value),
+    each3(
+      settingChanges,
+      settingChangesSites,
+      event.player,
+      event.key,
+      event.value,
     )
   },
 

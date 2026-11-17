@@ -43,18 +43,39 @@ var clock struct {
 	timers []*Timer
 }
 
+// afterAnywhere, everyAnywhere and sequenceAnywhere are the sites of timers
+// made while nobody profiles, made once so that making a timer then walks no
+// stack and looks nothing up.
+var (
+	afterAnywhere    = siteAt("After", "")
+	everyAnywhere    = siteAt("Every", "")
+	sequenceAnywhere = siteAt("Sequence", "")
+)
+
+// located reports whether a timer made now records where it was made: while
+// profiling, and while the mod loads, before the first frame, so that the
+// timers a mod starts with keep their lines at the cost of one stack walk
+// each.
+func located() bool {
+	return profiling || !clock.known
+}
+
+// timerSite returns the site of a timer of kind made by the mod's caller,
+// or anywhere when the timer records no location. Call it directly from the
+// function the mod called.
+func timerSite(kind string, anywhere *site) *site {
+	if !located() {
+		return anywhere
+	}
+	return siteAt(kind, caller(3))
+}
+
 // After runs fn once, delay from now.
 func After(delay time.Duration, fn func()) *Timer {
-	// Finding the caller costs a stack walk, so a timer made while nobody
-	// profiles shares one site.
-	at := ""
-	if profiling {
-		at = caller(2)
-	}
 	return schedule(delay, func() (time.Duration, bool) {
 		fn()
 		return 0, false
-	}, siteAt("After", at))
+	}, timerSite("After", afterAnywhere))
 }
 
 // soon runs fn with the next frame, untimed as a timer, for the library's own
@@ -71,7 +92,7 @@ func Every(interval time.Duration, fn func()) *Timer {
 	return schedule(interval, func() (time.Duration, bool) {
 		fn()
 		return interval, true
-	}, siteAt("Every", caller(2)))
+	}, timerSite("Every", everyAnywhere))
 }
 
 // Sequence calls fn on the next frame with the number of times it has run,
@@ -82,7 +103,7 @@ func Sequence(fn func(run int) (wait time.Duration, again bool)) *Timer {
 	return schedule(0, func() (time.Duration, bool) {
 		runs++
 		return fn(runs)
-	}, siteAt("Sequence", caller(2)))
+	}, timerSite("Sequence", sequenceAnywhere))
 }
 
 // schedule adds a timer whose first run is delay away.

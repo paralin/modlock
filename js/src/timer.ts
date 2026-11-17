@@ -52,14 +52,32 @@ class Entry implements Timer {
 /** now is the game time of the latest frame, unset before the first. */
 let now: number | undefined
 
+/**
+ * afterAnywhere, everyAnywhere and sequenceAnywhere are the sites of timers
+ * made while nobody profiles, made once so that making a timer then reads no
+ * stack and looks nothing up.
+ */
+const afterAnywhere = siteAt('after', '')
+const everyAnywhere = siteAt('every', '')
+const sequenceAnywhere = siteAt('sequence', '')
+
+/**
+ * located reports whether a timer made now records where it was made: while
+ * profiling, and while the mod loads, before the first frame, so that the
+ * timers a mod starts with keep their lines at the cost of one stack each.
+ */
+function located(): boolean {
+  return profile.on || now === undefined
+}
+
 /** entries are the timers that have not finished. */
 let entries: Entry[] = []
 
 /** after runs fn once, seconds from now. */
 export function after(seconds: number, fn: () => void): Timer {
   // Finding the caller costs a stack, so a timer made while nobody profiles
-  // shares one site.
-  const at = profile.on ? site('after') : siteAt('after', '')
+  // shares its kind's site once the mod has loaded.
+  const at = located() ? site('after') : afterAnywhere
   return schedule(
     seconds,
     () => {
@@ -93,7 +111,7 @@ export function every(seconds: number, fn: () => void): Timer {
       fn()
       return seconds
     },
-    site('every'),
+    located() ? site('every') : everyAnywhere,
   )
 }
 
@@ -104,7 +122,11 @@ export function every(seconds: number, fn: () => void): Timer {
  */
 export function sequence(fn: (run: number) => number | void): Timer {
   let run = 0
-  return schedule(0, () => fn(++run) ?? undefined, site('sequence'))
+  return schedule(
+    0,
+    () => fn(++run) ?? undefined,
+    located() ? site('sequence') : sequenceAnywhere,
+  )
 }
 
 /** schedule adds a timer whose first run is delay seconds away. */
