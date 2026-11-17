@@ -169,6 +169,50 @@ test('without the profiler a timer made after loading reads no stack and finds n
   expect({ stacks, lookups }).toEqual({ stacks: 0, lookups: 0 })
 })
 
+/** counting counts the Error stacks fn makes and the keys it looks up in maps. */
+function counting(fn: () => void): { stacks: number; keys: unknown[] } {
+  const made = Error
+  let stacks = 0
+  globalThis.Error = new Proxy(made, {
+    // The library's build may call Error without new.
+    apply(target, self, args) {
+      stacks++
+      return Reflect.apply(target, self, args) as Error
+    },
+    construct(target, args) {
+      stacks++
+      return Reflect.construct(target, args) as Error
+    },
+  })
+  const spy = spyOn(Map.prototype, 'get')
+  const keys: unknown[] = []
+  try {
+    fn()
+  } finally {
+    globalThis.Error = made
+    for (const call of spy.mock.calls) {
+      keys.push(call[0] as unknown)
+    }
+    spy.mockRestore()
+  }
+  return { stacks, keys }
+}
+
+test('without the profiler a modifier event looks up no sites', () => {
+  // An event no handler takes, and one a handler takes, are each looked up
+  // once, for their handlers.
+  const looked = counting(() => {
+    for (const name of ['PLAYER_RESPAWNED', 'PARRY_SUCCESS']) {
+      deliver('ModifierFired', ModifierFiredEvent.toBinary({ name }))
+    }
+  })
+  expect(
+    looked.keys.filter(
+      (key) => key === 'PLAYER_RESPAWNED' || key === 'PARRY_SUCCESS',
+    ),
+  ).toEqual(['PLAYER_RESPAWNED', 'PARRY_SUCCESS'])
+})
+
 test('the profiler times each handler by where it was registered', () => {
   // The first read turns timing on and reports nothing yet.
   expect(profileCall('read')?.sites).toEqual([])

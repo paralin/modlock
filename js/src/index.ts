@@ -752,6 +752,9 @@ const modifierEvents = new Map<
   ((event: ModifierFiredEvent) => void)[]
 >()
 const modifierSites = new Map<string, Site[]>()
+
+/** noSites stands for the sites of handlers nobody profiles. */
+const noSites: Site[] = []
 const launches: ((projectile: LaunchEvent) => void)[] = []
 const launchesSites: Site[] = []
 const impacts: ((impact: ImpactEvent) => void)[] = []
@@ -880,8 +883,10 @@ const handlers: ModHandlers = {
     let amount = event.amount
     let i = 0
     for (const handler of damages) {
-      const counted = damagesSites[i++]
-      const start = profile.on ? clock() : -1
+      // Only a profiled handler reads its site and the clock.
+      const counted = profile.on ? damagesSites[i] : undefined
+      i++
+      const start = counted ? clock() : -1
       const change = handler({ ...event, amount })
       if (start >= 0) {
         spent(counted, clock() - start)
@@ -926,9 +931,15 @@ const handlers: ModHandlers = {
     if (event.name === respawnedEvent && spawns.length !== 0) {
       respawned(event.player)
     }
+    // An event no handler takes builds nothing, and only a profiled one
+    // looks up its handlers' sites.
+    const handlers = modifierEvents.get(event.name)
+    if (handlers === undefined) {
+      return
+    }
     each(
-      modifierEvents.get(event.name) ?? [],
-      modifierSites.get(event.name) ?? [],
+      handlers,
+      profile.on ? (modifierSites.get(event.name) ?? noSites) : noSites,
       event,
     )
   },

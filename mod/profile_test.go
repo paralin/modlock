@@ -234,6 +234,31 @@ func TestProfileOffLooksNothingUp(t *testing.T) {
 	}
 }
 
+func TestProfileOffCommandFindsNoSite(t *testing.T) {
+	// Load a mod with a command.
+	resetClock(t)
+	frame(1)
+	runs := 0
+	Command("offsite", func(Player, string) { runs++ })
+	at := registered.commandSites["offsite"]
+	t.Cleanup(func() {
+		profiling = false
+		delete(registered.commands, "offsite")
+		delete(registered.commandSites, "offsite")
+	})
+
+	// A command typed while nobody profiles looks up no site, so it runs
+	// untimed even when profiling starts before its frame.
+	if _, err := registered.Command(&CommandEvent{Line: "offsite"}); err != nil {
+		t.Fatal(err)
+	}
+	profiling = true
+	frame(2)
+	if runs != 1 || at.calls != 0 {
+		t.Fatalf("ran %d times and timed %d, want 1 untimed run", runs, at.calls)
+	}
+}
+
 func TestProfileSiteTableIsBounded(t *testing.T) {
 	// Start from empty site tables.
 	heldProfiled, heldByKey, heldOverflow := profiled, sitesByKey, overflowSite

@@ -403,7 +403,10 @@ func (h *handlers) Command(event *CommandEvent) (*CommandResult, error) {
 	// reads a client's commands under a CPU budget and drops the client when
 	// one handler spends it; slow work in a frame only delays that frame.
 	player, args := PlayerOf(event.GetPlayer()), strings.TrimSpace(args)
-	at := h.commandSites[name]
+	var at *site
+	if profiling {
+		at = h.commandSites[name]
+	}
 	soon(func() {
 		if profiling && at != nil {
 			timed(at, func() { handler(player, args) })
