@@ -273,6 +273,31 @@ TEST(ModFrames, ProfilesOnlyForTheLibrarysMark) {
   EXPECT_TRUE(mod.profiling());
 }
 
+TEST(ModFrames, ProfilesOnlyForAReportUnder1MiB) {
+  // A whole, marked report over 1 MiB is refused before it is parsed, and one
+  // of exactly 1 MiB is read.
+  const auto report = [](size_t bytes) {
+    constexpr std::string_view kStart = R"({"modlock":1,"frames":{},"sites":[)";
+    constexpr std::string_view kEnd = R"(],"slow":[],"slowMore":0})";
+    std::string text(kStart);
+    while (text.size() + kEnd.size() + 3 <= bytes) {
+      text += text.ends_with('[') ? "{}" : ",{}";
+    }
+    text.append(bytes - text.size() - kEnd.size(), ' ');
+    return text + std::string(kEnd);
+  };
+  const auto over = report((size_t{1} << 20) + 1);
+  const auto at = report(size_t{1} << 20);
+  ASSERT_EQ(over.size(), (size_t{1} << 20) + 1);
+  ASSERT_EQ(at.size(), size_t{1} << 20);
+  ModFrames mod;
+  const auto now = ModFrames::Clock::now();
+  mod.Served("read", true, over, now);
+  EXPECT_FALSE(mod.profiling());
+  mod.Served("read", true, at, now);
+  EXPECT_TRUE(mod.profiling());
+}
+
 TEST(ModFrames, ProfilingEndsWhenTheReaderStopsReading) {
   // Profile from a read, then let time pass with no read.
   ModFrames mod;

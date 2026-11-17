@@ -156,3 +156,5 @@ nothing.
   `modlock-host`, compiles from source with the SDK, and the host loads a
   native plugin only when it was built from the same SDK source and headers
   (see [native plugins](/internals/native-plugins)).
+- The host reads a mod's report only up to 1 MiB, past the largest a library
+  writes; a longer reply leaves the minute line off.

@@ -19,13 +19,19 @@ double Milliseconds(FrameTiming::Clock::duration duration) {
 // g_profiled counts the ModFrames that are on.
 std::atomic<uint32_t> g_profiled{0};
 
+// kReportBytes bounds the report the frame thread parses. A library's largest,
+// 514 rows and 16 slow events whose every name byte escapes to six, is about
+// 860 KB; a typical one is under 200 KB.
+constexpr size_t kReportBytes = size_t{1} << 20;
+
 // IsProfileReport reports whether payload is a library's profiler report: a
 // JSON object of its mark "modlock":1, its frames, its sites and slow events,
 // and its slowMore count. A mod that serves the service itself writes no mark.
-// A read arrives once a second, so parsing it costs no frame.
+// The parse runs on the frame thread, about once a second; a payload over
+// kReportBytes is refused unparsed, so no reply costs more than parsing 1 MiB.
 bool IsProfileReport(std::string_view payload) {
   // Each library's report starts with its mark, so most else fails at once.
-  if (!payload.starts_with(R"({"modlock")")) {
+  if (payload.size() > kReportBytes || !payload.starts_with(R"({"modlock")")) {
     return false;
   }
   google::protobuf::Struct root;
