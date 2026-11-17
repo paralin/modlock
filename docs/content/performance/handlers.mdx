@@ -92,10 +92,10 @@ than 4 ms. It publishes the mod either way.
   timer whose callback runs another timed handler counts that work in both
   rows. Rows can add up to more than the frame, and the widths in a flame
   graph are not shares of one total.
-- A mod holds at most 512 rows, and each kind and line keeps at most 120
-  bytes. Past that, new handlers, such as commands of new names, count to one
-  row named `other`. The session holds at most 1024 rows of a mod in one
-  table, the rest counted the same way.
+- A mod holds at most 512 rows plus one row named `other`, and each kind and
+  line keeps at most 120 bytes. Past 512, new handlers, such as commands of
+  new names, count to `other`. The session holds at most 1024 rows of a mod
+  in one table plus its own `other` row, which counts the rest.
 - Interface presses and input changes have one row each, `ui press` and
   `ui input`.
 
@@ -126,6 +126,11 @@ and work cover all its frames, but the engine and mods split covers only the
 frames since the profiler started, and the line does not say how many those
 were.
 
+Profiling ends with its reader. `modlock dev` and `modlock play` tell each mod
+to stop when they exit, and the host stops every mod's profiler when the
+program that reads it disconnects, when no read has come for 30 seconds, and
+when the mod stops or reloads.
+
 The split is by phase, not by owner: engine is the game's own frame, and mods
 is the work modlock runs after it. A mod's event handler that the game's frame
 calls at once, such as a damage handler, counts as engine, and is not in that
@@ -146,5 +151,7 @@ nothing.
   totals, or times that overflow them; a library's own reply in a session
   comes nowhere near those limits.
 - The native SDK's exported frame timing classes changed size with the
-  profiler. A C++ consumer built against an earlier `modlock_sdk` must be
-  rebuilt against this one.
+  profiler. That breaks no binary: every C++ consumer in the build, such as
+  `modlock-host`, compiles from source with the SDK, and the host loads a
+  native plugin only when it was built from the same SDK source and headers
+  (see [native plugins](/internals/native-plugins)).
