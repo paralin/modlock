@@ -108,13 +108,24 @@ class MODLOCK_API ModFrames {
   // far. While any ModFrames is on, FrameProfiling is true.
   void Profile(bool on);
 
+  // kUnread is how long the summary stays on after the last read the mod's
+  // library answered: three of the profiler's 10 s reports, which it reads
+  // each second. A reader that went away without a stop ends it so.
+  static constexpr Clock::duration kUnread = std::chrono::seconds(30);
+
   // Served turns the summary on or off after one call of method to the
-  // profiler service, which the mod answered with payload, or failed when
-  // served is false. Only a read the mod's library answered with its report,
-  // a JSON object that starts with its frames, turns the summary on: a mod
-  // that serves the service itself, a library that refuses it and a failed
-  // read leave it off. A stop turns it off whatever the answer.
-  void Served(std::string_view method, bool served, std::string_view payload);
+  // profiler service at now, which the mod answered with payload, or failed
+  // when served is false. Only a read the mod's library answered with its
+  // report, a JSON object of its frames, sites, slow events and slowMore
+  // count, turns the summary on: a mod that serves the service itself, a
+  // library that refuses it and a failed read leave it off. A stop turns it
+  // off whatever the answer.
+  void Served(std::string_view method, bool served, std::string_view payload,
+              Clock::time_point now);
+
+  // Unread reports whether the summary is on but no read turned it on in
+  // the kUnread before now, so the reader has gone.
+  [[nodiscard]] bool Unread(Clock::time_point now) const { return on_ && now - read_ >= kUnread; }
 
   // profiling reports whether the summary is on.
   [[nodiscard]] bool profiling() const { return on_; }
@@ -131,6 +142,8 @@ class MODLOCK_API ModFrames {
   void Reset();
 
   bool on_ = false;
+  // read_ is when the last read the library answered arrived.
+  Clock::time_point read_;
   Clock::time_point started_;
   uint32_t frames_ = 0;
   uint32_t over_ = 0;

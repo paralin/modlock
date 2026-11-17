@@ -221,6 +221,10 @@ class MODLOCK_API WasmHost {
                                                              std::string_view method,
                                                              std::string_view payload);
 
+  // StopProfiling stops every profiled mod's profiler, as when the program
+  // reading it has gone.
+  void StopProfiling();
+
  private:
   struct Impl;
   std::unique_ptr<Impl> impl_;

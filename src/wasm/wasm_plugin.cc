@@ -247,12 +247,25 @@ std::expected<std::string, std::string> WasmPlugin::Serve(const wasm::ServiceCal
   auto reply = mod_.Serve(call);
   if (call.service() == kProfileService) {
     minute_.Served(call.method(), reply.has_value(),
-                   reply ? std::string_view(reply->payload()) : std::string_view());
+                   reply ? std::string_view(reply->payload()) : std::string_view(),
+                   std::chrono::steady_clock::now());
   }
   if (!reply) {
     return std::unexpected(reply.error());
   }
   return std::move(*reply->mutable_payload());
+}
+
+void WasmPlugin::StopProfiling() {
+  // Stop the mod's library, which also turns the frame summary off.
+  if (!minute_.profiling()) {
+    return;
+  }
+  wasm::ServiceCall stop;
+  stop.set_service(std::string(kProfileService));
+  stop.set_method("stop");
+  static_cast<void>(Serve(stop));
+  minute_.Profile(false);
 }
 
 std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
@@ -338,7 +351,9 @@ void WasmPlugin::Halt() {
   }
 
   // Release the instance last, since the steps above may still reach it.
+  // The next instance's library starts unprofiled, and so does its summary.
   instance_.reset();
+  minute_.Profile(false);
 }
 
 void WasmPlugin::ListenForRestart() {
@@ -588,9 +603,12 @@ void WasmPlugin::Tick() {
     frames_resume_ = ended + spent;
   }
 
-  // Log a summary of the profiled mod's frames once a minute.
+  // Log a summary of the profiled mod's frames once a minute, and stop the
+  // profiling a reader left without a stop.
   if (minute_.profiling()) {
-    if (auto summary = minute_.Record(began, ended)) {
+    if (minute_.Unread(ended)) {
+      StopProfiling();
+    } else if (auto summary = minute_.Record(began, ended)) {
       Log(*summary);
     }
   }

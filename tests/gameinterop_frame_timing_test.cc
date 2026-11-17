@@ -6,6 +6,7 @@
 #include <chrono>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "modlock/gameinterop/frame_timing.h"
 
@@ -202,34 +203,71 @@ TEST(ModFrames, SummarizesNothingUntilProfiled) {
 
 TEST(ModFrames, ProfilesOnlyWhenTheLibraryAnsweredTheRead) {
   ModFrames mod;
+  const auto now = ModFrames::Clock::now();
+  constexpr std::string_view kReport =
+      R"({"frames":{"kind":"frame"},"sites":[],"slow":[],"slowMore":0})";
 
   // A mod that serves modlock.profile itself, a library that refuses it and
   // a failed read leave the summary off.
-  mod.Served("read", true, R"("own read")");
+  mod.Served("read", true, R"("own read")", now);
   EXPECT_FALSE(mod.profiling());
-  mod.Served("read", true, "");
+  mod.Served("read", true, "", now);
   EXPECT_FALSE(mod.profiling());
-  mod.Served("read", false, "");
+  mod.Served("read", false, "", now);
   EXPECT_FALSE(mod.profiling());
   EXPECT_FALSE(FrameProfiling());
 
   // The library's report turns it on, as Python writes it too, and a later
   // failed read turns it off.
-  mod.Served("read", true, R"({"frames":{"kind":"frame"},"sites":[]})");
+  mod.Served("read", true, kReport, now);
   EXPECT_TRUE(mod.profiling());
-  mod.Served("read", false, "");
+  mod.Served("read", false, "", now);
   EXPECT_FALSE(mod.profiling());
-  mod.Served("read", true, R"({"frames": {"kind": "frame"}, "sites": []})");
+  mod.Served("read", true,
+             R"({"frames": {"kind": "frame"}, "sites": [], "slow": [], "slowMore": 0})", now);
   EXPECT_TRUE(mod.profiling());
   EXPECT_TRUE(FrameProfiling());
 
   // A stop turns it off whatever the answer, and other methods change
   // nothing.
-  mod.Served("other", false, "");
+  mod.Served("other", false, "", now);
   EXPECT_TRUE(mod.profiling());
-  mod.Served("stop", false, "");
+  mod.Served("stop", false, "", now);
   EXPECT_FALSE(mod.profiling());
   EXPECT_FALSE(FrameProfiling());
+}
+
+TEST(ModFrames, ProfilesOnlyForAWholeReport) {
+  // A mod's own reply that starts as a report but is not one leaves the
+  // summary off.
+  ModFrames mod;
+  const auto now = ModFrames::Clock::now();
+  for (const std::string_view reply :
+       {R"({"frames":0})", R"({"frames":{"kind":"frame"})", R"({"frames":{},"sites":[],"slow":[])",
+        R"({"frames":{},"sites":[],"slow":[],"slowMore":"0"})",
+        R"({"frames":{},"sites":[],"slow":[],"slowMore":0)"}) {
+    mod.Served("read", true, reply, now);
+    EXPECT_FALSE(mod.profiling()) << reply;
+  }
+  mod.Served("read", true, R"({"frames":{},"sites":[],"slow":[],"slowMore":0})", now);
+  EXPECT_TRUE(mod.profiling());
+}
+
+TEST(ModFrames, ProfilingEndsWhenTheReaderStopsReading) {
+  // Profile from a read, then let time pass with no read.
+  ModFrames mod;
+  const auto read = ModFrames::Clock::now();
+  constexpr std::string_view kReport = R"({"frames":{},"sites":[],"slow":[],"slowMore":0})";
+  mod.Served("read", true, kReport, read);
+  EXPECT_FALSE(mod.Unread(read + ModFrames::kUnread - std::chrono::milliseconds(1)));
+  EXPECT_TRUE(mod.Unread(read + ModFrames::kUnread));
+  EXPECT_EQ(ModFrames::kUnread, std::chrono::seconds(30));
+
+  // A later read starts the wait again, and a mod that is off is never unread.
+  mod.Served("read", true, kReport, read + std::chrono::seconds(20));
+  EXPECT_FALSE(mod.Unread(read + ModFrames::kUnread));
+  mod.Served("stop", true, "", read);
+  EXPECT_FALSE(mod.Unread(read + std::chrono::hours(1)));
 }
 
 }  // namespace

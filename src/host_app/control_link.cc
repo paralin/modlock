@@ -303,8 +303,10 @@ void ControlLink::RunRequests(WasmHost& mods) {
     }
   }
 
-  // Once the controller is gone, no answer comes for the calls it holds.
+  // Once the controller is gone, no answer comes for the calls it holds, and
+  // nobody reads the mods' profilers.
   if (closed) {
+    mods.StopProfiling();
     auto calls = std::move(calls_);
     calls_.clear();
     for (auto& [id, reply] : calls) {

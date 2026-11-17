@@ -185,6 +185,25 @@ func TestProfilerSkipsAModWithoutIt(t *testing.T) {
 	}
 }
 
+func TestProfilerStopsTheModsWhenItEnds(t *testing.T) {
+	// Follow one mod, then end the session before the first read.
+	prof := newProfiler(&printer{}, nil, false)
+	prof.started("timed")
+	var sent []*control.ModCall
+	var live []bool
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	prof.run(ctx, callRecorder(func(ctx context.Context, call *control.ModCall) {
+		sent = append(sent, call)
+		live = append(live, ctx.Err() == nil)
+	}))
+
+	// The profiler told the mod to stop, on a context still open.
+	if len(sent) != 1 || sent[0].GetMod() != "timed" || sent[0].GetMethod() != "stop" || !live[0] {
+		t.Fatalf("sent %v on live contexts %v, want one stop to timed", sent, live)
+	}
+}
+
 func TestProfilerWarnsOnceThenFolds(t *testing.T) {
 	// Collect the warnings of a profiler following one mod.
 	prof := newProfiler(&printer{}, nil, false)
@@ -351,3 +370,14 @@ func (c callCounter) Call(context.Context, *control.ModCall) error {
 }
 func (c callCounter) Wait() error { return nil }
 func (c callCounter) Stop()       {}
+
+// callRecorder is a server whose Call runs recorded with its context.
+type callRecorder func(context.Context, *control.ModCall)
+
+func (c callRecorder) Reload(context.Context, string) error { return nil }
+func (c callRecorder) Call(ctx context.Context, call *control.ModCall) error {
+	c(ctx, call)
+	return nil
+}
+func (c callRecorder) Wait() error { return nil }
+func (c callRecorder) Stop()       {}

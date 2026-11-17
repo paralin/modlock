@@ -228,6 +228,10 @@ class WasmPlugin final : public Plugin {
   // Serve delivers one call to a service the mod serves and returns its answer.
   std::expected<std::string, std::string> Serve(const wasm::ServiceCall& call);
 
+  // StopProfiling stops the mod's profiler, its library's and the host's
+  // summary of its frames, when it is on, as when its reader has gone.
+  void StopProfiling();
+
   // Log writes one line to the server log under the mod's name.
   void Log(std::string_view text);
 

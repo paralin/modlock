@@ -162,4 +162,10 @@ std::expected<std::string, std::string> WasmHost::Call(std::string_view mod,
   return found->second->Serve(call);
 }
 
+void WasmHost::StopProfiling() {
+  for (const auto& [name, plugin] : impl_->plugins) {
+    plugin->StopProfiling();
+  }
+}
+
 }  // namespace modlock

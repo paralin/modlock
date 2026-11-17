@@ -296,7 +296,7 @@ func (p *profiler) warnFolded() {
 }
 
 // run reads the mods' timings each second and reports them every 10 seconds
-// until ctx ends.
+// until ctx ends, then tells the mods to stop timing.
 func (p *profiler) run(ctx context.Context, running server) {
 	// Read each second and report every period until the session ends.
 	poll := time.NewTicker(profilePoll)
@@ -306,6 +306,7 @@ func (p *profiler) run(ctx context.Context, running server) {
 	for {
 		select {
 		case <-ctx.Done():
+			p.stop(ctx, running)
 			return
 		case <-poll.C:
 			p.poll(ctx, running)
@@ -318,9 +319,27 @@ func (p *profiler) run(ctx context.Context, running server) {
 	}
 }
 
+// profileStopWait is how long the stops sent at the end may take.
+const profileStopWait = time.Second
+
+// stop tells each mod that may serve the profiler to stop timing, so that a
+// session that outlives this reader, such as a dedicated server, does not
+// keep paying for it. ctx has ended, so the stops get a short time of their
+// own.
+func (p *profiler) stop(ctx context.Context, running server) {
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), profileStopWait)
+	defer cancel()
+	p.send(stopCtx, running, "stop")
+}
+
 // poll asks each running mod that serves the profiler for its timings.
 func (p *profiler) poll(ctx context.Context, running server) {
-	// Name a read for each mod that may serve the profiler, then send them
+	p.send(ctx, running, "read")
+}
+
+// send calls method of the profiler of each running mod that may serve it.
+func (p *profiler) send(ctx context.Context, running server, method string) {
+	// Name a call for each mod that may serve the profiler, then send them
 	// outside the lock.
 	p.mu.Lock()
 	var calls []*control.ModCall
@@ -332,7 +351,7 @@ func (p *profiler) poll(ctx context.Context, running server) {
 		calls = append(calls, &control.ModCall{
 			Mod:     mod,
 			Service: profileService,
-			Method:  "read",
+			Method:  method,
 			Id:      profileCallPrefix + strconv.FormatUint(p.calls, 10),
 		})
 	}

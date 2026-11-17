@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <format>
 
+#include "google/protobuf/struct.pb.h"
+#include "google/protobuf/util/json_util.h"
+
 namespace modlock::gameinterop {
 namespace {
 
@@ -15,6 +18,28 @@ double Milliseconds(FrameTiming::Clock::duration duration) {
 
 // g_profiled counts the ModFrames that are on.
 std::atomic<uint32_t> g_profiled{0};
+
+// IsProfileReport reports whether payload is a library's profiler report: a
+// JSON object of its frames, its sites and slow events, and its slowMore
+// count. A read arrives once a second, so parsing it costs no frame.
+bool IsProfileReport(std::string_view payload) {
+  // Each library's report starts with its frames, so most else fails at once.
+  if (!payload.starts_with(R"({"frames")")) {
+    return false;
+  }
+  google::protobuf::Struct root;
+  if (!google::protobuf::json::JsonStringToMessage(payload, &root).ok()) {
+    return false;
+  }
+  const auto is = [&](const char* key, google::protobuf::Value::KindCase kind) {
+    const auto found = root.fields().find(key);
+    return found != root.fields().end() && found->second.kind_case() == kind;
+  };
+  return is("frames", google::protobuf::Value::kStructValue) &&
+         is("sites", google::protobuf::Value::kListValue) &&
+         is("slow", google::protobuf::Value::kListValue) &&
+         is("slowMore", google::protobuf::Value::kNumberValue);
+}
 
 }  // namespace
 
@@ -135,11 +160,14 @@ void ModFrames::Profile(bool on) {
   }
 }
 
-void ModFrames::Served(std::string_view method, bool served, std::string_view payload) {
-  // Each library's report starts with its frames, as {"frames":{ or, from
-  // Python's encoder, {"frames": {.
+void ModFrames::Served(std::string_view method, bool served, std::string_view payload,
+                       Clock::time_point now) {
   if (method == "read") {
-    Profile(served && payload.starts_with(R"({"frames")"));
+    const bool report = served && IsProfileReport(payload);
+    Profile(report);
+    if (report) {
+      read_ = now;
+    }
   } else if (method == "stop") {
     Profile(false);
   }
