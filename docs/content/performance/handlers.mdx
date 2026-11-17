@@ -152,9 +152,11 @@ nothing.
   totals, or times that overflow them; a library's own reply in a session
   comes nowhere near those limits.
 - The native SDK's exported frame timing classes changed size with the
-  profiler. That breaks no binary: every C++ consumer in the build, such as
-  `modlock-host`, compiles from source with the SDK, and the host loads a
-  native plugin only when it was built from the same SDK source and headers
-  (see [native plugins](/internals/native-plugins)).
+  profiler. The loader refuses a native plugin built against other SDK
+  headers on its ABI check, before it creates the plugin (see
+  [native plugins](/internals/native-plugins)). Nothing checks a plugin's
+  static initializers, which run when the library loads, before that check,
+  or a program that links the SDK library directly; built against the older
+  headers, either reads the classes at the wrong size.
 - The host reads a mod's report only up to 1 MiB, past the largest a library
   writes; a longer reply leaves the minute line off.
