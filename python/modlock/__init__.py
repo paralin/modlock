@@ -1025,6 +1025,12 @@ class DamageEvent:
     hit_group: int = 0
     # amount is the hit's damage before resistances.
     amount: float = 0.0
+    # victim_player is the slot of the player whose hero takes the hit, or -1
+    # for a unit.
+    victim_player: Player
+    # attacker_player is the slot of the player whose hero is the attacker, or
+    # -1. It is the victim's own slot when a hero hits itself.
+    attacker_player: Player
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1055,6 +1061,12 @@ class DamagedEvent:
     # dealt is the hit's damage after resistances, before the victim's health
     # capped it.
     dealt: int = 0
+    # victim_player is the slot of the player whose hero took the hit, or -1 for
+    # a unit.
+    victim_player: Player
+    # attacker_player is the slot of the player whose hero is the attacker, or
+    # -1. It is the victim's own slot when a hero hit itself.
+    attacker_player: Player
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -3174,6 +3186,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(5, "flags", "uint64"),
             wire.Field(6, "hit_group", "int32"),
             wire.Field(7, "amount", "float"),
+            wire.Field(8, "victim_player", "int32", cls=Player, key="slot"),
+            wire.Field(9, "attacker_player", "int32", cls=Player, key="slot"),
         ],
     ),
     "DamageResult": (
@@ -3192,6 +3206,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(4, "health_lost", "int32"),
             wire.Field(5, "health_before", "int32"),
             wire.Field(6, "dealt", "int32"),
+            wire.Field(7, "victim_player", "int32", cls=Player, key="slot"),
+            wire.Field(8, "attacker_player", "int32", cls=Player, key="slot"),
         ],
     ),
     "KillEvent": (

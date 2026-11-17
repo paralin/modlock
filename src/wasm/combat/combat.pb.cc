@@ -297,7 +297,9 @@ inline constexpr DamagedEvent::Impl_::Impl_(
         ability_{0u},
         health_lost_{0},
         health_before_{0},
-        dealt_{0} {}
+        dealt_{0},
+        victim_player_{0},
+        attacker_player_{0} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR DamagedEvent::DamagedEvent(::_pbi::ConstantInitialized)
@@ -354,7 +356,9 @@ inline constexpr DamageEvent::Impl_::Impl_(
         ability_{0u},
         flags_{::uint64_t{0u}},
         hit_group_{0},
-        amount_{0} {}
+        amount_{0},
+        victim_player_{0},
+        attacker_player_{0} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR DamageEvent::DamageEvent(::_pbi::ConstantInitialized)
@@ -535,7 +539,7 @@ const ::uint32_t
         protodesc_cold) = {
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_._has_bits_),
-        10, // hasbit index offset
+        12, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.victim_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.attacker_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.inflictor_),
@@ -543,6 +547,8 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.flags_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.hit_group_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.amount_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.victim_player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageEvent, _impl_.attacker_player_),
         0,
         1,
         2,
@@ -550,6 +556,8 @@ const ::uint32_t
         4,
         5,
         6,
+        7,
+        8,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamageResult, _impl_._has_bits_),
         5, // hasbit index offset
@@ -559,19 +567,23 @@ const ::uint32_t
         1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_._has_bits_),
-        9, // hasbit index offset
+        11, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.victim_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.attacker_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.ability_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.health_lost_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.health_before_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.dealt_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.victim_player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::DamagedEvent, _impl_.attacker_player_),
         0,
         1,
         2,
         3,
         4,
         5,
+        6,
+        7,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::KillEvent, _impl_._has_bits_),
         8, // hasbit index offset
@@ -745,22 +757,22 @@ const ::uint32_t
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::combat::DamageEvent)},
-        {17, sizeof(::modlock::wasm::combat::DamageResult)},
-        {24, sizeof(::modlock::wasm::combat::DamagedEvent)},
-        {39, sizeof(::modlock::wasm::combat::KillEvent)},
-        {52, sizeof(::modlock::wasm::combat::LaunchEvent)},
-        {65, sizeof(::modlock::wasm::combat::ImpactEvent)},
-        {84, sizeof(::modlock::wasm::combat::ProjectileOptions)},
-        {91, sizeof(::modlock::wasm::combat::HitOptions)},
-        {106, sizeof(::modlock::wasm::combat::KillOptions)},
-        {117, sizeof(::modlock::wasm::combat::TraceOptions)},
-        {130, sizeof(::modlock::wasm::combat::TraceResponse)},
-        {135, sizeof(::modlock::wasm::combat::TraceHit)},
-        {146, sizeof(::modlock::wasm::combat::ModifierFiredEvent)},
-        {159, sizeof(::modlock::wasm::combat::HealEvent)},
-        {176, sizeof(::modlock::wasm::combat::LevelEvent)},
-        {185, sizeof(::modlock::wasm::combat::MeleeEvent)},
-        {196, sizeof(::modlock::wasm::combat::ParryEvent)},
+        {21, sizeof(::modlock::wasm::combat::DamageResult)},
+        {28, sizeof(::modlock::wasm::combat::DamagedEvent)},
+        {47, sizeof(::modlock::wasm::combat::KillEvent)},
+        {60, sizeof(::modlock::wasm::combat::LaunchEvent)},
+        {73, sizeof(::modlock::wasm::combat::ImpactEvent)},
+        {92, sizeof(::modlock::wasm::combat::ProjectileOptions)},
+        {99, sizeof(::modlock::wasm::combat::HitOptions)},
+        {114, sizeof(::modlock::wasm::combat::KillOptions)},
+        {125, sizeof(::modlock::wasm::combat::TraceOptions)},
+        {138, sizeof(::modlock::wasm::combat::TraceResponse)},
+        {143, sizeof(::modlock::wasm::combat::TraceHit)},
+        {154, sizeof(::modlock::wasm::combat::ModifierFiredEvent)},
+        {167, sizeof(::modlock::wasm::combat::HealEvent)},
+        {184, sizeof(::modlock::wasm::combat::LevelEvent)},
+        {193, sizeof(::modlock::wasm::combat::MeleeEvent)},
+        {204, sizeof(::modlock::wasm::combat::ParryEvent)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::combat::_DamageEvent_default_instance_._instance,
@@ -786,59 +798,62 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\n7github.com/paralin/modlock/src/wasm/co"
     "mbat/combat.proto\022\023modlock.wasm.combat\0326"
     "github.com/paralin/modlock/src/geometry/"
-    "geometry.proto\"\205\001\n\013DamageEvent\022\016\n\006victim"
+    "geometry.proto\"\265\001\n\013DamageEvent\022\016\n\006victim"
     "\030\001 \001(\r\022\020\n\010attacker\030\002 \001(\r\022\021\n\tinflictor\030\003 "
     "\001(\r\022\017\n\007ability\030\004 \001(\r\022\r\n\005flags\030\005 \001(\004\022\021\n\th"
-    "it_group\030\006 \001(\005\022\016\n\006amount\030\007 \001(\002\"L\n\014Damage"
-    "Result\022\022\n\005block\030\001 \001(\010H\000\210\001\001\022\023\n\006amount\030\002 \001"
-    "(\002H\001\210\001\001B\010\n\006_blockB\t\n\007_amount\"|\n\014DamagedE"
-    "vent\022\016\n\006victim\030\001 \001(\r\022\020\n\010attacker\030\002 \001(\r\022\017"
-    "\n\007ability\030\003 \001(\r\022\023\n\013health_lost\030\004 \001(\005\022\025\n\r"
-    "health_before\030\005 \001(\005\022\r\n\005dealt\030\006 \001(\005\"n\n\tKi"
-    "llEvent\022\016\n\006victim\030\001 \001(\r\022\025\n\rvictim_player"
-    "\030\002 \001(\005\022\020\n\010attacker\030\003 \001(\r\022\027\n\017attacker_pla"
-    "yer\030\004 \001(\005\022\017\n\007ability\030\005 \001(\r\"t\n\013LaunchEven"
-    "t\022\016\n\006entity\030\001 \001(\r\022\014\n\004name\030\002 \001(\t\022\r\n\005owner"
-    "\030\003 \001(\r\022\016\n\006player\030\004 \001(\005\022(\n\010position\030\005 \001(\013"
-    "2\026.modlock.geometry.Vec3\"\315\001\n\013ImpactEvent"
-    "\022\016\n\006entity\030\001 \001(\r\022\014\n\004name\030\002 \001(\t\022\r\n\005owner\030"
-    "\003 \001(\r\022\016\n\006player\030\004 \001(\005\022%\n\005start\030\005 \001(\0132\026.m"
-    "odlock.geometry.Vec3\022#\n\003end\030\006 \001(\0132\026.modl"
-    "ock.geometry.Vec3\022(\n\010position\030\007 \001(\0132\026.mo"
-    "dlock.geometry.Vec3\022\013\n\003hit\030\010 \001(\r\"P\n\021Proj"
-    "ectileOptions\022\r\n\005names\030\001 \003(\t\022\032\n\rkeep_mom"
-    "entum\030\002 \001(\010H\000\210\001\001B\020\n\016_keep_momentum\"\276\001\n\nH"
-    "itOptions\022\016\n\006victim\030\001 \001(\r\022\025\n\010attacker\030\002 "
-    "\001(\rH\000\210\001\001\022\026\n\tinflictor\030\003 \001(\rH\001\210\001\001\022\016\n\006amou"
-    "nt\030\004 \001(\002\022\026\n\thit_group\030\005 \001(\005H\002\210\001\001\022\024\n\007abil"
-    "ity\030\006 \001(\rH\003\210\001\001B\013\n\t_attackerB\014\n\n_inflicto"
-    "rB\014\n\n_hit_groupB\n\n\010_ability\"\211\001\n\013KillOpti"
-    "ons\022\016\n\006victim\030\001 \001(\r\022\025\n\010attacker\030\002 \001(\rH\000\210"
-    "\001\001\022\026\n\tinflictor\030\003 \001(\rH\001\210\001\001\022\024\n\007ability\030\004 "
-    "\001(\rH\002\210\001\001B\013\n\t_attackerB\014\n\n_inflictorB\n\n\010_"
-    "ability\"\254\001\n\014TraceOptions\022%\n\005start\030\001 \001(\0132"
-    "\026.modlock.geometry.Vec3\022#\n\003end\030\002 \001(\0132\026.m"
-    "odlock.geometry.Vec3\022\023\n\006layers\030\003 \001(\004H\000\210\001"
-    "\001\022\024\n\007exclude\030\004 \001(\004H\001\210\001\001\022\016\n\006ignore\030\005 \003(\rB"
-    "\t\n\007_layersB\n\n\010_exclude\";\n\rTraceResponse\022"
-    "*\n\003hit\030\001 \001(\0132\035.modlock.wasm.combat.Trace"
-    "Hit\"\201\001\n\010TraceHit\022(\n\010position\030\001 \001(\0132\026.mod"
-    "lock.geometry.Vec3\022&\n\006normal\030\002 \001(\0132\026.mod"
-    "lock.geometry.Vec3\022\023\n\013start_solid\030\003 \001(\010\022"
-    "\016\n\006entity\030\004 \001(\r\"c\n\022ModifierFiredEvent\022\014\n"
-    "\004name\030\001 \001(\t\022\016\n\006caster\030\002 \001(\r\022\016\n\006player\030\003 "
-    "\001(\005\022\016\n\006target\030\004 \001(\r\022\017\n\007ability\030\005 \001(\r\"\216\001\n"
-    "\tHealEvent\022\016\n\006target\030\001 \001(\r\022\025\n\rtarget_pla"
-    "yer\030\002 \001(\005\022\016\n\006healer\030\003 \001(\r\022\025\n\rhealer_play"
-    "er\030\004 \001(\005\022\017\n\007ability\030\005 \001(\r\022\017\n\007applied\030\006 \001"
-    "(\005\022\021\n\trequested\030\007 \001(\005\"9\n\nLevelEvent\022\014\n\004h"
-    "ero\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\r\n\005level\030\003 \001(\005"
-    "\"T\n\nMeleeEvent\022\020\n\010attacker\030\001 \001(\r\022\027\n\017atta"
-    "cker_player\030\002 \001(\005\022\r\n\005heavy\030\003 \001(\010\022\014\n\004hits"
-    "\030\004 \003(\r\"X\n\nParryEvent\022\017\n\007parrier\030\001 \001(\r\022\016\n"
-    "\006player\030\002 \001(\005\022\020\n\010attacker\030\003 \001(\r\022\027\n\017attac"
-    "ker_player\030\004 \001(\005B3Z1github.com/paralin/m"
-    "odlock/src/wasm/combat;combatb\006proto3"
+    "it_group\030\006 \001(\005\022\016\n\006amount\030\007 \001(\002\022\025\n\rvictim"
+    "_player\030\010 \001(\005\022\027\n\017attacker_player\030\t \001(\005\"L"
+    "\n\014DamageResult\022\022\n\005block\030\001 \001(\010H\000\210\001\001\022\023\n\006am"
+    "ount\030\002 \001(\002H\001\210\001\001B\010\n\006_blockB\t\n\007_amount\"\254\001\n"
+    "\014DamagedEvent\022\016\n\006victim\030\001 \001(\r\022\020\n\010attacke"
+    "r\030\002 \001(\r\022\017\n\007ability\030\003 \001(\r\022\023\n\013health_lost\030"
+    "\004 \001(\005\022\025\n\rhealth_before\030\005 \001(\005\022\r\n\005dealt\030\006 "
+    "\001(\005\022\025\n\rvictim_player\030\007 \001(\005\022\027\n\017attacker_p"
+    "layer\030\010 \001(\005\"n\n\tKillEvent\022\016\n\006victim\030\001 \001(\r"
+    "\022\025\n\rvictim_player\030\002 \001(\005\022\020\n\010attacker\030\003 \001("
+    "\r\022\027\n\017attacker_player\030\004 \001(\005\022\017\n\007ability\030\005 "
+    "\001(\r\"t\n\013LaunchEvent\022\016\n\006entity\030\001 \001(\r\022\014\n\004na"
+    "me\030\002 \001(\t\022\r\n\005owner\030\003 \001(\r\022\016\n\006player\030\004 \001(\005\022"
+    "(\n\010position\030\005 \001(\0132\026.modlock.geometry.Vec"
+    "3\"\315\001\n\013ImpactEvent\022\016\n\006entity\030\001 \001(\r\022\014\n\004nam"
+    "e\030\002 \001(\t\022\r\n\005owner\030\003 \001(\r\022\016\n\006player\030\004 \001(\005\022%"
+    "\n\005start\030\005 \001(\0132\026.modlock.geometry.Vec3\022#\n"
+    "\003end\030\006 \001(\0132\026.modlock.geometry.Vec3\022(\n\010po"
+    "sition\030\007 \001(\0132\026.modlock.geometry.Vec3\022\013\n\003"
+    "hit\030\010 \001(\r\"P\n\021ProjectileOptions\022\r\n\005names\030"
+    "\001 \003(\t\022\032\n\rkeep_momentum\030\002 \001(\010H\000\210\001\001B\020\n\016_ke"
+    "ep_momentum\"\276\001\n\nHitOptions\022\016\n\006victim\030\001 \001"
+    "(\r\022\025\n\010attacker\030\002 \001(\rH\000\210\001\001\022\026\n\tinflictor\030\003"
+    " \001(\rH\001\210\001\001\022\016\n\006amount\030\004 \001(\002\022\026\n\thit_group\030\005"
+    " \001(\005H\002\210\001\001\022\024\n\007ability\030\006 \001(\rH\003\210\001\001B\013\n\t_atta"
+    "ckerB\014\n\n_inflictorB\014\n\n_hit_groupB\n\n\010_abi"
+    "lity\"\211\001\n\013KillOptions\022\016\n\006victim\030\001 \001(\r\022\025\n\010"
+    "attacker\030\002 \001(\rH\000\210\001\001\022\026\n\tinflictor\030\003 \001(\rH\001"
+    "\210\001\001\022\024\n\007ability\030\004 \001(\rH\002\210\001\001B\013\n\t_attackerB\014"
+    "\n\n_inflictorB\n\n\010_ability\"\254\001\n\014TraceOption"
+    "s\022%\n\005start\030\001 \001(\0132\026.modlock.geometry.Vec3"
+    "\022#\n\003end\030\002 \001(\0132\026.modlock.geometry.Vec3\022\023\n"
+    "\006layers\030\003 \001(\004H\000\210\001\001\022\024\n\007exclude\030\004 \001(\004H\001\210\001\001"
+    "\022\016\n\006ignore\030\005 \003(\rB\t\n\007_layersB\n\n\010_exclude\""
+    ";\n\rTraceResponse\022*\n\003hit\030\001 \001(\0132\035.modlock."
+    "wasm.combat.TraceHit\"\201\001\n\010TraceHit\022(\n\010pos"
+    "ition\030\001 \001(\0132\026.modlock.geometry.Vec3\022&\n\006n"
+    "ormal\030\002 \001(\0132\026.modlock.geometry.Vec3\022\023\n\013s"
+    "tart_solid\030\003 \001(\010\022\016\n\006entity\030\004 \001(\r\"c\n\022Modi"
+    "fierFiredEvent\022\014\n\004name\030\001 \001(\t\022\016\n\006caster\030\002"
+    " \001(\r\022\016\n\006player\030\003 \001(\005\022\016\n\006target\030\004 \001(\r\022\017\n\007"
+    "ability\030\005 \001(\r\"\216\001\n\tHealEvent\022\016\n\006target\030\001 "
+    "\001(\r\022\025\n\rtarget_player\030\002 \001(\005\022\016\n\006healer\030\003 \001"
+    "(\r\022\025\n\rhealer_player\030\004 \001(\005\022\017\n\007ability\030\005 \001"
+    "(\r\022\017\n\007applied\030\006 \001(\005\022\021\n\trequested\030\007 \001(\005\"9"
+    "\n\nLevelEvent\022\014\n\004hero\030\001 \001(\r\022\016\n\006player\030\002 \001"
+    "(\005\022\r\n\005level\030\003 \001(\005\"T\n\nMeleeEvent\022\020\n\010attac"
+    "ker\030\001 \001(\r\022\027\n\017attacker_player\030\002 \001(\005\022\r\n\005he"
+    "avy\030\003 \001(\010\022\014\n\004hits\030\004 \003(\r\"X\n\nParryEvent\022\017\n"
+    "\007parrier\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\020\n\010attack"
+    "er\030\003 \001(\r\022\027\n\017attacker_player\030\004 \001(\005B3Z1git"
+    "hub.com/paralin/modlock/src/wasm/combat;"
+    "combatb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto_deps[1] = {
@@ -848,7 +863,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto = {
     false,
     false,
-    2237,
+    2334,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto,
     "github.com/paralin/modlock/src/wasm/combat/combat.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto_once,
@@ -904,9 +919,9 @@ inline void DamageEvent::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, victim_),
            0,
-           offsetof(Impl_, amount_) -
+           offsetof(Impl_, attacker_player_) -
                offsetof(Impl_, victim_) +
-               sizeof(Impl_::amount_));
+               sizeof(Impl_::attacker_player_));
 }
 DamageEvent::~DamageEvent() {
   // @@protoc_insertion_point(destructor:modlock.wasm.combat.DamageEvent)
@@ -965,16 +980,16 @@ DamageEvent::GetClassData() const {
   return DamageEvent_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 7, 0, 0, 2>
+const ::_pbi::TcParseTable<4, 9, 0, 0, 2>
 DamageEvent::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_._has_bits_),
     0, // no _extensions_
-    7, 56,  // max_field_number, fast_idx_mask
+    9, 120,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967168,  // skipmap
+    4294966784,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    7,  // num_field_entries
+    9,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     DamageEvent_class_data_.base(),
@@ -1013,6 +1028,20 @@ DamageEvent::_table_ = {
     {::_pbi::TcParser::FastF32S1,
      {61, 6, 0,
       PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.amount_)}},
+    // int32 victim_player = 8;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamageEvent, _impl_.victim_player_), 7>(),
+     {64, 7, 0,
+      PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.victim_player_)}},
+    // int32 attacker_player = 9;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamageEvent, _impl_.attacker_player_), 8>(),
+     {72, 8, 0,
+      PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.attacker_player_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
@@ -1030,6 +1059,10 @@ DamageEvent::_table_ = {
     {PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.hit_group_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // float amount = 7;
     {PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.amount_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    // int32 victim_player = 8;
+    {PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.victim_player_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // int32 attacker_player = 9;
+    {PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.attacker_player_), _Internal::kHasBitsOffset + 8, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
   }},
   // no aux_entries
   {{
@@ -1043,11 +1076,12 @@ PROTOBUF_NOINLINE void DamageEvent::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     ::memset(&_impl_.victim_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.amount_) -
-        reinterpret_cast<char*>(&_impl_.victim_)) + sizeof(_impl_.amount_));
+        reinterpret_cast<char*>(&_impl_.victim_player_) -
+        reinterpret_cast<char*>(&_impl_.victim_)) + sizeof(_impl_.victim_player_));
   }
+  _impl_.attacker_player_ = 0;
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
 }
@@ -1134,6 +1168,24 @@ PROTOBUF_NOINLINE void DamageEvent::Clear() {
     }
   }
 
+  // int32 victim_player = 8;
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (this_._internal_victim_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<8>(
+              stream, this_._internal_victim_player(), target);
+    }
+  }
+
+  // int32 attacker_player = 9;
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (this_._internal_attacker_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<9>(
+              stream, this_._internal_attacker_player(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -1159,7 +1211,7 @@ PROTOBUF_NOINLINE void DamageEvent::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 victim = 1;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_victim() != 0) {
@@ -1208,6 +1260,22 @@ PROTOBUF_NOINLINE void DamageEvent::Clear() {
         total_size += 5;
       }
     }
+    // int32 victim_player = 8;
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (this_._internal_victim_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_victim_player());
+      }
+    }
+  }
+   {
+    // int32 attacker_player = 9;
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (this_._internal_attacker_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_attacker_player());
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -1227,7 +1295,7 @@ void DamageEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (from._internal_victim() != 0) {
         _this->_impl_.victim_ = from._impl_.victim_;
@@ -1263,6 +1331,16 @@ void DamageEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
         _this->_impl_.amount_ = from._impl_.amount_;
       }
     }
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (from._internal_victim_player() != 0) {
+        _this->_impl_.victim_player_ = from._impl_.victim_player_;
+      }
+    }
+  }
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (from._internal_attacker_player() != 0) {
+      _this->_impl_.attacker_player_ = from._impl_.attacker_player_;
+    }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
@@ -1282,8 +1360,8 @@ void DamageEvent::InternalSwap(DamageEvent* PROTOBUF_RESTRICT PROTOBUF_NONNULL o
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.amount_)
-      + sizeof(DamageEvent::_impl_.amount_)
+      PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.attacker_player_)
+      + sizeof(DamageEvent::_impl_.attacker_player_)
       - PROTOBUF_FIELD_OFFSET(DamageEvent, _impl_.victim_)>(
           reinterpret_cast<char*>(&_impl_.victim_),
           reinterpret_cast<char*>(&other->_impl_.victim_));
@@ -1603,9 +1681,9 @@ inline void DamagedEvent::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, victim_),
            0,
-           offsetof(Impl_, dealt_) -
+           offsetof(Impl_, attacker_player_) -
                offsetof(Impl_, victim_) +
-               sizeof(Impl_::dealt_));
+               sizeof(Impl_::attacker_player_));
 }
 DamagedEvent::~DamagedEvent() {
   // @@protoc_insertion_point(destructor:modlock.wasm.combat.DamagedEvent)
@@ -1664,16 +1742,16 @@ DamagedEvent::GetClassData() const {
   return DamagedEvent_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 6, 0, 0, 2>
+const ::_pbi::TcParseTable<3, 8, 0, 0, 2>
 DamagedEvent::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_._has_bits_),
     0, // no _extensions_
-    6, 56,  // max_field_number, fast_idx_mask
+    8, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967232,  // skipmap
+    4294967040,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    6,  // num_field_entries
+    8,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     DamagedEvent_class_data_.base(),
@@ -1683,7 +1761,10 @@ DamagedEvent::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::combat::DamagedEvent>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    {::_pbi::TcParser::MiniParse, {}},
+    // int32 attacker_player = 8;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamagedEvent, _impl_.attacker_player_), 7>(),
+     {64, 7, 0,
+      PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.attacker_player_)}},
     // uint32 victim = 1;
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamagedEvent, _impl_.victim_), 0>(),
      {8, 0, 0,
@@ -1708,7 +1789,10 @@ DamagedEvent::_table_ = {
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamagedEvent, _impl_.dealt_), 5>(),
      {48, 5, 0,
       PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.dealt_)}},
-    {::_pbi::TcParser::MiniParse, {}},
+    // int32 victim_player = 7;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(DamagedEvent, _impl_.victim_player_), 6>(),
+     {56, 6, 0,
+      PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.victim_player_)}},
   }}, {{
     65535, 65535
   }}, {{
@@ -1724,6 +1808,10 @@ DamagedEvent::_table_ = {
     {PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.health_before_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // int32 dealt = 6;
     {PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.dealt_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // int32 victim_player = 7;
+    {PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.victim_player_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // int32 attacker_player = 8;
+    {PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.attacker_player_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
   }},
   // no aux_entries
   {{
@@ -1737,10 +1825,10 @@ PROTOBUF_NOINLINE void DamagedEvent::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     ::memset(&_impl_.victim_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.dealt_) -
-        reinterpret_cast<char*>(&_impl_.victim_)) + sizeof(_impl_.dealt_));
+        reinterpret_cast<char*>(&_impl_.attacker_player_) -
+        reinterpret_cast<char*>(&_impl_.victim_)) + sizeof(_impl_.attacker_player_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -1819,6 +1907,24 @@ PROTOBUF_NOINLINE void DamagedEvent::Clear() {
     }
   }
 
+  // int32 victim_player = 7;
+  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+    if (this_._internal_victim_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<7>(
+              stream, this_._internal_victim_player(), target);
+    }
+  }
+
+  // int32 attacker_player = 8;
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (this_._internal_attacker_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<8>(
+              stream, this_._internal_attacker_player(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -1844,7 +1950,7 @@ PROTOBUF_NOINLINE void DamagedEvent::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // uint32 victim = 1;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_victim() != 0) {
@@ -1887,6 +1993,20 @@ PROTOBUF_NOINLINE void DamagedEvent::Clear() {
             this_._internal_dealt());
       }
     }
+    // int32 victim_player = 7;
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+      if (this_._internal_victim_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_victim_player());
+      }
+    }
+    // int32 attacker_player = 8;
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (this_._internal_attacker_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_attacker_player());
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -1906,7 +2026,7 @@ void DamagedEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (from._internal_victim() != 0) {
         _this->_impl_.victim_ = from._impl_.victim_;
@@ -1937,6 +2057,16 @@ void DamagedEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
         _this->_impl_.dealt_ = from._impl_.dealt_;
       }
     }
+    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+      if (from._internal_victim_player() != 0) {
+        _this->_impl_.victim_player_ = from._impl_.victim_player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (from._internal_attacker_player() != 0) {
+        _this->_impl_.attacker_player_ = from._impl_.attacker_player_;
+      }
+    }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
@@ -1956,8 +2086,8 @@ void DamagedEvent::InternalSwap(DamagedEvent* PROTOBUF_RESTRICT PROTOBUF_NONNULL
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.dealt_)
-      + sizeof(DamagedEvent::_impl_.dealt_)
+      PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.attacker_player_)
+      + sizeof(DamagedEvent::_impl_.attacker_player_)
       - PROTOBUF_FIELD_OFFSET(DamagedEvent, _impl_.victim_)>(
           reinterpret_cast<char*>(&_impl_.victim_),
           reinterpret_cast<char*>(&other->_impl_.victim_));

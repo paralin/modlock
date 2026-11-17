@@ -31,6 +31,14 @@ message DamageEvent {
 
   // Amount is the hit's damage before resistances.
   float amount = 7;
+
+  // VictimPlayer is the slot of the player whose hero takes the hit, or -1
+  // for a unit.
+  int32 victim_player = 8;
+
+  // AttackerPlayer is the slot of the player whose hero is the attacker, or
+  // -1. It is the victim's own slot when a hero hits itself.
+  int32 attacker_player = 9;
 }
 
 // DamageResult answers a DamageEvent. An empty result lets the hit through.
@@ -63,6 +71,14 @@ message DamagedEvent {
   // Dealt is the hit's damage after resistances, before the victim's health
   // capped it.
   int32 dealt = 6;
+
+  // VictimPlayer is the slot of the player whose hero took the hit, or -1 for
+  // a unit.
+  int32 victim_player = 7;
+
+  // AttackerPlayer is the slot of the player whose hero is the attacker, or
+  // -1. It is the victim's own slot when a hero hit itself.
+  int32 attacker_player = 8;
 }
 
 // KillEvent reports one hero or unit that a hit killed.

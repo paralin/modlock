@@ -786,6 +786,16 @@ export interface DamageEvent {
   readonly hitGroup: number
   /** amount is the hit's damage before resistances. */
   readonly amount: number
+  /**
+   * victimPlayer is the slot of the player whose hero takes the hit, or -1
+   * for a unit.
+   */
+  readonly victimPlayer: Player
+  /**
+   * attackerPlayer is the slot of the player whose hero is the attacker, or
+   * -1. It is the victim's own slot when a hero hits itself.
+   */
+  readonly attackerPlayer: Player
 }
 
 /** fromDamageEvent decodes a DamageEvent. */
@@ -798,6 +808,8 @@ function fromDamageEvent(message: combatPb.DamageEvent): DamageEvent {
     flags: message.flags ?? 0n,
     hitGroup: message.hitGroup ?? 0,
     amount: message.amount ?? 0,
+    victimPlayer: Player.of(message.victimPlayer ?? 0),
+    attackerPlayer: Player.of(message.attackerPlayer ?? 0),
   }
 }
 
@@ -831,6 +843,16 @@ export interface DamagedEvent {
    * capped it.
    */
   readonly dealt: number
+  /**
+   * victimPlayer is the slot of the player whose hero took the hit, or -1 for
+   * a unit.
+   */
+  readonly victimPlayer: Player
+  /**
+   * attackerPlayer is the slot of the player whose hero is the attacker, or
+   * -1. It is the victim's own slot when a hero hit itself.
+   */
+  readonly attackerPlayer: Player
 }
 
 /** fromDamagedEvent decodes a DamagedEvent. */
@@ -842,6 +864,8 @@ function fromDamagedEvent(message: combatPb.DamagedEvent): DamagedEvent {
     healthLost: message.healthLost ?? 0,
     healthBefore: message.healthBefore ?? 0,
     dealt: message.dealt ?? 0,
+    victimPlayer: Player.of(message.victimPlayer ?? 0),
+    attackerPlayer: Player.of(message.attackerPlayer ?? 0),
   }
 }
 

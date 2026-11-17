@@ -37,3 +37,22 @@ func TestPanickingDamageHandlerEditsAreDiscarded(t *testing.T) {
 		t.Fatalf("err = %v, seen = %v, result = %v", err, seen, result)
 	}
 }
+
+func TestDamageHandlersHearEachSidesPlayer(t *testing.T) {
+	// A hero in slot 3 hits a hero in slot 1; each handler hears both slots.
+	var heard [][2]int32
+	h := &handlers{
+		damages: []func(*DamageEvent) *DamageResult{func(hit *DamageEvent) *DamageResult {
+			heard = append(heard, [2]int32{hit.GetVictimPlayer(), hit.GetAttackerPlayer()})
+			return nil
+		}},
+		damageds: []func(*DamagedEvent){func(hit *DamagedEvent) {
+			heard = append(heard, [2]int32{hit.GetVictimPlayer(), hit.GetAttackerPlayer()})
+		}},
+	}
+	_, _ = h.Damage(&DamageEvent{VictimPlayer: 1, AttackerPlayer: 3})
+	_ = h.Damaged(&DamagedEvent{VictimPlayer: 1, AttackerPlayer: -1})
+	if len(heard) != 2 || heard[0] != [2]int32{1, 3} || heard[1] != [2]int32{1, -1} {
+		t.Fatalf("heard = %v", heard)
+	}
+}

@@ -305,6 +305,8 @@ bool WasmPlugin::Hit(const gameinterop::DamageContactEvent& contact) {
   event.set_flags(contact.flags);
   event.set_hit_group(contact.hit_group);
   event.set_amount(contact.amount);
+  event.set_victim_player(SlotOf(contact.victim_handle));
+  event.set_attacker_player(SlotOf(contact.attacker_handle));
 
   // A hit the mod's own damage request causes arrives while the mod runs, and
   // the instance refuses it; the hit goes through unchanged.
@@ -406,10 +408,20 @@ void WasmPlugin::DeliverDamaged() {
       return;
     }
 
-    // Tell the mod about each hit it hears.
+    // Tell the mod about each hit it hears. A hit that removed all the health
+    // its victim had left killed it.
     if (Contact(hit.attacker_handle, hit.victim_handle) != PlayerScope::Contact::kHear) {
       continue;
     }
+    const bool killed =
+        wants_.kills() && hit.health_before > 0 && hit.health_lost >= hit.health_before;
+    if (!wants_.damaged() && !killed) {
+      continue;
+    }
+
+    // Name each side's player once, for both events.
+    const int32_t victim_player = SlotOf(hit.victim_handle);
+    const int32_t attacker_player = SlotOf(hit.attacker_handle);
     if (wants_.damaged()) {
       wasm::combat::DamagedEvent event;
       event.set_victim(hit.victim_handle);
@@ -418,19 +430,20 @@ void WasmPlugin::DeliverDamaged() {
       event.set_health_lost(hit.health_lost);
       event.set_health_before(hit.health_before);
       event.set_dealt(hit.damage_dealt);
+      event.set_victim_player(victim_player);
+      event.set_attacker_player(attacker_player);
       static_cast<void>(mod_.Damaged(event));
     }
 
-    // A hit that removed all the health its victim had left killed it.
-    if (!instance_ || !wants_.kills() || hit.health_before <= 0 ||
-        hit.health_lost < hit.health_before) {
+    // Report the kill, unless the damaged handlers stopped the mod.
+    if (!instance_ || !killed) {
       continue;
     }
     wasm::combat::KillEvent kill;
     kill.set_victim(hit.victim_handle);
-    kill.set_victim_player(SlotOf(hit.victim_handle));
+    kill.set_victim_player(victim_player);
     kill.set_attacker(EntityOf(hit.attacker_handle));
-    kill.set_attacker_player(SlotOf(hit.attacker_handle));
+    kill.set_attacker_player(attacker_player);
     kill.set_ability(EntityOf(hit.ability_handle));
     static_cast<void>(mod_.Killed(kill));
   }

@@ -2407,6 +2407,8 @@ class MODLOCK_API DamagedEvent final : public ::google::protobuf::Message
     kHealthLostFieldNumber = 4,
     kHealthBeforeFieldNumber = 5,
     kDealtFieldNumber = 6,
+    kVictimPlayerFieldNumber = 7,
+    kAttackerPlayerFieldNumber = 8,
   };
   // uint32 victim = 1;
   void clear_victim() ;
@@ -2468,11 +2470,31 @@ class MODLOCK_API DamagedEvent final : public ::google::protobuf::Message
   void _internal_set_dealt(::int32_t value);
 
   public:
+  // int32 victim_player = 7;
+  void clear_victim_player() ;
+  ::int32_t victim_player() const;
+  void set_victim_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_victim_player() const;
+  void _internal_set_victim_player(::int32_t value);
+
+  public:
+  // int32 attacker_player = 8;
+  void clear_attacker_player() ;
+  ::int32_t attacker_player() const;
+  void set_attacker_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_attacker_player() const;
+  void _internal_set_attacker_player(::int32_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.combat.DamagedEvent)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 6,
+  static const ::google::protobuf::internal::TcParseTable<3, 8,
                                    0, 0,
                                    2>
       _table_;
@@ -2500,6 +2522,8 @@ class MODLOCK_API DamagedEvent final : public ::google::protobuf::Message
     ::int32_t health_lost_;
     ::int32_t health_before_;
     ::int32_t dealt_;
+    ::int32_t victim_player_;
+    ::int32_t attacker_player_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -2862,6 +2886,8 @@ class MODLOCK_API DamageEvent final : public ::google::protobuf::Message
     kFlagsFieldNumber = 5,
     kHitGroupFieldNumber = 6,
     kAmountFieldNumber = 7,
+    kVictimPlayerFieldNumber = 8,
+    kAttackerPlayerFieldNumber = 9,
   };
   // uint32 victim = 1;
   void clear_victim() ;
@@ -2933,11 +2959,31 @@ class MODLOCK_API DamageEvent final : public ::google::protobuf::Message
   void _internal_set_amount(float value);
 
   public:
+  // int32 victim_player = 8;
+  void clear_victim_player() ;
+  ::int32_t victim_player() const;
+  void set_victim_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_victim_player() const;
+  void _internal_set_victim_player(::int32_t value);
+
+  public:
+  // int32 attacker_player = 9;
+  void clear_attacker_player() ;
+  ::int32_t attacker_player() const;
+  void set_attacker_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_attacker_player() const;
+  void _internal_set_attacker_player(::int32_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.combat.DamageEvent)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 7,
+  static const ::google::protobuf::internal::TcParseTable<4, 9,
                                    0, 0,
                                    2>
       _table_;
@@ -2966,6 +3012,8 @@ class MODLOCK_API DamageEvent final : public ::google::protobuf::Message
     ::uint64_t flags_;
     ::int32_t hit_group_;
     float amount_;
+    ::int32_t victim_player_;
+    ::int32_t attacker_player_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -4397,6 +4445,56 @@ inline void DamageEvent::_internal_set_amount(float value) {
   _impl_.amount_ = value;
 }
 
+// int32 victim_player = 8;
+inline void DamageEvent::clear_victim_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.victim_player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000080U);
+}
+inline ::int32_t DamageEvent::victim_player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.combat.DamageEvent.victim_player)
+  return _internal_victim_player();
+}
+inline void DamageEvent::set_victim_player(::int32_t value) {
+  _internal_set_victim_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.combat.DamageEvent.victim_player)
+}
+inline ::int32_t DamageEvent::_internal_victim_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.victim_player_;
+}
+inline void DamageEvent::_internal_set_victim_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.victim_player_ = value;
+}
+
+// int32 attacker_player = 9;
+inline void DamageEvent::clear_attacker_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.attacker_player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000100U);
+}
+inline ::int32_t DamageEvent::attacker_player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.combat.DamageEvent.attacker_player)
+  return _internal_attacker_player();
+}
+inline void DamageEvent::set_attacker_player(::int32_t value) {
+  _internal_set_attacker_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.combat.DamageEvent.attacker_player)
+}
+inline ::int32_t DamageEvent::_internal_attacker_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.attacker_player_;
+}
+inline void DamageEvent::_internal_set_attacker_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.attacker_player_ = value;
+}
+
 // -------------------------------------------------------------------
 
 // DamageResult
@@ -4611,6 +4709,56 @@ inline ::int32_t DamagedEvent::_internal_dealt() const {
 inline void DamagedEvent::_internal_set_dealt(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.dealt_ = value;
+}
+
+// int32 victim_player = 7;
+inline void DamagedEvent::clear_victim_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.victim_player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000040U);
+}
+inline ::int32_t DamagedEvent::victim_player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.combat.DamagedEvent.victim_player)
+  return _internal_victim_player();
+}
+inline void DamagedEvent::set_victim_player(::int32_t value) {
+  _internal_set_victim_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.combat.DamagedEvent.victim_player)
+}
+inline ::int32_t DamagedEvent::_internal_victim_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.victim_player_;
+}
+inline void DamagedEvent::_internal_set_victim_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.victim_player_ = value;
+}
+
+// int32 attacker_player = 8;
+inline void DamagedEvent::clear_attacker_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.attacker_player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000080U);
+}
+inline ::int32_t DamagedEvent::attacker_player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.combat.DamagedEvent.attacker_player)
+  return _internal_attacker_player();
+}
+inline void DamagedEvent::set_attacker_player(::int32_t value) {
+  _internal_set_attacker_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.combat.DamagedEvent.attacker_player)
+}
+inline ::int32_t DamagedEvent::_internal_attacker_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.attacker_player_;
+}
+inline void DamagedEvent::_internal_set_attacker_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.attacker_player_ = value;
 }
 
 // -------------------------------------------------------------------

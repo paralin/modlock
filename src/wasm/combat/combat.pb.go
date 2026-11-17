@@ -35,6 +35,12 @@ type DamageEvent struct {
 	HitGroup int32 `protobuf:"varint,6,opt,name=hit_group,json=hitGroup,proto3" json:"hitGroup,omitempty"`
 	// Amount is the hit's damage before resistances.
 	Amount float32 `protobuf:"fixed32,7,opt,name=amount,proto3" json:"amount,omitempty"`
+	// VictimPlayer is the slot of the player whose hero takes the hit, or -1
+	// for a unit.
+	VictimPlayer int32 `protobuf:"varint,8,opt,name=victim_player,json=victimPlayer,proto3" json:"victimPlayer,omitempty"`
+	// AttackerPlayer is the slot of the player whose hero is the attacker, or
+	// -1. It is the victim's own slot when a hero hits itself.
+	AttackerPlayer int32 `protobuf:"varint,9,opt,name=attacker_player,json=attackerPlayer,proto3" json:"attackerPlayer,omitempty"`
 }
 
 func (x *DamageEvent) Reset() {
@@ -92,6 +98,20 @@ func (x *DamageEvent) GetAmount() float32 {
 	return 0
 }
 
+func (x *DamageEvent) GetVictimPlayer() int32 {
+	if x != nil {
+		return x.VictimPlayer
+	}
+	return 0
+}
+
+func (x *DamageEvent) GetAttackerPlayer() int32 {
+	if x != nil {
+		return x.AttackerPlayer
+	}
+	return 0
+}
+
 // DamageResult answers a DamageEvent. An empty result lets the hit through.
 type DamageResult struct {
 	unknownFields []byte
@@ -138,6 +158,12 @@ type DamagedEvent struct {
 	// Dealt is the hit's damage after resistances, before the victim's health
 	// capped it.
 	Dealt int32 `protobuf:"varint,6,opt,name=dealt,proto3" json:"dealt,omitempty"`
+	// VictimPlayer is the slot of the player whose hero took the hit, or -1 for
+	// a unit.
+	VictimPlayer int32 `protobuf:"varint,7,opt,name=victim_player,json=victimPlayer,proto3" json:"victimPlayer,omitempty"`
+	// AttackerPlayer is the slot of the player whose hero is the attacker, or
+	// -1. It is the victim's own slot when a hero hit itself.
+	AttackerPlayer int32 `protobuf:"varint,8,opt,name=attacker_player,json=attackerPlayer,proto3" json:"attackerPlayer,omitempty"`
 }
 
 func (x *DamagedEvent) Reset() {
@@ -184,6 +210,20 @@ func (x *DamagedEvent) GetHealthBefore() int32 {
 func (x *DamagedEvent) GetDealt() int32 {
 	if x != nil {
 		return x.Dealt
+	}
+	return 0
+}
+
+func (x *DamagedEvent) GetVictimPlayer() int32 {
+	if x != nil {
+		return x.VictimPlayer
+	}
+	return 0
+}
+
+func (x *DamagedEvent) GetAttackerPlayer() int32 {
+	if x != nil {
+		return x.AttackerPlayer
 	}
 	return 0
 }
@@ -945,6 +985,8 @@ func (m *DamageEvent) CloneVT() *DamageEvent {
 	r.Flags = m.Flags
 	r.HitGroup = m.HitGroup
 	r.Amount = m.Amount
+	r.VictimPlayer = m.VictimPlayer
+	r.AttackerPlayer = m.AttackerPlayer
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -983,6 +1025,8 @@ func (m *DamagedEvent) CloneVT() *DamagedEvent {
 	r.HealthLost = m.HealthLost
 	r.HealthBefore = m.HealthBefore
 	r.Dealt = m.Dealt
+	r.VictimPlayer = m.VictimPlayer
+	r.AttackerPlayer = m.AttackerPlayer
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -1293,6 +1337,12 @@ func (this *DamageEvent) EqualVT(that *DamageEvent) bool {
 	if this.Amount != that.Amount {
 		return false
 	}
+	if this.VictimPlayer != that.VictimPlayer {
+		return false
+	}
+	if this.AttackerPlayer != that.AttackerPlayer {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -1349,6 +1399,12 @@ func (this *DamagedEvent) EqualVT(that *DamagedEvent) bool {
 		return false
 	}
 	if this.Dealt != that.Dealt {
+		return false
+	}
+	if this.VictimPlayer != that.VictimPlayer {
+		return false
+	}
+	if this.AttackerPlayer != that.AttackerPlayer {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1832,6 +1888,16 @@ func (x *DamageEvent) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("amount")
 		s.WriteFloat32(x.Amount)
 	}
+	if x.VictimPlayer != 0 || s.HasField("victimPlayer") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("victimPlayer")
+		s.WriteInt32(x.VictimPlayer)
+	}
+	if x.AttackerPlayer != 0 || s.HasField("attackerPlayer") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("attackerPlayer")
+		s.WriteInt32(x.AttackerPlayer)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1870,6 +1936,12 @@ func (x *DamageEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "amount":
 			s.AddField("amount")
 			x.Amount = s.ReadFloat32()
+		case "victim_player", "victimPlayer":
+			s.AddField("victim_player")
+			x.VictimPlayer = s.ReadInt32()
+		case "attacker_player", "attackerPlayer":
+			s.AddField("attacker_player")
+			x.AttackerPlayer = s.ReadInt32()
 		}
 	})
 }
@@ -1977,6 +2049,16 @@ func (x *DamagedEvent) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("dealt")
 		s.WriteInt32(x.Dealt)
 	}
+	if x.VictimPlayer != 0 || s.HasField("victimPlayer") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("victimPlayer")
+		s.WriteInt32(x.VictimPlayer)
+	}
+	if x.AttackerPlayer != 0 || s.HasField("attackerPlayer") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("attackerPlayer")
+		s.WriteInt32(x.AttackerPlayer)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2012,6 +2094,12 @@ func (x *DamagedEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "dealt":
 			s.AddField("dealt")
 			x.Dealt = s.ReadInt32()
+		case "victim_player", "victimPlayer":
+			s.AddField("victim_player")
+			x.VictimPlayer = s.ReadInt32()
+		case "attacker_player", "attackerPlayer":
+			s.AddField("attacker_player")
+			x.AttackerPlayer = s.ReadInt32()
 		}
 	})
 }
@@ -3128,6 +3216,16 @@ func (m *DamageEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.AttackerPlayer != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.AttackerPlayer))
+		i--
+		dAtA[i] = 0x48
+	}
+	if m.VictimPlayer != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.VictimPlayer))
+		i--
+		dAtA[i] = 0x40
+	}
 	if m.Amount != 0 {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Amount))))
 		i--
@@ -3236,6 +3334,16 @@ func (m *DamagedEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.AttackerPlayer != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.AttackerPlayer))
+		i--
+		dAtA[i] = 0x40
+	}
+	if m.VictimPlayer != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.VictimPlayer))
+		i--
+		dAtA[i] = 0x38
 	}
 	if m.Dealt != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Dealt))
@@ -4093,6 +4201,8 @@ func (m *DamageEvent) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Flags)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.HitGroup)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Amount)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.VictimPlayer)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.AttackerPlayer)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4121,6 +4231,8 @@ func (m *DamagedEvent) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.HealthLost)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.HealthBefore)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Dealt)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.VictimPlayer)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.AttackerPlayer)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4386,6 +4498,14 @@ func (x *DamageEvent) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "amount")
 		protobuf_go_lite.TextWriteFloat32(&sb, x.Amount)
 	}
+	if x.VictimPlayer != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "victim_player")
+		protobuf_go_lite.TextWriteInt(&sb, x.VictimPlayer)
+	}
+	if x.AttackerPlayer != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "attacker_player")
+		protobuf_go_lite.TextWriteInt(&sb, x.AttackerPlayer)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -4437,6 +4557,14 @@ func (x *DamagedEvent) MarshalProtoText() string {
 	if x.Dealt != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "dealt")
 		protobuf_go_lite.TextWriteInt(&sb, x.Dealt)
+	}
+	if x.VictimPlayer != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "victim_player")
+		protobuf_go_lite.TextWriteInt(&sb, x.VictimPlayer)
+	}
+	if x.AttackerPlayer != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "attacker_player")
+		protobuf_go_lite.TextWriteInt(&sb, x.AttackerPlayer)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -4935,6 +5063,24 @@ func (m *DamageEvent) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Amount = float32(math.Float32frombits(v))
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field VictimPlayer", wireType)
+			}
+			m.VictimPlayer = 0
+			m.VictimPlayer, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 9:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AttackerPlayer", wireType)
+			}
+			m.AttackerPlayer = 0
+			m.AttackerPlayer, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -5096,6 +5242,24 @@ func (m *DamagedEvent) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Dealt = 0
 			m.Dealt, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field VictimPlayer", wireType)
+			}
+			m.VictimPlayer = 0
+			m.VictimPlayer, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AttackerPlayer", wireType)
+			}
+			m.AttackerPlayer = 0
+			m.AttackerPlayer, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
 			if err != nil {
 				return err
 			}

@@ -47,6 +47,16 @@ export interface DamageEvent {
    * Amount is the hit's damage before resistances.
    */
   amount?: number
+  /**
+   * VictimPlayer is the slot of the player whose hero takes the hit, or -1
+   * for a unit.
+   */
+  victimPlayer?: number
+  /**
+   * AttackerPlayer is the slot of the player whose hero is the attacker, or
+   * -1. It is the victim's own slot when a hero hits itself.
+   */
+  attackerPlayer?: number
 }
 
 export const DamageEvent: MessageType<DamageEvent> =
@@ -60,6 +70,8 @@ export const DamageEvent: MessageType<DamageEvent> =
       [5, 'flags', 4],
       [6, 'hit_group', 5],
       [7, 'amount', 2],
+      [8, 'victim_player', 5],
+      [9, 'attacker_player', 5],
     ],
     {
       decode: (r: BinaryReader, end: number, m: DamageEvent): DamageEvent => {
@@ -87,6 +99,12 @@ export const DamageEvent: MessageType<DamageEvent> =
               break
             case 7:
               m.amount = r.float()
+              break
+            case 8:
+              m.victimPlayer = r.int32()
+              break
+            case 9:
+              m.attackerPlayer = r.int32()
               break
             default:
               r.skip(t)
@@ -122,6 +140,14 @@ export const DamageEvent: MessageType<DamageEvent> =
         {
           const v = m.amount
           if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.victimPlayer
+          if (v) w.uint32(64).int32(v)
+        }
+        {
+          const v = m.attackerPlayer
+          if (v) w.uint32(72).int32(v)
         }
       },
     },
@@ -213,6 +239,16 @@ export interface DamagedEvent {
    * capped it.
    */
   dealt?: number
+  /**
+   * VictimPlayer is the slot of the player whose hero took the hit, or -1 for
+   * a unit.
+   */
+  victimPlayer?: number
+  /**
+   * AttackerPlayer is the slot of the player whose hero is the attacker, or
+   * -1. It is the victim's own slot when a hero hit itself.
+   */
+  attackerPlayer?: number
 }
 
 export const DamagedEvent: MessageType<DamagedEvent> =
@@ -225,6 +261,8 @@ export const DamagedEvent: MessageType<DamagedEvent> =
       [4, 'health_lost', 5],
       [5, 'health_before', 5],
       [6, 'dealt', 5],
+      [7, 'victim_player', 5],
+      [8, 'attacker_player', 5],
     ],
     {
       decode: (r: BinaryReader, end: number, m: DamagedEvent): DamagedEvent => {
@@ -249,6 +287,12 @@ export const DamagedEvent: MessageType<DamagedEvent> =
               break
             case 6:
               m.dealt = r.int32()
+              break
+            case 7:
+              m.victimPlayer = r.int32()
+              break
+            case 8:
+              m.attackerPlayer = r.int32()
               break
             default:
               r.skip(t)
@@ -280,6 +324,14 @@ export const DamagedEvent: MessageType<DamagedEvent> =
         {
           const v = m.dealt
           if (v) w.uint32(48).int32(v)
+        }
+        {
+          const v = m.victimPlayer
+          if (v) w.uint32(56).int32(v)
+        }
+        {
+          const v = m.attackerPlayer
+          if (v) w.uint32(64).int32(v)
         }
       },
     },

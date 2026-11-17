@@ -619,6 +619,12 @@ export type DamageEvent = {
 	hitGroup: number,
 	-- amount is the hit's damage before resistances.
 	amount: number,
+	-- victimPlayer is the slot of the player whose hero takes the hit, or -1
+	-- for a unit.
+	victimPlayer: Player,
+	-- attackerPlayer is the slot of the player whose hero is the attacker, or
+	-- -1. It is the victim's own slot when a hero hits itself.
+	attackerPlayer: Player,
 }
 
 -- DamageResult answers a DamageEvent. An empty result lets the hit through.
@@ -645,6 +651,12 @@ export type DamagedEvent = {
 	-- dealt is the hit's damage after resistances, before the victim's health
 	-- capped it.
 	dealt: number,
+	-- victimPlayer is the slot of the player whose hero took the hit, or -1 for
+	-- a unit.
+	victimPlayer: Player,
+	-- attackerPlayer is the slot of the player whose hero is the attacker, or
+	-- -1. It is the victim's own slot when a hero hit itself.
+	attackerPlayer: Player,
 }
 
 -- KillEvent reports one hero or unit that a hit killed.
@@ -3010,6 +3022,8 @@ schema.DamageEvent = {
 	{ number = 5, name = "flags", kind = "uint64" },
 	{ number = 6, name = "hitGroup", kind = "int32" },
 	{ number = 7, name = "amount", kind = "float" },
+	{ number = 8, name = "victimPlayer", kind = "int32", class = Player, key = "slot" },
+	{ number = 9, name = "attackerPlayer", kind = "int32", class = Player, key = "slot" },
 }
 schema.DamageResult = {
 	{ number = 1, name = "block", kind = "bool", optional = true },
@@ -3022,6 +3036,8 @@ schema.DamagedEvent = {
 	{ number = 4, name = "healthLost", kind = "int32" },
 	{ number = 5, name = "healthBefore", kind = "int32" },
 	{ number = 6, name = "dealt", kind = "int32" },
+	{ number = 7, name = "victimPlayer", kind = "int32", class = Player, key = "slot" },
+	{ number = 8, name = "attackerPlayer", kind = "int32", class = Player, key = "slot" },
 }
 schema.KillEvent = {
 	{ number = 1, name = "victim", kind = "uint32" },
