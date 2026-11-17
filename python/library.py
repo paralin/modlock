@@ -1838,6 +1838,7 @@ def _read_profile(method: str) -> bytes:
     frames = _frame_site.row()
     sites = [row for row in (site.row() for site in _sites) if counted and row["calls"]]
     report = {
+        "modlock": 1,
         "frames": frames if counted else _Site("frame", "").row(),
         "sites": sites,
         "slow": _slow if counted else [],

@@ -68,7 +68,13 @@ def profile(method: str) -> dict | None:
     reply = deliver("Serve", "ServiceCall", modlock.ServiceCall(service="modlock.profile", method=method))
     assert not reply["error"], reply["error"]
     payload = wire.decode(modlock._SCHEMA, "ServiceReply", reply["response"]).payload
+    global last_payload
+    last_payload = payload
     return json.loads(payload) if payload else None
+
+
+# last_payload is the profiler's last answer as the library wrote it.
+last_payload = b""
 
 
 def line_of(code: str) -> int:
@@ -100,6 +106,8 @@ class ProfileTest(unittest.TestCase):
     def test_2_the_profiler_times_each_handler_by_its_function(self) -> None:
         # The first read turns timing on and reports nothing yet.
         self.assertEqual(profile("read")["sites"], [])
+        # It starts with the library's mark, which the host looks for.
+        self.assertTrue(last_payload.startswith(b'{"modlock": 1, "frames": '), last_payload)
         for i in range(10, 14):
             deliver("Command", "CommandEvent", modlock.CommandEvent(player=0, line="go"))
             frame(i)

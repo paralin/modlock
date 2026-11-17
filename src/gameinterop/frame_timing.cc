@@ -20,11 +20,12 @@ double Milliseconds(FrameTiming::Clock::duration duration) {
 std::atomic<uint32_t> g_profiled{0};
 
 // IsProfileReport reports whether payload is a library's profiler report: a
-// JSON object of its frames, its sites and slow events, and its slowMore
-// count. A read arrives once a second, so parsing it costs no frame.
+// JSON object of its mark "modlock":1, its frames, its sites and slow events,
+// and its slowMore count. A mod that serves the service itself writes no mark.
+// A read arrives once a second, so parsing it costs no frame.
 bool IsProfileReport(std::string_view payload) {
-  // Each library's report starts with its frames, so most else fails at once.
-  if (!payload.starts_with(R"({"frames")")) {
+  // Each library's report starts with its mark, so most else fails at once.
+  if (!payload.starts_with(R"({"modlock")")) {
     return false;
   }
   google::protobuf::Struct root;
@@ -35,7 +36,9 @@ bool IsProfileReport(std::string_view payload) {
     const auto found = root.fields().find(key);
     return found != root.fields().end() && found->second.kind_case() == kind;
   };
-  return is("frames", google::protobuf::Value::kStructValue) &&
+  const auto mark = root.fields().find("modlock");
+  return mark != root.fields().end() && mark->second.number_value() == 1 &&
+         is("frames", google::protobuf::Value::kStructValue) &&
          is("sites", google::protobuf::Value::kListValue) &&
          is("slow", google::protobuf::Value::kListValue) &&
          is("slowMore", google::protobuf::Value::kNumberValue);

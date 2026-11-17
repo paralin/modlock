@@ -205,7 +205,7 @@ TEST(ModFrames, ProfilesOnlyWhenTheLibraryAnsweredTheRead) {
   ModFrames mod;
   const auto now = ModFrames::Clock::now();
   constexpr std::string_view kReport =
-      R"({"frames":{"kind":"frame"},"sites":[],"slow":[],"slowMore":0})";
+      R"({"modlock":1,"frames":{"kind":"frame"},"sites":[],"slow":[],"slowMore":0})";
 
   // A mod that serves modlock.profile itself, a library that refuses it and
   // a failed read leave the summary off.
@@ -223,8 +223,10 @@ TEST(ModFrames, ProfilesOnlyWhenTheLibraryAnsweredTheRead) {
   EXPECT_TRUE(mod.profiling());
   mod.Served("read", false, "", now);
   EXPECT_FALSE(mod.profiling());
-  mod.Served("read", true,
-             R"({"frames": {"kind": "frame"}, "sites": [], "slow": [], "slowMore": 0})", now);
+  mod.Served(
+      "read", true,
+      R"({"modlock": 1, "frames": {"kind": "frame"}, "sites": [], "slow": [], "slowMore": 0})",
+      now);
   EXPECT_TRUE(mod.profiling());
   EXPECT_TRUE(FrameProfiling());
 
@@ -243,13 +245,31 @@ TEST(ModFrames, ProfilesOnlyForAWholeReport) {
   ModFrames mod;
   const auto now = ModFrames::Clock::now();
   for (const std::string_view reply :
-       {R"({"frames":0})", R"({"frames":{"kind":"frame"})", R"({"frames":{},"sites":[],"slow":[])",
-        R"({"frames":{},"sites":[],"slow":[],"slowMore":"0"})",
-        R"({"frames":{},"sites":[],"slow":[],"slowMore":0)"}) {
+       {R"({"modlock":1,"frames":0})", R"({"modlock":1,"frames":{"kind":"frame"})",
+        R"({"modlock":1,"frames":{},"sites":[],"slow":[])",
+        R"({"modlock":1,"frames":{},"sites":[],"slow":[],"slowMore":"0"})",
+        R"({"modlock":1,"frames":{},"sites":[],"slow":[],"slowMore":0)"}) {
     mod.Served("read", true, reply, now);
     EXPECT_FALSE(mod.profiling()) << reply;
   }
-  mod.Served("read", true, R"({"frames":{},"sites":[],"slow":[],"slowMore":0})", now);
+  mod.Served("read", true, R"({"modlock":1,"frames":{},"sites":[],"slow":[],"slowMore":0})", now);
+  EXPECT_TRUE(mod.profiling());
+}
+
+TEST(ModFrames, ProfilesOnlyForTheLibrarysMark) {
+  // A mod that serves modlock.profile itself with a whole report but not the
+  // library's mark leaves the summary off, so the host never sends it a stop.
+  ModFrames mod;
+  const auto now = ModFrames::Clock::now();
+  for (const std::string_view reply :
+       {R"({"frames":{},"sites":[],"slow":[],"slowMore":0})",
+        R"({"modlock":2,"frames":{},"sites":[],"slow":[],"slowMore":0})",
+        R"({"modlock":"1","frames":{},"sites":[],"slow":[],"slowMore":0})"}) {
+    mod.Served("read", true, reply, now);
+    EXPECT_FALSE(mod.profiling()) << reply;
+  }
+  EXPECT_FALSE(FrameProfiling());
+  mod.Served("read", true, R"({"modlock":1,"frames":{},"sites":[],"slow":[],"slowMore":0})", now);
   EXPECT_TRUE(mod.profiling());
 }
 
@@ -257,7 +277,8 @@ TEST(ModFrames, ProfilingEndsWhenTheReaderStopsReading) {
   // Profile from a read, then let time pass with no read.
   ModFrames mod;
   const auto read = ModFrames::Clock::now();
-  constexpr std::string_view kReport = R"({"frames":{},"sites":[],"slow":[],"slowMore":0})";
+  constexpr std::string_view kReport =
+      R"({"modlock":1,"frames":{},"sites":[],"slow":[],"slowMore":0})";
   mod.Served("read", true, kReport, read);
   EXPECT_FALSE(mod.Unread(read + ModFrames::kUnread - std::chrono::milliseconds(1)));
   EXPECT_TRUE(mod.Unread(read + ModFrames::kUnread));

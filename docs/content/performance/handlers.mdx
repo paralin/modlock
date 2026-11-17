@@ -108,7 +108,8 @@ dispatch costs one check. The server still reports a mod whose frames run past
 
 While `modlock dev` or `modlock profile` reads a mod's timings, and the mod's
 library answers, the host also logs one line a minute for it, its frames' mean
-and slowest time:
+and slowest time. The library marks its reply as its own, so a mod that
+answers `modlock.profile` itself gets no line, and the host sends it no stop:
 
 ```text
 [prophunt] frames: 3601 in 60 s, mean 1.18 ms, max 9.10 ms, 36 over 4 ms

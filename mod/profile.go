@@ -251,6 +251,8 @@ type timingRow struct {
 
 // timings is the profiler's answer.
 type timings struct {
+	// Modlock marks the report as the library's, always 1.
+	Modlock int `json:"modlock"`
 	// Frames is the whole frames' timings.
 	Frames timingRow `json:"frames"`
 	// Sites holds each handler that ran.
@@ -290,7 +292,7 @@ func readProfile(method string) ([]byte, error) {
 	// Report the sites that ran while timing was on, resetting every count,
 	// and turn timing on.
 	counted := profiling
-	report := timings{Sites: []timingRow{}}
+	report := timings{Modlock: 1, Sites: []timingRow{}}
 	report.Frames = rowOf(frameTimes)
 	for _, s := range profiled {
 		row := rowOf(s)

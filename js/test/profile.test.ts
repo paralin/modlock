@@ -69,6 +69,9 @@ interface Timings {
   slowMore: number
 }
 
+/** lastText is the profiler's last answer as the library wrote it. */
+let lastText = ''
+
 /** profileCall calls the profiler's service with method and decodes its answer. */
 function profileCall(method: string): Timings | undefined {
   const reply = deliver(
@@ -82,7 +85,8 @@ function profileCall(method: string): Timings | undefined {
   if (!payload || payload.length === 0) {
     return undefined
   }
-  return JSON.parse(new TextDecoder().decode(payload)) as Timings
+  lastText = new TextDecoder().decode(payload)
+  return JSON.parse(lastText) as Timings
 }
 
 /** registeredAt matches the location of the line of this file that starts with code. */
@@ -226,8 +230,10 @@ test('without the profiler a command registered again reads no stack', () => {
 })
 
 test('the profiler times each handler by where it was registered', () => {
-  // The first read turns timing on and reports nothing yet.
+  // The first read turns timing on and reports nothing yet, starting with the
+  // library's mark, which the host looks for.
   expect(profileCall('read')?.sites).toEqual([])
+  expect(lastText.startsWith('{"modlock":1,"frames":')).toBe(true)
   for (let i = 10; i <= 13; i++) {
     deliver('Command', CommandEvent.toBinary({ player: 0, line: 'go' }))
     frame(i)

@@ -75,7 +75,10 @@ check(reads == 0, `read the clock {reads} times without the profiler`)
 check(frames == 5 and commands == 5 and ticks > 0, `ran {frames} frames, {commands} commands, {ticks} ticks`)
 
 -- The profiler times each handler by where its function is defined.
-check(string.find(profile("read"), '"sites":[]', 1, true) ~= nil, "the first read reported sites")
+-- The report starts with the library's mark, which the host looks for.
+local first = profile("read")
+check(string.sub(first, 1, 22) == '{"modlock":1,"frames":', `unmarked report: {first}`)
+check(string.find(first, '"sites":[]', 1, true) ~= nil, "the first read reported sites")
 for i = 10, 13 do
 	deliver("Command", "CommandEvent", { player = 0, line = "go" })
 	deliver("Frame", "FrameEvent", { timeSeconds = i })

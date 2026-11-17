@@ -6068,7 +6068,7 @@ local function readProfile(method: string): string
 		)
 	end
 	local report = string.format(
-		'{"frames":%s,"sites":[%s],"slow":[%s],"slowMore":%d}',
+		'{"modlock":1,"frames":%s,"sites":[%s],"slow":[%s],"slowMore":%d}',
 		if counted then frames else siteJson(newSite("frame", "")),
 		table.concat(rows, ","),
 		table.concat(slowRows, ","),

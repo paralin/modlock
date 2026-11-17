@@ -116,10 +116,10 @@ class MODLOCK_API ModFrames {
   // Served turns the summary on or off after one call of method to the
   // profiler service at now, which the mod answered with payload, or failed
   // when served is false. Only a read the mod's library answered with its
-  // report, a JSON object of its frames, sites, slow events and slowMore
-  // count, turns the summary on: a mod that serves the service itself, a
-  // library that refuses it and a failed read leave it off. A stop turns it
-  // off whatever the answer.
+  // report, a JSON object of the library's mark "modlock":1, its frames,
+  // sites, slow events and slowMore count, turns the summary on: a mod that
+  // serves the service itself, a library that refuses it and a failed read
+  // leave it off. A stop turns it off whatever the answer.
   void Served(std::string_view method, bool served, std::string_view payload,
               Clock::time_point now);
 

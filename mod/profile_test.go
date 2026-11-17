@@ -40,6 +40,21 @@ func countClock(t *testing.T) *int {
 	return reads
 }
 
+func TestProfileReportStartsWithTheMark(t *testing.T) {
+	resetClock(t)
+	t.Cleanup(func() { profiling = false })
+
+	// The host turns its frame summary on only for a report that starts with
+	// the library's mark.
+	reply, err := registered.Serve(&ServiceCall{Service: profileService, Method: "read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(reply.GetPayload()); !strings.HasPrefix(got, `{"modlock":1,"frames":`) {
+		t.Fatalf("report %s lacks the mark", got)
+	}
+}
+
 func TestProfileTimesHandlersOnlyWhenAsked(t *testing.T) {
 	resetClock(t)
 	t.Cleanup(func() { profiling = false })

@@ -348,7 +348,7 @@ function snapshot(counted: boolean): string {
   }
   const events = counted ? slow.map(slowRow) : []
   const more = counted ? slowMore : 0
-  const text = `{"frames":${counted ? row(frames) : row(new Site('frame', ''))},"sites":[${rows.join(',')}],"slow":[${events.join(',')}],"slowMore":${more}}`
+  const text = `{"modlock":1,"frames":${counted ? row(frames) : row(new Site('frame', ''))},"sites":[${rows.join(',')}],"slow":[${events.join(',')}],"slowMore":${more}}`
 
   // Start every count afresh.
   for (const at of sites) {
