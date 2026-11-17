@@ -43,6 +43,6 @@ func respawned(player Player) {
 
 	// Tell each handler.
 	for _, handler := range spawns.handlers {
-		handler(player, pawn)
+		run("spawn", func() { handler(player, pawn) })
 	}
 }

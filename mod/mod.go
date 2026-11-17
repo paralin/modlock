@@ -24,6 +24,7 @@ package mod
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -350,7 +351,7 @@ func (h *handlers) Frame(event *FrameEvent) error {
 	advanceTimers(event.GetTimeSeconds())
 	spawns.frame++
 	for _, handler := range h.frames {
-		handler(event)
+		run("frame", func() { handler(event) })
 	}
 	return nil
 }
@@ -378,7 +379,7 @@ func (h *handlers) Command(event *CommandEvent) (*CommandResult, error) {
 func (h *handlers) Chat(event *ChatEvent) error {
 	After(0, func() {
 		for _, handler := range h.chats {
-			handler(event)
+			run("chat", func() { handler(event) })
 		}
 	})
 	return nil
@@ -387,7 +388,7 @@ func (h *handlers) Chat(event *ChatEvent) error {
 // World runs the world handlers.
 func (h *handlers) World(event *WorldEvent) error {
 	for _, handler := range h.worlds {
-		handler(event.GetMap())
+		run("world", func() { handler(event.GetMap()) })
 	}
 	return nil
 }
@@ -398,7 +399,7 @@ func (h *handlers) UiPress(event *UiPressEvent) error {
 	player, node := PlayerOf(event.GetPlayer()), event.GetNode()
 	After(0, func() {
 		for _, handler := range h.presses {
-			handler(player, node)
+			run("UI press", func() { handler(player, node) })
 		}
 	})
 	return nil
@@ -408,7 +409,7 @@ func (h *handlers) UiPress(event *UiPressEvent) error {
 func (h *handlers) UiInput(event *UiInputEvent) error {
 	After(0, func() {
 		for _, handler := range h.changes {
-			handler(event)
+			run("UI input", func() { handler(event) })
 		}
 	})
 	return nil
@@ -428,51 +429,70 @@ func (h *handlers) Serve(event *ServiceCall) (*ServiceReply, error) {
 }
 
 // Damage chains the hit's amount through the damage handlers, stopping at the
-// first that blocks it.
+// first that blocks it. Each handler gets its own copy of the hit, so a
+// failing one leaves no trace.
 func (h *handlers) Damage(event *DamageEvent) (*DamageResult, error) {
-	hit := event.CloneVT()
+	amount := event.GetAmount()
 	for _, handler := range h.damages {
-		change := handler(hit)
+		hit := event.CloneVT()
+		hit.Amount = amount
+		var change *DamageResult
+		run("damage", func() { change = handler(hit) })
 		if change.GetBlock() {
 			return change, nil
 		}
 		if change != nil && change.Amount != nil {
-			hit.Amount = change.GetAmount()
+			amount = change.GetAmount()
 		}
 	}
-	if hit.GetAmount() == event.GetAmount() {
+	if amount == event.GetAmount() {
 		return &DamageResult{}, nil
 	}
-	return &DamageResult{Amount: &hit.Amount}, nil
+	return &DamageResult{Amount: &amount}, nil
 }
 
 // Damaged runs the damaged handlers.
-func (h *handlers) Damaged(event *DamagedEvent) error { return each(h.damageds, event) }
+func (h *handlers) Damaged(event *DamagedEvent) error { return each("damaged", h.damageds, event) }
 
 // Killed runs the kill handlers.
-func (h *handlers) Killed(event *KillEvent) error { return each(h.kills, event) }
+func (h *handlers) Killed(event *KillEvent) error { return each("kill", h.kills, event) }
 
 // AbilityCast runs the cast handlers.
-func (h *handlers) AbilityCast(event *AbilityCastEvent) error { return each(h.casts, event) }
+func (h *handlers) AbilityCast(event *AbilityCastEvent) error {
+	return each("ability cast", h.casts, event)
+}
 
 // Healed runs the heal handlers.
-func (h *handlers) Healed(event *HealEvent) error { return each(h.heals, event) }
+func (h *handlers) Healed(event *HealEvent) error { return each("heal", h.heals, event) }
 
 // LevelChanged runs the level handlers.
-func (h *handlers) LevelChanged(event *LevelEvent) error { return each(h.levels, event) }
+func (h *handlers) LevelChanged(event *LevelEvent) error { return each("level", h.levels, event) }
 
 // Melee runs the melee handlers.
-func (h *handlers) Melee(event *MeleeEvent) error { return each(h.melees, event) }
+func (h *handlers) Melee(event *MeleeEvent) error { return each("melee", h.melees, event) }
 
 // Parried runs the parry handlers.
-func (h *handlers) Parried(event *ParryEvent) error { return each(h.parries, event) }
+func (h *handlers) Parried(event *ParryEvent) error { return each("parry", h.parries, event) }
 
-// each calls every handler with the event.
-func each[E any](handlers []func(E), event E) error {
+// each calls every handler of event with the event in registration order,
+// each through run.
+func each[E any](name string, handlers []func(E), event E) error {
 	for _, handler := range handlers {
-		handler(event)
+		run(name, func() { handler(event) })
 	}
 	return nil
+}
+
+// run calls call, which runs one handler of event. A handler that panics logs
+// its panic under the mod's name, so one failing handler never stops the
+// event's other handlers.
+func run(event string, call func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			Log(fmt.Sprintf("%s handler failed: %v", event, r))
+		}
+	}()
+	call()
 }
 
 // ModifierFired tells the spawn handlers of a respawn, then runs the
@@ -482,7 +502,7 @@ func (h *handlers) ModifierFired(event *ModifierFiredEvent) error {
 		respawned(PlayerOf(event.GetPlayer()))
 	}
 	for _, handler := range h.modifiers[event.GetName()] {
-		handler(event)
+		run("modifier event", func() { handler(event) })
 	}
 	return nil
 }
@@ -490,7 +510,7 @@ func (h *handlers) ModifierFired(event *ModifierFiredEvent) error {
 // Input runs the input handlers.
 func (h *handlers) Input(event *InputEvent) error {
 	for _, handler := range h.inputs {
-		handler(PlayerOf(event.GetPlayer()), event.GetPressed(), event.GetReleased())
+		run("input", func() { handler(PlayerOf(event.GetPlayer()), event.GetPressed(), event.GetReleased()) })
 	}
 	return nil
 }
@@ -499,7 +519,7 @@ func (h *handlers) Input(event *InputEvent) error {
 func (h *handlers) Restored(event *RestoredEvent) error {
 	err := errorOf(event.GetError())
 	for _, handler := range h.restoreds {
-		handler(PlayerOf(event.GetPlayer()), err)
+		run("restored", func() { handler(PlayerOf(event.GetPlayer()), err) })
 	}
 	return nil
 }
@@ -508,7 +528,7 @@ func (h *handlers) Restored(event *RestoredEvent) error {
 func (h *handlers) NpcsRestored(event *NpcsRestoredEvent) error {
 	err := errorOf(event.GetError())
 	for _, handler := range h.npcsRestoreds {
-		handler(err)
+		run("NPCs restored", func() { handler(err) })
 	}
 	return nil
 }
@@ -529,18 +549,18 @@ func (h *handlers) ServiceReplied(event *ServiceRepliedEvent) error {
 }
 
 // Launch runs the launch handlers.
-func (h *handlers) Launch(event *LaunchEvent) error { return each(h.launches, event) }
+func (h *handlers) Launch(event *LaunchEvent) error { return each("launch", h.launches, event) }
 
 // Impact runs the impact handlers.
-func (h *handlers) Impact(event *ImpactEvent) error { return each(h.impacts, event) }
+func (h *handlers) Impact(event *ImpactEvent) error { return each("impact", h.impacts, event) }
 
 // Landed runs the landing handlers.
-func (h *handlers) Landed(event *LandedEvent) error { return each(h.landeds, event) }
+func (h *handlers) Landed(event *LandedEvent) error { return each("landed", h.landeds, event) }
 
 // SettingChanged runs the setting handlers.
 func (h *handlers) SettingChanged(event *SettingChangedEvent) error {
 	for _, handler := range h.settings {
-		handler(PlayerOf(event.GetPlayer()), event.GetKey(), event.GetValue())
+		run("setting changed", func() { handler(PlayerOf(event.GetPlayer()), event.GetKey(), event.GetValue()) })
 	}
 	return nil
 }
@@ -571,19 +591,19 @@ func (h *handlers) PlayersChanged(event *PlayersChangedEvent) error {
 
 	// Tell the watchers.
 	for _, handler := range h.rosterWatches {
-		handler(h.roster)
+		run("player list", func() { handler(h.roster) })
 	}
 	return nil
 }
 
 // PlayerJoined runs the join handlers.
-func (h *handlers) PlayerJoined(event *PlayerJoinedEvent) error { return each(h.joins, event) }
+func (h *handlers) PlayerJoined(event *PlayerJoinedEvent) error { return each("join", h.joins, event) }
 
 // PlayerLeft runs the leave handlers at once, so the leaving player's hero
 // still reads.
 func (h *handlers) PlayerLeft(event *PlayerLeftEvent) error {
 	for _, handler := range h.leaves {
-		handler(event)
+		run("leave", func() { handler(event) })
 	}
 	return nil
 }

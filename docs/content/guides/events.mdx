@@ -124,6 +124,14 @@ Python spells each as a `snake_case` decorator, such as
 | `onSettingChanged(handler)`                         | When a player changes a setting outside the mod.                                          |
 | `watchProjectiles(options)`, `onLaunch`, `onImpact` | On a watched projectile's first frame, and on its impact.                                 |
 
+An event's handlers run in the order the mod registered them. A handler that
+throws, raises, errors or panics logs `<event> handler failed:` and its error
+in the server log, and the event's other handlers still run, so a broken frame
+handler cannot stop the others. Start is the exception: a start handler that
+fails fails the start, and the handlers after it do not run. A failing damage
+handler's edits to its copy of the hit are discarded. The next handler gets
+the hit with the amount from the last handler that succeeded.
+
 ## A player's stages
 
 Most mods need only the join, to greet the player, and the spawn, to act on

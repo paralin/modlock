@@ -46,6 +46,7 @@ import { Cast, type Want } from './cast.js'
 import { connection, keepPlayers } from './players.js'
 import { advancePuppets } from './puppet.js'
 import { settleRestore } from './restore.js'
+import { each, run } from './run.js'
 import { endServiceCall } from './service-later.js'
 import { advance, after } from './timer.js'
 import { change, press, tick } from './ui.js'
@@ -461,9 +462,7 @@ function respawned(player: Player): void {
     return
   }
   spawnedAt.set(player.slot, frameCount)
-  for (const handler of spawns) {
-    handler(player, pawn)
-  }
+  each('spawn', spawns, (handler) => handler(player, pawn))
 }
 
 /** onFrame calls handler once per server frame. */
@@ -726,9 +725,7 @@ const handlers: ModHandlers = {
 
     // Count the frame, then tell the mod.
     frameCount++
-    for (const handler of frames) {
-      handler(event)
-    }
+    each('frame', frames, (handler) => handler(event))
   },
 
   command(event) {
@@ -752,16 +749,12 @@ const handlers: ModHandlers = {
     // A line arrives under the same CPU budget as a command, so its handlers
     // run with the next frame.
     after(0, () => {
-      for (const handler of chats) {
-        handler(event)
-      }
+      each('chat', chats, (handler) => handler(event))
     })
   },
 
   world(event) {
-    for (const handler of worlds) {
-      handler(event.map)
-    }
+    each('world', worlds, (handler) => handler(event.map))
   },
 
   uiPress(event) {
@@ -790,9 +783,10 @@ const handlers: ModHandlers = {
   // scriptc types an unannotated method that returns literals of different
   // shapes by those literals rather than by ModHandlers, and the call throws.
   damage(event): DamageResult {
+    // Each handler gets its own copy, so a failing one leaves no trace.
     let amount = event.amount
     for (const handler of damages) {
-      const change = handler({ ...event, amount })
+      const change = run('damage', () => handler({ ...event, amount }))
       if (change?.block) {
         return { block: true }
       }
@@ -802,97 +796,77 @@ const handlers: ModHandlers = {
   },
 
   damaged(event) {
-    for (const handler of damageds) {
-      handler(event)
-    }
+    each('damaged', damageds, (handler) => handler(event))
   },
 
   killed(event) {
-    for (const handler of kills) {
-      handler(event)
-    }
+    each('kill', kills, (handler) => handler(event))
   },
 
   abilityCast(event) {
-    for (const handler of abilityCasts) {
-      handler(event)
-    }
+    each('ability cast', abilityCasts, (handler) => handler(event))
   },
 
   healed(event) {
-    for (const handler of heals) {
-      handler(event)
-    }
+    each('heal', heals, (handler) => handler(event))
   },
 
   levelChanged(event) {
-    for (const handler of levels) {
-      handler(event)
-    }
+    each('level', levels, (handler) => handler(event))
   },
 
   melee(event) {
-    for (const handler of melees) {
-      handler(event)
-    }
+    each('melee', melees, (handler) => handler(event))
   },
 
   parried(event) {
-    for (const handler of parries) {
-      handler(event)
-    }
+    each('parry', parries, (handler) => handler(event))
   },
 
   modifierFired(event) {
     if (event.name === respawnedEvent && spawns.length !== 0) {
       respawned(event.player)
     }
-    for (const handler of modifierEvents.get(event.name) ?? []) {
-      handler(event)
-    }
+    each('modifier event', modifierEvents.get(event.name) ?? [], (handler) =>
+      handler(event),
+    )
   },
 
   input(event) {
-    for (const handler of inputs) {
-      handler(event.player, event.pressed, event.released)
-    }
+    each('input', inputs, (handler) =>
+      handler(event.player, event.pressed, event.released),
+    )
   },
 
   restored(event) {
     settleRestore(event.player, event.error || undefined)
-    for (const handler of restoreds) {
-      handler(event.player, event.error || undefined)
-    }
+    each('restored', restoreds, (handler) =>
+      handler(event.player, event.error || undefined),
+    )
   },
 
   npcsRestored(event) {
-    for (const handler of npcsRestoreds) {
-      handler(event.error || undefined)
-    }
+    each('NPCs restored', npcsRestoreds, (handler) =>
+      handler(event.error || undefined),
+    )
   },
 
   launch(event) {
-    for (const handler of launches) {
-      handler(event)
-    }
+    each('launch', launches, (handler) => handler(event))
   },
 
   impact(event) {
-    for (const handler of impacts) {
-      handler(event)
-    }
+    each('impact', impacts, (handler) => handler(event))
   },
 
   landed(event) {
-    for (const handler of landeds) {
-      handler(event)
-    }
+    each('landed', landeds, (handler) => handler(event))
   },
 
   settingChanged(event) {
-    for (const handler of settingChanges) {
-      handler(event.player, event.key, event.value)
-    }
+    each('setting changed', settingChanges, (handler) =>
+      handler(event.player, event.key, event.value),
+    )
   },
 
   playersChanged(event) {
@@ -901,15 +875,11 @@ const handlers: ModHandlers = {
 
   // A join and a leave run at once, so the leaving player's hero still reads.
   playerJoined(event) {
-    for (const handler of joins) {
-      handler(event)
-    }
+    each('join', joins, (handler) => handler(event))
   },
 
   playerLeft(event) {
-    for (const handler of leaves) {
-      handler(event)
-    }
+    each('leave', leaves, (handler) => handler(event))
   },
 }
 

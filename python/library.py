@@ -1080,8 +1080,7 @@ def _respawned(player: Player) -> None:
     if _spawned_at.get(player.slot) == _frame_count:
         return
     _spawned_at[player.slot] = _frame_count
-    for handler in _spawns:
-        handler(player, pawn)
+    _each("spawn", _spawns, player, pawn)
 
 
 def on_kill[F: Callable[[KillEvent], object]](handler: F) -> F:
@@ -1248,6 +1247,24 @@ def on_setting_changed[F: Callable[[Player, str, str], object]](handler: F) -> F
     return handler
 
 
+def _run(event: str, handler: Callable[..., Any], *args: Any) -> Any:
+    """_run calls one handler of an event and returns its answer. A handler
+    that raises logs its error and traceback under the mod's name and answers
+    None, so one failing handler never stops the event's other handlers."""
+    try:
+        return handler(*args)
+    except Exception:
+        log(f"{event} handler failed: {traceback.format_exc().rstrip()}")
+        return None
+
+
+def _each(event: str, handlers: list[Callable[..., object]], *args: Any) -> None:
+    """_each calls every handler of an event in registration order, each
+    through _run."""
+    for handler in handlers:
+        _run(event, handler, *args)
+
+
 def _start(event: StartEvent) -> StartResult:
     for handler in _starts:
         handler(event.args)
@@ -1304,8 +1321,7 @@ def _frame(event: FrameEvent) -> None:
     if _ui is not None:
         _ui.tick(event.time_seconds)
     _advance_timers(event.time_seconds)
-    for handler in _frames:
-        handler(event)
+    _each("frame", _frames, event)
 
 
 def _command(event: CommandEvent) -> CommandResult:
@@ -1327,15 +1343,13 @@ def _chat(event: ChatEvent) -> None:
     # The line arrives under the same CPU budget as a command, so its
     # handlers run with the next frame.
     def run() -> None:
-        for handler in _chats:
-            handler(event)
+        _each("chat", _chats, event)
 
     after(0, run)
 
 
 def _world(event: WorldEvent) -> None:
-    for handler in _worlds:
-        handler(event.map)
+    _each("world", _worlds, event.map)
 
 
 def _ui_press(event: UiPressEvent) -> None:
@@ -1397,9 +1411,10 @@ def _serve(event: ServiceCall) -> ServiceReply:
 
 
 def _damage(event: DamageEvent) -> DamageResult | None:
+    # Each handler gets its own copy, so a failing one leaves no trace.
     amount = event.amount
     for handler in _damages:
-        change = handler(dataclasses.replace(event, amount=amount))
+        change = _run("damage", handler, dataclasses.replace(event, amount=amount))
         if change is not None and change.block:
             return DamageResult(block=True)
         if change is not None and change.amount is not None:
@@ -1408,60 +1423,49 @@ def _damage(event: DamageEvent) -> DamageResult | None:
 
 
 def _damaged(event: DamagedEvent) -> None:
-    for handler in _damageds:
-        handler(event)
+    _each("damaged", _damageds, event)
 
 
 def _killed(event: KillEvent) -> None:
-    for handler in _kills:
-        handler(event)
+    _each("kill", _kills, event)
 
 
 def _ability_cast(event: AbilityCastEvent) -> None:
-    for handler in _ability_casts:
-        handler(event)
+    _each("ability cast", _ability_casts, event)
 
 
 def _healed(event: HealEvent) -> None:
-    for handler in _heals:
-        handler(event)
+    _each("heal", _heals, event)
 
 
 def _level_changed(event: LevelEvent) -> None:
-    for handler in _levels:
-        handler(event)
+    _each("level", _levels, event)
 
 
 def _melee(event: MeleeEvent) -> None:
-    for handler in _melees:
-        handler(event)
+    _each("melee", _melees, event)
 
 
 def _parried(event: ParryEvent) -> None:
-    for handler in _parries:
-        handler(event)
+    _each("parry", _parries, event)
 
 
 def _modifier_fired(event: ModifierFiredEvent) -> None:
     if event.name == _RESPAWNED and _spawns:
         _respawned(event.player)
-    for handler in _modifier_events.get(event.name, ()):
-        handler(event)
+    _each("modifier event", _modifier_events.get(event.name, ()), event)
 
 
 def _input(event: InputEvent) -> None:
-    for handler in _inputs:
-        handler(event.player, Buttons(event.pressed), Buttons(event.released))
+    _each("input", _inputs, event.player, Buttons(event.pressed), Buttons(event.released))
 
 
 def _restored(event: RestoredEvent) -> None:
-    for handler in _restoreds:
-        handler(event.player, event.error or None)
+    _each("restored", _restoreds, event.player, event.error or None)
 
 
 def _npcs_restored(event: NpcsRestoredEvent) -> None:
-    for handler in _npcs_restoreds:
-        handler(event.error or None)
+    _each("NPCs restored", _npcs_restoreds, event.error or None)
 
 
 def _service_replied(event: ServiceRepliedEvent) -> None:
@@ -1475,23 +1479,19 @@ def _service_replied(event: ServiceRepliedEvent) -> None:
 
 
 def _launch(event: LaunchEvent) -> None:
-    for handler in _launches:
-        handler(event)
+    _each("launch", _launches, event)
 
 
 def _impact(event: ImpactEvent) -> None:
-    for handler in _impacts:
-        handler(event)
+    _each("impact", _impacts, event)
 
 
 def _landed(event: LandedEvent) -> None:
-    for handler in _landeds:
-        handler(event)
+    _each("landed", _landeds, event)
 
 
 def _setting_changed(event: SettingChangedEvent) -> None:
-    for handler in _setting_changes:
-        handler(event.player, event.key, event.value)
+    _each("setting changed", _setting_changes, event.player, event.key, event.value)
 
 
 # _generations holds each slot's connection generation in the last player
@@ -1525,19 +1525,16 @@ def _adopt(players: list[Connection]) -> list[Connection]:
 def _players_changed(event: PlayersChangedEvent) -> None:
     global _roster
     _roster = _adopt(event.players)
-    for watcher in _player_watchers:
-        watcher(_roster)
+    _each("player list", _player_watchers, _roster)
 
 
 # A join and a leave run at once, so the leaving player's hero still reads.
 def _player_joined(event: PlayerJoinedEvent) -> None:
-    for handler in _joins:
-        handler(event)
+    _each("join", _joins, event)
 
 
 def _player_left(event: PlayerLeftEvent) -> None:
-    for handler in _leaves:
-        handler(event)
+    _each("leave", _leaves, event)
 
 
 # _HANDLERS delivers each event to the handlers the mod registered.

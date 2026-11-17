@@ -55,6 +55,11 @@ mod.OnDamage(func(hit *mod.DamageEvent) *mod.DamageResult {
 
 </Samples>
 
+With several `onDamage` handlers, each gets its own copy of the hit, carrying
+the amount the earlier handlers returned, and a block ends the chain. A handler
+that fails is logged and changes nothing: whatever it wrote to its copy is
+discarded, and the next handler gets the amount from before it.
+
 ## Block a hit
 
 When your `onDamage` handler returns `block`, the hit deals no damage. Modes

@@ -6147,6 +6147,25 @@ function modlock.onSpawn(handler: (player: Player, pawn: Pawn) -> ())
 	table.insert(spawns, handler)
 end
 
+-- run calls one handler of event with its arguments and returns its answer.
+-- A handler that errors logs its error under the mod's name and answers nil,
+-- so one failing handler never stops the event's other handlers.
+local function run(event: string, handler: (...any) -> ...any, ...: any): any
+	local ok, answer = pcall(handler, ...)
+	if not ok then
+		modlock.log(`{event} handler failed: {tostring(answer)}`)
+		return nil
+	end
+	return answer
+end
+
+-- each calls every handler of event in registration order, each through run.
+local function each(event: string, handlers: { any }, ...: any)
+	for _, handler in handlers do
+		run(event, handler, ...)
+	end
+end
+
 -- respawned tells the spawn handlers that the player's hero entered play.
 local function respawned(player: Player)
 	-- Skip a placeholder pawn, which has hero 0, and a hero already told of this frame.
@@ -6158,9 +6177,7 @@ local function respawned(player: Player)
 		return
 	end
 	spawnedAt[player.slot] = frameCount
-	for _, handler in spawns do
-		handler(player, pawn)
-	end
+	each("spawn", spawns, player, pawn)
 end
 
 -- onDamaged calls handler on the frame after each hit lands.
@@ -6283,9 +6300,7 @@ local handlers: ModHandlers = {
 		end
 		advanceTimers(event.timeSeconds)
 		frameCount += 1
-		for _, handler in frames do
-			handler(event)
-		end
+		each("frame", frames, event)
 	end,
 
 	command = function(event)
@@ -6310,16 +6325,12 @@ local handlers: ModHandlers = {
 	-- run with the next frame.
 	chat = function(event)
 		modlock.after(0, function()
-			for _, handler in chats do
-				handler(event)
-			end
+			each("chat", chats, event)
 		end)
 	end,
 
 	world = function(event)
-		for _, handler in worlds do
-			handler(event.map)
-		end
+		each("world", worlds, event.map)
 	end,
 
 	-- A press or a change arrives under the same CPU budget as a command, so
@@ -6354,9 +6365,10 @@ local handlers: ModHandlers = {
 		-- ones set; a block ends the offer.
 		local amount = event.amount
 		for _, handler in damages do
+			-- Each handler gets its own copy, so a failing one leaves no trace.
 			local hit = table.clone(event)
 			hit.amount = amount
-			local change = handler(hit)
+			local change = run("damage", handler, hit)
 			if change and change.block then
 				return { block = true }
 			end
@@ -6368,66 +6380,46 @@ local handlers: ModHandlers = {
 	end,
 
 	damaged = function(event)
-		for _, handler in damageds do
-			handler(event)
-		end
+		each("damaged", damageds, event)
 	end,
 
 	killed = function(event)
-		for _, handler in kills do
-			handler(event)
-		end
+		each("kill", kills, event)
 	end,
 
 	abilityCast = function(event)
-		for _, handler in abilityCasts do
-			handler(event)
-		end
+		each("ability cast", abilityCasts, event)
 	end,
 
 	healed = function(event)
-		for _, handler in heals do
-			handler(event)
-		end
+		each("heal", heals, event)
 	end,
 
 	levelChanged = function(event)
-		for _, handler in levels do
-			handler(event)
-		end
+		each("level", levels, event)
 	end,
 
 	melee = function(event)
-		for _, handler in melees do
-			handler(event)
-		end
+		each("melee", melees, event)
 	end,
 
 	parried = function(event)
-		for _, handler in parries do
-			handler(event)
-		end
+		each("parry", parries, event)
 	end,
 
 	modifierFired = function(event)
 		if event.name == respawnedEvent and #spawns ~= 0 then
 			respawned(event.player)
 		end
-		for _, handler in modifierEvents[event.name] or {} do
-			handler(event)
-		end
+		each("modifier event", modifierEvents[event.name] or {}, event)
 	end,
 
 	input = function(event)
-		for _, handler in inputs do
-			handler(event.player, event.pressed, event.released)
-		end
+		each("input", inputs, event.player, event.pressed, event.released)
 	end,
 
 	restored = function(event)
-		for _, handler in restoreds do
-			handler(event.player, if event.error ~= "" then event.error else nil)
-		end
+		each("restored", restoreds, event.player, if event.error ~= "" then event.error else nil)
 	end,
 
 	serviceReplied = function(event)
@@ -6444,54 +6436,38 @@ local handlers: ModHandlers = {
 	end,
 
 	npcsRestored = function(event)
-		for _, handler in npcsRestoreds do
-			handler(if event.error ~= "" then event.error else nil)
-		end
+		each("NPCs restored", npcsRestoreds, if event.error ~= "" then event.error else nil)
 	end,
 
 	launch = function(event)
-		for _, handler in launches do
-			handler(event)
-		end
+		each("launch", launches, event)
 	end,
 
 	impact = function(event)
-		for _, handler in impacts do
-			handler(event)
-		end
+		each("impact", impacts, event)
 	end,
 
 	landed = function(event)
-		for _, handler in landeds do
-			handler(event)
-		end
+		each("landed", landeds, event)
 	end,
 
 	settingChanged = function(event)
-		for _, handler in settingChanges do
-			handler(event.player, event.key, event.value)
-		end
+		each("setting changed", settingChanges, event.player, event.key, event.value)
 	end,
 
 	playersChanged = function(event)
 		local players = adopt(event.players)
 		roster = players
-		for _, watcher in rosterWatchers do
-			watcher(players)
-		end
+		each("player list", rosterWatchers, players)
 	end,
 
 	-- A join and a leave run at once, so the leaving player's hero still reads.
 	playerJoined = function(event)
-		for _, handler in joins do
-			handler(event)
-		end
+		each("join", joins, event)
 	end,
 
 	playerLeft = function(event)
-		for _, handler in leaves do
-			handler(event)
-		end
+		each("leave", leaves, event)
 	end,
 }
 

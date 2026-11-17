@@ -7,6 +7,7 @@ import {
 } from '../../src/wasm/players/players.pb.js'
 import { type Connection, type ModRole, Player } from './host.gen.js'
 import { call } from './host.js'
+import { each } from './run.js'
 
 /** roster is the player list the host last reported, if any. */
 let roster: Connection[] | undefined = undefined
@@ -22,10 +23,9 @@ const watchers: ((players: readonly Connection[]) => void)[] = []
 
 /** keepPlayers keeps the player list the host reported and tells the watchers. */
 export function keepPlayers(players: Connection[]): void {
-  roster = adopt(players)
-  for (const watcher of watchers) {
-    watcher(roster)
-  }
+  const kept = adopt(players)
+  roster = kept
+  each('player list', watchers, (watcher) => watcher(kept))
 }
 
 /**
