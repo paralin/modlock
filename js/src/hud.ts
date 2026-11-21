@@ -378,6 +378,14 @@ export interface RosterRow {
   onPress?: (player: Player) => void
   /** selected edges the portrait in the accent, as for the row a card shows. */
   selected?: boolean
+  /**
+   * say is what the player just said, such as a chat line. It shows as a
+   * bubble on the left of the row's line at every density, edged in sayTone,
+   * so it stays readable when the rows shrink. The mod keeps and expires it.
+   */
+  say?: string
+  /** sayTone edges the bubble, such as the speaker's team color; the accent unless set. */
+  sayTone?: Tone
 }
 
 /** RosterGroup is one category of players under a heading, such as a team. */
@@ -473,7 +481,7 @@ export function rosterKey(groups: readonly RosterGroup[]): string {
         `${group.key}\t${group.title ?? ''}\t${group.tone ?? ''}\t${group.note ?? ''}\n${group.rows
           .map(
             (row) =>
-              `${row.key ?? ''}\t${row.self ? '*' : ''}${row.selected ? '+' : ''}${row.out ? '-' : ''}${row.onPress ? '>' : ''}${row.name}\t${row.hero}\t${row.activity ?? ''}\t${row.steamId ?? ''}`,
+              `${row.key ?? ''}\t${row.self ? '*' : ''}${row.selected ? '+' : ''}${row.out ? '-' : ''}${row.onPress ? '>' : ''}${row.name}\t${row.hero}\t${row.activity ?? ''}\t${row.steamId ?? ''}\t${row.say ?? ''}\t${row.sayTone ?? ''}`,
           )
           .join('\n')}`,
     )
@@ -653,18 +661,24 @@ function rosterGroup(
   )
   if (cut) cells.push(rosterRest(group.rows.length - shown.length, density))
 
-  // In columns, the cells go in lines of fixed width cells, right aligned.
-  const body =
-    columns === 1
-      ? cells
-      : Array.from({ length: lines }, (_, line) =>
-          element(
-            'panel',
-            { flow: 'right', horizontalAlign: 'right' },
-            cells.slice(line * columns, (line + 1) * columns),
-            `line-${line}`,
-          ),
-        )
+  // The cells go in lines of fixed width cells, right aligned. A line with
+  // a speaker starts with the bubble of its first, so a bubble never covers
+  // a cell in the dense columns.
+  const body = Array.from({ length: lines }, (_, line) => {
+    // The line's rows, its first speaker and its drawn cells.
+    const rows = shown.slice(line * columns, (line + 1) * columns)
+    const speaker = rows.find((row) => row.say)
+    const lineCells = cells.slice(line * columns, (line + 1) * columns)
+
+    // A single row without a speaker needs no line around it.
+    if (columns === 1 && !speaker) return lineCells[0] ?? false
+    return element(
+      'panel',
+      { flow: 'right', horizontalAlign: 'right' },
+      [speaker !== undefined && rosterSay(speaker, density), ...lineCells],
+      `line-${line}`,
+    )
+  })
   const heading =
     group.title === undefined
       ? false
@@ -812,6 +826,58 @@ function rosterRow(
       }
     : element('panel', style, [text, portrait], key)
   return arriving(line, { translate: [16, 0] })
+}
+
+/** rosterSayWidth is the widest a roster bubble draws; a longer line ends in an ellipsis. */
+const rosterSayWidth = 420
+
+/** rosterSaySize is a bubble's type size, larger than a name so a line reads at a glance. */
+const rosterSaySize = 19
+
+/**
+ * rosterSay is the bubble of what row's player just said: the line in the
+ * body face on the dark plate, edged on the side that faces the speaker's
+ * portrait, and as tall as the row's line at any density.
+ */
+function rosterSay(row: RosterRow, density: RosterDensity): UiElement {
+  const size = Math.min(rosterSaySize, density.pitch - 6)
+  const height = Math.min(density.pitch - 2, size + 12)
+  return arriving(
+    element(
+      'panel',
+      {
+        flow: 'right',
+        height,
+        verticalAlign: 'center',
+        margin: [0, 10, 0, 0],
+        background: plate.color,
+        borderRadius: 4,
+      },
+      [
+        Text({
+          role: 'caption',
+          tone: 'text',
+          plated: true,
+          style: {
+            fontSize: size,
+            maxWidth: rosterSayWidth,
+            noWrap: true,
+            textOverflow: 'ellipsis',
+            verticalAlign: 'center',
+            margin: [0, 10, 0, 10],
+          },
+          children: row.say,
+        }),
+        element('panel', {
+          width: 3,
+          height: '100%',
+          background: tones[row.sayTone ?? 'accent'],
+        }),
+      ],
+      `say-${row.key ?? row.name}`,
+    ),
+    { translate: [16, 0] },
+  )
 }
 
 /** rosterRest is the count of a group's players the roster had no room for. */
