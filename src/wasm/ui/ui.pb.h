@@ -712,6 +712,17 @@ enum HudPart : int {
   HUD_PART_CAST_FAILED = 16,
   HUD_PART_EVENT_INDICATORS = 17,
   HUD_PART_STATUS_INDICATORS = 18,
+  HUD_PART_KILL_FEED = 19,
+  HUD_PART_OBJECTIVES = 20,
+  HUD_PART_HINTS = 21,
+  HUD_PART_OFFSCREEN_ATTACKERS = 22,
+  HUD_PART_DAMAGED_TARGET = 23,
+  HUD_PART_DAMAGE_REPORT = 24,
+  HUD_PART_TESTING_TOOLS = 25,
+  HUD_PART_PLAYTEST_NOTICE = 26,
+  HUD_PART_SHOP_PROMPT = 27,
+  HUD_PART_UNIT_MARKERS = 28,
+  HUD_PART_FLEX_SLOT_NOTICE = 29,
   HudPart_INT_MIN_SENTINEL_DO_NOT_USE_ =
       ::std::numeric_limits<::int32_t>::min(),
   HudPart_INT_MAX_SENTINEL_DO_NOT_USE_ =
@@ -722,11 +733,11 @@ extern const uint32_t HudPart_internal_data_[];
 inline constexpr HudPart HudPart_MIN =
     static_cast<HudPart>(0);
 inline constexpr HudPart HudPart_MAX =
-    static_cast<HudPart>(18);
+    static_cast<HudPart>(29);
 inline bool HudPart_IsValid(int value) {
-  return 0 <= value && value <= 18;
+  return 0 <= value && value <= 29;
 }
-inline constexpr int HudPart_ARRAYSIZE = 18 + 1;
+inline constexpr int HudPart_ARRAYSIZE = 29 + 1;
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL HudPart_descriptor();
 template <typename T>
 const ::std::string& HudPart_Name(T value) {
@@ -737,7 +748,7 @@ const ::std::string& HudPart_Name(T value) {
 }
 template <>
 inline const ::std::string& HudPart_Name(HudPart value) {
-  return ::google::protobuf::internal::NameOfDenseEnum<HudPart_descriptor, 0, 18>(
+  return ::google::protobuf::internal::NameOfDenseEnum<HudPart_descriptor, 0, 29>(
       static_cast<int>(value));
 }
 inline bool HudPart_Parse(

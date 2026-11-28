@@ -456,6 +456,77 @@ export enum HudPart {
    * or immobilized. Damage and healing numbers and items used stay.
    */
   STATUS_INDICATORS = 18,
+
+  /**
+   * HUD_PART_KILL_FEED is the feed of kills and other match events at the
+   * upper right.
+   */
+  KILL_FEED = 19,
+
+  /**
+   * HUD_PART_OBJECTIVES is the health of each team's objectives: the bars
+   * under the top bar and the final objective's markers at the screen's
+   * sides.
+   */
+  OBJECTIVES = 20,
+
+  /**
+   * HUD_PART_HINTS is the game's tips beside the crosshair, such as how to
+   * use an ability or buy an item.
+   */
+  HINTS = 21,
+
+  /**
+   * HUD_PART_OFFSCREEN_ATTACKERS is the markers at the edge of the screen
+   * that point to an enemy who hurt the player from out of view. The
+   * damage direction ring around the crosshair stays.
+   */
+  OFFSCREEN_ATTACKERS = 22,
+
+  /**
+   * HUD_PART_DAMAGED_TARGET is the hero badge and health bar the game shows
+   * over the crosshair for the enemy the player last hurt, which names a
+   * target the mod may keep hidden.
+   */
+  DAMAGED_TARGET = 23,
+
+  /**
+   * HUD_PART_DAMAGE_REPORT is the report of the damage the player took and
+   * dealt, which the game shows after a death.
+   */
+  DAMAGE_REPORT = 24,
+
+  /**
+   * HUD_PART_TESTING_TOOLS is the sandbox's test tools panel at the upper
+   * right, with its hint to hold a key to open it.
+   */
+  TESTING_TOOLS = 25,
+
+  /**
+   * HUD_PART_PLAYTEST_NOTICE is the notice the game shows over a playtest
+   * build's HUD.
+   */
+  PLAYTEST_NOTICE = 26,
+
+  /**
+   * HUD_PART_SHOP_PROMPT is the shop's sign and the prompt to open it that
+   * the game shows while the player stands at a shop. The shop itself still
+   * opens.
+   */
+  SHOP_PROMPT = 27,
+
+  /**
+   * HUD_PART_UNIT_MARKERS is the markers with a distance that the game puts
+   * over players and other units, such as a ping's target or a trooper the
+   * player should follow.
+   */
+  UNIT_MARKERS = 28,
+
+  /**
+   * HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
+   * The game's other notices stay.
+   */
+  FLEX_SLOT_NOTICE = 29,
 }
 
 export const HudPart_Enum = /* @__PURE__ */ createEnumType(
@@ -480,6 +551,17 @@ export const HudPart_Enum = /* @__PURE__ */ createEnumType(
     [16, 'HUD_PART_CAST_FAILED'],
     [17, 'HUD_PART_EVENT_INDICATORS'],
     [18, 'HUD_PART_STATUS_INDICATORS'],
+    [19, 'HUD_PART_KILL_FEED'],
+    [20, 'HUD_PART_OBJECTIVES'],
+    [21, 'HUD_PART_HINTS'],
+    [22, 'HUD_PART_OFFSCREEN_ATTACKERS'],
+    [23, 'HUD_PART_DAMAGED_TARGET'],
+    [24, 'HUD_PART_DAMAGE_REPORT'],
+    [25, 'HUD_PART_TESTING_TOOLS'],
+    [26, 'HUD_PART_PLAYTEST_NOTICE'],
+    [27, 'HUD_PART_SHOP_PROMPT'],
+    [28, 'HUD_PART_UNIT_MARKERS'],
+    [29, 'HUD_PART_FLEX_SLOT_NOTICE'],
   ],
 )
 

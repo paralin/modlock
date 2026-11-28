@@ -107,6 +107,14 @@ const STATUS_CLASSES = [
   'Immobolized',
 ]
 
+/** OBJECTIVE_IDS are the panels that show each team's objectives. */
+const OBJECTIVE_IDS = [
+  'objectives_health_friendly',
+  'objectives_health_enemy',
+  'friendly_final_objective_container',
+  'enemy_final_objective_container',
+]
+
 /** Finder returns a part's panels under the game's HUD. */
 export type Finder = (hud: GuardPanel, scope: Scope) => GuardPanel[]
 
@@ -188,6 +196,36 @@ export const finders: Partial<Record<HudPart, Finder>> = {
     return STATUS_CLASSES.flatMap(
       (status) => indicators?.FindChildrenWithClassTraverse(status) ?? [],
     )
+  },
+  [HudPart.KILL_FEED]: (hud) => ownPanel(hud, 'DataFeed'),
+  // hud.xml lays out only the friendly bar; the enemy's id is looked for
+  // too, in case the game makes that bar at run time.
+  [HudPart.OBJECTIVES]: (hud) =>
+    OBJECTIVE_IDS.flatMap((id) => ownPanel(hud, id)),
+  [HudPart.HINTS]: (hud) => ownPanel(hud, 'hintsPanel'),
+  [HudPart.OFFSCREEN_ATTACKERS]: (hud) =>
+    ownPanel(hud, 'damage_indicator_offscreen_enemy'),
+  [HudPart.DAMAGED_TARGET]: (hud) => ownPanel(hud, 'damage_impact'),
+  [HudPart.DAMAGE_REPORT]: (hud) => ownPanel(hud, 'CitadelHudDamageReport'),
+  [HudPart.TESTING_TOOLS]: (hud) => ownPanel(hud, 'hud_hero_testing'),
+  [HudPart.PLAYTEST_NOTICE]: (hud) => ownPanel(hud, 'HudExperimentsContainer'),
+  // The prompt is one of the context actions, which carry no id; the
+  // Broker's and the hideout's stay.
+  [HudPart.SHOP_PROMPT]: (hud) =>
+    hud
+      .FindChildTraverse('context_action_container')
+      ?.FindChildrenWithClassTraverse('action_upgrade') ?? [],
+  [HudPart.UNIT_MARKERS]: (hud) => ownPanel(hud, 'unit_indicators_v2'),
+  // The game makes one toast per notice, so each new one hides on the next
+  // tick.
+  [HudPart.FLEX_SLOT_NOTICE]: (hud) => {
+    const toasts = hud.FindChildTraverse('ToastManager')
+    const notices: GuardPanel[] = []
+    for (let index = 0; index < (toasts?.GetChildCount() ?? 0); index++) {
+      const toast = toasts!.GetChild(index)
+      if (toast?.paneltype === 'CitadelFlexUnlockMessage') notices.push(toast)
+    }
+    return notices
   },
   [HudPart.ALL]: (hud, scope) => everything(hud, scope),
 }

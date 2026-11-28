@@ -384,7 +384,7 @@ export interface Style {
  * 'castFailed' the notice of an ability the player could not cast,
  * 'eventIndicators' the icons and numbers the game floats at each event that
  * affects the player, 'statusIndicators' only those that name a crowd control
- * status, such as a stun, and 'all' the whole HUD but the mods' own interfaces, the game's tooltips
+ * status, such as a stun, 'killFeed' the feed of kills and other match events, 'objectives' the health of each team's objectives, 'hints' the game's tips beside the crosshair, 'offscreenAttackers' the markers at the screen's edge that point to an enemy out of view, 'damagedTarget' the badge and health bar of the enemy the player last hurt, 'damageReport' the report of damage taken and dealt after a death, 'testingTools' the sandbox's test tools panel, 'playtestNotice' the notice over a playtest build's HUD, 'shopPrompt' the shop's sign and prompt while the player stands at a shop, 'unitMarkers' the markers with a distance over players and other units, 'flexSlotNotice' the notice that a flex item slot unlocked, and 'all' the whole HUD but the mods' own interfaces, the game's tooltips
  * and its chat, for a screen that takes the player's whole view. Whatever a
  * part does not name stays.
  */
@@ -406,6 +406,17 @@ export type HudPart =
   | 'castFailed'
   | 'eventIndicators'
   | 'statusIndicators'
+  | 'killFeed'
+  | 'objectives'
+  | 'hints'
+  | 'offscreenAttackers'
+  | 'damagedTarget'
+  | 'damageReport'
+  | 'testingTools'
+  | 'playtestNotice'
+  | 'shopPrompt'
+  | 'unitMarkers'
+  | 'flexSlotNotice'
   | 'all'
 
 /** Child is anything an element may hold. Text becomes a label. */
@@ -2809,6 +2820,17 @@ const hudParts = {
   castFailed: WireHudPart.CAST_FAILED,
   eventIndicators: WireHudPart.EVENT_INDICATORS,
   statusIndicators: WireHudPart.STATUS_INDICATORS,
+  killFeed: WireHudPart.KILL_FEED,
+  objectives: WireHudPart.OBJECTIVES,
+  hints: WireHudPart.HINTS,
+  offscreenAttackers: WireHudPart.OFFSCREEN_ATTACKERS,
+  damagedTarget: WireHudPart.DAMAGED_TARGET,
+  damageReport: WireHudPart.DAMAGE_REPORT,
+  testingTools: WireHudPart.TESTING_TOOLS,
+  playtestNotice: WireHudPart.PLAYTEST_NOTICE,
+  shopPrompt: WireHudPart.SHOP_PROMPT,
+  unitMarkers: WireHudPart.UNIT_MARKERS,
+  flexSlotNotice: WireHudPart.FLEX_SLOT_NOTICE,
   all: WireHudPart.ALL,
 } as const
 

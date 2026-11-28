@@ -1708,6 +1708,20 @@ function gameHud() {
   const stats = add(game, 'hudPlayerStats')
   const castFailed = add(game, 'cast_failed_box')
   const indicators = add(game, 'HudEventIndicatorsPanel')
+
+  // Lay out the feed, an objective bar, the shop's prompt beside the
+  // Broker's, and the notices' toasts.
+  const killFeed = add(game, 'DataFeed')
+  const objective = add(game, 'objectives_health_friendly')
+  const actions = add(game, 'context_action_container')
+  const shopPrompt = add(actions, '', 'action_upgrade', 'context_action')
+  const brokerPrompt = add(
+    actions,
+    '',
+    'action_corrupted_shop',
+    'context_action',
+  )
+  const toasts = add(game, 'ToastManager')
   return {
     game,
     add,
@@ -1728,6 +1742,11 @@ function gameHud() {
     stats,
     castFailed,
     indicators,
+    killFeed,
+    objective,
+    shopPrompt,
+    brokerPrompt,
+    toasts,
   }
 }
 
@@ -1876,9 +1895,42 @@ test("hides the game's HUD parts while a live screen claims them", () => {
   runScheduled()
   expect(silence.visible).toBe(false)
 
+  // The shop's prompt hides and the Broker's stays; a flex slot's notice
+  // the game shows later hides on the next tick, and its other toasts stay.
+  const toast = $.CreatePanel('Panel', hud.toasts, '') as unknown as FakePanel
+  stock.screen(
+    parts(
+      'HUD_PART_KILL_FEED',
+      'HUD_PART_OBJECTIVES',
+      'HUD_PART_SHOP_PROMPT',
+      'HUD_PART_FLEX_SLOT_NOTICE',
+    ),
+  )
+  const parted = [hud.killFeed, hud.objective, hud.shopPrompt]
+  for (const panel of parted) expect(panel.visible).toBe(false)
+  expect(hud.brokerPrompt.visible).toBe(true)
+  const flex = $.CreatePanel(
+    'CitadelFlexUnlockMessage',
+    hud.toasts,
+    '',
+  ) as unknown as FakePanel
+  runScheduled()
+  expect(flex.visible).toBe(false)
+  expect(toast.visible).toBe(true)
+  expect(hud.toasts.visible).toBe(true)
+
   // A relay that ended shows everything again, and the ticks stop.
   stock.screen(null)
-  for (const panel of [...whole, hud.boon, later, hud.clip, stun, silence])
+  for (const panel of [
+    ...whole,
+    ...parted,
+    hud.boon,
+    later,
+    hud.clip,
+    stun,
+    silence,
+    flex,
+  ])
     expect(panel.visible).toBe(true)
   runScheduled()
   expect(scheduled.size).toBe(0)
