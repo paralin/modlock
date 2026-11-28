@@ -354,8 +354,8 @@ export function pressCommand(mod: string, node: string): string {
  * of its UTF-8, cut to the 240 bytes the host takes, a number in decimal, a
  * toggle's state as 1 or 0, a choice as its index, a wheel step as
  * wheel:direction:fraction, a hold on a range's handle as
- * range:phase:handle, which a release follows with every handle's value, and
- * a list's chosen row as row: and its key in unpadded base64url.
+ * range:phase:handle, which a move or release follows with every handle's
+ * value, and a list's chosen row as row: and its key in unpadded base64url.
  */
 export function inputCommand(
   mod: string,
@@ -406,7 +406,7 @@ function encodeInput(value: InputValue): string {
     case 'range': {
       const { phase, handle, values } = value.value
       const held = `range:${phase ?? 0}:${handle ?? ''}`
-      return phase === ActionPhase.RELEASED
+      return phase === ActionPhase.RELEASED || phase === ActionPhase.MOVED
         ? `${held}:${(values ?? []).map(finite).join(',')}`
         : held
     }

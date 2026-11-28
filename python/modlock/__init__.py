@@ -772,7 +772,7 @@ _GameAction: dict[Any, Any] = {
 
 # ActionPhase is where a press stands: of a game action, or of a range's
 # handle.
-type ActionPhase = Literal["pressed", "released", "cancelled"]
+type ActionPhase = Literal["pressed", "released", "cancelled", "moved"]
 _ActionPhase: dict[Any, Any] = {
     1: "pressed",
     "pressed": 1,
@@ -780,6 +780,8 @@ _ActionPhase: dict[Any, Any] = {
     "released": 2,
     3: "cancelled",
     "cancelled": 3,
+    4: "moved",
+    "moved": 4,
 }
 
 
@@ -2581,14 +2583,16 @@ class Wheel:
 class RangeEvent:
     """RangeEvent reports the player's hold on one handle of a range."""
 
-    # phase is PRESSED as the player takes the handle, RELEASED as they let
-    # go, and CANCELLED when a stock overlay or the menu's closing ended the
-    # hold, which puts the handles back where they were.
+    # phase is PRESSED as the player takes the handle, MOVED as it goes,
+    # RELEASED as they let go, and CANCELLED when a stock overlay or the
+    # menu's closing ended the hold, which puts the handles back where they
+    # were, so a mod showing the moves shows its own values again.
     phase: ActionPhase | None = None
     # handle is the name of the handle the player holds.
     handle: str = ""
-    # values are every handle's value in order, on a release: the host clamps
-    # each to the range and its step, and refuses values out of order.
+    # values are every handle's value in order, on a move or a release: the
+    # host clamps each to the range and its step, and refuses values out of
+    # order.
     values: list[float] = dataclasses.field(default_factory=lambda: list[float]())
 
 

@@ -11,7 +11,9 @@
 // follows the pointer past the track's ends. A handle stops at its
 // neighbors. Where knobs overlap, the drag takes the lowest of them when it
 // starts down the track and the highest when it starts up, so the player can
-// always pull the stack apart. Letting go reports every value.
+// always pull the stack apart. While the handle moves, the control reports
+// every value at most once each moveTick, so the mod can show where the hold
+// would land; letting go reports every value.
 //
 // The track is one stop in the game's keyboard and controller navigation, so
 // up and down still move between controls. While it has the focus, left and
@@ -50,14 +52,23 @@ export interface RangeHost {
   open(): boolean
 }
 
-/** Hold is the player's hold on the control: none, or one handle dragged. */
+/**
+ * Hold is the player's hold on the control: none, or one handle dragged,
+ * with the values the mod last heard of it and whether a move report waits
+ * for the next moveTick.
+ */
 type Hold =
   | { readonly state: 'idle' }
   | {
       readonly state: 'dragging'
       readonly handle: number
       readonly ghost: Panel
+      heard: number[]
+      waiting: boolean
     }
+
+/** moveTick is the least time in seconds between a hold's move reports. */
+const moveTick = 0.1
 
 /** rangeLook is a range's size when its mod sets none. */
 export const rangeLook: Record<string, string> = {
@@ -244,7 +255,13 @@ export class RangeControl {
     // Of knobs stacked on one value, take the one that can move the way the
     // pointer went.
     const handle = this.pick(index)
-    this.hold = { state: 'dragging', handle, ghost }
+    this.hold = {
+      state: 'dragging',
+      handle,
+      ghost,
+      heard: [...this.shown],
+      waiting: false,
+    }
     this.raise(handle)
     this.host.send({
       phase: ActionPhase.PRESSED,
@@ -283,9 +300,36 @@ export class RangeControl {
         high,
       )
       this.place()
+      this.moved(hold)
     }
     this.panorama.Schedule?.(0, () => {
       if (this.hold === hold) this.follow()
+    })
+  }
+
+  /**
+   * moved reports the values hold has moved the handles to, unless the mod
+   * has heard them, at most once each moveTick: a move within the tick
+   * waits for its end, and a hold that ends first reports only how it ended.
+   */
+  private moved(hold: Hold & { state: 'dragging' }): void {
+    // Report nothing the mod has heard, or while a report waits.
+    if (hold.waiting || sameValues(hold.heard, this.shown)) return
+
+    // Report now, then hold back the next report until the tick ends.
+    hold.heard = [...this.shown]
+    this.host.send({
+      phase: ActionPhase.MOVED,
+      handle: this.name(hold.handle),
+      values: [...this.shown],
+    })
+    if (!this.panorama.Schedule) return
+    hold.waiting = true
+    this.panorama.Schedule(moveTick, () => {
+      hold.waiting = false
+      if (this.hold === hold && this.host.live() && this.host.open()) {
+        this.moved(hold)
+      }
     })
   }
 
@@ -411,6 +455,11 @@ interface DragCallbacks {
   displayPanel: Panel | null
   offsetX: number
   offsetY: number
+}
+
+/** sameValues reports whether a and b hold the same values in order. */
+function sameValues(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index])
 }
 
 /** values returns a range's handle values in order, each finite. */

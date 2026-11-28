@@ -55,6 +55,11 @@ type Range struct {
 	// OnHold runs as the player grabs a handle, lets it go, or loses it to a
 	// stock overlay, with the handle's name.
 	OnHold func(p mod.Player, handle string, phase mod.ActionPhase)
+	// OnMove runs with every handle's value, in order, while the player drags
+	// a handle, at most ten times a second, so the mod can preview where the
+	// hold would land. A mod that previews shows its own values again when
+	// OnHold hears the hold cancelled.
+	OnMove func(p mod.Player, values []float32)
 }
 
 // Render returns the range itself.
@@ -74,7 +79,7 @@ func (e Range) draw(l *layout, n *uipb.Node, _ string) {
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
-	if !e.Disabled && (e.OnChange != nil || e.OnHold != nil) {
+	if !e.Disabled && (e.OnChange != nil || e.OnHold != nil || e.OnMove != nil) {
 		l.record(n.Id, handlers{hold: e.hold})
 	}
 	handles := make([]*uipb.RangeHandle, len(e.Handles))
@@ -89,9 +94,15 @@ func (e Range) draw(l *layout, n *uipb.Node, _ string) {
 	}}
 }
 
-// hold passes each phase of a hold to OnHold, and a release's values to
-// OnChange.
+// hold passes a move's values to OnMove, each other phase of a hold to
+// OnHold, and a release's values to OnChange.
 func (e Range) hold(p mod.Player, event *mod.RangeEvent) {
+	if event.GetPhase() == mod.ActionPhaseMoved {
+		if e.OnMove != nil {
+			e.OnMove(p, event.GetValues())
+		}
+		return
+	}
 	if e.OnHold != nil {
 		e.OnHold(p, event.GetHandle(), event.GetPhase())
 	}

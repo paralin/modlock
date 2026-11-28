@@ -596,12 +596,14 @@ export type ActionPhase =
   | 'pressed'
   | 'released'
   | 'cancelled'
+  | 'moved'
 
 /** actionPhaseNames decodes each ActionPhase; an unknown value has no name. */
 const actionPhaseNames: Partial<Record<number, ActionPhase>> = {
   1: 'pressed',
   2: 'released',
   3: 'cancelled',
+  4: 'moved',
 }
 
 /**
@@ -3094,16 +3096,18 @@ function fromWheel(message: uiPb.Wheel): Wheel {
 /** RangeEvent reports the player's hold on one handle of a range. */
 export interface RangeEvent {
   /**
-   * phase is PRESSED as the player takes the handle, RELEASED as they let
-   * go, and CANCELLED when a stock overlay or the menu's closing ended the
-   * hold, which puts the handles back where they were.
+   * phase is PRESSED as the player takes the handle, MOVED as it goes,
+   * RELEASED as they let go, and CANCELLED when a stock overlay or the
+   * menu's closing ended the hold, which puts the handles back where they
+   * were, so a mod showing the moves shows its own values again.
    */
   readonly phase?: ActionPhase
   /** handle is the name of the handle the player holds. */
   readonly handle: string
   /**
-   * values are every handle's value in order, on a release: the host clamps
-   * each to the range and its step, and refuses values out of order.
+   * values are every handle's value in order, on a move or a release: the
+   * host clamps each to the range and its step, and refuses values out of
+   * order.
    */
   readonly values: number[]
 }

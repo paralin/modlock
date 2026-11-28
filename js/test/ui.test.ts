@@ -678,9 +678,11 @@ test('inputs carry their values and hand changes to the mod', () => {
   expect(wheels).toEqual([-0.25, 0])
 
   // A range carries its named handles, and a hold reaches the mod by name,
-  // with every value on the release.
+  // its moves reach onMove alone, and every value reaches onChange on the
+  // release.
   const holds: string[] = []
   const ranges: number[][] = []
+  const moves: number[][] = []
   show(
     player,
     jsx('range', {
@@ -692,6 +694,7 @@ test('inputs carry their values and hand changes to the mod', () => {
       onHold: (_: unknown, handle: string, phase: string) =>
         holds.push(`${handle}:${phase}`),
       onChange: (_: unknown, values: number[]) => ranges.push(values),
+      onMove: (_: unknown, values: number[]) => moves.push(values),
     }),
   )
   const range = sent
@@ -709,6 +712,7 @@ test('inputs carry their values and hand changes to the mod', () => {
   })
   for (const value of [
     { phase: ActionPhase.PRESSED, handle: 'max', values: [] },
+    { phase: ActionPhase.MOVED, handle: 'max', values: [0.1, 0.7] },
     { phase: ActionPhase.RELEASED, handle: 'max', values: [0.1, 0.5] },
   ]) {
     deliver(
@@ -729,6 +733,7 @@ test('inputs carry their values and hand changes to the mod', () => {
     }),
   )
   expect(holds).toEqual(['max:pressed', 'max:released'])
+  expect(moves).toEqual([[Math.fround(0.1), Math.fround(0.7)]])
   expect(ranges).toEqual([[Math.fround(0.1), 0.5]])
 })
 

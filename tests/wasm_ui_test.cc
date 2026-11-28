@@ -429,10 +429,16 @@ TEST(UiTrees, ChecksInputs) {
   EXPECT_FLOAT_EQ(released->range().values(2), 1);
   EXPECT_EQ(trees.Input(0, "delay", "range:3:max")->range().phase(),
             modlock::wasm::ui::ACTION_PHASE_CANCELLED);
+  const moved = trees.Input(0, "delay", "range:4:max:0,0.6,2");
+  ASSERT_TRUE(moved);
+  EXPECT_EQ(moved->range().phase(), modlock::wasm::ui::ACTION_PHASE_MOVED);
+  ASSERT_EQ(moved->range().values_size(), 3);
+  EXPECT_FLOAT_EQ(moved->range().values(1), 0.5F);
+  EXPECT_FLOAT_EQ(moved->range().values(2), 1);
 
-  // A release out of order, short of a value, past the handles or with a
-  // number that is not finite is refused, as are a stale handle, a press
-  // with values and a slider's or a wheel's value.
+  // A move or a release out of order, short of a value, past the handles or
+  // with a number that is not finite is refused, as are a stale handle, a
+  // press with values, an unknown phase and a slider's or a wheel's value.
   EXPECT_FALSE(trees.Input(0, "delay", "range:2:min:0.5,0.25,1"));
   EXPECT_FALSE(trees.Input(0, "delay", "range:2:min:0,0.5"));
   EXPECT_FALSE(trees.Input(0, "delay", "range:2:min:0,0.5,1,1"));
@@ -441,6 +447,8 @@ TEST(UiTrees, ChecksInputs) {
   EXPECT_FALSE(trees.Input(0, "delay", "range:1:mid"));
   EXPECT_FALSE(trees.Input(0, "delay", "range:1:min:0,0.5,1"));
   EXPECT_FALSE(trees.Input(0, "delay", "range:4:min"));
+  EXPECT_FALSE(trees.Input(0, "delay", "range:4:min:0.5,0.25,1"));
+  EXPECT_FALSE(trees.Input(0, "delay", "range:5:min"));
   EXPECT_FALSE(trees.Input(0, "delay", "0.5"));
   EXPECT_FALSE(trees.Input(0, "delay", "wheel:1:0.5"));
   EXPECT_FALSE(trees.Input(0, "volume", "range:1:min"));

@@ -262,6 +262,13 @@ export enum ActionPhase {
    * that follows sends nothing.
    */
   CANCELLED = 3,
+
+  /**
+   * ACTION_PHASE_MOVED reports where a range's handles stand while the
+   * player still holds one, at most ten times a second. A game action never
+   * moves.
+   */
+  MOVED = 4,
 }
 
 export const ActionPhase_Enum = /* @__PURE__ */ createEnumType(
@@ -271,6 +278,7 @@ export const ActionPhase_Enum = /* @__PURE__ */ createEnumType(
     [1, 'ACTION_PHASE_PRESSED'],
     [2, 'ACTION_PHASE_RELEASED'],
     [3, 'ACTION_PHASE_CANCELLED'],
+    [4, 'ACTION_PHASE_MOVED'],
   ],
 )
 
@@ -3431,8 +3439,9 @@ export const Dropdown: MessageType<Dropdown> =
  * a minimum, a favored value and a maximum. The handles share the track's
  * bounds and step and keep their order: a handle stops at its neighbors.
  * While the player holds a handle the renderer moves it, and a redraw leaves
- * it alone; the mod hears where every handle ended up when the player lets
- * go, and a cancelled hold puts the handles back.
+ * it alone; the mod hears the handles move as they go and where every handle
+ * ended up when the player lets go, and a cancelled hold puts the handles
+ * back.
  *
  * @generated from message modlock.wasm.ui.Range
  */
@@ -3570,9 +3579,10 @@ export const RangeHandle: MessageType<RangeHandle> =
  */
 export interface RangeEvent {
   /**
-   * Phase is PRESSED as the player takes the handle, RELEASED as they let
-   * go, and CANCELLED when a stock overlay or the menu's closing ended the
-   * hold, which puts the handles back where they were.
+   * Phase is PRESSED as the player takes the handle, MOVED as it goes,
+   * RELEASED as they let go, and CANCELLED when a stock overlay or the
+   * menu's closing ended the hold, which puts the handles back where they
+   * were, so a mod showing the moves shows its own values again.
    */
   phase?: ActionPhase
   /**
@@ -3580,8 +3590,9 @@ export interface RangeEvent {
    */
   handle?: string
   /**
-   * Values are every handle's value in order, on a release: the host clamps
-   * each to the range and its step, and refuses values out of order.
+   * Values are every handle's value in order, on a move or a release: the
+   * host clamps each to the range and its step, and refuses values out of
+   * order.
    */
   values?: number[]
 }

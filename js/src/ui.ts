@@ -534,6 +534,7 @@ export interface Props {
   readonly rows?: readonly ListRow[]
   readonly onChange?: ChangeHandler
   readonly onHold?: (player: Player, handle: string, phase: ActionPhase) => void
+  readonly onMove?: (player: Player, values: number[]) => void
   readonly onWheel?: (player: Player, wheel: Wheel) => void
   readonly mode?: 'manual' | 'hold' | 'toggle'
   readonly openLabel?: string
@@ -691,6 +692,9 @@ export interface RangeHandle {
  * onHold hears each hold: 'pressed' as the player takes a handle, then
  * 'released', or 'cancelled' when a stock overlay or the menu's closing ended
  * it and put the handles back.
+ * onMove receives every handle's value while the player drags one, at most
+ * ten times a second, so the mod can preview where the hold would land; a
+ * mod that previews shows its own values again on 'cancelled'.
  */
 export interface RangeProps extends InputProps {
   handles: readonly RangeHandle[]
@@ -699,6 +703,7 @@ export interface RangeProps extends InputProps {
   step?: number
   onChange?: (player: Player, values: number[]) => void
   onHold?: (player: Player, handle: string, phase: ActionPhase) => void
+  onMove?: (player: Player, values: number[]) => void
 }
 
 /**
@@ -2534,7 +2539,7 @@ function input(
   node.disabled = props.disabled
   focus(node, props)
   if (kind === 'range' && !props.disabled) {
-    if (props.onChange || props.onHold) {
+    if (props.onChange || props.onHold || props.onMove) {
       layout.part.changes.set(node.id!, { handler: held(props) })
     }
   } else if (props.onChange && !props.disabled) {
@@ -2599,11 +2604,16 @@ function input(
 }
 
 /**
- * held returns a range's change handler: each hold reaches onHold, and a
- * release also reaches onChange with every handle's value.
+ * held returns a range's change handler: a move reaches onMove with every
+ * handle's value, each other phase of a hold reaches onHold, and a release
+ * also reaches onChange.
  */
 function held(props: Props): ChangeHandler {
   return (player: Player, event: RangeEvent) => {
+    if (event.phase === 'moved') {
+      props.onMove?.(player, event.values)
+      return
+    }
     if (event.phase) props.onHold?.(player, event.handle, event.phase)
     if (event.phase === 'released') props.onChange?.(player, event.values)
   }

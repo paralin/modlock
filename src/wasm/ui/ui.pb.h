@@ -618,6 +618,7 @@ enum ActionPhase : int {
   ACTION_PHASE_PRESSED = 1,
   ACTION_PHASE_RELEASED = 2,
   ACTION_PHASE_CANCELLED = 3,
+  ACTION_PHASE_MOVED = 4,
   ActionPhase_INT_MIN_SENTINEL_DO_NOT_USE_ =
       ::std::numeric_limits<::int32_t>::min(),
   ActionPhase_INT_MAX_SENTINEL_DO_NOT_USE_ =
@@ -628,11 +629,11 @@ extern const uint32_t ActionPhase_internal_data_[];
 inline constexpr ActionPhase ActionPhase_MIN =
     static_cast<ActionPhase>(0);
 inline constexpr ActionPhase ActionPhase_MAX =
-    static_cast<ActionPhase>(3);
+    static_cast<ActionPhase>(4);
 inline bool ActionPhase_IsValid(int value) {
-  return 0 <= value && value <= 3;
+  return 0 <= value && value <= 4;
 }
-inline constexpr int ActionPhase_ARRAYSIZE = 3 + 1;
+inline constexpr int ActionPhase_ARRAYSIZE = 4 + 1;
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ActionPhase_descriptor();
 template <typename T>
 const ::std::string& ActionPhase_Name(T value) {
@@ -643,7 +644,7 @@ const ::std::string& ActionPhase_Name(T value) {
 }
 template <>
 inline const ::std::string& ActionPhase_Name(ActionPhase value) {
-  return ::google::protobuf::internal::NameOfDenseEnum<ActionPhase_descriptor, 0, 3>(
+  return ::google::protobuf::internal::NameOfDenseEnum<ActionPhase_descriptor, 0, 4>(
       static_cast<int>(value));
 }
 inline bool ActionPhase_Parse(

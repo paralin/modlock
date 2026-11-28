@@ -654,6 +654,11 @@ enum ActionPhase {
   // overlay took the player's input or the screen lost the HUD. The release
   // that follows sends nothing.
   ACTION_PHASE_CANCELLED = 3;
+
+  // ACTION_PHASE_MOVED reports where a range's handles stand while the
+  // player still holds one, at most ten times a second. A game action never
+  // moves.
+  ACTION_PHASE_MOVED = 4;
 }
 
 // Overlay names the stock interface that holds the player's input. When
@@ -973,8 +978,9 @@ message Dropdown {
 // a minimum, a favored value and a maximum. The handles share the track's
 // bounds and step and keep their order: a handle stops at its neighbors.
 // While the player holds a handle the renderer moves it, and a redraw leaves
-// it alone; the mod hears where every handle ended up when the player lets
-// go, and a cancelled hold puts the handles back.
+// it alone; the mod hears the handles move as they go and where every handle
+// ended up when the player lets go, and a cancelled hold puts the handles
+// back.
 message Range {
   // Handles are the track's handles in order along it, one to eight, each
   // at least the one before.
@@ -1001,16 +1007,18 @@ message RangeHandle {
 
 // RangeEvent reports the player's hold on one handle of a range.
 message RangeEvent {
-  // Phase is PRESSED as the player takes the handle, RELEASED as they let
-  // go, and CANCELLED when a stock overlay or the menu's closing ended the
-  // hold, which puts the handles back where they were.
+  // Phase is PRESSED as the player takes the handle, MOVED as it goes,
+  // RELEASED as they let go, and CANCELLED when a stock overlay or the
+  // menu's closing ended the hold, which puts the handles back where they
+  // were, so a mod showing the moves shows its own values again.
   ActionPhase phase = 1;
 
   // Handle is the name of the handle the player holds.
   string handle = 2;
 
-  // Values are every handle's value in order, on a release: the host clamps
-  // each to the range and its step, and refuses values out of order.
+  // Values are every handle's value in order, on a move or a release: the
+  // host clamps each to the range and its step, and refuses values out of
+  // order.
   repeated float values = 3;
 }
 
