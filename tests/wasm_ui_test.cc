@@ -429,7 +429,7 @@ TEST(UiTrees, ChecksInputs) {
   EXPECT_FLOAT_EQ(released->range().values(2), 1);
   EXPECT_EQ(trees.Input(0, "delay", "range:3:max")->range().phase(),
             modlock::wasm::ui::ACTION_PHASE_CANCELLED);
-  const moved = trees.Input(0, "delay", "range:4:max:0,0.6,2");
+  const auto moved = trees.Input(0, "delay", "range:4:max:0,0.6,2");
   ASSERT_TRUE(moved);
   EXPECT_EQ(moved->range().phase(), modlock::wasm::ui::ACTION_PHASE_MOVED);
   ASSERT_EQ(moved->range().values_size(), 3);
