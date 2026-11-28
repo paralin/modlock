@@ -1339,7 +1339,8 @@ test('ranges follow a dragged handle and report it by name', () => {
   expect(shown()).toEqual(['0.000%', '50.000%', '100.000%'])
   expect(favored!.properties).toEqual({ draggable: 'true' })
 
-  // A grab reports the handle and moves it to the pointer at once, snapped.
+  // A grab reports the handle and moves it to the pointer at once, snapped,
+  // reporting the move.
   point(0.3)
   expect(grab(favored!)).toBe(true)
   expect(changes).toEqual([
@@ -1347,18 +1348,36 @@ test('ranges follow a dragged handle and report it by name', () => {
       case: 'range',
       value: { phase: ActionPhase.PRESSED, handle: 'favored', values: [] },
     },
+    {
+      case: 'range',
+      value: {
+        phase: ActionPhase.MOVED,
+        handle: 'favored',
+        values: [0, 0.25, 1],
+      },
+    },
   ])
   expect(shown()[1]).toBe('25.000%')
 
-  // Past the track's end, the handle stops at its neighbor, and a redraw
-  // leaves the held handle where the player has it.
+  // Past the track's end, the handle stops at its neighbor and reports the
+  // move, and a redraw leaves the held handle where the player has it. A
+  // handle that holds still reports nothing more.
   point(1.4)
   runScheduled()
   expect(shown()[1]).toBe('100.000%')
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: { phase: ActionPhase.MOVED, handle: 'favored', values: [0, 1, 1] },
+  })
+  expect(inputCommand('arena', 'delay', changes[changes.length - 1]!)).toBe(
+    'modlockinput arena delay range:4:favored:0,1,1',
+  )
+  const moved = changes.length
   drawing.draw(delay([0, 0.75, 1]))
   expect(root.children[0]!.children[0]).toBe(panel)
   runScheduled()
   expect(shown()[1]).toBe('100.000%')
+  expect(changes.length).toBe(moved)
 
   // Letting go reports every value, and ends the drag's panel.
   expect(drop(favored!)).toBe(true)
@@ -1381,7 +1400,7 @@ test('ranges follow a dragged handle and report it by name', () => {
   expect(shown()).toEqual(['0.000%', '0.000%', '100.000%'])
   point(0.5)
   expect(grab(low!)).toBe(true)
-  expect(changes[changes.length - 1]).toEqual({
+  expect(changes[changes.length - 2]).toEqual({
     case: 'range',
     value: { phase: ActionPhase.PRESSED, handle: 'favored', values: [] },
   })
@@ -1402,13 +1421,13 @@ test('ranges follow a dragged handle and report it by name', () => {
   expect(grab(high!)).toBe(false)
   stock = null
 
-  // A control that goes mid-drag reports nothing, and drawn again shows the
-  // mod's values on a new panel.
+  // A control that goes mid-drag reports nothing after its grab and first
+  // move, and drawn again shows the mod's values on a new panel.
   expect(grab(high!)).toBe(true)
   drawing.draw(screen({ id: '' }))
   runScheduled()
   expect(drop(high!)).toBe(false)
-  expect(changes.length).toBe(sent + 1)
+  expect(changes.length).toBe(sent + 2)
   drawing.draw(delay([0.25, 0.5, 0.75]))
   panel = root.children[0]!.children[0]!
   expect(knobs(panel)[2]).not.toBe(high)

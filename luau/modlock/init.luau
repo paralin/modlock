@@ -523,7 +523,7 @@ local GameAction: { [any]: any } = {
 
 -- ActionPhase is where a press stands: of a game action, or of a range's
 -- handle.
-export type ActionPhase = "pressed" | "released" | "cancelled"
+export type ActionPhase = "pressed" | "released" | "cancelled" | "moved"
 local ActionPhase: { [any]: any } = {
 	[1] = "pressed",
 	pressed = 1,
@@ -531,6 +531,8 @@ local ActionPhase: { [any]: any } = {
 	released = 2,
 	[3] = "cancelled",
 	cancelled = 3,
+	[4] = "moved",
+	moved = 4,
 }
 
 -- Overlay names the stock interface that holds the player's input. When
@@ -1880,14 +1882,16 @@ export type Wheel = {
 
 -- RangeEvent reports the player's hold on one handle of a range.
 export type RangeEvent = {
-	-- phase is PRESSED as the player takes the handle, RELEASED as they let
-	-- go, and CANCELLED when a stock overlay or the menu's closing ended the
-	-- hold, which puts the handles back where they were.
+	-- phase is PRESSED as the player takes the handle, MOVED as it goes,
+	-- RELEASED as they let go, and CANCELLED when a stock overlay or the
+	-- menu's closing ended the hold, which puts the handles back where they
+	-- were, so a mod showing the moves shows its own values again.
 	phase: ActionPhase?,
 	-- handle is the name of the handle the player holds.
 	handle: string,
-	-- values are every handle's value in order, on a release: the host clamps
-	-- each to the range and its step, and refuses values out of order.
+	-- values are every handle's value in order, on a move or a release: the
+	-- host clamps each to the range and its step, and refuses values out of
+	-- order.
 	values: { number },
 }
 

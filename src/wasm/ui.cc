@@ -1306,8 +1306,8 @@ std::expected<ui::UiInputEvent, std::string> UiTrees::ChooseRow(int32_t slot,
 
 std::expected<ui::RangeEvent, std::string> UiTrees::ReadRange(const Shown& shown,
                                                               std::string_view value) {
-  // Split "range:<phase>:<handle>" and a release's ":<values>".
-  constexpr std::string_view kTakes = "takes a phase, a handle and a release's values";
+  // Split "range:<phase>:<handle>" and a move's or release's ":<values>".
+  constexpr std::string_view kTakes = "takes a phase, a handle and a move's or release's values";
   if (!value.starts_with("range:")) {
     return std::unexpected(std::string(kTakes));
   }
@@ -1319,9 +1319,9 @@ std::expected<ui::RangeEvent, std::string> UiTrees::ReadRange(const Shown& shown
   const auto handle = rest.substr(0, second);
   const auto values =
       second == std::string_view::npos ? std::string_view() : rest.substr(second + 1);
-  const auto released = phase == "2";
-  if (first == std::string_view::npos || (phase != "1" && !released && phase != "3") ||
-      released != (second != std::string_view::npos)) {
+  const auto valued = phase == "2" || phase == "4";
+  if (first == std::string_view::npos || (phase != "1" && !valued && phase != "3") ||
+      valued != (second != std::string_view::npos)) {
     return std::unexpected(std::string(kTakes));
   }
 
@@ -1332,11 +1332,11 @@ std::expected<ui::RangeEvent, std::string> UiTrees::ReadRange(const Shown& shown
   ui::RangeEvent event;
   event.set_phase(static_cast<ui::ActionPhase>(phase[0] - '0'));
   event.set_handle(std::string(handle));
-  if (!released) {
+  if (!valued) {
     return event;
   }
 
-  // A release holds one finite value for each handle, in order once fit to
+  // A move or a release holds one finite value for each handle, in order once fit to
   // the range and its step.
   auto rest_values = values;
   for (size_t i = 0; i < shown.handles.size(); ++i) {

@@ -30,7 +30,8 @@ value the host checked: entry a line of text, slider a number in its range,
 toggle on or off, and dropdown the index of an option. A range is a track with
 several named handles, such as a minimum, a favored value and a maximum; its
 on_change runs with every value as the player lets go of a handle, and its
-on_hold with each grab, release and cancellation by the handle's name. The value the mod draws
+on_hold with each grab, release and cancellation by the handle's name, and its on_move with
+every value while the player drags, at most ten times a second. The value the mod draws
 is the truth; the player's edit shows until the mod's next value for that
 input differs from its last.
 
@@ -435,6 +436,7 @@ class RangeProps(InputProps, total=False):
     step: float
     on_change: Callable[[Player, list[float]], object] | None
     on_hold: Callable[[Player, str, ActionPhase], object] | None
+    on_move: Callable[[Player, list[float]], object] | None
 
 
 class ListRow(TypedDict):
@@ -1635,8 +1637,9 @@ def _input(layout: _Layout, node: dict[str, Any], kind: str, props: Mapping[str,
             }
         case "range":
             on_hold = props.get("on_hold")
-            if (on_change is not None or on_hold is not None) and not disabled:
-                layout.screen.holds[node["id"]] = _hold(on_change, on_hold)
+            on_move = props.get("on_move")
+            if (on_change is not None or on_hold is not None or on_move is not None) and not disabled:
+                layout.screen.holds[node["id"]] = _hold(on_change, on_hold, on_move)
             node["range"] = {
                 "handles": [
                     {"name": handle["name"], "value": float(handle.get("value") or 0)}
@@ -1656,12 +1659,17 @@ def _input(layout: _Layout, node: dict[str, Any], kind: str, props: Mapping[str,
 def _hold(
     on_change: Callable[[Player, list[float]], object] | None,
     on_hold: Callable[[Player, str, ActionPhase], object] | None,
+    on_move: Callable[[Player, list[float]], object] | None,
 ) -> Callable[[Player, RangeEvent], object]:
-    """_hold passes each phase of a range's hold to on_hold, and a release's
-    values to on_change."""
+    """_hold passes a move's values to on_move, each other phase of a range's
+    hold to on_hold, and a release's values to on_change."""
 
     def held(player: Player, event: RangeEvent) -> None:
         if event.phase is None:
+            return
+        if event.phase == "moved":
+            if on_move is not None:
+                on_move(player, list(event.values))
             return
         if on_hold is not None:
             on_hold(player, event.handle, event.phase)

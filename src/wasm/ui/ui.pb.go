@@ -299,6 +299,10 @@ const (
 	// overlay took the player's input or the screen lost the HUD. The release
 	// that follows sends nothing.
 	ActionPhase_ACTION_PHASE_CANCELLED ActionPhase = 3
+	// ACTION_PHASE_MOVED reports where a range's handles stand while the
+	// player still holds one, at most ten times a second. A game action never
+	// moves.
+	ActionPhase_ACTION_PHASE_MOVED ActionPhase = 4
 )
 
 // Enum value maps for ActionPhase.
@@ -308,12 +312,14 @@ var (
 		1: "ACTION_PHASE_PRESSED",
 		2: "ACTION_PHASE_RELEASED",
 		3: "ACTION_PHASE_CANCELLED",
+		4: "ACTION_PHASE_MOVED",
 	}
 	ActionPhase_value = map[string]int32{
 		"ACTION_PHASE_UNKNOWN":   0,
 		"ACTION_PHASE_PRESSED":   1,
 		"ACTION_PHASE_RELEASED":  2,
 		"ACTION_PHASE_CANCELLED": 3,
+		"ACTION_PHASE_MOVED":     4,
 	}
 )
 
@@ -2751,8 +2757,9 @@ func (x *Dropdown) GetSelected() uint32 {
 // a minimum, a favored value and a maximum. The handles share the track's
 // bounds and step and keep their order: a handle stops at its neighbors.
 // While the player holds a handle the renderer moves it, and a redraw leaves
-// it alone; the mod hears where every handle ended up when the player lets
-// go, and a cancelled hold puts the handles back.
+// it alone; the mod hears the handles move as they go and where every handle
+// ended up when the player lets go, and a cancelled hold puts the handles
+// back.
 type Range struct {
 	unknownFields []byte
 	// Handles are the track's handles in order along it, one to eight, each
@@ -2833,14 +2840,16 @@ func (x *RangeHandle) GetValue() float32 {
 // RangeEvent reports the player's hold on one handle of a range.
 type RangeEvent struct {
 	unknownFields []byte
-	// Phase is PRESSED as the player takes the handle, RELEASED as they let
-	// go, and CANCELLED when a stock overlay or the menu's closing ended the
-	// hold, which puts the handles back where they were.
+	// Phase is PRESSED as the player takes the handle, MOVED as it goes,
+	// RELEASED as they let go, and CANCELLED when a stock overlay or the
+	// menu's closing ended the hold, which puts the handles back where they
+	// were, so a mod showing the moves shows its own values again.
 	Phase ActionPhase `protobuf:"varint,1,opt,name=phase,proto3" json:"phase,omitempty"`
 	// Handle is the name of the handle the player holds.
 	Handle string `protobuf:"bytes,2,opt,name=handle,proto3" json:"handle,omitempty"`
-	// Values are every handle's value in order, on a release: the host clamps
-	// each to the range and its step, and refuses values out of order.
+	// Values are every handle's value in order, on a move or a release: the
+	// host clamps each to the range and its step, and refuses values out of
+	// order.
 	Values []float32 `protobuf:"fixed32,3,rep,packed,name=values,proto3" json:"values,omitempty"`
 }
 

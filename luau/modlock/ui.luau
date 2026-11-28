@@ -480,7 +480,9 @@ export type RangeHandle = {
 -- holds a handle a redraw leaves the handles where the player has them.
 -- onChange runs with every value as the player lets go of a handle, and
 -- onHold with each grab, release and cancellation by the handle's name.
--- Left and right step the active handle from the keyboard or a controller,
+-- onMove runs with every value while the player drags a handle, at most ten
+-- times a second, so the mod can preview the hold; on a cancellation the mod
+-- shows its own values again. Left and right step the active handle from the keyboard or a controller,
 -- confirm makes the next handle active, and each step reports every value at
 -- once, as a release. Changing the handles' names draws a new range.
 export type RangeProps = {
@@ -503,6 +505,7 @@ export type RangeProps = {
 	step: number?,
 	onChange: ((player: Player, values: { number }) -> ())?,
 	onHold: ((player: Player, handle: string, phase: ActionPhase) -> ())?,
+	onMove: ((player: Player, values: { number }) -> ())?,
 	[number]: never,
 }
 
@@ -1534,11 +1537,17 @@ local function input(layout: Layout, node: Node, kind: string, props: { [any]: a
 		}
 	elseif kind == "range" then
 		local range = props :: RangeProps
-		local onChange, onHold = range.onChange, range.onHold
-		if (onChange or onHold) and not range.disabled then
+		local onChange, onHold, onMove = range.onChange, range.onHold, range.onMove
+		if (onChange or onHold or onMove) and not range.disabled then
 			layout.screen.holds[node.id] = function(player: Player, event: RangeEvent)
 				local phase = event.phase
 				if phase == nil then
+					return
+				end
+				if phase == "moved" then
+					if onMove then
+						onMove(player, table.clone(event.values))
+					end
 					return
 				end
 				if onHold then

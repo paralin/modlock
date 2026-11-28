@@ -405,6 +405,10 @@ const (
 	// overlay took the player's input or the screen lost the HUD. The release
 	// that follows sends nothing.
 	ActionPhaseCancelled = uipb.ActionPhase_ACTION_PHASE_CANCELLED
+	// ActionPhaseMoved reports where a range's handles stand while the
+	// player still holds one, at most ten times a second. A game action never
+	// moves.
+	ActionPhaseMoved = uipb.ActionPhase_ACTION_PHASE_MOVED
 )
 
 // Overlay names the stock interface that holds the player's input. When
