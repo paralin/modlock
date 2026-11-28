@@ -999,8 +999,10 @@ std::expected<ui::UiActionEvent, std::string> UiTrees::GameAction(int32_t slot,
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
     return error == std::errc() && end == text.data() + text.size();
   };
+  // A game action is pressed, released or cancelled; only a range moves.
   if (!read(line.substr(0, space), action) || !read(line.substr(space + 1), phase) ||
-      !ui::ActionPhase_IsValid(phase) || phase == ui::ACTION_PHASE_UNKNOWN) {
+      !ui::ActionPhase_IsValid(phase) || phase == ui::ACTION_PHASE_UNKNOWN ||
+      phase == ui::ACTION_PHASE_MOVED) {
     return std::unexpected("sent a game action it cannot read");
   }
 
