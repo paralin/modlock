@@ -252,7 +252,7 @@ class Style(TypedDict, total=False):
 # "cast_failed" the notice of an ability the player could not cast,
 # "event_indicators" the icons and numbers the game floats at each event that
 # affects the player, "status_indicators" only those that name a crowd control
-# status, such as a stun, and "all" the whole HUD but the mods' own interfaces, the game's tooltips and
+# status, such as a stun, "kill_feed" the feed of kills and other match events, "objectives" the health of each team's objectives, "hints" the game's tips beside the crosshair, "offscreen_attackers" the markers at the screen's edge that point to an enemy out of view, "damaged_target" the badge and health bar of the enemy the player last hurt, "damage_report" the report of damage taken and dealt after a death, "testing_tools" the sandbox's test tools panel, "playtest_notice" the notice over a playtest build's HUD, "shop_prompt" the shop's sign and prompt while the player stands at a shop, "unit_markers" the markers with a distance over players and other units, "flex_slot_notice" the notice that a flex item slot unlocked, and "all" the whole HUD but the mods' own interfaces, the game's tooltips and
 # its chat, for a screen that takes the player's whole view. Whatever a part
 # does not name stays.
 type HudPart = Literal[
@@ -273,6 +273,17 @@ type HudPart = Literal[
     "cast_failed",
     "event_indicators",
     "status_indicators",
+    "kill_feed",
+    "objectives",
+    "hints",
+    "offscreen_attackers",
+    "damaged_target",
+    "damage_report",
+    "testing_tools",
+    "playtest_notice",
+    "shop_prompt",
+    "unit_markers",
+    "flex_slot_notice",
     "all",
 ]
 

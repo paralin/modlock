@@ -456,6 +456,44 @@ const (
 	// control status applied to the player: stunned, silenced, disarmed, asleep
 	// or immobilized. Damage and healing numbers and items used stay.
 	HudPart_HUD_PART_STATUS_INDICATORS HudPart = 18
+	// HUD_PART_KILL_FEED is the feed of kills and other match events at the
+	// upper right.
+	HudPart_HUD_PART_KILL_FEED HudPart = 19
+	// HUD_PART_OBJECTIVES is the health of each team's objectives: the bars
+	// under the top bar and the final objective's markers at the screen's
+	// sides.
+	HudPart_HUD_PART_OBJECTIVES HudPart = 20
+	// HUD_PART_HINTS is the game's tips beside the crosshair, such as how to
+	// use an ability or buy an item.
+	HudPart_HUD_PART_HINTS HudPart = 21
+	// HUD_PART_OFFSCREEN_ATTACKERS is the markers at the edge of the screen
+	// that point to an enemy who hurt the player from out of view. The
+	// damage direction ring around the crosshair stays.
+	HudPart_HUD_PART_OFFSCREEN_ATTACKERS HudPart = 22
+	// HUD_PART_DAMAGED_TARGET is the hero badge and health bar the game shows
+	// over the crosshair for the enemy the player last hurt, which names a
+	// target the mod may keep hidden.
+	HudPart_HUD_PART_DAMAGED_TARGET HudPart = 23
+	// HUD_PART_DAMAGE_REPORT is the report of the damage the player took and
+	// dealt, which the game shows after a death.
+	HudPart_HUD_PART_DAMAGE_REPORT HudPart = 24
+	// HUD_PART_TESTING_TOOLS is the sandbox's test tools panel at the upper
+	// right, with its hint to hold a key to open it.
+	HudPart_HUD_PART_TESTING_TOOLS HudPart = 25
+	// HUD_PART_PLAYTEST_NOTICE is the notice the game shows over a playtest
+	// build's HUD.
+	HudPart_HUD_PART_PLAYTEST_NOTICE HudPart = 26
+	// HUD_PART_SHOP_PROMPT is the shop's sign and the prompt to open it that
+	// the game shows while the player stands at a shop. The shop itself still
+	// opens.
+	HudPart_HUD_PART_SHOP_PROMPT HudPart = 27
+	// HUD_PART_UNIT_MARKERS is the markers with a distance that the game puts
+	// over players and other units, such as a ping's target or a trooper the
+	// player should follow.
+	HudPart_HUD_PART_UNIT_MARKERS HudPart = 28
+	// HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
+	// The game's other notices stay.
+	HudPart_HUD_PART_FLEX_SLOT_NOTICE HudPart = 29
 )
 
 // Enum value maps for HudPart.
@@ -480,27 +518,49 @@ var (
 		16: "HUD_PART_CAST_FAILED",
 		17: "HUD_PART_EVENT_INDICATORS",
 		18: "HUD_PART_STATUS_INDICATORS",
+		19: "HUD_PART_KILL_FEED",
+		20: "HUD_PART_OBJECTIVES",
+		21: "HUD_PART_HINTS",
+		22: "HUD_PART_OFFSCREEN_ATTACKERS",
+		23: "HUD_PART_DAMAGED_TARGET",
+		24: "HUD_PART_DAMAGE_REPORT",
+		25: "HUD_PART_TESTING_TOOLS",
+		26: "HUD_PART_PLAYTEST_NOTICE",
+		27: "HUD_PART_SHOP_PROMPT",
+		28: "HUD_PART_UNIT_MARKERS",
+		29: "HUD_PART_FLEX_SLOT_NOTICE",
 	}
 	HudPart_value = map[string]int32{
-		"HUD_PART_UNKNOWN":           0,
-		"HUD_PART_LEVEL_UP":          1,
-		"HUD_PART_OWN_HEALTH":        2,
-		"HUD_PART_TOP_BAR":           3,
-		"HUD_PART_AMMO":              4,
-		"HUD_PART_SOULS":             5,
-		"HUD_PART_MINIMAP":           6,
-		"HUD_PART_ABILITIES":         7,
-		"HUD_PART_STATUS":            8,
-		"HUD_PART_STATS":             9,
-		"HUD_PART_HERO_PICKER":       10,
-		"HUD_PART_BROKER_COUNTDOWN":  11,
-		"HUD_PART_ALL":               12,
-		"HUD_PART_MINIMAP_PLAYERS":   13,
-		"HUD_PART_INVENTORY":         14,
-		"HUD_PART_CROSSHAIR":         15,
-		"HUD_PART_CAST_FAILED":       16,
-		"HUD_PART_EVENT_INDICATORS":  17,
-		"HUD_PART_STATUS_INDICATORS": 18,
+		"HUD_PART_UNKNOWN":             0,
+		"HUD_PART_LEVEL_UP":            1,
+		"HUD_PART_OWN_HEALTH":          2,
+		"HUD_PART_TOP_BAR":             3,
+		"HUD_PART_AMMO":                4,
+		"HUD_PART_SOULS":               5,
+		"HUD_PART_MINIMAP":             6,
+		"HUD_PART_ABILITIES":           7,
+		"HUD_PART_STATUS":              8,
+		"HUD_PART_STATS":               9,
+		"HUD_PART_HERO_PICKER":         10,
+		"HUD_PART_BROKER_COUNTDOWN":    11,
+		"HUD_PART_ALL":                 12,
+		"HUD_PART_MINIMAP_PLAYERS":     13,
+		"HUD_PART_INVENTORY":           14,
+		"HUD_PART_CROSSHAIR":           15,
+		"HUD_PART_CAST_FAILED":         16,
+		"HUD_PART_EVENT_INDICATORS":    17,
+		"HUD_PART_STATUS_INDICATORS":   18,
+		"HUD_PART_KILL_FEED":           19,
+		"HUD_PART_OBJECTIVES":          20,
+		"HUD_PART_HINTS":               21,
+		"HUD_PART_OFFSCREEN_ATTACKERS": 22,
+		"HUD_PART_DAMAGED_TARGET":      23,
+		"HUD_PART_DAMAGE_REPORT":       24,
+		"HUD_PART_TESTING_TOOLS":       25,
+		"HUD_PART_PLAYTEST_NOTICE":     26,
+		"HUD_PART_SHOP_PROMPT":         27,
+		"HUD_PART_UNIT_MARKERS":        28,
+		"HUD_PART_FLEX_SLOT_NOTICE":    29,
 	}
 )
 
