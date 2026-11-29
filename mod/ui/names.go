@@ -59,7 +59,7 @@ type HeroLook string
 // CastFailed the notice of an ability the player could not cast,
 // EventIndicators the icons and numbers floated at each event that affects
 // the player, StatusIndicators the event indicators of a crowd control status,
-// KillFeed the feed of kills and other match events, Objectives the health of each team's objectives, Hints the game's tips beside the crosshair, OffscreenAttackers the markers at the screen's edge that point to an enemy out of view, DamagedTarget the badge and health bar of the enemy the player last hurt, DamageReport the report of damage taken and dealt after a death, TestingTools the sandbox's test tools panel, PlaytestNotice the notice over a playtest build's HUD, ShopPrompt the shop's sign and prompt while the player stands at a shop, UnitMarkers the markers with a distance over players and other units, FlexSlotNotice the notice that a flex item slot unlocked,
+// KillFeed the feed of kills and other match events, Objectives the health of each team's objectives, Hints the game's tips beside the crosshair, OffscreenAttackers the markers at the screen's edge that point to an enemy out of view, DamagedTarget the badge and health bar of the enemy the player last hurt, DamageReport the report of damage taken and dealt after a death, TestingTools the sandbox's test tools panel, PlaytestNotice the notice over a playtest build's HUD, ShopPrompt the shop's sign and prompt while the player stands at a shop, UnitMarkers the markers with a distance over players and other units, FlexSlotNotice the notice that a flex item slot unlocked, AbilityReminders the reminders under the abilities to hold a key to unlock or upgrade one,
 // and All the whole HUD but the mods' own interfaces, the game's tooltips and
 // its chat.
 type HudPart string
@@ -223,6 +223,9 @@ const (
 	UnitMarkers = "unitMarkers"
 	// FlexSlotNotice is the notice that a flex item slot unlocked.
 	FlexSlotNotice = "flexSlotNotice"
+	// AbilityReminders is the reminders under the abilities to hold a key to
+	// unlock or upgrade an ability.
+	AbilityReminders = "abilityReminders"
 	// All is the whole HUD but the mods' own interfaces, tooltips and chat.
 	All = "all"
 )

@@ -819,6 +819,10 @@ enum HudPart {
   // HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
   // The game's other notices stay.
   HUD_PART_FLEX_SLOT_NOTICE = 29;
+
+  // HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+  // key to unlock or upgrade an ability. The abilities stay.
+  HUD_PART_ABILITY_REMINDERS = 30;
 }
 
 // Kind selects the panel a node draws.

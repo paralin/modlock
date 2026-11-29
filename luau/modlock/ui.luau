@@ -209,7 +209,7 @@ export type Style = {
 -- and stamina pips, "castFailed" the notice of an ability the player could
 -- not cast, "eventIndicators" the icons and numbers the game floats at each
 -- event that affects the player, "statusIndicators" only those that name a
--- crowd control status, such as a stun, "killFeed" the feed of kills and other match events, "objectives" the health of each team's objectives, "hints" the game's tips beside the crosshair, "offscreenAttackers" the markers at the screen's edge that point to an enemy out of view, "damagedTarget" the badge and health bar of the enemy the player last hurt, "damageReport" the report of damage taken and dealt after a death, "testingTools" the sandbox's test tools panel, "playtestNotice" the notice over a playtest build's HUD, "shopPrompt" the shop's sign and prompt while the player stands at a shop, "unitMarkers" the markers with a distance over players and other units, "flexSlotNotice" the notice that a flex item slot unlocked, and "all" the whole HUD but the mods' own interfaces, the
+-- crowd control status, such as a stun, "killFeed" the feed of kills and other match events, "objectives" the health of each team's objectives, "hints" the game's tips beside the crosshair, "offscreenAttackers" the markers at the screen's edge that point to an enemy out of view, "damagedTarget" the badge and health bar of the enemy the player last hurt, "damageReport" the report of damage taken and dealt after a death, "testingTools" the sandbox's test tools panel, "playtestNotice" the notice over a playtest build's HUD, "shopPrompt" the shop's sign and prompt while the player stands at a shop, "unitMarkers" the markers with a distance over players and other units, "flexSlotNotice" the notice that a flex item slot unlocked, "abilityReminders" the reminders under the abilities to hold a key to unlock or upgrade one, and "all" the whole HUD but the mods' own interfaces, the
 -- game's tooltips and its chat, for a screen that takes the player's whole
 -- view. Whatever a part does not name stays.
 export type HudPart =
@@ -241,6 +241,7 @@ export type HudPart =
 	| "shopPrompt"
 	| "unitMarkers"
 	| "flexSlotNotice"
+	| "abilityReminders"
 	| "all"
 
 -- Element is one element of an interface, as its function builds it.

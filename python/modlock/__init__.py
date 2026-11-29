@@ -867,6 +867,8 @@ _HudPart: dict[Any, Any] = {
     "unit_markers": 28,
     29: "flex_slot_notice",
     "flex_slot_notice": 29,
+    30: "ability_reminders",
+    "ability_reminders": 30,
 }
 
 

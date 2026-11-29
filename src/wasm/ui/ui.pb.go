@@ -500,6 +500,9 @@ const (
 	// HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
 	// The game's other notices stay.
 	HudPart_HUD_PART_FLEX_SLOT_NOTICE HudPart = 29
+	// HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+	// key to unlock or upgrade an ability. The abilities stay.
+	HudPart_HUD_PART_ABILITY_REMINDERS HudPart = 30
 )
 
 // Enum value maps for HudPart.
@@ -535,6 +538,7 @@ var (
 		27: "HUD_PART_SHOP_PROMPT",
 		28: "HUD_PART_UNIT_MARKERS",
 		29: "HUD_PART_FLEX_SLOT_NOTICE",
+		30: "HUD_PART_ABILITY_REMINDERS",
 	}
 	HudPart_value = map[string]int32{
 		"HUD_PART_UNKNOWN":             0,
@@ -567,6 +571,7 @@ var (
 		"HUD_PART_SHOP_PROMPT":         27,
 		"HUD_PART_UNIT_MARKERS":        28,
 		"HUD_PART_FLEX_SLOT_NOTICE":    29,
+		"HUD_PART_ABILITY_REMINDERS":   30,
 	}
 )
 

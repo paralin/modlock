@@ -22,6 +22,7 @@ export interface GuardPanel {
   hittest: boolean
   readonly style: Record<string, string | null>
   IsValid(): boolean
+  FindChild(id: string): GuardPanel | null
   FindChildTraverse(id: string): GuardPanel | null
   FindChildrenWithClassTraverse(name: string): GuardPanel[]
   GetChildCount(): number
@@ -217,16 +218,23 @@ export const finders: Partial<Record<HudPart, Finder>> = {
       ?.FindChildrenWithClassTraverse('action_upgrade') ?? [],
   [HudPart.UNIT_MARKERS]: (hud) => ownPanel(hud, 'unit_indicators_v2'),
   // The game makes one toast per notice, so each new one hides on the next
-  // tick.
-  [HudPart.FLEX_SLOT_NOTICE]: (hud) => {
-    const toasts = hud.FindChildTraverse('ToastManager')
-    const notices: GuardPanel[] = []
-    for (let index = 0; index < (toasts?.GetChildCount() ?? 0); index++) {
-      const toast = toasts!.GetChild(index)
-      if (toast?.paneltype === 'CitadelFlexUnlockMessage') notices.push(toast)
-    }
-    return notices
-  },
+  // tick. The HUD has two toast managers, its own and the announcements'
+  // (citadel_hud_game_announcements.xml), so both are looked in.
+  [HudPart.FLEX_SLOT_NOTICE]: (hud) =>
+    toastManagers(hud).flatMap((toasts) => {
+      const notices: GuardPanel[] = []
+      for (let index = 0; index < toasts.GetChildCount(); index++) {
+        const toast = toasts.GetChild(index)
+        if (toast && isFlexNotice(toast)) notices.push(toast)
+      }
+      return notices
+    }),
+  // The game shows each reminder by a class on the HUD while an unlock or
+  // upgrade is waiting (hud.css's unlock_available).
+  [HudPart.ABILITY_REMINDERS]: (hud) =>
+    hud
+      .FindChildTraverse('AbilitiesContainer')
+      ?.FindChildrenWithClassTraverse('upgradeReminderUI') ?? [],
   [HudPart.ALL]: (hud, scope) => everything(hud, scope),
 }
 
@@ -275,6 +283,30 @@ function everything(hud: GuardPanel, { kept, restoring }: Scope): GuardPanel[] {
   walk(hud)
   return [...parts, ...marked]
 }
+
+/**
+ * toastManagers returns the HUD's toast managers: the announcements' one and
+ * the HUD's own, which hud.xml lays out beside the escape menu.
+ */
+function toastManagers(hud: GuardPanel): GuardPanel[] {
+  const announced = hud
+    .FindChildTraverse('CitadelHudGameAnnouncements')
+    ?.FindChildTraverse('ToastManager')
+  const menus = hud.FindChildTraverse('EscapeMenu')?.GetParent()
+  const own = menus?.FindChild('ToastManager')
+  return [...new Set([announced, own])].filter((panel) => panel != null)
+}
+
+/** isFlexNotice reports whether a toast is, or wraps, a flex slot's notice. */
+function isFlexNotice(toast: GuardPanel): boolean {
+  return (
+    toast.paneltype === FLEX_NOTICE ||
+    toast.GetChild(0)?.paneltype === FLEX_NOTICE
+  )
+}
+
+/** FLEX_NOTICE is the panel type of the game's flex slot notice. */
+const FLEX_NOTICE = 'CitadelFlexUnlockMessage'
 
 /** top returns the root of the interface panel sits in. */
 function top(panel: GuardPanel): GuardPanel {
