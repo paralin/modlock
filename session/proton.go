@@ -142,21 +142,28 @@ func protonVersion(name string) ([]int, bool) {
 	return version, true
 }
 
-// Prepare creates the prefix when it does not exist yet. Proton sets a prefix
-// up for every verb except runinprefix; getcompatpath does so and exits.
+// prefixSteamClient is the Steam client library Proton copies into a prefix as
+// the last step of setting it up. The host loads it to reach Steam.
+const prefixSteamClient = "pfx/drive_c/Program Files (x86)/Steam/steamclient64.dll"
+
+// Prepare sets the prefix up unless it is complete. Proton sets a prefix up
+// for every verb except runinprefix; getcompatpath does so and exits. A prefix
+// whose setup stopped early, or that another tool created without Steam's
+// files, has pfx but lacks the Steam client, so completeness is judged by that
+// library. Proton's setup completes an existing prefix without resetting it.
 func (p *Proton) Prepare(ctx context.Context) error {
-	// Keep a prefix that exists.
-	if _, err := os.Stat(filepath.Join(p.Prefix, "pfx")); err == nil {
+	// Keep a complete prefix.
+	if _, err := os.Stat(filepath.Join(p.Prefix, prefixSteamClient)); err == nil {
 		return nil
 	}
 
-	// Create it with getcompatpath.
+	// Create or complete it with getcompatpath.
 	if err := os.MkdirAll(p.Prefix, 0o755); err != nil {
 		return errors.Wrap(err, "create the Proton prefix")
 	}
 	cmd := p.script(ctx, "getcompatpath", "/")
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return errors.Wrapf(err, "create the Proton prefix: %s", output)
+		return errors.Wrapf(err, "set up the Proton prefix: %s", output)
 	}
 	return nil
 }
