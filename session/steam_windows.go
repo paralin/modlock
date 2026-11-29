@@ -21,7 +21,8 @@ func steamRoots() []string {
 	return append([]string{filepath.Clean(path)}, roots...)
 }
 
-// steamExecutable returns the Steam client in root.
-func steamExecutable(root string) string {
-	return filepath.Join(root, "steam.exe")
+// steamCommand returns the command that hands a request to the Steam client
+// installed in root.
+func steamCommand(root string) []string {
+	return []string{filepath.Join(root, "steam.exe")}
 }
