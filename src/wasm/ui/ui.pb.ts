@@ -535,6 +535,12 @@ export enum HudPart {
    * The game's other notices stay.
    */
   FLEX_SLOT_NOTICE = 29,
+
+  /**
+   * HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+   * key to unlock or upgrade an ability. The abilities stay.
+   */
+  ABILITY_REMINDERS = 30,
 }
 
 export const HudPart_Enum = /* @__PURE__ */ createEnumType(
@@ -570,6 +576,7 @@ export const HudPart_Enum = /* @__PURE__ */ createEnumType(
     [27, 'HUD_PART_SHOP_PROMPT'],
     [28, 'HUD_PART_UNIT_MARKERS'],
     [29, 'HUD_PART_FLEX_SLOT_NOTICE'],
+    [30, 'HUD_PART_ABILITY_REMINDERS'],
   ],
 )
 

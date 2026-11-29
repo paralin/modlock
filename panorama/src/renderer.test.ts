@@ -1741,6 +1741,14 @@ function gameHud() {
     'context_action',
   )
   const toasts = add(game, 'ToastManager')
+  add(game, 'EscapeMenu')
+  const announced = add(announcements, 'ToastManager')
+  const unlockReminder = add(
+    abilities,
+    '',
+    'unlockMessage',
+    'upgradeReminderUI',
+  )
   return {
     game,
     add,
@@ -1752,6 +1760,9 @@ function gameHud() {
     boon,
     scores,
     chat,
+    announced,
+    unlockReminder,
+    actions,
     crosshair,
     clip,
     lowAmmo,
@@ -1923,6 +1934,7 @@ test("hides the game's HUD parts while a live screen claims them", () => {
       'HUD_PART_OBJECTIVES',
       'HUD_PART_SHOP_PROMPT',
       'HUD_PART_FLEX_SLOT_NOTICE',
+      'HUD_PART_ABILITY_REMINDERS',
     ),
   )
   const parted = [hud.killFeed, hud.objective, hud.shopPrompt]
@@ -1933,10 +1945,20 @@ test("hides the game's HUD parts while a live screen claims them", () => {
     hud.toasts,
     '',
   ) as unknown as FakePanel
+  // The announcements' toasts wrap a notice in a toast panel of their own.
+  const wrapper = $.CreatePanel(
+    'Panel',
+    hud.announced,
+    '',
+  ) as unknown as FakePanel
+  $.CreatePanel('CitadelFlexUnlockMessage', wrapper, '')
   runScheduled()
   expect(flex.visible).toBe(false)
+  expect(wrapper.visible).toBe(false)
   expect(toast.visible).toBe(true)
   expect(hud.toasts.visible).toBe(true)
+  expect(hud.unlockReminder.visible).toBe(false)
+  expect(hud.abilities.visible).toBe(true)
 
   // A relay that ended shows everything again, and the ticks stop.
   stock.screen(null)
@@ -1949,6 +1971,8 @@ test("hides the game's HUD parts while a live screen claims them", () => {
     stun,
     silence,
     flex,
+    wrapper,
+    hud.unlockReminder,
   ])
     expect(panel.visible).toBe(true)
   runScheduled()
@@ -2269,7 +2293,7 @@ test("hides the hero picker and the Broker's countdown", () => {
   hud.game.parent = top
   top.children.push(hud.game)
   const picker = hud.add(hud.game, 'join_team')
-  const actions = hud.add(hud.game, 'context_action_container')
+  const actions = hud.actions
   const popup = hud.add(top, 'ModsCorruptContainer')
   const countdown = hud.add(popup, 'Countdown')
   const stock = new StockGuard(hud.game, clock())

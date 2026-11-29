@@ -478,6 +478,8 @@ func hudPart(value HudPart) uipb.HudPart {
 		return uipb.HudPart_HUD_PART_UNIT_MARKERS
 	case FlexSlotNotice:
 		return uipb.HudPart_HUD_PART_FLEX_SLOT_NOTICE
+	case AbilityReminders:
+		return uipb.HudPart_HUD_PART_ABILITY_REMINDERS
 	case All:
 		return uipb.HudPart_HUD_PART_ALL
 	}
