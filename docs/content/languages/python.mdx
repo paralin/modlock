@@ -22,16 +22,16 @@ show every call in Python.
 
 Pyright (and Pylance in VS Code) checks your mod's types.
 
-| Report  | Cause                                                                                  | Effect                           |
-| ------- | -------------------------------------------------------------------------------------- | -------------------------------- |
-| Error   | Type mismatch.                                                                         | Fails the build.                 |
-| Warning | Unhandled `None` (such as from `find_hero`) or an unannotated parameter.               | Prints a warning and continues.  |
+| Report  | Cause                                                                    | Effect                          |
+| ------- | ------------------------------------------------------------------------ | ------------------------------- |
+| Error   | Type mismatch.                                                           | Fails the build.                |
+| Warning | Unhandled `None` (such as from `find_hero`) or an unannotated parameter. | Prints a warning and continues. |
 
-For stricter or looser checking, edit `typeCheckingMode` and the report rules
-in `pyrightconfig.json`. That file also points type checkers to `.modlock`. Type
-checkers read `pyrightconfig.json` only from the workspace root, so open the
-mod's directory directly; opening a parent directory causes `modlock` import
-errors.
+Edit `typeCheckingMode` and the report rules in `pyrightconfig.json` to make
+checking stricter or looser. That file also points type checkers to `.modlock`.
+Type checkers read `pyrightconfig.json` only from the workspace root, so open
+the mod's directory directly. If you open a parent directory instead, you get
+`modlock` import errors.
 
 Modules import each other by name, such as `import round`. Mods run on Python
 3.14 and can import standard library modules such as `dataclasses`, `enum`,
@@ -71,9 +71,11 @@ def fire(
 
 ## Typed entities and the console
 
-`modlock.entities` has a class for each entity class, with its fields as
-attributes, and it creates an entity from its designer name.
-`modlock.console` sets console variables and runs console commands. Import each
+`modlock.entities` has a Python class for each of the game's entity classes,
+such as `CCitadelPlayerPawn`, with that class's fields as attributes. Its
+`create` function creates an entity from the entity's designer name, such as
+`npc_trooper_boss`. `modlock.console` has functions that set console variables
+and run console commands, such as `set_number` and `run`. Import each
 one beside `modlock`:
 
 ```python
@@ -97,7 +99,8 @@ reason.
 ## Interactive REPL
 
 While `modlock dev` or `modlock play` runs, type a line starting with `>` in the
-terminal to evaluate it inside `main.py`'s module:
+terminal to evaluate it inside `main.py`'s module, so the line has access to
+`main.py`'s global variables, such as `score` below:
 
 ```text
 > modlock.players()
@@ -107,13 +110,13 @@ terminal to evaluate it inside `main.py`'s module:
 > score["kills"] += 1
 ```
 
-| Input         | Output                                                 |
-| ------------- | ------------------------------------------------------ |
-| an expression | its value, stored in `_` (`None` prints nothing)       |
-| a statement   | nothing (updates module state)                         |
-| a `print`     | the printed text                                       |
-| an error      | its traceback, while the mod keeps running             |
+| Input         | Output                                           |
+| ------------- | ------------------------------------------------ |
+| an expression | its value, stored in `_` (`None` prints nothing) |
+| a statement   | nothing (updates module state)                   |
+| a `print`     | the printed text                                 |
+| an error      | its traceback, while the mod keeps running       |
 
 The mod evaluates the line between frames, both in the sandbox and in the game.
-This interactive prompt is available only for Python mods; other languages
+This interactive prompt is available only for Python mods. Other languages
 report that no console is available.

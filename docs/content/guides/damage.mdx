@@ -1,17 +1,19 @@
 ---
 title: Damage
-description: Change or block a hit before it lands, and react to it after.
+description: Change or block a hit before the game applies its damage, and react to it afterward.
 ---
 
-Two events cover each hit: `onDamage` fires before damage is applied so you
-can modify or block it, and `onDamaged` fires afterward with the victim's
-previous health and health lost. Both events identify the attacker and victim
-by entity handle (matching `pawn.entity`).
+For each hit, the game calls your `onDamage` handler before it applies the
+damage, so you can change or block the hit. After the game applies the damage,
+it calls your `onDamaged` handler and passes it the victim's health before the
+hit and the health the hit took. Both events identify the attacker and the
+victim by entity handle, which matches `pawn.entity`.
 
 ## Change a hit
 
-To change a hit, return its new amount from your `onDamage` handler. When your
-handler returns nothing, the hit lands as the game dealt it.
+To change a hit, return an object with the hit's new damage in `amount` from
+your `onDamage` handler. When your handler returns nothing, the game applies the
+hit's original damage.
 
 <Samples>
 
@@ -56,7 +58,8 @@ mod.OnDamage(func(hit *mod.DamageEvent) *mod.DamageResult {
 
 ## Block a hit
 
-When your `onDamage` handler returns `block`, the hit does not deal damage.
+To block a hit, return an object with `block` set to true from your `onDamage`
+handler. The blocked hit does not deal damage.
 Modes block hits for reasons such as these:
 
 - Protect a hero that just spawned.
@@ -119,8 +122,9 @@ func init() {
 
 ## React to a kill
 
-`onKill` runs your handler after each hit that kills a hero or a unit, with the
-player on each side:
+After each hit that kills a hero or a unit, the game calls your `onKill`
+handler and passes it the player on each side, `attackerPlayer` and
+`victimPlayer`:
 
 <Samples>
 
@@ -160,9 +164,12 @@ mod.OnKill(func(kill *mod.KillEvent) {
 </Samples>
 
 The sample logs only player-vs-player kills because a slot of `-1` indicates a
-non-player unit or environmental hazard. Each kill corresponds to a lethal hit
-also reported by `onDamaged`. Python uses `snake_case` field names, and Go
-exposes each player as a slot (`kill.GetVictimPlayer()`).
+non-player unit or environmental hazard. The game also reports each kill's
+lethal hit to your `onDamaged` handler.
+
+Python uses `snake_case` field names. In Go, each player is its slot number, so
+`kill.GetVictimPlayer()` returns the slot itself rather than an object with a
+`slot` field.
 
 | Field            | Holds                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------- |
@@ -176,8 +183,8 @@ To turn a kill into a score, use [Kill scoring](/mechanics/kill-scoring).
 
 ## Melee, parries and heals
 
-`onMelee` reports each melee swing, with whether it was heavy and the entities
-it struck. `onParry` reports each parry that catches a swing. `onHeal` reports
-health that a hero or unit regains all at once.
-[Events](/guides/events#heals-levels-and-melee) lists their fields and what a
-heal leaves out.
+`onMelee` reports each melee swing and tells your handler whether the swing was
+heavy and which entities it struck. `onParry` reports each parry that catches a
+swing, and `onHeal` reports health that a hero or unit regains all at once. The
+[Events](/guides/events#heals-levels-and-melee) page lists the fields of these
+events and what a heal leaves out.

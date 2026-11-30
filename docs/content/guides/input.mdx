@@ -1,10 +1,12 @@
 ---
 title: Input
-description: Hear button presses, press buttons for a hero and withhold them.
+description: Receive button presses and releases, block buttons, press buttons for a hero, read the buttons a hero holds and remap one button to another.
 ---
 
-Mods receive input events only for buttons registered via `watchInput`. Once
-registered, `onInput` reports presses and releases as bitmasks.
+Your mod receives input events only for the buttons it passes to `watchInput`.
+After that, your `onInput` handler receives the player and the presses and
+releases as bitmasks, with one bit for each button, so you combine buttons with
+`|` (`+` in Luau).
 
 <Samples>
 
@@ -63,19 +65,20 @@ mod.OnInput(func(p mod.Player, pressed, released uint64) {
 A button is held from its press until its release.
 
 A spectating player does not have a hero of their own in play, so they press
-spectator buttons in place of the others: `specNext` and `specPrev` for the next
-and previous player, `specMode` for the camera mode and `specToggleTeam` for the
-jump key. Block them to replace the game's spectator controls with your own.
+spectator buttons in place of the hero buttons: `specNext` and `specPrev` for
+the next and previous player, `specMode` for the camera mode and
+`specToggleTeam` for the jump key. Block them, as the next section shows, to
+replace the game's spectator controls with your own.
 
 ## Block and press
 
-Withhold buttons to take an action away, such as shooting during a countdown.
-Press buttons to act for a hero.
+Block buttons to take an action away, such as shooting during a countdown.
+Pressing buttons for a hero lets your mod act for it.
 
 | Call                           | Effect                                         |
 | ------------------------------ | ---------------------------------------------- |
-| `blockInput(buttons)`          | Withhold buttons from every hero.              |
-| `player.blockInput(buttons)`   | Withhold buttons from one hero.                |
+| `blockInput(buttons)`          | Block buttons for every hero.                  |
+| `player.blockInput(buttons)`   | Block buttons for one hero.                    |
 | `player.press(buttons)`        | Press buttons for a hero.                      |
 | `player.buttons()`             | Read the buttons a hero holds.                 |
 | `remapInput(from, to, repeat)` | Make one button act as another for every hero. |
@@ -111,5 +114,6 @@ mod.After(5*time.Second, func() { _ = mod.BlockInput(0) })
 </Samples>
 
 Each blocking call replaces the whole set of blocked buttons, so pass every
-button you still want blocked. A call without buttons releases every blocked
-button.
+button you still want blocked. A call without buttons, such as the sample's
+second call, which passes `0n`, `0` or `modlock.Buttons(0)` depending on the
+language, unblocks every blocked button.

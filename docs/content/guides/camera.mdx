@@ -3,10 +3,11 @@ title: Camera
 description: Pull back, aim and shake the camera, and play curves on it.
 ---
 
-`playCamera` animates a player's camera parameters along synchronized curves. The
-host translates each curve into native engine lerps so the client interpolates
-smoothly without mod timers. Camera curves are TypeScript-only; the underlying
-`moveCamera` and `clearCamera` primitives are available in all languages.
+`playCamera` animates a player's camera parameters along synchronized curves.
+The host translates each curve into native engine lerps so the client
+interpolates smoothly without mod timers. Camera curves are TypeScript-only, but
+the underlying `moveCamera` and `clearCamera` primitives are available in all
+languages.
 
 ```ts
 // Pull back while the view widens, ease back in after two seconds.
@@ -34,36 +35,42 @@ const tour = playCamera(player, {
 after(30, () => tour?.cancel())
 ```
 
+The first call passes `relative: true`, so each curve is added to the param's
+usual value, and both of its curves end at 0. The second call loops an orbit,
+and `after` cancels it 30 seconds later. `tour?.cancel()` uses `?.` because
+`playCamera` returns `undefined` when the player lacks an active pawn.
+
 ## Options
 
-| Option            | Does                                                                                                                                                                                   |
+| Option            | What it does                                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tracks`          | A curve for each param: `distance`, `fieldOfView`, `target`, `verticalOffset`, `horizontalOffset`.                                                                                     |
 | `relative`        | Adds each curve to the param's usual value, so end each curve at zero.                                                                                                                 |
 | `loop`            | Plays the curves again until `cancel()`.                                                                                                                                               |
-| `rate`            | How many lerps a second the host sends for a sampled span. 30 by default.                                                                                                              |
+| `rate`            | How many lerps a second the host sends for a sampled span. 30 by default. The Ease table below lists which eases are sampled.                                                          |
 | context, priority | A move takes a context of its own unless you pass one. When moves in two contexts overlap, the one with the higher `priority` plays, and the camera returns to the other when it ends. |
 
 `playCamera` returns a handle with `duration` and `cancel()`, or `undefined` if
-the player lacks an active pawn. Each parameter snaps back to its default value
+the player lacks an active pawn. Each param snaps back to its default value
 when its curve ends, so end each curve at rest.
 
 ## Curves
 
-The `curve` namespace builds curves. A curve is a list of spans, and every
-builder returns a curve, so you can pass one builder's result to another:
+The functions in the `curve` namespace build curves. A curve is a list of spans,
+and every builder returns a curve, so you can pass one builder's result to
+another:
 
-| Call                                                                 | Curve                                                                                                 |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `curve.line(from, to, seconds, ease?)`, `curve.hold(value, seconds)` | A move from one value to another, or a value held.                                                    |
-| `curve.keyframes(keys, { smooth? })`                                 | Through `{ at, value, ease? }` keys, straight or on a spline.                                         |
-| `curve.through(points, { speed, ease?, smooth? })`                   | Through points at a speed, each move as long as its distance.                                         |
-| `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Around a point, for the `target` param; a spiral when rising.                                         |
-| `curve.wave({ amplitude, frequency, duration, decay? })`             | Swings either side of zero, shrinking with `decay`.                                                   |
-| `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Curves one after another, repeated, backward, there and back.                                         |
-| `curve.durationOf(c)`, `curve.valueAt(c, seconds)`                   | How long a curve plays, and its value at a time.                                                      |
-| `cameraPulse`                                                        | Moves a param out, holds it and brings it back, as an ability pulls the camera back while it charges. |
-| `cameraShake`                                                        | Shakes one param.                                                                                     |
+| Call                                                                 | What it builds                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `curve.line(from, to, seconds, ease?)`, `curve.hold(value, seconds)` | A move from one value to another, or a value held.                                                                       |
+| `curve.keyframes(keys, { smooth? })`                                 | Through `{ at, value, ease? }` keys, straight or on a spline.                                                            |
+| `curve.through(points, { speed, ease?, smooth? })`                   | Through points at a speed, each move as long as its distance.                                                            |
+| `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Around a point, for the `target` param; a spiral when rising.                                                            |
+| `curve.wave({ amplitude, frequency, duration, decay? })`             | Swings either side of zero, shrinking with `decay`.                                                                      |
+| `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Curves played one after another, a curve repeated, a curve played backward, or a curve played forward and then backward. |
+| `curve.durationOf(c)`, `curve.valueAt(c, seconds)`                   | How long a curve plays, and its value at a time.                                                                         |
+| `cameraPulse`                                                        | Moves a param out, holds it and brings it back, for example to pull the camera back while an ability charges.            |
+| `cameraShake`                                                        | Shakes one param.                                                                                                        |
 
 | Ease                                                                    | Plays as                                                                                                                                                               |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,10 +81,10 @@ builder returns a curve, so you can pass one builder's result to another:
 
 ## The view follows the aim
 
-The view always looks along the player's own aim. That keeps
+The game's camera operations (`CCitadelUserMsg_CameraController`) move only the
+five params above. The view always looks along the player's own aim. That keeps
 `Pawn.cameraPosition` and `cameraAngles` accurate for finding what the player
-aims at. The game's camera operations (`CCitadelUserMsg_CameraController`) move
-only the five params above. To frame a higher view, raise `verticalOffset` and
+aims at. To frame a higher view, raise `verticalOffset` and
 pull `distance` back. To shift the view sideways, use `horizontalOffset`. The
 player tilts the view with the mouse. To turn the view itself, you must set the
 player's view angles, and that takes over their look.

@@ -23,45 +23,50 @@ features exist only in TypeScript: [camera curves](/guides/camera), and
 
 The build starts from `main.ts` or `main.js` (checking JavaScript mods using
 JSDoc comments). Each build writes the library's type definitions to
-`node_modules/modlock` for your editor and type checker, then bundles your mod
-with the runtime library embedded in `modlock`, requiring no external package
-install.
+`node_modules/modlock` for your editor and type checker. It then bundles your
+mod with the runtime library embedded in the `modlock` command, so you do not
+have to install an external package.
 [`src/wasm/wasm.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/wasm.proto)
 documents every call, its arguments, and its return type.
 
 ## Two runtimes
 
 Every build bundles your mod for QuickJS, an interpreter that runs any
-JavaScript with fast build times. If your mod's frame handlers are too slow, set
-`"runtime": "RUNTIME_WASM"` in `mod.json`. Then `modlock publish` compiles the
-mod ahead of time to WebAssembly with [scriptc](https://scriptc.dev), which
-`modlock` downloads on first use. The compiled mod runs about 2.5 times faster,
-but compilation takes around a minute and a few gigabytes of memory. Run
-`modlock build --release` to test that build before publishing.
+JavaScript with fast build times. Set `"runtime": "RUNTIME_WASM"` in `mod.json`
+if your mod's frame handlers are too slow. With that field set, `modlock
+publish` compiles the mod ahead of time to WebAssembly with
+[scriptc](https://scriptc.dev), which `modlock` downloads the first time it
+needs it. The compiled mod that this produces is the WebAssembly build. The
+compiled mod runs about 2.5 times faster than the QuickJS bundle, but
+compilation takes around a minute and a few gigabytes of memory. Run `modlock
+build --release` to test the WebAssembly build before publishing.
 
 In the WebAssembly build, a file with `.wasm` before its extension overrides the
 module of the same name (`bench.wasm.ts` replaces `bench.ts`, and `hud.wasm.tsx`
-replaces `hud.tsx`). Use overrides to stub out code that `scriptc` cannot
-compile and the published mod does not execute, such as a test harness, exporting
-the same symbols from a smaller module while the QuickJS bundle keeps the
-original.
+replaces `hud.tsx`). Use an override to stub out code that `scriptc` cannot
+compile and that the published mod does not execute, such as a test harness. The
+override exports the same symbols from a smaller module, and the QuickJS bundle
+still uses the original module.
 
-The override file must be included by `tsconfig.json` (which is the default
-unless `files` are listed explicitly), and it cannot import the module it
-replaces because that path resolves to the override itself.
+Your `tsconfig.json` must include the override file. It does by default, unless
+you list `files` explicitly. An override cannot import the module it replaces,
+because that import path resolves to the override itself.
 
-In two cases the build falls back to the QuickJS bundle, and `modlock publish`
-refuses to upload it unless you pass `--allow-fallback`:
+In two cases the build falls back from the WebAssembly build to the QuickJS
+bundle, and `modlock publish` uploads that bundle only if you pass
+`--allow-fallback`:
 
 - `scriptc` cannot compile part of the mod. The build lists each unsupported
   construct and its location.
-- The two builds diverge in behavior. To check equivalence, the build runs both
-  in the sandbox through a start event, a player join, a world load, and five
-  seconds of frames using a shared clock and identical random bytes. Each event
-  runs in QuickJS first, and whenever the WebAssembly build makes the same
-  host call, it receives the response QuickJS received. The build prints the
-  first event where the two runtimes diverge in their calls or return values,
-  along with the differing outputs. Consecutive server commands are compared as
-  a set since their relative order does not affect game state. This verification
-  compiles QuickJS using `scriptc`'s bundled Zig toolchain once per `scriptc`
-  version.
+- The two builds diverge in behavior. The build prints the first event where
+  the two runtimes diverge in their calls or return values, along with the calls
+  or values that differ.
+
+To check equivalence, the build runs the QuickJS bundle and the WebAssembly
+build in the sandbox through a start event, a player join, a world load, and
+five seconds of frames. Both runs use a shared clock and receive identical
+random bytes. Each event runs in QuickJS first, and whenever the WebAssembly
+build makes the same host call, it receives the response QuickJS received.
+Consecutive server commands are compared as a set since their relative order
+does not affect game state. The equivalence check compiles QuickJS using
+`scriptc`'s bundled Zig toolchain once per `scriptc` version.

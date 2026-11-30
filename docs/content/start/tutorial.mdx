@@ -3,7 +3,7 @@ title: Tutorial
 description: Build a small brawl with a countdown, a score, a HUD and a sign.
 ---
 
-This tutorial starts from the template that `modlock new` makes and builds a small brawl, with a countdown, a score, a HUD and a sign. Run `modlock dev` to start the server and the game. It reloads the mod each time you save, so you never restart the game. The [examples](/start/examples) build the same ideas into complete game modes you can play.
+You will start from the template that `modlock new` makes, and build a small brawl with a countdown, a score, a HUD (heads-up display) and a sign. Run `modlock dev` to start the server and the game. It reloads the mod each time you save, so you never restart the game. The [examples](/start/examples) build the same ideas into complete game modes you can play.
 
 Each step adds code to the main file. Place each step's imports at the top of
 the file and the rest of its code at the end. Each snippet shows only the new
@@ -71,7 +71,7 @@ func init() {
 
 Save, then type `/roll 20` in the game's chat. A notice slides in at the lower left with your roll, and it fades after four seconds.
 
-`command` registers the handler, and the server calls it whenever a player types `/roll`. The handler gets that player and the text after the command's name, here `20`. When that text is not a number, the sample rolls six sides. `toast` shows the notice. It is one of the [interface](/guides/interfaces) calls.
+`command` registers the handler, and the server calls it whenever a player types `/roll`. The handler gets that player and the text after the command's name, here `20`. When that text is not a number, the sample rolls six sides. `toast` shows the notice. It is one of the [interface](/guides/interfaces) calls, which draw on a player's screen.
 
 ## 2. Read the hero
 
@@ -142,7 +142,7 @@ A player's pawn is their hero as it is in the current frame: its health, team, p
 
 ## 3. Count down with a timer
 
-Now give the brawl a start. The `/start` command freezes every hero for five seconds, and then lets them fight.
+Now give the brawl a start, so that no hero fights until the round begins. The `/start` command freezes every hero for five seconds, and then lets them fight.
 
 <Samples>
 
@@ -226,9 +226,9 @@ func init() {
 
 </Samples>
 
-Type `/start`. Your hero is held for five seconds and ignores input. Then it is released, and the game shows an announcement titled "Fight!" that says "The round is live."
+Type `/start`. Your hero is frozen for five seconds and ignores input. Then it is unfrozen, and the game shows an announcement titled "Fight!" that says "The round is live."
 
-`players()` returns all connected players, including bots, and `freeze` locks each hero in place. `after` invokes its callback once after five seconds of game time; pausing the game pauses the timer as well. When the timer fires, the sample unfreezes every hero, announces the round, and sets `live` for the next step. [Timers](/guides/timers) covers repeating timers and sequences.
+`players()` returns all connected players, including bots, and `freeze` keeps each hero frozen in place. `after` invokes its callback once after five seconds of game time; pausing the game pauses the timer as well. When the timer fires, the sample sets `live`, which the next step reads, and then unfreezes every hero and announces the round. [Timers](/guides/timers) shows how to repeat a timer and how to run timers in sequence.
 
 ## 4. Decide the fights
 
@@ -321,13 +321,13 @@ func init() {
 
 </Samples>
 
-To try it you need another hero to hit, such as a friend's or a bot's. Before you type `/start`, your hits on it do not deal damage. Once the announcement shows, they land, and each hero you defeat adds one to your count in `defeats`. Nothing shows that count yet. The next step draws it.
+To try it you need another hero to hit, such as a friend's or a bot's. Before you type `/start`, your hits on it do not deal damage. Once the announcement shows, they deal damage, and each hero you defeat adds one to your count in `defeats`. Nothing shows that count yet, so in the next step you draw it on each player's screen.
 
-The damage event fires before the game applies each hit, so the handler can block damage while `live` is false. The kill event fires after each lethal hit on a hero or unit, before the next frame, and provides the victim and attacker players. A slot of `-1` indicates a non-player unit or environmental hazard, and a hero that dies to self-damage is its own attacker. The sample scores a kill only when both are distinct players.
+The damage event fires before the game applies each hit, so the handler can block damage while `live` is false. The kill event fires after each lethal hit on a hero or unit, before the next frame, and provides the victim and attacker players. A slot of `-1` indicates a non-player unit or environmental hazard, and a hero that dies to self-damage is its own attacker. The sample scores a kill only when the victim and the attacker are two different players.
 
-The `defeats` map keys each score by `Player`. When someone leaves and another person takes their slot, the newcomer is a distinct key and starts at zero. Because the map retains entries for disconnected players, modes with player churn should delete entries on leave. The leave event fires before the player is removed from the player list, so the leave handler can still look up the entry.
+The `defeats` map stores each score under the scorer's `Player`. When someone leaves and another person takes their slot, the newcomer is a distinct key and starts at zero. Because the map retains entries for disconnected players, modes where players often leave and join should delete entries on leave. The leave event fires before the player is removed from the player list, so the leave handler can still look up the entry.
 
-Each connection also has [`roles`](/guides/players#roles), which tell you which players build and test the mod.
+Each connection that `players()` returns also has [`roles`](/guides/players#roles), which say which players build and test the mod.
 
 ## 5. Show a HUD
 
@@ -606,9 +606,9 @@ func init() {
 
 </Samples>
 
-Type `/sign Meet here` once your hero has spawned. The words float in white 120 units above where you stood and turn to face whoever looks at them. Type `/sign` again somewhere else, and the old sign goes as the new one appears.
+Type `/sign Meet here` once your hero has spawned. The words float in white 120 units above where you stood and turn to face whoever looks at them. Type `/sign` again somewhere else, and the old sign disappears and the new one appears where you stand.
 
-`createText` places the text and returns a `WorldObject` handle you can move, update, or remove. The sample stores it in `sign` so the next `/sign` call can remove the previous one. Mods can place props and effects the same way. Loading a new map clears all world objects; `onWorld` fires when a map loads, so the handler clears the stale `sign` reference there. Models and effects must also be precached at mod startup so the engine loads them with the map. [The world](/guides/world) covers models, effects, and fog.
+`createText` places the text and returns a `WorldObject` handle you can move, update, or remove. The sample stores it in `sign` so the next `/sign` call can remove the previous one. Mods can place props and effects the same way. Loading a new map removes all world objects, so after a map change `sign` refers to a sign that is gone. `onWorld` fires when a map loads, so the handler sets `sign` to nothing there, and the next `/sign` does not try to remove it. If you place models or effects, you must precache them at mod startup, so the engine loads them with the map. [The world](/guides/world) covers models, effects, and fog.
 
 ## 7. Let players choose, and keep score
 
@@ -629,7 +629,7 @@ The score sits in the top right for everyone. Next, let each player choose the s
 "metrics": [{ "name": "brawl.defeats", "kind": "KIND_COUNT" }]
 ```
 
-Read the player's setting in `drawScore` and align the panel with it. Add to the metric in the kill handler once the kill scores:
+Read the player's setting in `drawScore` and use `corner` as the panel's horizontal alignment. Add to the metric in the kill handler, after the line that adds to `defeats`:
 
 <Samples>
 
@@ -660,14 +660,14 @@ _ = scorer.AddMetric("brawl.defeats", 1, nil)
 
 Players who select "Top left" now see the score in the top-left corner, while
 everyone else sees the default top-right position. `setting` returns the
-player's saved choice or the setting's default. Each defeat now also increments
-the player's `brawl.defeats` metric.
+player's saved choice or the setting's default. Each defeat a player scores now also adds
+one to that player's `brawl.defeats` metric.
 
 A board ranks players against each other by a score your mod reports, such as each player's fastest clear of each course. [Settings, metrics and boards](/guides/data) shows how to declare a board and report scores to it.
 
 ## 8. Split it into modules
 
-The main file now holds commands, events and the round's state side by side. As the mode grows, give each of these its own module. Keep `main.ts` a short list that registers the handlers, and keep the game's state in one object that the handlers call into. `modlock build` bundles and type-checks every module that `main.ts` imports.
+The main file now contains the commands, the event handlers and the round's state side by side. As the mode grows, give each of these its own module. Keep `main.ts` a short list that registers the handlers, and keep the game's state in one object that the handlers call into. `modlock build` bundles and type-checks every module that `main.ts` imports.
 
 ```ts
 import { command, onDamage, onFrame, onStart, onWorld } from 'modlock'

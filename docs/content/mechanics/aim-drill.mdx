@@ -1,13 +1,15 @@
 ---
 title: Aim drill
-description: Give one player a target and score thirty seconds of hits.
+description: Give one player a target bot for 30 seconds and count their hits and damage.
 ---
 
 An aim drill gives a player 30 seconds to land as many hits as possible on a
-target bot and records the total.
+target bot. When the time is up, the mod shows the player their hit and damage
+totals and records the damage as the `drill.damage` metric.
 
-A player starts the drill with `/drill`, and the mod spawns a bot named
-`Target` on the opposite team:
+A player starts the drill with `/drill`. The mod below spawns a bot named
+`Target` on the opposite team, counts the player's hits on it and heals it after
+each one, and ends the drill after 30 seconds:
 
 <Samples>
 
@@ -278,14 +280,14 @@ func main() {}
 
 </Samples>
 
-Save, then type `/drill` in chat.
+Save the file, then type `/drill` in chat.
 
 The player sees the announcement "Aim drill" with "Hit the target for 30
 seconds." After each hit, the mod heals `Target` for the damage dealt so it
 stays alive for the full 30 seconds. When time expires, the player sees "Time!"
-with their hit and damage totals.
+with their hit and damage totals. The mod then removes `Target`.
 
-The mod declares the metric in `mod.json`:
+The mod's `mod.json` declares the `drill.damage` metric:
 
 ```json
 "metrics": [{ "name": "drill.damage", "kind": "KIND_MAX" }]
@@ -295,7 +297,9 @@ The mod declares the metric in `mod.json`:
 
 - Move the target between hits with `teleport`, so the player has to track it.
 - Freeze the target so it stands still, or leave it free to fight back.
-- Rank scores with a [board](/guides/data#boards), partitioned by scenario and
-  difficulty.
-- The [`drill`](https://github.com/paralin/modlock/tree/master/examples/drill)
-  example is a complete drill mode.
+- Rank the `drill.damage` metric with a [board](/guides/data#boards),
+  partitioned by scenario and difficulty.
+
+For a complete drill mode, see the
+[`drill`](https://github.com/paralin/modlock/tree/master/examples/drill)
+example.

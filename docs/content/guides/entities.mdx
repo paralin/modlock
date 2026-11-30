@@ -14,7 +14,8 @@ classes.
 ## Read and write fields
 
 Your mod reads and writes any schema field of a live entity by its class and
-field names:
+field names. `readField` and `writeField` take the entity, a class, the field's
+name and the field's type:
 
 <Samples>
 
@@ -90,13 +91,14 @@ The sequence `hand_pose_aligned` and the cycle `1 / 6` suit the sample's model.
 For your own prop, choose a sequence and cycle from its model.
 
 Writing `m_flSeqFixedCycle` changes the pose and leaves the model where it
-stands. The host refuses the field on an entity that does not have an animation
-controller.
+stands. The host refuses the write to that field on an entity that does not
+have an animation controller.
 
 A write changes the field on the server and sends the new value to the players.
-The host refuses an entity that is not of the class you pass, or of a class
-derived from it, such as a trooper passed as a `CCitadelPlayerPawn`. The error
-gives both classes. The entity stays unchanged, and your mod keeps running.
+The host refuses the write when the entity's class is neither the class you
+pass nor a class derived from it. For example, it refuses a trooper passed as a
+`CCitadelPlayerPawn`. The error gives both classes. The entity stays unchanged,
+and your mod keeps running.
 
 Some fields matter only while an entity spawns, such as `m_iInitialTeamNum`.
 `spawnNpc` writes them before the entity spawns:
@@ -171,8 +173,8 @@ _, _ = mod.SpawnNpc(&mod.NpcOptions{
 
 The entities module has a type for each server entity class. Each type has a
 getter and a setter for each field, except string fields. In Go, each field's
-method drops the field's `m_` prefix. To reach a base class's fields, convert
-the entity to the base class:
+method drops the field's `m_` prefix. In Go, to reach a base class's fields,
+convert the entity to the base class. Each sample adds 50 to the pawn's health:
 
 <Samples>
 
@@ -215,8 +217,8 @@ every class, its base and its fields in `schemas.json`.
 `createEntity` creates an entity that the server knows, by its designer name. It
 takes the spawn key values a map would give, and it writes fields before the
 entity spawns. `fireInput` sends an entity an input, as a map's output would.
-`removeEntity` removes an entity the mod created. The host removes the rest when
-the world ends or the mod stops.
+`removeEntity` removes an entity the mod created. When the world ends or the mod
+stops, the host removes every entity the mod created and did not remove.
 
 <Samples>
 
@@ -293,9 +295,9 @@ if err == nil {
 
 The sample passes `subclass` because `npc_trooper_boss` reads a game data entry
 while it spawns, and `subclass` is that entry's name. Without a subclass, the
-host looks for an entry named after the class; since none exists for
-`npc_trooper_boss` and spawning without one crashes the server, the host rejects
-the call and suggests a valid subclass.
+host looks for an entry named after the class. There is no entry named
+`npc_trooper_boss`, and spawning without an entry crashes the server, so the
+host rejects the call and suggests a valid subclass.
 
 Each value you pass to `fireInput` must already have the type its input takes,
 because an input does not convert text. `Alpha` takes an integer, and `Color`
@@ -303,22 +305,22 @@ takes a color written as `0xRRGGBBAA`. `entities.json` lists the type each
 input takes. In Go, the host sends an `int32` as an integer, a `float32` as a
 number and a `uint32` as a color.
 
-The Luau, Python and Go samples check the created entity before they send
-inputs. `createEntity` returns nothing for a designer name the server does not
-have, and `fireInput` returns false for an input the entity does not have. The
-host logs why, and in Go both calls return an error. Only that call fails, and
-the rest of your mod keeps running.
+`createEntity` returns nothing for a designer name the server does not have, so
+the Luau, Python and Go samples check the created entity before they send
+inputs. `fireInput` returns false for an input the entity does not have. For
+either failure, the host logs why, and in Go both calls return an error. Only
+that call fails, and the rest of your mod keeps running.
 
-The host resolves the designer name's class before creating anything. Only a
-hero can own an ability, item, or weapon, so the host refuses to spawn one
-standalone (it would crash the server on its first think or removal) and directs
-you to `giveItem` and `replaceAbility`. `spawnNpc` and `createPickup` build on
-the same call: `spawnNpc` accepts any unit class the server knows and rejects
-`lane` for classes without `m_iLane`.
+Before it creates anything, the host looks up which class the designer name
+creates. Only a hero can own an ability, item or weapon, and a standalone one
+would crash the server on its first think or removal. So the host refuses to
+spawn one standalone and directs you to `giveItem` and `replaceAbility`.
+`spawnNpc` and `createPickup` build on the same call: `spawnNpc` accepts any
+unit class the server knows and rejects `lane` for classes without `m_iLane`.
 
-Entity calls enforce the same [console limits](/guides/console#limits) as
-`serverCommand`. The host blocks entities, key values, fields, and inputs that
-execute arbitrary console commands or unvalidated scripts:
+The host applies the same [console limits](/guides/console#limits) to entity
+calls as to `serverCommand`. It blocks entities, key values, fields and inputs
+that execute arbitrary console commands or unvalidated scripts:
 
 | Refused                                                               | What                                                                                                                                  |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -384,18 +386,19 @@ if err == nil {
 
 </Samples>
 
-`create` includes only the 578 designer names (out of 1,191 surveyed) that
-spawned and survived on a dedicated server, defaulting each to the subclass it
-spawned with so `create('npc_trooper_boss', ...)` spawns a Guardian without
-requiring `npc_boss_tier1`. Designer names that failed or crashed in the survey
-omit constructors, so the type checker rejects them at compile time.
-[Entity schema](/internals/entity-schema) covers the full entity system: the
-dump, the survey, the generated classes in each language, and host validation.
+A survey covered 1,191 designer names, and `create` includes only the 578 of
+them that spawned and survived on a dedicated server. `create` defaults each of
+those names to the subclass it spawned with, so `create('npc_trooper_boss',
+...)` spawns a Guardian without requiring `npc_boss_tier1`. The entities module
+does not have a constructor for a designer name that failed or crashed in the
+survey, so the type checker rejects that name at compile time. [Entity
+schema](/internals/entity-schema) covers the full entity system: the dump, the
+survey, the generated classes in each language, and host validation.
 
 `showEntityOnlyTo` sends an entity the mod created only to the listed player
 slots, and `showEntityToAll` undoes that. Call `showEntityOnlyTo` right after
-you create the entity, and no other client ever receives it. This sample keeps
-each player's own `point_clientui_dialog` from every other player:
+you create the entity, and no other client ever receives it. This sample
+creates a `point_clientui_dialog` and sends it only to `player`:
 
 <Samples>
 
@@ -433,9 +436,11 @@ if err == nil {
 
 </Samples>
 
-`transmitAlways` sends the entity to every client. It overrides the game's rule
+With `transmitAlways`, the server sends the entity to every client. The option
+overrides the game's rule
 that never sends an entity without a model.
 
-When a player leaves, the host drops their slot from every list, so the next
-player in that slot does not receive the entity. Removing the entity drops its
-list. Each entity parented to it needs its own call.
+When a player leaves, the host drops their slot from the slots each entity is
+shown to, so the next player in that slot does not receive the entity. When the
+entity is removed, the host drops the slots it is shown to. Each entity parented
+to it needs its own call.

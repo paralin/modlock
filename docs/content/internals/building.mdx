@@ -17,8 +17,9 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PWD/build/sdk"
 ```
 
-Protobuf and abseil take a long time to build, so use half the cores, as shown,
-and the machine stays usable while it builds.
+Protobuf and abseil take a long time to build, so the `jobs` line sets the build
+to use half the cores. Using half the cores keeps the machine usable while the
+build runs.
 
 The native tests build into two binaries: `modlock_tests` (requires only the
 SDK) and `modlock_mod_tests` (runs built example mods, requiring Go and the
@@ -37,8 +38,8 @@ for the target platform. To build offline, pass
 library next to `modlock-host`, and the host loads it from there.
 
 - **Windows:** run `scripts/win-build.ps1` from a Visual Studio developer shell.
-- **macOS or Linux, targeting Windows:** `scripts/proton-build.sh` cross-builds
-  the Windows SDK with Zig.
+- **macOS or Linux, targeting Windows:** run `scripts/proton-build.sh` to
+  cross-build Modlock's SDK for Windows with Zig.
 
 To build from a source archive without `.git`, pass its commit with
 `-DMODLOCK_REVISION=<40-character SHA>`.
@@ -69,7 +70,7 @@ These scripts run the same tools across the repository:
 ## Run the command from a clone
 
 Run Modlock from a clone for a fix that is not in a release yet, or to change
-Modlock itself. Build the command from the checkout with
+Modlock itself. Clone Modlock, and build the command from your checkout with
 [Go](https://go.dev/dl/):
 
 ```sh
@@ -101,9 +102,9 @@ cd my-mod
 modlock dev
 ```
 
-On Windows, build `modlock.exe` the same way, and set `$env:MODLOCK_HOST`. When
-you change the host itself, the C++ under `src/`, build the host from the same
-checkout. `scripts/win-build.ps1` installs it in `build-win/sdk/bin`, and
-`scripts/proton-build.sh` installs it in `build-proton/sdk/bin`. Build the host
-from the checkout too when the checkout's library is newer than a release,
+On Windows, build `modlock.exe` the same way, and set `$env:MODLOCK_HOST`. Build
+the host from the same checkout when you change the host itself, which is the
+C++ under `src/`. `scripts/win-build.ps1` installs it in `build-win/sdk/bin`,
+and `scripts/proton-build.sh` installs it in `build-proton/sdk/bin`. Build the
+host from the checkout too when the checkout's library is newer than a release,
 because a release's host may not have every call that a newer library makes.

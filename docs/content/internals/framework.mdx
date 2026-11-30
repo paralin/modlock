@@ -5,7 +5,7 @@ description: The parts Modlock is made of.
 
 The WebAssembly host is built on Modlock's C++ framework, and
 [native plugins](/internals/native-plugins) are built on the same framework.
-It has these parts:
+The framework has these parts:
 
 - **Plugin host.** `modlock-host` runs a dedicated server, and loads mods and
   plugins into it.
@@ -15,7 +15,7 @@ It has these parts:
   effects, controls player pawns and bots, and traces rays.
 - **Engine interop.** The framework scans for byte signatures, hooks vtables,
   reads schema offsets and builds `CEntityKeyValues`. Every byte signature
-  lives in one table, and `modlock-sigcheck` checks that table against the game
+  is listed in one table, and `modlock-sigcheck` checks that table against the game
   binaries.
 - **Session content.** The framework precaches heroes and resources, and
   advertises content addons to the clients that connect.
