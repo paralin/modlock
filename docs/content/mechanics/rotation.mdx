@@ -8,16 +8,16 @@ one match at a time: players join a queue, wait in the stands, fight when their
 turn comes, and return to the back of the queue. The TypeScript library
 provides helpers for each part:
 
-| Piece                                | Call                                        |
-| ------------------------------------ | ------------------------------------------- |
-| Active players                       | `Cast`                                      |
-| Per-session player records           | `Standings`, `Standing`                     |
-| Waiting in the stands                | `holdBystander`, `playCamera`, `curve.hold` |
-| Matchmaking and team balancing       | `nextMatch`, `afterMatch`                   |
-| Hero rotation                        | `leastUsed`                                 |
-| Elo settlement                       | `settle`, `ratingChange`                    |
-| Leaderboard UI                       | `leaderboard`, `Roster`                     |
-| Orphaned hero cleanup                | `Strays`                                    |
+| Piece                          | Call                                        |
+| ------------------------------ | ------------------------------------------- |
+| Active players                 | `Cast`                                      |
+| Per-session player records     | `Standings`, `Standing`                     |
+| Waiting in the stands          | `holdBystander`, `playCamera`, `curve.hold` |
+| Matchmaking and team balancing | `nextMatch`, `afterMatch`                   |
+| Hero rotation                  | `leastUsed`                                 |
+| Elo settlement                 | `settle`, `ratingChange`                    |
+| Leaderboard UI                 | `leaderboard`, `Roster`                     |
+| Orphaned hero cleanup          | `Strays`                                    |
 
 The rotation helpers are available only in TypeScript. Import them from
 `modlock/kit` (along with `holdBystander` and `Strays`), and import `Cast`,
@@ -27,17 +27,23 @@ exercises a full session without a running game server.
 
 ## The line and the standings
 
-A player's standing is their record for the session. It holds their matches
-played, rating, wins, losses and current win streak. A `Standings` contains one
-`Standing` for each Steam ID. Keep the line as an array of your own players, in
-the order they arrived, beside one `Standings`:
+A player's standing is their record for the session. It records the matches they
+have played, their rating, wins, losses and current win streak. A `Standings`
+contains one `Standing` for each Steam ID. Keep the queue, which this page calls
+the line, as an array of your own entrant objects, in the order the players
+arrived, and keep one `Standings` next to it. The standings behave like this:
 
 - A player who leaves and rejoins keeps their record and place.
-- `join` creates the standing at `startingRating`. Then it raises the player's
-  matches played to the fewest that anyone present has played. So arriving late,
-  or leaving to skip a turn, never jumps the line.
-- A function passed to `Standings` adds your own fields to each new standing,
-  such as matches played as each hero:
+- `standings.join` creates the standing at `startingRating`. Then it raises the
+  player's matches played to the fewest that anyone present has played. Because
+  `nextMatch` picks the players with the fewest matches played, arriving late,
+  or leaving to skip a turn, never moves a player ahead of those who were
+  waiting.
+- The `Standings` constructor takes a function that returns your own extra
+  fields, and it adds them to each new standing, such as a count of the matches
+  played as each hero.
+
+This sample keeps the line and the standings:
 
 ```ts
 import { Cast } from 'modlock'
@@ -65,8 +71,8 @@ const cast = new Cast({
 ## The stands
 
 A waiting player can sit in the stands, with a hero that the fight does not
-use. `holdBystander(entity)` keeps that hero out of play, and
-`holdBystander(entity, false)` gives it back before the player fights. A held
+use. `holdBystander(pawn)` keeps that hero out of play, and
+`holdBystander(pawn, false)` releases the hero before the player fights. A held
 hero:
 
 - cannot move, shoot, cast or zoom;
@@ -74,10 +80,11 @@ hero:
   over it;
 - cannot be pulled from its seat by displacement.
 
-Teleport the hero to its seat, facing the ring. Then aim `playCamera`'s
-`target`, the point the camera turns around, at the ring's center, with a long
-`distance`. The player circles that view with the mouse. Each param snaps back
-when its curve ends, so hold each curve longer than any wait. Clear the context
+Teleport the hero to its seat, facing the ring. Then call `playCamera` with a
+`target` track at the ring's center, which is the point the camera turns
+around, and a long `distance` track. The player circles that view with the
+mouse. Each track snaps back when its curve ends, so give each curve a duration
+longer than any wait. Clear the context
 when the player leaves the stands:
 
 ```ts
@@ -120,20 +127,22 @@ function unseat(player: Player, pawn: number): void {
 }
 ```
 
-`playCamera` returns `undefined` if the player lacks an active pawn yet, so mark the
-seat occupied only when `seat` returns `true` and retry on subsequent frames
-until it succeeds. Because bystanders can still die from fall or world damage,
-respawn and reseat them if they die.
+`playCamera` returns `undefined` if the player does not have an active pawn yet.
+So record the seat as taken only when `seat` returns `true`, and call `seat`
+again on each later frame until it does. Because bystanders can still die from
+fall or world damage, respawn and reseat them if they die.
 
 ## The next match
 
 When it is time for the next fight, `nextMatch(line, size, standing)` selects
-and balances the fighters in two steps:
+and balances the fighters, where `standing` is a function that returns each
+entrant's standing. It works in two steps:
 
 1. It takes the `2 * size` players with the fewest matches played, breaking ties
    by queue order.
-2. It assigns them to teams by rating in snake order (1st, 2nd, 2nd, 1st) to
-   keep team ratings close. In a 2v2, the highest-rated player pairs with the
+2. It assigns them to teams by rating in snake order, to keep team ratings
+   close: from the highest rating down, the players go to the first team, the
+   second, the second and the first. In a 2v2, the highest-rated player pairs with the
    lowest-rated against the middle two.
 
 If fewer than `2 * size` players are available, `nextMatch` returns `undefined`
@@ -148,15 +157,16 @@ if (sides) {
 }
 ```
 
-Increment `played` when the match is seated rather than when it ends, so a
-fighter who disconnects mid-match still moves to the back of the queue.
+Increment `played` when the match starts rather than when it ends, so a
+fighter who disconnects mid-match still moves to the back of the line.
 
 ## An even share of heroes
 
-When the mode picks each fighter's hero from a short list, count each player's
-matches on each hero. `leastUsed(counts, prefer)` returns the hero the player
-has played least, or `prefer` on a tie. So everyone plays every hero about
-equally, and two fighters can start on different heroes by preferring
+When your mod picks each fighter's hero from a short list, count each player's
+matches on each hero in a field of their standing, such as the `heroes` array
+from the first sample. `leastUsed(counts, prefer)` returns the index of the hero
+the player has played least, or `prefer` on a tie. So everyone plays every hero
+about equally, and two fighters can start on different heroes by preferring
 different ones.
 
 ```ts
@@ -166,7 +176,8 @@ fighter.standing.heroes[choice]++
 
 ## The result
 
-When the fight ends, these calls record it and move the line on:
+When the fight ends, these calls record the result and send the fighters to the
+back of the line:
 
 | Call                       | Does                                                                                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -185,13 +196,14 @@ line = afterMatch(line, [...winners, ...losers])
 
 ## The leaderboard
 
-`leaderboard(players, standing, rows, viewer)` ranks players by wins, then by
-rating, and returns the first `rows`. When the viewer would fall off the list,
-it keeps them on the last row. `Roster` draws each row's hero, avatar and a
-line of activity. Its `groups` put players under headings, such as one for each
-team. As players join, its rows shrink and then run in columns, so every row
-fits between `top` and `bottom`. `rosterBottom` takes the same props and gives
-the line where the roster ends, for a panel drawn under it:
+`leaderboard(players, standing, rows, viewer)` takes the same kind of `standing`
+function, ranks players by wins, then by rating, and returns the first `rows`
+players. When the viewer ranks below those rows, it keeps them on the last row.
+`Roster` draws each row's hero, avatar and `activity` text. Its `groups` put
+players under headings, such as one for each team. As players join, its rows
+shrink and then run in columns, so every row fits between `top` and `bottom`.
+`rosterBottom` takes the same props and gives the line where the roster ends,
+for a panel drawn under it:
 
 ```ts
 const rows = leaderboard(line, (each) => each.standing, 8, viewer)
@@ -211,14 +223,14 @@ show(
 
 ## Heroes left behind
 
-Swapping a player's hero, or moving them to the spectators and back, can
-leave the old hero without a player controlling it. The game still revives that
-hero on its own timer. A hero belongs to a player while the player's controller
-points to it, so a player who joins or spectates keeps their hero. Once a hero
-has belonged to nobody for `strayGraceSeconds`, `Strays` kills it once and holds
-off its respawn for good. The sweep checks once a second, with one entity
-listing and two field reads for each hero. Keep one `Strays` and call
-`sweep(now)` each frame:
+Swapping a player's hero, or moving them to the spectators and back, can leave
+the old hero without a player controlling it. The game still revives that hero
+on its own timer. A hero belongs to a player while the player's controller
+points to it, so a player who joins or spectates keeps their hero. A hero that
+belongs to nobody is a stray. Once a stray has belonged to nobody for
+`strayGraceSeconds`, `Strays` kills it once and blocks its respawn permanently.
+The sweep checks once a second, with one entity listing and two field reads for
+each hero. Keep one `Strays` and call `sweep(now)` each frame:
 
 ```ts
 import { onFrame } from 'modlock'

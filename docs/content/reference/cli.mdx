@@ -3,37 +3,39 @@ title: Command line
 description: Every modlock command, its options and where it finds the game.
 ---
 
-| Command                 | Effect                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modlock new [DIR]`     | Create a mod project, prompting for its name and language, then offering to install the editor extension and open the project in VS Code. Pass `--name` and `--language` to skip prompts. Non-interactive runs (including `--json`) do not prompt, so they require `DIR` and default to TypeScript unless `--language` is given. |
-| `modlock build`         | Check the mod and write the built mod to `build/`.                                                                                                                                                                                                                                                              |
-| `modlock dev [DIR]`     | Build the mod, run it in a local server, join it, and reload it on each save.                                                                                                                                                                                                                                   |
-| `modlock play [MOD...]` | Play locally. Each `MOD` is a project or a built mod's directory, by default the current one. Only one of them can be a watched project.                                                                                                                                                                        |
-| `modlock join CODE`     | Join a session another PC hosts, by its join code or its lobby's link, and launch Deadlock into it. With `--no-game`, it prints the `connect` line to enter in a running game's console instead of launching Deadlock.                                                                                          |
-| `modlock publish [DIR]` | Build and check the mod, then [publish it](/reference/publishing).                                                                                                                                                                                                                                              |
-| `modlock editor`        | Install the Modlock extension, and in a mod project its language's extension, into VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium: the active terminal's editor, or all installed editors. `--editor` picks one: `code`, `code-insiders`, `cursor`, `windsurf` or `codium`. |
-| `modlock login`         | Sign in to hyperline.gg in the browser. `--host`, `join` and `publish` then use that sign-in.                                                                                                                                                                                    |
-| `modlock logout`        | Remove the saved sign-in. `--host` and `join` then connect the PCs directly.                                                                                                                                                                                                     |
-| `modlock update`        | Install the newest release over this `modlock`. `--check` only reports whether a newer release is out. `--release v0.1.9` installs that one. A [channel](#where-it-lives-and-how-it-updates) selects between tagged releases and `master` branch builds.                         |
-| `modlock version`       | Print the version, as `modlock --version` does.                                                                                                                                                                                                                                  |
-| `modlock config`        | List the settings. `modlock config set update-check off` disables update checks, and `editor-offer off` disables editor extension prompts in `new`, `dev`, and `play`.                                                                                                         |
-| `modlock daemon`        | `status` shows the background process that keeps this PC's mod store and its connection to other PCs. `probe PEER` measures the link to another PC. `stop` ends it.                                                                                                                                             |
-| `modlock lfs setup`     | Keep this Git repository's LFS files in this PC's mod store, so `git push` sends the remote only their pointers.                                                                                                                                                                                                |
+`modlock` creates, builds, runs and publishes Deadlock mods, with these commands:
+
+| Command                 | Effect                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modlock new [DIR]`     | Create a mod project, prompting for its name and language, then offering to install the Modlock extension and open the project in VS Code. Pass `--name` and `--language` to skip prompts. Non-interactive runs (including `--json`) do not prompt, so they require `DIR` and default to TypeScript unless `--language` is given. |
+| `modlock build`         | Check the mod and write the built mod to `build/`.                                                                                                                                                                                                                                                                                |
+| `modlock dev [DIR]`     | Build the mod, run it in a local server, join it, and reload it on each save.                                                                                                                                                                                                                                                     |
+| `modlock play [MOD...]` | Play locally. Each `MOD` is a project or a built mod's directory, by default the current one. Only one of them can be a watched project.                                                                                                                                                                                          |
+| `modlock join CODE`     | Join a session another PC hosts, by its join code or its lobby's link, and launch Deadlock into it. With `--no-game`, it prints the `connect` line to enter in a running game's console instead of launching Deadlock.                                                                                                            |
+| `modlock publish [DIR]` | Build and check the mod, then [publish it](/reference/publishing).                                                                                                                                                                                                                                                                |
+| `modlock editor`        | Install the Modlock extension, and in a mod project its language's extension, into VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium: the active terminal's editor, or all installed editors. `--editor` picks one: `code`, `code-insiders`, `cursor`, `windsurf` or `codium`.                                              |
+| `modlock login`         | Sign in to hyperline.gg in the browser. `--host`, `join` and `publish` then use that sign-in.                                                                                                                                                                                                                                     |
+| `modlock logout`        | Remove the saved sign-in. `--host` and `join` then connect the PCs directly.                                                                                                                                                                                                                                                      |
+| `modlock update`        | Install the newest release over this `modlock`. `--check` only reports whether a newer release is out. `--release v0.1.9` installs that one. It installs from your [channel](#where-it-lives-and-how-it-updates): tagged releases, or builds of the `master` branch.                                                              |
+| `modlock version`       | Print the version, as `modlock --version` does.                                                                                                                                                                                                                                                                                   |
+| `modlock config`        | List the settings. `modlock config set update-check off` disables update checks, and `modlock config set editor-offer off` disables the offer to install the Modlock extension in `new`, `dev`, and `play`.                                                                                                                       |
+| `modlock daemon`        | `status` shows the background process that keeps this PC's mod store and its connection to other PCs. `probe PEER` measures the link to another PC. `stop` ends it.                                                                                                                                                               |
+| `modlock lfs setup`     | Keep this Git repository's LFS files in this PC's mod store, so `git push` sends the remote only their pointers.                                                                                                                                                                                                                  |
 
 When Deadlock is not installed, `dev` and `play` run your mod in the sandbox instead. Both take these options:
 
-| Option                | Effect                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `--no-game`           | Run the server without launching Deadlock.                                                               |
-| `--port PORT`         | Serve on a UDP port other than 27067.                                                                    |
-| `--sandbox`           | Run in the sandbox even when the game is installed.                                                      |
-| `--watch=false`       | Build once instead of reloading on each save. `play` then runs existing builds and can run several mods. |
-| `--release`           | Build as `publish` does.                                                                                 |
-| `--host`, `--lobby`   | `play` only. Let friends join with a join code, or through a Hyperline lobby.                            |
-| `--ui-port PORT`      | Serve the mods' interfaces to the game on a port other than 4320. `0` turns them off.                    |
-| `--ui-relay ORIGIN`   | Reach the interfaces through a site other than `https://hyperline.gg`.                                   |
-| `--preview-port PORT` | Serve the browser preview of the interface on a port other than 4322. `0` turns it off.                  |
-| `-- ARG...`           | Pass the words after `--` to the mods' `onStart` handlers, as in `modlock dev -- probe 4`.               |
+| Option                | Effect                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--no-game`           | Run the server without launching Deadlock.                                                                        |
+| `--port PORT`         | Serve on a UDP port other than 27067.                                                                             |
+| `--sandbox`           | Run in the sandbox even when the game is installed.                                                               |
+| `--watch=false`       | Build once instead of reloading on each save. `play` then runs existing builds and can run several mods.          |
+| `--release`           | Build as `publish` does.                                                                                          |
+| `--host`, `--lobby`   | `play` only. `--host` lets friends join with a join code, and `--lobby` lets them join through a Hyperline lobby. |
+| `--ui-port PORT`      | Serve the mods' interfaces to the game on a port other than 4320. `0` turns them off.                             |
+| `--ui-relay ORIGIN`   | Reach the interfaces through a site other than `https://hyperline.gg`.                                            |
+| `--preview-port PORT` | Serve the browser preview of the interface on a port other than 4322. `0` turns it off.                           |
+| `-- ARG...`           | Pass the words after `--` to the mods' `onStart` handlers, as in `modlock dev -- probe 4`.                        |
 
 While `dev` or `play` watches a project, saving a file rebuilds the mod and replaces the running one. Saving a file in `build/` or `node_modules`, a hidden file or a `*.log` file does not. The terminal shows the mod's log, its reloads and the players who join. The server's own console output goes to `build/server.log`.
 
@@ -41,10 +43,12 @@ In the sandbox, a line you type in the terminal is sent as chat from the stand-i
 
 In a Python mod, a line starting with `>` executes in `main.py`'s module like an
 interactive Python REPL (for example, `> modlock.players()` prints the player
-list). Exceptions print a traceback without stopping the mod. This REPL is
-currently Python-only.
+list). When a line raises an exception, its traceback is printed and the mod
+keeps running. This REPL is currently Python-only.
 
 [Playing together](/reference/play-together) explains `--lobby`, `--host` and `join`. `join` also takes `--ui-port` and `--ui-relay`. `login`, `join` and `publish` take `--origin`, to use a site other than `https://hyperline.gg`.
+
+`modlock` reads these environment variables:
 
 | Variable                  | Use it when                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------ |
@@ -55,18 +59,18 @@ currently Python-only.
 
 ## Where it lives and how it updates
 
-On Windows, the installer puts `modlock` in `%LOCALAPPDATA%\Programs\modlock` and adds that directory to your `PATH`. There, `modlock` starts the game server directly. On macOS and Linux, the installer puts `modlock` in `~/.local/bin`. On Linux, `modlock` starts the Windows game server through Steam's Proton.
+On Windows, the installer puts `modlock` in `%LOCALAPPDATA%\Programs\modlock` and adds that directory to your `PATH`, and `modlock` starts the game server directly. On macOS and Linux, the installer puts `modlock` in `~/.local/bin`. On Linux, `modlock` starts the Windows game server through Steam's Proton.
 
 At most once a day, `modlock` checks in the background for a newer release, and tells you when one is out. It skips the check in CI, when `MODLOCK_NO_UPDATE_CHECK` is set, and after `modlock config set update-check off`.
 
-`modlock update` installs from a channel, which is either releases or builds of the master branch. It remembers the channel you choose, and the daily check uses that channel too:
+`modlock update` installs from a channel, which is either `stable`, the tagged releases, or `master`, the builds of the master branch. It remembers the channel you choose, and the daily check uses that channel too:
 
 | Command                             | Does                                                                                                              |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `modlock update --channel master`   | Installs the build of the master branch's newest commit. Its version reads `master-` and 12 digits of the commit. |
 | `modlock update --channel stable`   | Goes back to releases, the default channel.                                                                       |
 | `modlock config set channel master` | Sets the channel without updating.                                                                                |
-| `modlock update --from-source`      | Builds the master branch on your computer, which needs Git, Go, Zig, CMake and Ninja.                             |
+| `modlock update --from-source`      | Builds the master branch on your computer. The build needs Git, Go, Zig, CMake and Ninja.                         |
 
 ## Game files
 
@@ -80,7 +84,7 @@ These commands read and write the game's own file formats, and they work without
 | `modlock vpk unpack ARCHIVE DIR [PATH...]` | Write the archive's files, or those under each `PATH`, into `DIR`. `--decompile` writes Panorama files as source and textures as PNG beside them. |
 | `modlock vpk pack DIR ARCHIVE`             | Pack a directory into an archive. Equal directories pack to equal bytes.                                                                          |
 | `modlock kv3 FILE`                         | Print a compiled resource's KeyValues3 data as JSON. `--blocks` lists its blocks.                                                                 |
-| `modlock texture FILE`                     | Decode a compiled texture (`.vtex_c`) to a PNG of its largest mip; `-o` specifies the output path.                                              |
+| `modlock texture FILE`                     | Decode a compiled texture (`.vtex_c`) to a PNG of its largest mip. `-o` sets the output path.                                                     |
 | `modlock studio`                           | Browse game assets and preview models, textures and sounds in Modlock Studio.                                                                     |
 | `modlock studio render [NAME=]MODEL...`    | Render models from the game's archive to PNG files with a transparent background.                                                                 |
 
@@ -102,11 +106,11 @@ modlock panorama decompile --archive pak01_dir.vpk panorama/layout/hud.vxml_c
 - plays and downloads MP3 and PCM sounds,
 - shows other resources' KeyValues3.
 
-Modlock does not bundle any game assets; Studio reads them directly from your local Deadlock installation when you open them. `--port` serves Studio on another port, and setting `DEADLOCK_DIR` points Studio at a game installed outside the Steam libraries.
+Modlock does not bundle any game assets, so Studio reads them directly from your local Deadlock installation when you open them. `--port` serves Studio on another port, and setting `DEADLOCK_DIR` tells Studio where to find a game installed outside the Steam libraries.
 
-`modlock studio render` draws each model in a headless Chromium. It draws each model alone, lit by a light rig that turns with the camera. It trims the picture to an even margin and saves it as `NAME-VIEW.png`. `MODEL` is an archive path or a pattern such as `models/props_street/*.vmdl_c`, and `--list` reads more models from a file, one per line.
+`modlock studio render` draws each model alone in a headless Chromium, lit by a light rig that turns with the camera. It trims the picture to an even margin and saves it as `NAME-VIEW.png`. `MODEL` is an archive path or a pattern such as `models/props_street/*.vmdl_c`, and `--list` reads more models from a file, one per line.
 
-A `--view NAME:YAW:PITCH` places the camera, in degrees. Yaw 0 looks at the model's front, and positive yaw turns counterclockwise as seen from above, toward the model's left. The default views are `left:35:15` and `right:-35:15`. `--turntable N` adds `N` evenly spaced views, and `--size`, `--margin` and `--fov` set the picture. Pass Chromium's path with `--browser` when it is not on the `PATH`, or pass `--browser none` to open the printed address yourself:
+A `--view NAME:YAW:PITCH` places the camera at `YAW` and `PITCH` degrees. Yaw 0 looks at the model's front, and positive yaw turns counterclockwise as seen from above, toward the model's left. The default views are `left:35:15` and `right:-35:15`. `--turntable N` adds `N` evenly spaced views, and `--size`, `--margin` and `--fov` set the picture's size, its margin and the camera's field of view. Pass Chromium's path with `--browser` when it is not on the `PATH`, or pass `--browser none` to open the printed address yourself:
 
 ```sh
 modlock studio render --out props --turntable 8 crate=models/props/wooden_crate_a.vmdl_c

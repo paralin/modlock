@@ -8,7 +8,8 @@ hot-reload changes while playing.
 
 ## Create a project
 
-Run these commands in a terminal:
+Run these commands in a terminal to create a project, enter its directory and
+run the mod:
 
 ```sh
 modlock new
@@ -17,31 +18,32 @@ modlock dev
 ```
 
 `modlock new` prompts for your mod's name and language, then creates a project
-directory named after the slug (for example, "Zombie Tag" becomes `zombie-tag`).
+directory named after the mod's slug (for example, "Zombie Tag" becomes
+`zombie-tag`).
 
 ## Project files
 
-A project directory contains the manifest, an entry file, and the language-specific
-configuration your editor uses:
+A project directory contains the manifest `mod.json`, an entry file with your
+mod's code (such as `main.ts`), and the language-specific configuration your
+editor uses:
 
-| Language   | Files                                                    | Notes                                                   |
-| ---------- | -------------------------------------------------------- | ------------------------------------------------------- |
-| TypeScript | `mod.json`, `main.ts`, `tsconfig.json`, `node_modules/`  | `node_modules/modlock` provides the type definitions.   |
-| JavaScript | `mod.json`, `main.js`, `tsconfig.json`, `node_modules/`  | Your editor checks types from JSDoc comments.           |
-| Luau       | `mod.json`, `main.luau`, `.luaurc`, `.modlock/`          | `.modlock/` provides the type definitions.              |
-| Python     | `mod.json`, `main.py`, `pyrightconfig.json`, `.modlock/` | `.modlock/` provides the type definitions.              |
-| Go         | `mod.json`, `main.go`, `go.mod`, `go.sum`                | `modlock new` requires [Go](https://go.dev/dl/).        |
+| Language   | Files                                                    | Notes                                                 |
+| ---------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| TypeScript | `mod.json`, `main.ts`, `tsconfig.json`, `node_modules/`  | `node_modules/modlock` provides the type definitions. |
+| JavaScript | `mod.json`, `main.js`, `tsconfig.json`, `node_modules/`  | Your editor checks types from JSDoc comments.         |
+| Luau       | `mod.json`, `main.luau`, `.luaurc`, `.modlock/`          | `.modlock/` provides the type definitions.            |
+| Python     | `mod.json`, `main.py`, `pyrightconfig.json`, `.modlock/` | `.modlock/` provides the type definitions.            |
+| Go         | `mod.json`, `main.go`, `go.mod`, `go.sum`                | `modlock new` requires [Go](https://go.dev/dl/).      |
 
-Every project also includes a `.gitignore` and `.vscode/extensions.json` with
-recommended editor extensions for its language.
+Every project also includes a `.gitignore`, and a `.vscode/extensions.json` that
+lists the recommended editor extensions for its language.
 
 `mod.json` is the [manifest](/reference/manifest), which defines the mod's slug,
-name, and version. The entry file (such as `main.ts`) holds your mod's code.
-`modlock new` generates a starter template that disables lane troopers and
-jungle creeps, allows duplicate hero picks, [seats](/guides/toolkit#seat-the-players)
-joining players on a team with a hero, and respawns fallen heroes after 3
-seconds. It also welcomes each player and responds to `/hello` in chat. Remove
-anything your mode does not need.
+name, and version. `modlock new` generates a starter template that disables lane
+troopers and jungle creeps and allows duplicate hero picks. The template also
+[seats](/guides/toolkit#seat-the-players) joining players on a team with a hero,
+respawns fallen heroes after 3 seconds, welcomes each player, and responds to
+`/hello` in chat. Remove anything your mod does not need.
 
 ## Run it
 
@@ -60,11 +62,11 @@ directly in the terminal.
 
 ## Troubleshooting
 
-| Symptom                                                  | Fix                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `modlock` is not recognized                              | See [Install](/start/install).                                                                                      |
-| `Import "modlock" could not be resolved` in a Python mod | Open the mod's own folder in your editor. Pyright reads `pyrightconfig.json` only from the workspace root.          |
-| `modlock new` exits before creating a Go project         | Install [Go](https://go.dev/dl/), then run `modlock new` again.                                                     |
+| Symptom                                                  | Fix                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `modlock` is not recognized                              | See [Install](/start/install).                                                                             |
+| `Import "modlock" could not be resolved` in a Python mod | Open the mod's own folder in your editor. Pyright reads `pyrightconfig.json` only from the workspace root. |
+| `modlock new` exits before creating a Go project         | Install [Go](https://go.dev/dl/), then run `modlock new` again.                                            |
 
 ## Next
 

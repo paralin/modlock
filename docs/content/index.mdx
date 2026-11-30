@@ -5,8 +5,9 @@ description: Write custom game modes for Deadlock in TypeScript, JavaScript, Lua
 
 <Hero />
 
-Modlock gives each language a library with the same events and calls, so you
-can write your mod in the language you already know. This mod replies when a
+Modlock has a library for each language it supports, and every library has the
+same events and calls, so you can write your mod in the language you already
+know. This mod replies when a
 player types `/hello` in chat:
 
 <Samples>
@@ -53,16 +54,16 @@ func main() {}
 </Samples>
 
 <Callout title="Early development">
-  You can write, run and publish mods in TypeScript, JavaScript, Luau, Python
-  and Go in the current release, but the library may still change between
-  releases.
+  Modlock is in early development, so the libraries may still change between
+  releases. In the current release you can write, run and publish mods in
+  TypeScript, JavaScript, Luau, Python and Go.
 </Callout>
 
-## Where to go
+## Where to start
 
 <Cards>
   <Card icon={<Download />} title="Install" href="/start/install">
-    Get the `modlock` command.
+    Install the `modlock` CLI.
   </Card>
   <Card icon={<Rocket />} title="Your first mod" href="/start/first-mod">
     Make a project, run it in the game and change it while it runs.
@@ -71,13 +72,14 @@ func main() {}
     Build a small brawl with a countdown, a score, a HUD and a sign.
   </Card>
   <Card icon={<BookOpen />} title="Guides" href="/guides/events">
-    Guides for players, timers, damage, and the world.
+    Learn how to work with players, timers, damage and the world.
   </Card>
   <Card icon={<Swords />} title="Mechanics" href="/mechanics/ready-up">
-    Complete mechanics: a countdown, kill scoring, a hill, and a race.
+    Examples of complete mechanics, such as a ready-up countdown, kill scoring,
+    king of the hill and a race.
   </Card>
   <Card icon={<SquareTerminal />} title="Reference" href="/reference/cli">
-    CLI commands, manifest fields, and publishing.
+    Look up CLI commands, manifest fields and how publishing works.
   </Card>
 </Cards>
 
@@ -85,14 +87,15 @@ func main() {}
 
 <Cards>
   <Card icon={<ShieldCheck />} title="Safe to share">
-    Each mod runs in a [Wasmtime] sandbox with access only to its own files and
-    no network access. If a mod crashes or hangs, the server halts that mod and
-    the match continues.
+    Each mod runs in a sandbox provided by [Wasmtime], a WebAssembly runtime.
+    Inside the sandbox a mod can access only its own files, and it cannot reach
+    the network. If a mod crashes or hangs, the server halts that mod and the
+    match continues.
   </Card>
   <Card icon={<Languages />} title="Any language">
     Write a mod in any language that compiles to WebAssembly.
   </Card>
-  <Card icon={<Package />} title="Built once">
+  <Card icon={<Package />} title="Works after game updates">
     The server resolves each game field and input by name rather than offset, so
     a mod compiled before a game update continues to work after the update.
   </Card>
@@ -106,6 +109,8 @@ func main() {}
 
 ## Community
 
-Questions, ideas or a mod to show off?
-[Join the Discord](https://discord.gg/DCErWrCFvh). Modlock is open source under
-the MIT license, on [GitHub](https://github.com/paralin/modlock).
+If you have a question, an idea or a mod to show off,
+[join the Discord](https://discord.gg/DCErWrCFvh).
+
+Modlock is open source under the MIT license, and its source code is on
+[GitHub](https://github.com/paralin/modlock).

@@ -3,13 +3,15 @@ title: The entity system
 description: How the typed entity libraries are generated from the game's own description of its entities.
 ---
 
-Everything a player sees in a Deadlock match is an entity: heroes, troopers,
-Guardians, pickups, zip lines, lights, sounds, the shop. A mod creates any
-entity the server can create, reads and writes any field the game's schema
+Everything a player sees or hears in a Deadlock match is an entity: heroes,
+troopers, Guardians, pickups, zip lines, lights, sounds, the shop. A mod creates
+any entity the server can create, reads and writes any field the game's schema
 declares, and sends any input a map's output could send. The typed libraries for
-TypeScript, Go and Luau are generated from the game itself. This page explains
-how those types are generated, and [Entity calls](/internals/entity-calls)
-explains what the host does and checks when a mod uses them.
+TypeScript, Go and Luau are generated from the game itself: the host starts a
+dedicated server and writes the game's description of itself to JSON files, and
+a generator turns those files into the libraries. This page explains how the
+libraries are generated, and [Entity calls](/internals/entity-calls) explains
+what the host does and checks when a mod uses them.
 
 ## Four names for one entity
 
@@ -22,13 +24,15 @@ An entity has four names, and each part of the system uses one:
 | Subclass      | `npc_boss_tier1`   | A game data entry the entity reads | `EntityOptions.subclass`, `spawnNpc` |
 | Entity name   | `arena_spawn_red`  | The targetname a map gives it      | `findEntitiesByName`, `entityName`   |
 
-`entityClass(handle)` returns the first two names for a live entity. The
+`entityClass(handle)` returns the designer name and the schema class of a live
+entity. The
 subclass selects the VData entry loaded at spawn (health, model, weapons); for
 example, lane Guardians and base Guardians share `CNPC_TrooperBoss` and differ
 only in subclass. The entity name is the `targetname` set by the map author, and
 a group of entities often shares one (unnamed entities return an empty string).
-Mods can set `targetname` via spawn keys and look up map markers with
-`findEntitiesByName` instead of hardcoding coordinates:
+Mods can set `targetname` through key values, and they can look up the named
+entities that a map author placed to mark positions with `findEntitiesByName`
+instead of hardcoding coordinates:
 
 ```ts
 import { entityPosition, findEntitiesByName } from 'modlock'
@@ -39,12 +43,12 @@ const spawns = findEntitiesByName('arena_spawn_red').map(entityPosition)
 ## The game dump
 
 `modlock-host --dump DIRECTORY` starts a dedicated server, writes the game's
-description of itself, and quits. Each document follows
+description of itself, and quits. Each file follows
 [`src/host_app/dump/dump.proto`](https://github.com/paralin/modlock/blob/master/src/host_app/dump/dump.proto),
 and is sorted by name, so a diff of two builds' dumps lists only the entries
 that changed.
 [`data/dump`](https://github.com/paralin/modlock/tree/master/data/dump) contains
-the current set:
+the dump of build 6839, with the survey from build 6774:
 
 | File            | Contents                                                    | Count                                                                         |
 | --------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -56,7 +60,8 @@ the current set:
 The first three files come from the game's own registries: the schema system,
 the entity factories with their data descriptions, and the console. Nothing in
 them is written by hand, so after a game update you take a new dump in place of
-editing them.
+editing them. `survey.json` comes from a separate run, described under The
+survey.
 
 - **Schema classes.** `schemas.json` lists each class under its module, and the
   `server` module contains the entity classes. A field has its name, its type as
@@ -70,7 +75,7 @@ editing them.
   has a name, such as `rendercolor`, and a type, such as a 32-bit color. An
   input has a name, such as `Color`, and the Pulse type of its one parameter, if
   it takes one.
-- **Component keys.** An entity also takes the key values of the components its
+- **Component keys.** An entity also accepts the key values of the components its
   class has. The body component's scene node takes `origin`, `angles`, `scale`
   and `ModelScale` on every entity, so `CBaseEntity`'s table lists them. The
   scene node parses some keys itself, such as `scale`. Those keys have a type,
@@ -78,13 +83,13 @@ editing them.
 
 ### The survey
 
-`survey.json` records what happens when a mod creates each designer name on a
-dedicated server, with nothing else around it. A survey mod created each name,
-waited a frame, and recorded the result. A runner split the names over twelve
-servers, and after each crash or hang it resumed from the next name. The survey
-tried each name with the subclass the game's own data suggests, when there is
-one. Then it tried each name that lived again without that subclass, to learn
-whether the name needs one.
+`survey.json` records what happens when a mod creates an entity from each
+designer name on a dedicated server, with nothing else around it. A survey mod
+created each name, waited a frame, and recorded the result. A runner split the
+names over twelve servers, and after each crash or hang it resumed from the next
+name. The survey tried each name with the subclass the game's own data suggests,
+when there is one. Then it took each name that lived and tried it again without
+that subclass, to learn whether the name needs one.
 
 | Result                | Names | Meaning                                                                                                                           |
 | --------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -116,8 +121,8 @@ class's designer names accept is a method. A class extends its base, so a player
 pawn has `CBaseEntity`'s health.
 
 **A constructor per designer name that lived.** It takes only that entity's
-spawn keys, each as the type the entity reads, and returns the entity as its
-class. By default the constructor passes the subclass the survey found, so
+key values, each as the type the entity reads, and returns the new entity as an
+instance of its generated class. By default the constructor passes the subclass the survey found, so
 `create('npc_trooper_boss', ...)` makes a lane Guardian without passing
 `npc_boss_tier1`. A designer name that never lived does not get a constructor,
 so the type checker rejects `create('path_node', ...)` before the mod runs.
@@ -126,8 +131,8 @@ so the type checker rejects `create('path_node', ...)` before the mod runs.
 and each command runs one line.
 
 A mod's bundle contains only the parts of the library that the mod uses. The
-generator writes the same output on every run, so a game update shows up as a
-readable diff of what the game changed.
+generator writes the same output on every run over the same dump, so a game
+update shows up as a readable diff of what the game changed.
 
 ## Updating for a new game build
 
@@ -138,6 +143,6 @@ After a game update:
 3. Run `scripts/gen-entities.sh` and review the diff of the generated
    libraries, which shows what the update changed.
 
-The host looks up fields and inputs by name. So a mod built against an earlier
-dump keeps working, as long as the fields and inputs it uses still exist after
+The host looks up fields and inputs by name, so a mod built against an earlier
+dump keeps working as long as the fields and inputs it uses still exist after
 the update.

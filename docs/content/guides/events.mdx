@@ -4,8 +4,9 @@ description: Engine events and how to register handlers for them.
 ---
 
 Your mod registers its handlers as it loads. The server calls each handler when
-its moment comes, such as a chat command, a frame, a player joining or a hit
-about to land.
+its event happens, such as a chat command, a frame, a player joining or a hit
+about to land. This mod logs when it starts, when a world loads and when a
+player joins, and answers the `/hello` command:
 
 <Samples>
 
@@ -98,10 +99,16 @@ func main() {}
 
 ## Every event
 
-Python spells each event as a `snake_case` decorator, such as
+The table spells each event as TypeScript does, such as `onPlayerJoin`, and
+Luau calls it on the `modlock` module, such as `modlock.onPlayerJoin`. Python
+spells each event as a `snake_case` decorator, such as
 `@modlock.on_player_join`. Go spells it as an exported function, such as
 `mod.OnPlayerJoin`. In Python, an event that takes a name takes it in the
 decorator, as `@modlock.on_modifier_event("PRE_UNIT_HEALED")` does.
+
+Python also uses `snake_case` field names. Go exposes each player as a slot,
+such as `heal.GetTargetPlayer()` in the heal sample below. In a player field,
+slot -1 means a non-player unit.
 
 | Call                                                | Runs the handler                                                                           |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -131,13 +138,13 @@ decorator, as `@modlock.on_modifier_event("PRE_UNIT_HEALED")` does.
 Most mods need only the join, to greet the player, and the spawn, to act on
 the hero.
 
-| Stage      | What is true                                                                                           | How the mod sees it                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Connecting | The player holds a slot and is still loading the map. Nothing sent to them shows yet.                  | In the [player list](/guides/players#list-the-players) with `ready` false. |
+| Stage      | What is true                                                                                              | How the mod sees it                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Connecting | The player holds a slot and is still loading the map. Nothing sent to them shows yet.                     | In the [player list](/guides/players#list-the-players) with `ready` false. |
 | Joined     | The player finished loading. Chat, announcements and interfaces reach them. They may not have a hero yet. | `onPlayerJoin`, once. `ready` is true from then on.                        |
-| In play    | The player's hero is alive in the world, so the mod can move it, equip it and read it.                 | `onSpawn`, again on each respawn.                                          |
-| Away       | The connection dropped, and the game holds the seat, hero and team for the player's return.            | `onPlayerAway`, then `onPlayerReturn` if they come back. `away` is true.   |
-| Left       | The seat ended, and the mod no longer serves the player.                                               | `onPlayerLeave`, once for each join.                                       |
+| In play    | The player's hero is alive in the world, so the mod can move it, equip it and read it.                    | `onSpawn`, again on each respawn.                                          |
+| Away       | The connection dropped, and the game holds the seat, hero and team for the player's return.               | `onPlayerAway`, then `onPlayerReturn` if they come back. `away` is true.   |
+| Left       | The seat ended, and the mod no longer serves the player.                                                  | `onPlayerLeave`, once for each join.                                       |
 
 Between joined and in play, the player is picking a team or a hero, or the game
 has not placed the hero yet. [`player.seat`](/guides/toolkit#seat-the-players)
@@ -147,19 +154,20 @@ the first hero and for each respawn. A bot joins as soon as it is added.
 
 ## Joins and leaves
 
-When a player's connection drops, the player is away rather than gone; the game
-holds their seat, hero, and team for five minutes. If they reconnect within that
-window, they resume as the same `Player`. Modlock suppresses UI updates while a
-player is away and restores them when they return. A mod that pauses while
-someone is missing (such as during a ready check) can track disconnects with
-`onPlayerAway` and `onPlayerReturn`.
+When a player's connection drops, the game keeps their seat, hero and team for
+five minutes, so the player is away rather than gone. If they reconnect within
+that window, they resume as the same `Player`. Modlock suppresses UI updates
+while a player is away and restores them when they return. Your mod can track
+disconnects with `onPlayerAway` and `onPlayerReturn` when it needs to pause
+while someone is missing, such as during a ready check.
 
 Each joined player leaves exactly once, when their seat ends. The seat ends
 when they leave the game, when the mod stops serving them, when a stranger
 takes the held slot, or when the five minutes run out. Your leave handler can
 still read their hero. A moment later, Modlock kills the hero, keeps it from
 respawning and takes the controller off its team. So a mod never has to clean
-up a hero that a player left behind in the world:
+up a hero that a player left behind in the world. This handler logs each player
+who left the server:
 
 <Samples>
 
@@ -238,14 +246,16 @@ mod.OnSpawn(func(player mod.Player, pawn *mod.Pawn) {
 
 </Samples>
 
-The library detects spawns from the engine's `PLAYER_RESPAWNED` modifier event
-(once on initial spawn and again on each respawn) and runs your handler before
-that frame's `onFrame` handlers. Team changes do not fire `onSpawn`. A server
+Your handler runs once when a player's hero first spawns and again on each
+respawn, before that frame's `onFrame` handlers. The library detects each spawn
+from the engine's `PLAYER_RESPAWNED` [modifier
+event](#casts-and-modifier-events). Team changes do not fire `onSpawn`. A server
 that cannot watch modifier events does not report spawns.
 
 ## Casts and modifier events
 
-Mods can subscribe to ability casts and any engine modifier event by name:
+Your mod can subscribe to ability casts, and to any engine modifier event by its
+name:
 
 <Samples>
 
@@ -303,7 +313,7 @@ mod.OnModifierEvent("PRE_UNIT_HEALED", func(event *mod.ModifierFiredEvent) {
 
 A cast arrives once it takes effect, after any cast time. Casts arrive for a
 hero's abilities and for the items a player activates. The sample checks `slot`
-because only a player's hero casts from a slot, and only such a cast carries a
+because only a player's hero casts from a slot, and only such a cast has a
 name. The game fires `PRE_UNIT_HEALED` before every heal and every tick of
 regeneration. So a real handler for it should do less work than the sample,
 which writes a log line for every one.
@@ -346,7 +356,8 @@ call, which gives each field its own name:
 
 ## Heals, levels and melee
 
-Your mod can hear each heal, each new level, each melee swing and each parry:
+Your mod can run a handler on each heal, each new level, each melee swing and
+each parry. This sample logs heals and level changes:
 
 <Samples>
 
@@ -402,15 +413,15 @@ mod.OnLevelChange(func(change *mod.LevelEvent) {
 
 </Samples>
 
-The sample filters to player heroes (`slot >= 0`), since `-1` indicates a
-non-player unit. `onHeal` reports burst heals from abilities, items, or
-lifesteal; passive regeneration (including Siphon Life), mod-applied `heal()`
-calls, and heals on full-health targets do not fire it. To observe
-regeneration ticks, subscribe to the `PRE_UNIT_HEALED`
-[modifier event](#casts-and-modifier-events), which fires before every heal and
-regeneration tick without an amount. All four events are delivered before the
-next frame. Python uses `snake_case` field names, and Go exposes each player as
-a slot (`heal.GetTargetPlayer()`).
+The sample filters to player heroes (`slot >= 0`), since `-1` means a
+non-player unit. `onHeal` fires for burst heals from abilities, items and
+lifesteal. It does not fire for passive regeneration (including Siphon Life),
+for heals that a mod applies with `heal()`, or for a heal on a target already at
+full health. Subscribe to the `PRE_UNIT_HEALED`
+[modifier event](#casts-and-modifier-events) to see regeneration ticks. It fires
+before every heal and every regeneration tick, but does not give the amount.
+All four events, for heals, levels, melee swings and parries, are delivered
+before the next frame.
 
 | Field            | On           | Holds                                                                             |
 | ---------------- | ------------ | --------------------------------------------------------------------------------- |
@@ -432,10 +443,11 @@ a slot (`heal.GetTargetPlayer()`).
 
 ## Pings
 
-Mods intercept each player ping before anyone sees it and can block it. This covers pings from the comms wheel, a quick ping key, the
+Your `onPing` handler sees each player ping before anyone sees it, and it can
+block the ping. It sees pings from the comms wheel, a quick ping key, the
 minimap or an ability. A blocked ping reaches nobody, its sender included, so
-no one gets its marker, sound, voice line or chat line. This mod silences the
-comms wheel of each player who typed `/quiet`:
+no one gets its marker, sound, voice line or chat line. This mod blocks every
+comms wheel ping from a player who typed `/quiet`:
 
 <Samples>
 
@@ -505,9 +517,10 @@ mod.OnPing(func(ping *mod.PingEvent) *mod.PingResult {
 
 A handler can instead mute the ping's voice line for some players, and leave
 them its marker and sound. `muteVoice` lists those players by slot. The game
-puts the voice line's name in the ping, and each player's game speaks the line.
-So a muted player hears nothing of it, while the others hear it as usual. This
-mod lets each player mute the pings of a player who spams them:
+puts the voice line's name in the ping, and each player's game client speaks the
+line. So a muted player hears nothing of it, while the others hear it as usual.
+This mod lets each player type `/mutepings <name>` to mute the ping voice lines
+of another player:
 
 <Samples>
 

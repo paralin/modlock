@@ -1,12 +1,13 @@
 ---
 title: Kill scoring and respawn
-description: Score each kill, bring the fallen back and end the round at a goal.
+description: Score each kill, respawn defeated heroes and end the round when a player reaches 10 kills.
 ---
 
 In a deathmatch, the first player to reach 10 kills wins, and defeated heroes
-respawn after a short delay.
+respawn after 3 seconds.
 
-The mod listens for kill events to update scores and schedule respawns:
+The mod registers a handler for kill events that updates the scores and
+schedules respawns:
 
 <Samples>
 
@@ -178,18 +179,18 @@ Bring a second player or a bot into the game and defeat them.
 
 Each kill event provides the attacker and victim players. A slot of `-1` means
 that side was a non-player unit or environmental hazard rather than a player's
-hero, and self-kills have the same player on both sides; neither scores a
-point. Each scored kill displays the leader's name and total (such as
-`Ana: 4 / 10`) in the center of the screen, and reaching 10 triggers the
-"_name_ wins" announcement and resets the round.
+hero, and a self-kill has the same player on both sides. Neither scores a point.
+After each scored kill, the handler shows the leader's name and total (such as
+`Ana: 4 / 10`) in the center of the screen. When a player reaches 10, the
+handler shows the "_name_ wins" announcement and resets the round.
 
 ## Variations
 
-- Keep a score through a reconnect by keying it by Steam ID instead of player.
-  The sample keys scores by player and drops them when the player leaves.
+- The sample keys scores by player and deletes a player's score when they
+  leave, so keep a score through a reconnect by keying it by Steam ID instead.
 - Reward a streak by paying the scorer with `adjustSouls`, or by healing them.
 - Count kills across sessions with a [metric](/guides/data#metrics), or rank
   players with a [board](/guides/data#boards).
 - The [`bounty`](https://github.com/paralin/modlock/tree/master/examples/bounty)
-  example builds on this. The leader carries a marker, and whoever defeats them
-  takes it.
+  example builds on this sample. The leader has a marker, and whoever defeats
+  them takes it.

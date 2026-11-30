@@ -1,6 +1,6 @@
 ---
 title: Go
-description: 'Go mods: a main package, errors you may ignore and typed entities.'
+description: 'How a Go mod is built as a main package, which errors you may ignore, how you test it, and its typed entity and console packages.'
 ---
 
 A Go mod is a `main` package. It imports
@@ -21,16 +21,18 @@ func init() {
 func main() {}
 ```
 
-Choose Go with the switch in the sidebar, and the [guides](/guides/events) show
-every call in Go. Build interfaces with the `mod/ui`, `mod/hud` and `mod/theme`
-packages.
+When you choose Go with the switch in the sidebar, the [guides](/guides/events)
+show every call in Go.
+
+Build user interfaces with the `mod/ui`, `mod/hud` and `mod/theme` packages.
 
 ## Errors and tests
 
-Each call into the game returns an error. You may ignore the error when the
-mod should keep playing anyway, such as when a chat message fails to send.
+Each call into the game returns an `error` value. You may ignore the error when
+the mod should carry on anyway, such as when a chat message fails to send. To
+ignore it, assign it to `_`, as the first example does with `p.Chat`.
 
-Keep your game logic in pure functions with no engine calls, as in the
+Keep your game logic in pure functions that do not call the engine, as in the
 [`race`](https://github.com/paralin/modlock/tree/master/examples/race) example,
 so you can test it with `go test`.
 
@@ -50,3 +52,6 @@ _ = hero.IHealth().Set(500)
 _ = console.CitadelTrooperGoldReward.Set(40)
 _ = console.Changelevel.Run("street_test")
 ```
+
+In this sample, `CitadelTrooperGoldReward` is a console variable, so you set it,
+and `Changelevel` is a console command, so you run it.

@@ -1,12 +1,12 @@
 ---
 title: Entity calls
-description: What the host does and checks when a mod creates an entity, touches a field, sends an input or deals damage.
+description: What the host does and checks when a mod creates an entity, reads or writes a field, sends an input or deals damage.
 ---
 
-Each entity call takes an entity by one of its
-[four names](/internals/entity-schema#four-names-for-one-entity). Every method
-of the typed libraries [generated from the game](/internals/entity-schema) comes
-down to the calls on this page, and a mod may also make these calls by hand.
+Each entity call takes an entity by one of its [four
+names](/internals/entity-schema#four-names-for-one-entity). Every method of the
+typed libraries [generated from the game](/internals/entity-schema) works by
+making the calls on this page, and a mod may also make these calls by hand.
 
 ## Creating an entity
 
@@ -22,7 +22,7 @@ guardian?.inputAlpha(128)
 guardian?.inputColor(0x00ff00ff)
 ```
 
-The same call in Go:
+The same creation in Go:
 
 ```go
 boss, err := entity.NpcTrooperBoss.Create(
@@ -44,7 +44,7 @@ call in this order:
 
 1. It checks that the placement is finite.
 2. It resolves the designer name's entity class through the game's class
-   lookup; an unknown designer name fails here.
+   lookup, so the call fails at this step for an unknown designer name.
 3. It refuses any class that derives from `CCitadelBaseAbility` (abilities,
    items, and weapons). Spawning one standalone without an owning hero crashes
    the server when it thinks or is removed, so the host rejects it before
@@ -52,8 +52,9 @@ call in this order:
 4. It creates the entity, installs its subclass, and applies the spawn key
    values, the position and the facing.
 5. It writes the fields in `EntityOptions.fields`. These are fields the game
-   reads only while spawning, such as a unit's `m_iInitialTeamNum`. A write
-   that fails removes the entity unspawned and fails the call.
+   reads only while spawning, such as a unit's `m_iInitialTeamNum`. If one of
+   these writes fails, the host removes the entity before it spawns, and the
+   call fails.
 6. It spawns the entity and returns its handle.
 
 The host records every entity a mod creates. It removes them when the world
@@ -66,18 +67,20 @@ unit class the server has, with its subclass as `unit`, and adds what a unit
 needs: health, maximum health and a lane. The host writes the lane to the
 class's `m_iLane` field before the unit spawns. For a class without that field,
 such as `npc_yakuza_gangster`, the call fails with a message that gives the
-class. The `Npc` it returns reads, moves, heals and removes the unit.
+class. The `Npc` object it returns has methods that read the unit's state, move
+it, heal it and remove it.
 
 `createPickup` makes the soul urn or the movement buff, with the designer name
-and subclass each needs. The `Pickup` it returns reports whether the pickup
-still lies in the world, and removes it.
+and subclass each needs. The `Pickup` object it returns has a method that
+reports whether the pickup still exists in the world, and a method that removes
+it.
 
 ### Scale
 
-Every entity takes the `SetScale` input, which is `inputSetScale` on
-`CBaseEntity`. The input sets the scene node's absolute scale, and the server
-rebuilds the entity's physics shape at that scale, so the collision and the
-model grow together. Send it once the entity has spawned:
+Every entity takes the `SetScale` input, and the typed method for it is
+`inputSetScale` on `CBaseEntity`. The input sets the scene node's absolute
+scale, and the server rebuilds the entity's physics shape at that scale, so the
+collision and the model grow together. Send it once the entity has spawned:
 
 ```ts
 const ball = create('citadel_hideout_ball', { position })
@@ -88,15 +91,16 @@ The sample sends the input in place of passing the spawn keys `scale` or
 `ModelScale`. Those keys set the same scale before the entity spawns. But an
 entity whose game data sets its own model scale replaces them while it spawns.
 
-The hideout ball shows both. Its model spans ±7 units, and its game data sets a
-model scale of 3, which gives it a radius of 21. With either key, its collision
-stayed at 21 units. After `inputSetScale(9)`, a trace meets it at 63 units, and
-for every scale from 0.5 to 9, a trace meets it at 7 times the scale. So use the
-input for a scale that must hold.
+The hideout ball shows both the keys being replaced and the input holding. Its
+model spans ±7 units, and its game data sets a model scale of 3, which gives it
+a radius of 21. With either key, its collision stayed at 21 units. After
+`inputSetScale(9)`, a trace meets it at 63 units, and for every scale from 0.5
+to 9, a trace meets it at 7 times the scale. So use the input for a scale that
+must hold.
 
 ## Fields
 
-A mod reads and writes a field of any live entity by class and name:
+A mod reads and writes a field of any live entity by class, name and type:
 
 ```ts
 import { readField, writeField } from 'modlock'
@@ -105,7 +109,7 @@ const health = readField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32')
 writeField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32', 500)
 ```
 
-or through a typed class, which supplies the class, name and type:
+A typed class supplies the class, name and type for you:
 
 ```ts
 import { CCitadelPlayerPawn } from 'modlock/entities'
@@ -122,8 +126,8 @@ offset in the schema, and caches it until the server exits. Before it touches
 memory, the host checks that the entity is of the class the call gives, or of a
 class that derives from it. So a `writeField` call that passes a trooper's
 handle with the class `CCitadelPlayerPawn` fails with a message that gives both
-classes, and the host writes nothing. A write marks the field changed, so the
-server sends it to the players.
+classes, and the host writes nothing. When the host writes a field, it marks the
+field as changed, so the server sends the new value to the players.
 
 A dotted field name reaches a field inside an embedded structure, such as the
 collision group of a model entity's collision property:
@@ -139,10 +143,11 @@ writeField(
 )
 ```
 
-In the first call, `m_Collision` holds the collision property, and
-`m_CollisionGroup` is a field inside it. Each segment of a path is a field of
-the structure that the segment before it holds. The host refuses a path that
-goes through a field holding a number, a pointer or a handle.
+In the first call, `m_Collision` is the collision property, an embedded
+structure, and `m_CollisionGroup` is a field inside it. Each segment of a path
+is a field inside the structure that the segment before it refers to. The host
+refuses a path that goes through a field whose type is a number, a pointer or a
+handle.
 
 A field can be a boolean, a signed or unsigned integer of 8 to 64 bits, a 32 or
 64-bit float, a vector, an entity handle or a string. Angles are read and
@@ -151,19 +156,21 @@ that class, so `hero.m_hController` is a controller whose own fields a mod can
 read.
 
 The host checks the requested type against the type the schema declares for the
-field, and refuses a mismatch with a message that gives both types. Each
-requested type reads these fields:
+field, and refuses a mismatch with a message that gives both types. A call
+that requests a type reads fields of these schema types:
 
 - Any number type, a boolean or a handle reads a field that holds a number,
   boolean, enum, handle or boxed number such as `GameTime_t`. The value is cut
   to the requested type's size.
 - `vector` reads a `Vector`, `VectorWS` or `QAngle`.
-- `string` reads a `CUtlString` or `CUtlSymbolLarge`, and never writes.
-- A list call reads a `CUtlVector` or `CNetworkUtlVectorBase` of one of those,
-  and a single-value call never reads a list.
+- `string` reads a `CUtlString` or `CUtlSymbolLarge` field, and never writes
+  one.
+- A list call reads a `CUtlVector` or `CNetworkUtlVectorBase` of any of the types
+  above, and a single-value call never reads a list.
 
-A mod cannot read or write a pointer, an embedded structure or any other
-container by value. Reach a structure's fields with a dotted name instead.
+A mod cannot read or write by value a pointer, an embedded structure or any
+container except the lists above. Reach a structure's fields with a dotted name
+instead.
 
 ### The match's state
 
@@ -205,7 +212,8 @@ would. The inputs include `Kill`, `Color`, `Alpha`, `Skin`, `SetScale`,
 `StartShake`, `Explode` and the thousand others in `entities.json`. The entity
 reads the value as the type the input takes, and does not convert text. `Alpha`
 takes an integer, and `Color` takes a color written as `0xRRGGBBAA`. A typed
-class sends each input from a method whose parameter has that type:
+class has one method for each input, and the method's parameter has the type
+the input takes:
 
 ```ts
 const shake = create('env_shake', {
@@ -256,9 +264,10 @@ fields alone.
 
 ## What fails, and how
 
-Every entity call fails on its own. It logs the failure, and returns `undefined`
-or `false` in TypeScript and Luau, or an error in Go, and the mod keeps running.
-These are the failures a mod can meet:
+Every entity call fails on its own, so a failure stays inside that call. The
+call logs the failure and returns `undefined` or `false` in TypeScript and Luau,
+or an error in Go, and the mod keeps running. These are the failures a mod can
+meet:
 
 | Message                                       | Cause                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |
@@ -273,9 +282,9 @@ These are the failures a mod can meet:
 `createEntity` rejects the 25 designer names below before allocation, and the
 generated libraries omit constructors for them. Each depends on state from a
 map, game mode, owning hero, or parent ability and crashes the server if
-spawned standalone. For example, a bounce pad constructs cleanly, but queries
-the ability that placed it to determine its team, crashing the server on the
-first hero contact if spawned alone.
+spawned standalone. For example, a bounce pad created alone constructs without
+an error. But when a hero first touches it, the pad asks the ability that placed
+it for its team, and that query crashes the server.
 
 | Needs                      | Designer names                                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

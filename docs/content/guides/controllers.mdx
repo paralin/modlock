@@ -5,9 +5,10 @@ description: Read a player's gamepads, joysticks and radio transmitters.
 
 Mods can read game controllers attached to a player's PC, including gamepads,
 flight sticks, and USB-joystick radio transmitters. The Modlock client opens
-the devices and streams every axis, button, and hat to the server (including
-inputs the game itself does not forward). Call `watchControllers(true)` to
-start the stream; each subsequent frame event includes the player's devices.
+the devices and sends every axis, button, and hat to the server, including
+inputs the game itself does not forward. Call `watchControllers(true)` on a
+player to start reading that player's devices, and each subsequent frame event
+includes them in `frame.controllers`.
 
 <Samples>
 
@@ -84,50 +85,61 @@ mod.OnFrame(func(frame *mod.FrameEvent) {
 
 </Samples>
 
+In each sample, the `pad` command calls `watchControllers(true)` on the player
+who runs it. The frame handler then picks the first device whose
+`info.gamepad` is true, for the reason given under Devices, and reads its right
+stick only while the entry's `stream` is `live`, for the reason given under
+Stream.
+
 The client opens the devices only while the mod watches them. It closes them
 when the mod calls `watchControllers(false)` or the player leaves. When a
-watched player's client streams nothing, the player stays in the list, with
-stream `none` and an empty device list.
+watched player's client sends nothing, the player still has an entry in
+`frame.controllers`, with `stream` set to `none` and an empty device list.
 
 ## Devices
 
-Each entry in `controllers` is one device. Its `info` stays fixed while the
+`frame.controllers` has one entry for each watched player. Each entry has the
+`player`, a `stream` value that says whether the values are live, and
+`controllers`, the list of that player's devices. Each item in an entry's
+`controllers` list is one device. Its `info` stays fixed while the
 device is attached, and its `state` changes each frame.
 
-| Field                       | Holds                                                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `info.id`                   | The device's id while it stays attached; plugged in again, it gets a new one.                              |
-| `info.name`, `info.guid`    | The device's name, such as "Xbox Series X Controller", and SDL's GUID for its model.                       |
-| `info.gamepad`              | Whether SDL knows its gamepad layout, so that `state.gamepad` holds its sticks and buttons by name.                     |
-| `state.axes`                | Each raw axis from -1 to 1, in the device's order. A radio's channels are its axes.                        |
-| `state.buttons`, `hats`     | Whether each raw button is held, and each hat as a mask: 1 up, 2 right, 4 down, 8 left.                    |
-| `state.pressed`, `released` | The raw buttons pressed and released since the last frame, so a tap shorter than a frame still shows.      |
-| `state.gamepad`             | The sticks (`leftX`, `leftY`, `rightX`, `rightY`, y positive down), the triggers from 0 to 1, and buttons. |
+| Field                       | Contains                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `info.id`                   | The device's id, which stays the same while the device is attached. A device that is unplugged and plugged in again gets a new id.       |
+| `info.name`, `info.guid`    | The device's name, such as "Xbox Series X Controller", and SDL's GUID for its model.                                                     |
+| `info.gamepad`              | Whether SDL knows its gamepad layout. When it does, `state.gamepad` has its sticks and buttons by name.                                  |
+| `state.axes`                | Each raw axis from -1 to 1, in the device's order. A radio's channels are its axes.                                                      |
+| `state.buttons`, `hats`     | Whether each raw button is held, and each hat as a mask: 1 up, 2 right, 4 down, 8 left.                                                  |
+| `state.pressed`, `released` | The raw buttons pressed and released since the last frame, so a tap shorter than a frame still shows.                                    |
+| `state.gamepad`             | The sticks (`leftX`, `leftY`, `rightX`, `rightY`, with y positive when the stick is pushed down), the triggers from 0 to 1, and buttons. |
 
 With Steam Input on, one pad can appear twice in the list, once as the
 physical pad and once as the virtual copy that Steam presents for it. So take
-one device, such as the first gamepad, as the examples do.
+one device per player, such as the first device whose `info.gamepad` is true,
+as the samples at the top of this page do.
 
 ## Stream
 
-`stream` indicates whether the device values are live, allowing your mod to
-handle focus loss or disconnects instead of acting on stale input.
+Each player's entry has a `stream` field that says whether its device values
+are live, so your mod can handle focus loss or disconnects instead of acting on
+stale input.
 
-| Stream      | Means                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| `live`      | The values are current.                                                                         |
-| `unfocused` | The game window lost focus, so the devices are listed with nothing held and every axis at rest. |
-| `stale`     | No update arrived within the deadline; the devices keep their last state.                       |
-| `none`      | No client streams them yet: none is linked, the link dropped, or the client has not answered.   |
+| Stream      | Means                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `live`      | The values are current.                                                                                       |
+| `unfocused` | The game window lost focus, so the devices are listed with nothing held and every axis at rest.               |
+| `stale`     | No update arrived within the deadline, so the devices keep their last state.                                  |
+| `none`      | No client streams the player's devices yet: none is linked, the link dropped, or the client has not answered. |
 
-A flight or driving mod treats any stream other than `live` as the pilot
-letting go. It holds its attitude and cuts the throttle, as Modlock's
+In a flight or driving mod, treat any stream other than `live` as the pilot
+letting go: hold the craft's attitude and cut the throttle, as Modlock's
 `fpv-drone` example does.
 
 ## Trying it without a device
 
-Start the client with `MODLOCK_VIRTUAL_CONTROLLERS=1`, and it adds two virtual
-devices. One is a gamepad whose sticks move in circles and whose triggers ramp
-up. The other is an eight-channel radio whose channels move back and forth in
-waves. The `controllers` example lists them,
-and `fpv-drone` flies on the radio.
+Set `MODLOCK_VIRTUAL_CONTROLLERS=1` in the environment before you start the
+client, and it adds two virtual devices. One is a gamepad whose sticks move in
+circles and whose triggers ramp up. The other is an eight-channel radio whose
+channels move back and forth in waves. The `controllers` example lists them, and
+`fpv-drone` flies its drone from the radio's channels.

@@ -10,6 +10,9 @@ mod placed.
 
 ## Place text
 
+`createText` places a label in the world and returns an object whose `setText`,
+`move` and `remove` methods change or remove the label later.
+
 <Samples>
 
 ```ts
@@ -74,9 +77,10 @@ if err == nil {
 
 ## Load heroes and resources
 
-When your mod starts, precache the heroes, models and effects your mode uses.
-The game loads them with the next world. A model or effect that the game has
-not loaded shows nothing the first time your mod uses it.
+When your mod starts, call `precache` to ask the game to load the heroes, models
+and effects your mode uses. The game loads them with the next world. A model or
+effect that the game has not loaded shows nothing the first time your mod uses
+it.
 
 <Samples>
 
@@ -112,16 +116,22 @@ mod.OnStart(func([]string) {
 
 By the time a new world loads, the game has already removed everything your mod
 placed. So in your world event handler, drop your references to the old objects
-and place them again.
+and place new ones.
 
 ## Hide a cue from chosen players
 
-`hideCues(rules)` suppresses server-originated particles and sounds for
-specified players. The underlying event still resolves as usual. Each rule
-matches one sound by event name or one particle by the 64-bit ID sent when
-creating the particle, optionally scoped to a source entity and a list of
-player slots to hide it from (omitting `viewers` hides it from everyone). Each
-call replaces all active rules; an empty call restores all cues.
+A cue is a particle or a sound. `hideCues(rules)` hides the cues that come from
+the server from the players you choose. The underlying event still resolves as
+usual.
+
+Each rule matches one sound or one particle. A rule matches a sound by its event
+name, given in `sound`, or a particle by the 64-bit ID sent when creating the
+particle, given in `particleId`. Optionally, `source` limits the rule to one
+source entity, and `viewers` lists the player slots to hide the cue from. A rule
+without `viewers` hides the cue from everyone.
+
+Each call replaces all active rules, so an empty call, `hideCues([])`, removes
+every rule and restores all cues.
 
 ```ts
 import { hideCues } from 'modlock'
@@ -137,14 +147,16 @@ A particle hidden from a player stays hidden from them until the game
 releases the particle. The player's own client predicts some cues, such as the
 parry they press themselves. Those cues never come from the server, so
 a rule cannot reach them.
-Luau takes a particle name as a decimal string, because a Luau number cannot
+
+In Luau, pass a particle name as a decimal string, because a Luau number cannot
 hold every 64-bit value.
 
 ## Every call
 
-Python spells each call in `snake_case`, and Go capitalizes it. `Dropper`
-exists only in TypeScript. TypeScript imports `loadSpot` and `Dropper` from
-`modlock/kit`, and the rest from `modlock`.
+In Python each call is spelled in `snake_case`, and in Go it starts with a
+capital letter, as in `create_text` and `CreateText`. `Dropper` exists only in
+TypeScript. In TypeScript, import `loadSpot` and `Dropper` from `modlock/kit`,
+and every other call from `modlock`.
 
 | Call                                                   | Effect                                                                                                |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -166,10 +178,11 @@ exists only in TypeScript. TypeScript imports `loadSpot` and `Dropper` from
 
 ## Spots
 
-A spot is a base map plus the solid objects players placed on it.
+A spot is a base map plus the solid objects players placed on it. The example
+mod in
 [`examples/dropper`](https://github.com/paralin/modlock/tree/master/examples/dropper)
-builds a spot on Midtown. `/build` opens the catalog of objects, and every
-player drops into the same spot. The document at
+lets players build a spot on Midtown. `/build` opens the catalog of objects, and
+every player drops into the same spot. The document at
 [`mod/spot/spot.proto`](https://github.com/paralin/modlock/blob/master/mod/spot/spot.proto)
 stores a spot with each model path and builder written once, so a few hundred
 objects fit in a few kilobytes.

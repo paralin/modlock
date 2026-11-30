@@ -1,25 +1,25 @@
 ---
 title: Testing
-description: Try a mod in seconds without the game, and test a whole round in it.
+description: Try a mod in seconds without the game, and test a whole round in the game.
 ---
 
 ## In the sandbox
 
 On macOS, or on any computer without Deadlock, `modlock dev` runs your mod in
-the sandbox. The sandbox has the same runtime and event limits as a server, and
-one stand-in player without a hero. It does not throttle slow frames like a
-live server, so [measure performance](/performance/measure) in-game.
+the sandbox. The sandbox has the same runtime and event limits as a server. It
+has one stand-in player without a hero, and it does not throttle slow frames
+like a live server, so [measure performance](/performance/measure) in the game.
 
 When you type `/hello` in the terminal and press Enter, the sandbox sends it as
-that player's chat. The terminal shows your mod's log and everything the mod
-sends to players. Calls that need the game, such as reading a hero's position,
-return nothing.
+a chat message from the stand-in player. The terminal shows your mod's log and
+everything the mod sends to players. Calls that need the game, such as reading
+a hero's position, return nothing.
 
 The preview page at `http://127.0.0.1:4322/` draws the screens your mod shows
 that player, the way the game would. On the page you can press the player's
 buttons, send chat commands and pick a screenshot of the game as the backdrop.
-The page also shows a build in progress, a failed build's errors, and why a mod
-stopped.
+The page also shows the progress of a build, the errors from a failed build, and
+the reason your mod stopped.
 
 | Flag             | Does                                                                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -27,8 +27,8 @@ stopped.
 | `--preview-port` | Serves the page on another port, or turns it off with 0. When another program holds the port, the page takes a free one and the terminal prints its address. |
 
 In a Python mod, the sandbox also runs each terminal line that starts with `>`
-as Python inside the running mod, as
-[Python](/languages/python#run-a-line-in-the-running-mod) explains.
+as Python inside the running mod, as the
+[Python](/languages/python#run-a-line-in-the-running-mod) page explains.
 
 <Only lang="go">
   You can test game rules that do not call into the game with plain `go test`,
@@ -45,9 +45,12 @@ round. Then it checks the outcome, logs PASS or FAIL and quits with
 [`examples/arena`](https://github.com/paralin/modlock/blob/master/examples/arena/probe.ts)
 does.
 
-In TypeScript, `ProbeRun` tracks multi-step integration probes. Call `tick` each
-frame with the current step label and a predicate returning `true` to advance,
-an error string to fail, or `false` to keep waiting. `ProbeRun` logs each step
+A probe is a test built into your mod that runs a round, checks the outcome
+and logs PASS or FAIL. In TypeScript, `ProbeRun` tracks the progress of an
+integration probe that has several steps. Call `tick` on each frame with the
+frame's time in seconds, the label of the current step and a predicate. The
+predicate returns `true` when the step is done, so the run advances, an error
+string to fail the run, or `false` to keep waiting. `ProbeRun` logs each step
 transition once, fails on timeout, and logs `<name> probe PASS` or `FAIL`
 before quitting:
 

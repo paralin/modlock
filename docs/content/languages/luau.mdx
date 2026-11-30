@@ -1,10 +1,10 @@
 ---
 title: Luau
-description: 'Luau mods: strict types, modules, typed entities and the console.'
+description: 'How to write a Modlock mod in Luau, with strict types, modules, typed entities and the console.'
 ---
 
-A [Luau](https://luau.org) mod requires `@modlock` and registers its handlers
-in `main.luau`:
+A [Luau](https://luau.org) mod loads the Modlock library with
+`require("@modlock")` and registers its handlers in `main.luau`:
 
 ```luau
 local modlock = require("@modlock")
@@ -15,8 +15,10 @@ end)
 ```
 
 The library's types check in strict mode. An editor with the Luau language
-server finds the library and completes its calls. One module requires another by
-its relative path, such as `require("./round")`, as the
+server finds the library and completes its calls.
+
+One module requires another by its relative path, such as `require("./round")`,
+as the
 [`bounty`](https://github.com/paralin/modlock/tree/master/examples/bounty)
 example does.
 
@@ -29,14 +31,15 @@ that slot, so `==` compares player identity and `Player` values work as table
 keys. If a new player takes the slot later, they receive a distinct object and
 do not inherit table entries from the previous player.
 
-Build interfaces with `@modlock/ui`, `@modlock/hud` and `@modlock/theme`. Choose
-Luau with the switch in the sidebar, and the [guides](/guides/events) show every
-call in Luau.
+Build interfaces with `@modlock/ui`, `@modlock/hud` and `@modlock/theme`.
+
+When you choose Luau with the switch in the sidebar, the
+[guides](/guides/events) show every call in Luau.
 
 ## Typed entities
 
-`@modlock/entities` reads and writes entity fields and creates entities. Give
-each entity a type, so the analyzer checks the fields and inputs you use:
+With `@modlock/entities` you read and write entity fields and create entities.
+Give each entity a type, so the analyzer checks the fields and inputs you use:
 
 ```luau
 local entities = require("@modlock/entities")

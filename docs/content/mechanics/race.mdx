@@ -3,11 +3,14 @@ title: Checkpoint race
 description: Time each runner through a course of checkpoints.
 ---
 
-This recipe implements a checkpoint race that times each player from a start
-line through a list of waypoints to a finish.
+In this recipe, the mod times each player who types `/race` as they run from a
+start line, through a list of checkpoints, to a finish. A player who is racing
+is called a runner.
 
-A runner starts with `/race`, and on each frame the mod checks whether they have
-reached their next checkpoint:
+Typing `/race` in chat teleports the player to the start line, starts their
+clock and shows `Go!`. On each frame, the mod checks whether each runner has
+reached their next checkpoint, which means that their pawn is within `reach`
+(150) of it in a straight line:
 
 <Samples>
 
@@ -250,8 +253,10 @@ func main() {}
 Adjust the course coordinates to an open area of the map, then type `/race` in chat.
 
 At the start line, the runner sees `Go!` in the middle of the screen. Then they
-see each checkpoint's number as they reach it, such as `Checkpoint 1 of 1`. At
-the finish, they see the announcement "Finished" with their time in seconds.
+see each checkpoint's number as they reach it, such as `Checkpoint 1 of 1`,
+because the count leaves out the start line and the finish. At the finish, they
+see the announcement `Finished` with their time in seconds, to two decimal
+places.
 
 ## Variations
 
@@ -260,7 +265,8 @@ the finish, they see the announcement "Finished" with their time in seconds.
   glowing gate to run through.
 - A reload loses a run in progress, so
   [hold the reload](/guides/reloads#hold-a-reload) while anyone is racing.
-- Rank the times with a [board](/guides/data#boards) in milliseconds,
-  ordered ascending.
+- To rank the times, record each finished time in milliseconds on a
+  [board](/guides/data#boards) sorted in ascending order, so the fastest time
+  comes first.
 - The [`race`](https://github.com/paralin/modlock/tree/master/examples/race)
   example is a complete race in Go, with its rules tested by plain `go test`.

@@ -1,18 +1,20 @@
 ---
 title: The frame budget
-description: How much of a server frame a mod may spend, and what the host does when it spends more.
+description: How much of a server frame a mod may spend, and what the host does when the mod spends more.
 ---
 
-The server ticks at 64 Hz (15.6 ms per frame), sharing that time across the
-game, all loaded mods, and networking. The host budgets 8 ms (half a frame) for
-each mod's frame handler and throttles mods that exceed it so the server stays
-on tick and players do not time out.
+The server runs 64 frames a second (64 Hz), so each frame has 15.6 ms, and the
+game, all loaded mods and networking share that time. The host budgets 8 ms of
+each frame, half of it, for each mod's frame handler. When a handler takes
+longer than this allowance, the host skips that mod's next frame handlers, so
+the server keeps to 64 frames a second and players do not time out.
 
 ## Frames over the allowance
 
-A frame that takes more than 8 ms of wall time, including the game calls it
-makes, still finishes. Then the mod skips frames for as long as the slow frame
-took. After a 40 ms frame, for example, the mod misses the next two or three.
+When a mod's frame handler takes more than 8 ms of wall time, including the
+game calls it makes, the host still lets it finish. Then the host skips that
+mod's frame handler for as long as the slow frame took. After a 40 ms frame, for
+example, the host skips the mod's next two or three frames.
 The host skips only the frame handlers. Chat commands, damage hooks and the
 other events still reach the mod. Your mod reads the game clock, so a skipped
 frame delays its work without losing it. Players still notice a mod that skips
@@ -42,14 +44,15 @@ as the one above does, runs at a fraction of the server's rate.
 When any event, not only a frame, runs past 500 ms of processor time, the host
 logs a `slow:` line with where its time went. The host also warns the players
 in chat, and for five minutes it lets any player restart the mod with
-`/restartmod`. An event that runs past five seconds stops the mod. See
+`/restartmod`. When an event runs past five seconds, the host stops the mod. See
 [Slow and stopped mods](/guides/reloads#slow-and-stopped-mods).
 
 ## Leave room for the server
 
 Hyperline's servers run on cores of about 2.4 GHz, which are slower than a
 desktop's. A frame that takes 4 ms on your computer can take 8 ms or more
-there. So aim for frames well under the allowance on your own computer. The
+there. So a frame that fits in 8 ms on your computer can still run over on the
+server. Aim for frames well under the allowance on your own computer. The
 slowest frame of a busy round, with every player in it, should take a few
 milliseconds at most. [Measure](/performance/measure) with as many players as a
 real match has, because most of a mod's work grows with the number of

@@ -1,14 +1,14 @@
 ---
 title: King of the hill
-description: Score a point each second a hero holds a spot alone.
+description: Score a point each second that a hero stands alone on the hill.
 ---
 
-In King of the Hill, heroes fight over a single control point, and a hero who
-holds it uncontested scores points. This recipe uses a 1-second timer and a
-hill defined by a center point and a 400-unit radius.
+In King of the Hill, heroes fight over a single control point, the hill, and a
+hero who stands on the hill alone scores points. This recipe uses a 1-second
+timer and a hill defined by a center point and a 400-unit radius.
 
-The mod marks the hill each time a map loads and awards points to any hero
-standing on it alone:
+Each time a map loads, the mod puts a "HILL" label above the hill. Once a
+second, it gives one point to the hero who stands on the hill alone:
 
 <Samples>
 
@@ -230,19 +230,20 @@ func main() {}
 
 </Samples>
 
-Put the hill where your hero stands, as the first variation below shows, and
-stand there alone.
+To try it, put the hill where your hero stands (the first variation below shows
+how), and stand there alone.
 
-Each tick displays the holder's current score (such as `3 / 30`) in the center
-of their screen. At 30 points, every player sees the announcement "_name_ holds
-the hill" and the scores reset. Because the timer runs on game time, scoring is
-independent of frame rate.
+Each second, the mod shows the score of the hero alone on the hill (such as `3 /
+30`) in the center of that player's screen. At 30 points, every player sees the
+announcement "_name_ holds the hill" and the scores reset. Because the timer
+runs on game time, scoring is independent of frame rate.
 
 ## Variations
 
-- Put the hill where you stand: read your position with a command, as
-  [the tutorial does](/start/tutorial#2-read-the-hero), and copy it in.
-- Move the hill every minute with a second timer, and move its text with it.
+- Put the hill where your hero stands: read your hero's position with a command,
+  as [the tutorial does](/start/tutorial#2-read-the-hero), and copy it into
+  `hill` (`HILL` in Python).
+- Move the hill every minute with another timer, and move its text with it.
 - Score teams instead of players by counting the teams on the hill. A pawn's
   `team` is 2 or 3.
 - The [`hill`](https://github.com/paralin/modlock/tree/master/examples/hill)
