@@ -1,5 +1,5 @@
 {
- "build": "6871",
+ "build": "6889",
  "variables": [
   {
    "name": "adsp_alley_min",
@@ -3614,7 +3614,7 @@
   {
    "name": "citadel_bot_drill_parry_charge_percent",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "25",
+   "default_value": "50",
    "help": "Heavy melee charge percent at which the Graves bot drill target parries",
    "flags": [
     "gamedll",
@@ -8556,7 +8556,7 @@
   {
    "name": "citadel_player_spawn_time_rich_nw_penalty_max_ramp_pct",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "30",
+   "default_value": "20",
    "flags": [
     "developmentonly",
     "gamedll",
@@ -8596,7 +8596,7 @@
   {
    "name": "citadel_player_spawn_time_rich_nw_penalty_min_ramp_pct",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "15",
+   "default_value": "0",
    "flags": [
     "developmentonly",
     "gamedll",
@@ -9252,7 +9252,7 @@
   {
    "name": "citadel_seasonal_thanksgiving",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
-   "default_value": "true",
+   "default_value": "false",
    "help": "If enabled, the Thanksgiving parade floats spawn when the match starts",
    "flags": [
     "gamedll",
@@ -9348,7 +9348,7 @@
   {
    "name": "citadel_secure_gold_fixed",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "1.2",
+   "default_value": "1.28",
    "flags": [
     "developmentonly",
     "gamedll"
@@ -9366,7 +9366,7 @@
   {
    "name": "citadel_secure_gold_percent",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "0.00375",
+   "default_value": "0.00401",
    "flags": [
     "developmentonly",
     "gamedll"

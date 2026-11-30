@@ -1208,8 +1208,12 @@ describe("CNPC_FamiliarHelper", "CAI_CitadelNPC", {
 	m_bIsHelperAvailableNet = "bool",
 })
 
-export type CNPC_MidBoss = CAI_CitadelNPC
-describe("CNPC_MidBoss", "CAI_CitadelNPC", {})
+export type CNPC_MidBoss = CAI_CitadelNPC & {
+	m_bHasPlayedLowHealthSound: boolean?,
+}
+describe("CNPC_MidBoss", "CAI_CitadelNPC", {
+	m_bHasPlayedLowHealthSound = "bool",
+})
 
 export type CNPC_NecroSkele = CAI_CitadelNPC & {
 	m_hCastingAbility: CCitadelBaseAbility?,

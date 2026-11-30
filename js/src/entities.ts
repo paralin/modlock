@@ -2856,7 +2856,14 @@ export class CNPC_FamiliarHelper extends CAI_CitadelNPC {
   }
 }
 
-export class CNPC_MidBoss extends CAI_CitadelNPC {}
+export class CNPC_MidBoss extends CAI_CitadelNPC {
+  get m_bHasPlayedLowHealthSound(): boolean | undefined {
+    return readField(this.handle, 'CNPC_MidBoss', 'm_bHasPlayedLowHealthSound', 'bool') as boolean | undefined
+  }
+  set m_bHasPlayedLowHealthSound(value: boolean | undefined) {
+    put(this, 'CNPC_MidBoss', 'm_bHasPlayedLowHealthSound', 'bool', value)
+  }
+}
 
 export class CNPC_NecroSkele extends CAI_CitadelNPC {
   get m_hCastingAbility(): CCitadelBaseAbility | undefined {

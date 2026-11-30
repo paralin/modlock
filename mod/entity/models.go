@@ -920,6 +920,14 @@ func (e CNPC_FamiliarHelper) BIsHelperAvailableNet() Bool {
 
 type CNPC_MidBoss CEntityInstance
 
+func (e CNPC_MidBoss) field(name string) Field {
+	return Field{e.Handle, "CNPC_MidBoss", name}
+}
+
+func (e CNPC_MidBoss) BHasPlayedLowHealthSound() Bool {
+	return Bool{e.field("m_bHasPlayedLowHealthSound")}
+}
+
 type CNPC_NecroSkele CEntityInstance
 
 func (e CNPC_NecroSkele) field(name string) Field {

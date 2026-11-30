@@ -1216,7 +1216,10 @@ class CNPC_FamiliarHelper(CAI_CitadelNPC):
 
 
 class CNPC_MidBoss(CAI_CitadelNPC):
-    pass
+    m_bHasPlayedLowHealthSound: bool | None
+    _fields = {
+        "m_bHasPlayedLowHealthSound": "bool",
+    }
 
 
 class CNPC_NecroSkele(CAI_CitadelNPC):

@@ -1,5 +1,5 @@
 {
- "build": "6871",
+ "build": "6889",
  "classes": [
   {
    "name": "AnimationDecodeDebugDumpElement_t",
@@ -119762,7 +119762,7 @@
   {
    "name": "CCitadel_Ability_IceBeam",
    "module": "server",
-   "size": 11328,
+   "size": 11504,
    "alignment": 8,
    "bases": [
     {
@@ -119779,17 +119779,17 @@
     {
      "name": "m_flNextDamageTick",
      "type": "GameTime_t",
-     "offset": 7236
+     "offset": 7412
     },
     {
      "name": "m_beam",
      "type": "CCitadelAbilityBeam_t",
-     "offset": 7240
+     "offset": 7416
     },
     {
      "name": "m_vecEntitiesHit",
      "type": "CUtlVector\u003c CHandle\u003c CBaseEntity \u003e \u003e",
-     "offset": 11304
+     "offset": 11480
     }
    ]
   },
@@ -158074,7 +158074,7 @@
   {
    "name": "CCitadel_Modifier_LashGrappleEnemy_Debuff",
    "module": "server",
-   "size": 1960,
+   "size": 1976,
    "alignment": 255,
    "bases": [
     {
@@ -201305,12 +201305,19 @@
      "name": "CAI_CitadelNPC",
      "module": "server"
     }
+   ],
+   "fields": [
+    {
+     "name": "m_bHasPlayedLowHealthSound",
+     "type": "bool",
+     "offset": 5904
+    }
    ]
   },
   {
    "name": "CNPC_MidBossVData",
    "module": "server",
-   "size": 3624,
+   "size": 3632,
    "alignment": 8,
    "bases": [
     {
@@ -201335,14 +201342,24 @@
      "offset": 3160
     },
     {
-     "name": "m_flAggroDuration",
+     "name": "m_flLowHealthSoundHealthFractionLeading",
      "type": "float32",
      "offset": 3164
     },
     {
+     "name": "m_flLowHealthSoundHealthFractionTrailing",
+     "type": "float32",
+     "offset": 3168
+    },
+    {
+     "name": "m_flAggroDuration",
+     "type": "float32",
+     "offset": 3172
+    },
+    {
      "name": "m_DyingSmallExplosion",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 3168,
+     "offset": 3176,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -201350,12 +201367,12 @@
     {
      "name": "m_DyingFinalExplosion",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 3392
+     "offset": 3400
     },
     {
      "name": "m_flDyingDuration",
      "type": "float32",
-     "offset": 3616
+     "offset": 3624
     }
    ],
    "metadata": [
@@ -222780,7 +222797,7 @@
   {
    "name": "CitadelGenericData_t",
    "module": "server",
-   "size": 5696,
+   "size": 5744,
    "alignment": 8,
    "fields": [
     {
@@ -223054,42 +223071,42 @@
     {
      "name": "m_IdolParams",
      "type": "IdolParams_t",
-     "offset": 2200
+     "offset": 2232
     },
     {
      "name": "m_KothParams",
      "type": "KothParams_t",
-     "offset": 3600
+     "offset": 3632
     },
     {
      "name": "m_TeleporterParams",
      "type": "TeleporterParams_t",
-     "offset": 4352
+     "offset": 4384
     },
     {
      "name": "m_ObjectiveParams",
      "type": "ObjectivesParams_t",
-     "offset": 4848
+     "offset": 4880
     },
     {
      "name": "m_BreakablePowerupLootParams",
      "type": "BreakablePowerupLootParams_t",
-     "offset": 4896
+     "offset": 4944
     },
     {
      "name": "m_BreakableSpawnTimeDesc",
      "type": "CUtlVector\u003c BreakableSpawnTimeDesc_t \u003e",
-     "offset": 4944
+     "offset": 4992
     },
     {
      "name": "m_mapStatTypeImages",
      "type": "CUtlOrderedMap\u003c EStatsType, CUtlString \u003e",
-     "offset": 4968
+     "offset": 5016
     },
     {
      "name": "m_AimSpringStrength",
      "type": "CRemapFloat",
-     "offset": 5008,
+     "offset": 5056,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -223097,7 +223114,7 @@
     {
      "name": "m_TargetingSpringStrength",
      "type": "CRemapFloat",
-     "offset": 5024,
+     "offset": 5072,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -223105,12 +223122,12 @@
     {
      "name": "m_mapResourceTypes",
      "type": "CUtlOrderedMap\u003c EAbilityResourceType, HeroAbilityResourceDef_t \u003e",
-     "offset": 5040
+     "offset": 5088
     },
     {
      "name": "m_vecWeaponGroups",
      "type": "CUtlVector\u003c ShopGroups_t \u003e",
-     "offset": 5080,
+     "offset": 5128,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -223118,17 +223135,17 @@
     {
      "name": "m_vecArmorGroups",
      "type": "CUtlVector\u003c ShopGroups_t \u003e",
-     "offset": 5104
+     "offset": 5152
     },
     {
      "name": "m_vecSpiritGroups",
      "type": "CUtlVector\u003c ShopGroups_t \u003e",
-     "offset": 5128
+     "offset": 5176
     },
     {
      "name": "m_StreetBrawl",
      "type": "GameModeStreetBrawl_t",
-     "offset": 5152,
+     "offset": 5200,
      "metadata": [
       "MPropertyFlattenIntoParentRow",
       "MPropertyStartGroup"
@@ -229946,7 +229963,7 @@
   {
    "name": "ObjectivesParams_t",
    "module": "server",
-   "size": 48,
+   "size": 60,
    "alignment": 4,
    "fields": [
     {
@@ -230007,6 +230024,21 @@
      "name": "m_nPatronPhase1GoldOrbs",
      "type": "int32",
      "offset": 44
+    },
+    {
+     "name": "m_flTrooperObjectiveDamageBonusStartTime",
+     "type": "float32",
+     "offset": 48
+    },
+    {
+     "name": "m_flTrooperObjectiveDamageBonusEndTime",
+     "type": "float32",
+     "offset": 52
+    },
+    {
+     "name": "m_flTrooperObjectiveDamageBonusMaxPct",
+     "type": "float32",
+     "offset": 56
     }
    ],
    "metadata": [
@@ -231741,9 +231773,32 @@
    ]
   },
   {
+   "name": "RejuvinatorDropStinger_t",
+   "module": "server",
+   "size": 8,
+   "alignment": 4,
+   "fields": [
+    {
+     "name": "m_flDropDuration",
+     "type": "float32"
+    },
+    {
+     "name": "m_eStinger",
+     "type": "EMusicState_t",
+     "offset": 4
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ],
+   "flags": [
+    "trivial_destructor"
+   ]
+  },
+  {
    "name": "RejuvinatorParams_t",
    "module": "server",
-   "size": 112,
+   "size": 144,
    "alignment": 8,
    "fields": [
     {
@@ -231766,49 +231821,64 @@
      "offset": 12
     },
     {
-     "name": "m_nRejuvinatorDropCount",
-     "type": "int32",
+     "name": "m_flRejuvinatorDropDurationTrailing",
+     "type": "float32",
      "offset": 16
     },
     {
-     "name": "m_flRejuvinatorDropSpreadRadius",
+     "name": "m_flRejuvinatorDropDurationLeading",
      "type": "float32",
      "offset": 20
     },
     {
+     "name": "m_vecRejuvinatorDropStingers",
+     "type": "CUtlVector\u003c RejuvinatorDropStinger_t \u003e",
+     "offset": 24
+    },
+    {
+     "name": "m_nRejuvinatorDropCount",
+     "type": "int32",
+     "offset": 48
+    },
+    {
+     "name": "m_flRejuvinatorDropSpreadRadius",
+     "type": "float32",
+     "offset": 52
+    },
+    {
      "name": "m_flRejuvinatorDropWallClearance",
      "type": "float32",
-     "offset": 24
+     "offset": 56
     },
     {
      "name": "m_nRejuvinatorBreakGold",
      "type": "int32",
-     "offset": 28
+     "offset": 60
     },
     {
      "name": "m_nRejuvinatorBreakGoldPerMinute",
      "type": "int32",
-     "offset": 32
+     "offset": 64
     },
     {
      "name": "m_flRejuvinatorRebirthDuration",
      "type": "float32[3]",
-     "offset": 36
+     "offset": 68
     },
     {
      "name": "m_TrooperHealthMult",
      "type": "CUtlVector\u003c float32 \u003e",
-     "offset": 48
+     "offset": 80
     },
     {
      "name": "m_PlayerRespawnMult",
      "type": "CUtlVector\u003c float32 \u003e",
-     "offset": 72
+     "offset": 104
     },
     {
      "name": "m_strRejuvPickupSound",
      "type": "CSoundEventName",
-     "offset": 96
+     "offset": 128
     }
    ],
    "metadata": [
@@ -266151,248 +266221,268 @@
      "value": "23"
     },
     {
-     "name": "EStinger_RejuvinatorClaimed_Friendly",
+     "name": "EStinger_RejuvinatorDescent_6s",
      "value": "24"
     },
     {
-     "name": "EStinger_RejuvinatorClaimed_Enemy",
+     "name": "EStinger_RejuvinatorDescent_6_5s",
      "value": "25"
     },
     {
-     "name": "EStinger_RejuvinatorExpired",
+     "name": "EStinger_RejuvinatorDescent_7s",
      "value": "26"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield1_Enemy",
+     "name": "EStinger_RejuvinatorDescent_8s",
      "value": "27"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield2_Enemy",
+     "name": "EStinger_RejuvinatorDescent_9s",
      "value": "28"
     },
     {
-     "name": "EStinger_BossKilled_Titan_Enemy",
+     "name": "EStinger_RejuvinatorClaimed_Friendly",
      "value": "29"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield1_Friendly",
+     "name": "EStinger_RejuvinatorClaimed_Enemy",
      "value": "30"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield2_Friendly",
+     "name": "EStinger_RejuvinatorExpired",
      "value": "31"
     },
     {
-     "name": "EStinger_BossKilled_Titan_Friendly",
+     "name": "EStinger_BossKilled_TitanShield1_Enemy",
      "value": "32"
     },
     {
-     "name": "EStinger_KillStreak_01",
+     "name": "EStinger_BossKilled_TitanShield2_Enemy",
      "value": "33"
     },
     {
-     "name": "EStinger_KillStreak_02",
+     "name": "EStinger_BossKilled_Titan_Enemy",
      "value": "34"
     },
     {
-     "name": "EStinger_KillStreak_03",
+     "name": "EStinger_BossKilled_TitanShield1_Friendly",
      "value": "35"
     },
     {
-     "name": "EStinger_KillStreak_04",
+     "name": "EStinger_BossKilled_TitanShield2_Friendly",
      "value": "36"
     },
     {
-     "name": "EStinger_KillStreak_05",
+     "name": "EStinger_BossKilled_Titan_Friendly",
      "value": "37"
     },
     {
-     "name": "EStinger_KillStreak_06",
+     "name": "EStinger_KillStreak_01",
      "value": "38"
     },
     {
-     "name": "EStinger_KillStreak_07",
+     "name": "EStinger_KillStreak_02",
      "value": "39"
     },
     {
-     "name": "EStinger_KillStreak_08",
+     "name": "EStinger_KillStreak_03",
      "value": "40"
     },
     {
-     "name": "EStinger_KillStreak_09",
+     "name": "EStinger_KillStreak_04",
      "value": "41"
     },
     {
-     "name": "EStinger_KillStreak_10",
+     "name": "EStinger_KillStreak_05",
      "value": "42"
     },
     {
-     "name": "EStinger_RespawnCountdown",
+     "name": "EStinger_KillStreak_06",
      "value": "43"
     },
     {
-     "name": "EStinger_Respawn",
+     "name": "EStinger_KillStreak_07",
      "value": "44"
     },
     {
-     "name": "EStinger_Respawn_Rejuvinator",
+     "name": "EStinger_KillStreak_08",
      "value": "45"
     },
     {
-     "name": "EStinger_CheaterVote",
+     "name": "EStinger_KillStreak_09",
      "value": "46"
     },
     {
-     "name": "EMusicState_Won",
+     "name": "EStinger_KillStreak_10",
      "value": "47"
     },
     {
-     "name": "EMusicState_Lost",
+     "name": "EStinger_RespawnCountdown",
      "value": "48"
     },
     {
-     "name": "EMusicState_HideoutBuild",
+     "name": "EStinger_Respawn",
      "value": "49"
     },
     {
-     "name": "EMusicState_Hideout",
+     "name": "EStinger_Respawn_Rejuvinator",
      "value": "50"
     },
     {
-     "name": "EMusicState_HideoutSearch",
+     "name": "EStinger_CheaterVote",
      "value": "51"
     },
     {
-     "name": "EMusicState_HideoutWait",
+     "name": "EMusicState_Won",
      "value": "52"
     },
     {
-     "name": "EMusicState_HideoutRem",
+     "name": "EMusicState_Lost",
      "value": "53"
     },
     {
-     "name": "EMusicState_Title",
+     "name": "EMusicState_HideoutBuild",
      "value": "54"
     },
     {
-     "name": "EStinger_RevealRank_01",
+     "name": "EMusicState_Hideout",
      "value": "55"
     },
     {
-     "name": "EStinger_RevealRank_02",
+     "name": "EMusicState_HideoutSearch",
      "value": "56"
     },
     {
-     "name": "EStinger_RevealRank_03",
+     "name": "EMusicState_HideoutWait",
      "value": "57"
     },
     {
-     "name": "EStinger_RevealRank_04",
+     "name": "EMusicState_HideoutRem",
      "value": "58"
     },
     {
-     "name": "EStinger_RevealRank_05",
+     "name": "EMusicState_Title",
      "value": "59"
     },
     {
-     "name": "EStinger_RevealRank_06",
+     "name": "EStinger_RevealRank_01",
      "value": "60"
     },
     {
-     "name": "EStinger_RevealRank_07",
+     "name": "EStinger_RevealRank_02",
      "value": "61"
     },
     {
-     "name": "EStinger_RevealRank_08",
+     "name": "EStinger_RevealRank_03",
      "value": "62"
     },
     {
-     "name": "EStinger_RevealRank_09",
+     "name": "EStinger_RevealRank_04",
      "value": "63"
     },
     {
-     "name": "EStinger_RevealRank_10",
+     "name": "EStinger_RevealRank_05",
      "value": "64"
     },
     {
-     "name": "EStinger_RevealRank_11",
+     "name": "EStinger_RevealRank_06",
      "value": "65"
     },
     {
-     "name": "EStinger_RevealVote",
+     "name": "EStinger_RevealRank_07",
      "value": "66"
     },
     {
-     "name": "EMusicState_AssignedGameLobby",
+     "name": "EStinger_RevealRank_08",
      "value": "67"
     },
     {
-     "name": "EMusicState_MatchIntro_Connecting",
+     "name": "EStinger_RevealRank_09",
      "value": "68"
     },
     {
-     "name": "EMusicState_MatchIntro_HeroReveal",
+     "name": "EStinger_RevealRank_10",
      "value": "69"
     },
     {
-     "name": "EMusicState_Brawl_RoundWon",
+     "name": "EStinger_RevealRank_11",
      "value": "70"
     },
     {
-     "name": "EMusicState_Brawl_RoundLost",
+     "name": "EStinger_RevealVote",
      "value": "71"
     },
     {
-     "name": "EMusicState_Brawl_RoundWait",
+     "name": "EMusicState_AssignedGameLobby",
      "value": "72"
     },
     {
-     "name": "EStinger_Brawl_OvertimeAnnounce",
+     "name": "EMusicState_MatchIntro_Connecting",
      "value": "73"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart1",
+     "name": "EMusicState_MatchIntro_HeroReveal",
      "value": "74"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart2",
+     "name": "EMusicState_Brawl_RoundWon",
      "value": "75"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart3",
+     "name": "EMusicState_Brawl_RoundLost",
      "value": "76"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart4",
+     "name": "EMusicState_Brawl_RoundWait",
      "value": "77"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart5",
+     "name": "EStinger_Brawl_OvertimeAnnounce",
      "value": "78"
     },
     {
-     "name": "EMusicState_Brawl_MatchWon",
+     "name": "EMusicState_Brawl_RoundStart1",
      "value": "79"
     },
     {
-     "name": "EMusicState_Brawl_MatchLost",
+     "name": "EMusicState_Brawl_RoundStart2",
      "value": "80"
     },
     {
-     "name": "EMusicState_PostGame",
+     "name": "EMusicState_Brawl_RoundStart3",
      "value": "81"
     },
     {
-     "name": "EMusicState_MatchStart_Main",
+     "name": "EMusicState_Brawl_RoundStart4",
      "value": "82"
     },
     {
-     "name": "EMusicState_MatchStart_Brawl",
+     "name": "EMusicState_Brawl_RoundStart5",
      "value": "83"
     },
     {
-     "name": "EMusicState_Count",
+     "name": "EMusicState_Brawl_MatchWon",
      "value": "84"
+    },
+    {
+     "name": "EMusicState_Brawl_MatchLost",
+     "value": "85"
+    },
+    {
+     "name": "EMusicState_PostGame",
+     "value": "86"
+    },
+    {
+     "name": "EMusicState_MatchStart_Main",
+     "value": "87"
+    },
+    {
+     "name": "EMusicState_MatchStart_Brawl",
+     "value": "88"
+    },
+    {
+     "name": "EMusicState_Count",
+     "value": "89"
     }
    ]
   },
