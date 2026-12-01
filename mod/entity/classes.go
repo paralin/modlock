@@ -8012,10 +8012,6 @@ func (e CCitadelGameRules) NKothTrailingBonusGold() Number[int32] {
 	return Number[int32]{e.field("m_nKothTrailingBonusGold")}
 }
 
-func (e CCitadelGameRules) NKothTrailingBonusResist() Number[int32] {
-	return Number[int32]{e.field("m_nKothTrailingBonusResist")}
-}
-
 func (e CCitadelGameRules) VKothCashInCurrentLocation() Vector {
 	return Vector{e.field("m_vKothCashInCurrentLocation")}
 }
@@ -8222,10 +8218,6 @@ func (e CCitadelGameRules) BGGMarkAsNotScored() Bool {
 
 func (e CCitadelGameRules) UnMatchID() Number[uint64] {
 	return Number[uint64]{e.field("m_unMatchID")}
-}
-
-func (e CCitadelGameRules) SGameplayExperiment() Text {
-	return Text{e.field("m_sGameplayExperiment")}
 }
 
 func (e CCitadelGameRules) ExperimentTokenHashCode() Number[uint32] {

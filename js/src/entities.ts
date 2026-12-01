@@ -37666,13 +37666,6 @@ export class CCitadelGameRules extends CTeamplayRules {
     put(this, 'CCitadelGameRules', 'm_nKothTrailingBonusGold', 'int32', value)
   }
 
-  get m_nKothTrailingBonusResist(): number | undefined {
-    return readField(this.handle, 'CCitadelGameRules', 'm_nKothTrailingBonusResist', 'int32') as number | undefined
-  }
-  set m_nKothTrailingBonusResist(value: number | undefined) {
-    put(this, 'CCitadelGameRules', 'm_nKothTrailingBonusResist', 'int32', value)
-  }
-
   get m_vKothCashInCurrentLocation(): Vector | undefined {
     return readField(this.handle, 'CCitadelGameRules', 'm_vKothCashInCurrentLocation', 'vector') as Vector | undefined
   }
@@ -38037,10 +38030,6 @@ export class CCitadelGameRules extends CTeamplayRules {
   }
   set m_unMatchID(value: bigint | undefined) {
     put(this, 'CCitadelGameRules', 'm_unMatchID', 'uint64', value)
-  }
-
-  get m_sGameplayExperiment(): string | undefined {
-    return readField(this.handle, 'CCitadelGameRules', 'm_sGameplayExperiment', 'string') as string | undefined
   }
 
   get m_ExperimentTokenHashCode(): number | undefined {

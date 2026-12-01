@@ -17753,7 +17753,6 @@ class CCitadelGameRules(CTeamplayRules):
     m_nSapphireGold: int | None
     m_nKothTrailingTeam: int | None
     m_nKothTrailingBonusGold: int | None
-    m_nKothTrailingBonusResist: int | None
     m_vKothCashInCurrentLocation: Vector | None
     m_hCurrentHeroDrafterRebels: CBaseEntity | None
     m_hCurrentHeroDrafterCombine: CBaseEntity | None
@@ -17806,7 +17805,6 @@ class CCitadelGameRules(CTeamplayRules):
     m_flGGEndsAtTime: float | None
     m_bGGMarkAsNotScored: bool | None
     m_unMatchID: int | None
-    m_sGameplayExperiment: str | None
     m_ExperimentTokenHashCode: int | None
     m_nPlayerDeathEventID: int | None
     m_nReplayChangedEvent: int | None
@@ -17852,7 +17850,6 @@ class CCitadelGameRules(CTeamplayRules):
         "m_nSapphireGold": "int32",
         "m_nKothTrailingTeam": "int32",
         "m_nKothTrailingBonusGold": "int32",
-        "m_nKothTrailingBonusResist": "int32",
         "m_vKothCashInCurrentLocation": "vector",
         "m_hCurrentHeroDrafterRebels": "CBaseEntity",
         "m_hCurrentHeroDrafterCombine": "CBaseEntity",
@@ -17905,7 +17902,6 @@ class CCitadelGameRules(CTeamplayRules):
         "m_flGGEndsAtTime": "float32",
         "m_bGGMarkAsNotScored": "bool",
         "m_unMatchID": "uint64",
-        "m_sGameplayExperiment": "string",
         "m_ExperimentTokenHashCode": "uint32",
         "m_nPlayerDeathEventID": "int32",
         "m_nReplayChangedEvent": "int32",
