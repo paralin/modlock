@@ -97,10 +97,10 @@ type handlers struct {
 var registered = &handlers{
 	commands:     map[string]func(Player, string){},
 	commandSites: map[string]*site{},
-	services:    map[string]Service{},
-	waiting:     map[uint64]func(reply []byte, err error){},
-	generations: map[int32]uint32{},
-	tenures:     map[int32]uint32{},
+	services:     map[string]Service{},
+	waiting:      map[uint64]func(reply []byte, err error){},
+	generations:  map[int32]uint32{},
+	tenures:      map[int32]uint32{},
 }
 
 // Command calls handler when a player types /name in chat. The handler runs
@@ -451,6 +451,7 @@ func (h *handlers) UiInput(event *UiInputEvent) error {
 
 // Serve runs the handler of the called service.
 func (h *handlers) Serve(event *ServiceCall) (*ServiceReply, error) {
+	// Find the service's handler; the profiler's is built in.
 	handler, ok := h.services[event.GetService()]
 	if !ok && event.GetService() == profileService {
 		handler, ok = func(method string, _ []byte) ([]byte, error) { return readProfile(method) }, true
@@ -468,6 +469,7 @@ func (h *handlers) Serve(event *ServiceCall) (*ServiceReply, error) {
 // Damage chains the hit's amount through the damage handlers, stopping at the
 // first that blocks it.
 func (h *handlers) Damage(event *DamageEvent) (*DamageResult, error) {
+	// Pass the hit through each handler, timed while profiling.
 	hit := event.CloneVT()
 	at := sitesOf["OnDamage"]
 	for i, handler := range h.damages {
@@ -491,32 +493,46 @@ func (h *handlers) Damage(event *DamageEvent) (*DamageResult, error) {
 }
 
 // Damaged runs the damaged handlers.
-func (h *handlers) Damaged(event *DamagedEvent) error { eachTimed(h.damageds, "OnDamaged", event)
-	return nil }
+func (h *handlers) Damaged(event *DamagedEvent) error {
+	eachTimed(h.damageds, "OnDamaged", event)
+	return nil
+}
 
 // Killed runs the kill handlers.
-func (h *handlers) Killed(event *KillEvent) error { eachTimed(h.kills, "OnKill", event)
-	return nil }
+func (h *handlers) Killed(event *KillEvent) error {
+	eachTimed(h.kills, "OnKill", event)
+	return nil
+}
 
 // AbilityCast runs the cast handlers.
-func (h *handlers) AbilityCast(event *AbilityCastEvent) error { eachTimed(h.casts, "OnAbilityCast", event)
-	return nil }
+func (h *handlers) AbilityCast(event *AbilityCastEvent) error {
+	eachTimed(h.casts, "OnAbilityCast", event)
+	return nil
+}
 
 // Healed runs the heal handlers.
-func (h *handlers) Healed(event *HealEvent) error { eachTimed(h.heals, "OnHeal", event)
-	return nil }
+func (h *handlers) Healed(event *HealEvent) error {
+	eachTimed(h.heals, "OnHeal", event)
+	return nil
+}
 
 // LevelChanged runs the level handlers.
-func (h *handlers) LevelChanged(event *LevelEvent) error { eachTimed(h.levels, "OnLevelChange", event)
-	return nil }
+func (h *handlers) LevelChanged(event *LevelEvent) error {
+	eachTimed(h.levels, "OnLevelChange", event)
+	return nil
+}
 
 // Melee runs the melee handlers.
-func (h *handlers) Melee(event *MeleeEvent) error { eachTimed(h.melees, "OnMelee", event)
-	return nil }
+func (h *handlers) Melee(event *MeleeEvent) error {
+	eachTimed(h.melees, "OnMelee", event)
+	return nil
+}
 
 // Parried runs the parry handlers.
-func (h *handlers) Parried(event *ParryEvent) error { eachTimed(h.parries, "OnParry", event)
-	return nil }
+func (h *handlers) Parried(event *ParryEvent) error {
+	eachTimed(h.parries, "OnParry", event)
+	return nil
+}
 
 // ModifierFired tells the spawn handlers of a respawn, then runs the
 // handlers of the event's name.
@@ -564,6 +580,7 @@ func (h *handlers) NpcsRestored(event *NpcsRestoredEvent) error {
 
 // ServiceReplied ends one started service call.
 func (h *handlers) ServiceReplied(event *ServiceRepliedEvent) error {
+	// Find the call and forget it, then pass its reply or failure on.
 	done, ok := h.waiting[event.GetCall()]
 	if !ok {
 		return nil
@@ -578,16 +595,22 @@ func (h *handlers) ServiceReplied(event *ServiceRepliedEvent) error {
 }
 
 // Launch runs the launch handlers.
-func (h *handlers) Launch(event *LaunchEvent) error { eachTimed(h.launches, "OnLaunch", event)
-	return nil }
+func (h *handlers) Launch(event *LaunchEvent) error {
+	eachTimed(h.launches, "OnLaunch", event)
+	return nil
+}
 
 // Impact runs the impact handlers.
-func (h *handlers) Impact(event *ImpactEvent) error { eachTimed(h.impacts, "OnImpact", event)
-	return nil }
+func (h *handlers) Impact(event *ImpactEvent) error {
+	eachTimed(h.impacts, "OnImpact", event)
+	return nil
+}
 
 // Landed runs the landing handlers.
-func (h *handlers) Landed(event *LandedEvent) error { eachTimed(h.landeds, "OnLanded", event)
-	return nil }
+func (h *handlers) Landed(event *LandedEvent) error {
+	eachTimed(h.landeds, "OnLanded", event)
+	return nil
+}
 
 // SettingChanged runs the setting handlers.
 func (h *handlers) SettingChanged(event *SettingChangedEvent) error {
@@ -633,8 +656,10 @@ func (h *handlers) PlayersChanged(event *PlayersChangedEvent) error {
 }
 
 // PlayerJoined runs the join handlers.
-func (h *handlers) PlayerJoined(event *PlayerJoinedEvent) error { eachTimed(h.joins, "OnPlayerJoin", event)
-	return nil }
+func (h *handlers) PlayerJoined(event *PlayerJoinedEvent) error {
+	eachTimed(h.joins, "OnPlayerJoin", event)
+	return nil
+}
 
 // PlayerLeft runs the leave handlers at once, so the leaving player's hero
 // still reads.
