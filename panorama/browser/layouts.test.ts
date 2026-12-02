@@ -6,6 +6,7 @@ import {
   LayoutScope,
   layoutPress,
   localize,
+  panelEvents,
   scriptPath,
 } from './layouts.js'
 
@@ -89,4 +90,23 @@ test('a label fills its dialog variable places', () => {
   expect(localize('#hud_score', { score: '3' }, lookup)).toBe('#hud_score 3')
   expect(localize('#hud_score', {}, lookup)).toBe('#hud_score')
   expect(localize('Score {d:score}', { score: '3' }, lookup)).toBe('Score 3')
+})
+
+test('an event attribute in panel event syntax reads as its events', () => {
+  expect(panelEvents('UIShowTextTooltip( #Hint )')).toEqual([
+    { event: 'UIShowTextTooltip', values: ['#Hint'] },
+  ])
+  expect(
+    panelEvents(
+      "UIShowCustomLayoutParametersTooltip( Tip, 'a, b.xml', x=1&y=2 ); UIHideTextTooltip();",
+    ),
+  ).toEqual([
+    {
+      event: 'UIShowCustomLayoutParametersTooltip',
+      values: ['Tip', 'a, b.xml', 'x=1&y=2'],
+    },
+    { event: 'UIHideTextTooltip', values: [] },
+  ])
+  expect(panelEvents('RollDice(1 + (2))')).toBeNull()
+  expect(panelEvents('count++')).toBeNull()
 })

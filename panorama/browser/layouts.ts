@@ -50,6 +50,43 @@ export function scriptPath(src: string, build: string): string {
   return match ? `/scripts/${match[1]}.js${build}` : ''
 }
 
+/** PanelEventCall is one panel event an event attribute dispatches. */
+export interface PanelEventCall {
+  readonly event: string
+  readonly values: readonly string[]
+}
+
+/**
+ * panelEvents reads an event attribute written in Panorama's panel event
+ * syntax, such as onmouseover="UIShowTextTooltip( #Hint )", into the events
+ * it dispatches in order, or returns null for code in any other form. Each
+ * call's values are bare words or quoted strings separated by commas; the
+ * calls are separated by semicolons.
+ */
+export function panelEvents(code: string): PanelEventCall[] | null {
+  const calls: PanelEventCall[] = []
+  for (const statement of code.split(';')) {
+    // Skip the empty statement after a trailing semicolon.
+    const text = statement.trim()
+    if (!text) continue
+    const match = /^([A-Za-z_]\w*)\s*\(([^()]*)\)$/.exec(text)
+    if (!match) return null
+
+    // Read each value, unquoting a quoted one.
+    const values: string[] = []
+    const list = match[2]!.trim()
+    if (list) {
+      for (const raw of list.split(/,(?=(?:[^'"]|'[^']*'|"[^"]*")*$)/)) {
+        const value = raw.trim()
+        const quoted = /^(['"])(.*)\1$/.exec(value)
+        values.push(quoted ? quoted[2]! : value)
+      }
+    }
+    calls.push({ event: match[1]!, values })
+  }
+  return calls.length ? calls : null
+}
+
 /**
  * Compile turns the code of a layout's event attribute, such as
  * onactivate="RollDice()", into a handler that runs it in the layout's script

@@ -1,15 +1,28 @@
 import type { Panel, Panorama } from '../src/draw.js'
+import { Drags } from './drag.js'
 import {
   type Compile,
   fillPlaces,
   LayoutScope,
   localize,
+  panelEvents,
   scriptPath,
 } from './layouts.js'
 import { cascade, parseSheet, type Rule, type Scope } from './sheets.js'
+import { tooltipEvents, Tooltips } from './tooltips.js'
 
 /** mouse is the last pointer position in window pixels, as Panorama reports it. */
 const mouse = { x: 0, y: 0 }
+
+/** drags runs the page's drags from its pointer events. */
+const drags = new Drags(mouse, panelAt)
+
+/** tooltips shows the tooltips the page's panel events ask for. */
+const tooltips = new Tooltips(
+  (type, id) => new DomPanel(type, id),
+  (text, panel) =>
+    text.startsWith('#') ? domPanorama.Localize(text, panel) : text,
+)
 
 /**
  * DomPanel stands in for a Panorama panel with one HTML element, so a mod's
@@ -42,6 +55,7 @@ export class DomPanel implements Panel {
   private readonly inline: Record<string, string>
   private valid = true
   private accepts = false
+  private draggable = false
   /** options holds a dropdown's option panels by id. */
   private readonly options = new Map<string, DomPanel>()
   private dialog: Record<string, string> = {}
@@ -105,7 +119,9 @@ export class DomPanel implements Panel {
       },
     })
 
-    // Native activation, hover and focus events map to their DOM equivalents.
+    // Native activation, hover and focus events map to their DOM equivalents,
+    // and the page's pointer drives drags.
+    drags.watch()
     this.element.addEventListener('click', (event) => {
       if (!this.enabled) return
       if (paneltype === 'ToggleButton') {
@@ -165,12 +181,14 @@ export class DomPanel implements Panel {
     }
   }
 
+  // Panorama reports a panel's laid-out size in window pixels, the units of
+  // its position within the window and of the pointer.
   get actuallayoutwidth(): number {
-    return this.element.offsetWidth
+    return this.element.getBoundingClientRect().width
   }
 
   get actuallayoutheight(): number {
-    return this.element.offsetHeight
+    return this.element.getBoundingClientRect().height
   }
 
   get actualuiscale_x(): number {
@@ -527,12 +545,26 @@ export class DomPanel implements Panel {
     this.slots.set(slot, name)
   }
 
+  /** SetDraggable sets whether a press and move on this panel drags it. */
   SetDraggable(on: boolean) {
-    this.element.draggable = on
+    this.draggable = on
   }
 
   IsDraggable() {
-    return this.element.draggable
+    return this.draggable
+  }
+
+  /**
+   * fire runs this panel's handler for a panel event, then each handler
+   * above it, until one returns true, passing each the id of its own panel
+   * and then values, as Panorama does for drag events. It reports whether a
+   * handler took the event.
+   */
+  fire(event: string, ...values: unknown[]): boolean {
+    for (const panel of ancestors(this)) {
+      if (panel.handlers.get(event)?.(panel.id, ...values) === true) return true
+    }
+    return false
   }
 
   SetPanelEvent(
@@ -679,10 +711,21 @@ export class DomPanel implements Panel {
           break
         default:
           // An event attribute, such as onactivate="RollDice()", runs its
-          // code in the layout's script scope.
+          // code in the layout's script scope, and one that names tooltip
+          // events, such as onmouseover="UIShowTextTooltip( #Hint )",
+          // dispatches them on this panel.
           if (/^on[a-z]+$/i.test(name)) {
             const event = name.toLowerCase()
-            scope.bind(value, (handler) => this.SetPanelEvent(event, handler))
+            const calls = panelEvents(value)
+            if (calls?.every((call) => tooltipEvents.has(call.event))) {
+              this.SetPanelEvent(event, () => {
+                for (const call of calls) {
+                  domPanorama.DispatchEvent(call.event, this, ...call.values)
+                }
+              })
+            } else {
+              scope.bind(value, (handler) => this.SetPanelEvent(event, handler))
+            }
           }
           break
       }
@@ -994,8 +1037,8 @@ export const domPanorama = {
       dialogValue(panel, name),
     )
   },
-  // A console command goes to the page, a text tooltip shows as the element's
-  // title, and other events reach the layout scripts listening for them.
+  // A console command goes to the page, a tooltip event shows or hides a
+  // tooltip, and other events reach the layout scripts listening for them.
   DispatchEvent(event: string, ...values: unknown[]) {
     // A console command, such as a layout's press, is the page's alone.
     if (event === 'CitadelConCommand') {
@@ -1017,11 +1060,16 @@ export const domPanorama = {
       }
     }
 
-    // A tooltip shows on the panel it names.
-    const [panel, text] = values
-    if (!(panel instanceof DomPanel)) return
-    if (event === 'UIShowTextTooltip') panel.element.title = String(text)
-    if (event === 'UIHideTextTooltip') panel.element.removeAttribute('title')
+    // A tooltip shows beside the panel it names, by panel or by id.
+    if (!tooltipEvents.has(event)) return
+    const [named, ...rest] = values
+    const panel =
+      named instanceof DomPanel
+        ? named
+        : typeof named === 'string' && named
+          ? panelOf(document.querySelector(`[data-id="${CSS.escape(named)}"]`))
+          : null
+    if (panel) tooltips.dispatch(event, panel, rest)
   },
   Msg(...values: unknown[]) {
     console.debug(...values)
@@ -1164,6 +1212,16 @@ function camel(kebab: string): string {
 // panelOf returns the stand-in panel an element belongs to, if any.
 function panelOf(element: Element | null | undefined): DomPanel | null {
   return (element as (Element & { panel?: DomPanel }) | null)?.panel ?? null
+}
+
+// panelAt returns the panel an element belongs to, or the nearest one above
+// it, as for an element a panel's control draws inside it.
+function panelAt(element: Element | null): DomPanel | null {
+  for (let each = element; each; each = each.parentElement) {
+    const panel = panelOf(each)
+    if (panel) return panel
+  }
+  return null
 }
 
 // Panorama resolves a percentage in margin-top or margin-bottom against the
