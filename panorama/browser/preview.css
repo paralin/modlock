@@ -6,7 +6,9 @@ body {
   height: 100%;
   background: #05080a;
   color: #ffefd7;
-  font-family: 'Noto Sans', 'Avenir Next', sans-serif;
+  /* A label the mod gives no family draws in the game's sans, which the
+     English client draws in Retail Demo; fonts/fonts.css gives the faces. */
+  font-family: Radiance, 'Retail Demo', 'Noto Sans', sans-serif;
   overflow: hidden;
 }
 

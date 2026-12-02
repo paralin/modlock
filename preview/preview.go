@@ -3,7 +3,8 @@
 // drawing on a browser stand-in for Panorama, says what the build and the mods
 // are doing, and passes the page's presses and chat commands to the mods as
 // that player's input. It serves the built mod's layouts as XML and its style
-// sheets as CSS, so the page draws a mod's own layouts and sheets too.
+// sheets as CSS, so the page draws a mod's own layouts and sheets too, and the
+// game's own faces from the local install, so text wraps as in the game.
 package preview
 
 import (
@@ -41,8 +42,9 @@ type Input func(ctx context.Context, in *cli.Input) string
 // directory of its files at /. The page opens a websocket at /socket, which
 // carries its state down as JSON cli.Preview messages and the player's input
 // up as JSON cli.Input messages. GET /layout/<mod>/<path> answers with the
-// source of the mod's built layout at path. It serves loopback hosts and its
-// own pages only.
+// source of the mod's built layout at path, and GET /fonts/fonts.css the
+// faces the page draws text with. It serves loopback hosts and its own pages
+// only.
 type Page struct {
 	// files serves the page's files.
 	files http.Handler
@@ -54,6 +56,8 @@ type Page struct {
 	screens *session.Screens
 	// watch is true when the mod rebuilds on each save.
 	watch bool
+	// fonts serves the game's faces, or faces sized to match them.
+	fonts *fonts
 
 	// mu guards the fields below.
 	mu sync.Mutex
@@ -77,6 +81,7 @@ func New(dir, built string, watch bool, input Input) *Page {
 		input:   input,
 		screens: session.NewScreens(0),
 		watch:   watch,
+		fonts:   newFonts(),
 		logs:    make(map[string][]string),
 		state:   &cli.Preview{},
 		changed: make(chan struct{}),
@@ -140,6 +145,8 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		p.layout(w, strings.TrimPrefix(request.URL.Path, "/layout/"))
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/styles/"):
 		p.sheet(w, strings.TrimPrefix(request.URL.Path, "/styles/"))
+	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/fonts/"):
+		p.fonts.serve(w, request, strings.TrimPrefix(request.URL.Path, "/fonts/"))
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/scripts/"):
 		p.script(w, strings.TrimPrefix(request.URL.Path, "/scripts/"))
 	case request.Method == http.MethodGet:

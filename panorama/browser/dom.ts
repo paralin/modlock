@@ -16,7 +16,9 @@ const mouse = { x: 0, y: 0 }
  * interface renders in a browser for layout work. It approximates Panorama
  * layout with the CSS in panels.css, which the page must link: children
  * overlap unless the panel flows them down or right, and fill-parent-flow
- * takes the remaining space. Fonts and engine-only styles are approximate.
+ * takes the remaining space. Text draws in the faces the page links, the
+ * game's own when it runs beside an install, and engine-only styles are
+ * approximate.
  * A layout it loads draws its panels, their classes and inline styles,
  * applies its style sheets to the panel it loads into and that panel's
  * subtree, and runs its scripts with that panel as their context; the
