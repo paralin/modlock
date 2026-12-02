@@ -4,17 +4,28 @@ description: How much of a server frame a mod may spend, and what the host does 
 ---
 
 The server runs 64 frames a second (64 Hz), so each frame has 15.6 ms, and the
-game, all loaded mods and networking share that time. The host budgets 8 ms of
-each frame, half of it, for each mod's frame handler. When a handler takes
-longer than this allowance, the host skips that mod's next frame handlers, so
-the server keeps to 64 frames a second and players do not time out.
+game, all loaded mods and networking share that time. The host lets each mod's
+frame handler use half of the server's time, 7.8 ms a frame on average. When a
+mod uses more, the host skips some of that mod's frame handlers, so the server
+keeps to 64 frames a second and players do not time out.
 
 ## Frames over the allowance
 
-When a mod's frame handler takes more than 8 ms of wall time, including the
-game calls it makes, the host still lets it finish. Then the host skips that
-mod's frame handler for as long as the slow frame took. After a 40 ms frame, for
-example, the host skips the mod's next two or three frames.
+The host keeps a debt for each mod. Each frame handler adds the wall time it
+took, including the game calls it makes, and each moment that passes pays off
+half of its length. While the mod owes 8 ms or more, the host skips its frame
+handler. A slow handler still runs to its end.
+
+So a mod skips frames in proportion to how far it runs past half of the
+server's time:
+
+| Each frame handler takes | The mod skips            |
+| ------------------------ | ------------------------ |
+| under 7.8 ms             | no frames                |
+| 9 ms                     | about one frame in eight |
+| 15.6 ms, a whole frame   | every other frame        |
+| 100 ms, once             | the next six frames      |
+
 The host skips only the frame handlers. Chat commands, damage hooks and the
 other events still reach the mod. Your mod reads the game clock, so a skipped
 frame delays its work without losing it. Players still notice a mod that skips
@@ -24,12 +35,12 @@ in steps.
 At most once a minute, while the mod is skipping, the host logs a line such as:
 
 ```text
-[prophunt] skipped 2862 frames to repay slow ones; the slowest took 258 ms: Frame took 230 ms, 59 ms of it in host calls, the slowest GiveModifier at 13 ms; hottest decode (mod.js:2), 1 of 9 samples
+[prophunt] skipped 2862 of 3906 frames to repay slow ones; the slowest took 258 ms: Frame took 230 ms, 59 ms of it in host calls, the slowest GiveModifier at 13 ms; hottest decode (mod.js:2), 1 of 9 samples
 ```
 
 | Part                                | Means                                                                                              |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `skipped 2862 frames`               | The frames the mod missed since the last line. A minute has 3,840 frames.                          |
+| `skipped 2862 of 3906 frames`       | The frames the mod missed since the last line, of those due since then. A minute has 3,840 frames. |
 | `the slowest took 258 ms`           | The wall time of the slowest frame since the last line.                                            |
 | `Frame took 230 ms`                 | The processor time of that frame. Time the server spent waiting, as on a page fault, is not in it. |
 | `59 ms of it in host calls`         | The part spent in game calls, such as `giveModifier` or `findEntities`.                            |

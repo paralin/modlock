@@ -127,4 +127,8 @@ message SlowFrame {
   // Samples holds the stacks sampled during the slowest frame, empty when the
   // frame ended before the first sample.
   StackSamples samples = 6;
+
+  // Frames counts the frames due since the last report, the skipped ones
+  // among them.
+  uint32 frames = 7;
 }

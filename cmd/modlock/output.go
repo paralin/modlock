@@ -324,7 +324,7 @@ func (p *printer) slowFrame(slow *control.ModSlowFrame) {
 		text += fmt.Sprintf(", %d ms of it in host calls", (host+500)/1000)
 	}
 	if report.GetSkipped() > 0 {
-		text += fmt.Sprintf(", and the mod skipped %d frames to repay slow ones", report.GetSkipped())
+		text += fmt.Sprintf(", and the mod skipped %d of %d frames to repay slow ones", report.GetSkipped(), report.GetFrames())
 	}
 	p.mark("!", yellow, text)
 	samples := report.GetSamples()

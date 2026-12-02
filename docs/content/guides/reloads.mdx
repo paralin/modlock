@@ -36,8 +36,9 @@ minute until a player types `/restartmod` or a reload replaces the mod. A
 restart starts the same build in a new instance, the way a reload starts the new
 build in one.
 
-A frame handler has a much smaller allowance than an event handler. When it
-runs past 8 ms, the mod skips frames to repay the time. See
+A frame handler has a much smaller allowance than an event handler. When the
+mod's frames use more than half of the server's time, the mod skips frames to
+repay it. See
 [The frame budget](/performance/frame-budget).
 
 ## Restart a running mod

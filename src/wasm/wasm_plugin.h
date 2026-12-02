@@ -27,6 +27,7 @@
 #include "wasm/call_profile.h"
 #include "wasm/definition_changes.h"
 #include "wasm/files.h"
+#include "wasm/frame_pacer.h"
 #include "wasm/game.h"
 #include "wasm/instance.h"
 #include "wasm/metrics.h"
@@ -634,14 +635,15 @@ class WasmPlugin final : public Plugin {
   // the mod stops; a player's ends when they leave.
   std::string handoff_;
   std::map<int32_t, std::pair<uint64_t, std::string>> handoff_players_;
-  // frames_resume_ is when the mod's next frame is due after a slow one.
-  // skipped_ counts the frames skipped since shed_logged_, the last log of
-  // them, slowest_ is the slowest frame since then, slowest_report_
-  // describes where that frame's processor time went, and slowest_frame_
-  // holds the same with the stacks sampled during it.
-  std::chrono::steady_clock::time_point frames_resume_;
+  // pacer_ decides which of the mod's frames run. paced_ counts the frames
+  // due since shed_logged_, the last log of the skipped ones, and skipped_
+  // those of them that pacer_ skipped; slowest_ is the slowest frame since
+  // then, slowest_report_ describes where that frame's processor time went,
+  // and slowest_frame_ holds the same with the stacks sampled during it.
+  wasm::FramePacer pacer_;
   std::chrono::steady_clock::time_point shed_logged_;
-  int skipped_ = 0;
+  uint32_t paced_ = 0;
+  uint32_t skipped_ = 0;
   std::chrono::steady_clock::duration slowest_{};
   std::string slowest_report_;
   wasm::profile::SlowFrame slowest_frame_;

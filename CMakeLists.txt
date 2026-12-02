@@ -611,6 +611,7 @@ if(BUILD_TESTING)
     tests/wasm_definition_changes_test.cc
     tests/wasm_definition_text_fields_test.cc
     tests/wasm_files_test.cc
+    tests/wasm_frame_pacer_test.cc
     tests/wasm_hero_picks_test.cc
     tests/wasm_hero_restore_test.cc
     tests/wasm_metrics_test.cc

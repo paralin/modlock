@@ -1791,6 +1791,7 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
     kHostMicrosFieldNumber = 2,
     kSlowestHostCallMicrosFieldNumber = 4,
     kSkippedFieldNumber = 5,
+    kFramesFieldNumber = 7,
   };
   // string slowest_host_call = 3;
   void clear_slowest_host_call() ;
@@ -1862,11 +1863,21 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
   void _internal_set_skipped(::uint32_t value);
 
   public:
+  // uint32 frames = 7;
+  void clear_frames() ;
+  ::uint32_t frames() const;
+  void set_frames(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_frames() const;
+  void _internal_set_frames(::uint32_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.profile.SlowFrame)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 6,
+  static const ::google::protobuf::internal::TcParseTable<3, 7,
                                    1, 56,
                                    2>
       _table_;
@@ -1894,6 +1905,7 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
     ::uint64_t host_micros_;
     ::uint64_t slowest_host_call_micros_;
     ::uint32_t skipped_;
+    ::uint32_t frames_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -3155,6 +3167,31 @@ inline void SlowFrame::set_allocated_samples(::modlock::wasm::profile::StackSamp
 
   _impl_.samples_ = reinterpret_cast<::modlock::wasm::profile::StackSamples*>(value);
   // @@protoc_insertion_point(field_set_allocated:modlock.wasm.profile.SlowFrame.samples)
+}
+
+// uint32 frames = 7;
+inline void SlowFrame::clear_frames() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.frames_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000040U);
+}
+inline ::uint32_t SlowFrame::frames() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.frames)
+  return _internal_frames();
+}
+inline void SlowFrame::set_frames(::uint32_t value) {
+  _internal_set_frames(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.frames)
+}
+inline ::uint32_t SlowFrame::_internal_frames() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.frames_;
+}
+inline void SlowFrame::_internal_set_frames(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.frames_ = value;
 }
 
 #ifdef __GNUC__

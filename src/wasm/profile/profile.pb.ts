@@ -503,6 +503,11 @@ export interface SlowFrame {
    * frame ended before the first sample.
    */
   samples?: StackSamples
+  /**
+   * Frames counts the frames due since the last report, the skipped ones
+   * among them.
+   */
+  frames?: number
 }
 
 export const SlowFrame: MessageType<SlowFrame> =
@@ -515,6 +520,7 @@ export const SlowFrame: MessageType<SlowFrame> =
       [4, 'slowest_host_call_micros', 4],
       [5, 'skipped', 13],
       [6, 'samples', 11, 0, StackSamples.codec],
+      [7, 'frames', 13],
     ],
     {
       decode: (r: BinaryReader, end: number, m: SlowFrame): SlowFrame => {
@@ -539,6 +545,9 @@ export const SlowFrame: MessageType<SlowFrame> =
               break
             case 6:
               m.samples = StackSamples.decode(r, r.delimited(), m.samples ?? {})
+              break
+            case 7:
+              m.frames = r.uint32()
               break
             default:
               r.skip(t)
@@ -570,6 +579,10 @@ export const SlowFrame: MessageType<SlowFrame> =
         {
           const v = m.samples
           if (v != null) StackSamples.writeField(w, 6, v)
+        }
+        {
+          const v = m.frames
+          if (v) w.uint32(56).uint32(v)
         }
       },
     },

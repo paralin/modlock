@@ -17,15 +17,12 @@
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "wasm/definition_changes.h"
+#include "wasm/frame_pacer.h"
 #include "wasm/text_values.h"
 
 namespace modlock::wasm {
 
 namespace {
-
-// kFrameAllowance is the time a mod's frame may take before the mod skips
-// frames to repay it: half of a 64-tick frame.
-constexpr auto kFrameAllowance = std::chrono::milliseconds(8);
 
 // kFrameBudget is the part of the frame allowance the budgets share. A mod's
 // tasks stop at the budget and then each runs one more step, so the other
@@ -725,11 +722,12 @@ void WasmPlugin::Tick() {
     return;
   }
 
-  // A mod that ran a slow frame skips frames until as much time passed, so
-  // it keeps at most half of the engine thread and no player times out. A mod
-  // reads the game clock, so a skipped frame delays its work without losing it.
+  // A mod that runs past half of the engine thread skips frames, so no
+  // player times out behind it. A mod reads the game clock, so a skipped
+  // frame delays its work without losing it.
   const auto began = std::chrono::steady_clock::now();
-  if (began < frames_resume_) {
+  ++paced_;
+  if (!pacer_.Due(began)) {
     ++skipped_;
     return;
   }
@@ -741,7 +739,7 @@ void WasmPlugin::Tick() {
   frame.set_budget_microseconds(FrameBudget());
   static_cast<void>(mod_.Frame(frame));
 
-  // Charge a slow frame to the frames after it. The slowest frame keeps its
+  // Charge the frame to the frames after it. The slowest frame keeps its
   // processor time report, since time the engine thread spent waiting, as
   // on a page fault or a lock, is in the frame but not in its report.
   const auto ended = std::chrono::steady_clock::now();
@@ -751,20 +749,21 @@ void WasmPlugin::Tick() {
     slowest_report_ = instance_->Report();
     slowest_frame_ = instance_->Describe();
   }
-  if (spent > kFrameAllowance) {
-    frames_resume_ = ended + spent;
-  }
+  pacer_.Ran(spent);
 
   // Log the skipped frames at most once a period.
   if (skipped_ > 0 && ended - shed_logged_ >= kShedLogPeriod) {
     // Report the count and the slowest frame, then count afresh.
     const auto slowest = std::chrono::duration_cast<std::chrono::milliseconds>(slowest_);
     slowest_frame_.set_skipped(skipped_);
-    Log(std::format("skipped {} frames to repay slow ones; the slowest took {} ms: {}{}", skipped_,
-                    slowest.count(), slowest_report_, Hottest(slowest_frame_.samples())));
+    slowest_frame_.set_frames(paced_);
+    Log(std::format("skipped {} of {} frames to repay slow ones; the slowest took {} ms: {}{}",
+                    skipped_, paced_, slowest.count(), slowest_report_,
+                    Hottest(slowest_frame_.samples())));
     host_.Notify([&](WasmHostObserver& observer) { observer.SlowFrame(name_, slowest_frame_); });
     slowest_frame_.Clear();
     skipped_ = 0;
+    paced_ = 0;
     slowest_ = {};
     shed_logged_ = ended;
   }

@@ -302,6 +302,9 @@ type SlowFrame struct {
 	// Samples holds the stacks sampled during the slowest frame, empty when the
 	// frame ended before the first sample.
 	Samples *StackSamples `protobuf:"bytes,6,opt,name=samples,proto3" json:"samples,omitempty"`
+	// Frames counts the frames due since the last report, the skipped ones
+	// among them.
+	Frames uint32 `protobuf:"varint,7,opt,name=frames,proto3" json:"frames,omitempty"`
 }
 
 func (x *SlowFrame) Reset() {
@@ -350,6 +353,13 @@ func (x *SlowFrame) GetSamples() *StackSamples {
 		return x.Samples
 	}
 	return nil
+}
+
+func (x *SlowFrame) GetFrames() uint32 {
+	if x != nil {
+		return x.Frames
+	}
+	return 0
 }
 
 func (m *CallProfile) CloneVT() *CallProfile {
@@ -486,6 +496,7 @@ func (m *SlowFrame) CloneVT() *SlowFrame {
 	r.SlowestHostCall = m.SlowestHostCall
 	r.SlowestHostCallMicros = m.SlowestHostCallMicros
 	r.Skipped = m.Skipped
+	r.Frames = m.Frames
 	r.Samples = protobuf_go_lite.CloneVTValue(m.Samples)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -695,6 +706,9 @@ func (this *SlowFrame) EqualVT(that *SlowFrame) bool {
 		return false
 	}
 	if !protobuf_go_lite.IsEqualVT(this.Samples, that.Samples) {
+		return false
+	}
+	if this.Frames != that.Frames {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1228,6 +1242,11 @@ func (x *SlowFrame) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("samples")
 		x.Samples.MarshalProtoJSON(s.WithField("samples"))
 	}
+	if x.Frames != 0 || s.HasField("frames") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frames")
+		s.WriteUint32(x.Frames)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1267,6 +1286,9 @@ func (x *SlowFrame) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			x.Samples = &StackSamples{}
 			x.Samples.UnmarshalProtoJSON(s.WithField("samples", true))
+		case "frames":
+			s.AddField("frames")
+			x.Frames = s.ReadUint32()
 		}
 	})
 }
@@ -1662,6 +1684,11 @@ func (m *SlowFrame) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Frames != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Frames))
+		i--
+		dAtA[i] = 0x38
+	}
 	if m.Samples != nil {
 		size, err := m.Samples.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -1822,6 +1849,7 @@ func (m *SlowFrame) SizeVT() (n int) {
 		l = m.Samples.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Frames)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2030,6 +2058,10 @@ func (x *SlowFrame) MarshalProtoText() string {
 	if x.Samples != nil {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "samples")
 		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Samples)
+	}
+	if x.Frames != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frames")
+		protobuf_go_lite.TextWriteUint(&sb, x.Frames)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -2624,6 +2656,15 @@ func (m *SlowFrame) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Frames", wireType)
+			}
+			m.Frames = 0
+			m.Frames, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
