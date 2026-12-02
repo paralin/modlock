@@ -354,14 +354,17 @@ func faceName(names []byte, id uint16) string {
 // letters, digits, the space, comma and full stop, so its stand-in covers just
 // those and other characters fall through to the next family, as in the game.
 // The numbers were measured from the game's faces against Liberation Sans and
-// Liberation Serif, which share Arial's and Times New Roman's advance widths,
-// over a pangram and common interface words; each override is a share of the
-// adjusted size.
+// Liberation Serif, which share Arial's and Times New Roman's advance widths;
+// each override is a share of the adjusted size, so the face's own ascent
+// divided by the size. Retail Demo's sizes are the ratio of the kerned widths
+// of the game's own English strings, about seven thousand of them, in the
+// characters it holds; four strings in five come within 3.5% of that ratio.
+// The other faces were measured over a pangram and common interface words.
 var standIns = []standIn{
-	{"Retail Demo", sans, "100 450", 100.38, 108.88, 24.90, 0, retailDemo},
-	{"Retail Demo", sans, "451 550", 101.02, 108.20, 24.75, 0, retailDemo},
-	{"Retail Demo", sansBold, "551 650", 96.26, 113.55, 25.97, 0, retailDemo},
-	{"Retail Demo", sansBold, "651 1000", 97.06, 112.61, 25.76, 0, retailDemo},
+	{"Retail Demo", sans, "100 450", 103.40, 105.70, 24.17, 0, retailDemo},
+	{"Retail Demo", sans, "451 550", 104.09, 105.01, 24.02, 0, retailDemo},
+	{"Retail Demo", sansBold, "551 650", 97.54, 112.06, 25.63, 0, retailDemo},
+	{"Retail Demo", sansBold, "651 1000", 98.36, 111.12, 25.42, 0, retailDemo},
 	{"VALVEPulp", sansBold, "100 1000", 113.20, 79.51, 17.67, 17.67, ""},
 	{"Reaver", serif, "100 500", 109.83, 100.43, 30.87, 0, ""},
 	{"Reaver", serifBold, "501 650", 109.02, 101.18, 31.10, 0, ""},
