@@ -7324,6 +7324,7 @@ class CCitadelBaseAbility(CBaseEntity):
     m_flCooldownStart: float | None
     m_flCooldownEnd: float | None
     m_flStoppedCooldownRemaining: float | None
+    m_flDeferredCooldownStart: float | None
     m_flCastCompletedTime: float | None
     m_flChannelStartTime: float | None
     m_flCastDelayStartTime: float | None
@@ -7354,6 +7355,7 @@ class CCitadelBaseAbility(CBaseEntity):
         "m_flCooldownStart": "float32",
         "m_flCooldownEnd": "float32",
         "m_flStoppedCooldownRemaining": "float32",
+        "m_flDeferredCooldownStart": "float32",
         "m_flCastCompletedTime": "float32",
         "m_flChannelStartTime": "float32",
         "m_flCastDelayStartTime": "float32",
@@ -7456,7 +7458,6 @@ class CAbility_Fencer_Lunge(CCitadelBaseAbility):
     m_bStartedInAir: bool | None
     m_iRemainingCasts: int | None
     m_RecastEndTime: float | None
-    m_FirstCastTime: float | None
     m_eLungeDirection: int | None
     m_flHeldTime: float | None
     m_vecHitEnemies: list[int]
@@ -7475,7 +7476,6 @@ class CAbility_Fencer_Lunge(CCitadelBaseAbility):
         "m_bStartedInAir": "bool",
         "m_iRemainingCasts": "uint8",
         "m_RecastEndTime": "float32",
-        "m_FirstCastTime": "float32",
         "m_eLungeDirection": "uint8",
         "m_flHeldTime": "float32",
         "m_vecHitEnemies": "list:handle",
@@ -7523,12 +7523,10 @@ class CAbility_Mirage_SandPhantom(CCitadelBaseAbility):
 
 class CAbility_Mirage_Tornado(CCitadelBaseAbility):
     m_RecastWindowEnd: float | None
-    m_FirstCastTime: float | None
     m_anglesCharging: Angles | None
     m_flChargeStartTime: float | None
     _fields = {
         "m_RecastWindowEnd": "float32",
-        "m_FirstCastTime": "float32",
         "m_anglesCharging": "angles",
         "m_flChargeStartTime": "float32",
     }
@@ -9090,7 +9088,6 @@ class CCitadel_Ability_Fencer_ThrowBlade(CCitadelBaseAbility):
     m_nExplodeParticleIndex: int | None
     m_bHitEnemyPlayer: bool | None
     m_tRecastEndTime: float | None
-    m_tFirstCastTime: float | None
     _fields = {
         "m_vCastPosition": "vector",
         "m_qCastAngles": "angles",
@@ -9099,7 +9096,6 @@ class CCitadel_Ability_Fencer_ThrowBlade(CCitadelBaseAbility):
         "m_nExplodeParticleIndex": "int32",
         "m_bHitEnemyPlayer": "bool",
         "m_tRecastEndTime": "float32",
-        "m_tFirstCastTime": "float32",
     }
 
 

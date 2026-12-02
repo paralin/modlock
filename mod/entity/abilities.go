@@ -56,6 +56,10 @@ func (e CCitadelBaseAbility) FlStoppedCooldownRemaining() Number[float32] {
 	return Number[float32]{e.field("m_flStoppedCooldownRemaining")}
 }
 
+func (e CCitadelBaseAbility) FlDeferredCooldownStart() Number[float32] {
+	return Number[float32]{e.field("m_flDeferredCooldownStart")}
+}
+
 func (e CCitadelBaseAbility) FlCastCompletedTime() Number[float32] {
 	return Number[float32]{e.field("m_flCastCompletedTime")}
 }
@@ -288,10 +292,6 @@ func (e CAbility_Fencer_Lunge) RecastEndTime() Number[float32] {
 	return Number[float32]{e.field("m_RecastEndTime")}
 }
 
-func (e CAbility_Fencer_Lunge) FirstCastTime() Number[float32] {
-	return Number[float32]{e.field("m_FirstCastTime")}
-}
-
 func (e CAbility_Fencer_Lunge) ELungeDirection() Number[uint8] {
 	return Number[uint8]{e.field("m_eLungeDirection")}
 }
@@ -392,10 +392,6 @@ func (e CAbility_Mirage_Tornado) field(name string) Field {
 
 func (e CAbility_Mirage_Tornado) RecastWindowEnd() Number[float32] {
 	return Number[float32]{e.field("m_RecastWindowEnd")}
-}
-
-func (e CAbility_Mirage_Tornado) FirstCastTime() Number[float32] {
-	return Number[float32]{e.field("m_FirstCastTime")}
 }
 
 func (e CAbility_Mirage_Tornado) AnglesCharging() Angles {
@@ -2716,10 +2712,6 @@ func (e CCitadel_Ability_Fencer_ThrowBlade) BHitEnemyPlayer() Bool {
 
 func (e CCitadel_Ability_Fencer_ThrowBlade) TRecastEndTime() Number[float32] {
 	return Number[float32]{e.field("m_tRecastEndTime")}
-}
-
-func (e CCitadel_Ability_Fencer_ThrowBlade) TFirstCastTime() Number[float32] {
-	return Number[float32]{e.field("m_tFirstCastTime")}
 }
 
 type CCitadel_Ability_FireBomb CEntityInstance

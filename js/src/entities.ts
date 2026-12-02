@@ -16387,6 +16387,13 @@ export class CCitadelBaseAbility extends CBaseEntity {
     put(this, 'CCitadelBaseAbility', 'm_flStoppedCooldownRemaining', 'float32', value)
   }
 
+  get m_flDeferredCooldownStart(): number | undefined {
+    return readField(this.handle, 'CCitadelBaseAbility', 'm_flDeferredCooldownStart', 'float32') as number | undefined
+  }
+  set m_flDeferredCooldownStart(value: number | undefined) {
+    put(this, 'CCitadelBaseAbility', 'm_flDeferredCooldownStart', 'float32', value)
+  }
+
   get m_flCastCompletedTime(): number | undefined {
     return readField(this.handle, 'CCitadelBaseAbility', 'm_flCastCompletedTime', 'float32') as number | undefined
   }
@@ -16750,13 +16757,6 @@ export class CAbility_Fencer_Lunge extends CCitadelBaseAbility {
     put(this, 'CAbility_Fencer_Lunge', 'm_RecastEndTime', 'float32', value)
   }
 
-  get m_FirstCastTime(): number | undefined {
-    return readField(this.handle, 'CAbility_Fencer_Lunge', 'm_FirstCastTime', 'float32') as number | undefined
-  }
-  set m_FirstCastTime(value: number | undefined) {
-    put(this, 'CAbility_Fencer_Lunge', 'm_FirstCastTime', 'float32', value)
-  }
-
   get m_eLungeDirection(): number | undefined {
     return readField(this.handle, 'CAbility_Fencer_Lunge', 'm_eLungeDirection', 'uint8') as number | undefined
   }
@@ -16908,13 +16908,6 @@ export class CAbility_Mirage_Tornado extends CCitadelBaseAbility {
   }
   set m_RecastWindowEnd(value: number | undefined) {
     put(this, 'CAbility_Mirage_Tornado', 'm_RecastWindowEnd', 'float32', value)
-  }
-
-  get m_FirstCastTime(): number | undefined {
-    return readField(this.handle, 'CAbility_Mirage_Tornado', 'm_FirstCastTime', 'float32') as number | undefined
-  }
-  set m_FirstCastTime(value: number | undefined) {
-    put(this, 'CAbility_Mirage_Tornado', 'm_FirstCastTime', 'float32', value)
   }
 
   get m_anglesCharging(): Angles | undefined {
@@ -20103,13 +20096,6 @@ export class CCitadel_Ability_Fencer_ThrowBlade extends CCitadelBaseAbility {
   }
   set m_tRecastEndTime(value: number | undefined) {
     put(this, 'CCitadel_Ability_Fencer_ThrowBlade', 'm_tRecastEndTime', 'float32', value)
-  }
-
-  get m_tFirstCastTime(): number | undefined {
-    return readField(this.handle, 'CCitadel_Ability_Fencer_ThrowBlade', 'm_tFirstCastTime', 'float32') as number | undefined
-  }
-  set m_tFirstCastTime(value: number | undefined) {
-    put(this, 'CCitadel_Ability_Fencer_ThrowBlade', 'm_tFirstCastTime', 'float32', value)
   }
 }
 

@@ -7026,6 +7026,7 @@ export type CCitadelBaseAbility = CBaseEntity & {
 	m_flCooldownStart: number?,
 	m_flCooldownEnd: number?,
 	m_flStoppedCooldownRemaining: number?,
+	m_flDeferredCooldownStart: number?,
 	m_flCastCompletedTime: number?,
 	m_flChannelStartTime: number?,
 	m_flCastDelayStartTime: number?,
@@ -7057,6 +7058,7 @@ describe("CCitadelBaseAbility", "CBaseEntity", {
 	m_flCooldownStart = "float32",
 	m_flCooldownEnd = "float32",
 	m_flStoppedCooldownRemaining = "float32",
+	m_flDeferredCooldownStart = "float32",
 	m_flCastCompletedTime = "float32",
 	m_flChannelStartTime = "float32",
 	m_flCastDelayStartTime = "float32",
@@ -7157,7 +7159,6 @@ export type CAbility_Fencer_Lunge = CCitadelBaseAbility & {
 	m_bStartedInAir: boolean?,
 	m_iRemainingCasts: number?,
 	m_RecastEndTime: number?,
-	m_FirstCastTime: number?,
 	m_eLungeDirection: number?,
 	m_flHeldTime: number?,
 	m_vecHitEnemies: { number }?,
@@ -7177,7 +7178,6 @@ describe("CAbility_Fencer_Lunge", "CCitadelBaseAbility", {
 	m_bStartedInAir = "bool",
 	m_iRemainingCasts = "uint8",
 	m_RecastEndTime = "float32",
-	m_FirstCastTime = "float32",
 	m_eLungeDirection = "uint8",
 	m_flHeldTime = "float32",
 	m_vecHitEnemies = "list:handle",
@@ -7224,13 +7224,11 @@ describe("CAbility_Mirage_SandPhantom", "CCitadelBaseAbility", {
 
 export type CAbility_Mirage_Tornado = CCitadelBaseAbility & {
 	m_RecastWindowEnd: number?,
-	m_FirstCastTime: number?,
 	m_anglesCharging: modlock.Angles?,
 	m_flChargeStartTime: number?,
 }
 describe("CAbility_Mirage_Tornado", "CCitadelBaseAbility", {
 	m_RecastWindowEnd = "float32",
-	m_FirstCastTime = "float32",
 	m_anglesCharging = "angles",
 	m_flChargeStartTime = "float32",
 })
@@ -8716,7 +8714,6 @@ export type CCitadel_Ability_Fencer_ThrowBlade = CCitadelBaseAbility & {
 	m_nExplodeParticleIndex: number?,
 	m_bHitEnemyPlayer: boolean?,
 	m_tRecastEndTime: number?,
-	m_tFirstCastTime: number?,
 }
 describe("CCitadel_Ability_Fencer_ThrowBlade", "CCitadelBaseAbility", {
 	m_vCastPosition = "vector",
@@ -8726,7 +8723,6 @@ describe("CCitadel_Ability_Fencer_ThrowBlade", "CCitadelBaseAbility", {
 	m_nExplodeParticleIndex = "int32",
 	m_bHitEnemyPlayer = "bool",
 	m_tRecastEndTime = "float32",
-	m_tFirstCastTime = "float32",
 })
 
 export type CCitadel_Ability_FireBomb = CCitadelBaseAbility & {
