@@ -8206,6 +8206,9 @@ end
 --		if hero and not player:pawn() then player:selectHero(hero, team) end
 --	end)
 --
+-- Call it from onPlayerReturn as well as onPlayerJoin, because a player who
+-- reconnects returns through onPlayerReturn.
+--
 -- The query waits timeout seconds, 10 when it is zero or nil.
 function modlock.preferredHeroLater(player: Player, done: (hero: number?) -> (), timeout: number?)
 	modlock.queryConvarLater(player, modlock.hideoutHeroConvar, function(value)

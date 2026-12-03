@@ -57,8 +57,9 @@ func (p Player) QueryConvarLater(name string, timeout time.Duration, done func(v
 // PreferredHeroLater finds the hero the player last chose in their hideout,
 // as the identifier SelectHero takes, and returns at once. done runs once in
 // a later frame with the hero, or with ok false when the client gave no hero
-// within timeout, so the mod leaves the player to choose. A timeout of zero
-// or less waits 10 seconds.
+// within timeout, so the mod leaves the player to choose. Call it from
+// OnPlayerReturn as well as OnPlayerJoin, because a player who reconnects
+// returns through OnPlayerReturn. A timeout of zero or less waits 10 seconds.
 func (p Player) PreferredHeroLater(timeout time.Duration, done func(hero uint32, ok bool)) {
 	if timeout <= 0 {
 		timeout = 10 * time.Second

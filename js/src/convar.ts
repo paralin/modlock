@@ -41,6 +41,9 @@ export const hideoutHeroConvar = 'citadel_hideout_hero_id'
  *     const hero = await preferredHero(player)
  *     if (hero !== undefined && player.pawn() === undefined) player.selectHero(hero, team)
  *
+ * Call it from onPlayerReturn as well as onPlayerJoin, because a player who
+ * reconnects returns through onPlayerReturn.
+ *
  * The query waits timeoutMs, 10000 when it is zero or left out.
  */
 export async function preferredHero(

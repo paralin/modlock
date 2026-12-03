@@ -940,6 +940,9 @@ def preferred_hero_later(
             lambda hero: hero and player.pawn() is None and player.select_hero(hero, team),
         )
 
+    Call it from on_player_return as well as on_player_join, because a
+    player who reconnects returns through on_player_return.
+
     The query waits timeout seconds, 10 when it is zero.
     """
     query_convar_later(
