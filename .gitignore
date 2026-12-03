@@ -8,3 +8,4 @@
 /.protoc-manifest.json
 /js/dist/
 /panorama/scripts/
+__pycache__/
