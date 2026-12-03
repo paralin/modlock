@@ -35,6 +35,7 @@ import {
   type GuardPanel,
 } from './guard.js'
 import { DISPLAY_COVER, DISPLAY_IMAGE, DRAWN_MARK } from './abilities.js'
+import { Interfaces } from './interfaces.js'
 import { mountInterfaceLayer } from './mount.js'
 import {
   abilityBarMods,
@@ -3561,6 +3562,55 @@ test('extra info reports a press while the game shows its detail view', () => {
   expect(sent).toEqual(['arena:EXTRA_INFO:PRESSED'])
   expect(reads).toBe(after)
   expect(ticks.length).toBe(0)
+})
+
+test('a host of Interfaces hears every report through its one command sink', () => {
+  // A root that follows the overlay and placement, with a button and a slider.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  root.actuallayoutheight = 1080
+  const sent: string[] = []
+  const interfaces = new Interfaces({
+    panorama: $,
+    layer: root,
+    command: (line) => sent.push(line),
+    overlay: () => Overlay.SHOP,
+  })
+  interfaces.draw(
+    screen(
+      {
+        id: '',
+        children: ['go', 'rate'],
+        followsOverlay: true,
+        followsPlacement: true,
+      },
+      { id: 'go', kind: 'KIND_BUTTON', text: 'Go' },
+      { id: 'rate', kind: 'KIND_INPUT', slider: { value: 1, min: 0, max: 10 } },
+    ),
+  )
+
+  // The overlay leaves at once, and placement once the game lays out the
+  // screen and the HUD frame.
+  expect(sent).toContain(overlayCommand('arena', Overlay.SHOP))
+  root.FindChild('ModlockHud')!.actuallayoutheight = 1080
+  runScheduled()
+  expect(sent).toContain('modlockplacement arena 100 1080 0 0 100 1080')
+
+  // A press and a slider's edit leave through the same sink.
+  sent.length = 0
+  const [button, slider] = root.children[0]!.children
+  button!.events.get('onactivate')!()
+  slider!.value = 0.5
+  slider!.events.get('onvaluechanged')!()
+  runScheduled()
+  expect(sent).toContain('modlockpress arena go')
+  expect(sent).toContain('modlockinput arena rate 5')
+
+  // Leaving the game stops the reports.
+  interfaces.release()
+  scheduled.clear()
+  sent.length = 0
+  runScheduled()
+  expect(sent).toEqual([])
 })
 
 test('overlay followers hear the current overlay, then each change', () => {

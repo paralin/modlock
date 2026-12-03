@@ -6,16 +6,9 @@
 // command that sends it to the server.
 
 import { GameAction } from '../../src/wasm/ui/ui.pb.js'
-import { actionCommand } from './data.js'
 import { ClassAction, gameActionCommand, GameActions } from './actions.js'
 import { Bridge } from './bridge.js'
-import {
-  AddonLayouts,
-  Drawing,
-  inputCommand,
-  pressCommand,
-  windowCommand,
-} from './draw.js'
+import { AddonLayouts, pressCommand } from './draw.js'
 import { StockGuard } from './guard.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
 import {
@@ -26,17 +19,10 @@ import {
   cursorFreed,
   gameActionMods,
   hiddenParts,
-  overlayMods,
-  placementMods,
 } from './hud.js'
+import { Interfaces } from './interfaces.js'
 import type { MenuHost } from './menu.js'
-import {
-  overlayCommand,
-  OverlayFollow,
-  OverlayReader,
-  stockOf,
-} from './overlay.js'
-import { PlacementFollow } from './placement.js'
+import { OverlayReader, stockOf } from './overlay.js'
 
 /**
  * defaultBridge is the relay page a package without the session's boot script
@@ -61,14 +47,6 @@ const cursor = new Cursor((event, ...values) => {
 // menuHost tells the menus and the game actions when a stock overlay has the
 // player's input, and following mods hear which one it is.
 const overlays = new OverlayReader(game)
-const following = new OverlayFollow(
-  () => overlays.read(),
-  (mod, overlay) =>
-    $.DispatchEvent('CitadelConCommand', overlayCommand(mod, overlay)),
-  (seconds, callback) => {
-    $.Schedule(seconds, callback)
-  },
-)
 const menuHost: MenuHost = {
   allowed: () => stock.allowed(),
   stock: () => stockOf(overlays.read()),
@@ -100,8 +78,8 @@ const extraInfo = new ClassAction(
     $.Schedule(seconds, callback)
   },
 )
-const drawing = new Drawing(
-  {
+const interfaces = new Interfaces({
+  panorama: {
     CreatePanel: (...args: Parameters<typeof $.CreatePanel>) =>
       $.CreatePanel(...args),
     DispatchEvent: (event: string, ...values: unknown[]) =>
@@ -119,33 +97,12 @@ const drawing = new Drawing(
     },
     Localize: (token: string, panel: object) => $.Localize(token, panel),
   },
-  root,
-  (mod, node, action) =>
-    $.DispatchEvent(
-      'CitadelConCommand',
-      action === undefined
-        ? pressCommand(mod, node)
-        : actionCommand(mod, node, action, ''),
-    ),
+  layer: root,
+  command: (line) => $.DispatchEvent('CitadelConCommand', line),
+  overlay: () => overlays.read(),
   layouts,
-  (mod, node, value) =>
-    $.DispatchEvent('CitadelConCommand', inputCommand(mod, node, value)),
   menuHost,
-  (mod, node, first, count, focus) =>
-    $.DispatchEvent(
-      'CitadelConCommand',
-      windowCommand(mod, node, first, count, focus),
-    ),
-)
-// placing tells each mod whose root follows placement where the screen put
-// its interface.
-const placing = new PlacementFollow(
-  () => drawing.placement(),
-  (line) => $.DispatchEvent('CitadelConCommand', line),
-  (seconds, callback) => {
-    $.Schedule(seconds, callback)
-  },
-)
+})
 const stock = new StockGuard(
   game,
   {
@@ -179,15 +136,13 @@ for (const event of ['CitadelDisconnectFromGame', 'GameSystemGameShutdown']) {
     // End every press and give back what the screen held.
     stock.leave()
     actions.cancel()
-    following.follow(new Set())
-    placing.follow(new Map())
-    drawing.release()
+    interfaces.release()
     cursor.set(false, 0)
     return false
   })
 }
 $.RegisterForUnhandledEvent('CitadelScoreboardToggle', (pressed: boolean) => {
-  drawing.scoreboard(pressed)
+  interfaces.scoreboard(pressed)
   actions.change(GameAction.SCOREBOARD, pressed)
   return false
 })
@@ -203,15 +158,13 @@ new Bridge(
 
     // Each other part of the renderer follows what the new screen asks of it.
     layouts.follow(screen)
-    following.follow(overlayMods(screen))
     stock.screen(
       screen ? hiddenParts(screen) : null,
       abilityBarMods(screen),
       abilityRows(screen),
     )
     cursor.set(cursorFreed(screen), cursorAsks(screen))
-    drawing.draw(screen)
-    placing.follow(placementMods(screen))
+    interfaces.draw(screen)
   },
   () => stock.alive(),
 )
