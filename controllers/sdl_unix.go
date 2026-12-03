@@ -11,8 +11,21 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// sdlNames lists the SDL3 library names to try, beside the executable first
-// and then where the system loader and package managers put it.
+// steamSDL lists the 64-bit SDL3 libraries that Steam's Linux client ships
+// for itself, under each place Steam installs: the native and distribution
+// packages behind ~/.steam/root, and the Flatpak. A player of a Steam game has
+// one, so a reader with no SDL3 of its own or the system's still loads.
+// Each depends only on libc, and SDL keeps its ABI within a major version.
+var steamSDL = []string{
+	".steam/root/ubuntu12_64/libSDL3.so.0",
+	".steam/root/steamrt64/libSDL3.so.0",
+	".var/app/com.valvesoftware.Steam/.local/share/Steam/ubuntu12_64/libSDL3.so.0",
+	".var/app/com.valvesoftware.Steam/.local/share/Steam/steamrt64/libSDL3.so.0",
+}
+
+// sdlNames lists the SDL3 library names to try, beside the executable first,
+// then where the system loader and package managers put it, and on Linux last
+// Steam's own copy.
 func sdlNames() []string {
 	// Name the library as each system's loader does.
 	name := "libSDL3.so.0"
@@ -27,7 +40,15 @@ func sdlNames() []string {
 	if exe, err := os.Executable(); err == nil {
 		names = append(names, filepath.Join(filepath.Dir(exe), name))
 	}
-	return append(names, system...)
+	names = append(names, system...)
+
+	// Fall back to Steam's copy on Linux.
+	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS == "linux" {
+		for _, rel := range steamSDL {
+			names = append(names, filepath.Join(home, rel))
+		}
+	}
+	return names
 }
 
 // loadSDL loads the first SDL3 library sdlNames finds.
