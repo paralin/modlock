@@ -42,7 +42,10 @@ export function queryConvarLater(
 ): void {
   // A query the host refuses to start ends in the next frame as well, so
   // done never runs before this returns.
-  const query = player.startConvarQuery(name, timeoutMilliseconds)
+  const query = player.startConvarQuery(
+    name,
+    Math.max(0, Math.floor(timeoutMilliseconds)),
+  )
   if (query === undefined) {
     after(0, () => done({ miss: 'unavailable' }))
     return

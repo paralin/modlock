@@ -16,6 +16,7 @@
 #include "modlock/gameinterop/virtual_slots.h"
 #include "native_network_messages.h"
 #include "src/gameinterop/engine/convar.pb.h"
+#include "utf8_validity.h"
 
 namespace modlock::gameinterop {
 
@@ -207,11 +208,14 @@ std::optional<ConvarReply> ClientConvarQueries::Decode(std::span<const uint8_t> 
     return std::nullopt;
   }
 
-  // A reply names its query and one of the four statuses.
+  // A reply names its query and one of the four statuses, and its text is
+  // UTF-8, since every mod library reads the value as a string.
   engine::RespondCvarValue message;
   if (!message.ParseFromArray(serialized.data() + input.CurrentPosition(),
                               static_cast<int>(size)) ||
-      !message.has_cookie() || message.status_code() < 0 || message.status_code() > 3) {
+      !message.has_cookie() || message.status_code() < 0 || message.status_code() > 3 ||
+      !utf8_range::IsStructurallyValid(message.name()) ||
+      !utf8_range::IsStructurallyValid(message.value())) {
     return std::nullopt;
   }
   return ConvarReply{message.cookie(), static_cast<ConvarStatus>(message.status_code()),

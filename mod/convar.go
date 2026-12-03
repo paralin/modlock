@@ -22,7 +22,7 @@ var convars convarQueries
 // start sends one query, or ends a query the host cannot send in the next
 // frame, so done never runs before start returns.
 func (q *convarQueries) start(p Player, name string, timeout time.Duration, done func(string, ConvarMiss)) {
-	query, err := p.StartConvarQuery(name, uint32(timeout.Milliseconds()))
+	query, err := p.StartConvarQuery(name, uint32(max(0, timeout.Milliseconds())))
 	if err != nil {
 		After(0, func() { done("", ConvarMissUnavailable) })
 		return
@@ -56,10 +56,10 @@ func (p Player) QueryConvarLater(name string, timeout time.Duration, done func(v
 // PreferredHeroLater finds the hero the player last chose in their hideout,
 // as the identifier SelectHero takes, and returns at once. done runs once in
 // a later frame with the hero, or with ok false when the client gave no hero
-// within timeout, so the mod leaves the player to choose. A zero timeout
-// waits 10 seconds.
+// within timeout, so the mod leaves the player to choose. A timeout of zero
+// or less waits 10 seconds.
 func (p Player) PreferredHeroLater(timeout time.Duration, done func(hero uint32, ok bool)) {
-	if timeout == 0 {
+	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
 	p.QueryConvarLater(HideoutHeroConvar, timeout, func(value string, miss ConvarMiss) {

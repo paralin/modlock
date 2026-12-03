@@ -300,16 +300,16 @@ the player's client for it while they choose a side. If the answer is late or
 missing, the player picks a hero as usual.
 
 A mod that seats players itself can do the same with `preferredHero`. It asks
-the client, then gives back the hero's identifier, which `selectHero` takes,
-or nothing when the client gives no hero within 10 seconds. A player who has
-no hero is left to choose one.
+the client, then gives back the hero's identifier, which `selectHero` takes.
+It gives nothing when the client gives no hero within 10 seconds, or when the
+player left while it waited, so leave the player to choose their hero then.
 
 <Samples>
 
 ```ts
 onPlayerJoin(async ({ connection }) => {
   const hero = await preferredHero(connection.player)
-  connection.player.selectHero(hero ?? 'abrams', 2)
+  if (hero !== undefined) connection.player.selectHero(hero, 2)
 })
 ```
 
@@ -317,7 +317,9 @@ onPlayerJoin(async ({ connection }) => {
 modlock.onPlayerJoin(function(joined)
 	local player = joined.connection.player
 	modlock.preferredHeroLater(player, function(hero)
-		player:selectHero(hero or "abrams", 2)
+		if hero then
+			player:selectHero(hero, 2)
+		end
 	end)
 end)
 ```
@@ -326,16 +328,14 @@ end)
 @modlock.on_player_join
 def joined(event: modlock.PlayerJoinedEvent) -> None:
     player = event.connection.player
-    modlock.preferred_hero_later(player, lambda hero: player.select_hero(hero or "abrams", 2))
+    modlock.preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, 2))
 ```
 
 ```go
 p.PreferredHeroLater(0, func(hero uint32, ok bool) {
 	if ok {
 		_, _ = p.SelectHero(hero, 2)
-		return
 	}
-	_, _ = p.SelectHero("abrams", 2)
 })
 ```
 

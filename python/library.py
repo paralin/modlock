@@ -918,7 +918,7 @@ def query_convar_later(player: Player, name: str, done: ConvarDone, timeout: flo
     most 30, which zero also means."""
     # A query the host refuses to start ends in the next frame as well, so
     # done never runs before this returns.
-    query = player.start_convar_query(name, int(timeout * 1000))
+    query = player.start_convar_query(name, max(0, int(timeout * 1000)))
     if query is None:
         after(0, lambda: done(None, "unavailable"))
         return
@@ -935,12 +935,14 @@ def preferred_hero_later(
     leaves the player to choose:
 
         preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, team))
+
+    The query waits timeout seconds, 10 when it is zero.
     """
     query_convar_later(
         player,
         HIDEOUT_HERO_CONVAR,
         lambda value, _: done(None if value is None else _hideout_hero(value)),
-        timeout,
+        timeout if timeout > 0 else 10.0,
     )
 
 

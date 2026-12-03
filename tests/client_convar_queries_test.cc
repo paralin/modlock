@@ -120,6 +120,9 @@ TEST(ClientConvarQueries, DecodeRefusesWhatIsNotAReply) {
   message.set_status_code(4);
   EXPECT_FALSE(ClientConvarQueries::Decode(Framed(message))) << "unknown status";
   message.set_status_code(0);
+  message.set_value("\xff");
+  EXPECT_FALSE(ClientConvarQueries::Decode(Framed(message))) << "value not UTF-8";
+  message.set_value("15");
   auto bytes = Framed(message);
   bytes.push_back(0);
   EXPECT_FALSE(ClientConvarQueries::Decode(bytes)) << "length past the prefix";

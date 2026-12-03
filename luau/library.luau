@@ -981,7 +981,7 @@ modlock.hideoutHeroConvar = "citadel_hideout_hero_id"
 function modlock.queryConvarLater(player: Player, name: string, done: ConvarDone, timeout: number?)
 	-- A query the host refuses to start ends in the next frame as well, so
 	-- done never runs before this returns.
-	local query = player:startConvarQuery(name, math.floor((timeout or 0) * 1000))
+	local query = player:startConvarQuery(name, math.max(0, math.floor((timeout or 0) * 1000)))
 	if query == nil then
 		modlock.after(0, function()
 			done(nil, "unavailable")
@@ -1011,11 +1011,11 @@ end
 --		if hero then player:selectHero(hero, team) end
 --	end)
 --
--- The query waits timeout seconds, 10 by default.
+-- The query waits timeout seconds, 10 when it is zero or nil.
 function modlock.preferredHeroLater(player: Player, done: (hero: number?) -> (), timeout: number?)
 	modlock.queryConvarLater(player, modlock.hideoutHeroConvar, function(value)
 		done(if value ~= nil then hideoutHero(value) else nil)
-	end, timeout or 10)
+	end, if timeout and timeout > 0 then timeout else 10)
 end
 
 -- command calls handler when a player types /name in chat or their client

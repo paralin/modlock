@@ -40,14 +40,14 @@ export const hideoutHeroConvar = 'citadel_hideout_hero_id'
  *     const hero = await preferredHero(player)
  *     if (hero !== undefined) player.selectHero(hero, team)
  *
- * The query waits timeoutMs, 10000 by default.
+ * The query waits timeoutMs, 10000 when it is zero or left out.
  */
 export async function preferredHero(
   player: Player,
   options: ConvarOptions = {},
 ): Promise<number | undefined> {
   const answer = await queryConvar(player, hideoutHeroConvar, {
-    timeoutMs: options.timeoutMs ?? 10_000,
+    timeoutMs: options.timeoutMs || 10_000,
   })
   return answer.value === undefined ? undefined : heroOf(answer.value)
 }

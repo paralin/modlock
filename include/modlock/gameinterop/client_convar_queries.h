@@ -122,7 +122,8 @@ class MODLOCK_API ClientConvarQueries {
 
   // Decode reads one serialized clc_RespondCvarValue, a varint byte count and
   // then the protobuf, and refuses anything else, including a reply without a
-  // cookie or with an unknown status.
+  // cookie, with an unknown status or with text that is not UTF-8. A refused
+  // reply is dropped, so its query ends as a timeout.
   static std::optional<ConvarReply> Decode(std::span<const uint8_t> serialized);
 
   // Install hooks the reply handler and resolves the query sender. Only one
