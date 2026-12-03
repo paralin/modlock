@@ -294,22 +294,22 @@ _ = p.Heal(250)
 
 ## Start on the player's own hero
 
-A player who joins through the team screen starts on the hero they last chose
-in their hideout, the same hero the game's own picker starts on. The host asks
-the player's client for it while they choose a side. If the answer is late or
-missing, the player picks a hero as usual.
-
-A mod that seats players itself can do the same with `preferredHero`. It asks
-the client, then gives back the hero's identifier, which `selectHero` takes.
-It gives nothing when the client gives no hero within 10 seconds, or when the
-player left while it waited, so leave the player to choose their hero then.
+The game's own hero picker starts each player on the hero they last chose in
+their hideout. A mod that seats players itself can do the same with
+`preferredHero`. It asks the client, then gives back the hero's identifier,
+which `selectHero` takes. It gives nothing when the client gives no hero
+within 10 seconds, or when the player left while it waited, so leave the
+player to choose their hero then. The player may also pick a hero while the
+client answers, so select only for a player who still has none. In the
+samples, `team` is the side the mod seats the player on.
 
 <Samples>
 
 ```ts
 onPlayerJoin(async ({ connection }) => {
-  const hero = await preferredHero(connection.player)
-  if (hero !== undefined) connection.player.selectHero(hero, 2)
+  const player = connection.player
+  const hero = await preferredHero(player)
+  if (hero !== undefined && player.pawn() === undefined) player.selectHero(hero, team)
 })
 ```
 
@@ -317,8 +317,8 @@ onPlayerJoin(async ({ connection }) => {
 modlock.onPlayerJoin(function(joined)
 	local player = joined.connection.player
 	modlock.preferredHeroLater(player, function(hero)
-		if hero then
-			player:selectHero(hero, 2)
+		if hero and not player:pawn() then
+			player:selectHero(hero, team)
 		end
 	end)
 end)
@@ -328,13 +328,18 @@ end)
 @modlock.on_player_join
 def joined(event: modlock.PlayerJoinedEvent) -> None:
     player = event.connection.player
-    modlock.preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, 2))
+
+    def chosen(hero: int | None) -> None:
+        if hero is not None and player.pawn() is None:
+            player.select_hero(hero, team)
+
+    modlock.preferred_hero_later(player, chosen)
 ```
 
 ```go
 p.PreferredHeroLater(0, func(hero uint32, ok bool) {
-	if ok {
-		_, _ = p.SelectHero(hero, 2)
+	if pawn, err := p.Pawn(); ok && err == nil && pawn == nil {
+		_, _ = p.SelectHero(hero, team)
 	}
 })
 ```

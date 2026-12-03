@@ -1005,10 +1005,11 @@ end
 -- one the game's own hero picker starts on, as the identifier selectHero
 -- takes, and returns at once. done runs in a later frame with the hero, or
 -- with nil when the client gives no hero in time, so the mod leaves the
--- player to choose:
+-- player to choose. Select only for a player who picked no hero while the
+-- client answered:
 --
 --	modlock.preferredHeroLater(player, function(hero)
---		if hero then player:selectHero(hero, team) end
+--		if hero and not player:pawn() then player:selectHero(hero, team) end
 --	end)
 --
 -- The query waits timeout seconds, 10 when it is zero or nil.

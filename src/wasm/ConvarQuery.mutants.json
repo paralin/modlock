@@ -1,15 +1,5 @@
 [
   {
-    "name": "The preselect replaces a hero the player already has",
-    "replace": [
-      [
-        "/\\ IF Current.st = \"answered\" /\\ held = \"none\"",
-        "/\\ IF Current.st = \"answered\""
-      ]
-    ],
-    "expect": "NoOverride"
-  },
-  {
     "name": "The mailbox ignores the connection that asked: a mod hears an earlier player's value",
     "replace": [
       [
@@ -35,26 +25,6 @@
       [
         "ModStop == /\\ mq = \"waiting\" /\\ mailbox' = Forget(mailbox, mcookie)",
         "ModStop == /\\ mq = \"waiting\" /\\ mailbox' = mailbox"
-      ]
-    ],
-    "expect": "NoOrphan"
-  },
-  {
-    "name": "Reaching the side keeps the unanswered query",
-    "replace": [
-      [
-        "/\\ mailbox' = IF Current.st = \"asked\" THEN Forget(CurrentMailbox, Current.cookie)\n                           ELSE CurrentMailbox",
-        "/\\ mailbox' = CurrentMailbox"
-      ]
-    ],
-    "expect": "NoOrphan"
-  },
-  {
-    "name": "A leave keeps the preselect's query",
-    "replace": [
-      [
-        "/\\ mailbox' = IF pre.st = \"asked\" THEN Forget(mailbox, pre.cookie) ELSE mailbox",
-        "/\\ mailbox' = mailbox"
       ]
     ],
     "expect": "NoOrphan"

@@ -932,9 +932,13 @@ def preferred_hero_later(
     hideout, the one the game's own hero picker starts on, as the identifier
     select_hero takes, and returns at once. done runs in a later frame with
     the hero, or with None when the client gives no hero in time, so the mod
-    leaves the player to choose:
+    leaves the player to choose. Select only for a player who picked no hero
+    while the client answered:
 
-        preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, team))
+        preferred_hero_later(
+            player,
+            lambda hero: hero and player.pawn() is None and player.select_hero(hero, team),
+        )
 
     The query waits timeout seconds, 10 when it is zero.
     """

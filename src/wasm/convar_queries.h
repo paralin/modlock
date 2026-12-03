@@ -1,10 +1,10 @@
 #pragma once
 
-// Client console variable queries as the mods and the host's own modules use
-// them. ConvarAsker is the narrow face of gameinterop::ClientConvarQueries
-// that its users need, so tests can answer for a client. ModConvarQueries
-// numbers one mod's queries and turns each outcome into the event the mod
-// receives. Everything runs on the engine's frame thread.
+// Client console variable queries as the mods use them. ConvarAsker is the
+// narrow face of gameinterop::ClientConvarQueries that a mod's queries need,
+// so tests can answer for a client. ModConvarQueries numbers one mod's
+// queries and turns each outcome into the event the mod receives. Everything
+// runs on the engine's frame thread.
 
 #include <chrono>
 #include <cstdint>

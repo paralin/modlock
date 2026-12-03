@@ -1,7 +1,7 @@
 // Contract tests for client console variable queries: the mailbox keeps each
 // reply with the query and connection that asked, Decode accepts only a whole
-// clc_RespondCvarValue, and the hero preselect falls back to the game's
-// picker on every failure.
+// clc_RespondCvarValue, and a mod's queries each end once with their
+// outcome.
 #include "modlock/gameinterop/client_convar_queries.h"
 
 #include <chrono>
@@ -14,7 +14,6 @@
 #include "gtest/gtest.h"
 #include "src/gameinterop/engine/convar.pb.h"
 #include "wasm/convar_queries.h"
-#include "wasm/hero_preselect.h"
 
 namespace {
 
@@ -25,12 +24,12 @@ using modlock::gameinterop::ConvarOutcome;
 using modlock::gameinterop::ConvarReply;
 using modlock::gameinterop::ConvarStatus;
 using modlock::wasm::ConvarAsker;
-using modlock::wasm::HeroPreselect;
 using modlock::wasm::ModConvarQueries;
 using Clock = std::chrono::steady_clock;
 
 constexpr int32_t kSlot = 2;
 constexpr uint32_t kGeneration = 7;
+constexpr std::string_view kConvar = "citadel_hideout_hero_id";
 
 ConvarMailbox::GenerationOf Connected(uint32_t generation) {
   return [generation](int32_t) {
@@ -39,7 +38,7 @@ ConvarMailbox::GenerationOf Connected(uint32_t generation) {
 }
 
 ConvarReply Reply(int32_t cookie, std::string value, ConvarStatus status = ConvarStatus::kValue) {
-  return ConvarReply{cookie, status, std::string(HeroPreselect::kConvar), std::move(value)};
+  return ConvarReply{cookie, status, std::string(kConvar), std::move(value)};
 }
 
 TEST(ConvarMailbox, AReplyEndsItsQueryOnce) {
@@ -105,7 +104,7 @@ TEST(ClientConvarQueries, DecodeReadsAWholeReply) {
   modlock::gameinterop::engine::RespondCvarValue message;
   message.set_cookie(5);
   message.set_status_code(0);
-  message.set_name(std::string(HeroPreselect::kConvar));
+  message.set_name(std::string(kConvar));
   message.set_value("13");
   const auto reply = ClientConvarQueries::Decode(Framed(message));
   ASSERT_TRUE(reply);
@@ -131,7 +130,7 @@ TEST(ClientConvarQueries, DecodeRefusesWhatIsNotAReply) {
   EXPECT_FALSE(ClientConvarQueries::Decode({})) << "empty";
 }
 
-// FakeQueries answers the preselect from a mailbox the test fills.
+// FakeQueries answers a mod's queries from a mailbox the test fills.
 struct FakeQueries {
   ConvarMailbox mailbox;
   int32_t next = 1;
@@ -160,81 +159,6 @@ struct FakeQueries {
             }};
   }
 };
-
-TEST(HeroPreselect, AnAnswerBeforeTheSideSelectsTheHero) {
-  FakeQueries fake;
-  const auto queries = fake.Bind();
-  HeroPreselect preselect;
-  EXPECT_FALSE(preselect.Choosing(kSlot, kGeneration, queries));
-  EXPECT_EQ(fake.mailbox.Size(), 1u);
-  ASSERT_TRUE(fake.mailbox.Deliver(kSlot, Reply(1, "13")));
-  EXPECT_FALSE(preselect.Choosing(kSlot, kGeneration, queries));
-  EXPECT_EQ(preselect.Seated(kSlot, kGeneration, queries), 13u);
-  EXPECT_EQ(fake.asked_for, std::vector<std::string>{std::string(HeroPreselect::kConvar)});
-
-  // The preselect is done: the connection is not asked again.
-  EXPECT_FALSE(preselect.Choosing(kSlot, kGeneration, queries));
-  EXPECT_EQ(fake.next, 2);
-}
-
-TEST(HeroPreselect, EveryFailureLeavesThePicker) {
-  // No answer by the time the player reaches their side.
-  {
-    FakeQueries fake;
-    const auto queries = fake.Bind();
-    HeroPreselect preselect;
-    preselect.Choosing(kSlot, kGeneration, queries);
-    EXPECT_FALSE(preselect.Seated(kSlot, kGeneration, queries));
-    EXPECT_EQ(fake.forgotten, std::vector<int32_t>{1});
-  }
-  // A refused, garbled or zero answer.
-  for (const auto& reply : {Reply(1, "13", ConvarStatus::kProtected), Reply(1, "atlas"),
-                            Reply(1, "0"), Reply(1, "13 ")}) {
-    FakeQueries fake;
-    const auto queries = fake.Bind();
-    HeroPreselect preselect;
-    preselect.Choosing(kSlot, kGeneration, queries);
-    ASSERT_TRUE(fake.mailbox.Deliver(kSlot, reply));
-    preselect.Choosing(kSlot, kGeneration, queries);
-    EXPECT_FALSE(preselect.Seated(kSlot, kGeneration, queries)) << reply.value;
-  }
-  // The query times out, and a send that fails is not retried.
-  {
-    FakeQueries fake;
-    const auto queries = fake.Bind();
-    HeroPreselect preselect;
-    preselect.Choosing(kSlot, kGeneration, queries);
-    fake.now += HeroPreselect::kTimeout;
-    EXPECT_TRUE(preselect.Choosing(kSlot, kGeneration, queries));
-    EXPECT_FALSE(preselect.Seated(kSlot, kGeneration, queries));
-  }
-  {
-    FakeQueries fake;
-    fake.send_fails = true;
-    const auto queries = fake.Bind();
-    HeroPreselect preselect;
-    EXPECT_TRUE(preselect.Choosing(kSlot, kGeneration, queries));
-    EXPECT_FALSE(preselect.Choosing(kSlot, kGeneration, queries));
-    EXPECT_FALSE(preselect.Seated(kSlot, kGeneration, queries));
-  }
-}
-
-TEST(HeroPreselect, ANewConnectionStartsOver) {
-  // The asked player leaves; the next one in the slot gets their own query,
-  // and the old answer never reaches them.
-  FakeQueries fake;
-  const auto queries = fake.Bind();
-  HeroPreselect preselect;
-  preselect.Choosing(kSlot, kGeneration - 1, queries);
-  ASSERT_TRUE(fake.mailbox.Deliver(kSlot, Reply(1, "13")));
-  preselect.Choosing(kSlot, kGeneration, queries);
-  EXPECT_EQ(fake.forgotten, std::vector<int32_t>{1});
-  EXPECT_FALSE(preselect.Seated(kSlot, kGeneration, queries));
-
-  preselect.Choosing(kSlot, kGeneration, queries);
-  preselect.Leave(kSlot, &queries);
-  EXPECT_TRUE(preselect.Empty());
-}
 
 TEST(ModConvarQueries, EachQueryEndsOnceWithItsOutcome) {
   // A mod's queries end out of order, each with the event its outcome maps

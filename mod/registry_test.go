@@ -141,14 +141,14 @@ func TestRegistryFoldsAndCompletion(t *testing.T) {
 	}
 
 	// A console variable query the host cannot start ends unavailable after
-	// QueryConvarLater returns, and a hero preselect then gives no hero.
+	// QueryConvarLater returns, and PreferredHeroLater then gives no hero.
 	var misses []ConvarMiss
 	PlayerOf(1).QueryConvarLater(HideoutHeroConvar, 0, func(_ string, miss ConvarMiss) { misses = append(misses, miss) })
 	heroes := 0
 	PlayerOf(1).PreferredHeroLater(0, func(_ uint32, ok bool) {
 		heroes++
 		if ok {
-			t.Fatal("unstarted preselect gave a hero")
+			t.Fatal("unstarted query gave a hero")
 		}
 	})
 	if len(misses) != 0 || heroes != 0 {

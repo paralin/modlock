@@ -35,10 +35,11 @@ export const hideoutHeroConvar = 'citadel_hideout_hero_id'
  * preferredHero resolves with the hero player last chose in their hideout,
  * the one the game's own hero picker starts on, as the identifier selectHero
  * takes. It resolves with undefined when the client gives no hero in time,
- * so the mod leaves the player to choose:
+ * so the mod leaves the player to choose. Select only for a player who
+ * picked no hero while the client answered:
  *
  *     const hero = await preferredHero(player)
- *     if (hero !== undefined) player.selectHero(hero, team)
+ *     if (hero !== undefined && player.pawn() === undefined) player.selectHero(hero, team)
  *
  * The query waits timeoutMs, 10000 when it is zero or left out.
  */
