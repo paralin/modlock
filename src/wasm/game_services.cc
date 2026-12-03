@@ -51,8 +51,10 @@ std::expected<gameinterop::ClientConvarQueries*, std::string> GameServices::Conv
   if (!convar_queries_) {
     convar_queries_.emplace(gameinterop::ClientConvarQueries::Install());
     if (!*convar_queries_) {
-      std::cerr << "console variable queries are unavailable: " << convar_queries_->error()
-                << '\n';
+      std::cerr << "console variable queries are unavailable: " << convar_queries_->error() << '\n';
+    } else {
+      std::cerr << "console variable queries installed: the reply slot held the engine's "
+                   "stub\n";
     }
   }
   if (!*convar_queries_) {
