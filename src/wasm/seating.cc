@@ -2,7 +2,6 @@
 
 #include "wasm/seating.h"
 
-#include <algorithm>
 #include <array>
 #include <iostream>
 #include <set>
@@ -12,7 +11,6 @@
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "wasm/game.h"
-#include "wasm/game_internal.h"
 
 namespace modlock::wasm {
 
@@ -83,6 +81,20 @@ bool Seating::FreeForAllCommand(std::string_view line) const {
   }
   const auto name = line.substr(0, line.find_first_of(" \t"));
   return name == "changeteam";
+}
+
+bool Seating::RouteTeam(int32_t slot, int32_t& team) const {
+  // Free-for-all drops changeteam and seats players itself.
+  if (free_for_all_ || !assignments_.TeamScreen()) {
+    return false;
+  }
+  const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+  const auto assigned = assignments_.Assigned(state.xuid);
+  if (!state.occupied || state.is_bot || !assigned || *assigned < 2) {
+    return false;
+  }
+  team = *assigned;
+  return true;
 }
 
 void Seating::SeatPlayers() {
@@ -175,6 +187,14 @@ std::expected<void, std::string> Seating::SeatAssignedPlayer(int32_t slot, uint3
   const auto current = players_.Observer().ControllerTeam(slot);
   if (!current) {
     return std::unexpected("player controller unavailable");
+  }
+
+  // On the team screen the player chooses, and RouteTeam sends the choice to
+  // this side: wait while they choose, and confirm once they are there. A
+  // choice that could not be routed is moved below.
+  if (team >= 2 && assignments_.TeamScreen() && !free_for_all_ &&
+      (*current == 0 || *current == team)) {
+    return {};
   }
   const auto hero = team != 1 && *current >= 2 ? players_.Observer().Observe(slot) : std::nullopt;
   if (hero && hero->team >= 2 && hero->hero_id != 0) {

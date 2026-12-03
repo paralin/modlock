@@ -33,8 +33,19 @@ class TeamSeating {
       return before == assigned_.end() || after == next.end() || before->second != after->second;
     });
     assigned_ = std::move(next);
+    team_screen_ = request.team_screen();
     return {};
   }
+
+  // Assigned returns this player's assigned team, if any.
+  std::optional<int32_t> Assigned(uint64_t steam_id) const {
+    const auto seat = assigned_.find(steam_id);
+    return seat == assigned_.end() ? std::nullopt : std::optional(seat->second);
+  }
+
+  // TeamScreen reports whether assigned players choose their side on the
+  // game's team screen.
+  bool TeamScreen() const { return team_screen_; }
 
   // Pending returns the team this connection has yet to take, if assigned.
   std::optional<int32_t> Pending(uint64_t steam_id, int32_t slot, uint32_t generation) const {
@@ -70,6 +81,7 @@ class TeamSeating {
  private:
   std::map<uint64_t, int32_t> assigned_;
   std::map<uint64_t, std::pair<int32_t, uint32_t>> seated_;
+  bool team_screen_ = false;
 };
 
 }  // namespace modlock::wasm

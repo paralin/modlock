@@ -68,6 +68,18 @@ TEST(TeamSeating, JoinsReconnectsAndReplacementsKeepOnlyCurrentConfirmations) {
   EXPECT_EQ(seating.Pending(11, 0, 2), 2);
   EXPECT_EQ(seating.Pending(33, 2, 1), 1);
 
+  // The team screen choice travels with the roster, and a seat reads back.
+  EXPECT_FALSE(seating.TeamScreen());
+  roster.set_team_screen(true);
+  ASSERT_TRUE(seating.Assign(roster));
+  EXPECT_TRUE(seating.TeamScreen());
+  EXPECT_EQ(seating.Assigned(11), 2);
+  EXPECT_EQ(seating.Assigned(33), 1);
+  EXPECT_FALSE(seating.Assigned(44));
+  roster.set_team_screen(false);
+  ASSERT_TRUE(seating.Assign(roster));
+  EXPECT_FALSE(seating.TeamScreen());
+
   // Releasing the roster restores the mod's control of every player.
   roster.clear_assignments();
   ASSERT_TRUE(seating.Assign(roster));

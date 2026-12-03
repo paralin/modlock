@@ -501,6 +501,9 @@ class Game {
   // line. Seating is the host's, so it drops the team commands.
   bool FreeForAllCommand(std::string_view line) const { return seating_.FreeForAllCommand(line); }
 
+  // RouteTeam sends a team-screen player's changeteam to their host seat.
+  bool RouteTeam(int32_t slot, int32_t& team) const { return seating_.RouteTeam(slot, team); }
+
   // ClientCommand notes a console command a player sent the game that the
   // host follows: a selecthero pick from the game's Change Hero, which
   // SelectHero leaves to land.

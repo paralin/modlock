@@ -448,21 +448,22 @@ Each entry is a game that players start from hyperline.gg. A mod that leaves
 results. A release with a `games` list retires every game of the mod that the
 list no longer includes. A release without a `games` list keeps them all.
 
-| Field          | Value                                                                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `gameId`       | The game's stable ID, unique on hyperline.gg. Write `mod-<slug>` for the mod's first game.                                    |
-| `name`         | The name players see.                                                                                                         |
-| `description`  | How the game plays, in a few sentences.                                                                                       |
-| `summary`      | The one line on the game's card.                                                                                              |
-| `players`      | Who the game is for, such as `"2 or 4"`. Players read it, and the lobby ignores it. The lobby takes its limit from `seating`. |
-| `length`       | How long a match runs, such as `"10 to 15 minutes"`.                                                                          |
-| `highlights`   | Up to 6 short lines on what makes the game worth playing.                                                                     |
-| `rules`        | Up to 8 lines on how the game plays, each under 200 characters.                                                               |
-| `screenshots`  | Up to 8 images for the game's page; see [Page images](#page-images).                                                          |
-| `match`        | The sides of a team game, such as `{ "amberSize": 3, "sapphireSize": 3 }`. The lobby seats players on them.                   |
-| `seating`      | [Who seats the players](#seating): `GAME_SEATING_LOBBY`, the default, or `GAME_SEATING_ROTATION`.                             |
-| `experimental` | With `true`, hyperline.gg badges the game as still in progress.                                                               |
-| `unlisted`     | With `true`, hyperline.gg leaves the game out of the mod browser, for a game another page starts.                             |
+| Field          | Value                                                                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gameId`       | The game's stable ID, unique on hyperline.gg. Write `mod-<slug>` for the mod's first game.                                                                      |
+| `name`         | The name players see.                                                                                                                                           |
+| `description`  | How the game plays, in a few sentences.                                                                                                                         |
+| `summary`      | The one line on the game's card.                                                                                                                                |
+| `players`      | Who the game is for, such as `"2 or 4"`. Players read it, and the lobby ignores it. The lobby takes its limit from `seating`.                                   |
+| `length`       | How long a match runs, such as `"10 to 15 minutes"`.                                                                                                            |
+| `highlights`   | Up to 6 short lines on what makes the game worth playing.                                                                                                       |
+| `rules`        | Up to 8 lines on how the game plays, each under 200 characters.                                                                                                 |
+| `screenshots`  | Up to 8 images for the game's page; see [Page images](#page-images).                                                                                            |
+| `match`        | The sides of a team game, such as `{ "amberSize": 3, "sapphireSize": 3 }`. The lobby seats players on them.                                                     |
+| `seating`      | [Who seats the players](#seating): `GAME_SEATING_LOBBY`, the default, or `GAME_SEATING_ROTATION`.                                                               |
+| `heroes`       | Who picks each player's hero: `GAME_HEROES_PICKER`, the default, the player in the game's own picker, or `GAME_HEROES_MOD`, the mod's script with `selectHero`. |
+| `experimental` | With `true`, hyperline.gg badges the game as still in progress.                                                                                                 |
+| `unlisted`     | With `true`, hyperline.gg leaves the game out of the mod browser, for a game another page starts.                                                               |
 
 hyperline.gg sets a game's status (Draft, Live, Paused or Retired), its place on
 the Play page, and who it credits. So `publish` refuses a `games` entry that

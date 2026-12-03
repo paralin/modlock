@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "modlock/export.h"
+#include "modlock/gameinterop/client_command_hook.h"
 #include "modlock/gameinterop/combat_events.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/hero_initialization.h"
@@ -57,6 +58,11 @@ class MODLOCK_API EngineHost {
   std::expected<gameinterop::NativePostFilter*, std::string> Posts();
   std::expected<Subscription, std::string> OnCommand(
       std::function<bool(int32_t, std::string_view)> callback);
+  // OnTeamChoice routes a player's changeteam for a playing side that no
+  // command callback claimed: the first callback that returns true sets the
+  // side, 2 or 3, the game's own changeteam then takes.
+  std::expected<Subscription, std::string> OnTeamChoice(
+      gameinterop::ClientCommandHook::TeamRoute callback);
   std::expected<Subscription, std::string> OnCombat(
       gameinterop::CombatEventsHook::Handler callback,
       std::function<bool(const gameinterop::DamageContactEvent&)> suppress_damage = {},
@@ -115,6 +121,9 @@ class MODLOCK_API EngineHost {
   // EnsureConnectionHook installs the tracker that chat and command hooks
   // consult to admit only connected players.
   std::expected<void, std::string> EnsureConnectionHook();
+  // EnsureCommandHook installs the client command hook that OnCommand and
+  // OnTeamChoice share.
+  std::expected<void, std::string> EnsureCommandHook();
   // KeepSeats clears ended seats and releases seats away too long, each frame.
   void KeepSeats();
   struct Impl;

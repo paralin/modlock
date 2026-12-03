@@ -64,6 +64,11 @@ type TeamAssignments struct {
 	// per connection, again when its team changes, and retries until ready.
 	// An empty table leaves team choice to the mod and the game.
 	Assignments map[uint64]int32 `protobuf:"bytes,1,rep,name=assignments,proto3" json:"assignments,omitempty" protobuf_key:"varint,1,opt,name=key,proto3" protobuf_val:"varint,2,opt,name=value,proto3"`
+	// TeamScreen leaves each player assigned to side 2 or 3 the game's own team
+	// screen: they join with no team, and a changeteam for either side goes to
+	// their assigned side, where the stock hero picker opens. Observers and
+	// free-for-all are seated directly.
+	TeamScreen bool `protobuf:"varint,2,opt,name=team_screen,json=teamScreen,proto3" json:"teamScreen,omitempty"`
 }
 
 func (x *TeamAssignments) Reset() {
@@ -77,6 +82,13 @@ func (x *TeamAssignments) GetAssignments() map[uint64]int32 {
 		return x.Assignments
 	}
 	return nil
+}
+
+func (x *TeamAssignments) GetTeamScreen() bool {
+	if x != nil {
+		return x.TeamScreen
+	}
+	return false
 }
 
 // PauseRequest pauses or resumes the game.
@@ -300,6 +312,7 @@ func (m *TeamAssignments) CloneVT() *TeamAssignments {
 		return (*TeamAssignments)(nil)
 	}
 	r := new(TeamAssignments)
+	r.TeamScreen = m.TeamScreen
 	r.Assignments = protobuf_go_lite.CloneMap(m.Assignments)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -459,6 +472,9 @@ func (this *TeamAssignments) EqualVT(that *TeamAssignments) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualMap(this.Assignments, that.Assignments) {
+		return false
+	}
+	if this.TeamScreen != that.TeamScreen {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -762,6 +778,11 @@ func (x *TeamAssignments) MarshalProtoJSON(s *json.MarshalState) {
 		}
 		s.WriteObjectEnd()
 	}
+	if x.TeamScreen || s.HasField("teamScreen") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("teamScreen")
+		s.WriteBool(x.TeamScreen)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -789,6 +810,9 @@ func (x *TeamAssignments) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			s.ReadUint64Map(func(key uint64) {
 				x.Assignments[key] = s.ReadInt32()
 			})
+		case "team_screen", "teamScreen":
+			s.AddField("team_screen")
+			x.TeamScreen = s.ReadBool()
 		}
 	})
 }
@@ -1206,6 +1230,11 @@ func (m *TeamAssignments) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.TeamScreen {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.TeamScreen)
+		i--
+		dAtA[i] = 0x10
+	}
 	if len(m.Assignments) > 0 {
 		for k := range m.Assignments {
 			v := m.Assignments[k]
@@ -1515,6 +1544,7 @@ func (m *TeamAssignments) SizeVT() (n int) {
 		mapEntrySize := protobuf_go_lite.SizeVarintValue(1, k) + protobuf_go_lite.SizeVarintValue(1, v)
 		n += protobuf_go_lite.SizeMessage(1, mapEntrySize)
 	}
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.TeamScreen)
 	n += len(m.unknownFields)
 	return n
 }
@@ -1655,6 +1685,10 @@ func (x *TeamAssignments) MarshalProtoText() string {
 			protobuf_go_lite.TextWriteInt(&sb, v)
 		}
 		protobuf_go_lite.TextWriteMapEnd(&sb)
+	}
+	if x.TeamScreen != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "team_screen")
+		protobuf_go_lite.TextWriteBool(&sb, x.TeamScreen)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -1935,6 +1969,16 @@ func (m *TeamAssignments) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Assignments[mapkey] = mapvalue
 			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TeamScreen", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.TeamScreen = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -52,6 +52,10 @@ class Seating final : public Module, public SeatingCalls {
   // line. Seating is the host's, so it drops the team commands.
   bool FreeForAllCommand(std::string_view line) const;
 
+  // RouteTeam sends the changeteam of a player the host seats on the team
+  // screen to their assigned side, and leaves every other choice alone.
+  bool RouteTeam(int32_t slot, int32_t& team) const;
+
   // Frame seats the players waiting for a team and holds friendly fire in
   // free-for-all.
   void Frame() override;

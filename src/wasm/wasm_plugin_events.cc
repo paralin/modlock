@@ -212,6 +212,13 @@ void WasmPlugin::ListenToPlayers() {
   } else {
     Log(std::string("console commands are unavailable: ") + commands.error());
   }
+  if (auto choices = engine_->OnTeamChoice([this](int32_t slot, int32_t& team) {
+        return scope_.Serves(slot) && game_.RouteTeam(slot, team);
+      })) {
+    players_.Add(std::move(*choices));
+  } else {
+    Log(std::string("team choices are unavailable: ") + choices.error());
+  }
   if (wants_.pings()) {
     if (auto pings =
             engine_->OnPing([this](const gameinterop::NativePingFilter::Ping& ping,
@@ -640,11 +647,11 @@ void WasmPlugin::DeliverServiceReplies() {
     const auto delivered = std::chrono::steady_clock::now();
     static_cast<void>(mod_.ServiceReplied(replied));
     if (replied.payload().size() > (64 << 10)) {
-      std::cerr << std::format("[modlock] delivered a {} KiB service reply in {:.1f} ms\n",
-                               replied.payload().size() >> 10,
-                               std::chrono::duration<double, std::milli>(
-                                   std::chrono::steady_clock::now() - delivered)
-                                   .count());
+      std::cerr << std::format(
+          "[modlock] delivered a {} KiB service reply in {:.1f} ms\n",
+          replied.payload().size() >> 10,
+          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - delivered)
+              .count());
     }
   }
 }
