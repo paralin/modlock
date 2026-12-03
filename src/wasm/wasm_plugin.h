@@ -199,6 +199,7 @@ class WasmPlugin final : public Plugin {
     source_ = std::move(build.source);
     manifest_ = std::move(build.manifest);
     collision_ = std::move(build.collision);
+    game_.UseStepModule(std::move(build.step));
     data_ = std::move(build.data);
     tuned_ = false;
     Withdraw();

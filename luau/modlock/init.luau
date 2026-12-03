@@ -1335,6 +1335,26 @@ export type DriveCommand = {
 	pressed: number,
 }
 
+-- StepState is where a hero the step module took stands.
+export type StepState = { running: StepRunning } | { failed: StepFailed }
+
+-- StepRunning is a hero the step module moves.
+export type StepRunning = {
+	-- command is the number of the last command the module stepped, absent
+	-- before the first.
+	command: number?,
+	-- state is the state block after that command, or the starting block
+	-- before the first.
+	state: string,
+}
+
+-- StepFailed is a hero the step module failed for.
+export type StepFailed = {
+	-- error says why: the module trapped, ran past its fuel, or returned a
+	-- motion or state block the host refused.
+	error: string,
+}
+
 -- NpcsRestoredEvent reports how a RestoreNpcs ended.
 export type NpcsRestoredEvent = {
 	-- error describes the unit that does not match its target, or is empty
@@ -2407,6 +2427,18 @@ export type Player = {
 	-- watchMovement adds a player's hero to the movement samples of each Frame
 	-- event on a new tick, or removes it.
 	watchMovement: (self: Player, watch: boolean) -> boolean,
+	-- stepMovement hands the player's hero to the step module the manifest's
+	-- MODEL_STEP movement names, from its next command on, starting from a
+	-- state block, or with no state returns it to the game's own movement. A
+	-- hero the module already moves restarts from the new block. When the
+	-- module traps, runs past its fuel or returns a motion the host refuses,
+	-- the game's own movement takes the hero back, and StepState says why.
+	stepMovement: (self: Player, state: string?) -> boolean,
+	-- stepState returns where the hero's step movement stands: the last
+	-- command the module stepped and the state block after it, or why the
+	-- module failed. It returns nothing while the game's own movement moves
+	-- the hero.
+	stepState: (self: Player) -> StepState?,
 	-- watchControllers adds a player's controllers to the controller lists of
 	-- each Frame event, or removes them. The player's client reads the devices
 	-- only while some mod watches them, and until it answers the player is
@@ -2860,6 +2892,28 @@ end
 -- event on a new tick, or removes it.
 function Player.watchMovement(self: Player, watch: boolean): boolean
 	return call("WatchMovement", "WatchMovementRequest", { player = self, watch = watch }) ~= nil
+end
+
+-- stepMovement hands the player's hero to the step module the manifest's
+-- MODEL_STEP movement names, from its next command on, starting from a
+-- state block, or with no state returns it to the game's own movement. A
+-- hero the module already moves restarts from the new block. When the
+-- module traps, runs past its fuel or returns a motion the host refuses,
+-- the game's own movement takes the hero back, and StepState says why.
+function Player.stepMovement(self: Player, state: string?): boolean
+	return call("StepMovement", "StepMovementRequest", { player = self, state = state }) ~= nil
+end
+
+-- stepState returns where the hero's step movement stands: the last
+-- command the module stepped and the state block after it, or why the
+-- module failed. It returns nothing while the game's own movement moves
+-- the hero.
+function Player.stepState(self: Player): StepState?
+	local response = call("StepState", "PlayerRequest", { player = self }, "StepStateResponse")
+	if response == nil then
+		return nil
+	end
+	return response.state
 end
 
 -- watchControllers adds a player's controllers to the controller lists of
@@ -4042,6 +4096,24 @@ schema.SetVelocityRequest = {
 schema.WatchMovementRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "watch", kind = "bool" },
+}
+schema.StepMovementRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "state", kind = "bytes", optional = true },
+}
+schema.StepStateResponse = {
+	{ number = 1, name = "state", kind = "message", optional = true, message = "StepState" },
+}
+schema.StepState = {
+	{ number = 1, name = "running", kind = "message", optional = true, message = "StepRunning" },
+	{ number = 2, name = "failed", kind = "message", optional = true, message = "StepFailed" },
+}
+schema.StepRunning = {
+	{ number = 1, name = "command", kind = "int32", optional = true },
+	{ number = 2, name = "state", kind = "bytes" },
+}
+schema.StepFailed = {
+	{ number = 1, name = "error", kind = "string" },
 }
 schema.NpcsRestoredEvent = {
 	{ number = 1, name = "error", kind = "string" },

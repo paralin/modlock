@@ -742,6 +742,29 @@ class MovementCalls {
   ~MovementCalls() = default;
 };
 
+// SteppingCalls are the Host calls the stepping part of the host answers.
+class SteppingCalls {
+ public:
+  // StepMovement hands the player's hero to the step module the manifest's
+  // MODEL_STEP movement names, from its next command on, starting from a
+  // state block, or with no state returns it to the game's own movement. A
+  // hero the module already moves restarts from the new block. When the
+  // module traps, runs past its fuel or returns a motion the host refuses,
+  // the game's own movement takes the hero back, and StepState says why.
+  virtual std::expected<void, std::string> StepMovement(
+      const movement::StepMovementRequest& request) = 0;
+
+  // StepState returns where the hero's step movement stands: the last
+  // command the module stepped and the state block after it, or why the
+  // module failed. It returns nothing while the game's own movement moves
+  // the hero.
+  virtual std::expected<movement::StepStateResponse, std::string> StepState(
+      const players::PlayerRequest& request) = 0;
+
+ protected:
+  ~SteppingCalls() = default;
+};
+
 // InputCalls are the Host calls the input part of the host answers.
 class InputCalls {
  public:
@@ -970,6 +993,7 @@ struct HostCalls {
   HeroesCalls* heroes = nullptr;
   CameraCalls* camera = nullptr;
   MovementCalls* movement = nullptr;
+  SteppingCalls* stepping = nullptr;
   InputCalls* input = nullptr;
   ProjectilesCalls* projectiles = nullptr;
   RestoresCalls* restores = nullptr;
@@ -2110,6 +2134,28 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the WatchMovement request is malformed");
          }
          return detail::Answer(calls.movement->WatchMovement(request));
+       }},
+      {"StepMovement",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.stepping == nullptr) {
+           return detail::Absent(calls.absent, "StepMovement");
+         }
+         movement::StepMovementRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the StepMovement request is malformed");
+         }
+         return detail::Answer(calls.stepping->StepMovement(request));
+       }},
+      {"StepState",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.stepping == nullptr) {
+           return detail::Absent(calls.absent, "StepState");
+         }
+         players::PlayerRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the StepState request is malformed");
+         }
+         return detail::Answer(calls.stepping->StepState(request));
        }},
       {"BlockInput",
        [](const HostCalls& calls, const std::string& bytes) {

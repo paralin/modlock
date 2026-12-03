@@ -914,6 +914,164 @@ func (x *WatchMovementRequest) GetWatch() bool {
 	return false
 }
 
+// StepMovementRequest hands the player's hero to the manifest's step module,
+// or returns it to the game's own movement.
+type StepMovementRequest struct {
+	unknownFields []byte
+	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// State is the state block the hero's next command steps from, at most 256
+	// bytes; empty is the module's starting state. Absent, the game's own
+	// movement moves the hero again.
+	State []byte `protobuf:"bytes,2,opt,name=state,proto3,oneof" json:"state,omitempty"`
+}
+
+func (x *StepMovementRequest) Reset() {
+	*x = StepMovementRequest{}
+}
+
+func (*StepMovementRequest) ProtoMessage() {}
+
+func (x *StepMovementRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *StepMovementRequest) GetState() []byte {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
+// StepStateResponse answers StepState; without a state, the game's own
+// movement moves the hero.
+type StepStateResponse struct {
+	unknownFields []byte
+	State         *StepState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+}
+
+func (x *StepStateResponse) Reset() {
+	*x = StepStateResponse{}
+}
+
+func (*StepStateResponse) ProtoMessage() {}
+
+func (x *StepStateResponse) GetState() *StepState {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
+// StepState is where a hero the step module took stands.
+type StepState struct {
+	unknownFields []byte
+	// Types that are assignable to Stepping:
+	//	*StepState_Running
+	//	*StepState_Failed
+	Stepping isStepState_Stepping `protobuf_oneof:"stepping"`
+}
+
+func (x *StepState) Reset() {
+	*x = StepState{}
+}
+
+func (*StepState) ProtoMessage() {}
+
+func (m *StepState) GetStepping() isStepState_Stepping {
+	if m != nil {
+		return m.Stepping
+	}
+	return nil
+}
+
+func (x *StepState) GetRunning() *StepRunning {
+	if x, ok := x.GetStepping().(*StepState_Running); ok {
+		return x.Running
+	}
+	return nil
+}
+
+func (x *StepState) GetFailed() *StepFailed {
+	if x, ok := x.GetStepping().(*StepState_Failed); ok {
+		return x.Failed
+	}
+	return nil
+}
+
+type isStepState_Stepping interface {
+	isStepState_Stepping()
+}
+
+type StepState_Running struct {
+	// Running is a hero the step module moves.
+	Running *StepRunning `protobuf:"bytes,1,opt,name=running,proto3,oneof"`
+}
+
+type StepState_Failed struct {
+	// Failed is a hero the step module failed for. The game's own movement
+	// moves it until the next StepMovement.
+	Failed *StepFailed `protobuf:"bytes,2,opt,name=failed,proto3,oneof"`
+}
+
+func (*StepState_Running) isStepState_Stepping() {}
+
+func (*StepState_Failed) isStepState_Stepping() {}
+
+// StepRunning is a hero the step module moves.
+type StepRunning struct {
+	unknownFields []byte
+	// Command is the number of the last command the module stepped, absent
+	// before the first.
+	Command *int32 `protobuf:"varint,1,opt,name=command,proto3,oneof" json:"command,omitempty"`
+	// State is the state block after that command, or the starting block
+	// before the first.
+	State []byte `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+}
+
+func (x *StepRunning) Reset() {
+	*x = StepRunning{}
+}
+
+func (*StepRunning) ProtoMessage() {}
+
+func (x *StepRunning) GetCommand() int32 {
+	if x != nil && x.Command != nil {
+		return *x.Command
+	}
+	return 0
+}
+
+func (x *StepRunning) GetState() []byte {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
+// StepFailed is a hero the step module failed for.
+type StepFailed struct {
+	unknownFields []byte
+	// Error says why: the module trapped, ran past its fuel, or returned a
+	// motion or state block the host refused.
+	Error string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+}
+
+func (x *StepFailed) Reset() {
+	*x = StepFailed{}
+}
+
+func (*StepFailed) ProtoMessage() {}
+
+func (x *StepFailed) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 func (m *MovementSample) CloneVT() *MovementSample {
 	if m == nil {
 		return (*MovementSample)(nil)
@@ -1173,6 +1331,116 @@ func (m *WatchMovementRequest) CloneVT() *WatchMovementRequest {
 }
 
 func (m *WatchMovementRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StepMovementRequest) CloneVT() *StepMovementRequest {
+	if m == nil {
+		return (*StepMovementRequest)(nil)
+	}
+	r := new(StepMovementRequest)
+	r.Player = m.Player
+	r.State = protobuf_go_lite.CloneBytes(m.State)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StepMovementRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StepStateResponse) CloneVT() *StepStateResponse {
+	if m == nil {
+		return (*StepStateResponse)(nil)
+	}
+	r := new(StepStateResponse)
+	r.State = protobuf_go_lite.CloneVTValue(m.State)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StepStateResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StepState) CloneVT() *StepState {
+	if m == nil {
+		return (*StepState)(nil)
+	}
+	r := new(StepState)
+	if m.Stepping != nil {
+		r.Stepping = m.Stepping.(interface{ CloneOneofVT() isStepState_Stepping }).CloneOneofVT()
+	}
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StepState) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StepState_Running) CloneVT() *StepState_Running {
+	if m == nil {
+		return (*StepState_Running)(nil)
+	}
+	r := new(StepState_Running)
+	r.Running = protobuf_go_lite.CloneVTValue(m.Running)
+	return r
+}
+
+func (m *StepState_Running) CloneOneofVT() isStepState_Stepping {
+	return m.CloneVT()
+}
+
+func (m *StepState_Failed) CloneVT() *StepState_Failed {
+	if m == nil {
+		return (*StepState_Failed)(nil)
+	}
+	r := new(StepState_Failed)
+	r.Failed = protobuf_go_lite.CloneVTValue(m.Failed)
+	return r
+}
+
+func (m *StepState_Failed) CloneOneofVT() isStepState_Stepping {
+	return m.CloneVT()
+}
+
+func (m *StepRunning) CloneVT() *StepRunning {
+	if m == nil {
+		return (*StepRunning)(nil)
+	}
+	r := new(StepRunning)
+	r.Command = protobuf_go_lite.ClonePtr(m.Command)
+	r.State = protobuf_go_lite.CloneBytes(m.State)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StepRunning) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StepFailed) CloneVT() *StepFailed {
+	if m == nil {
+		return (*StepFailed)(nil)
+	}
+	r := new(StepFailed)
+	r.Error = m.Error
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StepFailed) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1592,6 +1860,155 @@ func (this *WatchMovementRequest) EqualVT(that *WatchMovementRequest) bool {
 
 func (this *WatchMovementRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*WatchMovementRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StepMovementRequest) EqualVT(that *StepMovementRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if !protobuf_go_lite.EqualBytesPresent(this.State, that.State) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StepMovementRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StepMovementRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StepStateResponse) EqualVT(that *StepStateResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.State, that.State) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StepStateResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StepStateResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StepState) EqualVT(that *StepState) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Stepping == nil && that.Stepping != nil {
+		return false
+	} else if this.Stepping != nil {
+		if that.Stepping == nil {
+			return false
+		}
+		if !this.Stepping.(interface {
+			EqualVT(isStepState_Stepping) bool
+		}).EqualVT(that.Stepping) {
+			return false
+		}
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StepState) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StepState)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StepState_Running) EqualVT(thatIface isStepState_Stepping) bool {
+	that, ok := thatIface.(*StepState_Running)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Running, that.Running, func() *StepRunning { return &StepRunning{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *StepState_Failed) EqualVT(thatIface isStepState_Stepping) bool {
+	that, ok := thatIface.(*StepState_Failed)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Failed, that.Failed, func() *StepFailed { return &StepFailed{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *StepRunning) EqualVT(that *StepRunning) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Command, that.Command) {
+		return false
+	}
+	if !protobuf_go_lite.EqualBytes(this.State, that.State) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StepRunning) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StepRunning)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StepFailed) EqualVT(that *StepFailed) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Error != that.Error {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StepFailed) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StepFailed)
 	if !ok {
 		return false
 	}
@@ -2829,6 +3246,267 @@ func (x *WatchMovementRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the StepMovementRequest message to JSON.
+func (x *StepMovementRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.State != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("state")
+		s.WriteBytes(x.State)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StepMovementRequest to JSON.
+func (x *StepMovementRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StepMovementRequest message from JSON.
+func (x *StepMovementRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "state":
+			s.AddField("state")
+			if s.ReadNil() {
+				x.State = nil
+				return
+			}
+			x.State = s.ReadBytes()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StepMovementRequest from JSON.
+func (x *StepMovementRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StepStateResponse message to JSON.
+func (x *StepStateResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.State != nil || s.HasField("state") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("state")
+		x.State.MarshalProtoJSON(s.WithField("state"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StepStateResponse to JSON.
+func (x *StepStateResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StepStateResponse message from JSON.
+func (x *StepStateResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "state":
+			if s.ReadNil() {
+				x.State = nil
+				return
+			}
+			x.State = &StepState{}
+			x.State.UnmarshalProtoJSON(s.WithField("state", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StepStateResponse from JSON.
+func (x *StepStateResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StepState message to JSON.
+func (x *StepState) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Stepping != nil {
+		switch ov := x.Stepping.(type) {
+		case *StepState_Running:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("running")
+			ov.Running.MarshalProtoJSON(s.WithField("running"))
+		case *StepState_Failed:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("failed")
+			ov.Failed.MarshalProtoJSON(s.WithField("failed"))
+		}
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StepState to JSON.
+func (x *StepState) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StepState message from JSON.
+func (x *StepState) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "running":
+			ov := &StepState_Running{}
+			x.Stepping = ov
+			if s.ReadNil() {
+				ov.Running = nil
+				return
+			}
+			ov.Running = &StepRunning{}
+			ov.Running.UnmarshalProtoJSON(s.WithField("running", true))
+		case "failed":
+			ov := &StepState_Failed{}
+			x.Stepping = ov
+			if s.ReadNil() {
+				ov.Failed = nil
+				return
+			}
+			ov.Failed = &StepFailed{}
+			ov.Failed.UnmarshalProtoJSON(s.WithField("failed", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StepState from JSON.
+func (x *StepState) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StepRunning message to JSON.
+func (x *StepRunning) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Command != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("command")
+		s.WriteInt32(*x.Command)
+	}
+	if len(x.State) > 0 || s.HasField("state") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("state")
+		s.WriteBytes(x.State)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StepRunning to JSON.
+func (x *StepRunning) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StepRunning message from JSON.
+func (x *StepRunning) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "command":
+			s.AddField("command")
+			if s.ReadNil() {
+				x.Command = nil
+				return
+			}
+			t := s.ReadInt32()
+			x.Command = &t
+		case "state":
+			s.AddField("state")
+			x.State = s.ReadBytes()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StepRunning from JSON.
+func (x *StepRunning) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StepFailed message to JSON.
+func (x *StepFailed) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Error != "" || s.HasField("error") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("error")
+		s.WriteString(x.Error)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StepFailed to JSON.
+func (x *StepFailed) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StepFailed message from JSON.
+func (x *StepFailed) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "error":
+			s.AddField("error")
+			x.Error = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StepFailed from JSON.
+func (x *StepFailed) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 func (m *MovementSample) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -3708,6 +4386,258 @@ func (m *WatchMovementRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 	return len(dAtA) - i, nil
 }
 
+func (m *StepMovementRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StepMovementRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepMovementRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.State != nil {
+		i = protobuf_go_lite.EncodeBytes(dAtA, i, m.State)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepStateResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StepStateResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepStateResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.State != nil {
+		size, err := m.State.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepState) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StepState) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if vtmsg, ok := m.Stepping.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepState_Running) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepState_Running) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Running != nil {
+		size, err := m.Running.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepState_Failed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepState_Failed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Failed != nil {
+		size, err := m.Failed.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x12
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepRunning) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StepRunning) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepRunning) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.State) > 0 {
+		i = protobuf_go_lite.EncodeBytes(dAtA, i, m.State)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Command != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Command))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StepFailed) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StepFailed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StepFailed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Error) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Error)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *MovementSample) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -3967,6 +4897,98 @@ func (m *WatchMovementRequest) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.Watch)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StepMovementRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeBytesPresent(1, m.State)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StepStateResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.State != nil {
+		l = m.State.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StepState) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if vtmsg, ok := m.Stepping.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StepState_Running) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Running != nil {
+		l = m.Running.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *StepState_Failed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Failed != nil {
+		l = m.Failed.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *StepRunning) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Command)
+	n += protobuf_go_lite.SizeBytesNonEmpty(1, m.State)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StepFailed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Error)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4394,6 +5416,96 @@ func (x *WatchMovementRequest) MarshalProtoText() string {
 }
 
 func (x *WatchMovementRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StepMovementRequest) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StepMovementRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.State != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "state")
+		protobuf_go_lite.TextWriteBytes(&sb, x.State)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StepMovementRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StepStateResponse) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StepStateResponse")
+	if x.State != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "state")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.State)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StepStateResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StepState) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StepState")
+	switch body := x.Stepping.(type) {
+	case *StepState_Running:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "running")
+		if body.Running == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &StepRunning{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Running)
+		}
+	case *StepState_Failed:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "failed")
+		if body.Failed == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &StepFailed{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Failed)
+		}
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StepState) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StepRunning) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StepRunning")
+	if x.Command != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "command")
+		protobuf_go_lite.TextWriteInt(&sb, *x.Command)
+	}
+	if len(x.State) != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "state")
+		protobuf_go_lite.TextWriteBytes(&sb, x.State)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StepRunning) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StepFailed) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StepFailed")
+	if x.Error != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "error")
+		protobuf_go_lite.TextWriteString(&sb, x.Error)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StepFailed) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -5754,6 +6866,321 @@ func (m *WatchMovementRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Watch = bool(v)
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StepMovementRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StepMovementRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StepMovementRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field State", wireType)
+			}
+			m.State, iNdEx, err = protobuf_go_lite.DecodeBytesAppend(m.State, dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StepStateResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StepStateResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StepStateResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field State", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.State == nil {
+				m.State = &StepState{}
+			}
+			if err := m.State.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StepState) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StepState: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StepState: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Running", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Stepping.(*StepState_Running); ok {
+				if err := oneof.Running.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &StepRunning{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Stepping = &StepState_Running{Running: v}
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Failed", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Stepping.(*StepState_Failed); ok {
+				if err := oneof.Failed.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &StepFailed{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Stepping = &StepState_Failed{Failed: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StepRunning) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StepRunning: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StepRunning: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Command", wireType)
+			}
+			var v int32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Command = &v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field State", wireType)
+			}
+			m.State, iNdEx, err = protobuf_go_lite.DecodeBytesAppend(m.State, dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StepFailed) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StepFailed: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StepFailed: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Error", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Error = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

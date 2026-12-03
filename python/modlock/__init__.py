@@ -1946,6 +1946,38 @@ class DriveCommand:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class StepState:
+    """StepState is where a hero the step module took stands."""
+
+    # running is a hero the step module moves.
+    running: StepRunning | None = None
+    # failed is a hero the step module failed for. The game's own movement
+    # moves it until the next StepMovement.
+    failed: StepFailed | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class StepRunning:
+    """StepRunning is a hero the step module moves."""
+
+    # command is the number of the last command the module stepped, absent
+    # before the first.
+    command: int | None = None
+    # state is the state block after that command, or the starting block
+    # before the first.
+    state: bytes = b""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class StepFailed:
+    """StepFailed is a hero the step module failed for."""
+
+    # error says why: the module trapped, ran past its fuel, or returned a
+    # motion or state block the host refused.
+    error: str = ""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class NpcsRestoredEvent:
     """NpcsRestoredEvent reports how a RestoreNpcs ended."""
 
@@ -3363,6 +3395,27 @@ class Player:
         """
         return _call("WatchMovement", "WatchMovementRequest", {"player": self, "watch": watch}) is not None
 
+    def step_movement(self, state: bytes | None = None) -> bool:
+        """step_movement hands the player's hero to the step module the manifest's
+        MODEL_STEP movement names, from its next command on, starting from a
+        state block, or with no state returns it to the game's own movement. A
+        hero the module already moves restarts from the new block. When the
+        module traps, runs past its fuel or returns a motion the host refuses,
+        the game's own movement takes the hero back, and StepState says why.
+        """
+        return _call("StepMovement", "StepMovementRequest", {"player": self, "state": state}) is not None
+
+    def step_state(self) -> StepState | None:
+        """step_state returns where the hero's step movement stands: the last
+        command the module stepped and the state block after it, or why the
+        module failed. It returns nothing while the game's own movement moves
+        the hero.
+        """
+        response = _call("StepState", "PlayerRequest", {"player": self}, "StepStateResponse")
+        if response is None:
+            return None
+        return response["state"]
+
     def watch_controllers(self, watch: bool) -> bool:
         """watch_controllers adds a player's controllers to the controller lists of
         each Frame event, or removes them. The player's client reads the devices
@@ -4592,6 +4645,39 @@ _SCHEMA: wire.Schema = {
         [
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "watch", "bool"),
+        ],
+    ),
+    "StepMovementRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "state", "bytes", optional=True),
+        ],
+    ),
+    "StepStateResponse": (
+        None,
+        [
+            wire.Field(1, "state", "message", optional=True, message="StepState"),
+        ],
+    ),
+    "StepState": (
+        StepState,
+        [
+            wire.Field(1, "running", "message", optional=True, message="StepRunning"),
+            wire.Field(2, "failed", "message", optional=True, message="StepFailed"),
+        ],
+    ),
+    "StepRunning": (
+        StepRunning,
+        [
+            wire.Field(1, "command", "int32", optional=True),
+            wire.Field(2, "state", "bytes"),
+        ],
+    ),
+    "StepFailed": (
+        StepFailed,
+        [
+            wire.Field(1, "error", "string"),
         ],
     ),
     "NpcsRestoredEvent": (

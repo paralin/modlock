@@ -46,6 +46,34 @@ bool IsSlug(std::string_view name) {
          });
 }
 
+// Steps returns the process's step engine. Its traps reach Wasmtime through
+// signals, as the mod runtime's do, since an engine without signal handlers
+// would leave the runtime's traps uncaught.
+const step::StepEngine& Steps() {
+  static const step::StepEngine engine(step::Traps::kSignals);
+  return engine;
+}
+
+// ReadStep compiles the step module at the relative path name inside the
+// build at path.
+std::expected<step::StepModule, std::string> ReadStep(const std::filesystem::path& path,
+                                                      const std::string& name) {
+  // The module must lie inside the build.
+  const std::filesystem::path relative(name);
+  if (name.empty()) {
+    return std::unexpected("the manifest's movement names no step module");
+  }
+  if (relative.is_absolute() ||
+      std::ranges::find(relative, std::filesystem::path("..")) != relative.end()) {
+    return std::unexpected("the step module " + name + " lies outside the build");
+  }
+  auto bytes = ReadFile(path / relative);
+  if (!bytes) {
+    return std::unexpected(bytes.error());
+  }
+  return step::StepModule::Load(Steps(), *bytes);
+}
+
 }  // namespace
 
 std::expected<std::vector<uint8_t>, std::string> ReadInterpreter(
@@ -108,6 +136,9 @@ std::expected<Build, std::string> ReadBuild(const std::filesystem::path& path,
       return std::unexpected(collision.error());
     }
     build.collision = std::move(*collision);
+  }
+  if (manifest.movement().model() == wasm::Movement::MODEL_STEP) {
+    build.step = ReadStep(path, manifest.movement().step());
   }
   if (manifest.runtime() == wasm::Manifest::RUNTIME_WASM) {
     build.module = std::move(*entry);

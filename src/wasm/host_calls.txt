@@ -26,6 +26,7 @@ heroes: SelectHero Respawn ChangeTeam ClearItems Freeze RestoreStamina
     ResetHero Kill
 camera: Spectate Watch FreeCamera MoveCamera ClearCamera Unwatch
 movement: Teleport Zipline MovePlayer Steer Drive SetVelocity WatchMovement
+stepping: StepMovement StepState
 input: BlockInput BlockPlayerInput Press WatchInput RemapInput Buttons
     WatchControllers
 projectiles: WatchProjectiles

@@ -409,15 +409,7 @@ bool GameServices::Step(gameinterop::MovementCall& call) {
       // heroes stand on when its own step left it in the air.
       call.origin = Floats(steering.position());
       call.velocity = Floats(steering.velocity());
-      const auto ground = call.ground_entity;
-      if (!steering.grounded()) {
-        call.ground_entity = MovementHook::kNoGround;
-      } else if (ground == MovementHook::kNoGround) {
-        call.ground_entity = ground_;
-      }
-      if (call.ground_entity != ground) {
-        static_cast<void>(gameinterop::NotifyEntityStateChanged(call.pawn));
-      }
+      Settle(call, steering.grounded());
       steering.clear_position();
       steering.clear_velocity();
       return true;
@@ -425,6 +417,19 @@ bool GameServices::Step(gameinterop::MovementCall& call) {
   }
 
   return step_ && step_(call);
+}
+
+void GameServices::Settle(gameinterop::MovementCall& call, bool grounded) {
+  using gameinterop::MovementHook;
+  const auto ground = call.ground_entity;
+  if (!grounded) {
+    call.ground_entity = MovementHook::kNoGround;
+  } else if (ground == MovementHook::kNoGround) {
+    call.ground_entity = ground_;
+  }
+  if (call.ground_entity != ground) {
+    static_cast<void>(gameinterop::NotifyEntityStateChanged(call.pawn));
+  }
 }
 
 void GameServices::Face(MoverSource& mover, gameinterop::MovementCall& call,

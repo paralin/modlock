@@ -1303,3 +1303,269 @@ export const WatchMovementRequest: MessageType<WatchMovementRequest> =
       },
     },
   )
+
+/**
+ * StepMovementRequest hands the player's hero to the manifest's step module,
+ * or returns it to the game's own movement.
+ *
+ * @generated from message modlock.wasm.movement.StepMovementRequest
+ */
+export interface StepMovementRequest {
+  player?: number
+  /**
+   * State is the state block the hero's next command steps from, at most 256
+   * bytes; empty is the module's starting state. Absent, the game's own
+   * movement moves the hero again.
+   */
+  state?: Uint8Array
+}
+
+export const StepMovementRequest: MessageType<StepMovementRequest> =
+  /* @__PURE__ */ createMessageType<StepMovementRequest>(
+    'modlock.wasm.movement.StepMovementRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'state', 12, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: StepMovementRequest,
+      ): StepMovementRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.state = r.bytes()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StepMovementRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.state
+          if (v != null) w.uint32(18).bytes(v)
+        }
+      },
+    },
+  )
+
+/**
+ * StepStateResponse answers StepState; without a state, the game's own
+ * movement moves the hero.
+ *
+ * @generated from message modlock.wasm.movement.StepStateResponse
+ */
+export interface StepStateResponse {
+  state?: StepState
+}
+
+export const StepStateResponse: MessageType<StepStateResponse> =
+  /* @__PURE__ */ createMessageType<StepStateResponse>(
+    'modlock.wasm.movement.StepStateResponse',
+    () => [[1, 'state', 11, 0, StepState.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: StepStateResponse,
+      ): StepStateResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.state = StepState.decode(r, r.delimited(), m.state ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StepStateResponse, w: Writer): void => {
+        {
+          const v = m.state
+          if (v != null) StepState.writeField(w, 1, v)
+        }
+      },
+    },
+  )
+
+/**
+ * StepState is where a hero the step module took stands.
+ *
+ * @generated from message modlock.wasm.movement.StepState
+ */
+export interface StepState {
+  /**
+   * @generated from oneof modlock.wasm.movement.StepState.stepping
+   */
+  stepping?:
+    | { value?: undefined; case: undefined }
+    | { value: StepRunning; case: 'running' }
+    | { value: StepFailed; case: 'failed' }
+}
+
+export const StepState: MessageType<StepState> =
+  /* @__PURE__ */ createMessageType<StepState>(
+    'modlock.wasm.movement.StepState',
+    () => [
+      [1, 'running', 11, 0, StepRunning.codec, 'stepping'],
+      [2, 'failed', 11, 0, StepFailed.codec, 'stepping'],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: StepState): StepState => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.stepping = {
+                case: 'running',
+                value: StepRunning.decode(
+                  r,
+                  r.delimited(),
+                  m.stepping?.case === 'running' ? m.stepping.value : {},
+                ),
+              }
+              break
+            case 2:
+              m.stepping = {
+                case: 'failed',
+                value: StepFailed.decode(
+                  r,
+                  r.delimited(),
+                  m.stepping?.case === 'failed' ? m.stepping.value : {},
+                ),
+              }
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StepState, w: Writer): void => {
+        {
+          const o = m.stepping
+          if (o?.case === 'running' && o.value != null)
+            StepRunning.writeField(w, 1, o.value)
+        }
+        {
+          const o = m.stepping
+          if (o?.case === 'failed' && o.value != null)
+            StepFailed.writeField(w, 2, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * StepRunning is a hero the step module moves.
+ *
+ * @generated from message modlock.wasm.movement.StepRunning
+ */
+export interface StepRunning {
+  /**
+   * Command is the number of the last command the module stepped, absent
+   * before the first.
+   */
+  command?: number
+  /**
+   * State is the state block after that command, or the starting block
+   * before the first.
+   */
+  state?: Uint8Array
+}
+
+export const StepRunning: MessageType<StepRunning> =
+  /* @__PURE__ */ createMessageType<StepRunning>(
+    'modlock.wasm.movement.StepRunning',
+    () => [
+      [1, 'command', 5, 4],
+      [2, 'state', 12],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: StepRunning): StepRunning => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.command = r.int32()
+              break
+            case 2:
+              m.state = r.bytes()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StepRunning, w: Writer): void => {
+        {
+          const v = m.command
+          if (v != null) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.state
+          if (v != null && v.length !== 0) w.uint32(18).bytes(v)
+        }
+      },
+    },
+  )
+
+/**
+ * StepFailed is a hero the step module failed for.
+ *
+ * @generated from message modlock.wasm.movement.StepFailed
+ */
+export interface StepFailed {
+  /**
+   * Error says why: the module trapped, ran past its fuel, or returned a
+   * motion or state block the host refused.
+   */
+  error?: string
+}
+
+export const StepFailed: MessageType<StepFailed> =
+  /* @__PURE__ */ createMessageType<StepFailed>(
+    'modlock.wasm.movement.StepFailed',
+    () => [[1, 'error', 9]],
+    {
+      decode: (r: BinaryReader, end: number, m: StepFailed): StepFailed => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.error = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StepFailed, w: Writer): void => {
+        {
+          const v = m.error
+          if (v) w.uint32(10).string(v)
+        }
+      },
+    },
+  )

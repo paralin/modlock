@@ -20,6 +20,7 @@ HostCalls Game::Calls() {
       .heroes = &heroes_,
       .camera = &camera_,
       .movement = &movement_,
+      .stepping = &stepping_,
       .input = &input_,
       .projectiles = &projectiles_,
       .restores = &restores_,

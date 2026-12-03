@@ -2077,6 +2077,61 @@ export interface DriveCommand {
   pressed: bigint
 }
 
+/** StepState is where a hero the step module took stands. */
+export type StepState =
+  | { readonly running: StepRunning }
+  | { readonly failed: StepFailed }
+
+/** fromStepState decodes a StepState, or undefined when it holds none. */
+function fromStepState(message: movementPb.StepState | undefined): StepState | undefined {
+  const value = message?.stepping
+  switch (value?.case) {
+    case 'running':
+      return { running: fromStepRunning(value.value) }
+    case 'failed':
+      return { failed: fromStepFailed(value.value) }
+  }
+  return undefined
+}
+
+/** StepRunning is a hero the step module moves. */
+export interface StepRunning {
+  /**
+   * command is the number of the last command the module stepped, absent
+   * before the first.
+   */
+  readonly command?: number
+  /**
+   * state is the state block after that command, or the starting block
+   * before the first.
+   */
+  readonly state: Uint8Array
+}
+
+/** fromStepRunning decodes a StepRunning. */
+function fromStepRunning(message: movementPb.StepRunning): StepRunning {
+  return {
+    command: message.command,
+    state: message.state ?? new Uint8Array(),
+  }
+}
+
+/** StepFailed is a hero the step module failed for. */
+export interface StepFailed {
+  /**
+   * error says why: the module trapped, ran past its fuel, or returned a
+   * motion or state block the host refused.
+   */
+  readonly error: string
+}
+
+/** fromStepFailed decodes a StepFailed. */
+function fromStepFailed(message: movementPb.StepFailed): StepFailed {
+  return {
+    error: message.error ?? '',
+  }
+}
+
 /** NpcsRestoredEvent reports how a RestoreNpcs ended. */
 export interface NpcsRestoredEvent {
   /**
@@ -4187,6 +4242,31 @@ export class Player {
    */
   watchMovement(watch: boolean): boolean {
     return call('WatchMovement', movementPb.WatchMovementRequest.toBinary({ player: this.slot, watch })) !== undefined
+  }
+
+  /**
+   * stepMovement hands the player's hero to the step module the manifest's
+   * MODEL_STEP movement names, from its next command on, starting from a
+   * state block, or with no state returns it to the game's own movement. A
+   * hero the module already moves restarts from the new block. When the
+   * module traps, runs past its fuel or returns a motion the host refuses,
+   * the game's own movement takes the hero back, and StepState says why.
+   */
+  stepMovement(state?: Uint8Array): boolean {
+    return call('StepMovement', movementPb.StepMovementRequest.toBinary({ player: this.slot, state })) !== undefined
+  }
+
+  /**
+   * stepState returns where the hero's step movement stands: the last
+   * command the module stepped and the state block after it, or why the
+   * module failed. It returns nothing while the game's own movement moves
+   * the hero.
+   */
+  stepState(): StepState | undefined {
+    const reply = callRead('StepState', playersPb.PlayerRequest.toBinary({ player: this.slot }))
+    if (reply === undefined) return undefined
+    const response = movementPb.StepStateResponse.fromBinary(reply)
+    return fromStepState(response.state)
   }
 
   /**

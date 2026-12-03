@@ -60,6 +60,9 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
 inline constexpr Movement::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
+        step_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
         model_{static_cast< ::modlock::wasm::Movement_Model >(0)},
         scale_{0} {}
 
@@ -291,11 +294,13 @@ const ::uint32_t
         1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::Movement, _impl_._has_bits_),
-        5, // hasbit index offset
+        6, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::Movement, _impl_.model_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::Movement, _impl_.scale_),
-        0,
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::Movement, _impl_.step_),
         1,
+        2,
+        0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::Definition_PropertiesEntry_DoNotUse, _impl_._has_bits_),
         5, // hasbit index offset
@@ -346,11 +351,11 @@ static const ::_pbi::MigrationSchema
         {0, sizeof(::modlock::wasm::Manifest)},
         {35, sizeof(::modlock::wasm::Service)},
         {42, sizeof(::modlock::wasm::Movement)},
-        {49, sizeof(::modlock::wasm::Definition_PropertiesEntry_DoNotUse)},
-        {56, sizeof(::modlock::wasm::Definition_FieldsEntry_DoNotUse)},
-        {63, sizeof(::modlock::wasm::Definition_CopyFieldsEntry_DoNotUse)},
-        {70, sizeof(::modlock::wasm::Definition_TextFieldsEntry_DoNotUse)},
-        {77, sizeof(::modlock::wasm::Definition)},
+        {51, sizeof(::modlock::wasm::Definition_PropertiesEntry_DoNotUse)},
+        {58, sizeof(::modlock::wasm::Definition_FieldsEntry_DoNotUse)},
+        {65, sizeof(::modlock::wasm::Definition_CopyFieldsEntry_DoNotUse)},
+        {72, sizeof(::modlock::wasm::Definition_TextFieldsEntry_DoNotUse)},
+        {79, sizeof(::modlock::wasm::Definition)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::_Manifest_default_instance_._instance,
@@ -392,28 +397,29 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\017\n\013LANGUAGE_GO\020\001\022\027\n\023LANGUAGE_TYPESCRIPT\020"
     "\002\022\027\n\023LANGUAGE_JAVASCRIPT\020\003\022\021\n\rLANGUAGE_L"
     "UAU\020\004\022\023\n\017LANGUAGE_PYTHON\020\005\")\n\007Service\022\014\n"
-    "\004name\030\001 \001(\t\022\020\n\010optional\030\002 \001(\010\"\222\001\n\010Moveme"
+    "\004name\030\001 \001(\t\022\020\n\010optional\030\002 \001(\010\"\260\001\n\010Moveme"
     "nt\022+\n\005model\030\001 \001(\0162\034.modlock.wasm.Movemen"
-    "t.Model\022\r\n\005scale\030\002 \001(\002\"/\n\005Model\022\020\n\014MODEL"
-    "_NATIVE\020\000\022\024\n\020MODEL_QUAKEWORLD\020\001J\004\010\003\020\004R\023u"
-    "npredicted_buttons\"\360\004\n\nDefinition\022+\n\004fil"
-    "e\030\001 \001(\0162\035.modlock.wasm.Definition.File\022\r"
-    "\n\005entry\030\002 \001(\t\022<\n\nproperties\030\003 \003(\0132(.modl"
-    "ock.wasm.Definition.PropertiesEntry\0224\n\006f"
-    "ields\030\004 \003(\0132$.modlock.wasm.Definition.Fi"
-    "eldsEntry\022=\n\013copy_fields\030\005 \003(\0132(.modlock"
-    ".wasm.Definition.CopyFieldsEntry\022=\n\013text"
-    "_fields\030\006 \003(\0132(.modlock.wasm.Definition."
-    "TextFieldsEntry\0321\n\017PropertiesEntry\022\013\n\003ke"
-    "y\030\001 \001(\t\022\r\n\005value\030\002 \001(\002:\0028\001\032-\n\013FieldsEntr"
-    "y\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\002:\0028\001\0321\n\017Cop"
-    "yFieldsEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t"
-    ":\0028\001\0321\n\017TextFieldsEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005"
-    "value\030\002 \001(\t:\0028\001\"l\n\004File\022\022\n\016FILE_ABILITIE"
-    "S\020\000\022\017\n\013FILE_HEROES\020\001\022\027\n\023FILE_BOT_DIFFICU"
-    "LTY\020\002\022\022\n\016FILE_NPC_UNITS\020\003\022\022\n\016FILE_MODIFI"
-    "ERS\020\004B*Z(github.com/paralin/modlock/src/"
-    "wasm;wasmb\006proto3"
+    "t.Model\022\r\n\005scale\030\002 \001(\002\022\014\n\004step\030\004 \001(\t\"\?\n\005"
+    "Model\022\020\n\014MODEL_NATIVE\020\000\022\024\n\020MODEL_QUAKEWO"
+    "RLD\020\001\022\016\n\nMODEL_STEP\020\002J\004\010\003\020\004R\023unpredicted"
+    "_buttons\"\360\004\n\nDefinition\022+\n\004file\030\001 \001(\0162\035."
+    "modlock.wasm.Definition.File\022\r\n\005entry\030\002 "
+    "\001(\t\022<\n\nproperties\030\003 \003(\0132(.modlock.wasm.D"
+    "efinition.PropertiesEntry\0224\n\006fields\030\004 \003("
+    "\0132$.modlock.wasm.Definition.FieldsEntry\022"
+    "=\n\013copy_fields\030\005 \003(\0132(.modlock.wasm.Defi"
+    "nition.CopyFieldsEntry\022=\n\013text_fields\030\006 "
+    "\003(\0132(.modlock.wasm.Definition.TextFields"
+    "Entry\0321\n\017PropertiesEntry\022\013\n\003key\030\001 \001(\t\022\r\n"
+    "\005value\030\002 \001(\002:\0028\001\032-\n\013FieldsEntry\022\013\n\003key\030\001"
+    " \001(\t\022\r\n\005value\030\002 \001(\002:\0028\001\0321\n\017CopyFieldsEnt"
+    "ry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\0028\001\0321\n\017Te"
+    "xtFieldsEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001("
+    "\t:\0028\001\"l\n\004File\022\022\n\016FILE_ABILITIES\020\000\022\017\n\013FIL"
+    "E_HEROES\020\001\022\027\n\023FILE_BOT_DIFFICULTY\020\002\022\022\n\016F"
+    "ILE_NPC_UNITS\020\003\022\022\n\016FILE_MODIFIERS\020\004B*Z(g"
+    "ithub.com/paralin/modlock/src/wasm;wasmb"
+    "\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto_deps[4] = {
@@ -426,7 +432,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto = {
     false,
     false,
-    1977,
+    2007,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto,
     "github.com/paralin/modlock/src/wasm/manifest.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto_once,
@@ -458,7 +464,7 @@ const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL Movement_Model_descri
   return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto[2];
 }
 PROTOBUF_CONSTINIT const uint32_t Movement_Model_internal_data_[] = {
-    131072u, 0u, };
+    196608u, 0u, };
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL Definition_File_descriptor() {
   ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto);
   return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmanifest_2eproto[3];
@@ -1704,21 +1710,42 @@ Movement::Movement(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
   SharedCtor(arena);
   // @@protoc_insertion_point(arena_constructor:modlock.wasm.Movement)
 }
+PROTOBUF_NDEBUG_INLINE Movement::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::Movement& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        step_(arena, from.step_) {}
+
 Movement::Movement(
-    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Movement& from)
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const Movement& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, Movement_class_data_.base()),
+    : ::google::protobuf::Message(arena, Movement_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(arena),
+    : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(from._impl_) {
+  Movement* const _this = this;
+  (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, model_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, model_),
+           offsetof(Impl_, scale_) -
+               offsetof(Impl_, model_) +
+               sizeof(Impl_::scale_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.Movement)
 }
 PROTOBUF_NDEBUG_INLINE Movement::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
-      : _cached_size_{0} {}
+      : _cached_size_{0},
+        step_(arena) {}
 
 inline void Movement::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
@@ -1740,6 +1767,7 @@ inline void Movement::SharedDtor(MessageLite& self) {
   }
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.step_.Destroy();
   this_._impl_.~Impl_();
 }
 
@@ -1749,7 +1777,7 @@ inline void* PROTOBUF_NONNULL Movement::PlacementNew_(
   return ::new (mem) Movement(arena);
 }
 constexpr auto Movement::InternalNewImpl_() {
-  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(Movement),
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(Movement),
                                             alignof(Movement));
 }
 constexpr auto Movement::InternalGenerateClassData_() {
@@ -1786,16 +1814,16 @@ Movement::GetClassData() const {
   return Movement_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+const ::_pbi::TcParseTable<2, 3, 0, 34, 2>
 Movement::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(Movement, _impl_._has_bits_),
     0, // no _extensions_
-    2, 8,  // max_field_number, fast_idx_mask
+    4, 24,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967292,  // skipmap
+    4294967284,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    2,  // num_field_entries
+    3,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     Movement_class_data_.base(),
@@ -1805,24 +1833,34 @@ Movement::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::Movement>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
+    // string step = 4;
+    {::_pbi::TcParser::FastUS1,
+     {34, 0, 0,
+      PROTOBUF_FIELD_OFFSET(Movement, _impl_.step_)}},
+    // .modlock.wasm.Movement.Model model = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(Movement, _impl_.model_), 1>(),
+     {8, 1, 0,
+      PROTOBUF_FIELD_OFFSET(Movement, _impl_.model_)}},
     // float scale = 2;
     {::_pbi::TcParser::FastF32S1,
-     {21, 1, 0,
+     {21, 2, 0,
       PROTOBUF_FIELD_OFFSET(Movement, _impl_.scale_)}},
-    // .modlock.wasm.Movement.Model model = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(Movement, _impl_.model_), 0>(),
-     {8, 0, 0,
-      PROTOBUF_FIELD_OFFSET(Movement, _impl_.model_)}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
     // .modlock.wasm.Movement.Model model = 1;
-    {PROTOBUF_FIELD_OFFSET(Movement, _impl_.model_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    {PROTOBUF_FIELD_OFFSET(Movement, _impl_.model_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
     // float scale = 2;
-    {PROTOBUF_FIELD_OFFSET(Movement, _impl_.scale_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    {PROTOBUF_FIELD_OFFSET(Movement, _impl_.scale_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    // string step = 4;
+    {PROTOBUF_FIELD_OFFSET(Movement, _impl_.step_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
   }},
   // no aux_entries
   {{
+    "\25\0\0\4\0\0\0\0"
+    "modlock.wasm.Movement"
+    "step"
   }},
 };
 PROTOBUF_NOINLINE void Movement::Clear() {
@@ -1833,7 +1871,10 @@ PROTOBUF_NOINLINE void Movement::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    _impl_.step_.ClearNonDefaultToEmpty();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
     ::memset(&_impl_.model_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.scale_) -
         reinterpret_cast<char*>(&_impl_.model_)) + sizeof(_impl_.scale_));
@@ -1862,7 +1903,7 @@ PROTOBUF_NOINLINE void Movement::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // .modlock.wasm.Movement.Model model = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_model() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
@@ -1871,11 +1912,21 @@ PROTOBUF_NOINLINE void Movement::Clear() {
   }
 
   // float scale = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (::absl::bit_cast<::uint32_t>(this_._internal_scale()) != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteFloatToArray(
           2, this_._internal_scale(), target);
+    }
+  }
+
+  // string step = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_step().empty()) {
+      const ::std::string& _s = this_._internal_step();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.Movement.step");
+      target = stream->WriteStringMaybeAliased(4, _s, target);
     }
   }
 
@@ -1904,16 +1955,23 @@ PROTOBUF_NOINLINE void Movement::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
-    // .modlock.wasm.Movement.Model model = 1;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // string step = 4;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_step().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_step());
+      }
+    }
+    // .modlock.wasm.Movement.Model model = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_model() != 0) {
         total_size += 1 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_model());
       }
     }
     // float scale = 2;
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (::absl::bit_cast<::uint32_t>(this_._internal_scale()) != 0) {
         total_size += 5;
       }
@@ -1937,13 +1995,22 @@ void Movement::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_step().empty()) {
+        _this->_internal_set_step(from._internal_step());
+      } else {
+        if (_this->_impl_.step_.IsDefault()) {
+          _this->_internal_set_step("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (from._internal_model() != 0) {
         _this->_impl_.model_ = from._impl_.model_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (::absl::bit_cast<::uint32_t>(from._internal_scale()) != 0) {
         _this->_impl_.scale_ = from._impl_.scale_;
       }
@@ -1964,8 +2031,11 @@ void Movement::CopyFrom(const Movement& from) {
 
 void Movement::InternalSwap(Movement* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.step_, &other->_impl_.step_, arena);
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(Movement, _impl_.scale_)
       + sizeof(Movement::_impl_.scale_)

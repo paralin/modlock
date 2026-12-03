@@ -218,6 +218,7 @@ add_library(modlock_sdk SHARED
   src/wasm/heroes.cc
   src/wasm/camera.cc
   src/wasm/hero_movement.cc
+  src/wasm/step_model.cc
   src/wasm/input.cc
   src/wasm/projectiles.cc
   src/wasm/restores.cc

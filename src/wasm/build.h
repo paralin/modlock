@@ -3,9 +3,11 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "modlock/step/step_module.h"
 #include "src/wasm/manifest.pb.h"
 #include "wasm/instance.h"
 
@@ -26,6 +28,9 @@ struct Build {
   // collision holds the map's Quake collision when the manifest's movement
   // model needs it.
   std::vector<uint8_t> collision;
+  // step is the compiled step module the manifest's MODEL_STEP movement
+  // names, or why it cannot run, which leaves the mod itself running.
+  std::optional<std::expected<step::StepModule, std::string>> step;
   // data is the build's data/ directory, the files the mod ships, or empty
   // for a bare .wasm file.
   std::filesystem::path data;

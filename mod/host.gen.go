@@ -633,6 +633,12 @@ type Steering = movementpb.Steering
 // DriveCommand is a player's controls for one tick and the ticks after it.
 type DriveCommand = movementpb.DriveCommand
 
+// StepRunning is a hero the step module moves.
+type StepRunning = movementpb.StepRunning
+
+// StepFailed is a hero the step module failed for.
+type StepFailed = movementpb.StepFailed
+
 // NpcsRestoredEvent reports how a RestoreNpcs ended.
 type NpcsRestoredEvent = npcspb.NpcsRestoredEvent
 
@@ -921,6 +927,17 @@ func toEntityValue(value any) (*entitiespb.EntityValue, error) {
 		return &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Color{Color: value}}, nil
 	}
 	return nil, fmt.Errorf("a EntityValue is a bool, int32, float32, string, *Vector or uint32, not %T", value)
+}
+
+// fromStepState decodes a StepState as its case's value, or nil.
+func fromStepState(message *movementpb.StepState) any {
+	switch value := message.GetStepping().(type) {
+	case *movementpb.StepState_Running:
+		return value.Running
+	case *movementpb.StepState_Failed:
+		return value.Failed
+	}
+	return nil
 }
 
 // toCameraValue encodes value as a CameraValue.
@@ -2175,6 +2192,29 @@ func (p Player) Buttons() (uint64, error) {
 // event on a new tick, or removes it.
 func (p Player) WatchMovement(watch bool) error {
 	return invoke("WatchMovement", &movementpb.WatchMovementRequest{Player: p.Slot(), Watch: watch}, nil)
+}
+
+// StepMovement hands the player's hero to the step module the manifest's
+// MODEL_STEP movement names, from its next command on, starting from a
+// state block, or with no state returns it to the game's own movement. A
+// hero the module already moves restarts from the new block. When the
+// module traps, runs past its fuel or returns a motion the host refuses,
+// the game's own movement takes the hero back, and StepState says why.
+func (p Player) StepMovement(state []byte) error {
+	return invoke("StepMovement", &movementpb.StepMovementRequest{Player: p.Slot(), State: state}, nil)
+}
+
+// StepState returns where the hero's step movement stands: the last
+// command the module stepped and the state block after it, or why the
+// module failed. It returns nothing while the game's own movement moves
+// the hero.
+func (p Player) StepState() (any, error) {
+	request := &playerspb.PlayerRequest{Player: p.Slot()}
+	response := &movementpb.StepStateResponse{}
+	if err := invoke("StepState", request, response); err != nil {
+		return nil, err
+	}
+	return fromStepState(response.GetState()), nil
 }
 
 // WatchControllers adds a player's controllers to the controller lists of

@@ -416,6 +416,12 @@ export interface Movement {
    * Scale is game units per Quake unit; zero means 1.
    */
   scale?: number
+  /**
+   * Step is the step module MODEL_STEP runs: a path inside the build, such as
+   * data/flight.wasm, which modlock build ships from the project's data
+   * directory.
+   */
+  step?: string
 }
 
 export const Movement: MessageType<Movement> =
@@ -424,6 +430,7 @@ export const Movement: MessageType<Movement> =
     () => [
       [1, 'model', 14, 0, Movement_Model_Enum],
       [2, 'scale', 2],
+      [4, 'step', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Movement): Movement => {
@@ -436,6 +443,9 @@ export const Movement: MessageType<Movement> =
               break
             case 2:
               m.scale = r.float()
+              break
+            case 4:
+              m.step = r.string()
               break
             default:
               r.skip(t)
@@ -451,6 +461,10 @@ export const Movement: MessageType<Movement> =
         {
           const v = m.scale
           if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.step
+          if (v) w.uint32(34).string(v)
         }
       },
     },
@@ -473,6 +487,15 @@ export enum Movement_Model {
    * boxes to each other, and a landing raises a Landed event.
    */
   QUAKEWORLD = 1,
+
+  /**
+   * MODEL_STEP moves each hero the mod hands to StepMovement with the step
+   * module named by step, one command at a time, and every other hero by
+   * the game's own movement. A step is a pure function of the command, the
+   * hero's motion and the hero's state block, so a player's game that runs
+   * the same module can predict it exactly.
+   */
+  STEP = 2,
 }
 
 export const Movement_Model_Enum = /* @__PURE__ */ createEnumType(
@@ -480,6 +503,7 @@ export const Movement_Model_Enum = /* @__PURE__ */ createEnumType(
   [
     [0, 'MODEL_NATIVE'],
     [1, 'MODEL_QUAKEWORLD'],
+    [2, 'MODEL_STEP'],
   ],
 )
 

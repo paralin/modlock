@@ -268,3 +268,50 @@ message WatchMovementRequest {
   int32 player = 1;
   bool watch = 2;
 }
+
+// StepMovementRequest hands the player's hero to the manifest's step module,
+// or returns it to the game's own movement.
+message StepMovementRequest {
+  int32 player = 1;
+
+  // State is the state block the hero's next command steps from, at most 256
+  // bytes; empty is the module's starting state. Absent, the game's own
+  // movement moves the hero again.
+  optional bytes state = 2;
+}
+
+// StepStateResponse answers StepState; without a state, the game's own
+// movement moves the hero.
+message StepStateResponse {
+  StepState state = 1;
+}
+
+// StepState is where a hero the step module took stands.
+message StepState {
+  oneof stepping {
+    // Running is a hero the step module moves.
+    StepRunning running = 1;
+
+    // Failed is a hero the step module failed for. The game's own movement
+    // moves it until the next StepMovement.
+    StepFailed failed = 2;
+  }
+}
+
+// StepRunning is a hero the step module moves.
+message StepRunning {
+  // Command is the number of the last command the module stepped, absent
+  // before the first.
+  optional int32 command = 1;
+
+  // State is the state block after that command, or the starting block
+  // before the first.
+  bytes state = 2;
+}
+
+// StepFailed is a hero the step module failed for.
+message StepFailed {
+  // Error says why: the module trapped, ran past its fuel, or returned a
+  // motion or state block the host refused.
+  string error = 1;
+}

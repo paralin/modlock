@@ -818,6 +818,22 @@ service Host {
   // event on a new tick, or removes it.
   rpc WatchMovement(modlock.wasm.movement.WatchMovementRequest) returns (Empty);
 
+  // StepMovement hands the player's hero to the step module the manifest's
+  // MODEL_STEP movement names, from its next command on, starting from a
+  // state block, or with no state returns it to the game's own movement. A
+  // hero the module already moves restarts from the new block. When the
+  // module traps, runs past its fuel or returns a motion the host refuses,
+  // the game's own movement takes the hero back, and StepState says why.
+  rpc StepMovement(modlock.wasm.movement.StepMovementRequest) returns (Empty);
+
+  // StepState returns where the hero's step movement stands: the last
+  // command the module stepped and the state block after it, or why the
+  // module failed. It returns nothing while the game's own movement moves
+  // the hero.
+  rpc StepState(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.movement.StepStateResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // WatchControllers adds a player's controllers to the controller lists of
   // each Frame event, or removes them. The player's client reads the devices
   // only while some mod watches them, and until it answers the player is

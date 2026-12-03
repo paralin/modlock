@@ -105,6 +105,26 @@ class Steering;
 struct SteeringDefaultTypeInternal;
 MODLOCK_API extern SteeringDefaultTypeInternal _Steering_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Steering_class_data_;
+class StepFailed;
+struct StepFailedDefaultTypeInternal;
+MODLOCK_API extern StepFailedDefaultTypeInternal _StepFailed_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepFailed_class_data_;
+class StepMovementRequest;
+struct StepMovementRequestDefaultTypeInternal;
+MODLOCK_API extern StepMovementRequestDefaultTypeInternal _StepMovementRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepMovementRequest_class_data_;
+class StepRunning;
+struct StepRunningDefaultTypeInternal;
+MODLOCK_API extern StepRunningDefaultTypeInternal _StepRunning_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepRunning_class_data_;
+class StepState;
+struct StepStateDefaultTypeInternal;
+MODLOCK_API extern StepStateDefaultTypeInternal _StepState_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepState_class_data_;
+class StepStateResponse;
+struct StepStateResponseDefaultTypeInternal;
+MODLOCK_API extern StepStateResponseDefaultTypeInternal _StepStateResponse_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepStateResponse_class_data_;
 class TeleportRequest;
 struct TeleportRequestDefaultTypeInternal;
 MODLOCK_API extern TeleportRequestDefaultTypeInternal _TeleportRequest_default_instance_;
@@ -667,6 +687,617 @@ class MODLOCK_API WatchMovementRequest final : public ::google::protobuf::Messag
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull WatchMovementRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StepRunning final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.StepRunning) */ {
+ public:
+  inline StepRunning() : StepRunning(nullptr) {}
+  ~StepRunning() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StepRunning* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StepRunning));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StepRunning(::google::protobuf::internal::ConstantInitialized);
+
+  inline StepRunning(const StepRunning& from) : StepRunning(nullptr, from) {}
+  inline StepRunning(StepRunning&& from) noexcept
+      : StepRunning(nullptr, ::std::move(from)) {}
+  inline StepRunning& operator=(const StepRunning& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StepRunning& operator=(StepRunning&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StepRunning& default_instance() {
+    return *reinterpret_cast<const StepRunning*>(
+        &_StepRunning_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 16;
+  friend void swap(StepRunning& a, StepRunning& b) { a.Swap(&b); }
+  inline void Swap(StepRunning* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StepRunning* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StepRunning* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StepRunning>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StepRunning& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StepRunning& from) { StepRunning::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StepRunning* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.StepRunning"; }
+
+  explicit StepRunning(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StepRunning(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StepRunning& from);
+  StepRunning(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StepRunning&& from) noexcept
+      : StepRunning(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kStateFieldNumber = 2,
+    kCommandFieldNumber = 1,
+  };
+  // bytes state = 2;
+  void clear_state() ;
+  const ::std::string& state() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_state(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_state();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_state();
+  void set_allocated_state(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_state() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_state(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_state();
+
+  public:
+  // optional int32 command = 1;
+  bool has_command() const;
+  void clear_command() ;
+  ::int32_t command() const;
+  void set_command(::int32_t value);
+
+  private:
+  ::int32_t _internal_command() const;
+  void _internal_set_command(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.StepRunning)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StepRunning& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr state_;
+    ::int32_t command_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepRunning_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StepMovementRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.StepMovementRequest) */ {
+ public:
+  inline StepMovementRequest() : StepMovementRequest(nullptr) {}
+  ~StepMovementRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StepMovementRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StepMovementRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StepMovementRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline StepMovementRequest(const StepMovementRequest& from) : StepMovementRequest(nullptr, from) {}
+  inline StepMovementRequest(StepMovementRequest&& from) noexcept
+      : StepMovementRequest(nullptr, ::std::move(from)) {}
+  inline StepMovementRequest& operator=(const StepMovementRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StepMovementRequest& operator=(StepMovementRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StepMovementRequest& default_instance() {
+    return *reinterpret_cast<const StepMovementRequest*>(
+        &_StepMovementRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 13;
+  friend void swap(StepMovementRequest& a, StepMovementRequest& b) { a.Swap(&b); }
+  inline void Swap(StepMovementRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StepMovementRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StepMovementRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StepMovementRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StepMovementRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StepMovementRequest& from) { StepMovementRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StepMovementRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.StepMovementRequest"; }
+
+  explicit StepMovementRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StepMovementRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StepMovementRequest& from);
+  StepMovementRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StepMovementRequest&& from) noexcept
+      : StepMovementRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kStateFieldNumber = 2,
+    kPlayerFieldNumber = 1,
+  };
+  // optional bytes state = 2;
+  bool has_state() const;
+  void clear_state() ;
+  const ::std::string& state() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_state(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_state();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_state();
+  void set_allocated_state(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_state() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_state(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_state();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.StepMovementRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StepMovementRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr state_;
+    ::int32_t player_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepMovementRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StepFailed final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.StepFailed) */ {
+ public:
+  inline StepFailed() : StepFailed(nullptr) {}
+  ~StepFailed() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StepFailed* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StepFailed));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StepFailed(::google::protobuf::internal::ConstantInitialized);
+
+  inline StepFailed(const StepFailed& from) : StepFailed(nullptr, from) {}
+  inline StepFailed(StepFailed&& from) noexcept
+      : StepFailed(nullptr, ::std::move(from)) {}
+  inline StepFailed& operator=(const StepFailed& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StepFailed& operator=(StepFailed&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StepFailed& default_instance() {
+    return *reinterpret_cast<const StepFailed*>(
+        &_StepFailed_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 17;
+  friend void swap(StepFailed& a, StepFailed& b) { a.Swap(&b); }
+  inline void Swap(StepFailed* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StepFailed* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StepFailed* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StepFailed>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StepFailed& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StepFailed& from) { StepFailed::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StepFailed* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.StepFailed"; }
+
+  explicit StepFailed(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StepFailed(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StepFailed& from);
+  StepFailed(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StepFailed&& from) noexcept
+      : StepFailed(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kErrorFieldNumber = 1,
+  };
+  // string error = 1;
+  void clear_error() ;
+  const ::std::string& error() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_error(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_error();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_error();
+  void set_allocated_error(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_error() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_error(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_error();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.StepFailed)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   0, 46,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StepFailed& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr error_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepFailed_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API MovementCommand final : public ::google::protobuf::Message
@@ -1384,6 +2015,241 @@ class MODLOCK_API TeleportRequest final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull TeleportRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StepState final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.StepState) */ {
+ public:
+  inline StepState() : StepState(nullptr) {}
+  ~StepState() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StepState* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StepState));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StepState(::google::protobuf::internal::ConstantInitialized);
+
+  inline StepState(const StepState& from) : StepState(nullptr, from) {}
+  inline StepState(StepState&& from) noexcept
+      : StepState(nullptr, ::std::move(from)) {}
+  inline StepState& operator=(const StepState& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StepState& operator=(StepState&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StepState& default_instance() {
+    return *reinterpret_cast<const StepState*>(
+        &_StepState_default_instance_);
+  }
+  enum SteppingCase {
+    kRunning = 1,
+    kFailed = 2,
+    STEPPING_NOT_SET = 0,
+  };
+  static constexpr int kIndexInFileMessages = 15;
+  friend void swap(StepState& a, StepState& b) { a.Swap(&b); }
+  inline void Swap(StepState* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StepState* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StepState* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StepState>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StepState& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StepState& from) { StepState::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StepState* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.StepState"; }
+
+  explicit StepState(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StepState(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StepState& from);
+  StepState(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StepState&& from) noexcept
+      : StepState(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kRunningFieldNumber = 1,
+    kFailedFieldNumber = 2,
+  };
+  // .modlock.wasm.movement.StepRunning running = 1;
+  bool has_running() const;
+  private:
+  bool _internal_has_running() const;
+
+  public:
+  void clear_running() ;
+  const ::modlock::wasm::movement::StepRunning& running() const;
+  [[nodiscard]] ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE release_running();
+  ::modlock::wasm::movement::StepRunning* PROTOBUF_NONNULL mutable_running();
+  void set_allocated_running(::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_running(::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE unsafe_arena_release_running();
+
+  private:
+  const ::modlock::wasm::movement::StepRunning& _internal_running() const;
+  ::modlock::wasm::movement::StepRunning* PROTOBUF_NONNULL _internal_mutable_running();
+
+  public:
+  // .modlock.wasm.movement.StepFailed failed = 2;
+  bool has_failed() const;
+  private:
+  bool _internal_has_failed() const;
+
+  public:
+  void clear_failed() ;
+  const ::modlock::wasm::movement::StepFailed& failed() const;
+  [[nodiscard]] ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE release_failed();
+  ::modlock::wasm::movement::StepFailed* PROTOBUF_NONNULL mutable_failed();
+  void set_allocated_failed(::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_failed(::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE unsafe_arena_release_failed();
+
+  private:
+  const ::modlock::wasm::movement::StepFailed& _internal_failed() const;
+  ::modlock::wasm::movement::StepFailed* PROTOBUF_NONNULL _internal_mutable_failed();
+
+  public:
+  void clear_stepping();
+  SteppingCase stepping_case() const;
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.StepState)
+ private:
+  class _Internal;
+  void set_has_running();
+  void set_has_failed();
+  inline bool has_stepping() const;
+  inline void clear_has_stepping();
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 2,
+                                   2, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StepState& from_msg);
+    union SteppingUnion {
+      constexpr SteppingUnion() : _constinit_{} {}
+      ::google::protobuf::internal::ConstantInitialized _constinit_;
+      ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE running_;
+      ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE failed_;
+    } stepping_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::uint32_t _oneof_case_[1];
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepState_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API Steering final : public ::google::protobuf::Message
@@ -2606,6 +3472,201 @@ class MODLOCK_API DriveCommand final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull DriveCommand_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StepStateResponse final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.StepStateResponse) */ {
+ public:
+  inline StepStateResponse() : StepStateResponse(nullptr) {}
+  ~StepStateResponse() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StepStateResponse* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StepStateResponse));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StepStateResponse(::google::protobuf::internal::ConstantInitialized);
+
+  inline StepStateResponse(const StepStateResponse& from) : StepStateResponse(nullptr, from) {}
+  inline StepStateResponse(StepStateResponse&& from) noexcept
+      : StepStateResponse(nullptr, ::std::move(from)) {}
+  inline StepStateResponse& operator=(const StepStateResponse& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StepStateResponse& operator=(StepStateResponse&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StepStateResponse& default_instance() {
+    return *reinterpret_cast<const StepStateResponse*>(
+        &_StepStateResponse_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 14;
+  friend void swap(StepStateResponse& a, StepStateResponse& b) { a.Swap(&b); }
+  inline void Swap(StepStateResponse* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StepStateResponse* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StepStateResponse* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StepStateResponse>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StepStateResponse& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StepStateResponse& from) { StepStateResponse::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StepStateResponse* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.StepStateResponse"; }
+
+  explicit StepStateResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StepStateResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StepStateResponse& from);
+  StepStateResponse(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StepStateResponse&& from) noexcept
+      : StepStateResponse(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kStateFieldNumber = 1,
+  };
+  // .modlock.wasm.movement.StepState state = 1;
+  bool has_state() const;
+  void clear_state() ;
+  const ::modlock::wasm::movement::StepState& state() const;
+  [[nodiscard]] ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE release_state();
+  ::modlock::wasm::movement::StepState* PROTOBUF_NONNULL mutable_state();
+  void set_allocated_state(::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_state(::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE unsafe_arena_release_state();
+
+  private:
+  const ::modlock::wasm::movement::StepState& _internal_state() const;
+  ::modlock::wasm::movement::StepState* PROTOBUF_NONNULL _internal_mutable_state();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.StepStateResponse)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StepStateResponse& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE state_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StepStateResponse_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API SteerRequest final : public ::google::protobuf::Message
@@ -6838,6 +7899,551 @@ inline bool WatchMovementRequest::_internal_watch() const {
 inline void WatchMovementRequest::_internal_set_watch(bool value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.watch_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// StepMovementRequest
+
+// int32 player = 1;
+inline void StepMovementRequest::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t StepMovementRequest::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepMovementRequest.player)
+  return _internal_player();
+}
+inline void StepMovementRequest::set_player(::int32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.StepMovementRequest.player)
+}
+inline ::int32_t StepMovementRequest::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void StepMovementRequest::_internal_set_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// optional bytes state = 2;
+inline bool StepMovementRequest::has_state() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  return value;
+}
+inline void StepMovementRequest::clear_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.state_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& StepMovementRequest::state() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepMovementRequest.state)
+  return _internal_state();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void StepMovementRequest::set_state(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.state_.SetBytes(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.StepMovementRequest.state)
+}
+inline ::std::string* PROTOBUF_NONNULL StepMovementRequest::mutable_state()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_state();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepMovementRequest.state)
+  return _s;
+}
+inline const ::std::string& StepMovementRequest::_internal_state() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.state_.Get();
+}
+inline void StepMovementRequest::_internal_set_state(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.state_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL StepMovementRequest::_internal_mutable_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.state_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE StepMovementRequest::release_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepMovementRequest.state)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.state_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.state_.Set("", GetArena());
+  }
+  return released;
+}
+inline void StepMovementRequest::set_allocated_state(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.state_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.state_.IsDefault()) {
+    _impl_.state_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.StepMovementRequest.state)
+}
+
+// -------------------------------------------------------------------
+
+// StepStateResponse
+
+// .modlock.wasm.movement.StepState state = 1;
+inline bool StepStateResponse::has_state() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.state_ != nullptr);
+  return value;
+}
+inline void StepStateResponse::clear_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.state_ != nullptr) _impl_.state_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::wasm::movement::StepState& StepStateResponse::_internal_state() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::movement::StepState* p = _impl_.state_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::movement::StepState&>(::modlock::wasm::movement::_StepState_default_instance_);
+}
+inline const ::modlock::wasm::movement::StepState& StepStateResponse::state() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepStateResponse.state)
+  return _internal_state();
+}
+inline void StepStateResponse::unsafe_arena_set_allocated_state(
+    ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.state_);
+  }
+  _impl_.state_ = reinterpret_cast<::modlock::wasm::movement::StepState*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.movement.StepStateResponse.state)
+}
+inline ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE StepStateResponse::release_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::movement::StepState* released = _impl_.state_;
+  _impl_.state_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE StepStateResponse::unsafe_arena_release_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepStateResponse.state)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::movement::StepState* temp = _impl_.state_;
+  _impl_.state_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::movement::StepState* PROTOBUF_NONNULL StepStateResponse::_internal_mutable_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.state_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::movement::StepState>(GetArena());
+    _impl_.state_ = reinterpret_cast<::modlock::wasm::movement::StepState*>(p);
+  }
+  return _impl_.state_;
+}
+inline ::modlock::wasm::movement::StepState* PROTOBUF_NONNULL StepStateResponse::mutable_state()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::movement::StepState* _msg = _internal_mutable_state();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepStateResponse.state)
+  return _msg;
+}
+inline void StepStateResponse::set_allocated_state(::modlock::wasm::movement::StepState* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.state_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.state_ = reinterpret_cast<::modlock::wasm::movement::StepState*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.StepStateResponse.state)
+}
+
+// -------------------------------------------------------------------
+
+// StepState
+
+// .modlock.wasm.movement.StepRunning running = 1;
+inline bool StepState::has_running() const {
+  return stepping_case() == kRunning;
+}
+inline bool StepState::_internal_has_running() const {
+  return stepping_case() == kRunning;
+}
+inline void StepState::set_has_running() {
+  _impl_._oneof_case_[0] = kRunning;
+}
+inline void StepState::clear_running() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (stepping_case() == kRunning) {
+    if (GetArena() == nullptr) {
+      delete _impl_.stepping_.running_;
+    } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+      ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.stepping_.running_);
+    }
+    clear_has_stepping();
+  }
+}
+inline ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE StepState::release_running() {
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepState.running)
+  if (stepping_case() == kRunning) {
+    clear_has_stepping();
+    auto* temp = _impl_.stepping_.running_;
+    if (GetArena() != nullptr) {
+      temp = ::google::protobuf::internal::DuplicateIfNonNull(temp);
+    }
+    _impl_.stepping_.running_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline const ::modlock::wasm::movement::StepRunning& StepState::_internal_running() const {
+  return stepping_case() == kRunning ? static_cast<const ::modlock::wasm::movement::StepRunning&>(*_impl_.stepping_.running_)
+                     : reinterpret_cast<const ::modlock::wasm::movement::StepRunning&>(::modlock::wasm::movement::_StepRunning_default_instance_);
+}
+inline const ::modlock::wasm::movement::StepRunning& StepState::running() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepState.running)
+  return _internal_running();
+}
+inline ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE StepState::unsafe_arena_release_running() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:modlock.wasm.movement.StepState.running)
+  if (stepping_case() == kRunning) {
+    clear_has_stepping();
+    auto* temp = _impl_.stepping_.running_;
+    _impl_.stepping_.running_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline void StepState::unsafe_arena_set_allocated_running(
+    ::modlock::wasm::movement::StepRunning* PROTOBUF_NULLABLE value) {
+  // We rely on the oneof clear method to free the earlier contents
+  // of this oneof. We can directly use the pointer we're given to
+  // set the new value.
+  clear_stepping();
+  if (value) {
+    set_has_running();
+    _impl_.stepping_.running_ = value;
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.movement.StepState.running)
+}
+inline ::modlock::wasm::movement::StepRunning* PROTOBUF_NONNULL StepState::_internal_mutable_running() {
+  if (stepping_case() != kRunning) {
+    clear_stepping();
+    set_has_running();
+    _impl_.stepping_.running_ = 
+        ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::movement::StepRunning>(GetArena());
+  }
+  return _impl_.stepping_.running_;
+}
+inline ::modlock::wasm::movement::StepRunning* PROTOBUF_NONNULL StepState::mutable_running()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::modlock::wasm::movement::StepRunning* _msg = _internal_mutable_running();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepState.running)
+  return _msg;
+}
+
+// .modlock.wasm.movement.StepFailed failed = 2;
+inline bool StepState::has_failed() const {
+  return stepping_case() == kFailed;
+}
+inline bool StepState::_internal_has_failed() const {
+  return stepping_case() == kFailed;
+}
+inline void StepState::set_has_failed() {
+  _impl_._oneof_case_[0] = kFailed;
+}
+inline void StepState::clear_failed() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (stepping_case() == kFailed) {
+    if (GetArena() == nullptr) {
+      delete _impl_.stepping_.failed_;
+    } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+      ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.stepping_.failed_);
+    }
+    clear_has_stepping();
+  }
+}
+inline ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE StepState::release_failed() {
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepState.failed)
+  if (stepping_case() == kFailed) {
+    clear_has_stepping();
+    auto* temp = _impl_.stepping_.failed_;
+    if (GetArena() != nullptr) {
+      temp = ::google::protobuf::internal::DuplicateIfNonNull(temp);
+    }
+    _impl_.stepping_.failed_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline const ::modlock::wasm::movement::StepFailed& StepState::_internal_failed() const {
+  return stepping_case() == kFailed ? static_cast<const ::modlock::wasm::movement::StepFailed&>(*_impl_.stepping_.failed_)
+                     : reinterpret_cast<const ::modlock::wasm::movement::StepFailed&>(::modlock::wasm::movement::_StepFailed_default_instance_);
+}
+inline const ::modlock::wasm::movement::StepFailed& StepState::failed() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepState.failed)
+  return _internal_failed();
+}
+inline ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE StepState::unsafe_arena_release_failed() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:modlock.wasm.movement.StepState.failed)
+  if (stepping_case() == kFailed) {
+    clear_has_stepping();
+    auto* temp = _impl_.stepping_.failed_;
+    _impl_.stepping_.failed_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline void StepState::unsafe_arena_set_allocated_failed(
+    ::modlock::wasm::movement::StepFailed* PROTOBUF_NULLABLE value) {
+  // We rely on the oneof clear method to free the earlier contents
+  // of this oneof. We can directly use the pointer we're given to
+  // set the new value.
+  clear_stepping();
+  if (value) {
+    set_has_failed();
+    _impl_.stepping_.failed_ = value;
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.movement.StepState.failed)
+}
+inline ::modlock::wasm::movement::StepFailed* PROTOBUF_NONNULL StepState::_internal_mutable_failed() {
+  if (stepping_case() != kFailed) {
+    clear_stepping();
+    set_has_failed();
+    _impl_.stepping_.failed_ = 
+        ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::movement::StepFailed>(GetArena());
+  }
+  return _impl_.stepping_.failed_;
+}
+inline ::modlock::wasm::movement::StepFailed* PROTOBUF_NONNULL StepState::mutable_failed()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::modlock::wasm::movement::StepFailed* _msg = _internal_mutable_failed();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepState.failed)
+  return _msg;
+}
+
+inline bool StepState::has_stepping() const {
+  return stepping_case() != STEPPING_NOT_SET;
+}
+inline void StepState::clear_has_stepping() {
+  _impl_._oneof_case_[0] = STEPPING_NOT_SET;
+}
+inline StepState::SteppingCase StepState::stepping_case() const {
+  return StepState::SteppingCase(_impl_._oneof_case_[0]);
+}
+// -------------------------------------------------------------------
+
+// StepRunning
+
+// optional int32 command = 1;
+inline bool StepRunning::has_command() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  return value;
+}
+inline void StepRunning::clear_command() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.command_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t StepRunning::command() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepRunning.command)
+  return _internal_command();
+}
+inline void StepRunning::set_command(::int32_t value) {
+  _internal_set_command(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.StepRunning.command)
+}
+inline ::int32_t StepRunning::_internal_command() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.command_;
+}
+inline void StepRunning::_internal_set_command(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.command_ = value;
+}
+
+// bytes state = 2;
+inline void StepRunning::clear_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.state_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& StepRunning::state() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepRunning.state)
+  return _internal_state();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void StepRunning::set_state(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.state_.SetBytes(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.StepRunning.state)
+}
+inline ::std::string* PROTOBUF_NONNULL StepRunning::mutable_state()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_state();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepRunning.state)
+  return _s;
+}
+inline const ::std::string& StepRunning::_internal_state() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.state_.Get();
+}
+inline void StepRunning::_internal_set_state(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.state_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL StepRunning::_internal_mutable_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.state_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE StepRunning::release_state() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepRunning.state)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.state_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.state_.Set("", GetArena());
+  }
+  return released;
+}
+inline void StepRunning::set_allocated_state(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.state_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.state_.IsDefault()) {
+    _impl_.state_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.StepRunning.state)
+}
+
+// -------------------------------------------------------------------
+
+// StepFailed
+
+// string error = 1;
+inline void StepFailed::clear_error() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.error_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& StepFailed::error() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.StepFailed.error)
+  return _internal_error();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void StepFailed::set_error(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.error_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.StepFailed.error)
+}
+inline ::std::string* PROTOBUF_NONNULL StepFailed::mutable_error()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_error();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.StepFailed.error)
+  return _s;
+}
+inline const ::std::string& StepFailed::_internal_error() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.error_.Get();
+}
+inline void StepFailed::_internal_set_error(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.error_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL StepFailed::_internal_mutable_error() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.error_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE StepFailed::release_error() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.StepFailed.error)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.error_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.error_.Set("", GetArena());
+  }
+  return released;
+}
+inline void StepFailed::set_allocated_error(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.error_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.error_.IsDefault()) {
+    _impl_.error_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.StepFailed.error)
 }
 
 #ifdef __GNUC__

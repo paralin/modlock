@@ -208,6 +208,7 @@ inline bool Manifest_Language_Parse(
 enum Movement_Model : int {
   Movement_Model_MODEL_NATIVE = 0,
   Movement_Model_MODEL_QUAKEWORLD = 1,
+  Movement_Model_MODEL_STEP = 2,
   Movement_Model_Movement_Model_INT_MIN_SENTINEL_DO_NOT_USE_ =
       ::std::numeric_limits<::int32_t>::min(),
   Movement_Model_Movement_Model_INT_MAX_SENTINEL_DO_NOT_USE_ =
@@ -218,11 +219,11 @@ extern const uint32_t Movement_Model_internal_data_[];
 inline constexpr Movement_Model Movement_Model_Model_MIN =
     static_cast<Movement_Model>(0);
 inline constexpr Movement_Model Movement_Model_Model_MAX =
-    static_cast<Movement_Model>(1);
+    static_cast<Movement_Model>(2);
 inline bool Movement_Model_IsValid(int value) {
-  return 0 <= value && value <= 1;
+  return 0 <= value && value <= 2;
 }
-inline constexpr int Movement_Model_Model_ARRAYSIZE = 1 + 1;
+inline constexpr int Movement_Model_Model_ARRAYSIZE = 2 + 1;
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL Movement_Model_descriptor();
 template <typename T>
 const ::std::string& Movement_Model_Name(T value) {
@@ -233,7 +234,7 @@ const ::std::string& Movement_Model_Name(T value) {
 }
 template <>
 inline const ::std::string& Movement_Model_Name(Movement_Model value) {
-  return ::google::protobuf::internal::NameOfDenseEnum<Movement_Model_descriptor, 0, 1>(
+  return ::google::protobuf::internal::NameOfDenseEnum<Movement_Model_descriptor, 0, 2>(
       static_cast<int>(value));
 }
 inline bool Movement_Model_Parse(
@@ -635,6 +636,7 @@ class MODLOCK_API Movement final : public ::google::protobuf::Message
   using Model = Movement_Model;
   static constexpr Model MODEL_NATIVE = Movement_Model_MODEL_NATIVE;
   static constexpr Model MODEL_QUAKEWORLD = Movement_Model_MODEL_QUAKEWORLD;
+  static constexpr Model MODEL_STEP = Movement_Model_MODEL_STEP;
   static inline bool Model_IsValid(int value) {
     return Movement_Model_IsValid(value);
   }
@@ -655,9 +657,25 @@ class MODLOCK_API Movement final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
+    kStepFieldNumber = 4,
     kModelFieldNumber = 1,
     kScaleFieldNumber = 2,
   };
+  // string step = 4;
+  void clear_step() ;
+  const ::std::string& step() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_step(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_step();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_step();
+  void set_allocated_step(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_step() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_step(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_step();
+
+  public:
   // .modlock.wasm.Movement.Model model = 1;
   void clear_model() ;
   ::modlock::wasm::Movement_Model model() const;
@@ -682,8 +700,8 @@ class MODLOCK_API Movement final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<1, 2,
-                                   0, 0,
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   0, 34,
                                    2>
       _table_;
 
@@ -704,6 +722,7 @@ class MODLOCK_API Movement final : public ::google::protobuf::Message
         const Movement& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr step_;
     int model_;
     float scale_;
     PROTOBUF_TSAN_DECLARE_MEMBER
@@ -2669,7 +2688,7 @@ inline void Movement::clear_model() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.model_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000002U);
 }
 inline ::modlock::wasm::Movement_Model Movement::model() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Movement.model)
@@ -2677,7 +2696,7 @@ inline ::modlock::wasm::Movement_Model Movement::model() const {
 }
 inline void Movement::set_model(::modlock::wasm::Movement_Model value) {
   _internal_set_model(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Movement.model)
 }
 inline ::modlock::wasm::Movement_Model Movement::_internal_model() const {
@@ -2694,7 +2713,7 @@ inline void Movement::clear_scale() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.scale_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000004U);
 }
 inline float Movement::scale() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Movement.scale)
@@ -2702,7 +2721,7 @@ inline float Movement::scale() const {
 }
 inline void Movement::set_scale(float value) {
   _internal_set_scale(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Movement.scale)
 }
 inline float Movement::_internal_scale() const {
@@ -2712,6 +2731,71 @@ inline float Movement::_internal_scale() const {
 inline void Movement::_internal_set_scale(float value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.scale_ = value;
+}
+
+// string step = 4;
+inline void Movement::clear_step() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.step_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& Movement::step() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.Movement.step)
+  return _internal_step();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void Movement::set_step(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.step_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.Movement.step)
+}
+inline ::std::string* PROTOBUF_NONNULL Movement::mutable_step()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_step();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.Movement.step)
+  return _s;
+}
+inline const ::std::string& Movement::_internal_step() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.step_.Get();
+}
+inline void Movement::_internal_set_step(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.step_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL Movement::_internal_mutable_step() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.step_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE Movement::release_step() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.Movement.step)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.step_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.step_.Set("", GetArena());
+  }
+  return released;
+}
+inline void Movement::set_allocated_step(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.step_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.step_.IsDefault()) {
+    _impl_.step_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.Movement.step)
 }
 
 // -------------------------------------------------------------------

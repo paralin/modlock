@@ -60,14 +60,57 @@ for other players.
 "movement": { "model": "MODEL_QUAKEWORLD", "scale": 1.25 }
 ```
 
-| Field   | Value                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------ |
-| `model` | `MODEL_QUAKEWORLD`: heroes move by QuakeWorld's rules against the Quake collision in `maps/<map>.bsp`. |
-| `scale` | Game units per Quake unit.                                                                             |
+| Field   | Value                                                                                                                                                                 |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model` | `MODEL_QUAKEWORLD`: heroes move by QuakeWorld's rules against the Quake collision in `maps/<map>.bsp`. `MODEL_STEP`: the mod's step module moves the heroes it takes. |
+| `scale` | Game units per Quake unit.                                                                                                                                            |
+| `step`  | For `MODEL_STEP`, the step module's path inside the build, such as `data/flight.wasm`. `modlock build` ships it from the project's `data/`.                           |
 
-The server moves the heroes by the model's rules, but each player's game still
-moves its hero by Deadlock's stock movement rules. So a player's game predicts
-its own movement the stock way, and the server corrects it.
+Under `MODEL_QUAKEWORLD` the server moves the heroes by the model's rules, but
+each player's game still moves its hero by Deadlock's stock movement rules. So a
+player's game predicts its own movement the stock way, and the server corrects
+it.
+
+### Step modules
+
+Under `MODEL_STEP`, `player.stepMovement(state)` hands the player's hero to the
+step module, starting from `state`, a block of at most 256 bytes that the module
+keeps between commands. `player.stepMovement()` hands the hero back to the
+game's own movement. `player.stepState()` returns `running`, with the block and
+the command it follows, `failed`, with the reason, or nothing while the game
+moves the hero. Heroes the module moves and heroes the game moves play in the
+same game.
+
+A step module is a WebAssembly module that imports nothing and exports:
+
+| Export    | Meaning                                                                            |
+| --------- | ---------------------------------------------------------------------------------- |
+| `memory`  | Its memory, at most 16 MiB.                                                        |
+| `step_io` | Returns the address of its 344-byte exchange region.                               |
+| `step`    | Reads the command, the motion and the block from the region, and writes them back. |
+
+The region holds, little-endian:
+
+| Offset | Field                                                |
+| ------ | ---------------------------------------------------- |
+| 0      | Buttons held (u64)                                   |
+| 8      | Buttons changed (u64)                                |
+| 16     | Buttons scrolled (u64)                               |
+| 24     | Command number (i32)                                 |
+| 28     | Command duration in seconds (f32)                    |
+| 32     | View angles: pitch, yaw, roll in degrees (3 x f32)   |
+| 44     | Forward, left and up input, -1 to 1 (3 x f32)        |
+| 56     | Origin (3 x f32), written back                       |
+| 68     | Velocity in units per second (3 x f32), written back |
+| 80     | Grounded (u32), written back                         |
+| 84     | Block size (u32), written back                       |
+| 88     | Block (256 bytes), written back                      |
+
+Each command steps in a fresh instance, so nothing but the block carries over
+between commands, and a step is a pure function of its input: the same module
+gives the same bytes on every machine. A step that traps, runs past its fuel of
+about a million instructions, returns a position that is not finite or a block
+over 256 bytes hands that hero back to the game's own movement and logs once.
 
 Each time a hero lands, the mod's `onLanded` handler gets
 the player and anyone they landed on.

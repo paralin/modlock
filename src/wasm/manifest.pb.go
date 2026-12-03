@@ -130,6 +130,12 @@ const (
 	// Quake collision, maps/<map>.bsp, a version 29 BSP. Heroes are solid
 	// boxes to each other, and a landing raises a Landed event.
 	Movement_MODEL_QUAKEWORLD Movement_Model = 1
+	// MODEL_STEP moves each hero the mod hands to StepMovement with the step
+	// module named by step, one command at a time, and every other hero by
+	// the game's own movement. A step is a pure function of the command, the
+	// hero's motion and the hero's state block, so a player's game that runs
+	// the same module can predict it exactly.
+	Movement_MODEL_STEP Movement_Model = 2
 )
 
 // Enum value maps for Movement_Model.
@@ -137,10 +143,12 @@ var (
 	Movement_Model_name = map[int32]string{
 		0: "MODEL_NATIVE",
 		1: "MODEL_QUAKEWORLD",
+		2: "MODEL_STEP",
 	}
 	Movement_Model_value = map[string]int32{
 		"MODEL_NATIVE":     0,
 		"MODEL_QUAKEWORLD": 1,
+		"MODEL_STEP":       2,
 	}
 )
 
@@ -421,6 +429,10 @@ type Movement struct {
 	Model         Movement_Model `protobuf:"varint,1,opt,name=model,proto3" json:"model,omitempty"`
 	// Scale is game units per Quake unit; zero means 1.
 	Scale float32 `protobuf:"fixed32,2,opt,name=scale,proto3" json:"scale,omitempty"`
+	// Step is the step module MODEL_STEP runs: a path inside the build, such as
+	// data/flight.wasm, which modlock build ships from the project's data
+	// directory.
+	Step string `protobuf:"bytes,4,opt,name=step,proto3" json:"step,omitempty"`
 }
 
 func (x *Movement) Reset() {
@@ -441,6 +453,13 @@ func (x *Movement) GetScale() float32 {
 		return x.Scale
 	}
 	return 0
+}
+
+func (x *Movement) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
 }
 
 // Definition changes one entry of a game definition file where the game keeps
@@ -684,6 +703,7 @@ func (m *Movement) CloneVT() *Movement {
 	r := new(Movement)
 	r.Model = m.Model
 	r.Scale = m.Scale
+	r.Step = m.Step
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -813,6 +833,9 @@ func (this *Movement) EqualVT(that *Movement) bool {
 		return false
 	}
 	if this.Scale != that.Scale {
+		return false
+	}
+	if this.Step != that.Step {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1341,6 +1364,11 @@ func (x *Movement) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("scale")
 		s.WriteFloat32(x.Scale)
 	}
+	if x.Step != "" || s.HasField("step") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("step")
+		s.WriteString(x.Step)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1364,6 +1392,9 @@ func (x *Movement) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "scale":
 			s.AddField("scale")
 			x.Scale = s.ReadFloat32()
+		case "step":
+			s.AddField("step")
+			x.Step = s.ReadString()
 		}
 	})
 }
@@ -1987,6 +2018,11 @@ func (m *Movement) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Step) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Step)
+		i--
+		dAtA[i] = 0x22
+	}
 	if m.Scale != 0 {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Scale))))
 		i--
@@ -2169,6 +2205,7 @@ func (m *Movement) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Model)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Scale)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Step)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2371,6 +2408,10 @@ func (x *Movement) MarshalProtoText() string {
 	if x.Scale != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "scale")
 		protobuf_go_lite.TextWriteFloat32(&sb, x.Scale)
+	}
+	if x.Step != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "step")
+		protobuf_go_lite.TextWriteString(&sb, x.Step)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -2851,6 +2892,16 @@ func (m *Movement) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Scale = float32(math.Float32frombits(v))
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Step", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Step = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

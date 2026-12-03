@@ -64,6 +64,7 @@
 #include "wasm/restores.h"
 #include "wasm/roster.h"
 #include "wasm/seating.h"
+#include "wasm/step_model.h"
 #include "wasm/team_seating.h"
 #include "wasm/voice.h"
 #include "wasm/world.h"
@@ -106,6 +107,11 @@ class GameServices {
   // replays, as a mod's own movement model does; an empty step stops it. One
   // mod's step may run at a time.
   std::expected<void, std::string> StepWith(gameinterop::MovementHook::Handler step);
+
+  // Settle ends a step that replaced the game's motion in the air or on the
+  // ground: on the ground the hero stood on, or else the one the heroes last
+  // stood on, and replicates a change, which the hook does not.
+  void Settle(gameinterop::MovementCall& call, bool grounded);
 
   // Pause, Clock and Rift return the game's pause, match clock and rift
   // rules.
@@ -463,6 +469,12 @@ class Game {
   // since it follows the mod's scope rather than what the mod placed.
   std::expected<void, std::string> Apart(uint64_t slots) { return apart_.Set(slots); }
 
+  // UseStepModule gives the mod's step movement the step module its manifest
+  // names, or why it could not be loaded; none means the manifest names none.
+  void UseStepModule(std::optional<std::expected<step::StepModule, std::string>> module) {
+    stepping_.Use(std::move(module));
+  }
+
   // Departing reports whether a bot the mod removed still holds its slot.
   // The engine finishes the disconnect of a client it is processing after
   // the call returns, so the slot can stay held for a moment.
@@ -560,6 +572,7 @@ class Game {
   wasm::Heroes heroes_{services_, players_};
   Camera camera_{services_, players_, world_};
   wasm::HeroMovement movement_{services_, players_, world_, modifiers_};
+  StepModel stepping_{services_, players_};
   wasm::Input input_{services_};
   Projectiles projectiles_{services_, players_,
                            [this](const combat::ImpactEvent& event) { Impacted(event); }};
@@ -569,9 +582,9 @@ class Game {
   wasm::Cues cues_{services_, engine_};
   // effects_ keeps no state, so it is not one of the modules.
   Effects effects_{services_, engine_, players_};
-  std::array<Module*, 15> modules_{&players_,     &world_,    &match_,   &apart_,    &fields_,
-                                   &modifiers_,   &heroes_,   &camera_,  &movement_, &input_,
-                                   &projectiles_, &restores_, &seating_, &voice_,    &cues_};
+  std::array<Module*, 16> modules_{
+      &players_,  &world_,    &match_, &apart_,       &fields_,   &modifiers_, &heroes_, &camera_,
+      &movement_, &stepping_, &input_, &projectiles_, &restores_, &seating_,   &voice_,  &cues_};
 };
 
 }  // namespace modlock::wasm

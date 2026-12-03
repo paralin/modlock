@@ -140,12 +140,24 @@ message Movement {
     // Quake collision, maps/<map>.bsp, a version 29 BSP. Heroes are solid
     // boxes to each other, and a landing raises a Landed event.
     MODEL_QUAKEWORLD = 1;
+
+    // MODEL_STEP moves each hero the mod hands to StepMovement with the step
+    // module named by step, one command at a time, and every other hero by
+    // the game's own movement. A step is a pure function of the command, the
+    // hero's motion and the hero's state block, so a player's game that runs
+    // the same module can predict it exactly.
+    MODEL_STEP = 2;
   }
 
   Model model = 1;
 
   // Scale is game units per Quake unit; zero means 1.
   float scale = 2;
+
+  // Step is the step module MODEL_STEP runs: a path inside the build, such as
+  // data/flight.wasm, which modlock build ships from the project's data
+  // directory.
+  string step = 4;
 
   // Players' games run the game's own movement prediction, which the server
   // corrects; no field configures it.
