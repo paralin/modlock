@@ -2293,20 +2293,22 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   ) {
     return false
   }
-  const element = a as UiElement
-  const other = b as UiElement
+
+  // Read the shape through a record, because scriptc checks a cast to
+  // UiElement against the type and a style literal has no props.
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
   if (
-    typeof element.type === 'string' &&
-    typeof element.props === 'object' &&
-    typeof other.props === 'object'
+    typeof left.type === 'string' &&
+    typeof right.type === 'string' &&
+    typeof left.props === 'object' &&
+    typeof right.props === 'object'
   ) {
-    return layout.same(element, other)
+    return layout.same(a as UiElement, b as UiElement)
   }
 
   // Other object literals match by their own entries, which QuickJS lists
   // faster with Object.keys than with for-in.
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
   const names = Object.keys(left)
   if (names.length !== Object.keys(right).length) return false
   for (let i = 0; i < names.length; i++) {
