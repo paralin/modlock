@@ -44,6 +44,10 @@ void Read(const unsigned char* base, size_t offset, T& value) {
 struct Layout {
   size_t buttons = 0;
   size_t command = 0;
+  // command_axes holds the movement services' m_flCmdForwardMove,
+  // m_flCmdLeftMove and m_flCmdUpMove, the command's axes before the native
+  // step adjusts them (0x1a0, 0x1a4 and 0x1a8 in build 6895).
+  std::array<size_t, 3> command_axes{};
   size_t chain = 0;
   size_t services = 0;
   size_t controller = 0;
@@ -64,6 +68,9 @@ std::expected<Layout, std::string> Resolve() {
   const SchemaOffset fields[] = {
       {"CPlayer_MovementServices", "m_nButtons", 0, &layout.buttons},
       {"CPlayer_MovementServices", "m_nLastCommandNumberProcessed", 0, &layout.command},
+      {"CPlayer_MovementServices", "m_flCmdForwardMove", 0, &layout.command_axes[0]},
+      {"CPlayer_MovementServices", "m_flCmdLeftMove", 0, &layout.command_axes[1]},
+      {"CPlayer_MovementServices", "m_flCmdUpMove", 0, &layout.command_axes[2]},
       {"CPlayerPawnComponent", "__m_pChainEntity", 0, &layout.chain},
       {"CBasePlayerPawn", "m_pMovementServices", 0, &layout.services},
       {"CBasePlayerPawn", "m_hController", 0, &layout.controller},
@@ -137,6 +144,9 @@ void Dispatch(Hook& hook, void* services, void* data) {
   call.forward = input[0];
   call.left = input[1];
   call.up = input[2];
+  for (size_t axis = 0; axis < call.command_axes.size(); ++axis) {
+    Read(owner, hook.layout->command_axes[axis], call.command_axes[axis]);
+  }
 
   // Read the move's timing, position and ground.
   Read(move, kMoveTicks, call.ticks);

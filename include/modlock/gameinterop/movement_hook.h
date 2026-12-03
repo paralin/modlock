@@ -12,11 +12,11 @@
 namespace modlock::gameinterop {
 
 // MovementCall is one native player movement step borrowed for its handler.
-// Angles are degrees; input axes are -1..1; positions are feet-origin world
-// units and velocities are world units per second. A handler may rewrite the
-// angles and input axes as well as the buttons; the native step then runs on
-// the rewritten command. Ticks and fractions bound
-// the step's share of the command in the engine's own time base.
+// Angles are degrees; positions are feet-origin world units and velocities are
+// world units per second. A handler may rewrite the angles and input axes as
+// well as the buttons; the native step then runs on the rewritten command.
+// Ticks and fractions bound the step's share of the command in the engine's
+// own time base.
 struct MovementCall {
   // services is the pawn's movement-services component; pawn is its owner,
   // or null when the component's owner cannot be verified.
@@ -31,9 +31,16 @@ struct MovementCall {
   // command being stepped is command + 1.
   int32_t command = 0;
   std::array<float, 3> angles{};
+  // forward, left and up are the axes the native step moves by, -1 to 1 from
+  // keys. The game derives them from command_axes: forward stays only while
+  // the forward or back button is held, left only while left or right is
+  // held, and an axis that is not finite or reaches 10 in magnitude becomes 0.
   float forward = 0;
   float left = 0;
   float up = 0;
+  // command_axes are forward, left and up exactly as the player's command
+  // carried them, before the game adjusts them. Rewriting them has no effect.
+  std::array<float, 3> command_axes{};
   // buttons holds the held, changed and scroll InButtonState masks. A handler
   // may rewrite them; the rest of this command's simulation sees the result.
   std::array<uint64_t, 3> buttons{};

@@ -12,6 +12,7 @@
 #include <wasmtime.hh>
 
 #include "gtest/gtest.h"
+#include "wasm/step_command.h"
 
 namespace {
 
@@ -183,6 +184,37 @@ TEST(StepModule, LoadRefusesImportsAndMissingExports) {
 
   const std::vector<uint8_t> garbage{0, 1, 2, 3};
   EXPECT_FALSE(StepModule::Load(Server(), garbage));
+}
+
+TEST(StepModule, StepsTheCommandsOwnAxes) {
+  // The game zeroes forward and left in its own step while no movement
+  // button is held; a game driven by sticks sends axes without them, and the
+  // module must still see them, as the player's game does when it predicts.
+  const modlock::gameinterop::MovementCall call{
+      .command = 41,
+      .angles = {0, 90, 15},
+      .forward = 0,
+      .left = 0,
+      .up = 0,
+      .command_axes = {0.75f, -0.5f, 12.0f},
+      .ticks = {0, 1},
+      .fractions = {0.0f, 1.0f},
+  };
+  const auto command = modlock::wasm::StepCommand(call);
+  EXPECT_EQ(command.number, 42);
+  EXPECT_EQ(command.forward, 0.75f);
+  EXPECT_EQ(command.left, -0.5f);
+  EXPECT_EQ(command.up, 12.0f);
+  EXPECT_EQ(command.angles, call.angles);
+  EXPECT_EQ(command.seconds, modlock::step::CommandSeconds({0, 1}, {0.0f, 1.0f}));
+
+  // The module moves the player on that forward axis.
+  auto module = StepModule::Load(Server(), Glide());
+  ASSERT_TRUE(module) << module.error();
+  Motion motion;
+  State state;
+  ASSERT_TRUE(module->Step(command, motion, state));
+  EXPECT_EQ(motion.velocity[0], 0.75f * 800 * command.seconds);
 }
 
 TEST(StepModule, StepWallTime) {

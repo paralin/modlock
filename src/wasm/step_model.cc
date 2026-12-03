@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "wasm/game.h"
+#include "wasm/step_command.h"
 
 namespace modlock::wasm {
 StepModel::StepModel(GameServices& services, Roster& players)
@@ -92,15 +93,7 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   }
 
   // Run the module on the command being stepped.
-  const step::Command command{
-      .number = call.command + 1,
-      .seconds = step::CommandSeconds(call.ticks, call.fractions),
-      .angles = call.angles,
-      .forward = call.forward,
-      .left = call.left,
-      .up = call.up,
-      .buttons = call.buttons,
-  };
+  const auto command = StepCommand(call);
   step::Motion motion{
       .origin = call.origin,
       .velocity = call.velocity,

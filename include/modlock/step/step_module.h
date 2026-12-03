@@ -54,7 +54,9 @@ inline constexpr size_t kCommand = 24;
 inline constexpr size_t kSeconds = 28;
 // Angles are the view's pitch, yaw and roll in degrees (3 x f32).
 inline constexpr size_t kAngles = 32;
-// Forward, Left and Up are the movement axes, -1 to 1 (f32).
+// Forward, Left and Up are the command's movement axes as the player's game
+// sent them (f32): about -1 to 1 from keys or sticks, held or not, and
+// unbounded, since the game checks neither range nor finiteness here.
 inline constexpr size_t kForward = 44;
 inline constexpr size_t kLeft = 48;
 inline constexpr size_t kUp = 52;
