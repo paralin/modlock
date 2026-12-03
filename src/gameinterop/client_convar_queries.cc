@@ -3,6 +3,7 @@
 #include <google/protobuf/io/coded_stream.h>
 
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <format>
@@ -10,6 +11,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/engine_server.h"
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/native_memory.h"
@@ -37,7 +39,7 @@ std::expected<void, std::string> ConvarMailbox::Ask(
   if (queries_.size() >= kMaxQueries) {
     return std::unexpected("too many console variable queries are waiting");
   }
-  queries_.emplace(cookie, Query{slot, generation, deadline, std::nullopt});
+  queries_.emplace(cookie, Query{.slot = slot, .generation = generation, .deadline = deadline});
   return {};
 }
 
@@ -54,21 +56,34 @@ bool ConvarMailbox::Deliver(int32_t slot, ConvarReply reply) {
 
 std::optional<ConvarOutcome> ConvarMailbox::Take(int32_t cookie,
                                                  std::chrono::steady_clock::time_point now,
-                                                 const GenerationOf& generation_of) {
+                                                 const ClientOf& client_of) {
   // A query the mailbox no longer holds has timed out.
   std::unique_lock guard(lock_);
-  const auto found = queries_.find(cookie);
+  auto found = queries_.find(cookie);
   if (found == queries_.end()) {
     return std::unexpected(ConvarFailure::kTimeout);
   }
-  Query query = found->second;
+  const int32_t slot = found->second.slot;
   guard.unlock();
 
-  // The player who was asked must still hold the slot; the lookup runs
-  // unlocked, so a reply arriving meanwhile is read on the next take.
-  const auto generation = generation_of ? generation_of(query.slot) : std::nullopt;
+  // Read the slot's client unlocked, then find the query again.
+  const auto client = client_of ? client_of(slot) : std::nullopt;
+  guard.lock();
+  found = queries_.find(cookie);
+  if (found == queries_.end()) {
+    return std::unexpected(ConvarFailure::kTimeout);
+  }
+  Query& query = found->second;
+
+  // A silent client's stall since the previous take does not count.
+  if (client && client->silent && query.taken) {
+    query.deadline += now - *query.taken;
+  }
+  query.taken = now;
+
+  // The player who was asked must still hold the slot.
   std::optional<ConvarOutcome> outcome;
-  if (!generation || *generation != query.generation) {
+  if (!client || client->generation != query.generation) {
     outcome = std::unexpected(ConvarFailure::kLeft);
   } else if (query.reply) {
     outcome = std::move(*query.reply);
@@ -77,7 +92,7 @@ std::optional<ConvarOutcome> ConvarMailbox::Take(int32_t cookie,
   } else {
     return std::nullopt;
   }
-  Forget(cookie);
+  queries_.erase(found);
   return outcome;
 }
 
@@ -114,6 +129,30 @@ std::optional<uint32_t> GenerationOfHuman(int32_t slot) {
     return std::nullopt;
   }
   return state.generation;
+}
+
+// IsSilent reports whether the client in slot has sent the server nothing for
+// kSilence, by its net channel. A slot without a net channel is not silent.
+bool IsSilent([[maybe_unused]] const void* engine, [[maybe_unused]] size_t net_info_slot,
+              [[maybe_unused]] size_t since_received_slot, [[maybe_unused]] int32_t slot) {
+#if defined(_WIN32)
+  using NetInfo = void* (*)(const void*, int32_t);
+  using SinceReceived = float (*)(void*);
+  if (!engine) {
+    return false;
+  }
+  const auto engine_table = *static_cast<void* const* const*>(engine);
+  void* channel = reinterpret_cast<NetInfo>(engine_table[net_info_slot])(engine, slot);
+  if (!channel) {
+    return false;
+  }
+  const auto channel_table = *static_cast<void* const* const*>(channel);
+  const float since = reinterpret_cast<SinceReceived>(channel_table[since_received_slot])(channel);
+  return std::isfinite(since) &&
+         since >= std::chrono::duration<float>(ClientConvarQueries::kSilence).count();
+#else
+  return false;
+#endif
 }
 
 #if defined(_WIN32)
@@ -225,6 +264,12 @@ struct ClientConvarQueries::Impl {
   ConvarMailbox mailbox;
   std::optional<NativeUserMessages> sender;
   int32_t next_cookie = 1;
+  // engine is the engine's IVEngineServer2, whose net_info_slot returns a
+  // slot's INetChannelInfo; since_received_slot is that interface's
+  // GetTimeSinceLastReceived.
+  void* engine = nullptr;
+  size_t net_info_slot = 0;
+  size_t since_received_slot = 0;
   // Restore the stub before releasing the mailbox the reader borrows.
   std::optional<ThunkOwner> owner;
 };
@@ -264,6 +309,20 @@ std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
     return std::unexpected(server.error());
   }
 
+  // Resolve the reads that tell a stalled client from one that ignores us.
+  const auto engine_server = ResolveEngineInterface(L"engine2.dll", kEngineToServerVersion);
+  if (!engine_server) {
+    return std::unexpected(engine_server.error());
+  }
+  const auto net_info_slot = ResolveVirtualSlot("engine-server.player-net-info");
+  if (!net_info_slot) {
+    return std::unexpected(net_info_slot.error());
+  }
+  const auto since_received_slot = ResolveVirtualSlot("net-channel.time-since-last-received");
+  if (!since_received_slot) {
+    return std::unexpected(since_received_slot.error());
+  }
+
   // The reply slot resolves only when its entry is the stub that returns
   // true, so nothing else is ever displaced. The stub is shared by every
   // method that only returns true, so a stub found at another index belongs
@@ -285,6 +344,9 @@ std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
   // Hook the class's table through a stand-in object that points at it.
   auto impl = std::make_unique<Impl>();
   impl->sender.emplace(std::move(*sender));
+  impl->engine = *engine_server;
+  impl->net_info_slot = *net_info_slot;
+  impl->since_received_slot = *since_received_slot;
   void* object = reinterpret_cast<void*>(engine->base() + *table);
   auto hook = VtableSlotHook::Install(&object, *slot, reinterpret_cast<void*>(&RespondThunk));
   if (!hook) {
@@ -340,7 +402,15 @@ std::optional<ConvarOutcome> ClientConvarQueries::Take(int32_t cookie) {
   if (!impl_) {
     return std::unexpected(ConvarFailure::kTimeout);
   }
-  return impl_->mailbox.Take(cookie, std::chrono::steady_clock::now(), &GenerationOfHuman);
+  const auto client_of = [&impl = *impl_](int32_t slot) -> std::optional<ConvarClient> {
+    const auto generation = GenerationOfHuman(slot);
+    if (!generation) {
+      return std::nullopt;
+    }
+    return ConvarClient{*generation,
+                        IsSilent(impl.engine, impl.net_info_slot, impl.since_received_slot, slot)};
+  };
+  return impl_->mailbox.Take(cookie, std::chrono::steady_clock::now(), client_of);
 }
 
 void ClientConvarQueries::Forget(int32_t cookie) {

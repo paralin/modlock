@@ -698,6 +698,17 @@ slots {
   shape: "CGlobalVars* IVEngineServer2::GetServerGlobals()"
 }
 
+# GetPlayerNetInfo returns the client in the slot's net channel, the pointer
+# at +0x58 of its CServerSideClient, or null for an empty slot.
+slots {
+  id: "engine-server.player-net-info"
+  module: "engine2.dll"
+  class_name: "CEngineServer"
+  index: 41
+  pattern: "48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 85 D2 78 ?? 3B 90 68 02 00 00 7D ?? 48 8B 80 70 02 00 00 48 63 CA 48 8B 04 C8 48 85 C0 74 ?? 48 8B 40 58 C3"
+  shape: "INetChannelInfo* IVEngineServer2::GetPlayerNetInfo(CPlayerSlot slot)"
+}
+
 slots {
   id: "engine-server.server-command"
   module: "engine2.dll"
@@ -848,6 +859,17 @@ slots {
   shape: "void INetworkGameServer::Shutdown()"
 }
 
+# INetChannelInfo declares GetTimeSinceLastReceived twenty-first (sourcesdk
+# public/inetchannelinfo.h). CNetChan returns the net time less the time of
+# the last packet it received, at least zero.
+slots {
+  id: "net-channel.time-since-last-received"
+  module: "networksystem.dll"
+  class_name: "CNetChan"
+  index: 20
+  pattern: "F2 0F 10 05 ?? ?? ?? ?? 0F 57 C9 F2 0F 5C 81 D0 8E 00 00 66 0F 5A C0 F3 0F 5F C1 C3"
+  shape: "float INetChannelInfo::GetTimeSinceLastReceived()"
+}
 # Since game build 6711 a message serializer is a plain record, and
 # INetworkMessages serializes and parses messages (sourcesdk
 # networksystem/inetworkmessages.h).

@@ -46,12 +46,26 @@ enum class ConvarFailure {
 // ConvarOutcome ends one query.
 using ConvarOutcome = std::expected<ConvarReply, ConvarFailure>;
 
+// ConvarClient is what a slot holds when a query is taken: the generation of
+// its connected human, and whether that client is silent, having sent the
+// server nothing for longer than a client streaming commands ever pauses.
+struct ConvarClient {
+  uint32_t generation = 0;
+  bool silent = false;
+};
+
 // ConvarMailbox holds each query's reply from the moment it is asked until
 // its owner takes the outcome. Each query belongs to the slot and connection
 // generation it asked and has its own deadline, so a reply that never comes
-// ends the query as a timeout and holds up nothing else. Asking and taking
-// happen on the frame thread; replies may arrive on any thread, so every
-// method locks.
+// ends the query as a timeout and holds up nothing else.
+//
+// A query's deadline measures the time its client spends talking, not the
+// time it spends stalled: a client still loading its first map, or frozen by
+// its machine, sends nothing and cannot answer, so the time between two takes
+// that find the client silent moves the deadline later by as much. A client
+// that stays silent is dropped by its net channel's own timeout, which ends
+// the query as kLeft. Asking and taking happen on the frame thread; replies
+// may arrive on any thread, so every method locks.
 class MODLOCK_API ConvarMailbox {
  public:
   // kMaxQueries bounds the queries waiting at once.
@@ -69,18 +83,19 @@ class MODLOCK_API ConvarMailbox {
   // query already has one is dropped, and Deliver returns false.
   bool Deliver(int32_t slot, ConvarReply reply);
 
-  // GenerationOf returns a slot's current connection generation, or nothing
-  // when no human is connected there.
-  using GenerationOf = std::function<std::optional<uint32_t>(int32_t slot)>;
+  // ClientOf returns the client a slot holds now, or nothing when no human
+  // is connected there.
+  using ClientOf = std::function<std::optional<ConvarClient>(int32_t slot)>;
 
   // Take returns how cookie's query ended by now and forgets it, or nothing
   // while it still waits. A query whose slot no longer holds the connection
-  // it asked, by generation_of, ends as kLeft even with a reply in hand. A
-  // cookie the mailbox does not hold, such as one dropped as expired, reads
-  // as kTimeout.
+  // it asked, by client_of, ends as kLeft even with a reply in hand. When
+  // client_of finds the client silent, the time since the query's previous
+  // take moves its deadline later. A cookie the mailbox does not hold, such
+  // as one dropped as expired, reads as kTimeout.
   [[nodiscard]] std::optional<ConvarOutcome> Take(int32_t cookie,
                                                   std::chrono::steady_clock::time_point now,
-                                                  const GenerationOf& generation_of);
+                                                  const ClientOf& client_of);
 
   // Forget drops cookie's query, so its reply is dropped when it arrives.
   void Forget(int32_t cookie);
@@ -93,6 +108,9 @@ class MODLOCK_API ConvarMailbox {
     int32_t slot = 0;
     uint32_t generation = 0;
     std::chrono::steady_clock::time_point deadline;
+    // taken is the time of the query's previous take, from which a silent
+    // client's stall is measured.
+    std::optional<std::chrono::steady_clock::time_point> taken;
     std::optional<ConvarReply> reply;
   };
 
@@ -117,8 +135,13 @@ class MODLOCK_API ConvarMailbox {
 // stays until the object is destroyed, which restores the stub.
 class MODLOCK_API ClientConvarQueries {
  public:
-  // kMaxTimeout bounds how long a query waits.
+  // kMaxTimeout bounds how long a query waits while its client talks.
   static constexpr std::chrono::milliseconds kMaxTimeout{30'000};
+
+  // kSilence is how long a client sends nothing before its queries stop
+  // counting down. A connected client sends commands every tick, so a gap
+  // this long is a stall.
+  static constexpr std::chrono::milliseconds kSilence{1'000};
 
   // Decode reads one serialized clc_RespondCvarValue, a varint byte count and
   // then the protobuf, and refuses anything else, including a reply without a
@@ -142,7 +165,8 @@ class MODLOCK_API ClientConvarQueries {
 
   // Take returns how cookie's query ended and forgets it, or nothing while it
   // waits, as ConvarMailbox::Take describes, against the slot's connection
-  // now.
+  // now. The client counts as silent once its net channel has received
+  // nothing for kSilence.
   [[nodiscard]] std::optional<ConvarOutcome> Take(int32_t cookie);
 
   // Forget drops cookie's query.

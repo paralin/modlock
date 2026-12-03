@@ -18,6 +18,7 @@
 namespace {
 
 using modlock::gameinterop::ClientConvarQueries;
+using modlock::gameinterop::ConvarClient;
 using modlock::gameinterop::ConvarFailure;
 using modlock::gameinterop::ConvarMailbox;
 using modlock::gameinterop::ConvarOutcome;
@@ -31,9 +32,9 @@ constexpr int32_t kSlot = 2;
 constexpr uint32_t kGeneration = 7;
 constexpr std::string_view kConvar = "citadel_hideout_hero_id";
 
-ConvarMailbox::GenerationOf Connected(uint32_t generation) {
-  return [generation](int32_t) {
-    return std::optional<uint32_t>(generation);
+ConvarMailbox::ClientOf Connected(uint32_t generation, bool silent = false) {
+  return [generation, silent](int32_t) {
+    return std::optional<ConvarClient>(ConvarClient{generation, silent});
   };
 }
 
@@ -68,6 +69,37 @@ TEST(ConvarMailbox, EachQueryHasItsOwnDeadline) {
   ASSERT_TRUE(first);
   EXPECT_EQ(*first, std::unexpected(ConvarFailure::kTimeout));
   EXPECT_FALSE(mailbox.Take(2, later, Connected(kGeneration)));
+}
+
+TEST(ConvarMailbox, AStalledClientsSilenceDoesNotCount) {
+  // A client stalled in its first map load answers once it resumes, so the
+  // time it spends silent must not run out its query.
+  ConvarMailbox mailbox;
+  const auto now = Clock::now();
+  ASSERT_TRUE(mailbox.Ask(1, kSlot, kGeneration, now + std::chrono::seconds(10)));
+  EXPECT_FALSE(mailbox.Take(1, now, Connected(kGeneration)));
+  for (int second = 1; second <= 30; ++second) {
+    EXPECT_FALSE(mailbox.Take(1, now + std::chrono::seconds(second), Connected(kGeneration, true)));
+  }
+
+  // Talking again, it has its ten seconds from the end of the stall.
+  EXPECT_FALSE(mailbox.Take(1, now + std::chrono::seconds(39), Connected(kGeneration)));
+  const auto ended = mailbox.Take(1, now + std::chrono::seconds(40), Connected(kGeneration));
+  ASSERT_TRUE(ended);
+  EXPECT_EQ(*ended, std::unexpected(ConvarFailure::kTimeout));
+}
+
+TEST(ConvarMailbox, AClientDroppedWhileSilentHasLeft) {
+  // The net channel drops a client that stays silent; its query ends then.
+  ConvarMailbox mailbox;
+  const auto now = Clock::now();
+  ASSERT_TRUE(mailbox.Ask(1, kSlot, kGeneration, now + std::chrono::seconds(10)));
+  EXPECT_FALSE(mailbox.Take(1, now, Connected(kGeneration, true)));
+  EXPECT_FALSE(mailbox.Take(1, now + std::chrono::seconds(15), Connected(kGeneration, true)));
+  const auto ended = mailbox.Take(1, now + std::chrono::seconds(20),
+                                  [](int32_t) { return std::optional<ConvarClient>(); });
+  ASSERT_TRUE(ended);
+  EXPECT_EQ(*ended, std::unexpected(ConvarFailure::kLeft));
 }
 
 TEST(ConvarMailbox, AReplyForAnEarlierConnectionIsNotTheNewPlayers) {

@@ -39,7 +39,9 @@ Connect == /\ ~live /\ gen < MaxGen /\ gen' = gen + 1 /\ live' = TRUE
 Leave == /\ live /\ live' = FALSE
          /\ UNCHANGED <<gen, mailbox, next, mq, mcookie, events, stale>>
 
-\* A client reply arrives for a waiting query, or its deadline passes.
+\* A client reply arrives for a waiting query, or its deadline passes. The
+\* deadline stops while the client is silent, which changes only when Expire
+\* fires, so the model lets it fire at any step.
 Reply(c) == /\ mailbox[c].st = "waiting"
             /\ \E v \in {"value", "refused"} :
                  mailbox' = [mailbox EXCEPT ![c].st = "replied", ![c].value = v]
