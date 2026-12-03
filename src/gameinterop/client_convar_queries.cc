@@ -20,9 +20,9 @@
 
 namespace modlock::gameinterop {
 
-std::expected<void, std::string> ConvarMailbox::Ask(int32_t cookie, int32_t slot,
-                                                    uint32_t generation,
-                                                    std::chrono::steady_clock::time_point deadline) {
+std::expected<void, std::string> ConvarMailbox::Ask(
+    int32_t cookie, int32_t slot, uint32_t generation,
+    std::chrono::steady_clock::time_point deadline) {
   // At the bound, drop the expired queries nobody took before refusing.
   std::lock_guard guard(lock_);
   if (queries_.contains(cookie)) {
@@ -163,26 +163,23 @@ bool IsRespondMessage(const void* message) {
          ReadNative(locator + 4, &offset, sizeof(offset)) && offset == 0;
 }
 
-// ReadReply copies one reply into the mailbox. It never throws.
+// ReadReply copies one reply into the mailbox. A reply it cannot read is
+// dropped, and its query times out.
 void ReadReply(const void* client, const void* message) noexcept {
-  try {
-    if (!g_mailbox || !g_messages || !IsRespondMessage(message)) {
-      return;
-    }
-    const int32_t slot = SlotOfClient(client);
-    if (!IsPlayerSlot(slot)) {
-      return;
-    }
-    std::array<uint8_t, kMaxUserMessageSize> bytes{};
-    const auto size = SerializeNetworkMessage(g_messages, g_serialize_slot, message, bytes);
-    if (!size) {
-      return;
-    }
-    if (auto reply = ClientConvarQueries::Decode(std::span(bytes.data(), *size))) {
-      g_mailbox->Deliver(slot, std::move(*reply));
-    }
-  } catch (...) {
-    // A reply that cannot be copied is dropped; its query times out.
+  if (!g_mailbox || !g_messages || !IsRespondMessage(message)) {
+    return;
+  }
+  const int32_t slot = SlotOfClient(client);
+  if (!IsPlayerSlot(slot)) {
+    return;
+  }
+  std::array<uint8_t, kMaxUserMessageSize> bytes{};
+  const auto size = SerializeNetworkMessage(g_messages, g_serialize_slot, message, bytes);
+  if (!size) {
+    return;
+  }
+  if (auto reply = ClientConvarQueries::Decode(std::span(bytes.data(), *size))) {
+    g_mailbox->Deliver(slot, std::move(*reply));
   }
 }
 
@@ -318,8 +315,8 @@ std::expected<int32_t, std::string> ClientConvarQueries::Query(int32_t slot, std
   }
   const int32_t cookie = impl_->next_cookie;
   impl_->next_cookie = cookie == INT32_MAX ? 1 : cookie + 1;
-  if (auto asked = impl_->mailbox.Ask(cookie, slot, *generation,
-                                      std::chrono::steady_clock::now() + timeout);
+  if (auto asked =
+          impl_->mailbox.Ask(cookie, slot, *generation, std::chrono::steady_clock::now() + timeout);
       !asked) {
     return std::unexpected(asked.error());
   }

@@ -43,7 +43,8 @@ class HeroPreselect {
   // Choosing runs each frame while the player in slot, on generation, is on
   // the team screen. It asks their client once and then reads the answer.
   // It returns why the preselect ended without a hero, once, for the log.
-  std::optional<std::string> Choosing(int32_t slot, uint32_t generation, const ConvarAsker& queries) {
+  std::optional<std::string> Choosing(int32_t slot, uint32_t generation,
+                                      const ConvarAsker& queries) {
     auto& entry = Current(slot, generation, queries);
     if (std::holds_alternative<None>(entry.state)) {
       auto cookie = queries.ask(slot, kConvar, kTimeout);
@@ -130,13 +131,17 @@ class HeroPreselect {
 
  private:
   struct None {};
+
   struct Asked {
     int32_t cookie;
   };
+
   struct Answered {
     uint32_t hero;
   };
+
   struct Done {};
+
   struct Entry {
     uint32_t generation = 0;
     std::variant<None, Asked, Answered, Done> state;

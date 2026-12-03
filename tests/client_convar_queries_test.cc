@@ -2,6 +2,8 @@
 // reply with the query and connection that asked, Decode accepts only a whole
 // clc_RespondCvarValue, and the hero preselect falls back to the game's
 // picker on every failure.
+#include "modlock/gameinterop/client_convar_queries.h"
+
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -10,7 +12,6 @@
 #include <vector>
 
 #include "gtest/gtest.h"
-#include "modlock/gameinterop/client_convar_queries.h"
 #include "src/gameinterop/engine/convar.pb.h"
 #include "wasm/convar_queries.h"
 #include "wasm/hero_preselect.h"
@@ -32,11 +33,12 @@ constexpr int32_t kSlot = 2;
 constexpr uint32_t kGeneration = 7;
 
 ConvarMailbox::GenerationOf Connected(uint32_t generation) {
-  return [generation](int32_t) { return std::optional<uint32_t>(generation); };
+  return [generation](int32_t) {
+    return std::optional<uint32_t>(generation);
+  };
 }
 
-ConvarReply Reply(int32_t cookie, std::string value,
-                  ConvarStatus status = ConvarStatus::kValue) {
+ConvarReply Reply(int32_t cookie, std::string value, ConvarStatus status = ConvarStatus::kValue) {
   return ConvarReply{cookie, status, std::string(HeroPreselect::kConvar), std::move(value)};
 }
 
@@ -146,8 +148,7 @@ struct FakeQueries {
                 return std::unexpected("no sender");
               }
               const auto cookie = next++;
-              if (auto asked = mailbox.Ask(cookie, slot, kGeneration, now + timeout);
-                  !asked) {
+              if (auto asked = mailbox.Ask(cookie, slot, kGeneration, now + timeout); !asked) {
                 return std::unexpected(asked.error());
               }
               return cookie;

@@ -60,9 +60,9 @@ class MODLOCK_API ConvarMailbox {
   // Ask opens a query for cookie, asked of slot on generation, which waits
   // until deadline. It refuses past kMaxQueries after dropping the expired
   // queries nobody took, and refuses a cookie already open.
-  [[nodiscard]] std::expected<void, std::string> Ask(int32_t cookie, int32_t slot,
-                                                     uint32_t generation,
-                                                     std::chrono::steady_clock::time_point deadline);
+  [[nodiscard]] std::expected<void, std::string> Ask(
+      int32_t cookie, int32_t slot, uint32_t generation,
+      std::chrono::steady_clock::time_point deadline);
 
   // Deliver records reply from the client in slot. A reply whose cookie no
   // query waits for, that a different slot sent, or that comes after its
