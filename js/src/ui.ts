@@ -947,10 +947,11 @@ export function Fragment(props: { children?: Child }): Child {
 /**
  * show replaces the interface the mod shows player with root. A player who
  * left and a mod that restarted show nothing until the next call. An element
- * shown again as the same object at the same place reuses what it laid out
- * last time without laying it out again, so a mod may keep a subtree whose
- * inputs have not changed and pass it again; an element's props must not
- * change after it is shown.
+ * shown again at the same place with the same type, key and props reuses what
+ * it laid out last time without laying it out again, whether the mod kept the
+ * element or built it anew. Props compare by value, except handlers and
+ * objects that are not plain data, which compare by identity; so an element's
+ * props must not change after it is shown.
  */
 export function show(player: Player, root: Child): boolean {
   views.set(player.slot, { ...view(player), root })
@@ -1481,12 +1482,13 @@ export function press(
   // A press with an action came from a layout's bound panel or its script,
   // not a button.
   if (action !== '') {
-    const bound = partOf(player.slot, node)?.presses.get(boundKey(node, action))
+    const handlers = partOf(player.slot, node)?.handlers.get(node)
+    const bound = handlers?.bound?.get(action)
     if (bound) {
       bound.handler(player)
       return
     }
-    const pressed = partOf(player.slot, node)?.actions.get(node)
+    const pressed = handlers?.action
     if (pressed) {
       let value: unknown = undefined
       try {
@@ -1506,7 +1508,7 @@ export function press(
     views.get(player.slot)?.bar?.handler(player, Number(bar[1]))
     return
   }
-  const pressed = partOf(player.slot, node)?.presses.get(node)
+  const pressed = partOf(player.slot, node)?.handlers.get(node)?.press
   if (pressed) {
     pressed.handler(player)
   }
@@ -1522,10 +1524,10 @@ export function change(
   value: string | number | boolean | Wheel | RangeEvent | undefined,
 ): void {
   if (typeof value === 'object' && value !== null && 'delta' in value) {
-    partOf(player.slot, node)?.wheels.get(node)?.handler(player, value)
+    partOf(player.slot, node)?.handlers.get(node)?.wheel?.handler(player, value)
     return
   }
-  const changed = partOf(player.slot, node)?.changes.get(node)
+  const changed = partOf(player.slot, node)?.handlers.get(node)?.change
   if (changed) {
     changed.handler(player, value)
   }
@@ -1536,9 +1538,9 @@ export function change(
  * with the whole document or why it failed.
  */
 export function submitted(event: UiDocumentEvent): void {
-  const handlers = partOf(event.player.slot, event.node)?.documents.get(
+  const handlers = partOf(event.player.slot, event.node)?.handlers.get(
     event.node,
-  )
+  )?.document
   const result = event.result
   if (!handlers || !result) return
   if ('text' in result) handlers.submit(event.player, result.text)
@@ -1926,22 +1928,8 @@ interface Part {
    * array, and ">" for what a component returned.
    */
   readonly ids: Map<string, string>
-  /**
-   * presses maps each button's id to its handler, held in a record since
-   * scriptc has no Map slot for a function.
-   */
-  readonly presses: Map<string, { readonly handler: (player: Player) => void }>
-  /** changes maps each input's id to its handler, as presses does. */
-  readonly changes: Map<string, { readonly handler: ChangeHandler }>
-  /** actions maps each layout's id to its press handler, as presses does. */
-  readonly actions: Map<string, { readonly handler: LayoutPressHandler }>
-  /** documents maps each enabled document input's id to its handlers. */
-  readonly documents: Map<string, DocumentHandlers>
-  /** wheels holds only the enabled sliders that opted in to wheel events. */
-  readonly wheels: Map<
-    string,
-    { readonly handler: (player: Player, wheel: Wheel) => void }
-  >
+  /** handlers maps the id of each node that has a handler to its handlers. */
+  readonly handlers: Map<string, Handlers>
   /**
    * placed maps each element's place to the element drawn there and what it
    * laid out, so the same element drawn there again reuses it.
@@ -1954,6 +1942,26 @@ interface Part {
   readonly lists: Map<string, ListState>
   /** top lists the ids of the layer's outermost nodes, the root's children. */
   top: string[]
+}
+
+/**
+ * Handlers are one node's handlers, each held in a record since scriptc has
+ * no slot for a bare function. Layout fills a node's record while it lays the
+ * node out and never changes it after, so a reused node shares its record.
+ */
+interface Handlers {
+  /** press is an enabled button's handler. */
+  press?: { readonly handler: (player: Player) => void }
+  /** change is an enabled input's handler. */
+  change?: { readonly handler: ChangeHandler }
+  /** action is a layout's press handler. */
+  action?: { readonly handler: LayoutPressHandler }
+  /** document is an enabled document input's handlers. */
+  document?: DocumentHandlers
+  /** wheel is an enabled slider's wheel handler, when it opted in. */
+  wheel?: { readonly handler: (player: Player, wheel: Wheel) => void }
+  /** bound maps a layout's bound panels to their press handlers. */
+  bound?: Map<string, { readonly handler: (player: Player) => void }>
 }
 
 /**
@@ -2056,6 +2064,13 @@ class Layout {
   private readonly placesLog: string[]
   private readonly nodesLog: string[]
   private readonly elementsLog: string[]
+  // compared holds each element same compared, with the element it was
+  // compared to and the answer, so an element compared while its parent was
+  // is not compared again when it is placed: each pair is walked once.
+  private readonly compared: Map<
+    UiElement,
+    { readonly last: UiElement; readonly same: boolean }
+  >
 
   /** The layout keeps previous's ids and numbers new nodes from screen's counter. */
   constructor(previous: Part | undefined, screen: Screen) {
@@ -2065,14 +2080,11 @@ class Layout {
     this.placesLog = []
     this.nodesLog = []
     this.elementsLog = []
+    this.compared = new Map()
     this.part = {
       nodes: new Map(),
       ids: new Map(),
-      presses: new Map(),
-      changes: new Map(),
-      actions: new Map(),
-      documents: new Map(),
-      wheels: new Map(),
+      handlers: new Map(),
       placed: new Map(),
       lists: new Map(),
       top: [],
@@ -2094,17 +2106,29 @@ class Layout {
     this.nodesLog.push(node.id!)
   }
 
+  /** handle returns the handlers of the node with id, adding a record. */
+  handle(id: string): Handlers {
+    let handlers = this.part.handlers.get(id)
+    if (!handlers) {
+      handlers = {}
+      this.part.handlers.set(id, handlers)
+    }
+    return handlers
+  }
+
   /**
    * reuse carries over what element laid out at place last time when the
-   * previous part drew the same element object there, and returns its top
-   * ids; otherwise it returns undefined. The copy touches each node of the
+   * previous part drew the same element there, and returns its top ids;
+   * otherwise it returns undefined. The copy touches each node of the
    * subtree once and encodes none of them.
    */
   reuse(element: UiElement, place: string): string[] | undefined {
-    // Only the same element object at the same place is unchanged.
+    // Only an element the same as the one drawn at this place is unchanged.
     const previous = this.previous
     const placed = previous?.placed.get(place)
-    if (!previous || placed?.element !== element) return undefined
+    if (!previous || !placed || !this.same(element, placed.element)) {
+      return undefined
+    }
 
     // Carry over its ids, nodes with their handlers, and the elements in it.
     const part = this.part
@@ -2115,16 +2139,8 @@ class Layout {
     for (const id of placed.nodes) {
       part.nodes.set(id, previous.nodes.get(id)!)
       this.nodesLog.push(id)
-      const press = previous.presses.get(id)
-      if (press) part.presses.set(id, press)
-      const change = previous.changes.get(id)
-      if (change) part.changes.set(id, change)
-      const action = previous.actions.get(id)
-      if (action) part.actions.set(id, action)
-      const wheel = previous.wheels.get(id)
-      if (wheel) part.wheels.set(id, wheel)
-      const document = previous.documents.get(id)
-      if (document) part.documents.set(id, document)
+      const handlers = previous.handlers.get(id)
+      if (handlers) part.handlers.set(id, handlers)
       const list = previous.lists.get(id)
       if (list) part.lists.set(id, list)
     }
@@ -2132,7 +2148,35 @@ class Layout {
       part.placed.set(at, previous.placed.get(at)!)
       this.elementsLog.push(at)
     }
+
+    // The place now holds element, the object its parent's props hold, so
+    // the next draw compares the pair its parent's comparison compares.
+    if (placed.element !== element)
+      part.placed.set(place, { ...placed, element })
     return placed.top
+  }
+
+  /**
+   * same reports whether next draws what last drew: one type, key and props,
+   * compared by value. Since a shown element's props do not change, a mod
+   * that builds its tree again each draw reuses every subtree whose props
+   * match, as one that keeps the subtree's object does. Handlers and objects
+   * that are not plain data match only themselves, so a new handler is always
+   * taken. A speaking element never matches another, since its node names
+   * the speaker's current connection, which its props do not hold.
+   */
+  same(next: UiElement, last: UiElement): boolean {
+    // The same object matches; any other pair is compared once.
+    if (next === last) return true
+    const known = this.compared.get(next)
+    if (known?.last === last) return known.same
+    const same =
+      next.type === last.type &&
+      next.key === last.key &&
+      next.props.speaking === undefined &&
+      sameValue(this, next.props, last.props)
+    this.compared.set(next, { last, same })
+    return same
   }
 
   /** mark notes where the logs end, before placing an element. */
@@ -2213,6 +2257,53 @@ function place(layout: Layout, child: Child, at: string): string[] {
   return top
 }
 
+/**
+ * sameValue reports whether two prop values are equal: primitives and
+ * functions by identity, arrays and plain objects by their entries, and
+ * elements through layout.same, which remembers each pair. Any other object,
+ * such as a Player, equals only itself.
+ */
+function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
+  // Identical values match; of the rest, only two objects can.
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+
+  // Arrays match entry by entry.
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) {
+      if (!sameValue(layout, a[i], b[i])) return false
+    }
+    return true
+  }
+
+  // Of other objects, only object literals can match: a constructor read
+  // costs QuickJS less than a prototype lookup. Elements match through the
+  // layout.
+  if (a.constructor !== Object || b.constructor !== Object) return false
+  const element = a as UiElement
+  const other = b as UiElement
+  if (
+    typeof element.type === 'string' &&
+    typeof element.props === 'object' &&
+    typeof other.props === 'object'
+  ) {
+    return layout.same(element, other)
+  }
+
+  // Other object literals match by their own entries, which QuickJS lists
+  // faster with Object.keys than with for-in.
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const names = Object.keys(left)
+  if (names.length !== Object.keys(right).length) return false
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i]!
+    if (!sameValue(layout, left[name], right[name])) return false
+  }
+  return true
+}
+
 /** intrinsic lays out an intrinsic element at place in layout. */
 function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
   // Build the node's common fields, then its kind's.
@@ -2255,10 +2346,10 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       }
       node.disabled = props.disabled || !props.onSubmit
       if (props.onSubmit && !node.disabled) {
-        layout.part.documents.set(node.id!, {
+        layout.handle(node.id!).document = {
           submit: props.onSubmit,
           fail: props.onFailure,
-        })
+        }
       }
       break
     case 'documentOutput':
@@ -2291,7 +2382,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
         node,
       })
       if (props.onChange) {
-        layout.part.changes.set(node.id!, { handler: props.onChange })
+        layout.handle(node.id!).change = { handler: props.onChange }
       }
       break
     case 'image':
@@ -2313,7 +2404,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       focus(node, props)
       // A disabled button's press runs nothing, whoever sends it.
       if (props.onPress && !props.disabled) {
-        layout.part.presses.set(node.id!, { handler: props.onPress })
+        layout.handle(node.id!).press = { handler: props.onPress }
       }
       node.children = place(layout, props.children, `${at}/`)
       break
@@ -2323,7 +2414,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       node.data =
         props.data === undefined ? '' : (JSON.stringify(props.data) ?? '')
       if (props.onAction) {
-        layout.part.actions.set(node.id!, { handler: props.onAction })
+        layout.handle(node.id!).action = { handler: props.onAction }
       }
       node.bindings = bindings(layout, node.id!, props.bindings)
       break
@@ -2541,10 +2632,10 @@ function input(
   focus(node, props)
   if (kind === 'range' && !props.disabled) {
     if (props.onChange || props.onHold || props.onMove) {
-      layout.part.changes.set(node.id!, { handler: held(props) })
+      layout.handle(node.id!).change = { handler: held(props) }
     }
   } else if (props.onChange && !props.disabled) {
-    layout.part.changes.set(node.id!, { handler: props.onChange })
+    layout.handle(node.id!).change = { handler: props.onChange }
   }
 
   // Each control carries its value and its bounds.
@@ -2561,7 +2652,7 @@ function input(
       break
     case 'slider':
       if (props.onWheel && !props.disabled) {
-        layout.part.wheels.set(node.id!, { handler: props.onWheel })
+        layout.handle(node.id!).wheel = { handler: props.onWheel }
       }
       node.input = {
         case: 'slider',
@@ -2665,8 +2756,8 @@ function clip(value: Clip | undefined): WireClip | undefined {
 
 /**
  * bindings encodes a layout's bindings in their panels' order, so a redraw
- * sends the same node, and keeps each bound press's handler in the part's
- * presses under boundKey.
+ * sends the same node, and keeps each bound press's handler among the node's
+ * handlers.
  */
 function bindings(
   layout: Layout,
@@ -2690,22 +2781,15 @@ function bindings(
       press: binding.onPress !== undefined,
     })
 
-    // Keep the press's handler.
+    // Keep the press's handler under its panel.
     if (binding.onPress) {
-      layout.part.presses.set(boundKey(node, panel), {
-        handler: binding.onPress,
-      })
+      const handlers = layout.handle(node)
+      const bound = handlers.bound ?? new Map()
+      bound.set(panel, { handler: binding.onPress })
+      handlers.bound = bound
     }
   }
   return encoded
-}
-
-/**
- * boundKey names a layout's bound panel among a part's presses: no button's
- * id holds a space.
- */
-function boundKey(node: string, panel: string): string {
-  return `${node} ${panel}`
 }
 
 /** variables encodes a localized label's variables as text. */

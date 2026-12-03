@@ -181,6 +181,28 @@ test('a redraw sends only the nodes that changed, under their first ids', () => 
   show(player, beside(3))
   press(player, button)
   expect(presses).toBe(1)
+
+  // A subtree built again with equal props is reused as well, but a new
+  // handler in it is taken: the press runs the handler the last draw gave.
+  const rebuilt = (count: number) =>
+    jsx('panel', {
+      children: [
+        jsx('button', {
+          onPress: () => (presses = count),
+          style: { width: 40, margin: [1, 2] },
+          children: jsx('label', { children: 'Again' }),
+        }),
+        jsx('panel', { style: { x: 3 }, children: [1, 'two'] }),
+      ],
+    })
+  show(player, rebuilt(10))
+  const again = sent.at(-1)!.change!.set!
+  const pressed = again.find((node) => node.kind === Kind.BUTTON)!.id!
+  const sends = sent.length
+  show(player, rebuilt(20))
+  expect(sent.length).toBe(sends)
+  press(player, pressed)
+  expect(presses).toBe(20)
 })
 
 test('clicks on the ability bar reach the handler while the root asks', () => {
@@ -244,13 +266,12 @@ test("a layout's bindings go out by panel and a bound press runs its own handler
   // The bindings go out in their panels' order, each press as a flag.
   const player = new Player(5)
   const heard: string[] = []
-  show(
-    player,
+  const shop = (bought: string) =>
     jsx('layout', {
       src: 'shop.xml',
       bindings: {
         price: { text: '300' },
-        buy: { visible: true, onPress: () => heard.push('buy') },
+        buy: { visible: true, onPress: () => heard.push(bought) },
         title: {
           token: '#shop.title',
           variables: { gold: 3 },
@@ -259,8 +280,8 @@ test("a layout's bindings go out by panel and a bound press runs its own handler
         },
       },
       onAction: (_: unknown, action: string) => heard.push(`script ${action}`),
-    }),
-  )
+    })
+  show(player, shop('buy'))
   const node = sent.at(-1)!.change!.set!.find((each) => each.layout)!
   expect(node.bindings).toEqual([
     { panel: 'buy', visible: true, press: true },
@@ -280,6 +301,14 @@ test("a layout's bindings go out by panel and a bound press runs its own handler
   press(player, node.id!, 'buy', '')
   press(player, node.id!, 'price', '')
   expect(heard).toEqual(['buy', 'script price'])
+
+  // The layout built again with equal props sends nothing, and its bound
+  // press runs the handler the last draw gave.
+  const sends = sent.length
+  show(player, shop('buy again'))
+  expect(sent.length).toBe(sends)
+  press(player, node.id!, 'buy', '')
+  expect(heard).toEqual(['buy', 'script price', 'buy again'])
 })
 
 test("the ability display names each row's player as Tab shows them", () => {
