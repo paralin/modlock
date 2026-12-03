@@ -455,6 +455,10 @@ TEST(ControllerTable, KeepsEachWatchersPressesAndOnlyTheCurrentEpoch) {
   EXPECT_EQ(listed[0].controllers(0).state().released_size(), 1);
   EXPECT_EQ(read(start)[0].controllers(0).state().pressed_size(), 0);
 
+  // A gap of 250 ms, as while QUIC resends one lost packet, stays live.
+  EXPECT_EQ(read(start + std::chrono::milliseconds(250))[0].stream(),
+            controllers::CONTROLLER_STREAM_LIVE);
+
   // Past the deadline the stream is stale and keeps its last state.
   listed = read(start + Table::kDeadline + std::chrono::milliseconds(1));
   EXPECT_EQ(listed[0].stream(), controllers::CONTROLLER_STREAM_STALE);

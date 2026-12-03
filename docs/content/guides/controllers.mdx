@@ -129,7 +129,7 @@ stale input.
 | ------------- | ----------------------------------------------------------------------------------------------------- |
 | `live`        | The values are current.                                                                               |
 | `unfocused`   | The game window lost focus, so the devices are listed with nothing held and every axis at rest.       |
-| `stale`       | No update arrived within the deadline, so the devices keep their last state.                          |
+| `stale`       | No update arrived for half a second, so the devices keep their last state.                            |
 | `opening`     | The player's client is loading SDL3 and opening the devices, and none are listed yet.                 |
 | `unavailable` | The player's client cannot read controllers, and `reason` says why, such as SDL3's load error.        |
 | `none`        | No client streams the player's devices yet: none is linked, the link dropped, or it has not answered. |

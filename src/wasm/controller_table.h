@@ -20,15 +20,21 @@ namespace modlock::wasm {
 // wants the slot and only for the current epoch, and a change frame only once
 // a full frame synced the copy, so a frame from a closed watch cannot
 // resurrect it. Until the client's reader reads, its frames carry the
-// reader's state, which the slot shows as opening or unavailable. Each watcher keeps the presses and releases since its last
-// Read, so a tap between two of its frames reaches it. Everything runs on the
-// engine thread, and a Read costs one copy per watched player whatever rate
-// the client sends at.
+// reader's state, which the slot shows as opening or unavailable. Each watcher keeps the presses
+// and releases since its last Read, so a tap between two of its frames reaches it. Everything runs
+// on the engine thread, and a Read costs one copy per watched player whatever rate the client sends
+// at.
 class ControllerTable {
  public:
-  // kDeadline is how long a stream stays live without a frame; a client sends
-  // a heartbeat at least every 50 milliseconds.
-  static constexpr std::chrono::milliseconds kDeadline{200};
+  // kDeadline is how long a stream stays live without a frame. A client sends
+  // a heartbeat at least every 50 milliseconds over an ordered QUIC stream,
+  // so one lost packet holds back every later frame until QUIC resends it:
+  // the next heartbeat's acknowledgement reveals the loss after about 9/8 of
+  // a round trip, and the resend takes half a round trip more, a gap of
+  // 150 to 250 milliseconds at round trips of 50 to 100 milliseconds. The
+  // deadline covers that gap at round trips up to about 150 milliseconds, so
+  // stale means the link stopped, not that QUIC is recovering a packet.
+  static constexpr std::chrono::milliseconds kDeadline{500};
 
   using Clock = std::chrono::steady_clock;
 
