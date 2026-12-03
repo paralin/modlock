@@ -1,62 +1,267 @@
 // The preview drags panels as Panorama does, from pointer events, so a
 // script's drag handlers run in the same order with the same arguments:
 //
-//   DragStart(id, callbacks)  on the pressed draggable panel, once the
-//                             pointer moves; its handler sets the panel
-//                             that follows the pointer and returns true.
-//   DragEnter(id, display)    on the panel the pointer moves onto.
-//   DragLeave(id, display)    on the panel the pointer moves off.
-//   DragDrop(id, display)     on the panel under the pointer at release.
-//   DragEnd(id, display)      on the dragged panel, last, whether or not a
-//                             panel took the drop; its handler deletes the
-//                             display panel when it made one.
+//   DragStart(panel, settings)  on the pressed draggable panel, once the
+//                               pointer moves; its handler sets the panel
+//                               that follows the pointer.
+//   DragEnter(panel, display)   on the panel the pointer moves onto.
+//   DragLeave(panel, display)   on the panel the pointer moves off.
+//   DragDrop(panel, display)    on the panel under the pointer at release.
+//   DragEnd(panel, display)     on the dragged panel, last, whether or not a
+//                               panel took the drop; its handler deletes the
+//                               display panel when it made one.
 //
 // Each event goes to the panel, then to each panel above it, until a handler
-// returns true.
+// returns true, and each handler gets its own panel first.
 
 import type { DomPanel } from './dom.js'
 
 /**
- * DragCallbacks is what DragStart hands its handler: the panel that follows
- * the pointer, and the pointer's offset from that panel's top left corner.
+ * DragSettings is the object the game passes a DragStart handler, which takes
+ * the drag by setting displayPanel to the panel that follows the pointer, or
+ * by returning true. offsetX and offsetY place that panel's top left the
+ * given pixels up and left of the pointer; left at unset, the panel keeps the
+ * point of the dragged panel the pointer took hold of.
+ * removePositionBeforeDrop clears the position the drag gave the display
+ * panel before DragDrop, so a drop handler that keeps it lays it out where it
+ * puts it.
  */
-export interface DragCallbacks {
-  displayPanel: DomPanel | null
+export interface DragSettings<P> {
+  removePositionBeforeDrop: boolean
   offsetX: number
   offsetY: number
+  displayPanel: P | null
 }
 
-/** Drag is the page's one drag, by state. */
-type Drag =
-  | { readonly state: 'idle' }
-  // The pointer went down on a draggable panel and has not moved far yet.
-  | {
-      readonly state: 'pressed'
-      readonly source: DomPanel
-      readonly pointer: number
-      readonly x: number
-      readonly y: number
-    }
-  // DragStart took the drag; target is the panel under the pointer.
-  | {
-      readonly state: 'dragging'
-      readonly source: DomPanel
-      readonly pointer: number
-      readonly callbacks: DragCallbacks
-      target: DomPanel | null
-    }
-
-// slop is how far, in window pixels, the pointer moves before a press on a
-// draggable panel becomes a drag, so a click on one still activates it.
-const slop = 4
+/** unset is the offset the game passes for one the handler leaves to it. */
+export const unset = 2147483647
 
 /**
- * Drags turns the page's pointer events into Panorama's drag events. It
- * keeps mouse at the pointer's position in window pixels, as Panorama's
- * MousePosition reports it, which a script reads while it drags.
+ * DragHost is what a drag needs of a tree of panels. Positions are in the
+ * units of the panel tree's top panel, which the display panel rides in.
+ */
+export interface DragHost<P> {
+  /**
+   * source returns the panel a press on panel drags: the nearest draggable
+   * panel at or above it, if that one is enabled.
+   */
+  source(panel: P): P | null
+  /**
+   * fire runs panel's handler for event, then each handler above it, until
+   * one returns true, passing each its own panel and value, and reports
+   * whether a handler returned true.
+   */
+  fire(panel: P, event: string, value: unknown): boolean
+  /** origin is the panel's top left. */
+  origin(panel: P): { x: number; y: number }
+  /** lift shows display above every panel, where it takes no pointer. */
+  lift(display: P): void
+  /** place puts the lifted display's top left at x, y. */
+  place(display: P, x: number, y: number): void
+  /** settle clears the position place gave display. */
+  settle(display: P): void
+}
+
+/** Dragging is a drag a DragStart handler took. */
+interface Dragging<P> {
+  readonly kind: 'dragging'
+  readonly source: P
+  readonly display: P | null
+  readonly offsetX: number
+  readonly offsetY: number
+  readonly remove: boolean
+  /** over is the panel under the pointer, which heard DragEnter last. */
+  over: P | null
+}
+
+/**
+ * DragState is a drag's progress: idle; pressed on a draggable panel but not
+ * yet moved far enough to drag it; or dragging the display panel the source's
+ * DragStart handler gave.
+ */
+export type DragState<P> =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'pressed'; readonly source: P; x: number; y: number }
+  | Dragging<P>
+
+/**
+ * Drag follows one pointer's presses over a tree of panels and sends them
+ * Panorama's drag events. It knows panels only through a DragHost, so it runs
+ * on any tree, the page's or a test's.
+ */
+export class Drag<P> {
+  private current: DragState<P> = { kind: 'idle' }
+
+  /**
+   * slop is how far the pointer moves before a press on a draggable panel
+   * becomes a drag, so a click on one still activates it.
+   */
+  constructor(
+    private readonly host: DragHost<P>,
+    private readonly slop = 4,
+  ) {}
+
+  /** state is the drag's progress. */
+  get state(): DragState<P> {
+    return this.current
+  }
+
+  /**
+   * press takes the pointer's press on panel at x, y, and reports whether it
+   * landed in a draggable panel, which a drag may start from.
+   */
+  press(panel: P | null, x: number, y: number): boolean {
+    // Hold the nearest draggable panel, while no drag runs.
+    if (this.current.kind !== 'idle' || panel === null) return false
+    const source = this.host.source(panel)
+    if (source === null) return false
+    this.current = { kind: 'pressed', source, x, y }
+    return true
+  }
+
+  /** move takes the pointer's move to x, y, over panel. */
+  move(panel: P | null, x: number, y: number): void {
+    // A press becomes a drag past the slop; a drag carries its panel.
+    const state = this.current
+    if (state.kind === 'pressed') {
+      if (Math.hypot(x - state.x, y - state.y) >= this.slop)
+        this.start(state, panel, x, y)
+      return
+    }
+    if (state.kind !== 'dragging') return
+    if (state.display !== null)
+      this.host.place(state.display, x - state.offsetX, y - state.offsetY)
+    this.hover(state, panel)
+  }
+
+  /**
+   * release takes the pointer's release over panel, and reports whether it
+   * ended a drag, so the press is not also a click.
+   */
+  release(panel: P | null): boolean {
+    // A press that never became a drag is a click; a drag drops where the
+    // pointer is, then ends.
+    const state = this.current
+    if (state.kind !== 'dragging') {
+      this.current = { kind: 'idle' }
+      return false
+    }
+    this.hover(state, panel)
+    if (state.remove && state.display !== null) this.host.settle(state.display)
+    if (state.over !== null)
+      this.host.fire(state.over, 'DragDrop', state.display)
+    this.end(state)
+    return true
+  }
+
+  /** cancel ends a drag with no drop, as when the pointer is lost. */
+  cancel(): void {
+    const state = this.current
+    this.current = { kind: 'idle' }
+    if (state.kind === 'dragging') this.end(state)
+  }
+
+  // start asks the pressed source's handlers to take the drag, and lifts the
+  // display panel they give at the pointer's x, y, over panel.
+  private start(
+    pressed: Extract<DragState<P>, { kind: 'pressed' }>,
+    panel: P | null,
+    x: number,
+    y: number,
+  ): void {
+    // Without a handler that takes it, the press stays a press.
+    const { source } = pressed
+    const settings: DragSettings<P> = {
+      removePositionBeforeDrop: true,
+      offsetX: unset,
+      offsetY: unset,
+      displayPanel: null,
+    }
+    this.current = { kind: 'idle' }
+    const took = this.host.fire(source, 'DragStart', settings)
+    const display = settings.displayPanel ?? null
+    if (!took && display === null) return
+
+    // Hold the display panel where the press took hold of the source,
+    // unless the handler gave an offset.
+    const origin = this.host.origin(source)
+    const offset = (given: number, from: number) =>
+      given === unset ? from : Number(given)
+    const state: Dragging<P> = {
+      kind: 'dragging',
+      source,
+      display,
+      offsetX: offset(settings.offsetX, pressed.x - origin.x),
+      offsetY: offset(settings.offsetY, pressed.y - origin.y),
+      remove: Boolean(settings.removePositionBeforeDrop),
+      over: null,
+    }
+    this.current = state
+    if (display !== null) {
+      this.host.lift(display)
+      this.host.place(display, x - state.offsetX, y - state.offsetY)
+    }
+    this.hover(state, panel)
+  }
+
+  // end leaves the panel under the drag, then tells the source it is over.
+  private end(state: Dragging<P>): void {
+    this.current = { kind: 'idle' }
+    this.hover(state, null)
+    this.host.fire(state.source, 'DragEnd', state.display)
+  }
+
+  // hover moves the drag onto panel, leaving the panel it was over first.
+  private hover(state: Dragging<P>, panel: P | null): void {
+    // Leave the old panel before entering the new one.
+    if (panel === state.over) return
+    const left = state.over
+    state.over = panel
+    if (left !== null) this.host.fire(left, 'DragLeave', state.display)
+    if (panel !== null) this.host.fire(panel, 'DragEnter', state.display)
+  }
+}
+
+/**
+ * Drags runs the page's drags from its pointer events. It keeps mouse at the
+ * pointer's position in window pixels, as Panorama's MousePosition reports
+ * it, which a script reads while it drags.
  */
 export class Drags {
-  private drag: Drag = { state: 'idle' }
+  private readonly drag = new Drag<DomPanel>({
+    source: (panel) => {
+      let source: DomPanel | null = panel
+      while (source && !source.IsDraggable()) source = source.GetParent()
+      return source?.enabled ? source : null
+    },
+    fire: (panel, event, value) => panel.fire(event, value),
+    origin: (panel) => {
+      const bounds = panel.element.getBoundingClientRect()
+      return stage(top(panel), bounds.left, bounds.top)
+    },
+    lift: (display) => {
+      // The display panel rides above every panel and takes no pointer, so
+      // the panel under it hears the drag.
+      top(display).element.append(display.element)
+      display.element.style.pointerEvents = 'none'
+      display.style.zIndex = '1001'
+    },
+    place: (display, x, y) => {
+      if (!display.IsValid()) return
+      display.style.x = `${Math.round(x)}px`
+      display.style.y = `${Math.round(y)}px`
+    },
+    settle: (display) => {
+      if (!display.IsValid()) return
+      display.style.x = ''
+      display.style.y = ''
+    },
+  })
+
+  /** pointer is the pointer that pressed, while a press or drag runs. */
+  private pointer = -1
+  /** root is the top panel the press is on, whose units the drag uses. */
+  private root: DomPanel | null = null
   private watching = false
 
   /**
@@ -88,140 +293,46 @@ export class Drags {
   private down(event: PointerEvent): void {
     // Take only the primary button, and only when no drag runs.
     this.point(event)
-    if (event.button !== 0 || this.drag.state !== 'idle') return
-    let source = this.panelAt(event.target as Element | null)
-    while (source && !source.IsDraggable()) source = source.GetParent()
-    if (!source?.enabled) return
+    if (event.button !== 0 || this.drag.state.kind !== 'idle') return
+    const panel = this.panelAt(event.target as Element | null)
+    if (!panel) return
+    const root = top(panel)
+    const { x, y } = stage(root, event.clientX, event.clientY)
+    if (!this.drag.press(panel, x, y)) return
 
     // Keep the browser from selecting text or dragging an image instead.
     event.preventDefault()
-    this.drag = {
-      state: 'pressed',
-      source,
-      pointer: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-    }
+    this.pointer = event.pointerId
+    this.root = root
   }
 
-  // move starts the drag past the slop, then carries its display panel and
-  // tells the panels the pointer crosses.
+  // move carries the drag with the pointer that pressed.
   private move(event: PointerEvent): void {
-    // Follow only the pointer that pressed.
     this.point(event)
-    const drag = this.drag
-    if (drag.state === 'idle' || drag.pointer !== event.pointerId) return
-
-    // A press becomes a drag past the slop; a drag carries its panel.
-    if (drag.state === 'pressed') {
-      const moved = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
-      if (moved >= slop) this.start(drag.source, drag.pointer)
-      return
-    }
-    this.carry(drag.callbacks)
-    this.over(drag, this.under(event))
+    if (!this.root || event.pointerId !== this.pointer) return
+    const { x, y } = stage(this.root, event.clientX, event.clientY)
+    this.drag.move(this.under(event), x, y)
   }
 
-  // start asks the pressed panel's handlers to take the drag, and lifts the
-  // display panel they give above the page.
-  private start(source: DomPanel, pointer: number): void {
-    // Without a handler that takes it, the press stays a press.
-    const callbacks: DragCallbacks = {
-      displayPanel: null,
-      offsetX: 0,
-      offsetY: 0,
-    }
-    if (!source.fire('DragStart', callbacks)) {
-      this.drag = { state: 'idle' }
-      return
-    }
-
-    // The display panel rides above every panel and takes no pointer, so
-    // the panel under it hears the drag.
-    const display = callbacks.displayPanel
-    if (display) {
-      top(source).element.append(display.element)
-      display.element.style.pointerEvents = 'none'
-      display.style.zIndex = '1001'
-    }
-    this.drag = { state: 'dragging', source, pointer, callbacks, target: null }
-    this.carry(callbacks)
-  }
-
-  // up drops on the panel under the pointer and ends the drag.
+  // up drops where the pointer is, and keeps the release from clicking
+  // there after a drag.
   private up(event: PointerEvent): void {
-    // A release of a press that never moved is a click.
     this.point(event)
-    const drag = this.drag
-    if (drag.state === 'idle' || drag.pointer !== event.pointerId) return
-    if (drag.state === 'pressed') {
-      this.drag = { state: 'idle' }
-      return
-    }
-
-    // Drop where the pointer is, and keep the release from clicking there.
-    this.over(drag, this.under(event))
-    const display = drag.callbacks.displayPanel
-    drag.target?.fire('DragDrop', display)
-    this.end(drag)
-    swallowClick()
+    if (!this.root || event.pointerId !== this.pointer) return
+    this.root = null
+    if (this.drag.release(this.under(event))) swallowClick()
   }
 
   // cancel ends a drag with no drop, as when the pointer is lost or the
   // player presses Escape.
   private cancel(): void {
-    // A press just ends; a drag leaves its target and ends.
-    const drag = this.drag
-    if (drag.state === 'pressed') this.drag = { state: 'idle' }
-    if (drag.state !== 'dragging') return
-    this.over(drag, null)
-    this.end(drag)
-  }
-
-  // end leaves the target and tells the dragged panel the drag is over.
-  private end(drag: Extract<Drag, { state: 'dragging' }>): void {
-    // Leave the target, then end on the dragged panel once idle.
-    const display = drag.callbacks.displayPanel
-    drag.target?.fire('DragLeave', display)
-    drag.target = null
-    this.drag = { state: 'idle' }
-    drag.source.fire('DragEnd', display)
-  }
-
-  // over moves the drag's target to panel, leaving the last one first.
-  private over(
-    drag: Extract<Drag, { state: 'dragging' }>,
-    panel: DomPanel | null,
-  ): void {
-    // Leave the old target before entering the new one.
-    if (panel === drag.target) return
-    const display = drag.callbacks.displayPanel
-    drag.target?.fire('DragLeave', display)
-    drag.target = panel
-    panel?.fire('DragEnter', display)
+    this.root = null
+    this.drag.cancel()
   }
 
   // under returns the panel under the pointer, past the display panel.
   private under(event: PointerEvent): DomPanel | null {
-    const element = document.elementFromPoint(event.clientX, event.clientY)
-    return this.panelAt(element)
-  }
-
-  // carry puts the display panel at the pointer, less the offsets, in the
-  // units of the page's top panel.
-  private carry(callbacks: DragCallbacks): void {
-    // Measure the top panel's scale on the page.
-    const display = callbacks.displayPanel
-    if (!display?.IsValid()) return
-    const screen = top(display).element
-    const bounds = screen.getBoundingClientRect()
-    const scale = bounds.width / (screen.offsetWidth || 1)
-
-    // Put the display panel's corner the offsets from the pointer.
-    const x = (this.mouse.x - bounds.left) / scale - callbacks.offsetX
-    const y = (this.mouse.y - bounds.top) / scale - callbacks.offsetY
-    display.style.x = `${Math.round(x)}px`
-    display.style.y = `${Math.round(y)}px`
+    return this.panelAt(document.elementFromPoint(event.clientX, event.clientY))
   }
 
   // point keeps mouse at the pointer.
@@ -229,6 +340,14 @@ export class Drags {
     this.mouse.x = event.clientX
     this.mouse.y = event.clientY
   }
+}
+
+// stage converts a window position to the units of root, the page's top
+// panel, which may be scaled on the page.
+function stage(root: DomPanel, x: number, y: number): { x: number; y: number } {
+  const bounds = root.element.getBoundingClientRect()
+  const scale = bounds.width / (root.element.offsetWidth || 1)
+  return { x: (x - bounds.left) / scale, y: (y - bounds.top) / scale }
 }
 
 // top returns the page's top panel above panel.

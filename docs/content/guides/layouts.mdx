@@ -13,8 +13,11 @@ and when the player presses one, the press comes back to the element's
 - A layout without content to load draws an empty panel and logs one line in
   the game's console.
 - The `modlock dev` preview page draws the layout from the mod's latest build,
-  with its panels, inline styles and style sheets, but runs none of its
-  scripts.
+  with its panels, inline styles and style sheets, and runs its scripts,
+  snippets, tooltips and drags. Its sheets see the game's base `@define`
+  names from `citadel_base_styles.css`, such as `sans` and `goldColor`. The
+  page serves each layout at `/layout/<mod>/<path>`, where `<mod>` is the
+  mod's slug or its whole addon name, as a game path to the layout names it.
 - A host with its own interface script loads layouts by passing `Layouts` to
   the `Drawing` in `panorama/src/draw.ts`. `AddonLayouts`, for example, loads
   each layout from the `addon` that the screen's tree names. Modlock's own

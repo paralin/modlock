@@ -36,7 +36,7 @@ function draw(value) {
 slots.forEach(({ panel }, i) => {
   // A drag starts only from a slot that holds an item, and shows a label with
   // the item's name under the cursor.
-  $.RegisterEventHandler('DragStart', panel, (_id, drag) => {
+  $.RegisterEventHandler('DragStart', panel, (_panel, drag) => {
     const item = bag[i]
     if (!item) return false
     dragged = i
@@ -66,7 +66,7 @@ slots.forEach(({ panel }, i) => {
     }
     return true
   })
-  $.RegisterEventHandler('DragEnd', panel, (_id, ghost) => {
+  $.RegisterEventHandler('DragEnd', panel, (_panel, ghost) => {
     ghost.DeleteAsync(0)
     dragged = -1
     return true

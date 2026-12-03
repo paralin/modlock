@@ -556,13 +556,19 @@ export class DomPanel implements Panel {
 
   /**
    * fire runs this panel's handler for a panel event, then each handler
-   * above it, until one returns true, passing each the id of its own panel
-   * and then values, as Panorama does for drag events. It reports whether a
-   * handler took the event.
+   * above it, until one returns true, passing each its own panel and then
+   * values, as Panorama does for drag events. It reports whether a handler
+   * took the event. A handler that throws passes the event on.
    */
   fire(event: string, ...values: unknown[]): boolean {
     for (const panel of ancestors(this)) {
-      if (panel.handlers.get(event)?.(panel.id, ...values) === true) return true
+      const handler = panel.handlers.get(event)
+      if (!handler) continue
+      try {
+        if (handler(panel, ...values) === true) return true
+      } catch (error: unknown) {
+        console.debug(`${event} handler:`, error)
+      }
     }
     return false
   }
