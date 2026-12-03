@@ -18,15 +18,26 @@ export function stockOf(overlay: Overlay): ReturnType<MenuHost['stock']> {
   return overlay === Overlay.ESCAPE_MENU ? 'escape' : 'other'
 }
 
+/** OverlayPanel is what OverlayReader reads of the game's HUD panels. */
+export interface OverlayPanel {
+  IsValid(): boolean
+  BHasClass(name: string): boolean
+  BHasKeyFocus?(): boolean
+  FindChild(id: string): OverlayPanel | null
+  FindChildTraverse(id: string): OverlayPanel | null
+  GetChildCount(): number
+  GetChild(index: number): OverlayPanel | null
+}
+
 /**
  * OverlayReader reads the game's HUD for the overlay that holds the player's
  * input. It keeps the chat box and the shop it found, since a follower reads
  * them every tick, and finds them again once the game replaces them.
  */
 export class OverlayReader {
-  private readonly found = new Map<string, Panel>()
+  private readonly found = new Map<string, OverlayPanel>()
 
-  constructor(private readonly game: Panel) {}
+  constructor(private readonly game: OverlayPanel) {}
 
   /** read names the first open overlay, in the order the Overlay enum gives. */
   read(): Overlay {
@@ -57,7 +68,7 @@ export class OverlayReader {
     return Overlay.NONE
   }
 
-  private find(id: string): Panel | null {
+  private find(id: string): OverlayPanel | null {
     // A kept panel the game has since deleted is found again.
     const kept = this.found.get(id)
     if (kept?.IsValid()) return kept
