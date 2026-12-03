@@ -344,7 +344,7 @@ message Pawn {
 
   // Score is the player's scoreboard, absent when the game's scoreboard
   // cannot be read.
-  optional Score score = 16;
+  optional PlayerScore score = 16;
 
   // CameraPosition is where the player's camera was in their latest command,
   // shoulder offset included; a ray from it along camera_angles passes
@@ -363,9 +363,9 @@ message Pawn {
   int32 ability_unlocks = 20;
 }
 
-// Score is one player's scoreboard counters since the match began, as the
-// game counts them.
-message Score {
+// PlayerScore is one player's scoreboard counters since the match began, as
+// the game counts them.
+message PlayerScore {
   int32 kills = 1;
   int32 deaths = 2;
   int32 assists = 3;

@@ -2447,7 +2447,7 @@ export type Pawn = {
 	carryingUrn: boolean?,
 	-- score is the player's scoreboard, absent when the game's scoreboard
 	-- cannot be read.
-	score: Score?,
+	score: PlayerScore?,
 	-- cameraPosition is where the player's camera was in their latest command,
 	-- shoulder offset included; a ray from it along camera_angles passes
 	-- through the reticle. Absent for a bot and on hosts that cannot read
@@ -2482,7 +2482,7 @@ modlock.Pawn = {
 		eyePosition: Vector?,
 		velocity: Vector?,
 		carryingUrn: boolean?,
-		score: Score?,
+		score: PlayerScore?,
 		cameraPosition: Vector?,
 		effectiveMaxHealth: number?,
 		abilityPoints: number?,
@@ -2496,9 +2496,9 @@ modlock.Pawn = {
 	end,
 }
 
--- Score is one player's scoreboard counters since the match began, as the
--- game counts them.
-export type Score = {
+-- PlayerScore is one player's scoreboard counters since the match began, as
+-- the game counts them.
+export type PlayerScore = {
 	kills: number,
 	deaths: number,
 	assists: number,
@@ -2514,9 +2514,9 @@ export type Score = {
 	netWorth: number,
 }
 
--- Score holds the constructor of a Score.
-modlock.Score = {
-	-- of returns a Score with fields, each field left out taking the
+-- PlayerScore holds the constructor of a PlayerScore.
+modlock.PlayerScore = {
+	-- of returns a PlayerScore with fields, each field left out taking the
 	-- value it has when the host's message omits it.
 	of = function(fields: {
 		kills: number?,
@@ -2527,8 +2527,8 @@ modlock.Score = {
 		heroDamage: number?,
 		heroHealing: number?,
 		netWorth: number?,
-	}?): Score
-		local value = wire.decode(schema, "Score", "")
+	}?): PlayerScore
+		local value = wire.decode(schema, "PlayerScore", "")
 		for name, field in (fields or {}) :: { [string]: any } do
 			value[name] = field
 		end
@@ -5564,13 +5564,13 @@ schema.Pawn = {
 	{ number = 13, name = "eyePosition", kind = "message", message = "Vec3" },
 	{ number = 14, name = "velocity", kind = "message", message = "Vec3" },
 	{ number = 15, name = "carryingUrn", kind = "bool", optional = true },
-	{ number = 16, name = "score", kind = "message", optional = true, message = "Score" },
+	{ number = 16, name = "score", kind = "message", optional = true, message = "PlayerScore" },
 	{ number = 17, name = "cameraPosition", kind = "message", optional = true, message = "Vec3" },
 	{ number = 18, name = "effectiveMaxHealth", kind = "int32", optional = true },
 	{ number = 19, name = "abilityPoints", kind = "int32" },
 	{ number = 20, name = "abilityUnlocks", kind = "int32" },
 }
-schema.Score = {
+schema.PlayerScore = {
 	{ number = 1, name = "kills", kind = "int32" },
 	{ number = 2, name = "deaths", kind = "int32" },
 	{ number = 3, name = "assists", kind = "int32" },

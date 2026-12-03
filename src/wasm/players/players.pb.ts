@@ -1250,7 +1250,7 @@ export interface Pawn {
    * Score is the player's scoreboard, absent when the game's scoreboard
    * cannot be read.
    */
-  score?: Score
+  score?: PlayerScore
   /**
    * CameraPosition is where the player's camera was in their latest command,
    * shoulder offset included; a ray from it along camera_angles passes
@@ -1291,7 +1291,7 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
     [13, 'eye_position', 11, 0, Vec3.codec],
     [14, 'velocity', 11, 0, Vec3.codec],
     [15, 'carrying_urn', 8, 4],
-    [16, 'score', 11, 0, Score.codec],
+    [16, 'score', 11, 0, PlayerScore.codec],
     [17, 'camera_position', 11, 0, Vec3.codec],
     [18, 'effective_max_health', 5, 4],
     [19, 'ability_points', 5],
@@ -1357,7 +1357,7 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
             m.carryingUrn = r.bool()
             break
           case 16:
-            m.score = Score.decode(r, r.delimited(), m.score ?? {})
+            m.score = PlayerScore.decode(r, r.delimited(), m.score ?? {})
             break
           case 17:
             m.cameraPosition = Vec3.decode(
@@ -1444,7 +1444,7 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
       }
       {
         const v = m.score
-        if (v != null) Score.writeField(w, 16, v)
+        if (v != null) PlayerScore.writeField(w, 16, v)
       }
       {
         const v = m.cameraPosition
@@ -1467,12 +1467,12 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
 )
 
 /**
- * Score is one player's scoreboard counters since the match began, as the
- * game counts them.
+ * PlayerScore is one player's scoreboard counters since the match began, as
+ * the game counts them.
  *
- * @generated from message modlock.wasm.players.Score
+ * @generated from message modlock.wasm.players.PlayerScore
  */
-export interface Score {
+export interface PlayerScore {
   kills?: number
   deaths?: number
   assists?: number
@@ -1498,9 +1498,9 @@ export interface Score {
   netWorth?: number
 }
 
-export const Score: MessageType<Score> =
-  /* @__PURE__ */ createMessageType<Score>(
-    'modlock.wasm.players.Score',
+export const PlayerScore: MessageType<PlayerScore> =
+  /* @__PURE__ */ createMessageType<PlayerScore>(
+    'modlock.wasm.players.PlayerScore',
     () => [
       [1, 'kills', 5],
       [2, 'deaths', 5],
@@ -1512,7 +1512,7 @@ export const Score: MessageType<Score> =
       [8, 'net_worth', 5],
     ],
     {
-      decode: (r: BinaryReader, end: number, m: Score): Score => {
+      decode: (r: BinaryReader, end: number, m: PlayerScore): PlayerScore => {
         while (r.pos < end) {
           const t = r.tag()
           if ((t & 7) === 4) return m
@@ -1547,7 +1547,7 @@ export const Score: MessageType<Score> =
         }
         return m
       },
-      encode: (m: Score, w: Writer): void => {
+      encode: (m: PlayerScore, w: Writer): void => {
         {
           const v = m.kills
           if (v) w.uint32(8).int32(v)

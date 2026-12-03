@@ -2633,7 +2633,7 @@ class Pawn:
     carrying_urn: bool | None = None
     # score is the player's scoreboard, absent when the game's scoreboard
     # cannot be read.
-    score: Score | None = None
+    score: PlayerScore | None = None
     # camera_position is where the player's camera was in their latest command,
     # shoulder offset included; a ray from it along camera_angles passes
     # through the reticle. Absent for a bot and on hosts that cannot read
@@ -2656,9 +2656,9 @@ class Pawn:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
-class Score:
-    """Score is one player's scoreboard counters since the match began, as the
-    game counts them.
+class PlayerScore:
+    """PlayerScore is one player's scoreboard counters since the match began, as
+    the game counts them.
     """
 
     kills: int = 0
@@ -2677,10 +2677,10 @@ class Score:
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
-        """of returns a Score with fields, each field left out taking the
+        """of returns a PlayerScore with fields, each field left out taking the
         value it has when the host's message omits it.
         """
-        return dataclasses.replace(wire.decode(_SCHEMA, "Score", b""), **fields)
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerScore", b""), **fields)
 
 
 # CameraValue is a value for a camera param: a number for every param but
@@ -5474,15 +5474,15 @@ _SCHEMA: wire.Schema = {
             wire.Field(13, "eye_position", "message", message="Vec3"),
             wire.Field(14, "velocity", "message", message="Vec3"),
             wire.Field(15, "carrying_urn", "bool", optional=True),
-            wire.Field(16, "score", "message", optional=True, message="Score"),
+            wire.Field(16, "score", "message", optional=True, message="PlayerScore"),
             wire.Field(17, "camera_position", "message", optional=True, message="Vec3"),
             wire.Field(18, "effective_max_health", "int32", optional=True),
             wire.Field(19, "ability_points", "int32"),
             wire.Field(20, "ability_unlocks", "int32"),
         ],
     ),
-    "Score": (
-        Score,
+    "PlayerScore": (
+        PlayerScore,
         [
             wire.Field(1, "kills", "int32"),
             wire.Field(2, "deaths", "int32"),

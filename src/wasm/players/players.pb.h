@@ -197,6 +197,10 @@ class PlayerReturnedEvent;
 struct PlayerReturnedEventDefaultTypeInternal;
 MODLOCK_API extern PlayerReturnedEventDefaultTypeInternal _PlayerReturnedEvent_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull PlayerReturnedEvent_class_data_;
+class PlayerScore;
+struct PlayerScoreDefaultTypeInternal;
+MODLOCK_API extern PlayerScoreDefaultTypeInternal _PlayerScore_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull PlayerScore_class_data_;
 class PlayersChangedEvent;
 struct PlayersChangedEventDefaultTypeInternal;
 MODLOCK_API extern PlayersChangedEventDefaultTypeInternal _PlayersChangedEvent_default_instance_;
@@ -221,10 +225,6 @@ class RolesTable;
 struct RolesTableDefaultTypeInternal;
 MODLOCK_API extern RolesTableDefaultTypeInternal _RolesTable_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull RolesTable_class_data_;
-class Score;
-struct ScoreDefaultTypeInternal;
-MODLOCK_API extern ScoreDefaultTypeInternal _Score_default_instance_;
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Score_class_data_;
 class SelectHeroRequest;
 struct SelectHeroRequestDefaultTypeInternal;
 MODLOCK_API extern SelectHeroRequestDefaultTypeInternal _SelectHeroRequest_default_instance_;
@@ -1624,280 +1624,6 @@ class MODLOCK_API SelectHeroRequest final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SelectHeroRequest_class_data_;
 // -------------------------------------------------------------------
 
-class MODLOCK_API Score final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.players.Score) */ {
- public:
-  inline Score() : Score(nullptr) {}
-  ~Score() PROTOBUF_FINAL;
-
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(Score* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
-    SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(Score));
-  }
-#endif
-
-  template <typename = void>
-  explicit PROTOBUF_CONSTEXPR Score(::google::protobuf::internal::ConstantInitialized);
-
-  inline Score(const Score& from) : Score(nullptr, from) {}
-  inline Score(Score&& from) noexcept
-      : Score(nullptr, ::std::move(from)) {}
-  inline Score& operator=(const Score& from) {
-    CopyFrom(from);
-    return *this;
-  }
-  inline Score& operator=(Score&& from) noexcept {
-    if (this == &from) return *this;
-    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
-      InternalSwap(&from);
-    } else {
-      CopyFrom(from);
-    }
-    return *this;
-  }
-
-  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
-  }
-  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
-  }
-
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
-    return GetDescriptor();
-  }
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
-    return default_instance().GetMetadata().descriptor;
-  }
-  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
-    return default_instance().GetMetadata().reflection;
-  }
-  static const Score& default_instance() {
-    return *reinterpret_cast<const Score*>(
-        &_Score_default_instance_);
-  }
-  static constexpr int kIndexInFileMessages = 15;
-  friend void swap(Score& a, Score& b) { a.Swap(&b); }
-  inline void Swap(Score* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
-      InternalSwap(other);
-    } else {
-      ::google::protobuf::internal::GenericSwap(this, other);
-    }
-  }
-  void UnsafeArenaSwap(Score* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    ABSL_DCHECK(GetArena() == other->GetArena());
-    InternalSwap(other);
-  }
-
-  // implements Message ----------------------------------------------
-
-  Score* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<Score>(arena);
-  }
-  using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const Score& from);
-  using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const Score& from) { Score::MergeImpl(*this, from); }
-
-  private:
-  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
-                        const ::google::protobuf::MessageLite& from_msg);
-
-  public:
-  bool IsInitialized() const {
-    return true;
-  }
-  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
-  #if defined(PROTOBUF_CUSTOM_VTABLE)
-  private:
-  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
-
-  public:
-  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
-    return _InternalSerialize(*this, target, stream);
-  }
-  #else   // PROTOBUF_CUSTOM_VTABLE
-  ::size_t ByteSizeLong() const final;
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
-  #endif  // PROTOBUF_CUSTOM_VTABLE
-  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
-
-  private:
-  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static void SharedDtor(MessageLite& self);
-  void InternalSwap(Score* PROTOBUF_NONNULL other);
- private:
-  template <typename T>
-  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.Score"; }
-
-  explicit Score(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  Score(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Score& from);
-  Score(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, Score&& from) noexcept
-      : Score(arena) {
-    *this = ::std::move(from);
-  }
-  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
-  static void* PROTOBUF_NONNULL PlacementNew_(
-      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static constexpr auto InternalNewImpl_();
-
- public:
-  static constexpr auto InternalGenerateClassData_();
-
-  ::google::protobuf::Metadata GetMetadata() const;
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-  enum : int {
-    kKillsFieldNumber = 1,
-    kDeathsFieldNumber = 2,
-    kAssistsFieldNumber = 3,
-    kLastHitsFieldNumber = 4,
-    kDeniesFieldNumber = 5,
-    kHeroDamageFieldNumber = 6,
-    kHeroHealingFieldNumber = 7,
-    kNetWorthFieldNumber = 8,
-  };
-  // int32 kills = 1;
-  void clear_kills() ;
-  ::int32_t kills() const;
-  void set_kills(::int32_t value);
-
-  private:
-  ::int32_t _internal_kills() const;
-  void _internal_set_kills(::int32_t value);
-
-  public:
-  // int32 deaths = 2;
-  void clear_deaths() ;
-  ::int32_t deaths() const;
-  void set_deaths(::int32_t value);
-
-  private:
-  ::int32_t _internal_deaths() const;
-  void _internal_set_deaths(::int32_t value);
-
-  public:
-  // int32 assists = 3;
-  void clear_assists() ;
-  ::int32_t assists() const;
-  void set_assists(::int32_t value);
-
-  private:
-  ::int32_t _internal_assists() const;
-  void _internal_set_assists(::int32_t value);
-
-  public:
-  // int32 last_hits = 4;
-  void clear_last_hits() ;
-  ::int32_t last_hits() const;
-  void set_last_hits(::int32_t value);
-
-  private:
-  ::int32_t _internal_last_hits() const;
-  void _internal_set_last_hits(::int32_t value);
-
-  public:
-  // int32 denies = 5;
-  void clear_denies() ;
-  ::int32_t denies() const;
-  void set_denies(::int32_t value);
-
-  private:
-  ::int32_t _internal_denies() const;
-  void _internal_set_denies(::int32_t value);
-
-  public:
-  // int32 hero_damage = 6;
-  void clear_hero_damage() ;
-  ::int32_t hero_damage() const;
-  void set_hero_damage(::int32_t value);
-
-  private:
-  ::int32_t _internal_hero_damage() const;
-  void _internal_set_hero_damage(::int32_t value);
-
-  public:
-  // int32 hero_healing = 7;
-  void clear_hero_healing() ;
-  ::int32_t hero_healing() const;
-  void set_hero_healing(::int32_t value);
-
-  private:
-  ::int32_t _internal_hero_healing() const;
-  void _internal_set_hero_healing(::int32_t value);
-
-  public:
-  // int32 net_worth = 8;
-  void clear_net_worth() ;
-  ::int32_t net_worth() const;
-  void set_net_worth(::int32_t value);
-
-  private:
-  ::int32_t _internal_net_worth() const;
-  void _internal_set_net_worth(::int32_t value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.players.Score)
- private:
-  class _Internal;
-  friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 8,
-                                   0, 0,
-                                   2>
-      _table_;
-
-  friend class ::google::protobuf::MessageLite;
-  friend class ::google::protobuf::Arena;
-  template <typename T>
-  friend class ::google::protobuf::Arena::InternalHelper;
-  using InternalArenaConstructable_ = void;
-  using DestructorSkippable_ = void;
-  struct Impl_ {
-    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const Score& from_msg);
-    ::google::protobuf::internal::HasBits<1> _has_bits_;
-    ::google::protobuf::internal::CachedSize _cached_size_;
-    ::int32_t kills_;
-    ::int32_t deaths_;
-    ::int32_t assists_;
-    ::int32_t last_hits_;
-    ::int32_t denies_;
-    ::int32_t hero_damage_;
-    ::int32_t hero_healing_;
-    ::int32_t net_worth_;
-    PROTOBUF_TSAN_DECLARE_MEMBER
-  };
-  union { Impl_ _impl_; };
-  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
-};
-
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Score_class_data_;
-// -------------------------------------------------------------------
-
 class MODLOCK_API RestoredEvent final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.players.RestoredEvent) */ {
  public:
@@ -2305,6 +2031,280 @@ class MODLOCK_API ResetHeroRequest final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ResetHeroRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API PlayerScore final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.players.PlayerScore) */ {
+ public:
+  inline PlayerScore() : PlayerScore(nullptr) {}
+  ~PlayerScore() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(PlayerScore* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(PlayerScore));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR PlayerScore(::google::protobuf::internal::ConstantInitialized);
+
+  inline PlayerScore(const PlayerScore& from) : PlayerScore(nullptr, from) {}
+  inline PlayerScore(PlayerScore&& from) noexcept
+      : PlayerScore(nullptr, ::std::move(from)) {}
+  inline PlayerScore& operator=(const PlayerScore& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline PlayerScore& operator=(PlayerScore&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const PlayerScore& default_instance() {
+    return *reinterpret_cast<const PlayerScore*>(
+        &_PlayerScore_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 15;
+  friend void swap(PlayerScore& a, PlayerScore& b) { a.Swap(&b); }
+  inline void Swap(PlayerScore* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(PlayerScore* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  PlayerScore* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<PlayerScore>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const PlayerScore& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const PlayerScore& from) { PlayerScore::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(PlayerScore* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.PlayerScore"; }
+
+  explicit PlayerScore(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  PlayerScore(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const PlayerScore& from);
+  PlayerScore(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, PlayerScore&& from) noexcept
+      : PlayerScore(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kKillsFieldNumber = 1,
+    kDeathsFieldNumber = 2,
+    kAssistsFieldNumber = 3,
+    kLastHitsFieldNumber = 4,
+    kDeniesFieldNumber = 5,
+    kHeroDamageFieldNumber = 6,
+    kHeroHealingFieldNumber = 7,
+    kNetWorthFieldNumber = 8,
+  };
+  // int32 kills = 1;
+  void clear_kills() ;
+  ::int32_t kills() const;
+  void set_kills(::int32_t value);
+
+  private:
+  ::int32_t _internal_kills() const;
+  void _internal_set_kills(::int32_t value);
+
+  public:
+  // int32 deaths = 2;
+  void clear_deaths() ;
+  ::int32_t deaths() const;
+  void set_deaths(::int32_t value);
+
+  private:
+  ::int32_t _internal_deaths() const;
+  void _internal_set_deaths(::int32_t value);
+
+  public:
+  // int32 assists = 3;
+  void clear_assists() ;
+  ::int32_t assists() const;
+  void set_assists(::int32_t value);
+
+  private:
+  ::int32_t _internal_assists() const;
+  void _internal_set_assists(::int32_t value);
+
+  public:
+  // int32 last_hits = 4;
+  void clear_last_hits() ;
+  ::int32_t last_hits() const;
+  void set_last_hits(::int32_t value);
+
+  private:
+  ::int32_t _internal_last_hits() const;
+  void _internal_set_last_hits(::int32_t value);
+
+  public:
+  // int32 denies = 5;
+  void clear_denies() ;
+  ::int32_t denies() const;
+  void set_denies(::int32_t value);
+
+  private:
+  ::int32_t _internal_denies() const;
+  void _internal_set_denies(::int32_t value);
+
+  public:
+  // int32 hero_damage = 6;
+  void clear_hero_damage() ;
+  ::int32_t hero_damage() const;
+  void set_hero_damage(::int32_t value);
+
+  private:
+  ::int32_t _internal_hero_damage() const;
+  void _internal_set_hero_damage(::int32_t value);
+
+  public:
+  // int32 hero_healing = 7;
+  void clear_hero_healing() ;
+  ::int32_t hero_healing() const;
+  void set_hero_healing(::int32_t value);
+
+  private:
+  ::int32_t _internal_hero_healing() const;
+  void _internal_set_hero_healing(::int32_t value);
+
+  public:
+  // int32 net_worth = 8;
+  void clear_net_worth() ;
+  ::int32_t net_worth() const;
+  void set_net_worth(::int32_t value);
+
+  private:
+  ::int32_t _internal_net_worth() const;
+  void _internal_set_net_worth(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.players.PlayerScore)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 8,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const PlayerScore& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::int32_t kills_;
+    ::int32_t deaths_;
+    ::int32_t assists_;
+    ::int32_t last_hits_;
+    ::int32_t denies_;
+    ::int32_t hero_damage_;
+    ::int32_t hero_healing_;
+    ::int32_t net_worth_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull PlayerScore_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API PlayerRequest final : public ::google::protobuf::Message
@@ -6956,19 +6956,19 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
   ::modlock::geometry::Vec3* PROTOBUF_NONNULL _internal_mutable_velocity();
 
   public:
-  // optional .modlock.wasm.players.Score score = 16;
+  // optional .modlock.wasm.players.PlayerScore score = 16;
   bool has_score() const;
   void clear_score() ;
-  const ::modlock::wasm::players::Score& score() const;
-  [[nodiscard]] ::modlock::wasm::players::Score* PROTOBUF_NULLABLE release_score();
-  ::modlock::wasm::players::Score* PROTOBUF_NONNULL mutable_score();
-  void set_allocated_score(::modlock::wasm::players::Score* PROTOBUF_NULLABLE value);
-  void unsafe_arena_set_allocated_score(::modlock::wasm::players::Score* PROTOBUF_NULLABLE value);
-  ::modlock::wasm::players::Score* PROTOBUF_NULLABLE unsafe_arena_release_score();
+  const ::modlock::wasm::players::PlayerScore& score() const;
+  [[nodiscard]] ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE release_score();
+  ::modlock::wasm::players::PlayerScore* PROTOBUF_NONNULL mutable_score();
+  void set_allocated_score(::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_score(::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE unsafe_arena_release_score();
 
   private:
-  const ::modlock::wasm::players::Score& _internal_score() const;
-  ::modlock::wasm::players::Score* PROTOBUF_NONNULL _internal_mutable_score();
+  const ::modlock::wasm::players::PlayerScore& _internal_score() const;
+  ::modlock::wasm::players::PlayerScore* PROTOBUF_NONNULL _internal_mutable_score();
 
   public:
   // optional .modlock.geometry.Vec3 camera_position = 17;
@@ -7151,7 +7151,7 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
     ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE camera_angles_;
     ::modlock::geometry::Vec3* PROTOBUF_NULLABLE eye_position_;
     ::modlock::geometry::Vec3* PROTOBUF_NULLABLE velocity_;
-    ::modlock::wasm::players::Score* PROTOBUF_NULLABLE score_;
+    ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE score_;
     ::modlock::geometry::Vec3* PROTOBUF_NULLABLE camera_position_;
     ::uint32_t entity_;
     ::uint32_t hero_;
@@ -13224,7 +13224,7 @@ inline void Pawn::_internal_set_carrying_urn(bool value) {
   _impl_.carrying_urn_ = value;
 }
 
-// optional .modlock.wasm.players.Score score = 16;
+// optional .modlock.wasm.players.PlayerScore score = 16;
 inline bool Pawn::has_score() const {
   bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000020U);
   PROTOBUF_ASSUME(!value || _impl_.score_ != nullptr);
@@ -13236,22 +13236,22 @@ inline void Pawn::clear_score() {
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000020U);
 }
-inline const ::modlock::wasm::players::Score& Pawn::_internal_score() const {
+inline const ::modlock::wasm::players::PlayerScore& Pawn::_internal_score() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
-  const ::modlock::wasm::players::Score* p = _impl_.score_;
-  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::players::Score&>(::modlock::wasm::players::_Score_default_instance_);
+  const ::modlock::wasm::players::PlayerScore* p = _impl_.score_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::players::PlayerScore&>(::modlock::wasm::players::_PlayerScore_default_instance_);
 }
-inline const ::modlock::wasm::players::Score& Pawn::score() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+inline const ::modlock::wasm::players::PlayerScore& Pawn::score() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
   // @@protoc_insertion_point(field_get:modlock.wasm.players.Pawn.score)
   return _internal_score();
 }
 inline void Pawn::unsafe_arena_set_allocated_score(
-    ::modlock::wasm::players::Score* PROTOBUF_NULLABLE value) {
+    ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (GetArena() == nullptr) {
     delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.score_);
   }
-  _impl_.score_ = reinterpret_cast<::modlock::wasm::players::Score*>(value);
+  _impl_.score_ = reinterpret_cast<::modlock::wasm::players::PlayerScore*>(value);
   if (value != nullptr) {
     SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   } else {
@@ -13259,11 +13259,11 @@ inline void Pawn::unsafe_arena_set_allocated_score(
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.players.Pawn.score)
 }
-inline ::modlock::wasm::players::Score* PROTOBUF_NULLABLE Pawn::release_score() {
+inline ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE Pawn::release_score() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
   ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
-  ::modlock::wasm::players::Score* released = _impl_.score_;
+  ::modlock::wasm::players::PlayerScore* released = _impl_.score_;
   _impl_.score_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
     auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
@@ -13278,31 +13278,31 @@ inline ::modlock::wasm::players::Score* PROTOBUF_NULLABLE Pawn::release_score() 
   }
   return released;
 }
-inline ::modlock::wasm::players::Score* PROTOBUF_NULLABLE Pawn::unsafe_arena_release_score() {
+inline ::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE Pawn::unsafe_arena_release_score() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.players.Pawn.score)
 
   ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
-  ::modlock::wasm::players::Score* temp = _impl_.score_;
+  ::modlock::wasm::players::PlayerScore* temp = _impl_.score_;
   _impl_.score_ = nullptr;
   return temp;
 }
-inline ::modlock::wasm::players::Score* PROTOBUF_NONNULL Pawn::_internal_mutable_score() {
+inline ::modlock::wasm::players::PlayerScore* PROTOBUF_NONNULL Pawn::_internal_mutable_score() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.score_ == nullptr) {
-    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::players::Score>(GetArena());
-    _impl_.score_ = reinterpret_cast<::modlock::wasm::players::Score*>(p);
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::players::PlayerScore>(GetArena());
+    _impl_.score_ = reinterpret_cast<::modlock::wasm::players::PlayerScore*>(p);
   }
   return _impl_.score_;
 }
-inline ::modlock::wasm::players::Score* PROTOBUF_NONNULL Pawn::mutable_score()
+inline ::modlock::wasm::players::PlayerScore* PROTOBUF_NONNULL Pawn::mutable_score()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
   SetHasBit(_impl_._has_bits_[0], 0x00000020U);
-  ::modlock::wasm::players::Score* _msg = _internal_mutable_score();
+  ::modlock::wasm::players::PlayerScore* _msg = _internal_mutable_score();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.players.Pawn.score)
   return _msg;
 }
-inline void Pawn::set_allocated_score(::modlock::wasm::players::Score* PROTOBUF_NULLABLE value) {
+inline void Pawn::set_allocated_score(::modlock::wasm::players::PlayerScore* PROTOBUF_NULLABLE value) {
   ::google::protobuf::Arena* message_arena = GetArena();
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (message_arena == nullptr) {
@@ -13319,7 +13319,7 @@ inline void Pawn::set_allocated_score(::modlock::wasm::players::Score* PROTOBUF_
     ClearHasBit(_impl_._has_bits_[0], 0x00000020U);
   }
 
-  _impl_.score_ = reinterpret_cast<::modlock::wasm::players::Score*>(value);
+  _impl_.score_ = reinterpret_cast<::modlock::wasm::players::PlayerScore*>(value);
   // @@protoc_insertion_point(field_set_allocated:modlock.wasm.players.Pawn.score)
 }
 
@@ -13497,204 +13497,204 @@ inline void Pawn::_internal_set_ability_unlocks(::int32_t value) {
 
 // -------------------------------------------------------------------
 
-// Score
+// PlayerScore
 
 // int32 kills = 1;
-inline void Score::clear_kills() {
+inline void PlayerScore::clear_kills() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.kills_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000001U);
 }
-inline ::int32_t Score::kills() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.kills)
+inline ::int32_t PlayerScore::kills() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.kills)
   return _internal_kills();
 }
-inline void Score::set_kills(::int32_t value) {
+inline void PlayerScore::set_kills(::int32_t value) {
   _internal_set_kills(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000001U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.kills)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.kills)
 }
-inline ::int32_t Score::_internal_kills() const {
+inline ::int32_t PlayerScore::_internal_kills() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.kills_;
 }
-inline void Score::_internal_set_kills(::int32_t value) {
+inline void PlayerScore::_internal_set_kills(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.kills_ = value;
 }
 
 // int32 deaths = 2;
-inline void Score::clear_deaths() {
+inline void PlayerScore::clear_deaths() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.deaths_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000002U);
 }
-inline ::int32_t Score::deaths() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.deaths)
+inline ::int32_t PlayerScore::deaths() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.deaths)
   return _internal_deaths();
 }
-inline void Score::set_deaths(::int32_t value) {
+inline void PlayerScore::set_deaths(::int32_t value) {
   _internal_set_deaths(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000002U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.deaths)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.deaths)
 }
-inline ::int32_t Score::_internal_deaths() const {
+inline ::int32_t PlayerScore::_internal_deaths() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.deaths_;
 }
-inline void Score::_internal_set_deaths(::int32_t value) {
+inline void PlayerScore::_internal_set_deaths(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.deaths_ = value;
 }
 
 // int32 assists = 3;
-inline void Score::clear_assists() {
+inline void PlayerScore::clear_assists() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.assists_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000004U);
 }
-inline ::int32_t Score::assists() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.assists)
+inline ::int32_t PlayerScore::assists() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.assists)
   return _internal_assists();
 }
-inline void Score::set_assists(::int32_t value) {
+inline void PlayerScore::set_assists(::int32_t value) {
   _internal_set_assists(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000004U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.assists)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.assists)
 }
-inline ::int32_t Score::_internal_assists() const {
+inline ::int32_t PlayerScore::_internal_assists() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.assists_;
 }
-inline void Score::_internal_set_assists(::int32_t value) {
+inline void PlayerScore::_internal_set_assists(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.assists_ = value;
 }
 
 // int32 last_hits = 4;
-inline void Score::clear_last_hits() {
+inline void PlayerScore::clear_last_hits() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.last_hits_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000008U);
 }
-inline ::int32_t Score::last_hits() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.last_hits)
+inline ::int32_t PlayerScore::last_hits() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.last_hits)
   return _internal_last_hits();
 }
-inline void Score::set_last_hits(::int32_t value) {
+inline void PlayerScore::set_last_hits(::int32_t value) {
   _internal_set_last_hits(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000008U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.last_hits)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.last_hits)
 }
-inline ::int32_t Score::_internal_last_hits() const {
+inline ::int32_t PlayerScore::_internal_last_hits() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.last_hits_;
 }
-inline void Score::_internal_set_last_hits(::int32_t value) {
+inline void PlayerScore::_internal_set_last_hits(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.last_hits_ = value;
 }
 
 // int32 denies = 5;
-inline void Score::clear_denies() {
+inline void PlayerScore::clear_denies() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.denies_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000010U);
 }
-inline ::int32_t Score::denies() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.denies)
+inline ::int32_t PlayerScore::denies() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.denies)
   return _internal_denies();
 }
-inline void Score::set_denies(::int32_t value) {
+inline void PlayerScore::set_denies(::int32_t value) {
   _internal_set_denies(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000010U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.denies)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.denies)
 }
-inline ::int32_t Score::_internal_denies() const {
+inline ::int32_t PlayerScore::_internal_denies() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.denies_;
 }
-inline void Score::_internal_set_denies(::int32_t value) {
+inline void PlayerScore::_internal_set_denies(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.denies_ = value;
 }
 
 // int32 hero_damage = 6;
-inline void Score::clear_hero_damage() {
+inline void PlayerScore::clear_hero_damage() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.hero_damage_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000020U);
 }
-inline ::int32_t Score::hero_damage() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.hero_damage)
+inline ::int32_t PlayerScore::hero_damage() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.hero_damage)
   return _internal_hero_damage();
 }
-inline void Score::set_hero_damage(::int32_t value) {
+inline void PlayerScore::set_hero_damage(::int32_t value) {
   _internal_set_hero_damage(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000020U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.hero_damage)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.hero_damage)
 }
-inline ::int32_t Score::_internal_hero_damage() const {
+inline ::int32_t PlayerScore::_internal_hero_damage() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.hero_damage_;
 }
-inline void Score::_internal_set_hero_damage(::int32_t value) {
+inline void PlayerScore::_internal_set_hero_damage(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.hero_damage_ = value;
 }
 
 // int32 hero_healing = 7;
-inline void Score::clear_hero_healing() {
+inline void PlayerScore::clear_hero_healing() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.hero_healing_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000040U);
 }
-inline ::int32_t Score::hero_healing() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.hero_healing)
+inline ::int32_t PlayerScore::hero_healing() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.hero_healing)
   return _internal_hero_healing();
 }
-inline void Score::set_hero_healing(::int32_t value) {
+inline void PlayerScore::set_hero_healing(::int32_t value) {
   _internal_set_hero_healing(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000040U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.hero_healing)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.hero_healing)
 }
-inline ::int32_t Score::_internal_hero_healing() const {
+inline ::int32_t PlayerScore::_internal_hero_healing() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.hero_healing_;
 }
-inline void Score::_internal_set_hero_healing(::int32_t value) {
+inline void PlayerScore::_internal_set_hero_healing(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.hero_healing_ = value;
 }
 
 // int32 net_worth = 8;
-inline void Score::clear_net_worth() {
+inline void PlayerScore::clear_net_worth() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.net_worth_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
                   0x00000080U);
 }
-inline ::int32_t Score::net_worth() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.players.Score.net_worth)
+inline ::int32_t PlayerScore::net_worth() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.PlayerScore.net_worth)
   return _internal_net_worth();
 }
-inline void Score::set_net_worth(::int32_t value) {
+inline void PlayerScore::set_net_worth(::int32_t value) {
   _internal_set_net_worth(value);
   SetHasBit(_impl_._has_bits_[0], 0x00000080U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.players.Score.net_worth)
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.PlayerScore.net_worth)
 }
-inline ::int32_t Score::_internal_net_worth() const {
+inline ::int32_t PlayerScore::_internal_net_worth() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return _impl_.net_worth_;
 }
-inline void Score::_internal_set_net_worth(::int32_t value) {
+inline void PlayerScore::_internal_set_net_worth(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.net_worth_ = value;
 }

@@ -969,7 +969,7 @@ type Pawn struct {
 	CarryingUrn *bool `protobuf:"varint,15,opt,name=carrying_urn,json=carryingUrn,proto3,oneof" json:"carryingUrn,omitempty"`
 	// Score is the player's scoreboard, absent when the game's scoreboard
 	// cannot be read.
-	Score *Score `protobuf:"bytes,16,opt,name=score,proto3,oneof" json:"score,omitempty"`
+	Score *PlayerScore `protobuf:"bytes,16,opt,name=score,proto3,oneof" json:"score,omitempty"`
 	// CameraPosition is where the player's camera was in their latest command,
 	// shoulder offset included; a ray from it along camera_angles passes
 	// through the reticle. Absent for a bot and on hosts that cannot read
@@ -1095,7 +1095,7 @@ func (x *Pawn) GetCarryingUrn() bool {
 	return false
 }
 
-func (x *Pawn) GetScore() *Score {
+func (x *Pawn) GetScore() *PlayerScore {
 	if x != nil {
 		return x.Score
 	}
@@ -1130,9 +1130,9 @@ func (x *Pawn) GetAbilityUnlocks() int32 {
 	return 0
 }
 
-// Score is one player's scoreboard counters since the match began, as the
-// game counts them.
-type Score struct {
+// PlayerScore is one player's scoreboard counters since the match began, as
+// the game counts them.
+type PlayerScore struct {
 	unknownFields []byte
 	Kills         int32 `protobuf:"varint,1,opt,name=kills,proto3" json:"kills,omitempty"`
 	Deaths        int32 `protobuf:"varint,2,opt,name=deaths,proto3" json:"deaths,omitempty"`
@@ -1149,62 +1149,62 @@ type Score struct {
 	NetWorth int32 `protobuf:"varint,8,opt,name=net_worth,json=netWorth,proto3" json:"netWorth,omitempty"`
 }
 
-func (x *Score) Reset() {
-	*x = Score{}
+func (x *PlayerScore) Reset() {
+	*x = PlayerScore{}
 }
 
-func (*Score) ProtoMessage() {}
+func (*PlayerScore) ProtoMessage() {}
 
-func (x *Score) GetKills() int32 {
+func (x *PlayerScore) GetKills() int32 {
 	if x != nil {
 		return x.Kills
 	}
 	return 0
 }
 
-func (x *Score) GetDeaths() int32 {
+func (x *PlayerScore) GetDeaths() int32 {
 	if x != nil {
 		return x.Deaths
 	}
 	return 0
 }
 
-func (x *Score) GetAssists() int32 {
+func (x *PlayerScore) GetAssists() int32 {
 	if x != nil {
 		return x.Assists
 	}
 	return 0
 }
 
-func (x *Score) GetLastHits() int32 {
+func (x *PlayerScore) GetLastHits() int32 {
 	if x != nil {
 		return x.LastHits
 	}
 	return 0
 }
 
-func (x *Score) GetDenies() int32 {
+func (x *PlayerScore) GetDenies() int32 {
 	if x != nil {
 		return x.Denies
 	}
 	return 0
 }
 
-func (x *Score) GetHeroDamage() int32 {
+func (x *PlayerScore) GetHeroDamage() int32 {
 	if x != nil {
 		return x.HeroDamage
 	}
 	return 0
 }
 
-func (x *Score) GetHeroHealing() int32 {
+func (x *PlayerScore) GetHeroHealing() int32 {
 	if x != nil {
 		return x.HeroHealing
 	}
 	return 0
 }
 
-func (x *Score) GetNetWorth() int32 {
+func (x *PlayerScore) GetNetWorth() int32 {
 	if x != nil {
 		return x.NetWorth
 	}
@@ -2911,11 +2911,11 @@ func (m *Pawn) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
-func (m *Score) CloneVT() *Score {
+func (m *PlayerScore) CloneVT() *PlayerScore {
 	if m == nil {
-		return (*Score)(nil)
+		return (*PlayerScore)(nil)
 	}
-	r := new(Score)
+	r := new(PlayerScore)
 	r.Kills = m.Kills
 	r.Deaths = m.Deaths
 	r.Assists = m.Assists
@@ -2930,7 +2930,7 @@ func (m *Score) CloneVT() *Score {
 	return r
 }
 
-func (m *Score) CloneMessageVT() protobuf_go_lite.CloneMessage {
+func (m *PlayerScore) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -4025,7 +4025,7 @@ func (this *Pawn) EqualMessageVT(thatMsg any) bool {
 	return this.EqualVT(that)
 }
 
-func (this *Score) EqualVT(that *Score) bool {
+func (this *PlayerScore) EqualVT(that *PlayerScore) bool {
 	if this == that {
 		return true
 	} else if this == nil || that == nil {
@@ -4058,8 +4058,8 @@ func (this *Score) EqualVT(that *Score) bool {
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
-func (this *Score) EqualMessageVT(thatMsg any) bool {
-	that, ok := thatMsg.(*Score)
+func (this *PlayerScore) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlayerScore)
 	if !ok {
 		return false
 	}
@@ -6277,7 +6277,7 @@ func (x *Pawn) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				x.Score = nil
 				return
 			}
-			x.Score = &Score{}
+			x.Score = &PlayerScore{}
 			x.Score.UnmarshalProtoJSON(s.WithField("score", true))
 		case "camera_position", "cameraPosition":
 			if s.ReadNil() {
@@ -6309,8 +6309,8 @@ func (x *Pawn) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
-// MarshalProtoJSON marshals the Score message to JSON.
-func (x *Score) MarshalProtoJSON(s *json.MarshalState) {
+// MarshalProtoJSON marshals the PlayerScore message to JSON.
+func (x *PlayerScore) MarshalProtoJSON(s *json.MarshalState) {
 	if x == nil {
 		s.WriteNil()
 		return
@@ -6360,13 +6360,13 @@ func (x *Score) MarshalProtoJSON(s *json.MarshalState) {
 	s.WriteObjectEnd()
 }
 
-// MarshalJSON marshals the Score to JSON.
-func (x *Score) MarshalJSON() ([]byte, error) {
+// MarshalJSON marshals the PlayerScore to JSON.
+func (x *PlayerScore) MarshalJSON() ([]byte, error) {
 	return json.DefaultMarshalerConfig.Marshal(x)
 }
 
-// UnmarshalProtoJSON unmarshals the Score message from JSON.
-func (x *Score) UnmarshalProtoJSON(s *json.UnmarshalState) {
+// UnmarshalProtoJSON unmarshals the PlayerScore message from JSON.
+func (x *PlayerScore) UnmarshalProtoJSON(s *json.UnmarshalState) {
 	if s.ReadNil() {
 		return
 	}
@@ -6402,8 +6402,8 @@ func (x *Score) UnmarshalProtoJSON(s *json.UnmarshalState) {
 	})
 }
 
-// UnmarshalJSON unmarshals the Score from JSON.
-func (x *Score) UnmarshalJSON(b []byte) error {
+// UnmarshalJSON unmarshals the PlayerScore from JSON.
+func (x *PlayerScore) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -9478,7 +9478,7 @@ func (m *Pawn) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *Score) MarshalVT() (dAtA []byte, err error) {
+func (m *PlayerScore) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -9491,12 +9491,12 @@ func (m *Score) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *Score) MarshalToVT(dAtA []byte) (int, error) {
+func (m *PlayerScore) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *Score) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *PlayerScore) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -11558,7 +11558,7 @@ func (m *Pawn) SizeVT() (n int) {
 	return n
 }
 
-func (m *Score) SizeVT() (n int) {
+func (m *PlayerScore) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -12571,9 +12571,9 @@ func (x *Pawn) String() string {
 	return x.MarshalProtoText()
 }
 
-func (x *Score) MarshalProtoText() string {
+func (x *PlayerScore) MarshalProtoText() string {
 	var sb protobuf_go_lite.TextBuilder
-	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Score")
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlayerScore")
 	if x.Kills != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "kills")
 		protobuf_go_lite.TextWriteInt(&sb, x.Kills)
@@ -12609,7 +12609,7 @@ func (x *Score) MarshalProtoText() string {
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
-func (x *Score) String() string {
+func (x *PlayerScore) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -14588,7 +14588,7 @@ func (m *Pawn) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			if m.Score == nil {
-				m.Score = &Score{}
+				m.Score = &PlayerScore{}
 			}
 			if err := m.Score.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
 				return err
@@ -14660,7 +14660,7 @@ func (m *Pawn) UnmarshalVT(dAtA []byte) error {
 	return nil
 }
 
-func (m *Score) UnmarshalVT(dAtA []byte) error {
+func (m *PlayerScore) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	var err error
@@ -14674,10 +14674,10 @@ func (m *Score) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: Score: wiretype end group for non-group")
+			return fmt.Errorf("proto: PlayerScore: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: Score: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: PlayerScore: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:

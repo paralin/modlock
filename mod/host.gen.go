@@ -715,9 +715,9 @@ type PlayerPawn = playerspb.PlayerPawn
 // before a hero is selected.
 type Pawn = playerspb.Pawn
 
-// Score is one player's scoreboard counters since the match began, as the
-// game counts them.
-type Score = playerspb.Score
+// PlayerScore is one player's scoreboard counters since the match began, as
+// the game counts them.
+type PlayerScore = playerspb.PlayerScore
 
 // CameraHold keeps a param where it is.
 type CameraHold = playerspb.CameraHold

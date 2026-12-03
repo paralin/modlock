@@ -3140,7 +3140,7 @@ export interface Pawn {
    * score is the player's scoreboard, absent when the game's scoreboard
    * cannot be read.
    */
-  readonly score?: Score
+  readonly score?: PlayerScore
   /**
    * cameraPosition is where the player's camera was in their latest command,
    * shoulder offset included; a ray from it along camera_angles passes
@@ -3177,7 +3177,7 @@ function fromPawn(message: playersPb.Pawn): Pawn {
     eyePosition: vector(message.eyePosition),
     velocity: vector(message.velocity),
     carryingUrn: message.carryingUrn,
-    score: message.score === undefined ? undefined : fromScore(message.score),
+    score: message.score === undefined ? undefined : fromPlayerScore(message.score),
     cameraPosition: message.cameraPosition === undefined ? undefined : vector(message.cameraPosition),
     effectiveMaxHealth: message.effectiveMaxHealth,
     abilityPoints: message.abilityPoints ?? 0,
@@ -3197,10 +3197,10 @@ export const Pawn = {
 }
 
 /**
- * Score is one player's scoreboard counters since the match began, as the
- * game counts them.
+ * PlayerScore is one player's scoreboard counters since the match began, as
+ * the game counts them.
  */
-export interface Score {
+export interface PlayerScore {
   readonly kills: number
   readonly deaths: number
   readonly assists: number
@@ -3218,8 +3218,8 @@ export interface Score {
   readonly netWorth: number
 }
 
-/** fromScore decodes a Score. */
-function fromScore(message: playersPb.Score): Score {
+/** fromPlayerScore decodes a PlayerScore. */
+function fromPlayerScore(message: playersPb.PlayerScore): PlayerScore {
   return {
     kills: message.kills ?? 0,
     deaths: message.deaths ?? 0,
@@ -3232,14 +3232,14 @@ function fromScore(message: playersPb.Score): Score {
   }
 }
 
-/** Score holds the constructor of a Score. */
-export const Score = {
+/** PlayerScore holds the constructor of a PlayerScore. */
+export const PlayerScore = {
   /**
-   * of returns a Score with fields, each field left out taking the
+   * of returns a PlayerScore with fields, each field left out taking the
    * value it has when the host's message omits it.
    */
-  of(fields: Partial<Score> = {}): Score {
-    return { ...fromScore({}), ...fields }
+  of(fields: Partial<PlayerScore> = {}): PlayerScore {
+    return { ...fromPlayerScore({}), ...fields }
   },
 }
 

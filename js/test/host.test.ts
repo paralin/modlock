@@ -11,8 +11,10 @@ import {
 } from '../../src/wasm/players/players.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 import { CCitadel_BreakableProp, create } from '../src/entities.js'
+import * as generated from '../src/host.gen.js'
 import { type Pawn, Player } from '../src/host.gen.js'
 import { bind, call, deliver } from '../src/host.js'
+import * as modlock from '../src/index.js'
 import { onFrame } from '../src/index.js'
 import { setPawnCache } from '../src/pawns.js'
 
@@ -211,4 +213,16 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(methods()).toEqual(['Pawn', 'Pawn'])
   })
   setPawnCache(true)
+})
+
+test('every generated constructor is reachable from the package root', () => {
+  // An explicit export in index.ts silently shadows a star export of the
+  // same name, so a handwritten export must never reuse a message's name.
+  const root = modlock as Record<string, unknown>
+  const constructors = Object.entries(generated).filter(
+    ([, value]) => typeof (value as { of?: unknown }).of === 'function',
+  )
+  expect(constructors.length).toBeGreaterThan(0)
+  const shadowed = constructors.filter(([name, value]) => root[name] !== value)
+  expect(shadowed.map(([name]) => name)).toEqual([])
 })
