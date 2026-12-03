@@ -5,9 +5,11 @@ package fetch
 import (
 	"context"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/pkg/errors"
 )
@@ -52,15 +54,23 @@ func File(ctx context.Context, url, path string) error {
 	return file.Close()
 }
 
+// filesName names the list of an install's files that Install writes inside
+// it last, one slash-separated path per line.
+const filesName = ".modlock-files"
+
 // Install fills dir once: it runs fill on a staging path beside dir and moves
 // the result into place whole, so an interrupted install never looks
-// complete. It does nothing when dir exists. Each install stages in a
-// directory of its own, so installs of one dir may run at once, in one process
-// or several; the first to finish installs, and the rest find dir in place.
-// fill may keep scratch files, such as a downloaded archive, at staging plus a
-// suffix: they share the private directory, which Install removes.
+// complete. It does nothing when dir holds every file its install listed, and
+// installs it again when a file is gone, as when a cache cleaner deleted
+// files and left the directories, or when dir predates the list. Each install
+// stages in a directory of its own, so installs of one dir may run at once,
+// in one process or several; the first to finish installs, and the rest find
+// dir in place. fill may keep scratch files, such as a downloaded archive, at
+// staging plus a suffix: they share the private directory, which Install
+// removes.
 func Install(dir string, fill func(staging string) error) error {
-	if _, err := os.Stat(dir); err == nil {
+	// A whole install stays.
+	if whole(dir) {
 		return nil
 	}
 
@@ -77,13 +87,61 @@ func Install(dir string, fill func(staging string) error) error {
 	if err := fill(staging); err != nil {
 		return err
 	}
+	if err := listFiles(staging); err != nil {
+		return errors.Wrapf(err, "install %s", filepath.Base(dir))
+	}
+
+	// Move a damaged install into the private directory, which removes it
+	// with the scratch files. Another install may have replaced it already.
+	if _, err := os.Stat(dir); err == nil && !whole(dir) {
+		if err := os.Rename(dir, filepath.Join(private, "damaged")); err != nil && !whole(dir) {
+			return errors.Wrapf(err, "replace the damaged install %s", filepath.Base(dir))
+		}
+	}
 
 	// Move it into place, unless another install got there first.
 	if err := os.Rename(staging, dir); err != nil {
-		if _, statErr := os.Stat(dir); statErr == nil {
+		if whole(dir) {
 			return nil
 		}
 		return errors.Wrapf(err, "install %s", filepath.Base(dir))
 	}
 	return nil
+}
+
+// whole reports whether dir holds every regular file its install listed.
+func whole(dir string) bool {
+	list, err := os.ReadFile(filepath.Join(dir, filesName))
+	if err != nil {
+		return false
+	}
+	for name := range strings.Lines(string(list)) {
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(strings.TrimSuffix(name, "\n"))))
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+// listFiles writes the list of the regular files under dir, which must be a
+// directory, into it.
+func listFiles(dir string) error {
+	var list strings.Builder
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		// List regular files alone, by their slash path within dir.
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		name, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		list.WriteString(filepath.ToSlash(name) + "\n")
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, filesName), []byte(list.String()), 0o644)
 }
