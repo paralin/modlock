@@ -113,7 +113,7 @@ local PickupKind: { [any]: any } = {
 
 -- ControllerStream is the state of the stream that brings one player's
 -- controllers to the host, as a mod reads it.
-export type ControllerStream = "none" | "live" | "unfocused" | "stale"
+export type ControllerStream = "none" | "live" | "unfocused" | "stale" | "opening" | "unavailable"
 local ControllerStream: { [any]: any } = {
 	[1] = "none",
 	none = 1,
@@ -123,6 +123,10 @@ local ControllerStream: { [any]: any } = {
 	unfocused = 3,
 	[4] = "stale",
 	stale = 4,
+	[5] = "opening",
+	opening = 5,
+	[6] = "unavailable",
+	unavailable = 6,
 }
 
 -- GamepadButton names one button of the gamepad layout, by position as SDL
@@ -1198,8 +1202,12 @@ export type PlayerControllers = {
 	player: Player,
 	-- stream is the state of the stream that brings them.
 	stream: ControllerStream?,
-	-- controllers lists the player's devices, empty while stream is none.
+	-- controllers lists the player's devices, empty while stream is none,
+	-- opening or unavailable.
 	controllers: { Controller },
+	-- reason says why the stream is unavailable, such as SDL3's load error,
+	-- and is empty in every other state.
+	reason: string,
 }
 
 -- MovementSample is one watched hero's movement on one tick, as the game keeps
@@ -3999,6 +4007,7 @@ schema.PlayerControllers = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "stream", kind = "enum", enum = ControllerStream },
 	{ number = 3, name = "controllers", kind = "message", repeated = true, message = "Controller" },
+	{ number = 4, name = "reason", kind = "string" },
 }
 schema.WatchControllersRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },

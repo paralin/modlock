@@ -58,6 +58,8 @@ MODLOCK_API extern const ::google::protobuf::internal::DescriptorTable descripto
 namespace modlock {
 namespace wasm {
 namespace controllers {
+enum ControllerReader : int;
+extern const uint32_t ControllerReader_internal_data_[];
 enum ControllerStream : int;
 extern const uint32_t ControllerStream_internal_data_[];
 enum GamepadButton : int;
@@ -108,6 +110,9 @@ MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull WatchContro
 namespace google {
 namespace protobuf {
 template <>
+internal::EnumTraitsT<::modlock::wasm::controllers::ControllerReader_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::controllers::ControllerReader>;
+template <>
 internal::EnumTraitsT<::modlock::wasm::controllers::ControllerStream_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::controllers::ControllerStream>;
 template <>
@@ -125,6 +130,8 @@ enum ControllerStream : int {
   CONTROLLER_STREAM_LIVE = 2,
   CONTROLLER_STREAM_UNFOCUSED = 3,
   CONTROLLER_STREAM_STALE = 4,
+  CONTROLLER_STREAM_OPENING = 5,
+  CONTROLLER_STREAM_UNAVAILABLE = 6,
   ControllerStream_INT_MIN_SENTINEL_DO_NOT_USE_ =
       ::std::numeric_limits<::int32_t>::min(),
   ControllerStream_INT_MAX_SENTINEL_DO_NOT_USE_ =
@@ -135,11 +142,11 @@ extern const uint32_t ControllerStream_internal_data_[];
 inline constexpr ControllerStream ControllerStream_MIN =
     static_cast<ControllerStream>(0);
 inline constexpr ControllerStream ControllerStream_MAX =
-    static_cast<ControllerStream>(4);
+    static_cast<ControllerStream>(6);
 inline bool ControllerStream_IsValid(int value) {
-  return 0 <= value && value <= 4;
+  return 0 <= value && value <= 6;
 }
-inline constexpr int ControllerStream_ARRAYSIZE = 4 + 1;
+inline constexpr int ControllerStream_ARRAYSIZE = 6 + 1;
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ControllerStream_descriptor();
 template <typename T>
 const ::std::string& ControllerStream_Name(T value) {
@@ -150,12 +157,49 @@ const ::std::string& ControllerStream_Name(T value) {
 }
 template <>
 inline const ::std::string& ControllerStream_Name(ControllerStream value) {
-  return ::google::protobuf::internal::NameOfDenseEnum<ControllerStream_descriptor, 0, 4>(
+  return ::google::protobuf::internal::NameOfDenseEnum<ControllerStream_descriptor, 0, 6>(
       static_cast<int>(value));
 }
 inline bool ControllerStream_Parse(
     ::absl::string_view name, ControllerStream* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<ControllerStream>(ControllerStream_descriptor(), name,
+                                           value);
+}
+enum ControllerReader : int {
+  CONTROLLER_READER_READING = 0,
+  CONTROLLER_READER_OPENING = 1,
+  CONTROLLER_READER_UNAVAILABLE = 2,
+  ControllerReader_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  ControllerReader_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t ControllerReader_internal_data_[];
+inline constexpr ControllerReader ControllerReader_MIN =
+    static_cast<ControllerReader>(0);
+inline constexpr ControllerReader ControllerReader_MAX =
+    static_cast<ControllerReader>(2);
+inline bool ControllerReader_IsValid(int value) {
+  return 0 <= value && value <= 2;
+}
+inline constexpr int ControllerReader_ARRAYSIZE = 2 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ControllerReader_descriptor();
+template <typename T>
+const ::std::string& ControllerReader_Name(T value) {
+  static_assert(::std::is_same<T, ControllerReader>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to ControllerReader_Name().");
+  return ControllerReader_Name(static_cast<ControllerReader>(value));
+}
+template <>
+inline const ::std::string& ControllerReader_Name(ControllerReader value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<ControllerReader_descriptor, 0, 2>(
+      static_cast<int>(value));
+}
+inline bool ControllerReader_Parse(
+    ::absl::string_view name, ControllerReader* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<ControllerReader>(ControllerReader_descriptor(), name,
                                            value);
 }
 enum GamepadButton : int {
@@ -1884,9 +1928,11 @@ class MODLOCK_API ControllerFrame final : public ::google::protobuf::Message
     kAddedFieldNumber = 4,
     kChangedFieldNumber = 5,
     kRemovedFieldNumber = 6,
+    kReasonFieldNumber = 8,
     kEpochFieldNumber = 1,
     kFullFieldNumber = 2,
     kFocusedFieldNumber = 3,
+    kReaderFieldNumber = 7,
   };
   // repeated .modlock.wasm.controllers.ControllerInfo added = 4;
   int added_size() const;
@@ -1940,6 +1986,21 @@ class MODLOCK_API ControllerFrame final : public ::google::protobuf::Message
   ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL _internal_mutable_removed();
 
   public:
+  // string reason = 8;
+  void clear_reason() ;
+  const ::std::string& reason() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_reason(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_reason();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_reason();
+  void set_allocated_reason(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_reason() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_reason(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_reason();
+
+  public:
   // uint32 epoch = 1;
   void clear_epoch() ;
   ::uint32_t epoch() const;
@@ -1970,12 +2031,22 @@ class MODLOCK_API ControllerFrame final : public ::google::protobuf::Message
   void _internal_set_focused(bool value);
 
   public:
+  // .modlock.wasm.controllers.ControllerReader reader = 7;
+  void clear_reader() ;
+  ::modlock::wasm::controllers::ControllerReader reader() const;
+  void set_reader(::modlock::wasm::controllers::ControllerReader value);
+
+  private:
+  ::modlock::wasm::controllers::ControllerReader _internal_reader() const;
+  void _internal_set_reader(::modlock::wasm::controllers::ControllerReader value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ControllerFrame)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 6,
-                                   2, 0,
+  static const ::google::protobuf::internal::TcParseTable<3, 8,
+                                   2, 63,
                                    2>
       _table_;
 
@@ -2000,9 +2071,11 @@ class MODLOCK_API ControllerFrame final : public ::google::protobuf::Message
     ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::ControllerState > changed_;
     ::google::protobuf::RepeatedField<::uint32_t> removed_;
     ::google::protobuf::internal::CachedSize _removed_cached_byte_size_;
+    ::google::protobuf::internal::ArenaStringPtr reason_;
     ::uint32_t epoch_;
     bool full_;
     bool focused_;
+    int reader_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -2367,6 +2440,7 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
   // accessors -------------------------------------------------------
   enum : int {
     kControllersFieldNumber = 3,
+    kReasonFieldNumber = 4,
     kPlayerFieldNumber = 1,
     kStreamFieldNumber = 2,
   };
@@ -2387,6 +2461,21 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
   const ::modlock::wasm::controllers::Controller& controllers(int index) const;
   ::modlock::wasm::controllers::Controller* PROTOBUF_NONNULL add_controllers();
   const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::Controller>& controllers() const;
+  // string reason = 4;
+  void clear_reason() ;
+  const ::std::string& reason() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_reason(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_reason();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_reason();
+  void set_allocated_reason(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_reason() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_reason(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_reason();
+
+  public:
   // int32 player = 1;
   void clear_player() ;
   ::int32_t player() const;
@@ -2411,8 +2500,8 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<2, 3,
-                                   1, 0,
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   1, 57,
                                    2>
       _table_;
 
@@ -2434,6 +2523,7 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::Controller > controllers_;
+    ::google::protobuf::internal::ArenaStringPtr reason_;
     ::int32_t player_;
     int stream_;
     PROTOBUF_TSAN_DECLARE_MEMBER
@@ -3677,7 +3767,7 @@ inline void ControllerFrame::clear_epoch() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.epoch_ = 0u;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000008U);
+                  0x00000010U);
 }
 inline ::uint32_t ControllerFrame::epoch() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerFrame.epoch)
@@ -3685,7 +3775,7 @@ inline ::uint32_t ControllerFrame::epoch() const {
 }
 inline void ControllerFrame::set_epoch(::uint32_t value) {
   _internal_set_epoch(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerFrame.epoch)
 }
 inline ::uint32_t ControllerFrame::_internal_epoch() const {
@@ -3702,7 +3792,7 @@ inline void ControllerFrame::clear_full() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.full_ = false;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000010U);
+                  0x00000020U);
 }
 inline bool ControllerFrame::full() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerFrame.full)
@@ -3710,7 +3800,7 @@ inline bool ControllerFrame::full() const {
 }
 inline void ControllerFrame::set_full(bool value) {
   _internal_set_full(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerFrame.full)
 }
 inline bool ControllerFrame::_internal_full() const {
@@ -3727,7 +3817,7 @@ inline void ControllerFrame::clear_focused() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.focused_ = false;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000020U);
+                  0x00000040U);
 }
 inline bool ControllerFrame::focused() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerFrame.focused)
@@ -3735,7 +3825,7 @@ inline bool ControllerFrame::focused() const {
 }
 inline void ControllerFrame::set_focused(bool value) {
   _internal_set_focused(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerFrame.focused)
 }
 inline bool ControllerFrame::_internal_focused() const {
@@ -3907,6 +3997,96 @@ inline ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL
 ControllerFrame::_internal_mutable_removed() {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return &_impl_.removed_;
+}
+
+// .modlock.wasm.controllers.ControllerReader reader = 7;
+inline void ControllerFrame::clear_reader() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reader_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000080U);
+}
+inline ::modlock::wasm::controllers::ControllerReader ControllerFrame::reader() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerFrame.reader)
+  return _internal_reader();
+}
+inline void ControllerFrame::set_reader(::modlock::wasm::controllers::ControllerReader value) {
+  _internal_set_reader(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerFrame.reader)
+}
+inline ::modlock::wasm::controllers::ControllerReader ControllerFrame::_internal_reader() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::ControllerReader>(_impl_.reader_);
+}
+inline void ControllerFrame::_internal_set_reader(::modlock::wasm::controllers::ControllerReader value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reader_ = value;
+}
+
+// string reason = 8;
+inline void ControllerFrame::clear_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reason_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline const ::std::string& ControllerFrame::reason() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerFrame.reason)
+  return _internal_reason();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ControllerFrame::set_reason(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  _impl_.reason_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerFrame.reason)
+}
+inline ::std::string* PROTOBUF_NONNULL ControllerFrame::mutable_reason()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ::std::string* _s = _internal_mutable_reason();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.ControllerFrame.reason)
+  return _s;
+}
+inline const ::std::string& ControllerFrame::_internal_reason() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.reason_.Get();
+}
+inline void ControllerFrame::_internal_set_reason(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reason_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ControllerFrame::_internal_mutable_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.reason_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ControllerFrame::release_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.ControllerFrame.reason)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000008U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  auto* released = _impl_.reason_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.reason_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ControllerFrame::set_allocated_reason(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  }
+  _impl_.reason_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.reason_.IsDefault()) {
+    _impl_.reason_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.ControllerFrame.reason)
 }
 
 // -------------------------------------------------------------------
@@ -4344,7 +4524,7 @@ inline void PlayerControllers::clear_player() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.player_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000004U);
 }
 inline ::int32_t PlayerControllers::player() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.PlayerControllers.player)
@@ -4352,7 +4532,7 @@ inline ::int32_t PlayerControllers::player() const {
 }
 inline void PlayerControllers::set_player(::int32_t value) {
   _internal_set_player(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.PlayerControllers.player)
 }
 inline ::int32_t PlayerControllers::_internal_player() const {
@@ -4369,7 +4549,7 @@ inline void PlayerControllers::clear_stream() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.stream_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000004U);
+                  0x00000008U);
 }
 inline ::modlock::wasm::controllers::ControllerStream PlayerControllers::stream() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.PlayerControllers.stream)
@@ -4377,7 +4557,7 @@ inline ::modlock::wasm::controllers::ControllerStream PlayerControllers::stream(
 }
 inline void PlayerControllers::set_stream(::modlock::wasm::controllers::ControllerStream value) {
   _internal_set_stream(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.PlayerControllers.stream)
 }
 inline ::modlock::wasm::controllers::ControllerStream PlayerControllers::_internal_stream() const {
@@ -4443,6 +4623,71 @@ inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::Contro
 PlayerControllers::_internal_mutable_controllers() {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return &_impl_.controllers_;
+}
+
+// string reason = 4;
+inline void PlayerControllers::clear_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reason_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& PlayerControllers::reason() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.PlayerControllers.reason)
+  return _internal_reason();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void PlayerControllers::set_reason(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.reason_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.PlayerControllers.reason)
+}
+inline ::std::string* PROTOBUF_NONNULL PlayerControllers::mutable_reason()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_reason();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.PlayerControllers.reason)
+  return _s;
+}
+inline const ::std::string& PlayerControllers::_internal_reason() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.reason_.Get();
+}
+inline void PlayerControllers::_internal_set_reason(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.reason_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL PlayerControllers::_internal_mutable_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.reason_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE PlayerControllers::release_reason() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.PlayerControllers.reason)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.reason_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.reason_.Set("", GetArena());
+  }
+  return released;
+}
+inline void PlayerControllers::set_allocated_reason(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.reason_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.reason_.IsDefault()) {
+    _impl_.reason_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.PlayerControllers.reason)
 }
 
 // -------------------------------------------------------------------
@@ -4517,6 +4762,12 @@ struct is_proto_enum<::modlock::wasm::controllers::ControllerStream> : std::true
 template <>
 inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::ControllerStream>() {
   return ::modlock::wasm::controllers::ControllerStream_descriptor();
+}
+template <>
+struct is_proto_enum<::modlock::wasm::controllers::ControllerReader> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::ControllerReader>() {
+  return ::modlock::wasm::controllers::ControllerReader_descriptor();
 }
 template <>
 struct is_proto_enum<::modlock::wasm::controllers::GamepadButton> : std::true_type {};

@@ -135,7 +135,7 @@ _PickupKind: dict[Any, Any] = {
 
 # ControllerStream is the state of the stream that brings one player's
 # controllers to the host, as a mod reads it.
-type ControllerStream = Literal["none", "live", "unfocused", "stale"]
+type ControllerStream = Literal["none", "live", "unfocused", "stale", "opening", "unavailable"]
 _ControllerStream: dict[Any, Any] = {
     1: "none",
     "none": 1,
@@ -145,6 +145,10 @@ _ControllerStream: dict[Any, Any] = {
     "unfocused": 3,
     4: "stale",
     "stale": 4,
+    5: "opening",
+    "opening": 5,
+    6: "unavailable",
+    "unavailable": 6,
 }
 
 
@@ -1794,8 +1798,12 @@ class PlayerControllers:
     player: Player
     # stream is the state of the stream that brings them.
     stream: ControllerStream | None = None
-    # controllers lists the player's devices, empty while stream is none.
+    # controllers lists the player's devices, empty while stream is none,
+    # opening or unavailable.
     controllers: list[Controller] = dataclasses.field(default_factory=lambda: list[Controller]())
+    # reason says why the stream is unavailable, such as SDL3's load error,
+    # and is empty in every other state.
+    reason: str = ""
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4506,6 +4514,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "stream", "enum", enum=_ControllerStream),
             wire.Field(3, "controllers", "message", repeated=True, message="Controller"),
+            wire.Field(4, "reason", "string"),
         ],
     ),
     "WatchControllersRequest": (

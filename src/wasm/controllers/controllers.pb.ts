@@ -25,7 +25,8 @@ export enum ControllerStream {
   /**
    * CONTROLLER_STREAM_NONE means no client streams the player's controllers
    * yet: none is linked, the link dropped, or the client has not answered
-   * the watch. A mod sees no controllers.
+   * the watch. A mod sees no controllers, and the player needs the client
+   * running.
    */
   NONE = 1,
 
@@ -47,6 +48,20 @@ export enum ControllerStream {
    * gap does not cut a held throttle; the mod decides what a long one means.
    */
   STALE = 4,
+
+  /**
+   * CONTROLLER_STREAM_OPENING means the client answered and is starting its
+   * reader. Starting can wait on a system prompt that controls access to
+   * input devices, so an opening that lasts is the player's cue to allow it.
+   */
+  OPENING = 5,
+
+  /**
+   * CONTROLLER_STREAM_UNAVAILABLE means the client answered but cannot read
+   * controllers on this PC, for the reason PlayerControllers gives, such as
+   * SDL3 failing to load. The client tries again on the next watch.
+   */
+  UNAVAILABLE = 6,
 }
 
 export const ControllerStream_Enum = /* @__PURE__ */ createEnumType(
@@ -57,6 +72,42 @@ export const ControllerStream_Enum = /* @__PURE__ */ createEnumType(
     [2, 'CONTROLLER_STREAM_LIVE'],
     [3, 'CONTROLLER_STREAM_UNFOCUSED'],
     [4, 'CONTROLLER_STREAM_STALE'],
+    [5, 'CONTROLLER_STREAM_OPENING'],
+    [6, 'CONTROLLER_STREAM_UNAVAILABLE'],
+  ],
+)
+
+/**
+ * ControllerReader is the state of a client's reader, which a frame reports.
+ *
+ * @generated from enum modlock.wasm.controllers.ControllerReader
+ */
+export enum ControllerReader {
+  /**
+   * CONTROLLER_READER_READING means the reader has the devices open and the
+   * frame lists them. Every frame after the first of a reading client
+   * carries it, so it is the zero value.
+   */
+  READING = 0,
+
+  /**
+   * CONTROLLER_READER_OPENING means the reader is loading or starting SDL.
+   */
+  OPENING = 1,
+
+  /**
+   * CONTROLLER_READER_UNAVAILABLE means the reader failed to load or start
+   * SDL, for the frame's reason.
+   */
+  UNAVAILABLE = 2,
+}
+
+export const ControllerReader_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.controllers.ControllerReader',
+  [
+    [0, 'CONTROLLER_READER_READING'],
+    [1, 'CONTROLLER_READER_OPENING'],
+    [2, 'CONTROLLER_READER_UNAVAILABLE'],
   ],
 )
 
@@ -643,6 +694,17 @@ export interface ControllerFrame {
    * Removed lists the ids of the devices detached since the previous frame.
    */
   removed?: number[]
+  /**
+   * Reader is the state of the client's reader. A client answers each want
+   * epoch at once, so while its reader is opening or unavailable it sends a
+   * full frame with that state and no devices, and it sends the devices'
+   * full set once the reader reads.
+   */
+  reader?: ControllerReader
+  /**
+   * Reason says why the reader is unavailable, such as SDL3's load error.
+   */
+  reason?: string
 }
 
 export const ControllerFrame: MessageType<ControllerFrame> =
@@ -655,6 +717,8 @@ export const ControllerFrame: MessageType<ControllerFrame> =
       [4, 'added', 11, 1, ControllerInfo.codec],
       [5, 'changed', 11, 1, ControllerState.codec],
       [6, 'removed', 13, 3],
+      [7, 'reader', 14, 0, ControllerReader_Enum],
+      [8, 'reason', 9],
     ],
     {
       decode: (
@@ -688,6 +752,12 @@ export const ControllerFrame: MessageType<ControllerFrame> =
             case 6:
               for (const e = r.run(t), a = (m.removed ??= []); r.pos < e;)
                 a.push(r.uint32())
+              break
+            case 7:
+              m.reader = r.int32()
+              break
+            case 8:
+              m.reason = r.string()
               break
             default:
               r.skip(t)
@@ -723,6 +793,14 @@ export const ControllerFrame: MessageType<ControllerFrame> =
             for (const e of a) w.uint32(e)
             w.join(s)
           }
+        }
+        {
+          const v = m.reader
+          if (v) w.uint32(56).int32(v)
+        }
+        {
+          const v = m.reason
+          if (v) w.uint32(66).string(v)
         }
       },
     },
@@ -981,9 +1059,15 @@ export interface PlayerControllers {
    */
   stream?: ControllerStream
   /**
-   * Controllers lists the player's devices, empty while Stream is none.
+   * Controllers lists the player's devices, empty while Stream is none,
+   * opening or unavailable.
    */
   controllers?: Controller[]
+  /**
+   * Reason says why the stream is unavailable, such as SDL3's load error,
+   * and is empty in every other state.
+   */
+  reason?: string
 }
 
 export const PlayerControllers: MessageType<PlayerControllers> =
@@ -993,6 +1077,7 @@ export const PlayerControllers: MessageType<PlayerControllers> =
       [1, 'player', 5],
       [2, 'stream', 14, 0, ControllerStream_Enum],
       [3, 'controllers', 11, 1, Controller.codec],
+      [4, 'reason', 9],
     ],
     {
       decode: (
@@ -1015,6 +1100,9 @@ export const PlayerControllers: MessageType<PlayerControllers> =
                 Controller.decode(r, r.delimited(), {}),
               )
               break
+            case 4:
+              m.reason = r.string()
+              break
             default:
               r.skip(t)
           }
@@ -1033,6 +1121,10 @@ export const PlayerControllers: MessageType<PlayerControllers> =
         {
           const a = m.controllers
           if (a != null) for (const e of a) Controller.writeField(w, 3, e)
+        }
+        {
+          const v = m.reason
+          if (v) w.uint32(34).string(v)
         }
       },
     },

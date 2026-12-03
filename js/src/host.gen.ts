@@ -153,6 +153,8 @@ export type ControllerStream =
   | 'live'
   | 'unfocused'
   | 'stale'
+  | 'opening'
+  | 'unavailable'
 
 /** controllerStreamNames decodes each ControllerStream; an unknown value has no name. */
 const controllerStreamNames: Partial<Record<number, ControllerStream>> = {
@@ -160,6 +162,8 @@ const controllerStreamNames: Partial<Record<number, ControllerStream>> = {
   2: 'live',
   3: 'unfocused',
   4: 'stale',
+  5: 'opening',
+  6: 'unavailable',
 }
 
 /**
@@ -1828,8 +1832,16 @@ export interface PlayerControllers {
   readonly player: Player
   /** stream is the state of the stream that brings them. */
   readonly stream?: ControllerStream
-  /** controllers lists the player's devices, empty while stream is none. */
+  /**
+   * controllers lists the player's devices, empty while stream is none,
+   * opening or unavailable.
+   */
   readonly controllers: Controller[]
+  /**
+   * reason says why the stream is unavailable, such as SDL3's load error,
+   * and is empty in every other state.
+   */
+  readonly reason: string
 }
 
 /** fromPlayerControllers decodes a PlayerControllers. */
@@ -1838,6 +1850,7 @@ function fromPlayerControllers(message: controllersPb.PlayerControllers): Player
     player: Player.of(message.player ?? 0),
     stream: controllerStreamNames[message.stream ?? 0],
     controllers: (message.controllers ?? []).map((v) => fromController(v)),
+    reason: message.reason ?? '',
   }
 }
 

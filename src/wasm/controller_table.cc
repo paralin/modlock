@@ -99,7 +99,8 @@ void ControllerTable::Read(const void* watcher,
     auto* player = out->Add();
     player->set_player(slot);
     if (!stream.synced) {
-      player->set_stream(controllers::CONTROLLER_STREAM_NONE);
+      player->set_stream(stream.answer);
+      player->set_reason(stream.reason);
       continue;
     }
     if (now - stream.last > kDeadline) {
@@ -138,6 +139,16 @@ void ControllerTable::Read(const void* watcher,
 }
 
 void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFrame& frame) {
+  // A reader that is not reading replaces the copy with its state.
+  if (frame.reader() != controllers::CONTROLLER_READER_READING) {
+    Drop(stream);
+    stream.answer = frame.reader() == controllers::CONTROLLER_READER_OPENING
+                        ? controllers::CONTROLLER_STREAM_OPENING
+                        : controllers::CONTROLLER_STREAM_UNAVAILABLE;
+    stream.reason = frame.reason();
+    return;
+  }
+
   // A full frame replaces the devices, and the edges of those it no longer
   // lists; a change frame removes the detached ones.
   if (frame.full()) {
@@ -192,10 +203,14 @@ void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFr
   }
   stream.focused = frame.focused();
   stream.synced = true;
+  stream.answer = controllers::CONTROLLER_STREAM_NONE;
+  stream.reason.clear();
 }
 
 void ControllerTable::Drop(Stream& stream) {
   stream.synced = false;
+  stream.answer = controllers::CONTROLLER_STREAM_NONE;
+  stream.reason.clear();
   stream.focused = false;
   stream.devices.clear();
   for (auto& [watcher, edges] : stream.watchers) {

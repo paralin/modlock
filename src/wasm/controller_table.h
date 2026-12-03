@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "google/protobuf/repeated_ptr_field.h"
@@ -18,7 +19,8 @@ namespace modlock::wasm {
 // each time a first watcher appears. A frame applies only while some watcher
 // wants the slot and only for the current epoch, and a change frame only once
 // a full frame synced the copy, so a frame from a closed watch cannot
-// resurrect it. Each watcher keeps the presses and releases since its last
+// resurrect it. Until the client's reader reads, its frames carry the
+// reader's state, which the slot shows as opening or unavailable. Each watcher keeps the presses and releases since its last
 // Read, so a tap between two of its frames reaches it. Everything runs on the
 // engine thread, and a Read costs one copy per watched player whatever rate
 // the client sends at.
@@ -68,11 +70,14 @@ class ControllerTable {
 
   // Stream is one watched slot: its watchers, each one's unread edges by
   // device, and the copy of the client's devices by id once a full frame of
-  // the current epoch synced it.
+  // the current epoch synced it. Before that, answer is the state the
+  // client's reader last reported, with its reason.
   struct Stream {
     std::map<const void*, std::map<uint32_t, Edges>> watchers;
     uint32_t epoch = 0;
     bool synced = false;
+    controllers::ControllerStream answer = controllers::CONTROLLER_STREAM_NONE;
+    std::string reason;
     bool focused = false;
     Clock::time_point last;
     std::map<uint32_t, controllers::Controller> devices;

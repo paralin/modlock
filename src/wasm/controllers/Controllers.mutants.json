@@ -20,11 +20,11 @@
     "name": "The client sends its full set only when it opens: a watch that ends and restarts before the relay never syncs",
     "replace": [
       [
-        "/\\ up /\\ want /\\ sentEpoch # wantEpoch /\\",
-        "/\\ up /\\ want /\\ ~open /\\"
+        "/\\ up /\\ want /\\ Open /\\ sentEpoch # wantEpoch /\\",
+        "/\\ up /\\ want /\\ Open /\\ sentEpoch = 0 /\\"
       ]
     ],
-    "expect": "Recovers"
+    "expect": "Answers"
   },
   {
     "name": "The client never closes on its own: devices stay open after the watch ends",
@@ -34,8 +34,23 @@
   {
     "name": "A dropped link leaves the devices open",
     "replace": [
-      ["open' = FALSE /\\ want' = FALSE", "open' = open /\\ want' = FALSE"]
+      [
+        "reader' = \"idle\" /\\ want' = FALSE",
+        "reader' = reader /\\ want' = FALSE"
+      ]
     ],
     "expect": "OpenOnlyLinked"
+  },
+  {
+    "name": "The client answers only once its reader opens: a blocked SDL init reads as no client",
+    "replace": [["/\\ WF_vars(SendState)", ""]],
+    "expect": "Answers"
+  },
+  {
+    "name": "The host ignores the reader's answer: an unavailable reader reads as no client",
+    "replace": [
+      ["ELSE IF ~synced THEN answer", "ELSE IF ~synced THEN \"none\""]
+    ],
+    "expect": "Answers"
   }
 ]

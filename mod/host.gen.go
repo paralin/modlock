@@ -92,7 +92,8 @@ type ControllerStream = controllerspb.ControllerStream
 const (
 	// ControllerStreamNone means no client streams the player's controllers
 	// yet: none is linked, the link dropped, or the client has not answered
-	// the watch. A mod sees no controllers.
+	// the watch. A mod sees no controllers, and the player needs the client
+	// running.
 	ControllerStreamNone = controllerspb.ControllerStream_CONTROLLER_STREAM_NONE
 	// ControllerStreamLive means frames arrive and the game has focus.
 	ControllerStreamLive = controllerspb.ControllerStream_CONTROLLER_STREAM_LIVE
@@ -104,6 +105,14 @@ const (
 	// within its deadline. The controllers keep their last state, so a short
 	// gap does not cut a held throttle; the mod decides what a long one means.
 	ControllerStreamStale = controllerspb.ControllerStream_CONTROLLER_STREAM_STALE
+	// ControllerStreamOpening means the client answered and is starting its
+	// reader. Starting can wait on a system prompt that controls access to
+	// input devices, so an opening that lasts is the player's cue to allow it.
+	ControllerStreamOpening = controllerspb.ControllerStream_CONTROLLER_STREAM_OPENING
+	// ControllerStreamUnavailable means the client answered but cannot read
+	// controllers on this PC, for the reason PlayerControllers gives, such as
+	// SDL3 failing to load. The client tries again on the next watch.
+	ControllerStreamUnavailable = controllerspb.ControllerStream_CONTROLLER_STREAM_UNAVAILABLE
 )
 
 // GamepadButton names one button of the gamepad layout, by position as SDL

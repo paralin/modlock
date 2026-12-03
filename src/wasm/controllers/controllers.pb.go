@@ -24,7 +24,8 @@ const (
 	ControllerStream_CONTROLLER_STREAM_UNKNOWN ControllerStream = 0
 	// CONTROLLER_STREAM_NONE means no client streams the player's controllers
 	// yet: none is linked, the link dropped, or the client has not answered
-	// the watch. A mod sees no controllers.
+	// the watch. A mod sees no controllers, and the player needs the client
+	// running.
 	ControllerStream_CONTROLLER_STREAM_NONE ControllerStream = 1
 	// CONTROLLER_STREAM_LIVE means frames arrive and the game has focus.
 	ControllerStream_CONTROLLER_STREAM_LIVE ControllerStream = 2
@@ -36,6 +37,14 @@ const (
 	// within its deadline. The controllers keep their last state, so a short
 	// gap does not cut a held throttle; the mod decides what a long one means.
 	ControllerStream_CONTROLLER_STREAM_STALE ControllerStream = 4
+	// CONTROLLER_STREAM_OPENING means the client answered and is starting its
+	// reader. Starting can wait on a system prompt that controls access to
+	// input devices, so an opening that lasts is the player's cue to allow it.
+	ControllerStream_CONTROLLER_STREAM_OPENING ControllerStream = 5
+	// CONTROLLER_STREAM_UNAVAILABLE means the client answered but cannot read
+	// controllers on this PC, for the reason PlayerControllers gives, such as
+	// SDL3 failing to load. The client tries again on the next watch.
+	ControllerStream_CONTROLLER_STREAM_UNAVAILABLE ControllerStream = 6
 )
 
 // Enum value maps for ControllerStream.
@@ -46,13 +55,17 @@ var (
 		2: "CONTROLLER_STREAM_LIVE",
 		3: "CONTROLLER_STREAM_UNFOCUSED",
 		4: "CONTROLLER_STREAM_STALE",
+		5: "CONTROLLER_STREAM_OPENING",
+		6: "CONTROLLER_STREAM_UNAVAILABLE",
 	}
 	ControllerStream_value = map[string]int32{
-		"CONTROLLER_STREAM_UNKNOWN":   0,
-		"CONTROLLER_STREAM_NONE":      1,
-		"CONTROLLER_STREAM_LIVE":      2,
-		"CONTROLLER_STREAM_UNFOCUSED": 3,
-		"CONTROLLER_STREAM_STALE":     4,
+		"CONTROLLER_STREAM_UNKNOWN":     0,
+		"CONTROLLER_STREAM_NONE":        1,
+		"CONTROLLER_STREAM_LIVE":        2,
+		"CONTROLLER_STREAM_UNFOCUSED":   3,
+		"CONTROLLER_STREAM_STALE":       4,
+		"CONTROLLER_STREAM_OPENING":     5,
+		"CONTROLLER_STREAM_UNAVAILABLE": 6,
 	}
 )
 
@@ -64,6 +77,49 @@ func (x ControllerStream) Enum() *ControllerStream {
 
 func (x ControllerStream) String() string {
 	name, valid := ControllerStream_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// ControllerReader is the state of a client's reader, which a frame reports.
+type ControllerReader int32
+
+const (
+	// CONTROLLER_READER_READING means the reader has the devices open and the
+	// frame lists them. Every frame after the first of a reading client
+	// carries it, so it is the zero value.
+	ControllerReader_CONTROLLER_READER_READING ControllerReader = 0
+	// CONTROLLER_READER_OPENING means the reader is loading or starting SDL.
+	ControllerReader_CONTROLLER_READER_OPENING ControllerReader = 1
+	// CONTROLLER_READER_UNAVAILABLE means the reader failed to load or start
+	// SDL, for the frame's reason.
+	ControllerReader_CONTROLLER_READER_UNAVAILABLE ControllerReader = 2
+)
+
+// Enum value maps for ControllerReader.
+var (
+	ControllerReader_name = map[int32]string{
+		0: "CONTROLLER_READER_READING",
+		1: "CONTROLLER_READER_OPENING",
+		2: "CONTROLLER_READER_UNAVAILABLE",
+	}
+	ControllerReader_value = map[string]int32{
+		"CONTROLLER_READER_READING":     0,
+		"CONTROLLER_READER_OPENING":     1,
+		"CONTROLLER_READER_UNAVAILABLE": 2,
+	}
+)
+
+func (x ControllerReader) Enum() *ControllerReader {
+	p := new(ControllerReader)
+	*p = x
+	return p
+}
+
+func (x ControllerReader) String() string {
+	name, valid := ControllerReader_name[int32(x)]
 	if valid {
 		return name
 	}
@@ -455,6 +511,13 @@ type ControllerFrame struct {
 	Changed []*ControllerState `protobuf:"bytes,5,rep,name=changed,proto3" json:"changed,omitempty"`
 	// Removed lists the ids of the devices detached since the previous frame.
 	Removed []uint32 `protobuf:"varint,6,rep,packed,name=removed,proto3" json:"removed,omitempty"`
+	// Reader is the state of the client's reader. A client answers each want
+	// epoch at once, so while its reader is opening or unavailable it sends a
+	// full frame with that state and no devices, and it sends the devices'
+	// full set once the reader reads.
+	Reader ControllerReader `protobuf:"varint,7,opt,name=reader,proto3" json:"reader,omitempty"`
+	// Reason says why the reader is unavailable, such as SDL3's load error.
+	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
 }
 
 func (x *ControllerFrame) Reset() {
@@ -503,6 +566,20 @@ func (x *ControllerFrame) GetRemoved() []uint32 {
 		return x.Removed
 	}
 	return nil
+}
+
+func (x *ControllerFrame) GetReader() ControllerReader {
+	if x != nil {
+		return x.Reader
+	}
+	return ControllerReader_CONTROLLER_READER_READING
+}
+
+func (x *ControllerFrame) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 // ControllerWant asks a player's client to stream their controllers.
@@ -636,8 +713,12 @@ type PlayerControllers struct {
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Stream is the state of the stream that brings them.
 	Stream ControllerStream `protobuf:"varint,2,opt,name=stream,proto3" json:"stream,omitempty"`
-	// Controllers lists the player's devices, empty while Stream is none.
+	// Controllers lists the player's devices, empty while Stream is none,
+	// opening or unavailable.
 	Controllers []*Controller `protobuf:"bytes,3,rep,name=controllers,proto3" json:"controllers,omitempty"`
+	// Reason says why the stream is unavailable, such as SDL3's load error,
+	// and is empty in every other state.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 }
 
 func (x *PlayerControllers) Reset() {
@@ -665,6 +746,13 @@ func (x *PlayerControllers) GetControllers() []*Controller {
 		return x.Controllers
 	}
 	return nil
+}
+
+func (x *PlayerControllers) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 // WatchControllersRequest starts or stops a mod's watch of one player's
@@ -775,6 +863,8 @@ func (m *ControllerFrame) CloneVT() *ControllerFrame {
 	r.Epoch = m.Epoch
 	r.Full = m.Full
 	r.Focused = m.Focused
+	r.Reader = m.Reader
+	r.Reason = m.Reason
 	r.Added = protobuf_go_lite.CloneVTSlice(m.Added)
 	r.Changed = protobuf_go_lite.CloneVTSlice(m.Changed)
 	r.Removed = protobuf_go_lite.CloneSlice(m.Removed)
@@ -863,6 +953,7 @@ func (m *PlayerControllers) CloneVT() *PlayerControllers {
 	r := new(PlayerControllers)
 	r.Player = m.Player
 	r.Stream = m.Stream
+	r.Reason = m.Reason
 	r.Controllers = protobuf_go_lite.CloneVTSlice(m.Controllers)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -1041,6 +1132,12 @@ func (this *ControllerFrame) EqualVT(that *ControllerFrame) bool {
 	if !protobuf_go_lite.EqualSlice(this.Removed, that.Removed) {
 		return false
 	}
+	if this.Reader != that.Reader {
+		return false
+	}
+	if this.Reason != that.Reason {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -1159,6 +1256,9 @@ func (this *PlayerControllers) EqualVT(that *PlayerControllers) bool {
 	if !protobuf_go_lite.EqualVTSliceImplicit(this.Controllers, that.Controllers, func() *Controller { return &Controller{} }) {
 		return false
 	}
+	if this.Reason != that.Reason {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -1230,6 +1330,46 @@ func (x *ControllerStream) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the ControllerStream from JSON.
 func (x *ControllerStream) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ControllerReader to JSON.
+func (x ControllerReader) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), ControllerReader_name)
+}
+
+// MarshalText marshals the ControllerReader to text.
+func (x ControllerReader) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), ControllerReader_name)), nil
+}
+
+// MarshalJSON marshals the ControllerReader to JSON.
+func (x ControllerReader) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ControllerReader from JSON.
+func (x *ControllerReader) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(ControllerReader_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read ControllerReader enum: %v", err)
+		return
+	}
+	*x = ControllerReader(v)
+}
+
+// UnmarshalText unmarshals the ControllerReader from text.
+func (x *ControllerReader) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), ControllerReader_value)
+	if err != nil {
+		return err
+	}
+	*x = ControllerReader(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the ControllerReader from JSON.
+func (x *ControllerReader) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -1691,6 +1831,16 @@ func (x *ControllerFrame) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("removed")
 		s.WriteUint32Array(x.Removed)
 	}
+	if x.Reader != 0 || s.HasField("reader") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reader")
+		x.Reader.MarshalProtoJSON(s)
+	}
+	if x.Reason != "" || s.HasField("reason") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reason")
+		s.WriteString(x.Reason)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1760,6 +1910,12 @@ func (x *ControllerFrame) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				return
 			}
 			x.Removed = s.ReadUint32Array()
+		case "reader":
+			s.AddField("reader")
+			x.Reader.UnmarshalProtoJSON(s)
+		case "reason":
+			s.AddField("reason")
+			x.Reason = s.ReadString()
 		}
 	})
 }
@@ -2048,6 +2204,11 @@ func (x *PlayerControllers) MarshalProtoJSON(s *json.MarshalState) {
 		}
 		s.WriteArrayEnd()
 	}
+	if x.Reason != "" || s.HasField("reason") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reason")
+		s.WriteString(x.Reason)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2089,6 +2250,9 @@ func (x *PlayerControllers) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				}
 				x.Controllers = append(x.Controllers, v)
 			})
+		case "reason":
+			s.AddField("reason")
+			x.Reason = s.ReadString()
 		}
 	})
 }
@@ -2410,6 +2574,16 @@ func (m *ControllerFrame) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Reason) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Reason)
+		i--
+		dAtA[i] = 0x42
+	}
+	if m.Reader != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Reader))
+		i--
+		dAtA[i] = 0x38
+	}
 	if len(m.Removed) > 0 {
 		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Removed)
 		i--
@@ -2678,6 +2852,11 @@ func (m *PlayerControllers) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Reason) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Reason)
+		i--
+		dAtA[i] = 0x22
+	}
 	if len(m.Controllers) > 0 {
 		for iNdEx := len(m.Controllers) - 1; iNdEx >= 0; iNdEx-- {
 			size, err := m.Controllers[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
@@ -2821,6 +3000,8 @@ func (m *ControllerFrame) SizeVT() (n int) {
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
 	n += protobuf_go_lite.SizeVarintPacked(1, m.Removed)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Reader)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Reason)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2897,6 +3078,7 @@ func (m *PlayerControllers) SizeVT() (n int) {
 		l = e.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Reason)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2914,6 +3096,10 @@ func (m *WatchControllersRequest) SizeVT() (n int) {
 }
 
 func (x ControllerStream) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x ControllerReader) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -3130,6 +3316,14 @@ func (x *ControllerFrame) MarshalProtoText() string {
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
+	if x.Reader != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reader")
+		protobuf_go_lite.TextWriteStringer(&sb, ControllerReader(x.Reader))
+	}
+	if x.Reason != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reason")
+		protobuf_go_lite.TextWriteString(&sb, x.Reason)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -3247,6 +3441,10 @@ func (x *PlayerControllers) MarshalProtoText() string {
 			}
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Reason != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reason")
+		protobuf_go_lite.TextWriteString(&sb, x.Reason)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -3945,6 +4143,27 @@ func (m *ControllerFrame) UnmarshalVT(dAtA []byte) error {
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Removed", wireType)
 			}
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reader", wireType)
+			}
+			m.Reader = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Reader = ControllerReader(_v)
+			if err != nil {
+				return err
+			}
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reason", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Reason = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -4286,6 +4505,16 @@ func (m *PlayerControllers) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reason", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Reason = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

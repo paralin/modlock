@@ -159,8 +159,8 @@ func (g guestFeed) Feed(strm SRPCControllerFeed_FeedStream) error {
 
 // TestFeedCarriesAGuestsDevices runs FeedHost against a server's ServeFeed
 // with the virtual devices: nothing reaches the guest's slot until a mod
-// watches it, and then the first frame of the watch's epoch lists the
-// virtual gamepad.
+// watches it, and then the watch's epoch gets a full device set that lists
+// the virtual gamepad.
 func TestFeedCarriesAGuestsDevices(t *testing.T) {
 	// A server whose slot 2 connects through the guest's forwarding socket.
 	testSDL(t)
@@ -190,13 +190,15 @@ func TestFeedCarriesAGuestsDevices(t *testing.T) {
 	case <-time.After(300 * time.Millisecond):
 	}
 
-	// A watch of slot 2 brings its epoch's full frame with the gamepad.
+	// A watch of slot 2 brings its epoch's full device set with the gamepad,
+	// after the frame that says the reader is opening.
 	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{{Player: 2, Epoch: 5}}})
 	for {
 		select {
 		case f := <-frames:
 			first := f.GetFrames()[0]
-			if f.GetPlayer() != 2 || first.GetEpoch() != 5 || !first.GetFull() {
+			if f.GetPlayer() != 2 || first.GetEpoch() != 5 || !first.GetFull() ||
+				first.GetReader() != pb.ControllerReader_CONTROLLER_READER_READING {
 				continue
 			}
 			for _, info := range first.GetAdded() {

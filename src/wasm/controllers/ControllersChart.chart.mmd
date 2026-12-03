@@ -5,10 +5,12 @@ stateDiagram-v2
   s0: Not watched
   s1: Watched: no client linked
   s2: Watched: waiting for the client
-  s3: Unfocused: nothing held
-  s4: Live
-  s5: Not watched: the client still reading
-  s6: Stale: last state kept
+  s3: Not watched: the client still reading
+  s4: Opening: the client starts its reader
+  s5: Unfocused: nothing held
+  s6: Live
+  s7: Unavailable: the reason shown
+  s8: Stale: last state kept
   [*] --> s0
   s0 --> s1: a mod watches the player
   s1 --> s0: the watch ends
@@ -16,19 +18,29 @@ stateDiagram-v2
   s0 --> s2: a mod watches the player
   s2 --> s1: the link drops or the client exits
   s2 --> s0: the watch ends
-  s2 --> s3: a frame arrives
-  s2 --> s5: the watch ends
+  s2 --> s3: the watch ends
   s2 --> s4: a frame arrives
-  s3 --> s1: the link drops or the client exits
-  s3 --> s5: the watch ends
+  s3 --> s0: the link drops or the client exits or the client closes the devices
+  s2 --> s5: a frame arrives
+  s2 --> s7: a frame arrives
+  s2 --> s6: a frame arrives
   s4 --> s1: the link drops or the client exits
-  s4 --> s5: the watch ends
-  s5 --> s0: the link drops or the client exits or the client closes the devices
-  s3 --> s6: no frame before the deadline
-  s4 --> s6: no frame before the deadline
+  s4 --> s0: the watch ends
+  s5 --> s1: the link drops or the client exits
+  s5 --> s3: the watch ends
   s6 --> s1: the link drops or the client exits
-  s6 --> s5: the watch ends
-  s4 --> s3: a frame arrives
-  s3 --> s4: a frame arrives
-  s6 --> s3: a frame arrives
-  s6 --> s4: a frame arrives
+  s6 --> s3: the watch ends
+  s4 --> s3: the watch ends
+  s7 --> s1: the link drops or the client exits
+  s7 --> s0: the watch ends
+  s5 --> s8: no frame before the deadline
+  s6 --> s8: no frame before the deadline
+  s4 --> s5: a frame arrives
+  s4 --> s7: a frame arrives
+  s4 --> s6: a frame arrives
+  s8 --> s1: the link drops or the client exits
+  s8 --> s3: the watch ends
+  s6 --> s5: a frame arrives
+  s5 --> s6: a frame arrives
+  s8 --> s5: a frame arrives
+  s8 --> s6: a frame arrives

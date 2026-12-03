@@ -327,3 +327,71 @@ func TestServerStopWaitsForCompletion(t *testing.T) {
 		t.Fatalf("second stop = %v", err)
 	}
 }
+
+// TestServerAnswersUnavailable checks that each want epoch is answered before
+// SDL loads: opening at once, then unavailable with the load error, and that
+// a new epoch tries the load again while a zero epoch answers nothing.
+func TestServerAnswersUnavailable(t *testing.T) {
+	frames := make(chan *pb.ControllerFrame, 8)
+	opens := 0
+	s := &server{
+		ctx:    context.Background(),
+		log:    slog.Default(),
+		answer: answer{send: func(f *pb.ControllerFrame) error { frames <- f; return nil }},
+		open: func(*slog.Logger) (*Reader, error) {
+			opens++
+			return nil, ErrUnavailable
+		},
+		done: make(chan error, 1),
+	}
+	next := func(epoch uint32, reader pb.ControllerReader) {
+		t.Helper()
+		select {
+		case f := <-frames:
+			if f.GetEpoch() != epoch || f.GetReader() != reader || !f.GetFull() || len(f.GetAdded())+len(f.GetChanged()) != 0 {
+				t.Fatalf("frame = %v; want full epoch %d %v", f, epoch, reader)
+			}
+			if reader == pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE && f.GetReason() != ErrUnavailable.Error() {
+				t.Fatalf("reason = %q; want %q", f.GetReason(), ErrUnavailable.Error())
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("no frame for epoch %d %v", epoch, reader)
+		}
+	}
+	finish := func() {
+		t.Helper()
+		if err := <-s.done; err != nil {
+			t.Fatal(err)
+		}
+		s.cancel = nil
+	}
+
+	// The first want opens, and the failed load answers why.
+	if err := s.want(1); err != nil {
+		t.Fatal(err)
+	}
+	next(1, pb.ControllerReader_CONTROLLER_READER_OPENING)
+	next(1, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
+	finish()
+
+	// A new epoch tries the load again.
+	if err := s.want(2); err != nil {
+		t.Fatal(err)
+	}
+	next(2, pb.ControllerReader_CONTROLLER_READER_OPENING)
+	next(2, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
+	finish()
+	if opens != 2 {
+		t.Fatalf("opens = %d; want 2", opens)
+	}
+
+	// No want answers nothing, and the stopped reader's state stays unsent.
+	if err := s.want(0); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case f := <-frames:
+		t.Fatalf("frame %v after want 0", f)
+	default:
+	}
+}

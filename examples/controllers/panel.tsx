@@ -14,6 +14,8 @@ const streamText: Record<ControllerStream, string> = {
   live: 'Live',
   unfocused: 'Deadlock is not focused',
   stale: 'No update for a moment',
+  opening: 'Opening your controllers',
+  unavailable: 'Controllers unavailable',
 }
 
 /** streamColor colors the stream line by state. */
@@ -22,6 +24,8 @@ const streamColor: Record<ControllerStream, string> = {
   live: '#7ee081',
   unfocused: '#ffd34d',
   stale: '#ff8a5c',
+  opening: '#a0a8b0',
+  unavailable: '#ff5c5c',
 }
 
 /**
@@ -50,6 +54,9 @@ export function drawPanel(
         Controllers
       </label>
       <label style={{ color: streamColor[stream] }}>{streamText[stream]}</label>
+      {entry?.reason ? (
+        <label style={{ color: '#a0a8b0' }}>{entry.reason}</label>
+      ) : null}
       {(entry?.controllers ?? []).map((c) => device(player.slot, c))}
     </panel>,
   )

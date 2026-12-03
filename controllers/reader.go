@@ -3,7 +3,7 @@
 // as modlock.wasm.controllers describes.
 //
 // SDL3 is loaded at run time, so a client without it runs on and reports
-// ErrUnavailable. SDL opens a device without exclusive access, so Steam Input
+// the reader unavailable, with the load error, to the host. SDL opens a device without exclusive access, so Steam Input
 // and the game keep reading it, and the reader asks for no enhanced reports
 // or lights that would change what other programs see.
 package controllers
@@ -83,6 +83,12 @@ func (r *Reader) Want(epoch uint32) {
 // with each frame until ctx ends, then closes the devices and returns nil.
 // It sends nothing until Want gives an epoch. A send error ends Run with it.
 func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error) error {
+	return r.run(ctx, send, func() {})
+}
+
+// run is Run, calling ready once SDL has started and the devices are open,
+// before the first frame. An error before ready means SDL could not start.
+func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, ready func()) error {
 	// SDL reads devices on the thread that started it.
 	r.running.Lock()
 	defer r.running.Unlock()
@@ -117,6 +123,7 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error) 
 	}
 
 	// Send each frame that is due, then wait for an event or the next one.
+	ready()
 	var ev sdlEvent
 	for ctx.Err() == nil {
 		if virtual != nil {

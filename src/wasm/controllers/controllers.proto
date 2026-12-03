@@ -18,7 +18,8 @@ enum ControllerStream {
 
   // CONTROLLER_STREAM_NONE means no client streams the player's controllers
   // yet: none is linked, the link dropped, or the client has not answered
-  // the watch. A mod sees no controllers.
+  // the watch. A mod sees no controllers, and the player needs the client
+  // running.
   CONTROLLER_STREAM_NONE = 1;
 
   // CONTROLLER_STREAM_LIVE means frames arrive and the game has focus.
@@ -33,6 +34,31 @@ enum ControllerStream {
   // within its deadline. The controllers keep their last state, so a short
   // gap does not cut a held throttle; the mod decides what a long one means.
   CONTROLLER_STREAM_STALE = 4;
+
+  // CONTROLLER_STREAM_OPENING means the client answered and is starting its
+  // reader. Starting can wait on a system prompt that controls access to
+  // input devices, so an opening that lasts is the player's cue to allow it.
+  CONTROLLER_STREAM_OPENING = 5;
+
+  // CONTROLLER_STREAM_UNAVAILABLE means the client answered but cannot read
+  // controllers on this PC, for the reason PlayerControllers gives, such as
+  // SDL3 failing to load. The client tries again on the next watch.
+  CONTROLLER_STREAM_UNAVAILABLE = 6;
+}
+
+// ControllerReader is the state of a client's reader, which a frame reports.
+enum ControllerReader {
+  // CONTROLLER_READER_READING means the reader has the devices open and the
+  // frame lists them. Every frame after the first of a reading client
+  // carries it, so it is the zero value.
+  CONTROLLER_READER_READING = 0;
+
+  // CONTROLLER_READER_OPENING means the reader is loading or starting SDL.
+  CONTROLLER_READER_OPENING = 1;
+
+  // CONTROLLER_READER_UNAVAILABLE means the reader failed to load or start
+  // SDL, for the frame's reason.
+  CONTROLLER_READER_UNAVAILABLE = 2;
 }
 
 // GamepadButton names one button of the gamepad layout, by position as SDL
@@ -198,6 +224,15 @@ message ControllerFrame {
 
   // Removed lists the ids of the devices detached since the previous frame.
   repeated uint32 removed = 6;
+
+  // Reader is the state of the client's reader. A client answers each want
+  // epoch at once, so while its reader is opening or unavailable it sends a
+  // full frame with that state and no devices, and it sends the devices'
+  // full set once the reader reads.
+  ControllerReader reader = 7;
+
+  // Reason says why the reader is unavailable, such as SDL3's load error.
+  string reason = 8;
 }
 
 // ControllerWant asks a player's client to stream their controllers.
@@ -252,8 +287,13 @@ message PlayerControllers {
   // Stream is the state of the stream that brings them.
   ControllerStream stream = 2;
 
-  // Controllers lists the player's devices, empty while Stream is none.
+  // Controllers lists the player's devices, empty while Stream is none,
+  // opening or unavailable.
   repeated Controller controllers = 3;
+
+  // Reason says why the stream is unavailable, such as SDL3's load error,
+  // and is empty in every other state.
+  string reason = 4;
 }
 
 // WatchControllersRequest starts or stops a mod's watch of one player's

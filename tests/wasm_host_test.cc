@@ -468,8 +468,28 @@ TEST(ControllerTable, KeepsEachWatchersPressesAndOnlyTheCurrentEpoch) {
   table.Apply(3, frame(1, true, {}, {}), false, start);
   EXPECT_EQ(read(start)[0].stream(), controllers::CONTROLLER_STREAM_NONE);
 
+  // A reader that is opening or unavailable shows its state and reason,
+  // with no deadline, until its full set arrives.
+  auto answer = [](uint32_t epoch, controllers::ControllerReader reader, const char* reason) {
+    google::protobuf::RepeatedPtrField<controllers::ControllerFrame> frames;
+    auto* f = frames.Add();
+    f->set_epoch(epoch);
+    f->set_full(true);
+    f->set_reader(reader);
+    f->set_reason(reason);
+    return frames;
+  };
+  table.Apply(3, answer(2, controllers::CONTROLLER_READER_OPENING, ""), false, start);
+  EXPECT_EQ(read(start)[0].stream(), controllers::CONTROLLER_STREAM_OPENING);
+  table.Apply(3, answer(2, controllers::CONTROLLER_READER_UNAVAILABLE, "no SDL3"), false, start);
+  listed = read(start + Table::kDeadline * 2);
+  EXPECT_EQ(listed[0].stream(), controllers::CONTROLLER_STREAM_UNAVAILABLE);
+  EXPECT_EQ(listed[0].reason(), "no SDL3");
+  EXPECT_EQ(listed[0].controllers_size(), 0);
+
   // An ended stream shows none again, and the mod's stop unwants the slot.
   table.Apply(3, frame(2, true, {}, {}), false, start);
+  EXPECT_EQ(read(start)[0].reason(), "");
   EXPECT_EQ(read(start)[0].stream(), controllers::CONTROLLER_STREAM_LIVE);
   table.Apply(3, {}, true, start);
   EXPECT_EQ(read(start)[0].stream(), controllers::CONTROLLER_STREAM_NONE);
