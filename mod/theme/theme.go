@@ -68,6 +68,14 @@ const (
 	Raised = "#1e1f19"
 	// Lit is offWhite at 13%: a hovered or joined row.
 	Lit = "#2b2a24"
+	// Chosen is the accent at 35% on the backdrop: a chosen chip's fill.
+	Chosen = "#60312c"
+	// DangerEdge is the danger tone at half strength on the backdrop: a danger
+	// action's edge.
+	DangerEdge = "#85270b"
+	// DangerWash is the danger tone at 20% on the backdrop: a hovered danger
+	// action's fill.
+	DangerWash = "#3c170a"
 	// White is the full-strength fill of a lit primary button.
 	White = "#ffffff"
 	// Clear is no fill or border, where a state turns one off.

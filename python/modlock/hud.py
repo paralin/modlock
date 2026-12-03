@@ -2,8 +2,9 @@
 look, from the tokens in theme. text sets VALVEPulp capitals over a soft
 shadow, plates and pills hold text over a bright sky, and pips count as the
 stock round counter does. The roster lists the players down the top right
-corner. Actions are the game's menu buttons, with its hover and press sounds,
-and a meter fills toward its value.
+corner. Actions are the game's menu buttons, with its hover and press sounds;
+tabs, chips, a stepper and a switch choose and set values; and a meter fills
+toward its value.
 
     show(player, top_strip(heading="Round 2")[score(points=(1, 0))])"""
 
@@ -30,7 +31,7 @@ from .theme import (
     TextRole,
     Tone,
 )
-from .ui import Child, Element, Parent, Style, avatar, button, component, image, label, panel, pct
+from .ui import ButtonProps, Child, Element, Parent, Style, avatar, button, component, image, label, panel, pct
 
 
 class _Arrival(TypedDict):
@@ -407,6 +408,11 @@ _ACTION_LOOKS: dict[str, _ActionLook] = {
         "text": TONES["text"],
     },
     "quiet": {"idle": {"background": SHADES.clear}, "hover": {"background": SHADES.raised}, "text": SHADES.quiet},
+    "danger": {
+        "idle": {"background": SHADES.raised, "border_width": 1, "border_color": SHADES.danger_edge},
+        "hover": {"background": SHADES.danger_wash, "border_color": TONES["danger"]},
+        "text": TONES["danger"],
+    },
 }
 
 
@@ -414,7 +420,7 @@ _ACTION_LOOKS: dict[str, _ActionLook] = {
 def action(
     children: Child,
     *,
-    kind: Literal["primary", "secondary", "quiet"] = "secondary",
+    kind: Literal["primary", "secondary", "quiet", "danger"] = "secondary",
     disabled: bool = False,
     on_press: Callable[[Player], object] | None = None,
     style: Style | None = None,
@@ -422,8 +428,9 @@ def action(
     """action is a button in the game's menu look: capitals on a fill that
     lights as the pointer enters, with the main menu's hover and press sounds.
     kind is "primary" for the one action a screen leads with, "secondary" for
-    the rest, and "quiet" for an action that should not draw the eye. A
-    disabled action dims and takes no presses."""
+    the rest, "quiet" for an action that should not draw the eye, and
+    "danger" for one that ends or leaves something. A disabled action dims and
+    takes no presses."""
     look = _ACTION_LOOKS[kind]
     text = label(
         style={
@@ -454,6 +461,214 @@ def action(
         sound=SOUNDS.press,
         on_press=on_press,
     )[text]
+
+
+def _control(
+    style: Style, hover: Style | None, on_press: Callable[[Player], object] | None, children: Child
+) -> Parent:
+    """_control is the button every choice control draws: the kit's hover and
+    press sounds, and a transition to its hover look. Its box stays the same
+    size in every state, so neighbors never move under the pointer."""
+    props: ButtonProps = {
+        "style": {"transition": MOTION.hover, **style},
+        "hover_sound": SOUNDS.hover,
+        "sound": SOUNDS.press,
+        "on_press": on_press,
+    }
+    if hover is not None:
+        props["hover"] = hover
+    return button(**props)[children]
+
+
+def _control_text(text: Child, color: str, block: bool) -> Parent:
+    """_control_text is a control's centered one-line text."""
+    return label(
+        style={
+            "face": "block" if block else "body",
+            "font_size": 15 if block else 16,
+            "uppercase": block,
+            "letter_spacing": 1 if block else 0,
+            "color": color,
+            "horizontal_align": "center",
+            "vertical_align": "center",
+            "no_wrap": True,
+        }
+    )[text]
+
+
+def _pick(
+    on_select: Callable[[Player, int], object] | None, index: int
+) -> Callable[[Player], object] | None:
+    """_pick is a press that selects index, or None without on_select."""
+    if on_select is None:
+        return None
+    return lambda player: on_select(player, index)
+
+
+def _step(on_step: Callable[[Player, int], object] | None, step: int) -> Callable[[Player], object] | None:
+    """_step is a press that steps by step, or None without on_step."""
+    if on_step is None:
+        return None
+    return lambda player: on_step(player, step)
+
+
+def tabs(
+    *,
+    tabs: Sequence[str],
+    selected: int,
+    on_select: Callable[[Player, int], object] | None = None,
+    style: Style | None = None,
+) -> Element:
+    """tabs is a row of equal tabs across its width, each a page's name over a
+    rule: the selected tab's name lit over an accent rule, the rest quiet over
+    a hairline. on_select is called with the index of the tab pressed."""
+    return panel(style={"flow": "right", "width": "fill", **(style or {})})[
+        [
+            _control(
+                {"flow": "down", "width": "fill", "height": SIZES.control + 8},
+                None if index == selected else {"background": SHADES.raised},
+                _pick(on_select, index),
+                [
+                    panel(style={"width": "fill", "height": SIZES.control + 5})[
+                        _control_text(name, TONES["text"] if index == selected else SHADES.quiet, True)
+                    ],
+                    panel(
+                        style={
+                            "width": "fill",
+                            "height": 3,
+                            "background": TONES["accent"] if index == selected else SHADES.hairline,
+                        }
+                    ),
+                ],
+            )
+            for index, name in enumerate(tabs)
+        ]
+    ]
+
+
+def chips(
+    *,
+    options: Sequence[str],
+    selected: int,
+    on_select: Callable[[Player, int], object] | None = None,
+    style: Style | None = None,
+) -> Element:
+    """chips is a row of outlined options. The chosen chip, at selected or none
+    for -1, fills with the accent's wash under an accent edge, and the rest
+    light as the pointer enters. on_select is called with the index pressed."""
+    last = len(options) - 1
+    return panel(style={"flow": "right", **(style or {})})[
+        [
+            _control(
+                {
+                    "height": SIZES.control,
+                    "padding": (0, 12),
+                    "margin": (0, 0 if index == last else 8, 0, 0),
+                    "border_radius": SIZES.radius,
+                    "border_width": 1,
+                    "border_color": TONES["accent"] if index == selected else SHADES.hairline,
+                    "background": SHADES.chosen if index == selected else SHADES.clear,
+                },
+                None if index == selected else {"background": SHADES.raised, "border_color": SHADES.faint},
+                _pick(on_select, index),
+                _control_text(name, TONES["text"], False),
+            )
+            for index, name in enumerate(options)
+        ]
+    ]
+
+
+def stepper(
+    *,
+    value: str,
+    on_step: Callable[[Player, int], object] | None = None,
+    style: Style | None = None,
+) -> Element:
+    """stepper is a value between two arrows, each a full control square, so a
+    player steps through a list without a menu. on_step is called with -1 for
+    the left arrow and 1 for the right. It fills its width unless style says
+    otherwise."""
+
+    def arrow(glyph: str, step: int) -> Parent:
+        return _control(
+            {
+                "width": SIZES.control,
+                "height": SIZES.control,
+                "background": SHADES.raised,
+                "border_radius": SIZES.radius,
+            },
+            {"background": SHADES.lit},
+            _step(on_step, step),
+            label(
+                style={
+                    "font_size": 30,
+                    "bold": True,
+                    "color": TONES["text"],
+                    "horizontal_align": "center",
+                    "vertical_align": "center",
+                    "margin": (0, 0, 3, 0),
+                }
+            )[glyph],
+        )
+
+    return panel(style={"flow": "right", "width": "fill", **(style or {})})[
+        arrow("‹", -1),
+        panel(
+            style={
+                "width": "fill",
+                "height": SIZES.control,
+                "margin": (0, 4),
+                "background": SHADES.plate,
+                "border_radius": SIZES.radius,
+                "border_width": 1,
+                "border_color": SHADES.hairline,
+            }
+        )[_control_text(value, TONES["text"], False)],
+        arrow("›", 1),
+    ]
+
+
+@component
+def switch(
+    children: Child,
+    *,
+    on: bool,
+    on_toggle: Callable[[Player, bool], object] | None = None,
+    style: Style | None = None,
+) -> Child:
+    """switch is a track whose knob sits right on an accent fill when on and
+    left on a lit fill when off, beside the children, which name the setting.
+    on_toggle is called with the state a press asks for."""
+    track = panel(
+        style={
+            "width": 36,
+            "height": 20,
+            "vertical_align": "center",
+            "border_radius": 10,
+            "background": TONES["accent"] if on else SHADES.lit,
+            "transition": MOTION.hover,
+        }
+    )[
+        panel(
+            style={
+                "width": 14,
+                "height": 14,
+                "margin": 3,
+                "border_radius": 7,
+                "horizontal_align": "right" if on else "left",
+                "background": TONES["on_accent"] if on else SHADES.quiet,
+            }
+        )
+    ]
+    name = children and panel(style={"vertical_align": "center", "margin": (0, 0, 0, 8)})[
+        label(style={"font_size": 16, "color": TONES["text"] if on else SHADES.quiet})[children]
+    ]
+    return _control(
+        {"flow": "right", "height": SIZES.row_control, **(style or {})},
+        None,
+        None if on_toggle is None else lambda player: on_toggle(player, not on),
+        [track, name or None],
+    )
 
 
 def meter(

@@ -9,7 +9,7 @@ import (
 // Action is a button in the game's menu look: capitals on a fill that lights
 // as the pointer enters, with the main menu's hover and press sounds.
 type Action struct {
-	// Kind is Primary, Secondary or Quiet; Secondary unless set.
+	// Kind is Primary, Secondary, Quiet or Danger; Secondary unless set.
 	Kind ActionKind
 	// Disabled dims the action and takes no presses.
 	Disabled bool
@@ -34,6 +34,9 @@ func (a Action) Render() ui.Node {
 		idle, hover, text = ui.Style{Background: string(theme.Text)}, ui.Style{Background: theme.White}, theme.Ink
 	case Quiet:
 		idle, hover, text = ui.Style{Background: theme.Clear}, ui.Style{Background: theme.Raised}, theme.Quiet
+	case Danger:
+		idle = ui.Style{Background: theme.Raised, BorderWidth: 1, BorderColor: theme.DangerEdge}
+		hover, text = ui.Style{Background: theme.DangerWash, BorderColor: string(theme.Danger)}, string(theme.Danger)
 	}
 
 	// A disabled action dims, and neither lights nor ticks under the pointer.

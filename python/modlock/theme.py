@@ -78,6 +78,14 @@ class Shades:
     raised: str = "#1e1f19"
     # lit is offWhite at 13%: a hovered or joined row.
     lit: str = "#2b2a24"
+    # chosen is the accent at 35% on the backdrop: a chosen chip's fill.
+    chosen: str = "#60312c"
+    # danger_edge is the danger tone at half strength on the backdrop: a danger
+    # action's edge.
+    danger_edge: str = "#85270b"
+    # danger_wash is the danger tone at 20% on the backdrop: a hovered danger
+    # action's fill.
+    danger_wash: str = "#3c170a"
     # white is the full-strength fill of a lit primary button.
     white: str = "#ffffff"
     # clear is no fill or border, where a state turns one off.

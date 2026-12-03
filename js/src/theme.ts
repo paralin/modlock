@@ -74,6 +74,12 @@ export const shades = {
   raised: '#1e1f19',
   /** offWhite at 13%: a hovered or joined row. */
   lit: '#2b2a24',
+  /** The accent at 35% on the backdrop: a chosen chip's fill. */
+  chosen: '#60312c',
+  /** The danger tone at half strength on the backdrop: a danger action's edge. */
+  dangerEdge: '#85270b',
+  /** The danger tone at 20% on the backdrop: a hovered danger action's fill. */
+  dangerWash: '#3c170a',
   /** The full-strength fill of a lit primary button. */
   white: '#ffffff',
   /** No fill or border, where a state turns one off. */

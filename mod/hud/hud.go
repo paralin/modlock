@@ -2,8 +2,9 @@
 // package theme. Text sets VALVEPulp capitals over a soft shadow, plates and
 // pills hold text over a bright sky, and pips count as the stock round counter
 // does. The roster lists the players down the top right corner. Actions are
-// the game's menu buttons, with its hover and press sounds, and a meter fills
-// toward its value.
+// the game's menu buttons, with its hover and press sounds; tabs, chips, a
+// stepper and a switch choose and set values; and a meter fills toward its
+// value.
 //
 //	ui.Show(p, hud.TopStrip{Heading: "Round 2", Children: hud.Score{Points: [2]int{1, 0}}})
 //
@@ -12,6 +13,7 @@
 package hud
 
 import (
+	"github.com/paralin/modlock/mod"
 	"github.com/paralin/modlock/mod/theme"
 	"github.com/paralin/modlock/mod/ui"
 )
@@ -36,6 +38,39 @@ func panel(style ui.Style, children ui.Node) ui.Panel {
 // top.
 func column(top float32, children ui.Node) ui.Panel {
 	return panel(ui.Style{Flow: ui.Down, HorizontalAlign: ui.Center, Margin: ui.Edges{top, 0, 0, 0}}, children)
+}
+
+// control is the button every choice control draws: the kit's hover and
+// press sounds, and a transition to its hover look. Its box stays the same
+// size in every state, so neighbors never move under the pointer.
+func control(style ui.Style, hover *ui.Style, onPress func(p mod.Player), children ui.Node) ui.Button {
+	return ui.Button{
+		Style:      ui.Style{Transition: &ui.Transition{Seconds: theme.HoverSeconds}}.Merge(style),
+		Hover:      hover,
+		HoverSound: theme.HoverSound,
+		Sound:      theme.PressSound,
+		OnPress:    onPress,
+		Children:   children,
+	}
+}
+
+// controlText is a control's centered one-line text: block capitals, or
+// body text.
+func controlText(text, color string, block bool) ui.Label {
+	style := ui.Style{Face: ui.Body, FontSize: 16}
+	if block {
+		style = ui.Style{Face: ui.Block, FontSize: 15, Uppercase: true, LetterSpacing: 1}
+	}
+	style.Color, style.HorizontalAlign, style.VerticalAlign, style.NoWrap = color, ui.Center, ui.Center, true
+	return ui.Label{Style: style, Text: text}
+}
+
+// pick is a press that selects index, or nil without onSelect.
+func pick(onSelect func(p mod.Player, index int), index int) func(p mod.Player) {
+	if onSelect == nil {
+		return nil
+	}
+	return func(p mod.Player) { onSelect(p, index) }
 }
 
 // toneOr returns tone, or fallback when tone is unset.

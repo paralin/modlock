@@ -12,4 +12,6 @@ const (
 	Primary ActionKind = "primary"
 	// Quiet is an action that should not draw the eye.
 	Quiet ActionKind = "quiet"
+	// Danger is an action that ends or leaves something.
+	Danger ActionKind = "danger"
 )

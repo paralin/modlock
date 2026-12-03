@@ -576,17 +576,21 @@ ui.Show(p, hud.TopStrip{Heading: "Round 2", Children: hud.Score{Points: [2]int{1
 
 </Samples>
 
-| Component               | Draws                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `<Text role>`           | Text in one of the kit's type roles.                                         |
-| `<Plate>`, `<Pill>`     | A dark plate under text, so the text stays readable over a bright sky.       |
-| `<Pips>`                | A count, drawn the way the round counter draws it.                           |
-| `<Tag>`                 | A status label.                                                              |
-| `<Banner>`              | An announcement of a moment.                                                 |
-| `<TopStrip>`, `<Score>` | The top of the screen, with a score in it.                                   |
-| `<Roster>`              | The players down the top right corner, with hero portraits.                  |
-| `<Action kind>`         | A button in the game's menu look, with its hover, sounds and disabled state. |
-| `<Meter value>`         | A bar that eases to each new value.                                          |
+| Component               | Draws                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `<Text role>`           | Text in one of the kit's type roles.                                                                                     |
+| `<Plate>`, `<Pill>`     | A dark plate under text, so the text stays readable over a bright sky.                                                   |
+| `<Pips>`                | A count, drawn the way the round counter draws it.                                                                       |
+| `<Tag>`                 | A status label.                                                                                                          |
+| `<Banner>`              | An announcement of a moment.                                                                                             |
+| `<TopStrip>`, `<Score>` | The top of the screen, with a score in it.                                                                               |
+| `<Roster>`              | The players down the top right corner, with hero portraits.                                                              |
+| `<Action kind>`         | A button in the game's menu look, with its hover, sounds and disabled state. A `danger` action ends or leaves something. |
+| `<Tabs>`                | A row of pages, the selected one over an accent rule.                                                                    |
+| `<Chips>`               | A row of options, the chosen one filled with the accent.                                                                 |
+| `<Stepper>`             | A value between two arrows, to step through a short list without a menu.                                                 |
+| `<Switch>`              | A setting that turns on or off.                                                                                          |
+| `<Meter value>`         | A bar that eases to each new value.                                                                                      |
 
 `theme` contains the tokens for your mod's own panels, such as `theme.tones`
 and `theme.sizes`. Each entry in `heroes` has its small `portrait`.
