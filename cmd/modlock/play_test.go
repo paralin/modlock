@@ -10,6 +10,7 @@ import (
 
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/src/host_app/control"
+	scorespb "github.com/paralin/modlock/src/wasm/scores"
 )
 
 // TestWriteFixtures checks a real-game session hands the host its project's
@@ -40,7 +41,7 @@ func TestWriteFixtures(t *testing.T) {
 	// Write the host's file, keeping what the session prints.
 	path := filepath.Join(t.TempDir(), "fixtures.pb")
 	printed, written := capture(t, func() (string, error) {
-		return writeFixtures(&printer{}, []string{build}, path, "", &localPersist{})
+		return writeFixtures(&printer{}, []string{build}, path, "", &localPersist{}, &localScores{})
 	})
 	if written != path {
 		t.Fatalf("wrote %q, want %q", written, path)
@@ -82,7 +83,7 @@ func TestWriteFixtures(t *testing.T) {
 	}
 
 	// A built mod outside a project, with no fixture, writes no file.
-	none, err := writeFixtures(&printer{brief: true}, []string{dir}, filepath.Join(t.TempDir(), "none.pb"), "", &localPersist{})
+	none, err := writeFixtures(&printer{brief: true}, []string{dir}, filepath.Join(t.TempDir(), "none.pb"), "", &localPersist{}, &localScores{})
 	if err != nil || none != "" {
 		t.Fatalf("a mod without fixtures wrote %q, %v", none, err)
 	}
@@ -90,7 +91,7 @@ func TestWriteFixtures(t *testing.T) {
 	// A forward origin forwards every service the mod names, fixture or not.
 	forwarded := filepath.Join(t.TempDir(), "forwarded.pb")
 	printed, _ = capture(t, func() (string, error) {
-		return writeFixtures(&printer{}, []string{build}, forwarded, "http://127.0.0.1:9", &localPersist{})
+		return writeFixtures(&printer{}, []string{build}, forwarded, "http://127.0.0.1:9", &localPersist{}, &localScores{})
 	})
 	data, err = os.ReadFile(forwarded)
 	if err != nil {
@@ -113,6 +114,61 @@ func TestWriteFixtures(t *testing.T) {
 		"drills example.scores.v1 http://127.0.0.1:9",
 	}) {
 		t.Errorf("forwarded %q with %d fixtures", got, len(fixtures.GetFixtures()))
+	}
+
+	// A mod that declares boards has its scores ranked on this computer: a
+	// report posts an entry, and a read returns it under its player's name.
+	ranked := filepath.Join(t.TempDir(), "build")
+	if err := os.MkdirAll(ranked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	boardsManifest := `{"slug":"trial","boards":[{"name":"trial.time","unit":"UNIT_MILLISECONDS",` +
+		`"order":"ORDER_ASCENDING","keep":"KEEP_BEST"}]}`
+	if err := os.WriteFile(filepath.Join(ranked, "mod.json"), []byte(boardsManifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scores, err := newLocalScores(&printer{brief: true}, []string{ranked}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(t.TempDir(), "local.pb")
+	if _, err := writeFixtures(&printer{brief: true}, []string{ranked}, local, "", &localPersist{}, scores); err != nil {
+		t.Fatal(err)
+	}
+	if data, err = os.ReadFile(local); err != nil {
+		t.Fatal(err)
+	}
+	fixtures = &control.Fixtures{}
+	if err := fixtures.UnmarshalVT(data); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixtures.GetForwards()) != 1 || fixtures.GetForwards()[0].GetService() != "scores" ||
+		fixtures.GetForwards()[0].GetTarget() != "this computer" {
+		t.Fatalf("forwards %v, want scores to this computer", fixtures.GetForwards())
+	}
+	scores.follow(func(*control.HostEvent) {})(&control.HostEvent{Body: &control.HostEvent_Joined{
+		Joined: &control.PlayerJoined{Slot: 0, Name: "Pilot", SteamId: 7, Generation: 1},
+	}})
+	answer := scores.answer(nil)
+	me := &scorespb.ScoreConnection{Slot: 0, SteamId: 7, Generation: 1, Proof: "bound"}
+	report, _ := (&scorespb.ScoreReport{Board: "trial.time", Player: 0, Value: 41250, Connection: me}).MarshalVT()
+	if _, err := answer(t.Context(), &control.ServiceCall{Mod: "trial", Service: "scores", Method: "Report", Payload: report}); err != nil {
+		t.Fatal(err)
+	}
+	query, _ := (&scorespb.BoardQuery{Board: "trial.time"}).MarshalVT()
+	reply, err := answer(t.Context(), &control.ServiceCall{Mod: "trial", Service: "scores", Method: "Read", Payload: query})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := &scorespb.BoardPage{}
+	if err := page.UnmarshalVT(reply); err != nil {
+		t.Fatal(err)
+	}
+	if rows := page.GetRows(); len(rows) != 1 || rows[0].GetValue() != 41250 || rows[0].GetName() != "Pilot" {
+		t.Fatalf("read %v, want Pilot's 41250", rows)
+	}
+	if _, err := answer(t.Context(), &control.ServiceCall{Mod: "trial", Service: "other"}); err == nil {
+		t.Fatal("another service was answered with no forward")
 	}
 }
 

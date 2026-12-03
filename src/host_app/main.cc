@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,8 +16,10 @@
 #include "host_app/control_link.h"
 #include "host_app/fixtures.h"
 #include "host_app/game_dump.h"
+#include "host_app/score_connections.h"
 #include "modlock/build.h"
 #include "modlock/engine_host.h"
+#include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/engine_server.h"
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/host.h"
@@ -319,7 +322,26 @@ int main(int argc, char** argv) {
         link->Forward(mod, service, method, payload, std::move(reply));
       };
     }
-    auto provided = modlock::host_app::ProvideFixtures(mods, data, std::move(forward));
+    // A forwarded scores service binds the players this host serves and
+    // passes on only the calls whose connections hold.
+    auto scores = std::make_shared<modlock::host_app::ScoreConnections>(
+        [](int32_t slot) -> std::optional<modlock::host_app::ScoreConnections::Seat> {
+          const auto state = modlock::gameinterop::ConnectionTracker::StateForSlot(slot);
+          if (!state.occupied || state.is_bot || state.xuid == 0) {
+            return std::nullopt;
+          }
+          return modlock::host_app::ScoreConnections::Seat{.steam_id = state.xuid,
+                                                           .generation = state.generation};
+        });
+    std::map<std::string, modlock::host_app::Gate, std::less<>> gates;
+    gates["scores"] = {
+        .answer = [scores](std::string_view method,
+                           std::string_view payload) { return scores->Answer(method, payload); },
+        .check = [scores](std::string_view method,
+                          std::string_view payload) { return scores->Check(method, payload); },
+    };
+    auto provided =
+        modlock::host_app::ProvideFixtures(mods, data, std::move(forward), std::move(gates));
     if (!provided) {
       std::cerr << "fixtures: " << provided.error() << '\n';
       return 1;

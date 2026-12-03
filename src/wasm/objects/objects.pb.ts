@@ -353,7 +353,10 @@ export interface ParticleOptions {
    */
   facing?: EulerAngles
   /**
-   * Color tints the effect as 0xRRGGBBAA.
+   * Color tints the effect as 0xRRGGBBAA. The game writes it to TintPoint
+   * as red, green and blue from 0 to 255, for an effect that reads its
+   * colour in that range. An effect that reads a colour from 0 to 1 turns
+   * white; send its colour with Point instead.
    */
   color?: number
   /**
@@ -361,7 +364,8 @@ export interface ParticleOptions {
    */
   tintPoint?: number
   /**
-   * Point sets one control point to a position, such as a beam's far end.
+   * Point sets one control point to a value, such as a beam's far end, or a
+   * colour from 0 to 1 as x, y and z for red, green and blue.
    */
   point?: ParticlePoint
   /**

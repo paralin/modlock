@@ -330,6 +330,7 @@ add_executable(modlock-host
   src/host_app/game_dump_entities.cc
   src/host_app/game_dump_schemas.cc
   src/host_app/main.cc
+  src/host_app/score_connections.cc
   src/host_app/control/control.pb.cc
   src/host_app/dump/dump.pb.cc)
 target_include_directories(modlock-host PRIVATE src)
@@ -672,6 +673,7 @@ if(BUILD_TESTING)
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
+    src/host_app/score_connections.cc
     src/wasm/attendance.cc
     src/wasm/controller_table.cc
     src/wasm/instance.cc

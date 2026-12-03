@@ -10,8 +10,9 @@
 
 namespace modlock::host_app {
 
-std::expected<std::string, std::string> ProvideFixtures(WasmHost& host, std::string_view data,
-                                                        Forward forward) {
+std::expected<std::string, std::string> ProvideFixtures(
+    WasmHost& host, std::string_view data, Forward forward,
+    std::map<std::string, Gate, std::less<>> gates) {
   // Read the replies.
   control::Fixtures fixtures;
   if (!fixtures.ParseFromArray(data.data(), static_cast<int>(data.size()))) {
@@ -28,6 +29,7 @@ std::expected<std::string, std::string> ProvideFixtures(WasmHost& host, std::str
     std::map<std::string, std::string, std::less<>> sources;
     std::map<std::string, std::string, std::less<>> forwards;
   };
+
   std::map<std::string, std::shared_ptr<Service>> services;
   auto named = [&services](const std::string& name) -> Service& {
     auto& service = services[name];
@@ -72,23 +74,43 @@ std::expected<std::string, std::string> ProvideFixtures(WasmHost& host, std::str
 
     // A service with no forward answers every call at once.
     if (service->forwards.empty()) {
-      host.Provide(name, [answer](std::string_view mod, std::string_view method,
-                                  std::string_view) { return answer(mod, method); });
+      host.Provide(name, [answer](std::string_view mod, std::string_view method, std::string_view) {
+        return answer(mod, method);
+      });
       continue;
     }
 
     // A forwarded service answers started calls: a forwarded mod's in a later
-    // frame, and any other mod's from its fixture at once.
-    host.ProvideLater(name, [service, answer, forward, name](std::string_view mod,
-                                                             std::string_view method,
-                                                             std::string_view payload,
-                                                             WasmReply reply) {
-      if (service->forwards.contains(mod)) {
-        forward(mod, name, method, payload, std::move(reply));
-        return;
-      }
-      reply(answer(mod, method));
-    });
+    // frame, past its gate, and any other mod's from its fixture at once.
+    const auto gated = gates.find(name);
+    const Gate gate = gated == gates.end() ? Gate{} : gated->second;
+    host.ProvideLater(
+        name, [service, answer, forward, name, gate](std::string_view mod, std::string_view method,
+                                                     std::string_view payload, WasmReply reply) {
+          if (!service->forwards.contains(mod)) {
+            reply(answer(mod, method));
+            return;
+          }
+          if (gate.check) {
+            if (auto passed = gate.check(method, payload); !passed) {
+              reply(std::unexpected(std::move(passed.error())));
+              return;
+            }
+          }
+          forward(mod, name, method, payload, std::move(reply));
+        });
+
+    // A gated service answers direct calls too: a forwarded mod's through
+    // its gate, and any other mod's from its fixture.
+    if (gate.answer) {
+      host.Provide(name, [service, answer, gate](std::string_view mod, std::string_view method,
+                                                 std::string_view payload) {
+        if (service->forwards.contains(mod)) {
+          return gate.answer(method, payload);
+        }
+        return answer(mod, method);
+      });
+    }
   }
   return lines;
 }

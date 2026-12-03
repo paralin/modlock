@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -71,7 +72,7 @@ func (s *Sandbox) provide(path string, build *Build) error {
 		switch {
 		case err != nil:
 			return err
-		case provider == nil && name == scoresService:
+		case provider == nil && name == boards.Service:
 			s.log(mod, "service "+name+": the sandbox")
 		case provider == nil && name == persist.Service && build.records != nil:
 		case provider != nil:
@@ -190,7 +191,7 @@ type serviceCalls struct {
 // sandbox's scores or the mod's fixture. It is nil when nobody provides the
 // service.
 func (s *Sandbox) callService(build *Build, request *wasm.ServiceCall) *wasm.Reply {
-	if request.GetService() == scoresService {
+	if request.GetService() == boards.Service {
 		return s.scores(build.Manifest, request)
 	}
 	if request.GetService() == persist.Service && build.records != nil {

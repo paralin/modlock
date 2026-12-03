@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/files"
 	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/settings"
@@ -76,6 +77,10 @@ type Sandbox struct {
 	// entities are the session map's entities, loaded from maps/<map>.vpk or
 	// data/sandbox-entities.json, or none.
 	entities *entityIndex
+	// binder vouches for the connections the scores service binds.
+	binder boards.Binder
+	// boards ranks each mod's scores for the session, by slug.
+	boards map[string]*boards.Local
 }
 
 // handoffLimit is the most handoff state a mod sets in one call, as a server
@@ -130,6 +135,7 @@ func newSandbox(config Config) *Sandbox {
 		tallies:  map[string]*metrics.Tally{},
 		roster:   newRoster(),
 		entities: newEntityIndex(),
+		binder:   boards.Binder{Seat: standIn},
 	}
 }
 

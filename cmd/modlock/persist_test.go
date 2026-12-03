@@ -37,7 +37,7 @@ func TestLocalPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "fixtures.pb")
-	if _, err := writeFixtures(&printer{brief: true}, []string{build}, path, "http://127.0.0.1:9", records); err != nil {
+	if _, err := writeFixtures(&printer{brief: true}, []string{build}, path, "http://127.0.0.1:9", records, &localScores{}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)

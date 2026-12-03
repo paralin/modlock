@@ -2132,11 +2132,15 @@ class ParticleOptions:
     position: Vector
     # facing is the effect's rotation.
     facing: Angles | None = None
-    # color tints the effect as 0xRRGGBBAA.
+    # color tints the effect as 0xRRGGBBAA. The game writes it to tint_point
+    # as red, green and blue from 0 to 255, for an effect that reads its
+    # colour in that range. An effect that reads a colour from 0 to 1 turns
+    # white; send its colour with point instead.
     color: int | None = None
     # tint_point is the control point the color sets.
     tint_point: int | None = None
-    # point sets one control point to a position, such as a beam's far end.
+    # point sets one control point to a value, such as a beam's far end, or a
+    # colour from 0 to 1 as x, y and z for red, green and blue.
     point: ParticlePoint | None = None
     # parent is the handle of an entity the effect follows, such as a hero's.
     parent: int | None = None

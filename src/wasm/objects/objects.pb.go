@@ -280,11 +280,15 @@ type ParticleOptions struct {
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is the effect's rotation.
 	Facing *geometry.EulerAngles `protobuf:"bytes,3,opt,name=facing,proto3,oneof" json:"facing,omitempty"`
-	// Color tints the effect as 0xRRGGBBAA.
+	// Color tints the effect as 0xRRGGBBAA. The game writes it to TintPoint
+	// as red, green and blue from 0 to 255, for an effect that reads its
+	// colour in that range. An effect that reads a colour from 0 to 1 turns
+	// white; send its colour with Point instead.
 	Color *uint32 `protobuf:"fixed32,4,opt,name=color,proto3,oneof" json:"color,omitempty"`
 	// TintPoint is the control point the color sets.
 	TintPoint *int32 `protobuf:"varint,5,opt,name=tint_point,json=tintPoint,proto3,oneof" json:"tintPoint,omitempty"`
-	// Point sets one control point to a position, such as a beam's far end.
+	// Point sets one control point to a value, such as a beam's far end, or a
+	// colour from 0 to 1 as x, y and z for red, green and blue.
 	Point *ParticlePoint `protobuf:"bytes,6,opt,name=point,proto3,oneof" json:"point,omitempty"`
 	// Parent is the handle of an entity the effect follows, such as a hero's.
 	Parent *uint32 `protobuf:"varint,7,opt,name=parent,proto3,oneof" json:"parent,omitempty"`

@@ -75,6 +75,61 @@ if err == nil {
 
 </Samples>
 
+## Tint an effect
+
+An effect reads its colour from one of its control points. Which point, and
+whether it reads each channel from 0 to 1 or from 0 to 255, depends on the
+effect, so read its `.vpcf` file first.
+
+`color` and `tintPoint` send a colour as the game's own tint, with red, green and
+blue from 0 to 255. An effect that reads a colour from 0 to 1 gets values far
+above 1 and turns white. Send that effect its colour with `point`, as `x`, `y`
+and `z` for red, green and blue from 0 to 1:
+
+<Samples>
+
+```ts
+import { createParticle } from 'modlock'
+
+// Orange, read from control point 3 as 0 to 1.
+createParticle({
+  resource: 'particles/{addon}/rope.vpcf',
+  position: { x: 0, y: 0, z: 100 },
+  point: { index: 3, position: { x: 1, y: 0.5, z: 0 } },
+})
+```
+
+```luau
+-- Orange, read from control point 3 as 0 to 1.
+modlock.createParticle({
+	resource = "particles/{addon}/rope.vpcf",
+	position = { x = 0, y = 0, z = 100 },
+	point = { index = 3, position = { x = 1, y = 0.5, z = 0 } },
+})
+```
+
+```python
+# Orange, read from control point 3 as 0 to 1.
+modlock.create_particle(
+    modlock.ParticleOptions(
+        resource="particles/{addon}/rope.vpcf",
+        position=modlock.Vector(0, 0, 100),
+        point=modlock.ParticlePoint(index=3, position=modlock.Vector(1, 0.5, 0)),
+    )
+)
+```
+
+```go
+// Orange, read from control point 3 as 0 to 1.
+_, _ = mod.CreateParticle(&mod.ParticleOptions{
+	Resource: "particles/{addon}/rope.vpcf",
+	Position: &mod.Vector{Z: 100},
+	Point:    &mod.ParticlePoint{Index: 3, Position: &mod.Vector{X: 1, Y: 0.5}},
+})
+```
+
+</Samples>
+
 ## Load heroes and resources
 
 When your mod starts, call `precache` to ask the game to load the heroes, models

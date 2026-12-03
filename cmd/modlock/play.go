@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/boards"
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/persist"
@@ -51,10 +52,13 @@ var interfaceFlags = []cli.Flag{
 // optionally serving the session to friends.
 func playCommand(out *printer) *cli.Command {
 	return &cli.Command{
-		Name:        "play",
-		Usage:       "play mods locally or let friends join this PC's server",
-		Description: "Play built mods or watch one source project, rebuilding on each save. --watch=false uses existing builds, building projects with missing output. Without the game, use the sandbox. Words after -- go to the mods' onStart handlers.\n\nExamples:\n  modlock play\n  modlock play --lobby\n  modlock play --watch=false\n  modlock play --host\n  modlock play -- probe",
-		ArgsUsage:   "[MOD...] [-- ARG...]",
+		Name:  "play",
+		Usage: "play mods locally or let friends join this PC's server",
+		Description: "Play built mods or watch one source project, rebuilding on each save. " +
+			"--watch=false uses existing builds, building projects with missing output. " +
+			"Without the game, use the sandbox. Words after -- go to the mods' onStart handlers.\n\n" +
+			"Examples:\n  modlock play\n  modlock play --lobby\n  modlock play --watch=false\n  modlock play --host\n  modlock play -- probe",
+		ArgsUsage: "[MOD...] [-- ARG...]",
 		Flags: append(slices.Clone(sessionFlags),
 			releaseFlag,
 			&cli.BoolFlag{Name: "watch", Value: true, Usage: "build one mod project and reload it on each save; --watch=false uses existing builds"},
@@ -229,8 +233,7 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	}
 	context.AfterFunc(c.Context, func() { _ = log.Close() })
 
-	// Start the server, which launches the client once it is ready, serving
-	// the mods' interfaces unless they are off.
+	// Serve the mods' interfaces unless they are off.
 	var ui string
 	var renderer *session.Renderer
 	if port := c.Uint("ui-port"); port != 0 {
@@ -240,16 +243,23 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 			out.mark("!", yellow, "mod interfaces show only in the browser preview: "+err.Error())
 		}
 	}
-	// Hand the host the projects' service fixtures, or the services to
-	// forward, naming who answers each service the mods call.
-	// Persist is answered here from the projects' files, whatever else is
-	// forwarded.
+
+	// Answer persist here from the projects' files, whatever else is
+	// forwarded, and rank scores on the mods' boards here unless the session
+	// forwards services.
 	forward := strings.TrimSuffix(c.String("forward-services"), "/")
 	records, err := newLocalPersist(out, mods)
 	if err != nil {
 		return nil, err
 	}
-	fixtures, err := writeFixtures(out, mods, filepath.Join(filepath.Dir(logPath), "fixtures.pb"), forward, records)
+	scores, err := newLocalScores(out, mods, forward)
+	if err != nil {
+		return nil, err
+	}
+
+	// Hand the host the projects' service fixtures, or the services to
+	// forward, naming who answers each service the mods call.
+	fixtures, err := writeFixtures(out, mods, filepath.Join(filepath.Dir(logPath), "fixtures.pb"), forward, records, scores)
 	if err != nil {
 		return nil, err
 	}
@@ -257,8 +267,10 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	if err != nil {
 		return nil, err
 	}
-	answer = records.answer(answer)
-	events = records.follow(events)
+	answer = records.answer(scores.answer(answer))
+	events = records.follow(scores.follow(events))
+
+	// Start the server, which launches the client once it is ready.
 	running, err := session.Start(c.Context, session.Config{
 		Version:    Version,
 		Mods:       mods,
@@ -292,10 +304,12 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 
 // writeFixtures writes the service fixtures of the projects whose builds are
 // mods to path, as the host's --fixtures file, and prints which answers each
-// service a mod names: a fixture, the local persist store or nobody. It
-// returns path, or empty when no mod has a fixture. The host refuses to start
-// a mod whose needed service nobody provides.
-func writeFixtures(out *printer, mods []string, path, forward string, records *localPersist) (string, error) {
+// service a mod names: a fixture, the local persist store or nobody. A mod
+// that declares boards has its scores calls forwarded to this computer,
+// where scores ranks them. It returns path, or empty when no mod has a
+// fixture. The host refuses to start a mod whose needed service nobody
+// provides.
+func writeFixtures(out *printer, mods []string, path, forward string, records *localPersist, scores *localScores) (string, error) {
 	// Read each named service's fixture from its mod's project, or forward
 	// every service to the origin forward names.
 	fixtures := &control.Fixtures{}
@@ -305,10 +319,16 @@ func writeFixtures(out *printer, mods []string, path, forward string, records *l
 			return "", err
 		}
 		slug := manifest.GetSlug()
+		if scores.declares(slug) {
+			fixtures.Forwards = append(fixtures.Forwards, &control.Forward{Mod: slug, Service: boards.Service, Target: "this computer"})
+		}
 		for _, service := range manifest.GetServices() {
 			name := service.GetName()
 			if name == persist.Service && records.declares(slug) {
 				fixtures.Forwards = append(fixtures.Forwards, &control.Forward{Mod: slug, Service: name, Target: "this computer"})
+				continue
+			}
+			if name == boards.Service && scores.declares(slug) {
 				continue
 			}
 			if forward != "" {
@@ -504,6 +524,7 @@ func input(ctx context.Context, out *printer, running server, box *sandbox.Sandb
 // as in chat. It is empty for an empty command and for input that no console
 // command carries.
 func commandLine(in *modcli.Input) string {
+	// Send a typed command as it is, and a press without an action as one.
 	press := in.GetPress()
 	switch {
 	case press == nil:
@@ -511,6 +532,8 @@ func commandLine(in *modcli.Input) string {
 	case press.GetAction() == "":
 		return "modlockpress " + press.GetMod() + " " + press.GetNode()
 	}
+
+	// Send an action with its payload in base64url.
 	line := "modlockaction " + press.GetMod() + " " + press.GetNode() + " " + press.GetAction()
 	if payload := press.GetPayload(); payload != "" {
 		line += " " + base64.RawURLEncoding.EncodeToString([]byte(payload))
