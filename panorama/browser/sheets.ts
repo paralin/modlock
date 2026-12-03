@@ -3,6 +3,8 @@
 // declarations that win on each element, so the stand-in can write them
 // through the same mapping inline styles use.
 
+import { baseDefines } from './base-styles.js'
+
 /** Rule is one selector of a sheet's rule, with its declarations. */
 export interface Rule {
   /** selector matches the stand-in's elements, as querySelectorAll takes it. */
@@ -14,24 +16,25 @@ export interface Rule {
 }
 
 /**
- * parseSheet reads a sheet's rules in order. It substitutes each @define,
- * skips @keyframes and other at-rule blocks, which the stand-in does not run,
- * and drops !important, which Panorama ignores.
+ * parseSheet reads a sheet's rules in order. It substitutes each @define, the
+ * sheet's own over the game's base defines, skips @import and @keyframes and
+ * other at-rules, which the stand-in does not run, and drops !important, which
+ * Panorama ignores.
  */
 export function parseSheet(source: string): Rule[] {
-  // Take the defines out first, so a rule may use one defined below it.
-  const defines = new Map<string, string>()
+  // Take the defines out first, so a rule may use one defined below it; a
+  // define's value reads the defines before it.
+  const defines = new Map(base)
   const text = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@import[^;]*;/g, '')
     .replace(
       /@define\s+([\w-]+)\s*:\s*([^;]*);/g,
       (_, name: string, value: string) => {
-        defines.set(name, value.trim())
+        defines.set(name, define(defines, value.trim()))
         return ''
       },
     )
-  const define = (value: string) =>
-    value.replace(/[\w-]+/g, (word) => defines.get(word) ?? word)
 
   // Walk the top-level blocks, skipping at-rules with their nested blocks.
   const rules: Rule[] = []
@@ -53,7 +56,7 @@ export function parseSheet(source: string): Rule[] {
     const declarations = body.split(';').flatMap((declaration) => {
       const colon = declaration.indexOf(':')
       const name = declaration.slice(0, colon).trim().toLowerCase()
-      const value = define(declaration.slice(colon + 1))
+      const value = define(defines, declaration.slice(colon + 1))
         .replace(/!important/i, '')
         .trim()
       return colon > 0 && name && value ? [[name, value] as const] : []
@@ -69,6 +72,22 @@ export function parseSheet(source: string): Rule[] {
     }
   }
   return rules
+}
+
+// base maps each of the game's base defines to its value, each value read
+// with the defines before it, as the game reads them.
+const base = new Map<string, string>()
+for (const [name, value] of baseDefines) base.set(name, define(base, value))
+
+/**
+ * define substitutes defines' values for the names value uses as words. A
+ * quoted string, a url() and a hex color are not names.
+ */
+function define(defines: ReadonlyMap<string, string>, value: string): string {
+  return value.replace(
+    /("[^"]*"|'[^']*'|url\([^)]*\)|#\w+)|[\w-]+/g,
+    (word, kept?: string) => kept ?? defines.get(word) ?? word,
+  )
 }
 
 /**

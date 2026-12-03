@@ -41,4 +41,29 @@ describe('parseSheet', () => {
       },
     ])
   })
+
+  test("gives every sheet the game's base defines, under its own", () => {
+    const rules = parseSheet(`
+      @import url("s2r://panorama/styles/citadel_base_styles.vcss_c");
+      @define accent: goldColor;
+      @define serif: Georgia;
+      .title { font-family: sans; color: accent; }
+      .note { font-family: serif; background-image: url("file://{resources}/images/block.png"); }
+      .count { font-family: numericOracle; wash-color: #block; }
+    `)
+    expect(rules.map((rule) => rule.declarations)).toEqual([
+      [
+        ['font-family', 'Radiance, Retail Demo, Noto Sans, sans-serif'],
+        ['color', '#FFED79'],
+      ],
+      [
+        ['font-family', 'Georgia'],
+        ['background-image', 'url("file://{resources}/images/block.png")'],
+      ],
+      [
+        ['font-family', 'Gulim, VALVEOracle, Reaver, Noto Sans, sans-serif'],
+        ['wash-color', '#block'],
+      ],
+    ])
+  })
 })
