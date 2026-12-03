@@ -2277,10 +2277,14 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
     return true
   }
 
-  // Of other objects, only object literals can match: a constructor read
-  // costs QuickJS less than a prototype lookup. Elements match through the
-  // layout.
-  if (a.constructor !== Object || b.constructor !== Object) return false
+  // Of other objects, only object literals can match. Elements match through
+  // the layout.
+  if (
+    Object.getPrototypeOf(a) !== Object.prototype ||
+    Object.getPrototypeOf(b) !== Object.prototype
+  ) {
+    return false
+  }
   const element = a as UiElement
   const other = b as UiElement
   if (
