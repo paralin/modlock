@@ -3390,6 +3390,8 @@ local HudPart: { [any]: any } = {
 	flexSlotNotice = 29,
 	[30] = "abilityReminders",
 	abilityReminders = 30,
+	[31] = "quickbuy",
+	quickbuy = 31,
 }
 
 -- Scaling holds the wire names of the interface enum Scaling.

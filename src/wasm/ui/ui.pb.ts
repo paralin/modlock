@@ -421,7 +421,8 @@ export enum HudPart {
   /**
    * HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
    * player's whole view, such as a draft before the match. The mods' own
-   * interfaces, Hyperline's, the game's tooltips and its chat stay.
+   * interfaces, Hyperline's, the game's chat and the menus the player opens,
+   * such as the escape menu and the shop, stay.
    */
   ALL = 12,
 
@@ -433,7 +434,7 @@ export enum HudPart {
 
   /**
    * HUD_PART_INVENTORY is the player's purchased items at the lower right of
-   * their stats. The stats, souls and status icons stay.
+   * their stats. The stats, souls, status icons and quickbuy stay.
    */
   INVENTORY = 14,
 
@@ -541,6 +542,12 @@ export enum HudPart {
    * key to unlock or upgrade an ability. The abilities stay.
    */
   ABILITY_REMINDERS = 30,
+
+  /**
+   * HUD_PART_QUICKBUY is the bar beside the purchased items that shows the
+   * next items the player marked to buy. The items stay.
+   */
+  QUICKBUY = 31,
 }
 
 export const HudPart_Enum = /* @__PURE__ */ createEnumType(
@@ -577,6 +584,7 @@ export const HudPart_Enum = /* @__PURE__ */ createEnumType(
     [28, 'HUD_PART_UNIT_MARKERS'],
     [29, 'HUD_PART_FLEX_SLOT_NOTICE'],
     [30, 'HUD_PART_ABILITY_REMINDERS'],
+    [31, 'HUD_PART_QUICKBUY'],
   ],
 )
 

@@ -740,7 +740,8 @@ enum HudPart {
 
   // HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
   // player's whole view, such as a draft before the match. The mods' own
-  // interfaces, Hyperline's, the game's tooltips and its chat stay.
+  // interfaces, Hyperline's, the game's chat and the menus the player opens,
+  // such as the escape menu and the shop, stay.
   HUD_PART_ALL = 12;
 
   // HUD_PART_MINIMAP_PLAYERS is every player's icon on the minimap, the
@@ -748,7 +749,7 @@ enum HudPart {
   HUD_PART_MINIMAP_PLAYERS = 13;
 
   // HUD_PART_INVENTORY is the player's purchased items at the lower right of
-  // their stats. The stats, souls and status icons stay.
+  // their stats. The stats, souls, status icons and quickbuy stay.
   HUD_PART_INVENTORY = 14;
 
   // HUD_PART_CROSSHAIR is the crosshair with what the game draws in it: the
@@ -823,6 +824,10 @@ enum HudPart {
   // HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
   // key to unlock or upgrade an ability. The abilities stay.
   HUD_PART_ABILITY_REMINDERS = 30;
+
+  // HUD_PART_QUICKBUY is the bar beside the purchased items that shows the
+  // next items the player marked to buy. The items stay.
+  HUD_PART_QUICKBUY = 31;
 }
 
 // Kind selects the panel a node draws.

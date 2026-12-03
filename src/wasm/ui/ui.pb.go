@@ -438,13 +438,14 @@ const (
 	HudPart_HUD_PART_BROKER_COUNTDOWN HudPart = 11
 	// HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
 	// player's whole view, such as a draft before the match. The mods' own
-	// interfaces, Hyperline's, the game's tooltips and its chat stay.
+	// interfaces, Hyperline's, the game's chat and the menus the player opens,
+	// such as the escape menu and the shop, stay.
 	HudPart_HUD_PART_ALL HudPart = 12
 	// HUD_PART_MINIMAP_PLAYERS is every player's icon on the minimap, the
 	// player's own included. The map, its objectives and its hints stay.
 	HudPart_HUD_PART_MINIMAP_PLAYERS HudPart = 13
 	// HUD_PART_INVENTORY is the player's purchased items at the lower right of
-	// their stats. The stats, souls and status icons stay.
+	// their stats. The stats, souls, status icons and quickbuy stay.
 	HudPart_HUD_PART_INVENTORY HudPart = 14
 	// HUD_PART_CROSSHAIR is the crosshair with what the game draws in it: the
 	// reticle, the clip ring and ammo count, and the stamina pips. The ammo
@@ -503,6 +504,9 @@ const (
 	// HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
 	// key to unlock or upgrade an ability. The abilities stay.
 	HudPart_HUD_PART_ABILITY_REMINDERS HudPart = 30
+	// HUD_PART_QUICKBUY is the bar beside the purchased items that shows the
+	// next items the player marked to buy. The items stay.
+	HudPart_HUD_PART_QUICKBUY HudPart = 31
 )
 
 // Enum value maps for HudPart.
@@ -539,6 +543,7 @@ var (
 		28: "HUD_PART_UNIT_MARKERS",
 		29: "HUD_PART_FLEX_SLOT_NOTICE",
 		30: "HUD_PART_ABILITY_REMINDERS",
+		31: "HUD_PART_QUICKBUY",
 	}
 	HudPart_value = map[string]int32{
 		"HUD_PART_UNKNOWN":             0,
@@ -572,6 +577,7 @@ var (
 		"HUD_PART_UNIT_MARKERS":        28,
 		"HUD_PART_FLEX_SLOT_NOTICE":    29,
 		"HUD_PART_ABILITY_REMINDERS":   30,
+		"HUD_PART_QUICKBUY":            31,
 	}
 )
 

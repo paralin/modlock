@@ -66,11 +66,22 @@ export const WALK_SECONDS = 1
 
 /**
  * KEPT_ID names the panels HUD_PART_ALL leaves: the mods' interfaces under
- * Modlock's and Hyperline's panels, the game's tooltips, and its chat: the
- * history and text box Enter opens (Chat) and the top bar's bubbles
- * (Team1Chat, Team2Chat), so players can still read and type messages.
+ * Modlock's and Hyperline's panels; the game's chat, the history and text
+ * box Enter opens (Chat) and the top bar's bubbles (Team1Chat, Team2Chat);
+ * and the menus the player opens with the layers that draw them, as hud.xml
+ * lays them out: the escape menu with the party beside it, the hero shop,
+ * popups, context menus, tooltips and the cover the game fades in from. A
+ * menu the guard hid would still open and take the keys, unseen, so Esc and
+ * Enter would seem to do nothing.
  */
-const KEPT_ID = /^(Modlock|Hyperline|TooltipManager$|Chat$|Team[12]Chat$)/
+const KEPT_ID =
+  /^(Modlock|Hyperline|(Chat|Team[12]Chat|EscapeMenu|CitadelPartyContainer|CitadelHudHeroShop|PopupManager|ContextMenuManager|TooltipManager|LoadInFadeCover)$)/
+
+/**
+ * KEPT_CLASS names the panel HUD_PART_ALL leaves that hud.xml gives no id:
+ * the ping and chat wheels, which open while their key is held.
+ */
+const KEPT_CLASS = 'RadialsRoot'
 
 /** WALK_LIMIT bounds the panels a walk of the whole HUD looks at. */
 const WALK_LIMIT = 20000
@@ -185,7 +196,15 @@ export const finders: Partial<Record<HudPart, Finder>> = {
     hud
       .FindChildTraverse('minimap_persp')
       ?.FindChildrenWithClassTraverse('player') ?? [],
-  [HudPart.INVENTORY]: (hud) => ownPanel(hud, 'ModsContainer'),
+  // The hero shop lays out a ModsContainer of its own earlier in hud.xml,
+  // so the item slots are found by their place beside the stats. Releases
+  // before this one hid the shop's, so a restore gives that one back too.
+  [HudPart.INVENTORY]: (hud, { restoring }) => [
+    ...placed(hud, 'StatsAndModsContainer', 'ModsContainer'),
+    ...(restoring ? ownPanel(hud, 'ModsContainer') : []),
+  ],
+  [HudPart.QUICKBUY]: (hud) =>
+    placed(hud, 'StatsAndModsContainer', 'CitadelHudQuickbuy'),
   // The ammo warnings sit beside the crosshair, not in it.
   [HudPart.CROSSHAIR]: (hud) => ownPanel(hud, 'crosshair'),
   [HudPart.CAST_FAILED]: (hud) => ownPanel(hud, 'cast_failed_box'),
@@ -248,7 +267,9 @@ export const finders: Partial<Record<HudPart, Finder>> = {
 function everything(hud: GuardPanel, { kept, restoring }: Scope): GuardPanel[] {
   // Find the panels that stay, level by level, not looking inside them.
   const stays = (panel: GuardPanel) =>
-    KEPT_ID.test(panel.id) || kept.includes(panel)
+    KEPT_ID.test(panel.id) ||
+    panel.BHasClass(KEPT_CLASS) ||
+    kept.includes(panel)
   const found = [...kept]
   const marked: GuardPanel[] = []
   const queue = [hud]
@@ -322,6 +343,17 @@ function ownPanel(hud: GuardPanel, id: string): GuardPanel[] {
 }
 
 /**
+ * placed finds the panel with the last of ids under the game's HUD, each id
+ * looked for under the one before, for an id hud.xml gives more than one
+ * panel.
+ */
+function placed(hud: GuardPanel, ...ids: string[]): GuardPanel[] {
+  let panel: GuardPanel | null = hud
+  for (const id of ids) panel = panel?.FindChildTraverse(id) ?? null
+  return panel ? [panel] : []
+}
+
+/**
  * COLLAPSE is the inline visibility the guard hides a panel with.
  *
  * A panel draws by its inline style.visibility when one is set, and otherwise
@@ -336,10 +368,10 @@ function ownPanel(hud: GuardPanel, id: string): GuardPanel[] {
  *
  * The game shows a named part's panels by class alone and writes no inline
  * value on them, so any it carries is a script's, such as a mod's own
- * visible write, and the guard's restore clears it. Other panels the whole
- * HUD's walk reaches, such as the hero shop, the game hides by an inline
- * collapse, so there the guard gives back the value it replaced. The rules
- * are in ../StockPanel.tla.
+ * visible write, and the guard's restore clears it. The game hides some
+ * other panels the whole HUD's walk reaches by an inline collapse, so there
+ * the guard gives back the value it replaced. The rules are in
+ * ../StockPanel.tla.
  */
 const COLLAPSE = 'collapse'
 

@@ -1745,7 +1745,15 @@ function gameHud() {
     'context_action',
   )
   const toasts = add(game, 'ToastManager')
-  add(game, 'EscapeMenu')
+  const escapeMenu = add(game, 'EscapeMenu')
+
+  // Lay out the hero shop's item lists before the item slots beside the
+  // stats, as hud.xml does, so the shop's ModsContainer is found first.
+  const shop = add(game, 'CitadelHudHeroShop')
+  const shopMods = add(shop, 'ModsContainer')
+  const lowerLeft = add(add(game, 'StatsAndModsContainer'), 'LowerLeft')
+  const items = add(lowerLeft, 'ModsContainer')
+  const quickbuy = add(lowerLeft, 'CitadelHudQuickbuy')
   const announced = add(announcements, 'ToastManager')
   const unlockReminder = add(
     abilities,
@@ -1781,6 +1789,11 @@ function gameHud() {
     shopPrompt,
     brokerPrompt,
     toasts,
+    escapeMenu,
+    shop,
+    shopMods,
+    items,
+    quickbuy,
   }
 }
 
@@ -1983,6 +1996,26 @@ test("hides the game's HUD parts while a live screen claims them", () => {
   expect(scheduled.size).toBe(0)
 })
 
+test('finds the item slots and the quickbuy by their place in hud.xml', () => {
+  // An earlier release hid the shop's items as the inventory.
+  const hud = gameHud()
+  hud.shopMods.visible = false
+  hud.shopMods.attributes.set(HIDDEN_MARK, 'sheets')
+  const stock = new StockGuard(hud.game, clock())
+  expect(hud.shopMods.visible).toBe(true)
+
+  // The inventory hides the slots beside the stats, not the shop's items.
+  stock.screen(parts('HUD_PART_INVENTORY'))
+  expect(hud.items.visible).toBe(false)
+  expect(hud.shopMods.visible).toBe(true)
+  expect(hud.quickbuy.visible).toBe(true)
+
+  // The quickbuy is a part of its own.
+  stock.screen(parts('HUD_PART_QUICKBUY'))
+  expect(hud.quickbuy.visible).toBe(false)
+  expect(hud.items.visible).toBe(true)
+})
+
 /** abilityBar lays the ability bar under hud: four icons, each with its pips. */
 function abilityBar(hud: ReturnType<typeof gameHud>) {
   const signature = hud.add(hud.abilities, 'hud_signature')
@@ -2121,17 +2154,17 @@ test('hands a restored panel back to the game', () => {
 })
 
 test('keeps a panel the game hid inline hidden after a restore', () => {
-  // The game hides its hero shop by an inline collapse, which the whole
+  // The game hides some panels by an inline collapse, which the whole
   // HUD's restore records and writes back.
   const hud = gameHud()
-  const shop = hud.add(hud.game, 'CitadelHudHeroShop')
-  shop.style.visibility = 'collapse'
+  const inline = hud.add(hud.game, 'MatchEnd')
+  inline.style.visibility = 'collapse'
   const stock = new StockGuard(hud.game, clock())
   stock.screen(parts('HUD_PART_ALL'))
-  expect(shop.attributes.get(HIDDEN_MARK)).toBe('collapse')
+  expect(inline.attributes.get(HIDDEN_MARK)).toBe('collapse')
   stock.screen([])
-  expect(shop.style.visibility).toBe('collapse')
-  expect(shop.attributes.get(HIDDEN_MARK)).toBe('')
+  expect(inline.style.visibility).toBe('collapse')
+  expect(inline.attributes.get(HIDDEN_MARK)).toBe('')
 })
 
 test('hides again a panel another writer showed again', () => {
@@ -2139,20 +2172,20 @@ test('hides again a panel another writer showed again', () => {
   // a named part's panel it is a script's and goes at the restore; on any
   // other the game's write is recorded, and a newer one stands.
   const hud = gameHud()
-  const shop = hud.add(hud.game, 'CitadelHudHeroShop')
+  const inline = hud.add(hud.game, 'MatchEnd')
   const stock = new StockGuard(hud.game, clock())
   stock.screen(parts('HUD_PART_ALL'))
-  for (const panel of [hud.souls, shop]) panel.style.visibility = 'visible'
+  for (const panel of [hud.souls, inline]) panel.style.visibility = 'visible'
   runScheduled()
   expect(hud.souls.visible).toBe(false)
   expect(hud.souls.attributes.get(HIDDEN_MARK)).toBe('sheets')
-  expect(shop.visible).toBe(false)
-  expect(shop.attributes.get(HIDDEN_MARK)).toBe('visible')
+  expect(inline.visible).toBe(false)
+  expect(inline.attributes.get(HIDDEN_MARK)).toBe('visible')
   hud.minimap.style.visibility = 'visible'
   stock.screen([])
   expect(hud.souls.style.visibility).toBeNull()
   expect(hud.minimap.style.visibility).toBeNull()
-  expect(shop.style.visibility).toBe('visible')
+  expect(inline.style.visibility).toBe('visible')
 })
 
 test('gives a named part back to its sheets whatever a script left on it', () => {
@@ -2318,7 +2351,7 @@ test("hides the hero picker and the Broker's countdown", () => {
   expect(picker.visible).toBe(true)
 })
 
-test('hides the whole HUD but the interfaces and tooltips that stay', () => {
+test('hides the whole HUD but the interfaces and menus that stay', () => {
   // The HUD holds Modlock's root, the layout that reads the screens beside
   // one of the game's panels, Hyperline's panel, the game's tooltips, its
   // chat, and the top bar with the chat bubbles beside its clock.
@@ -2339,6 +2372,15 @@ test('hides the whole HUD but the interfaces and tooltips that stay', () => {
     hud.add(bubbles, 'Team1Chat'),
     hud.add(bubbles, 'Team2Chat'),
     layout,
+    // The menus the player opens, and the layers that draw them, stay, or
+    // Esc and Enter would open them unseen.
+    hud.escapeMenu,
+    hud.shop,
+    hud.add(hud.game, 'CitadelPartyContainer'),
+    hud.add(hud.game, 'PopupManager'),
+    hud.add(hud.game, 'ContextMenuManager'),
+    hud.add(hud.game, '', 'RadialsRoot'),
+    hud.add(hud.game, 'LoadInFadeCover'),
   ]
   const stock = new StockGuard(hud.game, host, [layout])
 
@@ -2348,6 +2390,7 @@ test('hides the whole HUD but the interfaces and tooltips that stay', () => {
     hud.health,
     hud.announcements,
     hud.souls,
+    hud.toasts,
     beside,
     clockPanel,
   ])
