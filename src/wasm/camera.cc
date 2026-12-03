@@ -56,7 +56,7 @@ void Camera::Frame() {
     // The override freezes the hero's movement each time it attaches, as
     // after a respawn, so a camera that keeps the controls clears it again.
     if (view->keep_controls) {
-      KeepControls(slot);
+      FreezeControls(slot, false);
     }
   }
 }
@@ -363,7 +363,7 @@ std::expected<void, std::string> Camera::Place(EntityView& view, const geometry:
   return {};
 }
 
-void Camera::KeepControls(int32_t slot) {
+void Camera::FreezeControls(int32_t slot, bool freeze) {
   // Read the hero's flags.
   auto pawn = players_.LivePawn(slot);
   auto field = services_.Field("CBaseEntity", "m_fFlags");
@@ -372,12 +372,14 @@ void Camera::KeepControls(int32_t slot) {
   }
   auto* flags = static_cast<unsigned char*>(*pawn) + field->offset;
   uint32_t value = 0;
-  if (!gameinterop::ReadNative(flags, &value, sizeof(value)) || (value & kAtControls) == 0) {
+  if (!gameinterop::ReadNative(flags, &value, sizeof(value)) ||
+      ((value & kAtControls) != 0) == freeze) {
     return;
   }
 
-  // Clear the freeze, so SetupMove copies the movement axes again.
-  value &= ~kAtControls;
+  // Set or clear the freeze; while it is clear, SetupMove copies the
+  // movement axes.
+  value ^= kAtControls;
   if (gameinterop::WriteNative(flags, &value, sizeof(value))) {
     static_cast<void>(gameinterop::NotifyEntityStateChanged(*pawn));
   }
@@ -417,7 +419,10 @@ void Camera::Close(int32_t slot) {
     }
   }
 
-  // Remove the cameras.
+  RemoveCameras(view);
+}
+
+void Camera::RemoveCameras(const EntityView& view) {
   for (const auto handle : {std::optional(view.camera), view.lead}) {
     if (handle) {
       entities::EntityRequest removal;
@@ -448,7 +453,12 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
     if (auto placed = Place(*open, &request.position(), &request.facing(), fov); !placed) {
       return std::unexpected(placed.error());
     }
-    open->keep_controls = request.keep_controls();
+    // A camera that stops keeping the controls freezes the hero again, as
+    // the override did when it attached.
+    if (open->keep_controls != request.keep_controls()) {
+      open->keep_controls = request.keep_controls();
+      FreezeControls(slot, !open->keep_controls);
+    }
     response.set_entity(open->camera);
     return response;
   }
@@ -464,19 +474,10 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
     return std::unexpected(camera.error());
   }
   view.camera = *camera;
-  const auto remove = [this](const EntityView& made) {
-    for (const auto handle : {std::optional(made.camera), made.lead}) {
-      if (handle) {
-        entities::EntityRequest removal;
-        removal.set_entity(*handle);
-        static_cast<void>(world_.RemoveEntity(removal));
-      }
-    }
-  };
   if (!request.blend()) {
     auto lead = CreateCamera(request, kLeadName);
     if (!lead) {
-      remove(view);
+      RemoveCameras(view);
       return std::unexpected(lead.error());
     }
     view.lead = *lead;
@@ -486,7 +487,7 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
   // which now renders through the camera.
   auto held = Hold(slot, sample->pawn_handle);
   if (!held) {
-    remove(view);
+    RemoveCameras(view);
     return std::unexpected(held.error());
   }
   view.held_pawn = *held;
@@ -496,7 +497,7 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
     return std::unexpected(returned.error());
   }
   if (view.keep_controls) {
-    KeepControls(slot);
+    FreezeControls(slot, false);
   }
 
   // Move where the engine tests the player's visibility to the camera. A

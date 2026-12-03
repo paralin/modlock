@@ -116,8 +116,12 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // hold, takes the override off the hero and removes the cameras.
   void Close(int32_t slot);
 
-  // KeepControls clears the movement freeze on the slot's hero.
-  void KeepControls(int32_t slot);
+  // RemoveCameras removes view's camera entities.
+  void RemoveCameras(const EntityView& view);
+
+  // FreezeControls sets the movement freeze on the slot's hero when freeze
+  // is set, and clears it otherwise.
+  void FreezeControls(int32_t slot, bool freeze);
 
   // ObserveFrom binds slot's camera, as Watch and FreeCamera do, sets its
   // observer mode and target and replicates them, and returns the camera pawn.
