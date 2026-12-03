@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <format>
+#include <string_view>
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
@@ -263,14 +265,21 @@ std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
   }
 
   // The reply slot resolves only when its entry is the stub that returns
-  // true, so nothing else is ever displaced.
+  // true, so nothing else is ever displaced. The stub is shared by every
+  // method that only returns true, so a stub found at another index belongs
+  // to some other method, and the hook is refused.
   const auto table = FindVtable(*engine, "CServerSideClient");
   if (!table) {
     return std::unexpected(table.error());
   }
-  const auto slot = ResolveVirtualSlot("server-side-client.respond-cvar-value");
+  constexpr std::string_view kReplySlot = "server-side-client.respond-cvar-value";
+  const auto slot = ResolveVirtualSlot(kReplySlot);
   if (!slot) {
     return std::unexpected(slot.error());
+  }
+  if (const auto recorded = FindVirtualSlot(kReplySlot)->index; *slot != recorded) {
+    return std::unexpected(
+        std::format("the reply slot's stub moved from {} to {}", recorded, *slot));
   }
 
   // Hook the class's table through a stand-in object that points at it.

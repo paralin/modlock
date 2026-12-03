@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"math"
 	"strconv"
 	"time"
 )
@@ -22,7 +23,7 @@ var convars convarQueries
 // start sends one query, or ends a query the host cannot send in the next
 // frame, so done never runs before start returns.
 func (q *convarQueries) start(p Player, name string, timeout time.Duration, done func(string, ConvarMiss)) {
-	query, err := p.StartConvarQuery(name, uint32(max(0, timeout.Milliseconds())))
+	query, err := p.StartConvarQuery(name, uint32(min(max(0, timeout.Milliseconds()), math.MaxUint32)))
 	if err != nil {
 		After(0, func() { done("", ConvarMissUnavailable) })
 		return

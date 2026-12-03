@@ -669,6 +669,10 @@ void WasmPlugin::DeliverConvarAnswers() {
     return;
   }
   for (const auto& answered : convar_queries_.Take(wasm::ConvarAsker::Of(**queries))) {
+    // An answer that halts the mod ends the delivery.
+    if (!instance_) {
+      return;
+    }
     static_cast<void>(mod_.ConvarAnswered(answered));
   }
 }
@@ -678,8 +682,7 @@ void WasmPlugin::DropConvarQueries() {
     return;
   }
   auto queries = host_.game.ConvarQueries();
-  const auto asker =
-      queries ? std::optional(wasm::ConvarAsker::Of(**queries)) : std::nullopt;
+  const auto asker = queries ? std::optional(wasm::ConvarAsker::Of(**queries)) : std::nullopt;
   convar_queries_.Drop(asker ? &*asker : nullptr);
 }
 
