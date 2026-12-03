@@ -184,6 +184,7 @@ class WasmPlugin final : public Plugin {
   }
 
   ~WasmPlugin() override {
+    host_.game.ScopeMovement(&scope_, {}, nullptr);
     if (auto found = host_.plugins.find(name_);
         found != host_.plugins.end() && found->second == this) {
       host_.plugins.erase(found);

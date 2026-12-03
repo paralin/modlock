@@ -374,6 +374,11 @@ void WasmPlugin::Scope(WasmScope scope) {
   // from the next tick.
   scope_ = std::move(next);
   reported_.reset();
+  if (scope_.Limited()) {
+    host_.game.ScopeMovement(&scope_, name_, [this](int32_t slot) { return scope_.Serves(slot); });
+  } else {
+    host_.game.ScopeMovement(&scope_, {}, nullptr);
+  }
   host_.game.Rescope();
 
   // Hide its players if it plays apart.
@@ -485,9 +490,9 @@ std::expected<wasm::players::ConvarQueryStarted, std::string> WasmPlugin::StartC
   if (!queries) {
     return std::unexpected(queries.error());
   }
-  auto query = convar_queries_.Start(
-      wasm::ConvarAsker::Of(**queries), request.player(), request.name(),
-      std::chrono::milliseconds(request.timeout_milliseconds()));
+  auto query =
+      convar_queries_.Start(wasm::ConvarAsker::Of(**queries), request.player(), request.name(),
+                            std::chrono::milliseconds(request.timeout_milliseconds()));
   if (!query) {
     return std::unexpected(query.error());
   }

@@ -56,10 +56,29 @@ std::expected<void, std::string> StepTable::Set(const void* owner, std::string m
     steppers_.push_back({.owner = owner,
                          .mod = std::move(mod),
                          .serves = std::move(serves),
-                         .step = std::move(step)});
+                         .step = std::move(step),
+                         .born = ++born_});
   }
   Rescope();
   return {};
+}
+
+void StepTable::Scope(const void* game, std::string mod, Serves serves) {
+  // Remove, replace or add the game's scope.
+  auto found = std::ranges::find(games_, game, &Game::game);
+  if (!serves) {
+    if (found == games_.end()) {
+      return;
+    }
+    games_.erase(found);
+  } else if (found != games_.end()) {
+    found->mod = std::move(mod);
+    found->serves = std::move(serves);
+  } else {
+    games_.push_back(
+        {.game = game, .mod = std::move(mod), .serves = std::move(serves), .born = ++born_});
+  }
+  Rescope();
 }
 
 uint64_t StepTable::Served(const Serves& serves) {
@@ -74,35 +93,57 @@ uint64_t StepTable::Served(const Serves& serves) {
 }
 
 void StepTable::Rescope() {
-  // Read each stepper's players once.
-  std::vector<uint64_t> served;
-  served.reserve(steppers_.size());
+  // Read each scope's players once: the steppers', oldest first, each as old
+  // as its mod's scope, then the limited games'.
+  struct Scoped {
+    const std::string* mod;
+    uint64_t served;
+    const Handler* step;
+    uint64_t born;
+  };
+
+  std::vector<Scoped> scopes;
+  scopes.reserve(steppers_.size() + games_.size());
   for (const auto& stepper : steppers_) {
-    served.push_back(Served(stepper.serves));
+    const auto game = std::ranges::find(games_, stepper.mod, &Game::mod);
+    scopes.push_back({&stepper.mod, Served(stepper.serves), &stepper.step,
+                      game != games_.end() ? game->born : stepper.born});
+  }
+  for (const auto& game : games_) {
+    scopes.push_back({&game.mod, Served(game.serves), nullptr, game.born});
   }
 
-  // Give each slot the narrowest stepper serving it, the newer on a tie.
+  // Give each slot the newest step of the newest game among the narrowest
+  // scopes serving it; that game without a step leaves the game's own
+  // movement.
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     const uint64_t bit = uint64_t{1} << slot;
     const Handler* step = nullptr;
     int narrowest = gameinterop::kMaxPlayerSlots + 1;
-    for (size_t i = 0; i < steppers_.size(); ++i) {
-      const int width = std::popcount(served[i]);
-      if ((served[i] & bit) != 0 && width <= narrowest) {
-        step = &steppers_[i].step;
+    uint64_t newest = 0;
+    for (const auto& scope : scopes) {
+      const int width = std::popcount(scope.served);
+      if ((scope.served & bit) == 0 || width > narrowest) {
+        continue;
+      }
+      if (width < narrowest || scope.born > newest) {
         narrowest = width;
+        newest = scope.born;
+        step = scope.step;
+      } else if (scope.born == newest && scope.step) {
+        step = scope.step;
       }
     }
     slots_[slot] = step;
   }
 
   // Warn of two scopes that share players without one holding the other.
-  for (size_t i = 0; i < steppers_.size(); ++i) {
-    for (size_t j = i + 1; j < steppers_.size(); ++j) {
-      const uint64_t shared = served[i] & served[j];
-      if (shared != 0 && shared != served[i] && shared != served[j]) {
-        warn_(steppers_[i].mod + " and " + steppers_[j].mod +
-              " both move some players, and neither serves all of the other's");
+  for (size_t i = 0; i < scopes.size(); ++i) {
+    for (size_t j = i + 1; j < scopes.size(); ++j) {
+      const uint64_t shared = scopes[i].served & scopes[j].served;
+      if (shared != 0 && shared != scopes[i].served && shared != scopes[j].served) {
+        warn_(*scopes[i].mod + " and " + *scopes[j].mod +
+              " both serve some players, and neither serves all of the other's");
       }
     }
   }

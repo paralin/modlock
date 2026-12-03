@@ -17,12 +17,12 @@
 #include <vector>
 
 #include "modlock/engine_host.h"
-#include "modlock/gameinterop/client_convar_queries.h"
 #include "modlock/gameinterop/ability_input_hook.h"
 #include "modlock/gameinterop/ability_modifier.h"
 #include "modlock/gameinterop/ability_slots.h"
 #include "modlock/gameinterop/bot_creation.h"
 #include "modlock/gameinterop/bot_hero_guard.h"
+#include "modlock/gameinterop/client_convar_queries.h"
 #include "modlock/gameinterop/command_hook.h"
 #include "modlock/gameinterop/engine_server.h"
 #include "modlock/gameinterop/entity_abi.h"
@@ -119,6 +119,13 @@ class GameServices {
   std::expected<void, std::string> StepWith(const void* owner, std::string mod,
                                             StepTable::Serves serves,
                                             gameinterop::MovementHook::Handler step);
+
+  // ScopeMovement registers game, the mod named mod, as a game limited to
+  // the players serves names, or removes it when serves is empty, so its
+  // players never take the step of a game around it (StepTable::Scope).
+  void ScopeMovement(const void* game, std::string mod, StepTable::Serves serves) {
+    step_table_.Scope(game, std::move(mod), std::move(serves));
+  }
 
   // Rescope gives each player the step of the mod that now serves them, after
   // a mod's players changed.

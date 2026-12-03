@@ -2,7 +2,10 @@
 // their own players with their own step while the rest keep the game's own
 // movement, a nested game's step wins over the game around it, a successor
 // takes over from the game it replaces, a player moved to another mod takes
-// its step on the next tick, and a stepper that leaves gives its players back.
+// its step on the next tick, a player seated in a game whose step has not
+// registered moves by the game's own movement rather than the step of the game
+// around it, a newer game of the same width holds its players, and a stepper
+// that leaves gives its players back.
 // Scopes that cross without nesting warn, and two steps for every player are
 // refused.
 #include "wasm/step_table.h"
@@ -37,6 +40,11 @@ struct Mod {
           return true;
         });
     return set.has_value();
+  }
+
+  // Scope registers the mod as a game limited to its players.
+  void Scope(StepTable& table) {
+    table.Scope(&players, name, [this](int32_t slot) { return players.contains(slot); });
   }
 };
 
@@ -111,6 +119,68 @@ TEST(StepTable, TheInnermostGameSteps) {
   table.Rescope();
   Tick(table, {7});
   EXPECT_EQ(room.stepped, (std::vector<int32_t>{7}));
+}
+
+TEST(StepTable, ASeatedGameWithoutAStepKeepsTheGamesOwnMovement) {
+  // A room steps every connected player, and seats two in a game whose step
+  // registers only once it has heard its players.
+  StepTable table;
+  Mod room{.name = "room", .players = {0, 1, 2}};
+  Mod skate{.name = "skate", .players = {0, 1}};
+  room.Scope(table);
+  ASSERT_TRUE(room.Register(table));
+  skate.Scope(table);
+
+  // Until then the seated players move by the game's own movement, never by
+  // the room's step, and the rest keep the room's.
+  EXPECT_EQ(Tick(table, {0, 1, 2}), (std::vector<int32_t>{0, 1}));
+  EXPECT_EQ(room.stepped, (std::vector<int32_t>{2}));
+
+  // The seated game's late step takes its players.
+  ASSERT_TRUE(skate.Register(table));
+  EXPECT_TRUE(Tick(table, {0, 1, 2}).empty());
+  EXPECT_EQ(skate.stepped, (std::vector<int32_t>{0, 1}));
+  EXPECT_EQ(room.stepped, (std::vector<int32_t>{2, 2}));
+
+  // When the game stops stepping but still holds its players, they go back to
+  // the game's own movement; once it lets them go, the room steps them again.
+  table.Set(&skate, {}, nullptr, nullptr);
+  EXPECT_EQ(Tick(table, {0}), (std::vector<int32_t>{0}));
+  table.Scope(&skate.players, {}, nullptr);
+  EXPECT_TRUE(Tick(table, {0}).empty());
+  EXPECT_EQ(room.stepped, (std::vector<int32_t>{2, 2, 0}));
+}
+
+TEST(StepTable, ANewerGameOfTheSameWidthHoldsItsPlayers) {
+  // The room starts a stage serving the same players, which steps them only
+  // once it has heard them; until then they keep the game's own movement.
+  StepTable table;
+  Mod room{.name = "room", .players = {0, 1}};
+  Mod stage{.name = "stage", .players = {0, 1}};
+  room.Scope(table);
+  ASSERT_TRUE(room.Register(table));
+  stage.Scope(table);
+  EXPECT_EQ(Tick(table, {0, 1}), (std::vector<int32_t>{0, 1}));
+  EXPECT_TRUE(room.stepped.empty());
+
+  // A step the room replaces keeps the room's age, so the stage still holds
+  // the players, and the stage's own step then moves them.
+  ASSERT_TRUE(room.Register(table));
+  EXPECT_EQ(Tick(table, {0}), (std::vector<int32_t>{0}));
+  ASSERT_TRUE(stage.Register(table));
+  EXPECT_TRUE(Tick(table, {0, 1}).empty());
+  EXPECT_EQ(stage.stepped, (std::vector<int32_t>{0, 1}));
+  EXPECT_TRUE(room.stepped.empty());
+}
+
+TEST(StepTable, AStepForEveryoneMovesBesideStepLessMods) {
+  // Plain mods serve every player and register no scope, so the one that
+  // steps moves everyone.
+  StepTable table;
+  Mod stepper{.name = "stepper", .everyone = true};
+  ASSERT_TRUE(stepper.Register(table));
+  EXPECT_TRUE(Tick(table, {0, 5}).empty());
+  EXPECT_EQ(stepper.stepped, (std::vector<int32_t>{0, 5}));
 }
 
 TEST(StepTable, ASuccessorTakesTheStageOver) {
