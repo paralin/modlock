@@ -124,12 +124,12 @@ A player's game that runs the same module can predict its hero with it. It
 reports the module it holds with the console command `modlock_step_module`
 followed by the module's SHA-256 in hex. To a player whose report matches the
 build's module, the server sends the hero's block as the user message
-`CUserMsg_CustomGameEvent` named `modlock_step_state`: after each command whose
-step changes it, after each `stepMovement(state)`, and as a released block when
-the hero returns to the game's own movement. The message's data is the number of
-the command the block follows (i32), the kind, 1 for running and 0 for released
-(u8), and the block's bytes. `modlock/step/step_channel.h` encodes and decodes
-both.
+`CUserMsg_CustomGameEvent` named `modlock_step_state`: after each command it
+steps, and as a released block when the hero returns to the game's own movement.
+The message's data is a command number (i32), the command a running block
+follows or the first one a released block hands back, then the kind, 1 for
+running and 0 for released (u8), and the block's bytes.
+`modlock/step/step_channel.h` encodes and decodes both.
 
 Each time a hero lands, the mod's `onLanded` handler gets
 the player and anyone they landed on.

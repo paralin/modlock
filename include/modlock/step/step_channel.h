@@ -20,16 +20,18 @@ namespace modlock::step {
 //           whose report matches its own module's digest.
 //
 //   block   after each command the server steps for a reporting player, it
-//           sends the hero's state block when it differs from the last one
-//           it sent that player, or after a handover, as the user message
+//           sends the hero's state block as the user message
 //           CUserMsg_CustomGameEvent named kBlockEvent, whose data is
 //           EncodeBlock's. When the hero returns to the game's own
 //           movement, it sends a released block.
 //
-// A block's command is the number of the command whose step produced it, so
-// the block is the state a step of the next command starts from. Messages to
-// one player arrive in order, so the newest block numbered below a command
-// is the state that command started from on the server.
+// A running block's command is the number of the command whose step produced
+// it, so the block is the state a step of the next command starts from. A
+// released block's command is the first command the game's own movement
+// runs. The server sends a block after every step, not only after one that
+// changes it, so a player's game that holds the block for a command knows
+// that the server has run that command; one that lacks it predicts from its
+// own record.
 
 // kReportCommand is the console command that reports a player's module.
 inline constexpr std::string_view kReportCommand = "modlock_step_module";

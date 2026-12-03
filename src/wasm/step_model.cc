@@ -22,7 +22,7 @@ void StepModel::Use(std::optional<std::expected<step::StepModule, std::string>> 
   // The players' games predict with the old module until told otherwise.
   for (const auto& [slot, stepping] : stepping_) {
     if (const auto* running = std::get_if<Running>(&stepping)) {
-      Release(slot, *running, running->command.value_or(0) + 1);
+      Release(slot, running->command.value_or(0) + 1);
     }
   }
   Forget();
@@ -37,7 +37,7 @@ std::expected<void, std::string> StepModel::StepMovement(
   if (!request.has_state()) {
     if (const auto found = stepping_.find(slot); found != stepping_.end()) {
       if (const auto* running = std::get_if<Running>(&found->second)) {
-        Release(slot, *running, running->command.value_or(0) + 1);
+        Release(slot, running->command.value_or(0) + 1);
       }
       stepping_.erase(found);
     }
@@ -114,7 +114,7 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   if (auto stepped = (*module_)->Step(command, motion, running->state); !stepped) {
     // The game's own movement takes the hero back; say so once.
     std::cerr << "mod step movement: player " << call.slot << ": " << stepped.error() << '\n';
-    Release(call.slot, *running, command.number);
+    Release(call.slot, command.number);
     found->second = Failed{.error = std::move(stepped.error())};
     return false;
   }
@@ -125,15 +125,12 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   services_.Settle(call, motion.grounded);
   running->command = command.number;
 
-  // Send the player's game the block when it lacks it.
-  const auto block = running->state.view();
-  const bool known = running->sent && running->sent->size == block.size() &&
-                     std::equal(block.begin(), block.end(), running->sent->bytes.begin());
-  if (!known && Matches(call.slot) &&
-      Publish(call.slot, step::Block{.command = command.number,
-                                     .kind = step::Block::Kind::kRunning,
-                                     .state = running->state})) {
-    running->sent = running->state;
+  // Send the player's game the block after every step, so the block for
+  // each command the server has run is there when the game replays from it.
+  if (Matches(call.slot)) {
+    Publish(call.slot, step::Block{.command = command.number,
+                                   .kind = step::Block::Kind::kRunning,
+                                   .state = running->state});
   }
   return true;
 }
@@ -152,13 +149,6 @@ bool StepModel::Report(int32_t slot, std::string_view line) {
   } else {
     reports_.erase(slot);
   }
-
-  // The player's game holds no block of ours yet, so the next step owes one.
-  if (const auto found = stepping_.find(slot); found != stepping_.end()) {
-    if (auto* running = std::get_if<Running>(&found->second)) {
-      running->sent.reset();
-    }
-  }
   return module_ && *module_;
 }
 
@@ -167,7 +157,7 @@ bool StepModel::Matches(int32_t slot) const {
   return found != reports_.end() && module_ && *module_ && found->second == (*module_)->digest();
 }
 
-bool StepModel::Publish(int32_t slot, const step::Block& block) {
+void StepModel::Publish(int32_t slot, const step::Block& block) {
   auto messages = services_.Messages();
   auto sent = messages
                   ? (*messages)->CustomGameEvent(slot, step::kBlockEvent, step::EncodeBlock(block))
@@ -179,15 +169,12 @@ bool StepModel::Publish(int32_t slot, const step::Block& block) {
       std::cerr << "mod step movement: cannot send a state block: " << sent.error() << '\n';
       unsent_ = true;
     }
-    return false;
   }
-  return true;
 }
 
-void StepModel::Release(int32_t slot, const Running& running, int32_t command) {
-  if (running.sent && Matches(slot)) {
-    static_cast<void>(
-        Publish(slot, step::Block{.command = command, .kind = step::Block::Kind::kReleased}));
+void StepModel::Release(int32_t slot, int32_t command) {
+  if (Matches(slot)) {
+    Publish(slot, step::Block{.command = command, .kind = step::Block::Kind::kReleased});
   }
 }
 

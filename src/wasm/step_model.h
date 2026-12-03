@@ -36,9 +36,9 @@ class GameServices;
 //
 // It also serves the step channel (modlock/step/step_channel.h): a player
 // whose game reports the digest of the module it steps with receives the
-// hero's state block after each step that changes it, after each handover,
-// and a released block when the hero returns to the game's own movement, so
-// the player's game can predict its hero's steps.
+// hero's state block after each step, and a released block when the hero
+// returns to the game's own movement, so the player's game can predict its
+// hero's steps.
 class StepModel final : public Module, public SteppingCalls {
  public:
   // services and players outlive the movement.
@@ -75,9 +75,6 @@ class StepModel final : public Module, public SteppingCalls {
     step::State state;
     // command is the last command stepped, absent before the first.
     std::optional<int32_t> command;
-    // sent is the block the player's game last received, absent when the
-    // next step owes it one: after a handover or a new report.
-    std::optional<step::State> sent;
   };
 
   struct Failed {
@@ -97,12 +94,13 @@ class StepModel final : public Module, public SteppingCalls {
   // Matches reports whether the player's game holds the mod's module.
   bool Matches(int32_t slot) const;
 
-  // Publish sends the player's game a block, and reports whether it went.
-  bool Publish(int32_t slot, const step::Block& block);
+  // Publish sends the player's game a block; a block that cannot be sent is
+  // logged once, and the server's movement goes on.
+  void Publish(int32_t slot, const step::Block& block);
 
-  // Release tells the player's game that the game's own movement moves the
-  // hero from command on, when the player's game holds a block.
-  void Release(int32_t slot, const Running& running, int32_t command);
+  // Release tells a player's game that holds the module that the game's own
+  // movement moves the hero from command on.
+  void Release(int32_t slot, int32_t command);
 
   // Forget drops every player and the handler.
   void Forget();
