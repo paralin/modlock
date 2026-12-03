@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/paralin/modlock/source2/panorama"
@@ -54,6 +55,60 @@ func TestScriptServesTheBuiltSource(t *testing.T) {
 		"/scripts/arena-1a2b/board.css",
 		"/scripts/board.js",
 		"/scripts/../scripts/arena-1a2b/board.js",
+	} {
+		if answer := get(path); answer.Code == http.StatusOK {
+			t.Fatalf("%s answered %q", path, answer.Body.String())
+		}
+	}
+}
+
+// TestLayoutServesEveryBuiltLayout checks the page answers any layout in the
+// mod's build, named by the mod's slug or by its whole addon name as a game
+// path names it, and no other mod's.
+func TestLayoutServesEveryBuiltLayout(t *testing.T) {
+	// Build two layouts into one mod's content addon.
+	built := t.TempDir()
+	dir := filepath.Join(built, "panorama", "layout", "board-game-1322e7f1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"hud", "property"} {
+		source := []byte(`<root><Panel id="` + name + `" /></root>`)
+		compiled, err := panorama.Compile("board-game-1322e7f1", "panorama/layout/"+name+".xml", source, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name+".vxml_c"), compiled, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := New(t.TempDir(), built, false, nil)
+	get := func(path string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "http://localhost:4000"+path, nil)
+		answer := httptest.NewRecorder()
+		page.ServeHTTP(answer, request)
+		return answer
+	}
+
+	// Each layout answers by the slug and by the addon name.
+	for _, path := range []string{
+		"/layout/board-game/hud.xml",
+		"/layout/board-game/property.xml",
+		"/layout/board-game-1322e7f1/hud.xml",
+		"/layout/board-game-1322e7f1/property.xml",
+	} {
+		answer := get(path)
+		if answer.Code != http.StatusOK || !strings.Contains(answer.Body.String(), "<Panel") {
+			t.Fatalf("%s: %d %q", path, answer.Code, answer.Body.String())
+		}
+	}
+
+	// Another slug, though a prefix of this one, and a missing layout find
+	// nothing.
+	for _, path := range []string{
+		"/layout/board/hud.xml",
+		"/layout/board-game/missing.xml",
+		"/layout/board-game-00000000/hud.xml",
 	} {
 		if answer := get(path); answer.Code == http.StatusOK {
 			t.Fatalf("%s answered %q", path, answer.Body.String())

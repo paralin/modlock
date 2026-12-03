@@ -158,10 +158,11 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 
 // layout answers with the source of the built layout that name, <mod>/<path>,
 // names, read from the mod's content addon on each request so a rebuild
-// shows at once.
+// shows at once. mod is the mod's slug or its whole addon name, slug and
+// digest, as a game path to the layout names it.
 func (p *Page) layout(w http.ResponseWriter, name string) {
 	// Find the layout in the addon of the mod's build; a slug names one mod,
-	// and its addon is the slug and a version.
+	// and its addon is the slug and a digest.
 	mod, file, _ := strings.Cut(name, "/")
 	compiled, ok := panorama.Compiled(file)
 	if !ok || !fs.ValidPath(compiled) || mod == "" || strings.Contains(mod, "/") {
@@ -171,14 +172,15 @@ func (p *Page) layout(w http.ResponseWriter, name string) {
 	kind := path.Join(check.ContentDir, "layout")
 	addons, _ := fs.ReadDir(p.built, kind)
 	for _, addon := range addons {
-		if !addon.IsDir() || !strings.HasPrefix(addon.Name(), mod+"-") {
+		slug, _ := check.AddonSlug(addon.Name())
+		if !addon.IsDir() || (addon.Name() != mod && slug != mod) {
 			continue
 		}
 
 		// Answer with the layout as its source reads.
 		data, err := fs.ReadFile(p.built, path.Join(kind, addon.Name(), compiled))
 		if err != nil {
-			break
+			continue
 		}
 		source, err := panorama.Decompile(data)
 		if err != nil {
