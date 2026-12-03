@@ -332,6 +332,7 @@ func TestServerStopWaitsForCompletion(t *testing.T) {
 // SDL loads: opening at once, then unavailable with the load error, and that
 // a new epoch tries the load again while a zero epoch answers nothing.
 func TestServerAnswersUnavailable(t *testing.T) {
+	// A server whose SDL load always fails hands its frames to the test.
 	frames := make(chan *pb.ControllerFrame, 8)
 	opens := 0
 	s := &server{
@@ -344,6 +345,9 @@ func TestServerAnswersUnavailable(t *testing.T) {
 		},
 		done: make(chan error, 1),
 	}
+
+	// next takes the next frame, which must be a full answer for epoch, and
+	// finish consumes the failed reader's completion as serve would.
 	next := func(epoch uint32, reader pb.ControllerReader) {
 		t.Helper()
 		select {
@@ -383,6 +387,23 @@ func TestServerAnswersUnavailable(t *testing.T) {
 	finish()
 	if opens != 2 {
 		t.Fatalf("opens = %d; want 2", opens)
+	}
+
+	// A want that arrives before serve collects the failed reader opens
+	// again too.
+	if err := s.want(3); err != nil {
+		t.Fatal(err)
+	}
+	next(3, pb.ControllerReader_CONTROLLER_READER_OPENING)
+	next(3, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
+	if err := s.want(4); err != nil {
+		t.Fatal(err)
+	}
+	next(4, pb.ControllerReader_CONTROLLER_READER_OPENING)
+	next(4, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
+	finish()
+	if opens != 4 {
+		t.Fatalf("opens = %d; want 4", opens)
 	}
 
 	// No want answers nothing, and the stopped reader's state stays unsent.

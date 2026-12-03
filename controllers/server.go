@@ -43,16 +43,20 @@ type answer struct {
 }
 
 // want records epoch and answers it: through the reader once it reads, and
-// otherwise with a frame naming the reader's state.
-func (a *answer) want(epoch uint32) error {
+// with the opening state while it starts. It returns false, sending nothing,
+// once the reader has failed, so the caller opens a new one for epoch.
+func (a *answer) want(epoch uint32) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.epoch = epoch
 	if a.reader != nil {
 		a.reader.Want(epoch)
-		return nil
+		return true, nil
 	}
-	return a.tell()
+	if a.state == pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE {
+		return false, nil
+	}
+	return true, a.tell()
 }
 
 // open records a reader starting for epoch, and tells epoch it is opening.
@@ -109,9 +113,16 @@ func (s *server) want(epoch uint32) error {
 		return err
 	}
 
-	// Answer the epoch through the running reader.
+	// Answer the epoch through the running reader, or collect one that failed,
+	// whose completion may not have reached serve yet.
 	if s.cancel != nil {
-		return s.answer.want(epoch)
+		answered, err := s.answer.want(epoch)
+		if answered || err != nil {
+			return err
+		}
+		if err := s.stop(); err != nil {
+			return err
+		}
 	}
 
 	// Otherwise start one, so an idle or failed reader opens again.
