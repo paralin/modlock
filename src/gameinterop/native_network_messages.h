@@ -54,6 +54,12 @@ inline constexpr int16_t kPingWheelMessageId = 312;
 inline constexpr int16_t kQuickResponseMessageId = 315;
 inline constexpr int16_t kAbilityPingMessageId = 331;
 
+// The net messages that query a client's console variable and carry its
+// answer: svc_GetCvarValue (CSVCMsg_GetCvarValue) and clc_RespondCvarValue
+// (CCLCMsg_RespondCvarValue).
+inline constexpr int16_t kGetCvarValueMessageId = 58;
+inline constexpr int16_t kRespondCvarValueMessageId = 25;
+
 // MurmurHash2 is the hash the sound system names sound events and their
 // fields by, over the lowercased bytes of the name.
 inline uint32_t MurmurHash2(std::string_view text, uint32_t seed) {

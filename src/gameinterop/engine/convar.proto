@@ -1,0 +1,36 @@
+syntax = "proto2";
+
+// These messages copy the game's own, with its field numbers, from GameTracking:
+// https://github.com/SteamTracking/GameTracking-Deadlock/blob/master/Protobufs/netmessages.proto
+
+package modlock.gameinterop.engine;
+
+option go_package = "github.com/paralin/modlock/src/gameinterop/engine;engine";
+
+// GetCvarValue matches native CSVCMsg_GetCvarValue, message 58 (svc_GetCvarValue).
+// It asks one client for the value of one of its console variables.
+message GetCvarValue {
+  // Cookie names the query; the client copies it into its reply.
+  optional int32 cookie = 1;
+
+  // CvarName names the console variable.
+  optional string cvar_name = 2;
+}
+
+// RespondCvarValue matches native CCLCMsg_RespondCvarValue, message 25
+// (clc_RespondCvarValue). It is a client's answer to GetCvarValue.
+message RespondCvarValue {
+  // Cookie is the query's cookie.
+  optional int32 cookie = 1;
+
+  // StatusCode is the native EQueryCvarValueStatus: 0 the value is intact, 1
+  // no such console variable, 2 the name is a command, 3 the variable is
+  // protected from queries.
+  optional int32 status_code = 2;
+
+  // Name is the console variable's name.
+  optional string name = 3;
+
+  // Value is the variable's value as text, when status_code is 0.
+  optional string value = 4;
+}

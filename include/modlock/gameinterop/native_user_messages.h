@@ -89,6 +89,12 @@ class MODLOCK_API NativeUserMessages {
   std::expected<void, std::string> CustomGameEvent(int32_t slot, std::string_view name,
                                                    std::string_view data) const;
 
+  // GetCvarValue asks the client in slot for the value of its console
+  // variable name. The client answers with clc_RespondCvarValue carrying
+  // cookie, which ClientConvarQueries reads.
+  std::expected<void, std::string> GetCvarValue(int32_t slot, int32_t cookie,
+                                                std::string_view name) const;
+
  private:
   NativeUserMessages(void* messages, void* events) : messages_(messages), events_(events) {}
 

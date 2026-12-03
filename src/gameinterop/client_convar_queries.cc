@@ -1,0 +1,342 @@
+#include "modlock/gameinterop/client_convar_queries.h"
+
+#include <google/protobuf/io/coded_stream.h>
+
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <utility>
+
+#include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/game_symbols.h"
+#include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/native_memory.h"
+#include "modlock/gameinterop/native_user_messages.h"
+#include "modlock/gameinterop/thunk_owner.h"
+#include "modlock/gameinterop/virtual_slots.h"
+#include "native_network_messages.h"
+#include "src/gameinterop/engine/convar.pb.h"
+
+namespace modlock::gameinterop {
+
+std::expected<void, std::string> ConvarMailbox::Ask(int32_t cookie, int32_t slot,
+                                                    uint32_t generation,
+                                                    std::chrono::steady_clock::time_point deadline) {
+  // At the bound, drop the expired queries nobody took before refusing.
+  std::lock_guard guard(lock_);
+  if (queries_.contains(cookie)) {
+    return std::unexpected("the query is already open");
+  }
+  if (queries_.size() >= kMaxQueries) {
+    const auto now = std::chrono::steady_clock::now();
+    std::erase_if(queries_, [&](const auto& entry) { return entry.second.deadline <= now; });
+  }
+  if (queries_.size() >= kMaxQueries) {
+    return std::unexpected("too many console variable queries are waiting");
+  }
+  queries_.emplace(cookie, Query{slot, generation, deadline, std::nullopt});
+  return {};
+}
+
+bool ConvarMailbox::Deliver(int32_t slot, ConvarReply reply) {
+  // Only the asked client's first reply to an open query counts.
+  std::lock_guard guard(lock_);
+  const auto found = queries_.find(reply.cookie);
+  if (found == queries_.end() || found->second.slot != slot || found->second.reply) {
+    return false;
+  }
+  found->second.reply = std::move(reply);
+  return true;
+}
+
+std::optional<ConvarOutcome> ConvarMailbox::Take(int32_t cookie,
+                                                 std::chrono::steady_clock::time_point now,
+                                                 const GenerationOf& generation_of) {
+  // A query the mailbox no longer holds has timed out.
+  std::unique_lock guard(lock_);
+  const auto found = queries_.find(cookie);
+  if (found == queries_.end()) {
+    return std::unexpected(ConvarFailure::kTimeout);
+  }
+  Query query = found->second;
+  guard.unlock();
+
+  // The player who was asked must still hold the slot; the lookup runs
+  // unlocked, so a reply arriving meanwhile is read on the next take.
+  const auto generation = generation_of ? generation_of(query.slot) : std::nullopt;
+  std::optional<ConvarOutcome> outcome;
+  if (!generation || *generation != query.generation) {
+    outcome = std::unexpected(ConvarFailure::kLeft);
+  } else if (query.reply) {
+    outcome = std::move(*query.reply);
+  } else if (now >= query.deadline) {
+    outcome = std::unexpected(ConvarFailure::kTimeout);
+  } else {
+    return std::nullopt;
+  }
+  Forget(cookie);
+  return outcome;
+}
+
+void ConvarMailbox::Forget(int32_t cookie) {
+  std::lock_guard guard(lock_);
+  queries_.erase(cookie);
+}
+
+size_t ConvarMailbox::Size() const {
+  std::lock_guard guard(lock_);
+  return queries_.size();
+}
+
+namespace {
+
+// kRespondClass is the decorated RTTI name, without its .?AV prefix and @@
+// suffix, of CNetMessagePB<clc_RespondCvarValue, CCLCMsg_RespondCvarValue>,
+// the engine's message object that the respond-cvar-value method receives.
+constexpr std::string_view kRespondClass =
+    "?$CNetMessagePB@$0BJ@VCCLCMsg_RespondCvarValue@@$0A@$00$0A@";
+
+// The server's client list is a CUtlVector of CServerSideClient pointers
+// indexed by slot: its count at kClientCountOffset and its elements at
+// kClientsOffset. The server.clients signature matches code that reads both
+// as constants, so a game update that moves them fails the signature.
+constexpr size_t kClientCountOffset = 0x268;
+constexpr size_t kClientsOffset = 0x270;
+
+// GenerationOfHuman returns the connection generation of the fully connected
+// human in slot, or nothing.
+std::optional<uint32_t> GenerationOfHuman(int32_t slot) {
+  const auto state = ConnectionTracker::StateForSlot(slot);
+  if (!state.occupied || state.is_bot || !state.fully_connected) {
+    return std::nullopt;
+  }
+  return state.generation;
+}
+
+#if defined(_WIN32)
+// The thunk state the reply reader borrows while the hook is installed.
+ConvarMailbox* g_mailbox = nullptr;
+void* g_messages = nullptr;
+size_t g_serialize_slot = 0;
+void* const* g_server = nullptr;
+
+void ClearThunkState() {
+  g_mailbox = nullptr;
+  g_messages = nullptr;
+  g_server = nullptr;
+}
+
+// SlotOfClient returns the slot whose entry in the server's client list is
+// client, or -1.
+int32_t SlotOfClient(const void* client) {
+  const auto* server = g_server ? static_cast<const std::byte*>(*g_server) : nullptr;
+  if (!server || !client) {
+    return -1;
+  }
+  int32_t count = 0;
+  const void* const* clients = nullptr;
+  std::memcpy(&count, server + kClientCountOffset, sizeof(count));
+  std::memcpy(&clients, server + kClientsOffset, sizeof(clients));
+  if (!clients) {
+    return -1;
+  }
+  for (int32_t slot = 0; slot < count && slot < kMaxPlayerSlots; ++slot) {
+    if (clients[slot] == client) {
+      return slot;
+    }
+  }
+  return -1;
+}
+
+// IsRespondMessage checks that message is a whole clc_RespondCvarValue
+// object: its table names the expected class and places it at offset zero.
+bool IsRespondMessage(const void* message) {
+  if (ObjectClassName(message) != kRespondClass) {
+    return false;
+  }
+  const std::byte* table = nullptr;
+  const std::byte* locator = nullptr;
+  int32_t offset = -1;
+  return ReadNative(message, &table, sizeof(table)) && table &&
+         ReadNative(table - sizeof(void*), &locator, sizeof(locator)) && locator &&
+         ReadNative(locator + 4, &offset, sizeof(offset)) && offset == 0;
+}
+
+// ReadReply copies one reply into the mailbox. It never throws.
+void ReadReply(const void* client, const void* message) noexcept {
+  try {
+    if (!g_mailbox || !g_messages || !IsRespondMessage(message)) {
+      return;
+    }
+    const int32_t slot = SlotOfClient(client);
+    if (!IsPlayerSlot(slot)) {
+      return;
+    }
+    std::array<uint8_t, kMaxUserMessageSize> bytes{};
+    const auto size = SerializeNetworkMessage(g_messages, g_serialize_slot, message, bytes);
+    if (!size) {
+      return;
+    }
+    if (auto reply = ClientConvarQueries::Decode(std::span(bytes.data(), *size))) {
+      g_mailbox->Deliver(slot, std::move(*reply));
+    }
+  } catch (...) {
+    // A reply that cannot be copied is dropped; its query times out.
+  }
+}
+
+// RespondThunk replaces the stub, which accepts every reply and does nothing
+// with it.
+bool RespondThunk(void* client, const void* message) {
+  ReadReply(client, message);
+  return true;
+}
+#endif
+
+}  // namespace
+
+std::optional<ConvarReply> ClientConvarQueries::Decode(std::span<const uint8_t> serialized) {
+  // Read the length prefix; it must cover exactly the rest.
+  if (serialized.empty() || serialized.size() > kMaxUserMessageSize) {
+    return std::nullopt;
+  }
+  google::protobuf::io::CodedInputStream input(serialized.data(),
+                                               static_cast<int>(serialized.size()));
+  uint32_t size = 0;
+  if (!input.ReadVarint32(&size) || size != serialized.size() - input.CurrentPosition()) {
+    return std::nullopt;
+  }
+
+  // A reply names its query and one of the four statuses.
+  engine::RespondCvarValue message;
+  if (!message.ParseFromArray(serialized.data() + input.CurrentPosition(),
+                              static_cast<int>(size)) ||
+      !message.has_cookie() || message.status_code() < 0 || message.status_code() > 3) {
+    return std::nullopt;
+  }
+  return ConvarReply{message.cookie(), static_cast<ConvarStatus>(message.status_code()),
+                     message.name(), message.value()};
+}
+
+struct ClientConvarQueries::Impl {
+  ConvarMailbox mailbox;
+  std::optional<NativeUserMessages> sender;
+  int32_t next_cookie = 1;
+  // Restore the stub before releasing the mailbox the reader borrows.
+  std::optional<ThunkOwner> owner;
+};
+
+ClientConvarQueries::ClientConvarQueries(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+ClientConvarQueries::ClientConvarQueries(ClientConvarQueries&&) noexcept = default;
+ClientConvarQueries& ClientConvarQueries::operator=(ClientConvarQueries&&) noexcept = default;
+ClientConvarQueries::~ClientConvarQueries() = default;
+
+std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
+#if defined(_WIN32)
+  // Install once.
+  if (g_mailbox) {
+    return std::unexpected("console variable queries are already installed");
+  }
+
+  // Resolve the sender, the serializer and the server's client list.
+  auto sender = NativeUserMessages::TryCreate();
+  if (!sender) {
+    return std::unexpected(sender.error());
+  }
+  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
+  if (!messages) {
+    return std::unexpected(messages.error());
+  }
+  const auto serialize_slot = ResolveVirtualSlot("network-messages.serialize");
+  if (!serialize_slot) {
+    return std::unexpected(serialize_slot.error());
+  }
+  const auto engine = MappedModuleImage::ForModule(L"engine2.dll");
+  if (!engine) {
+    return std::unexpected(engine.error());
+  }
+  const auto server = ResolveSignature(*engine, "server.clients");
+  if (!server) {
+    return std::unexpected(server.error());
+  }
+
+  // The reply slot resolves only when its entry is the stub that returns
+  // true, so nothing else is ever displaced.
+  const auto table = FindVtable(*engine, "CServerSideClient");
+  if (!table) {
+    return std::unexpected(table.error());
+  }
+  const auto slot = ResolveVirtualSlot("server-side-client.respond-cvar-value");
+  if (!slot) {
+    return std::unexpected(slot.error());
+  }
+
+  // Hook the class's table through a stand-in object that points at it.
+  auto impl = std::make_unique<Impl>();
+  impl->sender.emplace(std::move(*sender));
+  void* object = reinterpret_cast<void*>(engine->base() + *table);
+  auto hook = VtableSlotHook::Install(&object, *slot, reinterpret_cast<void*>(&RespondThunk));
+  if (!hook) {
+    return std::unexpected(hook.error());
+  }
+  g_messages = *messages;
+  g_serialize_slot = *serialize_slot;
+  g_server = static_cast<void* const*>(*server);
+  g_mailbox = &impl->mailbox;
+  impl->owner.emplace(std::move(*hook), &ClearThunkState);
+  return ClientConvarQueries(std::move(impl));
+#else
+  return std::unexpected("console variable queries require the Windows host");
+#endif
+}
+
+std::expected<int32_t, std::string> ClientConvarQueries::Query(int32_t slot, std::string_view name,
+                                                               std::chrono::milliseconds timeout) {
+  // Only a connected human's client answers.
+  if (!impl_ || !impl_->sender) {
+    return std::unexpected("console variable queries are not installed");
+  }
+  if (name.empty()) {
+    return std::unexpected("the console variable name is empty");
+  }
+  if (!IsPlayerSlot(slot)) {
+    return std::unexpected("no player is in that slot");
+  }
+  const auto generation = GenerationOfHuman(slot);
+  if (!generation) {
+    return std::unexpected("no connected player is in that slot");
+  }
+
+  // Open the query before sending, so a prompt reply finds it.
+  if (timeout <= std::chrono::milliseconds::zero() || timeout > kMaxTimeout) {
+    timeout = kMaxTimeout;
+  }
+  const int32_t cookie = impl_->next_cookie;
+  impl_->next_cookie = cookie == INT32_MAX ? 1 : cookie + 1;
+  if (auto asked = impl_->mailbox.Ask(cookie, slot, *generation,
+                                      std::chrono::steady_clock::now() + timeout);
+      !asked) {
+    return std::unexpected(asked.error());
+  }
+  if (auto sent = impl_->sender->GetCvarValue(slot, cookie, name); !sent) {
+    impl_->mailbox.Forget(cookie);
+    return std::unexpected(sent.error());
+  }
+  return cookie;
+}
+
+std::optional<ConvarOutcome> ClientConvarQueries::Take(int32_t cookie) {
+  if (!impl_) {
+    return std::unexpected(ConvarFailure::kTimeout);
+  }
+  return impl_->mailbox.Take(cookie, std::chrono::steady_clock::now(), &GenerationOfHuman);
+}
+
+void ClientConvarQueries::Forget(int32_t cookie) {
+  if (impl_) {
+    impl_->mailbox.Forget(cookie);
+  }
+}
+
+}  // namespace modlock::gameinterop

@@ -13,6 +13,7 @@
 #include "native_network_messages.h"
 #include "src/gameinterop/engine/camera.pb.h"
 #include "src/gameinterop/engine/chat.pb.h"
+#include "src/gameinterop/engine/convar.pb.h"
 #include "src/gameinterop/engine/custom_game_event.pb.h"
 #include "src/gameinterop/engine/hud.pb.h"
 #include "src/gameinterop/engine/sound.pb.h"
@@ -143,6 +144,14 @@ std::expected<void, std::string> NativeUserMessages::CustomGameEvent(int32_t slo
   message.set_event_name(name);
   message.set_data(data);
   return Send(slot, kCustomGameEventMessageId, message);
+}
+
+std::expected<void, std::string> NativeUserMessages::GetCvarValue(int32_t slot, int32_t cookie,
+                                                                  std::string_view name) const {
+  engine::GetCvarValue message;
+  message.set_cookie(cookie);
+  message.set_cvar_name(std::string(name));
+  return Send(slot, kGetCvarValueMessageId, message);
 }
 
 std::expected<uint32_t, std::string> NativeUserMessages::StartSound(
