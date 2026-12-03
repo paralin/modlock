@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Opening over an open camera creates a second one",
+    "replace": [
+      [
+        "THEN UNCHANGED <<cameras, hold>>",
+        "THEN cameras' = cameras + 2 /\\ UNCHANGED hold"
+      ]
+    ],
+    "expect": "TypeOK"
+  },
+  {
+    "name": "Spectating leaves the entity camera open",
+    "replace": [
+      [
+        "Spectate == /\\ running /\\ CloseThen(\"spectate\")",
+        "Spectate == /\\ running /\\ view' = \"spectate\" /\\ lost' = FALSE /\\ UNCHANGED <<cameras, hold>>"
+      ]
+    ],
+    "expect": "NoLeak"
+  },
+  {
+    "name": "Stopping the mod leaves the camera's entities",
+    "replace": [
+      [
+        "/\\ CloseThen(IF view = \"spectate\" THEN \"spectate\" ELSE \"hero\")",
+        "/\\ view' = \"hero\" /\\ lost' = FALSE /\\ UNCHANGED <<cameras, hold>>"
+      ]
+    ],
+    "expect": "NoLeak"
+  },
+  {
+    "name": "A leaver's hold stays for the next player in the slot",
+    "replace": [
+      [
+        "Leave == /\\ running /\\ cameras' = 0 /\\ hold' = FALSE",
+        "Leave == /\\ running /\\ cameras' = 0 /\\ hold' = hold"
+      ]
+    ],
+    "expect": "NoLeak"
+  },
+  {
+    "name": "No frame closes a camera that lost its entity",
+    "replace": [
+      [
+        "/\\ view = \"entity\" /\\ lost /\\ CloseThen(\"hero\")",
+        "/\\ view = \"entity\" /\\ lost /\\ FALSE"
+      ]
+    ],
+    "expect": "LostResolves"
+  }
+]

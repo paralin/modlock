@@ -3892,6 +3892,34 @@ export class Player {
   }
 
   /**
+   * openEntityCamera shows the player the world from a camera entity at a
+   * pose, with full pitch and roll, while their living hero stays where it
+   * stands. The player receives what is visible from the camera, not from
+   * the hero. Over an open entity camera it moves that camera; from Watch or
+   * FreeCamera it returns the player to their hero first. It returns the
+   * camera entity, which only that player receives. The client blends into
+   * the camera's angles for about six seconds after it opens, wrapping each
+   * angle, so a camera that rolls or pitches past 180 degrees in that time
+   * swings the wrong way. Unwatch closes it, as does removing the entity;
+   * stopping the mod closes every one.
+   */
+  openEntityCamera(position: Vector, facing: Angles, fov?: number, zNear?: number, zFar?: number, blend?: boolean, keepControls?: boolean): number | undefined {
+    const reply = call('OpenEntityCamera', playersPb.EntityCameraRequest.toBinary({ player: this.slot, position, facing, fov, zNear, zFar, blend, keepControls }))
+    if (reply === undefined) return undefined
+    const response = entitiesPb.EntityResponse.fromBinary(reply)
+    return response.entity ?? 0
+  }
+
+  /**
+   * moveEntityCamera changes the place, facing or field of view of the
+   * player's open entity camera, and the player receives what is visible
+   * from its new place. It fails when none is open.
+   */
+  moveEntityCamera(position?: Vector, facing?: Angles, fov?: number): boolean {
+    return call('MoveEntityCamera', playersPb.MoveEntityCameraRequest.toBinary({ player: this.slot, position, facing, fov })) !== undefined
+  }
+
+  /**
    * moveCamera adds one operation to the player's camera, as the game's
    * abilities pull it back, widen its view or swing it to a point. Operations
    * run alongside the game's own until they end or ClearCamera removes them.

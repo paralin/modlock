@@ -2,18 +2,6 @@ package mod
 
 import (
 	"errors"
-
-	entitiespb "github.com/paralin/modlock/src/wasm/entities"
-)
-
-const (
-	cameraOverrideModifier     = "modifier_citadel_hideout_intro"
-	cameraOverrideExitModifier = "modifier_citadel_hideout_intro_exit"
-	primaryCameraName          = "intro_camera"
-	preIntroCameraName         = "pre_intro_camera"
-	// flAtControls is bit 6 of CBaseEntity.m_fFlags, set by
-	// CCitadel_Modifier_HideoutIntro::OnCreated so SetupMove skips move axes.
-	flAtControls uint32 = 0x40
 )
 
 // EntityCameraSettleSeconds is how long an entity camera takes to settle
@@ -59,25 +47,20 @@ type EntityCameraOptions struct {
 	// ZNear and ZFar override clipping planes when non-zero.
 	ZNear float32
 	ZFar  float32
-	// Smooth skips the frame-1 pre_intro_camera so the game blends in over 0.5s.
+	// Smooth blends in from the hero over 0.5s instead of cutting on frame 1.
 	Smooth bool
-	// KeepControls clears the FL_ATCONTROLS flag set by the stock camera-override
-	// modifier so analog movement axes (forward and left) keep reaching movement
-	// samples while the camera is open. Each Move clears it again when the game
-	// has set it again, as when the modifier returns to a respawned hero.
+	// KeepControls keeps the movement keys and the left stick's forward and
+	// left axes reaching movement samples while the camera is open, which the
+	// stock camera-override modifier otherwise freezes, as for a cinematic.
 	KeepControls bool
 }
 
 // EntityCamera drives one player's 6-DOF point_camera override while keeping
 // their living hero active.
 type EntityCamera struct {
-	player    Player
-	entity    uint32
-	preEntity uint32
-	// heldPawn is the pawn holding the modifier itself, or 0 for a player hold.
-	heldPawn     uint32
-	keepControls bool
-	stopped      bool
+	player  Player
+	entity  uint32
+	stopped bool
 }
 
 // Entity returns the player's primary point_camera entity handle.
@@ -85,118 +68,32 @@ func (c *EntityCamera) Entity() uint32 {
 	return c.entity
 }
 
-func cameraKeyValues(targetname string, opts EntityCameraOptions) []*entitiespb.KeyValue {
-	fov := opts.FOV
-	if fov == 0 {
-		fov = 90
-	}
-	keys := []*entitiespb.KeyValue{
-		{Key: "targetname", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Text{Text: targetname}}},
-		{Key: "FOV", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Number{Number: fov}}},
-		{Key: "UseScreenAspectRatio", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Boolean{Boolean: true}}},
-		{Key: "align_with_parent", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Boolean{Boolean: false}}},
-	}
-	if opts.ZNear != 0 {
-		keys = append(keys, &entitiespb.KeyValue{Key: "zNear", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Number{Number: opts.ZNear}}})
-	}
-	if opts.ZFar != 0 {
-		keys = append(keys, &entitiespb.KeyValue{Key: "zFar", Value: &entitiespb.EntityValue{Value: &entitiespb.EntityValue_Number{Number: opts.ZFar}}})
-	}
-	return keys
-}
-
-func spawnPointCamera(slot int32, targetname string, opts EntityCameraOptions) (uint32, error) {
-	always := true
-	pos := opts.Position
-	facing := opts.Facing
-	entity, err := CreateEntity(&EntityOptions{
-		DesignerName:   "point_camera",
-		Position:       &pos,
-		Facing:         &facing,
-		TransmitAlways: &always,
-		KeyValues:      cameraKeyValues(targetname, opts),
-	})
-	if err != nil {
-		return 0, err
-	}
-	if err := ShowEntityOnlyTo(entity, []int32{slot}); err != nil {
-		_, _ = RemoveEntity(entity)
-		return 0, err
-	}
-	return entity, nil
-}
-
-func clearAtControls(entity uint32) {
-	value, err := ReadField(entity, "CBaseEntity", "m_fFlags", FieldTypeUint32)
-	if err != nil {
-		return
-	}
-	n, ok := value.(float64)
-	if !ok {
-		return
-	}
-	flags := uint32(n)
-	if flags&flAtControls == 0 {
-		return
-	}
-	_ = WriteField(entity, "CBaseEntity", "m_fFlags", FieldTypeUint32, float64(flags&^flAtControls))
-}
-
 // OpenEntityCamera gives player's living hero a per-player 6-DOF point_camera
-// view that preserves full 360-degree roll and over-the-top pitch loops while
-// keeping the player on their living hero. By default the stock modifier sets
-// FL_ATCONTROLS so movement axes (forward and left) read 0 while the camera is
-// open; set KeepControls to clear that flag so WASD and Steam Input left-stick
-// analog axes keep arriving. While CSimpleCamera is active the stock client
-// skips CCitadel_ThirdPersonCamera look polling, so mouse and right-stick look
+// view, through Player.OpenEntityCamera, that preserves full 360-degree roll
+// and over-the-top pitch loops while keeping the player on their living hero.
+// The server sends the player what is visible from the camera rather than
+// from the hero. A player has one entity camera: opening another moves it,
+// and Stop closes whichever is open. While the camera is active the stock
+// client skips its third-person look polling, so mouse and right-stick look
 // do not update view angles.
 func OpenEntityCamera(player Player, opts EntityCameraOptions) (*EntityCamera, error) {
-	pawn, err := player.Pawn()
+	// Zero options take the host's defaults.
+	var fov, zNear, zFar *float32
+	if opts.FOV != 0 {
+		fov = &opts.FOV
+	}
+	if opts.ZNear != 0 {
+		zNear = &opts.ZNear
+	}
+	if opts.ZFar != 0 {
+		zFar = &opts.ZFar
+	}
+	entity, err := player.OpenEntityCamera(&opts.Position, &opts.Facing, fov, zNear, zFar,
+		&opts.Smooth, &opts.KeepControls)
 	if err != nil {
 		return nil, err
 	}
-	if pawn.GetEntity() == 0 {
-		return nil, errors.New("the player has no hero")
-	}
-
-	entity, err := spawnPointCamera(player.Slot(), primaryCameraName, opts)
-	if err != nil {
-		return nil, err
-	}
-	var preEntity uint32
-	if !opts.Smooth {
-		preEntity, err = spawnPointCamera(player.Slot(), preIntroCameraName, opts)
-		if err != nil {
-			_, _ = RemoveEntity(entity)
-			return nil, err
-		}
-	}
-
-	// A player hold survives respawns but needs an owned ability to apply the
-	// modifier, which a freshly spawned hero may not have yet; the pawn's own
-	// hold needs none.
-	active := true
-	var heldPawn uint32
-	if err := player.HoldModifier(cameraOverrideModifier, &active); err != nil {
-		if pawnErr := HoldEntityModifier(pawn.GetEntity(), cameraOverrideModifier, &active); pawnErr != nil {
-			if preEntity != 0 {
-				_, _ = RemoveEntity(preEntity)
-			}
-			_, _ = RemoveEntity(entity)
-			return nil, errors.Join(err, pawnErr)
-		}
-		heldPawn = pawn.GetEntity()
-	}
-	if opts.KeepControls {
-		clearAtControls(pawn.GetEntity())
-	}
-	return &EntityCamera{
-		player:       player,
-		entity:       entity,
-		preEntity:    preEntity,
-		heldPawn:     heldPawn,
-		keepControls: opts.KeepControls,
-	}, nil
+	return &EntityCamera{player: player, entity: entity}, nil
 }
 
 // Move places the camera at position and facing, preserving full roll.
@@ -204,18 +101,7 @@ func (c *EntityCamera) Move(position Vector, facing Angles) error {
 	if c.stopped {
 		return errors.New("entity camera is stopped")
 	}
-	// The modifier sets FL_ATCONTROLS each time it attaches, so check the
-	// current pawn on every move rather than once per pawn handle.
-	if c.keepControls {
-		if pawn, err := c.player.Pawn(); err == nil && pawn.GetEntity() != 0 {
-			clearAtControls(pawn.GetEntity())
-		}
-	}
-	err := MoveEntity(c.entity, &position, &facing, nil)
-	if c.preEntity != 0 {
-		_ = MoveEntity(c.preEntity, &position, &facing, nil)
-	}
-	return err
+	return c.player.MoveEntityCamera(&position, &facing, nil)
 }
 
 // SetFOV updates the camera's horizontal field of view in degrees.
@@ -223,37 +109,14 @@ func (c *EntityCamera) SetFOV(fov float32) error {
 	if c.stopped {
 		return errors.New("entity camera is stopped")
 	}
-	err := WriteField(c.entity, "CPointCamera", "m_FOV", FieldTypeFloat32, fov)
-	if c.preEntity != 0 {
-		_ = WriteField(c.preEntity, "CPointCamera", "m_FOV", FieldTypeFloat32, fov)
-	}
-	return err
+	return c.player.MoveEntityCamera(nil, nil, &fov)
 }
 
-// Stop removes the camera entities and modifier and returns to the hero camera.
+// Stop closes the camera and returns the player to their hero.
 func (c *EntityCamera) Stop() error {
 	if c.stopped {
 		return nil
 	}
 	c.stopped = true
-	inactive := false
-	var errs []error
-	if c.heldPawn != 0 {
-		errs = append(errs, HoldEntityModifier(c.heldPawn, cameraOverrideModifier, &inactive))
-	} else {
-		errs = append(errs, c.player.HoldModifier(cameraOverrideModifier, &inactive))
-	}
-	if pawn, err := c.player.Pawn(); err == nil && pawn.GetEntity() != 0 {
-		_, err1 := FireInput(pawn.GetEntity(), "RemoveModifier", cameraOverrideModifier, nil)
-		_, err2 := FireInput(pawn.GetEntity(), "RemoveModifier", cameraOverrideExitModifier, nil)
-		errs = append(errs, err1, err2)
-	}
-	if c.preEntity != 0 {
-		_, err := RemoveEntity(c.preEntity)
-		errs = append(errs, err)
-		c.preEntity = 0
-	}
-	_, err := RemoveEntity(c.entity)
-	errs = append(errs, err)
-	return errors.Join(errs...)
+	return c.player.Unwatch()
 }

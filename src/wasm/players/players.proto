@@ -432,6 +432,51 @@ message FreeCameraRequest {
   modlock.geometry.EulerAngles facing = 3;
 }
 
+// EntityCameraRequest opens a camera entity for one player.
+message EntityCameraRequest {
+  int32 player = 1;
+
+  // Position is where the camera sits.
+  modlock.geometry.Vec3 position = 2;
+
+  // Facing is the camera's orientation, with full pitch and roll.
+  modlock.geometry.EulerAngles facing = 3;
+
+  // Fov is the horizontal field of view in degrees; omitted, 90.
+  optional float fov = 4;
+
+  // ZNear and ZFar replace the near and far clipping planes. They apply when
+  // the camera opens; opening over an open camera keeps its planes.
+  optional float z_near = 5;
+  optional float z_far = 6;
+
+  // Blend eases the view in from the hero's camera over half a second,
+  // instead of cutting to the camera on the first frame. It applies when the
+  // camera opens.
+  optional bool blend = 7;
+
+  // KeepControls lets the movement keys and the left stick keep moving the
+  // hero while the camera is open. Without it the hero stands still, as for
+  // a cinematic; the mouse and the right stick do not turn it either way.
+  optional bool keep_controls = 8;
+}
+
+// MoveEntityCameraRequest changes a player's open entity camera; each field
+// left out keeps its value.
+message MoveEntityCameraRequest {
+  int32 player = 1;
+
+  // Position replaces where the camera sits when present.
+  optional modlock.geometry.Vec3 position = 2;
+
+  // Facing replaces the camera's orientation, with full pitch and roll, when
+  // present.
+  optional modlock.geometry.EulerAngles facing = 3;
+
+  // Fov replaces the field of view in degrees when present.
+  optional float fov = 4;
+}
+
 // CameraParam is one value of the camera that follows a hero, which the
 // game's abilities move as Mirage's Tornado pulls the camera back.
 enum CameraParam {

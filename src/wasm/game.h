@@ -38,6 +38,7 @@
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/projectile_impact_hook.h"
 #include "modlock/gameinterop/transmit_hook.h"
+#include "modlock/gameinterop/view_origin_hook.h"
 #include "modlock/gameinterop/voice_hook.h"
 #include "modlock/gameinterop/world_entities.h"
 #include "modlock/render/world_effect_game_factory.h"
@@ -231,6 +232,11 @@ class GameServices {
   // Transmit installs the shared transmit hook on first use.
   std::expected<void, std::string> Transmit();
 
+  // ViewOrigins installs the shared view-origin hook on first use, through
+  // controller, any live player controller, so each mod's camera can move
+  // where its players see from.
+  std::expected<void, std::string> ViewOrigins(void* controller);
+
   // Commands installs the shared user command hook on first use.
   std::expected<void, std::string> Commands();
 
@@ -379,6 +385,9 @@ class GameServices {
   // transmit_ filters what each player's client receives once a mod hides
   // an object from someone.
   std::optional<gameinterop::TransmitHook> transmit_;
+  // view_origins_ moves a player's visibility test to their mod camera once
+  // a mod opens an entity camera.
+  std::optional<gameinterop::ViewOriginHook> view_origins_;
   // usercmds_ reads the players' cameras and rewrites driven bots' commands
   // once a mod reads a pawn or drives a bot.
   std::optional<gameinterop::CommandHook> usercmds_;
@@ -570,7 +579,7 @@ class Game {
   Fields fields_{services_, world_};
   ModifierHolds modifiers_{services_, players_, world_};
   wasm::Heroes heroes_{services_, players_};
-  Camera camera_{services_, players_, world_};
+  Camera camera_{services_, players_, world_, modifiers_};
   wasm::HeroMovement movement_{services_, players_, world_, modifiers_};
   StepModel stepping_{services_, players_};
   wasm::Input input_{services_};

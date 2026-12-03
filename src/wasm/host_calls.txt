@@ -24,7 +24,8 @@ heroes: SelectHero Respawn ChangeTeam ClearItems Freeze RestoreStamina
     SetStamina RefreshAbility Abilities SetAbility GiveItem BuyItem TrainAbility
     HeroBuild ReplaceAbility AdjustSouls AdjustAbilityPoints StartingSouls
     ResetHero Kill
-camera: Spectate Watch FreeCamera MoveCamera ClearCamera Unwatch
+camera: Spectate Watch FreeCamera OpenEntityCamera MoveEntityCamera MoveCamera
+    ClearCamera Unwatch
 movement: Teleport Zipline MovePlayer Steer Drive SetVelocity WatchMovement
 stepping: StepMovement StepState
 input: BlockInput BlockPlayerInput Press WatchInput RemapInput Buttons

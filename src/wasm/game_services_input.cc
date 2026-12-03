@@ -192,6 +192,29 @@ std::expected<void, std::string> GameServices::Transmit() {
   return {};
 }
 
+std::expected<void, std::string> GameServices::ViewOrigins(void* controller) {
+  // Install the view-origin hook once.
+  if (view_origins_) {
+    return {};
+  }
+
+  // The first mod camera that moved the player's view answers.
+  auto hook = gameinterop::ViewOriginHook::Install(
+      controller, [this](int32_t slot) -> std::optional<std::array<float, 3>> {
+        for (const auto* camera : cameras_) {
+          if (auto origin = camera->ViewOrigin(slot)) {
+            return origin;
+          }
+        }
+        return std::nullopt;
+      });
+  if (!hook) {
+    return std::unexpected(hook.error());
+  }
+  view_origins_ = std::move(*hook);
+  return {};
+}
+
 std::expected<void, std::string> GameServices::Commands() {
   // Install once, against the server image.
   if (usercmds_) {

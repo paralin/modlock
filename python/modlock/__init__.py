@@ -3110,6 +3110,30 @@ class Player:
         """
         return _call("FreeCamera", "FreeCameraRequest", {"player": self, "position": position, "facing": facing}) is not None
 
+    def open_entity_camera(self, position: Vector, facing: Angles, fov: float | None = None, z_near: float | None = None, z_far: float | None = None, blend: bool | None = None, keep_controls: bool | None = None) -> int | None:
+        """open_entity_camera shows the player the world from a camera entity at a
+        pose, with full pitch and roll, while their living hero stays where it
+        stands. The player receives what is visible from the camera, not from
+        the hero. Over an open entity camera it moves that camera; from Watch or
+        FreeCamera it returns the player to their hero first. It returns the
+        camera entity, which only that player receives. The client blends into
+        the camera's angles for about six seconds after it opens, wrapping each
+        angle, so a camera that rolls or pitches past 180 degrees in that time
+        swings the wrong way. Unwatch closes it, as does removing the entity;
+        stopping the mod closes every one.
+        """
+        response = _call("OpenEntityCamera", "EntityCameraRequest", {"player": self, "position": position, "facing": facing, "fov": fov, "z_near": z_near, "z_far": z_far, "blend": blend, "keep_controls": keep_controls}, "EntityResponse")
+        if response is None:
+            return None
+        return response["entity"]
+
+    def move_entity_camera(self, position: Vector | None = None, facing: Angles | None = None, fov: float | None = None) -> bool:
+        """move_entity_camera changes the place, facing or field of view of the
+        player's open entity camera, and the player receives what is visible
+        from its new place. It fails when none is open.
+        """
+        return _call("MoveEntityCamera", "MoveEntityCameraRequest", {"player": self, "position": position, "facing": facing, "fov": fov}) is not None
+
     def move_camera(self, options: CameraOptions) -> bool:
         """move_camera adds one operation to the player's camera, as the game's
         abilities pull it back, widen its view or swing it to a point. Operations
@@ -5031,6 +5055,28 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "position", "message", message="Vec3"),
             wire.Field(3, "facing", "message", message="EulerAngles"),
+        ],
+    ),
+    "EntityCameraRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "position", "message", message="Vec3"),
+            wire.Field(3, "facing", "message", message="EulerAngles"),
+            wire.Field(4, "fov", "float", optional=True),
+            wire.Field(5, "z_near", "float", optional=True),
+            wire.Field(6, "z_far", "float", optional=True),
+            wire.Field(7, "blend", "bool", optional=True),
+            wire.Field(8, "keep_controls", "bool", optional=True),
+        ],
+    ),
+    "MoveEntityCameraRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "position", "message", optional=True, message="Vec3"),
+            wire.Field(3, "facing", "message", optional=True, message="EulerAngles"),
+            wire.Field(4, "fov", "float", optional=True),
         ],
     ),
     "CameraValue": (

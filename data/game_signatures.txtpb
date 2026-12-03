@@ -918,6 +918,19 @@ slots {
   shape: "void CBasePlayerController::ChangeTeam(int team)"
 }
 
+# CheckTransmit asks each player's controller where that player sees from.
+# CCitadelPlayerController answers with the abs origin of the entity a
+# MODIFIER_VALUE_CAMERA_TARGET_OVERRIDE modifier on the pawn names, or else
+# the pawn's eye position, and the engine tests visibility from there.
+slots {
+  id: "player-controller.view-origin"
+  module: "server.dll"
+  class_name: "CCitadelPlayerController"
+  index: 250
+  pattern: "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 48 8B F0"
+  shape: "Vector* CCitadelPlayerController::GetViewOrigin(Vector* out)"
+}
+
 # ISchemaSystem appends FindTypeScopeForModule after IAppSystem's eleven
 # slots; ISchemaSystemTypeScope declares FindDeclaredClass third and
 # FindDeclaredEnum fourth.

@@ -149,6 +149,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/full_updates.cc
   src/gameinterop/free_for_all_relations.cc
   src/gameinterop/transmit_hook.cc
+  src/gameinterop/view_origin_hook.cc
   src/gameinterop/frame_timing.cc
   src/gameinterop/game_data.cc
   src/gameinterop/game_rules.cc

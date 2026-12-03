@@ -2264,6 +2264,21 @@ export type Player = {
 	-- A player with a living hero leaves it where it stands, keeping its level,
 	-- souls and items, until Unwatch returns them to it.
 	freeCamera: (self: Player, position: Vector, facing: Angles) -> boolean,
+	-- openEntityCamera shows the player the world from a camera entity at a
+	-- pose, with full pitch and roll, while their living hero stays where it
+	-- stands. The player receives what is visible from the camera, not from
+	-- the hero. Over an open entity camera it moves that camera; from Watch or
+	-- FreeCamera it returns the player to their hero first. It returns the
+	-- camera entity, which only that player receives. The client blends into
+	-- the camera's angles for about six seconds after it opens, wrapping each
+	-- angle, so a camera that rolls or pitches past 180 degrees in that time
+	-- swings the wrong way. Unwatch closes it, as does removing the entity;
+	-- stopping the mod closes every one.
+	openEntityCamera: (self: Player, position: Vector, facing: Angles, fov: number?, zNear: number?, zFar: number?, blend: boolean?, keepControls: boolean?) -> number?,
+	-- moveEntityCamera changes the place, facing or field of view of the
+	-- player's open entity camera, and the player receives what is visible
+	-- from its new place. It fails when none is open.
+	moveEntityCamera: (self: Player, position: Vector?, facing: Angles?, fov: number?) -> boolean,
 	-- moveCamera adds one operation to the player's camera, as the game's
 	-- abilities pull it back, widen its view or swing it to a point. Operations
 	-- run alongside the game's own until they end or ClearCamera removes them.
@@ -2597,6 +2612,31 @@ end
 -- souls and items, until Unwatch returns them to it.
 function Player.freeCamera(self: Player, position: Vector, facing: Angles): boolean
 	return call("FreeCamera", "FreeCameraRequest", { player = self, position = position, facing = facing }) ~= nil
+end
+
+-- openEntityCamera shows the player the world from a camera entity at a
+-- pose, with full pitch and roll, while their living hero stays where it
+-- stands. The player receives what is visible from the camera, not from
+-- the hero. Over an open entity camera it moves that camera; from Watch or
+-- FreeCamera it returns the player to their hero first. It returns the
+-- camera entity, which only that player receives. The client blends into
+-- the camera's angles for about six seconds after it opens, wrapping each
+-- angle, so a camera that rolls or pitches past 180 degrees in that time
+-- swings the wrong way. Unwatch closes it, as does removing the entity;
+-- stopping the mod closes every one.
+function Player.openEntityCamera(self: Player, position: Vector, facing: Angles, fov: number?, zNear: number?, zFar: number?, blend: boolean?, keepControls: boolean?): number?
+	local response = call("OpenEntityCamera", "EntityCameraRequest", { player = self, position = position, facing = facing, fov = fov, zNear = zNear, zFar = zFar, blend = blend, keepControls = keepControls }, "EntityResponse")
+	if response == nil then
+		return nil
+	end
+	return response.entity
+end
+
+-- moveEntityCamera changes the place, facing or field of view of the
+-- player's open entity camera, and the player receives what is visible
+-- from its new place. It fails when none is open.
+function Player.moveEntityCamera(self: Player, position: Vector?, facing: Angles?, fov: number?): boolean
+	return call("MoveEntityCamera", "MoveEntityCameraRequest", { player = self, position = position, facing = facing, fov = fov }) ~= nil
 end
 
 -- moveCamera adds one operation to the player's camera, as the game's
@@ -4344,6 +4384,22 @@ schema.FreeCameraRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "position", kind = "message", message = "Vec3" },
 	{ number = 3, name = "facing", kind = "message", message = "EulerAngles" },
+}
+schema.EntityCameraRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "position", kind = "message", message = "Vec3" },
+	{ number = 3, name = "facing", kind = "message", message = "EulerAngles" },
+	{ number = 4, name = "fov", kind = "float", optional = true },
+	{ number = 5, name = "zNear", kind = "float", optional = true },
+	{ number = 6, name = "zFar", kind = "float", optional = true },
+	{ number = 7, name = "blend", kind = "bool", optional = true },
+	{ number = 8, name = "keepControls", kind = "bool", optional = true },
+}
+schema.MoveEntityCameraRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "position", kind = "message", optional = true, message = "Vec3" },
+	{ number = 3, name = "facing", kind = "message", optional = true, message = "EulerAngles" },
+	{ number = 4, name = "fov", kind = "float", optional = true },
 }
 schema.CameraValue = {
 	{ number = 1, name = "number", kind = "float", oneof = "value" },

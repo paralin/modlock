@@ -1841,6 +1841,216 @@ export const FreeCameraRequest: MessageType<FreeCameraRequest> =
   )
 
 /**
+ * EntityCameraRequest opens a camera entity for one player.
+ *
+ * @generated from message modlock.wasm.players.EntityCameraRequest
+ */
+export interface EntityCameraRequest {
+  player?: number
+  /**
+   * Position is where the camera sits.
+   */
+  position?: Vec3
+  /**
+   * Facing is the camera's orientation, with full pitch and roll.
+   */
+  facing?: EulerAngles
+  /**
+   * Fov is the horizontal field of view in degrees; omitted, 90.
+   */
+  fov?: number
+  /**
+   * ZNear and ZFar replace the near and far clipping planes. They apply when
+   * the camera opens; opening over an open camera keeps its planes.
+   */
+  zNear?: number
+  zFar?: number
+  /**
+   * Blend eases the view in from the hero's camera over half a second,
+   * instead of cutting to the camera on the first frame. It applies when the
+   * camera opens.
+   */
+  blend?: boolean
+  /**
+   * KeepControls lets the movement keys and the left stick keep moving the
+   * hero while the camera is open. Without it the hero stands still, as for
+   * a cinematic; the mouse and the right stick do not turn it either way.
+   */
+  keepControls?: boolean
+}
+
+export const EntityCameraRequest: MessageType<EntityCameraRequest> =
+  /* @__PURE__ */ createMessageType<EntityCameraRequest>(
+    'modlock.wasm.players.EntityCameraRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'position', 11, 0, Vec3.codec],
+      [3, 'facing', 11, 0, EulerAngles.codec],
+      [4, 'fov', 2, 4],
+      [5, 'z_near', 2, 4],
+      [6, 'z_far', 2, 4],
+      [7, 'blend', 8, 4],
+      [8, 'keep_controls', 8, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: EntityCameraRequest,
+      ): EntityCameraRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.position = Vec3.decode(r, r.delimited(), m.position ?? {})
+              break
+            case 3:
+              m.facing = EulerAngles.decode(r, r.delimited(), m.facing ?? {})
+              break
+            case 4:
+              m.fov = r.float()
+              break
+            case 5:
+              m.zNear = r.float()
+              break
+            case 6:
+              m.zFar = r.float()
+              break
+            case 7:
+              m.blend = r.bool()
+              break
+            case 8:
+              m.keepControls = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: EntityCameraRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.position
+          if (v != null) Vec3.writeField(w, 2, v)
+        }
+        {
+          const v = m.facing
+          if (v != null) EulerAngles.writeField(w, 3, v)
+        }
+        {
+          const v = m.fov
+          if (v != null) w.uint32(37).float(v)
+        }
+        {
+          const v = m.zNear
+          if (v != null) w.uint32(45).float(v)
+        }
+        {
+          const v = m.zFar
+          if (v != null) w.uint32(53).float(v)
+        }
+        {
+          const v = m.blend
+          if (v != null) w.uint32(56).bool(v)
+        }
+        {
+          const v = m.keepControls
+          if (v != null) w.uint32(64).bool(v)
+        }
+      },
+    },
+  )
+
+/**
+ * MoveEntityCameraRequest changes a player's open entity camera; each field
+ * left out keeps its value.
+ *
+ * @generated from message modlock.wasm.players.MoveEntityCameraRequest
+ */
+export interface MoveEntityCameraRequest {
+  player?: number
+  /**
+   * Position replaces where the camera sits when present.
+   */
+  position?: Vec3
+  /**
+   * Facing replaces the camera's orientation, with full pitch and roll, when
+   * present.
+   */
+  facing?: EulerAngles
+  /**
+   * Fov replaces the field of view in degrees when present.
+   */
+  fov?: number
+}
+
+export const MoveEntityCameraRequest: MessageType<MoveEntityCameraRequest> =
+  /* @__PURE__ */ createMessageType<MoveEntityCameraRequest>(
+    'modlock.wasm.players.MoveEntityCameraRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'position', 11, 0, Vec3.codec],
+      [3, 'facing', 11, 0, EulerAngles.codec],
+      [4, 'fov', 2, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MoveEntityCameraRequest,
+      ): MoveEntityCameraRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.position = Vec3.decode(r, r.delimited(), m.position ?? {})
+              break
+            case 3:
+              m.facing = EulerAngles.decode(r, r.delimited(), m.facing ?? {})
+              break
+            case 4:
+              m.fov = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MoveEntityCameraRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.position
+          if (v != null) Vec3.writeField(w, 2, v)
+        }
+        {
+          const v = m.facing
+          if (v != null) EulerAngles.writeField(w, 3, v)
+        }
+        {
+          const v = m.fov
+          if (v != null) w.uint32(37).float(v)
+        }
+      },
+    },
+  )
+
+/**
  * CameraValue is a value for a camera param: a number for every param but
  * the target, which takes a position.
  *

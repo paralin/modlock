@@ -673,6 +673,25 @@ class CameraCalls {
   virtual std::expected<void, std::string> FreeCamera(
       const players::FreeCameraRequest& request) = 0;
 
+  // OpenEntityCamera shows the player the world from a camera entity at a
+  // pose, with full pitch and roll, while their living hero stays where it
+  // stands. The player receives what is visible from the camera, not from
+  // the hero. Over an open entity camera it moves that camera; from Watch or
+  // FreeCamera it returns the player to their hero first. It returns the
+  // camera entity, which only that player receives. The client blends into
+  // the camera's angles for about six seconds after it opens, wrapping each
+  // angle, so a camera that rolls or pitches past 180 degrees in that time
+  // swings the wrong way. Unwatch closes it, as does removing the entity;
+  // stopping the mod closes every one.
+  virtual std::expected<entities::EntityResponse, std::string> OpenEntityCamera(
+      const players::EntityCameraRequest& request) = 0;
+
+  // MoveEntityCamera changes the place, facing or field of view of the
+  // player's open entity camera, and the player receives what is visible
+  // from its new place. It fails when none is open.
+  virtual std::expected<void, std::string> MoveEntityCamera(
+      const players::MoveEntityCameraRequest& request) = 0;
+
   // MoveCamera adds one operation to the player's camera, as the game's
   // abilities pull it back, widen its view or swing it to a point. Operations
   // run alongside the game's own until they end or ClearCamera removes them.
@@ -2024,6 +2043,28 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the FreeCamera request is malformed");
          }
          return detail::Answer(calls.camera->FreeCamera(request));
+       }},
+      {"OpenEntityCamera",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.camera == nullptr) {
+           return detail::Absent(calls.absent, "OpenEntityCamera");
+         }
+         players::EntityCameraRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the OpenEntityCamera request is malformed");
+         }
+         return detail::Answer(calls.camera->OpenEntityCamera(request));
+       }},
+      {"MoveEntityCamera",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.camera == nullptr) {
+           return detail::Absent(calls.absent, "MoveEntityCamera");
+         }
+         players::MoveEntityCameraRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the MoveEntityCamera request is malformed");
+         }
+         return detail::Answer(calls.camera->MoveEntityCamera(request));
        }},
       {"MoveCamera",
        [](const HostCalls& calls, const std::string& bytes) {

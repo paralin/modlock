@@ -68,12 +68,19 @@ class MoverSource {
   ~MoverSource() = default;
 };
 
-// CameraSource answers which hero each watching player's camera follows.
+// CameraSource answers which hero each watching player's camera follows,
+// and where a player whose camera left their hero sees from.
 class CameraSource {
  public:
   // WatchedSlot returns the slot of the player whose hero the player in slot
   // watches, or none.
   virtual std::optional<int32_t> WatchedSlot(int32_t slot) const = 0;
+
+  // ViewOrigin returns where the player in slot sees from when the mod's
+  // camera moved it away from their hero, or none. The engine sends the
+  // player what is visible from there. It runs in the transmit pass, so it
+  // only reads what the camera recorded.
+  virtual std::optional<std::array<float, 3>> ViewOrigin(int32_t slot) const = 0;
 
  protected:
   ~CameraSource() = default;

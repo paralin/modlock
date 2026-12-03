@@ -522,6 +522,11 @@ class MODLOCK_API PawnObserver {
                                                 uint32_t generation, int32_t team, void* definition,
                                                 const PlayerSelectionCalls& calls);
 
+  // ControllerOfSlot returns the slot's controller and the entity list that
+  // resolves its handles.
+  std::expected<std::pair<unsigned char*, unsigned char*>, std::string> ControllerOfSlot(
+      int32_t slot);
+
   // ControllerTeam returns the team number a player's controller replicates:
   // 0 until the player joins a team, 1 for spectators, 2 and 3 for the sides.
   // It is empty when the slot has no controller.
@@ -765,10 +770,6 @@ class MODLOCK_API PawnObserver {
   // PinnedAbilities reads the abilities of the pawn before still selects.
   std::expected<std::vector<Ability>, std::string> PinnedAbilities(int32_t slot,
                                                                    const Located& before);
-  // ControllerOfSlot returns the slot's controller and the entity list that
-  // resolves its handles.
-  std::expected<std::pair<unsigned char*, unsigned char*>, std::string> ControllerOfSlot(
-      int32_t slot);
 
   // HeroIds are a controller's hero IDs, 0 where the schema lacks one.
   struct HeroIds {

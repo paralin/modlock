@@ -1380,6 +1380,140 @@ func (x *FreeCameraRequest) GetFacing() *geometry.EulerAngles {
 	return nil
 }
 
+// EntityCameraRequest opens a camera entity for one player.
+type EntityCameraRequest struct {
+	unknownFields []byte
+	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Position is where the camera sits.
+	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
+	// Facing is the camera's orientation, with full pitch and roll.
+	Facing *geometry.EulerAngles `protobuf:"bytes,3,opt,name=facing,proto3" json:"facing,omitempty"`
+	// Fov is the horizontal field of view in degrees; omitted, 90.
+	Fov *float32 `protobuf:"fixed32,4,opt,name=fov,proto3,oneof" json:"fov,omitempty"`
+	// ZNear and ZFar replace the near and far clipping planes. They apply when
+	// the camera opens; opening over an open camera keeps its planes.
+	ZNear *float32 `protobuf:"fixed32,5,opt,name=z_near,json=zNear,proto3,oneof" json:"zNear,omitempty"`
+	ZFar  *float32 `protobuf:"fixed32,6,opt,name=z_far,json=zFar,proto3,oneof" json:"zFar,omitempty"`
+	// Blend eases the view in from the hero's camera over half a second,
+	// instead of cutting to the camera on the first frame. It applies when the
+	// camera opens.
+	Blend *bool `protobuf:"varint,7,opt,name=blend,proto3,oneof" json:"blend,omitempty"`
+	// KeepControls lets the movement keys and the left stick keep moving the
+	// hero while the camera is open. Without it the hero stands still, as for
+	// a cinematic; the mouse and the right stick do not turn it either way.
+	KeepControls *bool `protobuf:"varint,8,opt,name=keep_controls,json=keepControls,proto3,oneof" json:"keepControls,omitempty"`
+}
+
+func (x *EntityCameraRequest) Reset() {
+	*x = EntityCameraRequest{}
+}
+
+func (*EntityCameraRequest) ProtoMessage() {}
+
+func (x *EntityCameraRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *EntityCameraRequest) GetPosition() *geometry.Vec3 {
+	if x != nil {
+		return x.Position
+	}
+	return nil
+}
+
+func (x *EntityCameraRequest) GetFacing() *geometry.EulerAngles {
+	if x != nil {
+		return x.Facing
+	}
+	return nil
+}
+
+func (x *EntityCameraRequest) GetFov() float32 {
+	if x != nil && x.Fov != nil {
+		return *x.Fov
+	}
+	return 0
+}
+
+func (x *EntityCameraRequest) GetZNear() float32 {
+	if x != nil && x.ZNear != nil {
+		return *x.ZNear
+	}
+	return 0
+}
+
+func (x *EntityCameraRequest) GetZFar() float32 {
+	if x != nil && x.ZFar != nil {
+		return *x.ZFar
+	}
+	return 0
+}
+
+func (x *EntityCameraRequest) GetBlend() bool {
+	if x != nil && x.Blend != nil {
+		return *x.Blend
+	}
+	return false
+}
+
+func (x *EntityCameraRequest) GetKeepControls() bool {
+	if x != nil && x.KeepControls != nil {
+		return *x.KeepControls
+	}
+	return false
+}
+
+// MoveEntityCameraRequest changes a player's open entity camera; each field
+// left out keeps its value.
+type MoveEntityCameraRequest struct {
+	unknownFields []byte
+	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Position replaces where the camera sits when present.
+	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3,oneof" json:"position,omitempty"`
+	// Facing replaces the camera's orientation, with full pitch and roll, when
+	// present.
+	Facing *geometry.EulerAngles `protobuf:"bytes,3,opt,name=facing,proto3,oneof" json:"facing,omitempty"`
+	// Fov replaces the field of view in degrees when present.
+	Fov *float32 `protobuf:"fixed32,4,opt,name=fov,proto3,oneof" json:"fov,omitempty"`
+}
+
+func (x *MoveEntityCameraRequest) Reset() {
+	*x = MoveEntityCameraRequest{}
+}
+
+func (*MoveEntityCameraRequest) ProtoMessage() {}
+
+func (x *MoveEntityCameraRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *MoveEntityCameraRequest) GetPosition() *geometry.Vec3 {
+	if x != nil {
+		return x.Position
+	}
+	return nil
+}
+
+func (x *MoveEntityCameraRequest) GetFacing() *geometry.EulerAngles {
+	if x != nil {
+		return x.Facing
+	}
+	return nil
+}
+
+func (x *MoveEntityCameraRequest) GetFov() float32 {
+	if x != nil && x.Fov != nil {
+		return *x.Fov
+	}
+	return 0
+}
+
 // CameraValue is a value for a camera param: a number for every param but
 // the target, which takes a position.
 type CameraValue struct {
@@ -2900,6 +3034,48 @@ func (m *FreeCameraRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *EntityCameraRequest) CloneVT() *EntityCameraRequest {
+	if m == nil {
+		return (*EntityCameraRequest)(nil)
+	}
+	r := new(EntityCameraRequest)
+	r.Player = m.Player
+	r.Position = protobuf_go_lite.CloneVTValue(m.Position)
+	r.Facing = protobuf_go_lite.CloneVTValue(m.Facing)
+	r.Fov = protobuf_go_lite.ClonePtr(m.Fov)
+	r.ZNear = protobuf_go_lite.ClonePtr(m.ZNear)
+	r.ZFar = protobuf_go_lite.ClonePtr(m.ZFar)
+	r.Blend = protobuf_go_lite.ClonePtr(m.Blend)
+	r.KeepControls = protobuf_go_lite.ClonePtr(m.KeepControls)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *EntityCameraRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *MoveEntityCameraRequest) CloneVT() *MoveEntityCameraRequest {
+	if m == nil {
+		return (*MoveEntityCameraRequest)(nil)
+	}
+	r := new(MoveEntityCameraRequest)
+	r.Player = m.Player
+	r.Position = protobuf_go_lite.CloneVTValue(m.Position)
+	r.Facing = protobuf_go_lite.CloneVTValue(m.Facing)
+	r.Fov = protobuf_go_lite.ClonePtr(m.Fov)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *MoveEntityCameraRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *CameraValue) CloneVT() *CameraValue {
 	if m == nil {
 		return (*CameraValue)(nil)
@@ -4025,6 +4201,76 @@ func (this *FreeCameraRequest) EqualVT(that *FreeCameraRequest) bool {
 
 func (this *FreeCameraRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*FreeCameraRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *EntityCameraRequest) EqualVT(that *EntityCameraRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Position, that.Position) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Facing, that.Facing) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Fov, that.Fov) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.ZNear, that.ZNear) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.ZFar, that.ZFar) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Blend, that.Blend) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.KeepControls, that.KeepControls) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *EntityCameraRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*EntityCameraRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *MoveEntityCameraRequest) EqualVT(that *MoveEntityCameraRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Position, that.Position) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Facing, that.Facing) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Fov, that.Fov) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *MoveEntityCameraRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*MoveEntityCameraRequest)
 	if !ok {
 		return false
 	}
@@ -6401,6 +6647,216 @@ func (x *FreeCameraRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the FreeCameraRequest from JSON.
 func (x *FreeCameraRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the EntityCameraRequest message to JSON.
+func (x *EntityCameraRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Position != nil || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		x.Position.MarshalProtoJSON(s.WithField("position"))
+	}
+	if x.Facing != nil || s.HasField("facing") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("facing")
+		x.Facing.MarshalProtoJSON(s.WithField("facing"))
+	}
+	if x.Fov != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fov")
+		s.WriteFloat32(*x.Fov)
+	}
+	if x.ZNear != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("zNear")
+		s.WriteFloat32(*x.ZNear)
+	}
+	if x.ZFar != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("zFar")
+		s.WriteFloat32(*x.ZFar)
+	}
+	if x.Blend != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("blend")
+		s.WriteBool(*x.Blend)
+	}
+	if x.KeepControls != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("keepControls")
+		s.WriteBool(*x.KeepControls)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the EntityCameraRequest to JSON.
+func (x *EntityCameraRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the EntityCameraRequest message from JSON.
+func (x *EntityCameraRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "position":
+			if s.ReadNil() {
+				x.Position = nil
+				return
+			}
+			x.Position = &geometry.Vec3{}
+			x.Position.UnmarshalProtoJSON(s.WithField("position", true))
+		case "facing":
+			if s.ReadNil() {
+				x.Facing = nil
+				return
+			}
+			x.Facing = &geometry.EulerAngles{}
+			x.Facing.UnmarshalProtoJSON(s.WithField("facing", true))
+		case "fov":
+			s.AddField("fov")
+			if s.ReadNil() {
+				x.Fov = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.Fov = &t
+		case "z_near", "zNear":
+			s.AddField("z_near")
+			if s.ReadNil() {
+				x.ZNear = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.ZNear = &t
+		case "z_far", "zFar":
+			s.AddField("z_far")
+			if s.ReadNil() {
+				x.ZFar = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.ZFar = &t
+		case "blend":
+			s.AddField("blend")
+			if s.ReadNil() {
+				x.Blend = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Blend = &t
+		case "keep_controls", "keepControls":
+			s.AddField("keep_controls")
+			if s.ReadNil() {
+				x.KeepControls = nil
+				return
+			}
+			t := s.ReadBool()
+			x.KeepControls = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the EntityCameraRequest from JSON.
+func (x *EntityCameraRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the MoveEntityCameraRequest message to JSON.
+func (x *MoveEntityCameraRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Position != nil || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		x.Position.MarshalProtoJSON(s.WithField("position"))
+	}
+	if x.Facing != nil || s.HasField("facing") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("facing")
+		x.Facing.MarshalProtoJSON(s.WithField("facing"))
+	}
+	if x.Fov != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fov")
+		s.WriteFloat32(*x.Fov)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the MoveEntityCameraRequest to JSON.
+func (x *MoveEntityCameraRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the MoveEntityCameraRequest message from JSON.
+func (x *MoveEntityCameraRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "position":
+			if s.ReadNil() {
+				x.Position = nil
+				return
+			}
+			x.Position = &geometry.Vec3{}
+			x.Position.UnmarshalProtoJSON(s.WithField("position", true))
+		case "facing":
+			if s.ReadNil() {
+				x.Facing = nil
+				return
+			}
+			x.Facing = &geometry.EulerAngles{}
+			x.Facing.UnmarshalProtoJSON(s.WithField("facing", true))
+		case "fov":
+			s.AddField("fov")
+			if s.ReadNil() {
+				x.Fov = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.Fov = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the MoveEntityCameraRequest from JSON.
+func (x *MoveEntityCameraRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -9312,6 +9768,150 @@ func (m *FreeCameraRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *EntityCameraRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EntityCameraRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *EntityCameraRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.KeepControls != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.KeepControls)
+		i--
+		dAtA[i] = 0x40
+	}
+	if m.Blend != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Blend)
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.ZFar != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.ZFar))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if m.ZNear != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.ZNear))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.Fov != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.Fov))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Facing != nil {
+		size, err := m.Facing.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.Position != nil {
+		size, err := m.Position.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MoveEntityCameraRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MoveEntityCameraRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *MoveEntityCameraRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Fov != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.Fov))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Facing != nil {
+		size, err := m.Facing.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.Position != nil {
+		size, err := m.Position.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *CameraValue) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -11054,6 +11654,50 @@ func (m *FreeCameraRequest) SizeVT() (n int) {
 	return n
 }
 
+func (m *EntityCameraRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	if m.Position != nil {
+		l = m.Position.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.Facing != nil {
+		l = m.Facing.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Fov)
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.ZNear)
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.ZFar)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Blend)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.KeepControls)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *MoveEntityCameraRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	if m.Position != nil {
+		l = m.Position.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.Facing != nil {
+		l = m.Facing.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Fov)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *CameraValue) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -12050,6 +12694,74 @@ func (x *FreeCameraRequest) MarshalProtoText() string {
 }
 
 func (x *FreeCameraRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *EntityCameraRequest) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "EntityCameraRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Position != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Position)
+	}
+	if x.Facing != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "facing")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Facing)
+	}
+	if x.Fov != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "fov")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.Fov)
+	}
+	if x.ZNear != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "z_near")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.ZNear)
+	}
+	if x.ZFar != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "z_far")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.ZFar)
+	}
+	if x.Blend != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "blend")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Blend)
+	}
+	if x.KeepControls != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "keep_controls")
+		protobuf_go_lite.TextWriteBool(&sb, *x.KeepControls)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *EntityCameraRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *MoveEntityCameraRequest) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "MoveEntityCameraRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Position != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Position)
+	}
+	if x.Facing != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "facing")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Facing)
+	}
+	if x.Fov != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "fov")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.Fov)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *MoveEntityCameraRequest) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -14327,6 +15039,244 @@ func (m *FreeCameraRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *EntityCameraRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EntityCameraRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EntityCameraRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Position == nil {
+				m.Position = &geometry.Vec3{}
+			}
+			if err := m.Position.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Facing", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Facing == nil {
+				m.Facing = &geometry.EulerAngles{}
+			}
+			if err := m.Facing.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fov", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.Fov = &v2
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ZNear", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.ZNear = &v2
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ZFar", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.ZFar = &v2
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Blend", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Blend = &b
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field KeepControls", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.KeepControls = &b
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *MoveEntityCameraRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MoveEntityCameraRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MoveEntityCameraRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Position == nil {
+				m.Position = &geometry.Vec3{}
+			}
+			if err := m.Position.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Facing", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Facing == nil {
+				m.Facing = &geometry.EulerAngles{}
+			}
+			if err := m.Facing.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fov", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.Fov = &v2
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

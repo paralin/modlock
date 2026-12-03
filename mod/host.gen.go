@@ -1217,6 +1217,32 @@ func (p Player) FreeCamera(position *Vector, facing *Angles) error {
 	return invoke("FreeCamera", &playerspb.FreeCameraRequest{Player: p.Slot(), Position: position, Facing: facing}, nil)
 }
 
+// OpenEntityCamera shows the player the world from a camera entity at a
+// pose, with full pitch and roll, while their living hero stays where it
+// stands. The player receives what is visible from the camera, not from
+// the hero. Over an open entity camera it moves that camera; from Watch or
+// FreeCamera it returns the player to their hero first. It returns the
+// camera entity, which only that player receives. The client blends into
+// the camera's angles for about six seconds after it opens, wrapping each
+// angle, so a camera that rolls or pitches past 180 degrees in that time
+// swings the wrong way. Unwatch closes it, as does removing the entity;
+// stopping the mod closes every one.
+func (p Player) OpenEntityCamera(position *Vector, facing *Angles, fov, zNear, zFar *float32, blend, keepControls *bool) (uint32, error) {
+	request := &playerspb.EntityCameraRequest{Player: p.Slot(), Position: position, Facing: facing, Fov: fov, ZNear: zNear, ZFar: zFar, Blend: blend, KeepControls: keepControls}
+	response := &entitiespb.EntityResponse{}
+	if err := invoke("OpenEntityCamera", request, response); err != nil {
+		return 0, err
+	}
+	return response.GetEntity(), nil
+}
+
+// MoveEntityCamera changes the place, facing or field of view of the
+// player's open entity camera, and the player receives what is visible
+// from its new place. It fails when none is open.
+func (p Player) MoveEntityCamera(position *Vector, facing *Angles, fov *float32) error {
+	return invoke("MoveEntityCamera", &playerspb.MoveEntityCameraRequest{Player: p.Slot(), Position: position, Facing: facing, Fov: fov}, nil)
+}
+
 // MoveCamera adds one operation to the player's camera, as the game's
 // abilities pull it back, widen its view or swing it to a point. Operations
 // run alongside the game's own until they end or ClearCamera removes them.
