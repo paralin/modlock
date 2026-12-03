@@ -29,12 +29,29 @@ func TestGameLink(t *testing.T) {
 
 	// Each guest reaches the server from its own source.
 	sources := make(map[string]string)
+	var first *Client
+	var firstHost stream.MessageStream
 	for _, payload := range []string{"player one", "player two"} {
-		source := joinGame(ctx, t, server, target, payload)
+		client, host, source := joinGame(ctx, t, server, target, payload)
+		if first == nil {
+			first, firstHost = client, host
+		}
 		if other, ok := sources[source]; ok {
 			t.Fatalf("%q and %q share the source %s", payload, other, source)
 		}
 		sources[source] = payload
+	}
+
+	// A host whose link closes under a playing game ends the guest's
+	// endpoint with ErrLinkLost, not the link's own EOF.
+	firstHost.Close()
+	select {
+	case <-first.Done():
+	case <-ctx.Done():
+		t.Fatal("endpoint outlived its host link")
+	}
+	if err := first.Wait(); !errors.Is(err, ErrLinkLost) {
+		t.Fatalf("closed host link: %v", err)
 	}
 
 	// A host that no longer runs the generation closes the stream, which
@@ -97,8 +114,9 @@ func TestGameLink(t *testing.T) {
 }
 
 // joinGame admits one guest to the server over a stream pipe, sends payload
-// from its game, checks the reply, and returns the source the server saw.
-func joinGame(ctx context.Context, t *testing.T, server *net.UDPConn, target *net.UDPAddr, payload string) string {
+// from its game, checks the reply, and returns the guest's endpoint, the
+// host's end of the link and the source the server saw.
+func joinGame(ctx context.Context, t *testing.T, server *net.UDPConn, target *net.UDPAddr, payload string) (*Client, stream.MessageStream, string) {
 	// The host accepts the generation it runs and forwards the guest.
 	t.Helper()
 	upstream, downstream := stream.NewMessagePipe(1200)
@@ -154,5 +172,5 @@ func joinGame(ctx context.Context, t *testing.T, server *net.UDPConn, target *ne
 		t.Fatalf("game read %q: %v", packet[:n], err)
 	}
 	<-client.Arrived()
-	return source.String()
+	return client, upstream, source.String()
 }

@@ -30,6 +30,10 @@ var ErrGameLeft = errors.New("Left the game")
 // answered it: the game gave up connecting to a server that never replied.
 var ErrUnanswered = errors.New("The host's game did not answer. Choose Join again.")
 
+// ErrLinkLost reports that the link to the host failed while the game still
+// played through it, as when the host's session ends or its network drops.
+var ErrLinkLost = errors.New("Lost the link to the host. Choose Join again.")
+
 // Client owns one loopback endpoint until the peer disconnects, the game
 // leaves, or Close returns. It serves one server process and is not reused.
 type Client struct {
@@ -78,8 +82,13 @@ func open(ctx context.Context, peer stream.MessageStream, release func()) (*Clie
 		// server answered it, ErrUnanswered when it never did.
 		go local.watchQuiet(ctx, quietLimit, func() { cancel(local.quietCause()) })
 		client.err = datagram.ForwardLocal(ctx, socket, local)
-		if cause := context.Cause(ctx); errors.Is(cause, ErrGameLeft) || errors.Is(cause, ErrUnanswered) {
+		cause := context.Cause(ctx)
+		switch {
+		case errors.Is(cause, ErrGameLeft) || errors.Is(cause, ErrUnanswered):
 			client.err = cause
+		case client.err != nil && cause == nil:
+			// Forwarding stopped on its own: the host's side closed or failed.
+			client.err = ErrLinkLost
 		}
 	}()
 	return client, nil
@@ -96,8 +105,9 @@ func (c *Client) Arrived() <-chan struct{} { return c.arrived }
 func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Wait returns the forwarding result after both directions stop.
-// ErrGameLeft means the game went quiet after it arrived, and ErrUnanswered
-// that it went quiet before the server ever answered.
+// ErrGameLeft means the game went quiet after it arrived, ErrUnanswered
+// that it went quiet before the server ever answered, and ErrLinkLost that
+// the link to the host failed first.
 func (c *Client) Wait() error { <-c.done; return c.err }
 
 // Close cancels forwarding and waits for sockets and pumps to close.
