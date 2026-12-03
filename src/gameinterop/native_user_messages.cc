@@ -13,6 +13,7 @@
 #include "native_network_messages.h"
 #include "src/gameinterop/engine/camera.pb.h"
 #include "src/gameinterop/engine/chat.pb.h"
+#include "src/gameinterop/engine/custom_game_event.pb.h"
 #include "src/gameinterop/engine/hud.pb.h"
 #include "src/gameinterop/engine/sound.pb.h"
 
@@ -133,6 +134,15 @@ std::expected<void, std::string> NativeUserMessages::ClearScreenEffect(
 std::expected<void, std::string> NativeUserMessages::CameraController(
     int32_t slot, const engine::CameraController& message) const {
   return Send(slot, kCameraControllerMessageId, message);
+}
+
+std::expected<void, std::string> NativeUserMessages::CustomGameEvent(int32_t slot,
+                                                                     std::string_view name,
+                                                                     std::string_view data) const {
+  engine::CustomGameEvent message;
+  message.set_event_name(name);
+  message.set_data(data);
+  return Send(slot, kCustomGameEventMessageId, message);
 }
 
 std::expected<uint32_t, std::string> NativeUserMessages::StartSound(

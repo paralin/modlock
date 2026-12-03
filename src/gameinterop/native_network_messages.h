@@ -40,6 +40,10 @@ inline constexpr int16_t kCameraControllerMessageId = 326;
 inline constexpr int16_t kScreenEffectMessageId = 332;
 inline constexpr int16_t kHudAnnouncementMessageId = 363;
 
+// CUserMsg_CustomGameEvent, a named event with opaque data that the player's
+// game hands to whatever reads that name.
+inline constexpr int16_t kCustomGameEventMessageId = 148;
+
 // The ping user messages, each carrying PingCommonData as field 1:
 // CCitadelUserMsg_MapPing, CCitadelUserMsg_PingWheel (the comms wheel, which
 // the enum still names k_EUserMsg_ChatWheel), CCitadelUserMsg_QuickResponse

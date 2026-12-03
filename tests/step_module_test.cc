@@ -12,6 +12,7 @@
 #include <wasmtime.hh>
 
 #include "gtest/gtest.h"
+#include "modlock/step/step_channel.h"
 #include "wasm/step_command.h"
 
 namespace {
@@ -215,6 +216,66 @@ TEST(StepModule, StepsTheCommandsOwnAxes) {
   State state;
   ASSERT_TRUE(module->Step(command, motion, state));
   EXPECT_EQ(motion.velocity[0], 0.75f * 800 * command.seconds);
+}
+
+TEST(StepModule, DigestIsSha256) {
+  // FIPS 180-4's examples, the empty input, and inputs whose padding takes
+  // one block or spills into a second.
+  const auto digest = [](std::string_view text) {
+    return modlock::step::DigestText(modlock::step::DigestOf(
+        std::span(reinterpret_cast<const uint8_t*>(text.data()), text.size())));
+  };
+  EXPECT_EQ(digest(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  EXPECT_EQ(digest("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  EXPECT_EQ(digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+  EXPECT_EQ(digest(std::string(1000, 'a')),
+            "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+
+  // A module's digest names the bytes it loaded.
+  const auto bytes = Glide();
+  auto module = StepModule::Load(Server(), bytes);
+  ASSERT_TRUE(module) << module.error();
+  EXPECT_EQ(module->digest(), modlock::step::DigestOf(bytes));
+  EXPECT_EQ(modlock::step::ParseDigest(modlock::step::DigestText(module->digest())),
+            module->digest());
+  EXPECT_FALSE(modlock::step::ParseDigest("abc"));
+  EXPECT_FALSE(modlock::step::ParseDigest(std::string(64, 'g')));
+}
+
+TEST(StepModule, BlocksCrossTheChannelIntact) {
+  using modlock::step::Block;
+  using modlock::step::DecodeBlock;
+  using modlock::step::EncodeBlock;
+  const auto decode = [](const std::string& data) {
+    return DecodeBlock(std::span(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
+  };
+
+  // A running block keeps its command, including a negative one, and every
+  // byte of its state, up to the limit.
+  Block running{.command = -7, .kind = Block::Kind::kRunning};
+  running.state.size = modlock::step::kStateLimit;
+  for (uint32_t i = 0; i < running.state.size; ++i) {
+    running.state.bytes[i] = static_cast<uint8_t>(i * 37);
+  }
+  const auto decoded = decode(EncodeBlock(running));
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(decoded->command, -7);
+  EXPECT_EQ(decoded->kind, Block::Kind::kRunning);
+  EXPECT_EQ(decoded->state.size, running.state.size);
+  EXPECT_EQ(decoded->state.bytes, running.state.bytes);
+
+  // A released block carries no state.
+  const auto released = decode(EncodeBlock(Block{.command = 9, .kind = Block::Kind::kReleased}));
+  ASSERT_TRUE(released);
+  EXPECT_EQ(released->kind, Block::Kind::kReleased);
+  EXPECT_EQ(released->command, 9);
+
+  // Anything else is not a block.
+  EXPECT_FALSE(decode("abcd"));
+  EXPECT_FALSE(decode(std::string("\x01\0\0\0\x02", 5)));
+  EXPECT_FALSE(decode(std::string("\x01\0\0\0\0x", 6)));
+  EXPECT_FALSE(decode(std::string(5 + modlock::step::kStateLimit + 1, '\x01')));
 }
 
 TEST(StepModule, StepWallTime) {

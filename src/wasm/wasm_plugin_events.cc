@@ -206,7 +206,7 @@ void WasmPlugin::ListenToPlayers() {
   }
   if (auto commands = engine_->OnCommand([this](int32_t slot, std::string_view line) {
         game_.ClientCommand(slot, line);
-        return Command(slot, line);
+        return game_.ReportStepModule(slot, line) || Command(slot, line);
       })) {
     players_.Add(std::move(*commands));
   } else {

@@ -5,9 +5,11 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 
 #include "modlock/gameinterop/movement_hook.h"
+#include "modlock/step/step_channel.h"
 #include "modlock/step/step_module.h"
 #include "src/wasm/movement/movement.pb.h"
 #include "wasm/host_service.gen.h"
@@ -31,6 +33,12 @@ class GameServices;
 // A player it does not hold moves by the game's own movement. A failure,
 // whether a trap, an overrun or a refused result, affects only that player,
 // and is logged once.
+//
+// It also serves the step channel (modlock/step/step_channel.h): a player
+// whose game reports the digest of the module it steps with receives the
+// hero's state block after each step that changes it, after each handover,
+// and a released block when the hero returns to the game's own movement, so
+// the player's game can predict its hero's steps.
 class StepModel final : public Module, public SteppingCalls {
  public:
   // services and players outlive the movement.
@@ -49,7 +57,13 @@ class StepModel final : public Module, public SteppingCalls {
   std::expected<movement::StepStateResponse, std::string> StepState(
       const players::PlayerRequest& request) override;
 
-  // Leave forgets the slot.
+  // Report reads a player's console line, and when it is the step
+  // channel's report, notes the module the player's game holds. It claims
+  // the line while the mod has a step module, so no other mod's report
+  // lands in the same frame's dispatch.
+  bool Report(int32_t slot, std::string_view line);
+
+  // Leave forgets the slot and its report.
   void Leave(int32_t slot) override;
 
   // WorldEnding and Clear forget every player and let the movement hook go.
@@ -61,6 +75,9 @@ class StepModel final : public Module, public SteppingCalls {
     step::State state;
     // command is the last command stepped, absent before the first.
     std::optional<int32_t> command;
+    // sent is the block the player's game last received, absent when the
+    // next step owes it one: after a handover or a new report.
+    std::optional<step::State> sent;
   };
 
   struct Failed {
@@ -77,6 +94,16 @@ class StepModel final : public Module, public SteppingCalls {
   // player runs.
   std::expected<void, std::string> Hold();
 
+  // Matches reports whether the player's game holds the mod's module.
+  bool Matches(int32_t slot) const;
+
+  // Publish sends the player's game a block, and reports whether it went.
+  bool Publish(int32_t slot, const step::Block& block);
+
+  // Release tells the player's game that the game's own movement moves the
+  // hero from command on, when the player's game holds a block.
+  void Release(int32_t slot, const Running& running, int32_t command);
+
   // Forget drops every player and the handler.
   void Forget();
 
@@ -86,6 +113,10 @@ class StepModel final : public Module, public SteppingCalls {
   // absent while the manifest names none.
   std::optional<std::expected<step::StepModule, std::string>> module_;
   std::map<int32_t, Stepping> stepping_;
+  // reports_ holds the digest each player's game reported.
+  std::map<int32_t, step::Digest> reports_;
+  // unsent marks a block that could not be sent, which is logged once.
+  bool unsent_ = false;
   // held marks the installed movement handler.
   bool held_ = false;
 };

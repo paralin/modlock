@@ -115,6 +115,13 @@ struct State {
   std::span<const uint8_t> view() const { return {bytes.data(), size}; }
 };
 
+// Digest is a module's SHA-256, which names its bytes: a server and a
+// player's game predict together only when their digests match.
+using Digest = std::array<uint8_t, 32>;
+
+// DigestOf returns the SHA-256 of bytes.
+MODLOCK_API Digest DigestOf(std::span<const uint8_t> bytes);
+
 // Traps is how a step engine's code detects a trap. Both give the same
 // result for every step, so a server and a player's game may each choose
 // the one their process needs.
@@ -160,6 +167,9 @@ class MODLOCK_API StepModule {
   // result with a non-finite motion or an oversized block, it leaves both
   // as they were and says why.
   std::expected<void, std::string> Step(const Command& command, Motion& motion, State& state) const;
+
+  // digest is the SHA-256 of the bytes Load compiled.
+  const Digest& digest() const;
 
   StepModule(StepModule&&) noexcept;
   StepModule& operator=(StepModule&&) noexcept;

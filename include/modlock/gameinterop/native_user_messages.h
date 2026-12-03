@@ -84,6 +84,11 @@ class MODLOCK_API NativeUserMessages {
   std::expected<void, std::string> CameraController(int32_t slot,
                                                     const engine::CameraController& message) const;
 
+  // CustomGameEvent sends the addressed player a named event with opaque
+  // data, reliably and in order with the player's other user messages.
+  std::expected<void, std::string> CustomGameEvent(int32_t slot, std::string_view name,
+                                                   std::string_view data) const;
+
  private:
   NativeUserMessages(void* messages, void* events) : messages_(messages), events_(events) {}
 

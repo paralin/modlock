@@ -118,6 +118,7 @@ struct StepModule::Impl {
   // engine is a handle that keeps the engine alive while the module is.
   mutable wasmtime::Engine engine;
   wasmtime::Module module;
+  Digest digest;
 };
 
 StepModule::StepModule(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -151,8 +152,13 @@ std::expected<StepModule, std::string> StepModule::Load(const StepEngine& engine
   if (auto exports = Resolve(context, instance.ok_ref()); !exports) {
     return std::unexpected(exports.error());
   }
-  return StepModule(std::make_unique<Impl>(
-      Impl{.engine = std::move(handle), .module = std::move(compiled.ok_ref())}));
+  return StepModule(std::make_unique<Impl>(Impl{.engine = std::move(handle),
+                                                .module = std::move(compiled.ok_ref()),
+                                                .digest = DigestOf(bytes)}));
+}
+
+const Digest& StepModule::digest() const {
+  return impl_->digest;
 }
 
 std::expected<void, std::string> StepModule::Step(const Command& command, Motion& motion,

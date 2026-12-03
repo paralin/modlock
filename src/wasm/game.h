@@ -484,6 +484,12 @@ class Game {
     stepping_.Use(std::move(module));
   }
 
+  // ReportStepModule notes a player's step channel report, and reports
+  // whether it claimed the console line.
+  bool ReportStepModule(int32_t slot, std::string_view line) {
+    return stepping_.Report(slot, line);
+  }
+
   // Departing reports whether a bot the mod removed still holds its slot.
   // The engine finishes the disconnect of a client it is processing after
   // the call returns, so the slot can stay held for a moment.

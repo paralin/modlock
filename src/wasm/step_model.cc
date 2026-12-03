@@ -2,6 +2,7 @@
 
 #include "wasm/step_model.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iostream>
 #include <utility>
@@ -18,6 +19,12 @@ StepModel::~StepModel() {
 }
 
 void StepModel::Use(std::optional<std::expected<step::StepModule, std::string>> module) {
+  // The players' games predict with the old module until told otherwise.
+  for (const auto& [slot, stepping] : stepping_) {
+    if (const auto* running = std::get_if<Running>(&stepping)) {
+      Release(slot, *running, running->command.value_or(0) + 1);
+    }
+  }
   Forget();
   module_ = std::move(module);
 }
@@ -28,7 +35,12 @@ std::expected<void, std::string> StepModel::StepMovement(
 
   // Without a state, return the hero to the game's own movement.
   if (!request.has_state()) {
-    stepping_.erase(slot);
+    if (const auto found = stepping_.find(slot); found != stepping_.end()) {
+      if (const auto* running = std::get_if<Running>(&found->second)) {
+        Release(slot, *running, running->command.value_or(0) + 1);
+      }
+      stepping_.erase(found);
+    }
     return Hold();
   }
 
@@ -102,6 +114,7 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   if (auto stepped = (*module_)->Step(command, motion, running->state); !stepped) {
     // The game's own movement takes the hero back; say so once.
     std::cerr << "mod step movement: player " << call.slot << ": " << stepped.error() << '\n';
+    Release(call.slot, *running, command.number);
     found->second = Failed{.error = std::move(stepped.error())};
     return false;
   }
@@ -111,11 +124,76 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   call.velocity = motion.velocity;
   services_.Settle(call, motion.grounded);
   running->command = command.number;
+
+  // Send the player's game the block when it lacks it.
+  const auto block = running->state.view();
+  const bool known = running->sent && running->sent->size == block.size() &&
+                     std::equal(block.begin(), block.end(), running->sent->bytes.begin());
+  if (!known && Matches(call.slot) &&
+      Publish(call.slot, step::Block{.command = command.number,
+                                     .kind = step::Block::Kind::kRunning,
+                                     .state = running->state})) {
+    running->sent = running->state;
+  }
   return true;
+}
+
+bool StepModel::Report(int32_t slot, std::string_view line) {
+  // Read "<command> <digest>"; anything but a digest withdraws the report.
+  const auto name_end = std::min(line.find(' '), line.size());
+  if (line.substr(0, name_end) != step::kReportCommand) {
+    return false;
+  }
+  auto argument = line.substr(name_end);
+  argument.remove_prefix(std::min(argument.find_first_not_of(' '), argument.size()));
+  argument = argument.substr(0, std::min(argument.find(' '), argument.size()));
+  if (const auto digest = step::ParseDigest(argument)) {
+    reports_.insert_or_assign(slot, *digest);
+  } else {
+    reports_.erase(slot);
+  }
+
+  // The player's game holds no block of ours yet, so the next step owes one.
+  if (const auto found = stepping_.find(slot); found != stepping_.end()) {
+    if (auto* running = std::get_if<Running>(&found->second)) {
+      running->sent.reset();
+    }
+  }
+  return module_ && *module_;
+}
+
+bool StepModel::Matches(int32_t slot) const {
+  const auto found = reports_.find(slot);
+  return found != reports_.end() && module_ && *module_ && found->second == (*module_)->digest();
+}
+
+bool StepModel::Publish(int32_t slot, const step::Block& block) {
+  auto messages = services_.Messages();
+  auto sent = messages
+                  ? (*messages)->CustomGameEvent(slot, step::kBlockEvent, step::EncodeBlock(block))
+                  : std::expected<void, std::string>(std::unexpected(messages.error()));
+  if (!sent) {
+    // Prediction misses the block, and the server's movement goes on; say
+    // so once.
+    if (!unsent_) {
+      std::cerr << "mod step movement: cannot send a state block: " << sent.error() << '\n';
+      unsent_ = true;
+    }
+    return false;
+  }
+  return true;
+}
+
+void StepModel::Release(int32_t slot, const Running& running, int32_t command) {
+  if (running.sent && Matches(slot)) {
+    static_cast<void>(
+        Publish(slot, step::Block{.command = command, .kind = step::Block::Kind::kReleased}));
+  }
 }
 
 void StepModel::Leave(int32_t slot) {
   stepping_.erase(slot);
+  reports_.erase(slot);
   static_cast<void>(Hold());
 }
 

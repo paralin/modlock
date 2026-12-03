@@ -199,6 +199,7 @@ add_library(modlock_sdk SHARED
   src/quake/player_movement.cc
   src/render/world_effect_game_factory.cc
   src/render/world_text_game_factory.cc
+  src/step/digest.cc
   src/step/step_module.cc
   src/wasm/instance.cc
   src/wasm/stack_samples.cc
