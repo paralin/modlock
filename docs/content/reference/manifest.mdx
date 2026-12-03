@@ -71,6 +71,21 @@ each player's game still moves its hero by Deadlock's stock movement rules. So a
 player's game predicts its own movement the stock way, and the server corrects
 it.
 
+A mod's movement model moves only the heroes of the players the mod serves.
+When a host runs several mods side by side, each for some of the server's
+players, each mod's model moves its own players, and the players of a mod
+without one keep the game's own movement. A player who moves to another mod
+takes that mod's movement on the next tick. When the host nests one mod's
+players inside another's, as a room around the games seated in it, the
+innermost mod with a movement model moves each player, and a mod that takes
+over the same players from another moves them from the next tick.
+
+Two configurations are not supported. A second mod whose movement model serves
+every player fails to start its movement while another such mod runs. Two mods
+whose players overlap without one mod's players holding the other's still move
+every player, but which of them moves a shared player is arbitrary, and the
+host logs a warning naming both.
+
 ### Step modules
 
 Under `MODEL_STEP`, `player.stepMovement(state)` hands the player's hero to the

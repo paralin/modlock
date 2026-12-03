@@ -109,8 +109,11 @@ void WasmPlugin::Move() {
   }
   movement_ = std::move(*movement);
 
-  // Step every hero's commands through it.
-  auto stepping = host_.game.StepWith([this](gameinterop::MovementCall& call) {
+  // Step the commands of each hero the mod serves through it.
+  auto serves = [this](int32_t slot) {
+    return scope_.Serves(slot);
+  };
+  auto stepping = host_.game.StepWith(this, name_, serves, [this](gameinterop::MovementCall& call) {
     const auto ground = call.ground_entity;
     if (!movement_->Step(call)) {
       return false;

@@ -121,6 +121,7 @@ class PluginGame final : public wasm::Game, public wasm::PluginCalls {
 
  private:
   bool Serves(int32_t slot) const override;
+  std::string Mod() const override;
   void Describe(wasm::players::PlayersResponse& players) override;
   std::expected<void, std::string> Log(const wasm::LogRequest& request) override;
   std::expected<void, std::string> Ui(const wasm::ui::UiRequest& request) override;

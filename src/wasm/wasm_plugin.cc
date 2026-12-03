@@ -422,7 +422,7 @@ void WasmPlugin::Halt() {
   Hold(false);
   ReportCalls();
   if (movement_) {
-    static_cast<void>(host_.game.StepWith(nullptr));
+    static_cast<void>(host_.game.StepWith(this, {}, nullptr, nullptr));
   }
 
   // The game's own definitions come back, and the next instance writes its

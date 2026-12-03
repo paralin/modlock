@@ -66,6 +66,7 @@
 #include "wasm/roster.h"
 #include "wasm/seating.h"
 #include "wasm/step_model.h"
+#include "wasm/step_table.h"
 #include "wasm/team_seating.h"
 #include "wasm/voice.h"
 #include "wasm/world.h"
@@ -104,10 +105,18 @@ class GameServices {
   // loaded after the world started.
   void WorldReady();
 
-  // StepWith runs step for every hero's server movement that no Steer
-  // replays, as a mod's own movement model does; an empty step stops it. One
-  // mod's step may run at a time.
-  std::expected<void, std::string> StepWith(gameinterop::MovementHook::Handler step);
+  // StepWith runs owner's step, from the mod named mod, for the server
+  // movement of each hero whose player serves names and no Steer replays, as
+  // a mod's own movement model does; an empty step stops it. Mods serving
+  // different players step at once, and a player two mods serve takes the
+  // narrower one's step (StepTable).
+  std::expected<void, std::string> StepWith(const void* owner, std::string mod,
+                                            StepTable::Serves serves,
+                                            gameinterop::MovementHook::Handler step);
+
+  // Rescope gives each player the step of the mod that now serves them, after
+  // a mod's players changed.
+  void Rescope() { step_table_.Rescope(); }
 
   // Settle ends a step that replaced the game's motion in the air or on the
   // ground: on the ground the hero stood on, or else the one the heroes last
@@ -298,7 +307,8 @@ class GameServices {
   void Withhold(gameinterop::TransmitSet& set);
 
   // Step records the hero's command, replays a mod's steer over it, and runs
-  // step_ otherwise; it reports whether it replaced the step's motion.
+  // the step of the mod serving the player otherwise; it reports whether it
+  // replaced the step's motion.
   bool Step(gameinterop::MovementCall& call);
 
   // Face points a bot's step and hero along angles in place of the view its
@@ -392,11 +402,11 @@ class GameServices {
   // once a mod reads a pawn or drives a bot.
   std::optional<gameinterop::CommandHook> usercmds_;
   std::optional<std::string> usercmds_error_;
-  // steps_ is the server movement hook, held while step_ runs or a mod
-  // watches or steers a hero. commands_ folds each pawn's commands since its
+  // steps_ is the server movement hook, held while a mod steps, watches or
+  // steers a hero. commands_ folds each pawn's commands since its
   // last sample, and ground_ is the last entity any hero stood on.
   std::optional<gameinterop::MovementHook> steps_;
-  gameinterop::MovementHook::Handler step_;
+  StepTable step_table_;
 
   struct Folded {
     movement::MovementCommand command;
@@ -560,6 +570,9 @@ class Game {
   // Serves reports whether this game currently controls the player's slot.
   virtual bool Serves(int32_t) const { return true; }
 
+  // Mod names the game's mod in the host's log.
+  virtual std::string Mod() const { return "a mod"; }
+
   // Describe adds what a host knows of each player to the list the Players
   // call returns.
   virtual void Describe(players::PlayersResponse&) {}
@@ -587,7 +600,8 @@ class Game {
   wasm::Heroes heroes_{services_, players_};
   Camera camera_{services_, players_, world_, modifiers_};
   wasm::HeroMovement movement_{services_, players_, world_, modifiers_};
-  StepModel stepping_{services_, players_};
+  StepModel stepping_{services_, players_, [this](int32_t slot) { return Serves(slot); },
+                      [this] { return Mod(); }};
   wasm::Input input_{services_};
   Projectiles projectiles_{services_, players_,
                            [this](const combat::ImpactEvent& event) { Impacted(event); }};

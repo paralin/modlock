@@ -315,26 +315,27 @@ void GameServices::Impact(void* entity, const gameinterop::TraceResult& contact,
   }
 }
 
-std::expected<void, std::string> GameServices::StepWith(gameinterop::MovementHook::Handler step) {
-  // Allow one mod's movement handler at a time.
-  if (step && step_) {
-    return std::unexpected("another mod's movement runs");
+std::expected<void, std::string> GameServices::StepWith(const void* owner, std::string mod,
+                                                        StepTable::Serves serves,
+                                                        gameinterop::MovementHook::Handler step) {
+  if (auto set = step_table_.Set(owner, std::move(mod), std::move(serves), std::move(step)); !set) {
+    return set;
   }
-  step_ = std::move(step);
 
-  // Install or remove the movement hook to match.
+  // Install or remove the movement hook to match; a step without the hook
+  // never runs, so it goes.
   auto steps = Steps();
   if (!steps) {
-    step_ = nullptr;
+    static_cast<void>(step_table_.Set(owner, {}, nullptr, nullptr));
   }
   return steps;
 }
 
 std::expected<void, std::string> GameServices::Steps() {
   // Keep the hook only while a mod or a steered bot moves heroes.
-  const bool needed = step_ || std::ranges::any_of(movers_, [](const MoverSource* mover) {
-                        return mover->Moves();
-                      });
+  const bool needed =
+      !step_table_.Empty() ||
+      std::ranges::any_of(movers_, [](const MoverSource* mover) { return mover->Moves(); });
   if (!needed) {
     steps_.reset();
     commands_.clear();
@@ -439,7 +440,7 @@ bool GameServices::Step(gameinterop::MovementCall& call) {
     }
   }
 
-  return step_ && step_(call);
+  return step_table_.Step(call);
 }
 
 void GameServices::Settle(gameinterop::MovementCall& call, bool grounded) {

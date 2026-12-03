@@ -11,8 +11,9 @@
 #include "wasm/step_command.h"
 
 namespace modlock::wasm {
-StepModel::StepModel(GameServices& services, Roster& players)
-    : services_(services), players_(players) {}
+StepModel::StepModel(GameServices& services, Roster& players, std::function<bool(int32_t)> serves,
+                     std::function<std::string()> mod)
+    : services_(services), players_(players), serves_(std::move(serves)), mod_(std::move(mod)) {}
 
 StepModel::~StepModel() {
   Forget();
@@ -200,6 +201,7 @@ std::expected<void, std::string> StepModel::Hold() {
     return {};
   }
   auto stepping = services_.StepWith(
+      this, mod_(), serves_,
       needed ? gameinterop::MovementHook::Handler(
                    [this](gameinterop::MovementCall& call) { return Step(call); })
              : nullptr);

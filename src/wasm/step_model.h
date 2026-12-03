@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -41,8 +42,11 @@ class GameServices;
 // hero's steps.
 class StepModel final : public Module, public SteppingCalls {
  public:
-  // services and players outlive the movement.
-  StepModel(GameServices& services, Roster& players);
+  // services and players outlive the movement; serves reports whether the
+  // mod serves a player's slot, so its step moves only its own players, and
+  // mod names the mod in the host's log.
+  StepModel(GameServices& services, Roster& players, std::function<bool(int32_t)> serves,
+            std::function<std::string()> mod);
   ~StepModel() override;
 
   StepModel(const StepModel&) = delete;
@@ -107,6 +111,8 @@ class StepModel final : public Module, public SteppingCalls {
 
   GameServices& services_;
   Roster& players_;
+  std::function<bool(int32_t)> serves_;
+  std::function<std::string()> mod_;
   // module_ is the manifest's step module, or why it is missing; it is
   // absent while the manifest names none.
   std::optional<std::expected<step::StepModule, std::string>> module_;

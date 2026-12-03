@@ -249,6 +249,7 @@ add_library(modlock_sdk SHARED
   src/wasm/files.cc
   src/wasm/build.cc
   src/wasm/player_scope.cc
+  src/wasm/step_table.cc
   src/wasm/wasm_plugin.cc
   src/wasm/wasm_plugin_calls.cc
   src/wasm/wasm_plugin_events.cc
@@ -613,6 +614,7 @@ if(BUILD_TESTING)
     tests/schema_enum_test.cc
     tests/setpawn_observe_test.cc
     tests/stdio_guard_test.cc
+    tests/step_table_test.cc
     tests/team_seating_test.cc
     tests/wasm_definition_changes_test.cc
     tests/wasm_definition_text_fields_test.cc

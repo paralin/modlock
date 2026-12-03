@@ -355,6 +355,10 @@ bool PluginGame::Serves(int32_t slot) const {
   return plugin_.Scoped().Serves(slot);
 }
 
+std::string PluginGame::Mod() const {
+  return plugin_.Name();
+}
+
 void WasmPlugin::Scope(WasmScope scope) {
   // Each seat the old scope served and the new one does not leaves the mod.
   PlayerScope next;
@@ -366,9 +370,11 @@ void WasmPlugin::Scope(WasmScope scope) {
     }
   }
 
-  // The mod hears its new players before its next event.
+  // The mod hears its new players before its next event, and steps them
+  // from the next tick.
   scope_ = std::move(next);
   reported_.reset();
+  host_.game.Rescope();
 
   // Hide its players if it plays apart.
   if (auto apart = game_.Apart(scope_.Apart()); !apart) {
@@ -496,9 +502,9 @@ void WasmPlugin::PostToWorker(const std::string& script, std::string payload, Wa
       };
     }
     found = workers_
-                .emplace(script, std::make_unique<wasm::Worker>(host_.runtime, std::move(module),
-                                                                script, Files(),
-                                                                name_ + " worker " + script))
+                .emplace(script,
+                         std::make_unique<wasm::Worker>(host_.runtime, std::move(module), script,
+                                                        Files(), name_ + " worker " + script))
                 .first;
   }
   found->second->Post(std::move(payload), std::move(reply));
