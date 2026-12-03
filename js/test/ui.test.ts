@@ -25,7 +25,10 @@ import {
   abilityBarPresses,
   abilityDisplay,
   Action,
+  followOverlay,
+  followPlacement,
   freeCursor,
+  hide,
   hideHud,
   hideHudForAll,
   itemId,
@@ -41,7 +44,15 @@ import {
 } from '../src/index.js'
 import { Player } from '../src/host.gen.js'
 import { keepPlayers } from '../src/players.js'
-import { change, heard, joined, left, press, tick } from '../src/ui.js'
+import {
+  change,
+  heard,
+  joined,
+  left,
+  overlaid,
+  press,
+  tick,
+} from '../src/ui.js'
 
 // The library sends each interface change through the transport, which
 // records it. The stand-in game's pawns are slot 2's Atlas and slot 3's Bebop.
@@ -846,4 +857,29 @@ test('chat lines and the parts hidden for all reach each player, and a leave cle
   expect(sent.length).toBeGreaterThan(count)
   expect(latest(2).removed!.length).toBeGreaterThan(0)
   hideHudForAll([])
+})
+
+test('a follow outlives hide and ends only through its own call', () => {
+  // The player follows overlays and placement under a screen.
+  const player = new Player(9)
+  const overlays: string[] = []
+  followOverlay(player, (_player, overlay) => void overlays.push(overlay))
+  followPlacement(player, () => {})
+  show(player, keys('W'))
+
+  // Hiding the screen resets it, and the root that follows comes back.
+  hide(player)
+  expect(sent.at(-2)!.change!.reset).toBe(true)
+  const root = sent.at(-1)!.change!.set![0]!
+  expect(root.followsOverlay).toBe(true)
+  expect(root.followsPlacement).toBe(true)
+  overlaid({ player, overlay: 'shop' } as never)
+  expect(overlays).toEqual(['shop'])
+
+  // Ending the follows takes the flags off the root.
+  followOverlay(player)
+  followPlacement(player)
+  const ended = sent.at(-1)!.change!.set![0]!
+  expect(ended.followsOverlay ?? false).toBe(false)
+  expect(ended.followsPlacement ?? false).toBe(false)
 })

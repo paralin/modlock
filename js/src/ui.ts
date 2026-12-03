@@ -1304,13 +1304,21 @@ const routeName = /^[\w.-]+$/
 /**
  * hide removes the interface, the routes and the notices the mod shows
  * player. What the mod shows every player, such as hideHudForAll's parts,
- * stays.
+ * stays, and so do followOverlay and followPlacement, which end only through
+ * their own calls.
  */
 export function hide(player: Player): boolean {
+  // Forget the view, keeping only its follows.
+  const { overlay, placement } = view(player)
   views.delete(player.slot)
   screens.delete(player.slot)
+  if (overlay || placement) {
+    views.set(player.slot, { ...view(player), overlay, placement })
+  }
+
+  // Reset the screen, then redraw a root that still has something to carry.
   if (!send(player.slot, { reset: true })) return false
-  return everyoneHud.length === 0 || draw(player)
+  return (everyoneHud.length === 0 && !overlay && !placement) || draw(player)
 }
 
 /**
