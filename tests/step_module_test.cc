@@ -187,6 +187,52 @@ TEST(StepModule, LoadRefusesImportsAndMissingExports) {
   EXPECT_FALSE(StepModule::Load(Server(), garbage));
 }
 
+TEST(StepModule, ViewPlacesTheCameraFromTheStepsResult) {
+  // The view sits 64 units above the stepped origin, looks along the
+  // command's pitch and yaw, and rolls by the state block's first float, so
+  // the pose depends on all three inputs.
+  const auto view = std::format(
+      R"((func (export "view")
+    (f32.store (i32.const {0}) (f32.load (i32.const {3})))
+    (f32.store (i32.const {1}) (f32.load (i32.const {4})))
+    (f32.store (i32.const {2}) (f32.add (f32.load (i32.const {5})) (f32.const 64)))
+    (f32.store (i32.const {6}) (f32.load (i32.const {9})))
+    (f32.store (i32.const {7}) (f32.load (i32.const {10})))
+    (f32.store (i32.const {8}) (f32.load (i32.const {11})))))",
+      At(io::kViewOrigin), At(io::kViewOrigin + 4), At(io::kViewOrigin + 8), At(io::kOrigin),
+      At(io::kOrigin + 4), At(io::kOrigin + 8), At(io::kViewAngles), At(io::kViewAngles + 4),
+      At(io::kViewAngles + 8), At(io::kAngles), At(io::kAngles + 4), At(io::kState));
+  auto module = StepModule::Load(Server(), Wasm("", view));
+  ASSERT_TRUE(module) << module.error();
+  ASSERT_TRUE(module->has_view());
+  Command command = Forward(7);
+  command.angles = {-10, 90, 0};
+  const Motion motion{.origin = {1, 2, 3}};
+  State state;
+  state.size = 4;
+  const float roll = 30;
+  std::memcpy(state.bytes.data(), &roll, sizeof(roll));
+  auto pose = module->View(command, motion, state);
+  ASSERT_TRUE(pose) << pose.error();
+  EXPECT_EQ(pose->origin, (std::array<float, 3>{1, 2, 67}));
+  EXPECT_EQ(pose->angles, (std::array<float, 3>{-10, 90, 30}));
+
+  // A module without a view has none to run, and a view that is not finite
+  // fails.
+  auto plain = StepModule::Load(Server(), Glide());
+  ASSERT_TRUE(plain) << plain.error();
+  EXPECT_FALSE(plain->has_view());
+  EXPECT_FALSE(plain->View(command, motion, state));
+  auto infinite = StepModule::Load(
+      Server(),
+      Wasm("", std::format(R"((func (export "view") (f32.store (i32.const {}) (f32.const inf))))",
+                           At(io::kViewAngles))));
+  ASSERT_TRUE(infinite) << infinite.error();
+  auto bad = infinite->View(command, motion, state);
+  ASSERT_FALSE(bad);
+  EXPECT_NE(bad.error().find("not finite"), std::string::npos) << bad.error();
+}
+
 TEST(StepModule, StepsTheCommandsOwnAxes) {
   // The game zeroes forward and left in its own step while no movement
   // button is held; a game driven by sticks sends axes without them, and the

@@ -28,6 +28,15 @@ namespace modlock::step {
 //   step()            the step, which reads the command and the motion from
 //                     the region and writes the new motion and state back.
 //
+// and may export:
+//
+//   view()            the camera pose a player sees from, which reads the
+//                     command, the motion and the state as a step left them
+//                     and writes the view origin and angles. A player's game
+//                     places its camera there between the server's updates,
+//                     so a mode whose camera follows its own state, such as
+//                     a drone's attitude, renders the predicted pose.
+//
 // The region is little-endian, laid out at the offsets in io.
 
 // kStateLimit bounds a player's state block in bytes.
@@ -72,10 +81,14 @@ inline constexpr size_t kGrounded = 80;
 // first.
 inline constexpr size_t kStateSize = 84;
 inline constexpr size_t kState = 88;
+// ViewOrigin and ViewAngles are where view() writes the camera's position in
+// world units and its pitch, yaw and roll in degrees (3 x f32 each).
+inline constexpr size_t kViewOrigin = kState + kStateLimit;
+inline constexpr size_t kViewAngles = kViewOrigin + 12;
 }  // namespace io
 
 // kIoSize is the exchange region's size.
-inline constexpr size_t kIoSize = io::kState + kStateLimit;
+inline constexpr size_t kIoSize = io::kViewAngles + 12;
 
 // kTickSeconds is the game's simulation interval.
 inline constexpr double kTickSeconds = 1.0 / 64;
@@ -105,6 +118,12 @@ struct Motion {
   std::array<float, 3> origin{};
   std::array<float, 3> velocity{};
   bool grounded = false;
+};
+
+// Pose is a camera's position and pitch, yaw and roll in degrees.
+struct Pose {
+  std::array<float, 3> origin{};
+  std::array<float, 3> angles{};
 };
 
 // State is a player's state block, which the module alone reads.
@@ -167,6 +186,16 @@ class MODLOCK_API StepModule {
   // result with a non-finite motion or an oversized block, it leaves both
   // as they were and says why.
   std::expected<void, std::string> Step(const Command& command, Motion& motion, State& state) const;
+
+  // View runs the module's view export on command's angles and the motion
+  // and state a step left, and returns the camera pose it wrote. It fails
+  // without changing anything when the module has no view export, traps,
+  // overruns or writes a pose that is not finite.
+  std::expected<Pose, std::string> View(const Command& command, const Motion& motion,
+                                        const State& state) const;
+
+  // has_view reports whether the module exports view.
+  bool has_view() const;
 
   // digest is the SHA-256 of the bytes Load compiled.
   const Digest& digest() const;

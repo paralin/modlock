@@ -3,6 +3,9 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <format>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <wasmtime.hh>
 
@@ -53,23 +56,28 @@ wasmtime::Config StepConfig(Traps traps) {
   return config;
 }
 
-// Exports are one instance's exports a step uses.
+// Exports are one instance's exports a step uses; view is null when the
+// module has none.
 struct Exports {
   wasmtime::Memory memory;
   wasmtime::Func io;
   wasmtime::Func step;
+  std::optional<wasmtime::Func> view;
 };
 
-// Resolve finds the exports a step module must have.
+// Resolve finds the exports a step module must have, and its view export
+// when it has one.
 std::expected<Exports, std::string> Resolve(wasmtime::Store::Context context,
                                             wasmtime::Instance& instance) {
   // Find each export by name and kind.
   auto memory = instance.get(context, "memory");
   auto io = instance.get(context, "step_io");
   auto step = instance.get(context, "step");
+  auto view = instance.get(context, "view");
   auto* memory_export = memory ? std::get_if<wasmtime::Memory>(&*memory) : nullptr;
   auto* io_export = io ? std::get_if<wasmtime::Func>(&*io) : nullptr;
   auto* step_export = step ? std::get_if<wasmtime::Func>(&*step) : nullptr;
+  auto* view_export = view ? std::get_if<wasmtime::Func>(&*view) : nullptr;
   if (!memory_export) {
     return std::unexpected("the step module exports no memory");
   }
@@ -79,7 +87,14 @@ std::expected<Exports, std::string> Resolve(wasmtime::Store::Context context,
   if (!step_export) {
     return std::unexpected("the step module exports no step function");
   }
-  return Exports{.memory = *memory_export, .io = *io_export, .step = *step_export};
+  if (view && !view_export) {
+    return std::unexpected("the step module's view export is not a function");
+  }
+  Exports exports{.memory = *memory_export, .io = *io_export, .step = *step_export};
+  if (view_export) {
+    exports.view = *view_export;
+  }
+  return exports;
 }
 
 // Put and Get copy one little-endian field in or out of the region.
@@ -101,6 +116,93 @@ bool Finite(const std::array<float, 3>& v) {
   return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
 }
 
+// Instance is one fresh instance of a step module, with the full fuel
+// budget and the memory limit, so nothing but the state block carries over
+// from one call to the next.
+class Instance {
+ public:
+  explicit Instance(wasmtime::Engine& engine) : store_(engine) {
+    store_.limiter(kMemoryBytes, -1, 1, -1, 1);
+  }
+
+  // Start instantiates module and fills its exchange region with the
+  // command, the motion and the state.
+  std::expected<void, std::string> Start(const wasmtime::Module& module, const Command& command,
+                                         const Motion& motion, const State& state) {
+    // Fuel and instantiate it.
+    auto context = store_.context();
+    if (auto fueled = context.set_fuel(kFuel); !fueled) {
+      return std::unexpected("the step cannot be fueled: " + fueled.err().message());
+    }
+    auto instance = wasmtime::Instance::create(context, module, {});
+    if (!instance) {
+      return std::unexpected("the step module does not start: " + instance.err().message());
+    }
+    auto exports = Resolve(context, instance.ok_ref());
+    if (!exports) {
+      return std::unexpected(exports.error());
+    }
+    exports_ = std::move(*exports);
+
+    // Find the exchange region inside the module's memory.
+    auto address = exports_->io.call(context, {});
+    if (!address) {
+      return std::unexpected("step_io failed: " + address.err().message());
+    }
+    if (address.ok_ref().size() != 1 || address.ok_ref()[0].kind() != wasmtime::ValKind::I32) {
+      return std::unexpected("step_io does not return an i32 address");
+    }
+    offset_ = static_cast<uint32_t>(address.ok_ref()[0].i32());
+    auto memory = exports_->memory.data(context);
+    if (offset_ > memory.size() || memory.size() - offset_ < kIoSize) {
+      return std::unexpected("step_io's region lies outside the module's memory");
+    }
+
+    // Write the command, the motion and the state into it.
+    auto* region = memory.data() + offset_;
+    Put(region, io::kHeld, command.buttons[0]);
+    Put(region, io::kChanged, command.buttons[1]);
+    Put(region, io::kScroll, command.buttons[2]);
+    Put(region, io::kCommand, command.number);
+    Put(region, io::kSeconds, command.seconds);
+    Put(region, io::kAngles, command.angles);
+    Put(region, io::kForward, command.forward);
+    Put(region, io::kLeft, command.left);
+    Put(region, io::kUp, command.up);
+    Put(region, io::kOrigin, motion.origin);
+    Put(region, io::kVelocity, motion.velocity);
+    Put(region, io::kGrounded, uint32_t{motion.grounded});
+    Put(region, io::kStateSize, state.size);
+    std::memcpy(region + io::kState, state.bytes.data(), kStateLimit);
+    return {};
+  }
+
+  // Call runs one of the started instance's exports, named what for errors.
+  std::expected<void, std::string> Call(wasmtime::Func& func, std::string_view what) {
+    if (auto called = func.call(store_.context(), {}); !called) {
+      const auto& error = called.err();
+      const auto* trap = std::get_if<wasmtime::Trap>(&error.data);
+      if (trap && trap->code() == WASMTIME_TRAP_CODE_OUT_OF_FUEL) {
+        return std::unexpected(std::format("the {} ran past its fuel", what));
+      }
+      return std::unexpected(std::format("the {} trapped: {}", what, error.message()));
+    }
+    return {};
+  }
+
+  // exports are the started instance's exports.
+  Exports& exports() { return *exports_; }
+
+  // region returns the exchange region, read after each call, since a call
+  // may grow the memory.
+  const uint8_t* region() { return exports_->memory.data(store_.context()).data() + offset_; }
+
+ private:
+  wasmtime::Store store_;
+  std::optional<Exports> exports_;
+  uint32_t offset_ = 0;
+};
+
 }  // namespace
 
 struct StepEngine::Impl {
@@ -119,6 +221,7 @@ struct StepModule::Impl {
   mutable wasmtime::Engine engine;
   wasmtime::Module module;
   Digest digest;
+  bool has_view = false;
 };
 
 StepModule::StepModule(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -149,81 +252,37 @@ std::expected<StepModule, std::string> StepModule::Load(const StepEngine& engine
   if (!instance) {
     return std::unexpected("the step module does not start: " + instance.err().message());
   }
-  if (auto exports = Resolve(context, instance.ok_ref()); !exports) {
+  auto exports = Resolve(context, instance.ok_ref());
+  if (!exports) {
     return std::unexpected(exports.error());
   }
   return StepModule(std::make_unique<Impl>(Impl{.engine = std::move(handle),
                                                 .module = std::move(compiled.ok_ref()),
-                                                .digest = DigestOf(bytes)}));
+                                                .digest = DigestOf(bytes),
+                                                .has_view = exports->view.has_value()}));
 }
 
 const Digest& StepModule::digest() const {
   return impl_->digest;
 }
 
+bool StepModule::has_view() const {
+  return impl_->has_view;
+}
+
 std::expected<void, std::string> StepModule::Step(const Command& command, Motion& motion,
                                                   State& state) const {
-  // A fresh store and instance per step, with the full fuel budget and the
-  // memory limit, keep anything but the state block from carrying over.
-  wasmtime::Store store(impl_->engine);
-  store.limiter(kMemoryBytes, -1, 1, -1, 1);
-  auto context = store.context();
-  if (auto fueled = context.set_fuel(kFuel); !fueled) {
-    return std::unexpected("the step cannot be fueled: " + fueled.err().message());
+  // Step in a fresh instance.
+  Instance instance(impl_->engine);
+  if (auto started = instance.Start(impl_->module, command, motion, state); !started) {
+    return started;
   }
-  auto instance = wasmtime::Instance::create(context, impl_->module, {});
-  if (!instance) {
-    return std::unexpected("the step module does not start: " + instance.err().message());
-  }
-  auto exports = Resolve(context, instance.ok_ref());
-  if (!exports) {
-    return std::unexpected(exports.error());
+  if (auto stepped = instance.Call(instance.exports().step, "step"); !stepped) {
+    return stepped;
   }
 
-  // Find the exchange region inside the module's memory.
-  auto address = exports->io.call(context, {});
-  if (!address) {
-    return std::unexpected("step_io failed: " + address.err().message());
-  }
-  if (address.ok_ref().size() != 1 || address.ok_ref()[0].kind() != wasmtime::ValKind::I32) {
-    return std::unexpected("step_io does not return an i32 address");
-  }
-  const auto offset = static_cast<uint32_t>(address.ok_ref()[0].i32());
-  auto memory = exports->memory.data(context);
-  if (offset > memory.size() || memory.size() - offset < kIoSize) {
-    return std::unexpected("step_io's region lies outside the module's memory");
-  }
-
-  // Write the command, the motion and the state into it.
-  auto* region = memory.data() + offset;
-  Put(region, io::kHeld, command.buttons[0]);
-  Put(region, io::kChanged, command.buttons[1]);
-  Put(region, io::kScroll, command.buttons[2]);
-  Put(region, io::kCommand, command.number);
-  Put(region, io::kSeconds, command.seconds);
-  Put(region, io::kAngles, command.angles);
-  Put(region, io::kForward, command.forward);
-  Put(region, io::kLeft, command.left);
-  Put(region, io::kUp, command.up);
-  Put(region, io::kOrigin, motion.origin);
-  Put(region, io::kVelocity, motion.velocity);
-  Put(region, io::kGrounded, uint32_t{motion.grounded});
-  Put(region, io::kStateSize, state.size);
-  std::memcpy(region + io::kState, state.bytes.data(), kStateLimit);
-
-  // Step.
-  if (auto stepped = exports->step.call(context, {}); !stepped) {
-    const auto& error = stepped.err();
-    const auto* trap = std::get_if<wasmtime::Trap>(&error.data);
-    if (trap && trap->code() == WASMTIME_TRAP_CODE_OUT_OF_FUEL) {
-      return std::unexpected("the step ran past its fuel");
-    }
-    return std::unexpected("the step trapped: " + error.message());
-  }
-
-  // Read the result back; the step may have grown the memory.
-  memory = exports->memory.data(context);
-  region = memory.data() + offset;
+  // Read the result back.
+  const auto* region = instance.region();
   Motion moved{
       .origin = Get<std::array<float, 3>>(region, io::kOrigin),
       .velocity = Get<std::array<float, 3>>(region, io::kVelocity),
@@ -242,6 +301,30 @@ std::expected<void, std::string> StepModule::Step(const Command& command, Motion
   std::memcpy(state.bytes.data(), region + io::kState, size);
   std::memset(state.bytes.data() + size, 0, kStateLimit - size);
   return {};
+}
+
+std::expected<Pose, std::string> StepModule::View(const Command& command, const Motion& motion,
+                                                  const State& state) const {
+  // Run the view in a fresh instance.
+  if (!impl_->has_view) {
+    return std::unexpected("the step module exports no view function");
+  }
+  Instance instance(impl_->engine);
+  if (auto started = instance.Start(impl_->module, command, motion, state); !started) {
+    return std::unexpected(started.error());
+  }
+  if (auto viewed = instance.Call(*instance.exports().view, "view"); !viewed) {
+    return std::unexpected(viewed.error());
+  }
+
+  // Read the pose back.
+  const auto* region = instance.region();
+  Pose pose{.origin = Get<std::array<float, 3>>(region, io::kViewOrigin),
+            .angles = Get<std::array<float, 3>>(region, io::kViewAngles)};
+  if (!Finite(pose.origin) || !Finite(pose.angles)) {
+    return std::unexpected("the view returned a pose that is not finite");
+  }
+  return pose;
 }
 
 }  // namespace modlock::step

@@ -83,28 +83,31 @@ same game.
 
 A step module is a WebAssembly module that imports nothing and exports:
 
-| Export    | Meaning                                                                            |
-| --------- | ---------------------------------------------------------------------------------- |
-| `memory`  | Its memory, at most 16 MiB.                                                        |
-| `step_io` | Returns the address of its 344-byte exchange region.                               |
-| `step`    | Reads the command, the motion and the block from the region, and writes them back. |
+| Export    | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `memory`  | Its memory, at most 16 MiB.                                                                   |
+| `step_io` | Returns the address of its 368-byte exchange region.                                          |
+| `step`    | Reads the command, the motion and the block from the region, and writes them back.            |
+| `view`    | Optional. Reads the region as a step left it and writes the camera pose the player sees from. |
 
 The region holds, little-endian:
 
-| Offset | Field                                                |
-| ------ | ---------------------------------------------------- |
-| 0      | Buttons held (u64)                                   |
-| 8      | Buttons changed (u64)                                |
-| 16     | Buttons scrolled (u64)                               |
-| 24     | Command number (i32)                                 |
-| 28     | Command duration in seconds (f32)                    |
-| 32     | View angles: pitch, yaw, roll in degrees (3 x f32)   |
-| 44     | Forward, left and up input as sent (3 x f32)         |
-| 56     | Origin (3 x f32), written back                       |
-| 68     | Velocity in units per second (3 x f32), written back |
-| 80     | Grounded (u32), written back                         |
-| 84     | Block size (u32), written back                       |
-| 88     | Block (256 bytes), written back                      |
+| Offset | Field                                                      |
+| ------ | ---------------------------------------------------------- |
+| 0      | Buttons held (u64)                                         |
+| 8      | Buttons changed (u64)                                      |
+| 16     | Buttons scrolled (u64)                                     |
+| 24     | Command number (i32)                                       |
+| 28     | Command duration in seconds (f32)                          |
+| 32     | View angles: pitch, yaw, roll in degrees (3 x f32)         |
+| 44     | Forward, left and up input as sent (3 x f32)               |
+| 56     | Origin (3 x f32), written back                             |
+| 68     | Velocity in units per second (3 x f32), written back       |
+| 80     | Grounded (u32), written back                               |
+| 84     | Block size (u32), written back                             |
+| 88     | Block (256 bytes), written back                            |
+| 344    | Camera origin (3 x f32), written by `view`                 |
+| 356    | Camera pitch, yaw and roll in degrees (3 x f32), by `view` |
 
 The input axes are the player's command as their game sent it. The game's own
 movement keeps the forward axis only while forward or back is held, the left
@@ -130,6 +133,12 @@ The message's data is a command number (i32), the command a running block
 follows or the first one a released block hands back, then the kind, 1 for
 running and 0 for released (u8), and the block's bytes.
 `modlock/step/step_channel.h` encodes and decodes both.
+
+A predicting game that finds the player's entity camera open places that camera
+at the pose `view` writes for its newest predicted command, every frame, so a
+camera that follows the module's own state, such as a drone's attitude, moves
+without waiting for the server. The server still places the camera itself, so a
+mod that uses `view` places it at the same pose.
 
 Each time a hero lands, the mod's `onLanded` handler gets
 the player and anyone they landed on.
