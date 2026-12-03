@@ -51,8 +51,9 @@ class MODLOCK_API TransmitSet {
   void Withhold(uint32_t handle);
 
   // WithholdUnlessIn keeps the entity from this player unless the bit of
-  // their slot is set in slots, so the entity reaches only those players.
-  void WithholdUnlessIn(uint32_t handle, uint64_t slots);
+  // their slot is set in slots, so the entity reaches only those players. It
+  // returns whether it withheld the entity.
+  bool WithholdUnlessIn(uint32_t handle, uint64_t slots);
 
  private:
   void* info_;

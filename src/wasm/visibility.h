@@ -17,7 +17,9 @@ namespace modlock::wasm {
 // Visibility is one mod's limits on which players receive what it placed: the
 // objects hidden from each player, and the objects and entities shown only to
 // an audience. Objects are the mod's object identifiers, whose entity changes
-// as a text object's words do; entities are handles. The shared transmit hook
+// as a text object's words do; entities are handles. A limit covers the
+// entities parented below its entity too, such as a trail on a model, which
+// the engine would otherwise send on their own. The shared transmit hook
 // applies every mod's limits to each player's transmit set.
 class Visibility {
  public:
@@ -60,9 +62,12 @@ class Visibility {
   }
 
   // Withhold clears from set what its player must not receive. handle_of
-  // returns an object's current entity handle, or nothing.
-  template <typename HandleOf>
-  void Withhold(gameinterop::TransmitSet& set, HandleOf handle_of) const;
+  // returns an object's current entity handle, or nothing, and
+  // for_each_descendant(handle, visit) visits the handle of each entity
+  // parented below it.
+  template <typename HandleOf, typename ForEachDescendant>
+  void Withhold(gameinterop::TransmitSet& set, HandleOf handle_of,
+                ForEachDescendant for_each_descendant) const;
 
   // Clear forgets every limit.
   void Clear() { *this = {}; }
@@ -76,13 +81,20 @@ class Visibility {
   std::map<uint32_t, uint64_t> audiences_;
 };
 
-template <typename HandleOf>
-void Visibility::Withhold(gameinterop::TransmitSet& set, HandleOf handle_of) const {
+template <typename HandleOf, typename ForEachDescendant>
+void Visibility::Withhold(gameinterop::TransmitSet& set, HandleOf handle_of,
+                          ForEachDescendant for_each_descendant) const {
+  // Withholding an entity withholds what hangs below it.
+  const auto below = [&](uint32_t handle) {
+    for_each_descendant(handle, [&](uint32_t child) { set.Withhold(child); });
+  };
+
   // Withhold each object hidden from the set's player.
   if (const auto hidden = hidden_.find(set.Slot()); hidden != hidden_.end()) {
     for (const auto object : hidden->second) {
       if (const auto handle = handle_of(object)) {
         set.Withhold(*handle);
+        below(*handle);
       }
     }
   }
@@ -90,11 +102,13 @@ void Visibility::Withhold(gameinterop::TransmitSet& set, HandleOf handle_of) con
   // The engine's pass already set the bits of entities sent to every client,
   // TransmitAlways ones included, so clearing them here still withholds them.
   for (const auto& [entity, slots] : audiences_) {
-    set.WithholdUnlessIn(entity, slots);
+    if (set.WithholdUnlessIn(entity, slots)) {
+      below(entity);
+    }
   }
   for (const auto& [object, slots] : object_audiences_) {
-    if (const auto handle = handle_of(object)) {
-      set.WithholdUnlessIn(*handle, slots);
+    if (const auto handle = handle_of(object); handle && set.WithholdUnlessIn(*handle, slots)) {
+      below(*handle);
     }
   }
 }

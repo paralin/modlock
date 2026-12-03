@@ -95,13 +95,14 @@ void TransmitSet::Withhold(uint32_t handle) {
   bits[index / 32] &= ~(uint32_t{1} << (index % 32));
 }
 
-void TransmitSet::WithholdUnlessIn(uint32_t handle, uint64_t slots) {
+bool TransmitSet::WithholdUnlessIn(uint32_t handle, uint64_t slots) {
   // A slot past the mask's 64 bits is never listed.
   const int32_t slot = Slot();
   if (IsPlayerSlot(slot) && (slots >> slot) & 1) {
-    return;
+    return false;
   }
   Withhold(handle);
+  return true;
 }
 
 TransmitHook::TransmitHook(uint64_t id) : id_(id) {}

@@ -54,6 +54,12 @@ class MODLOCK_API WorldEntities {
       size_t body = 0;
       size_t scene_node = 0;
       size_t origin = 0;
+      // The scene node's links: its owning entity, first child, next
+      // sibling and parent node.
+      size_t scene_owner = 0;
+      size_t scene_child = 0;
+      size_t scene_sibling = 0;
+      size_t scene_parent = 0;
       size_t transmit = 0;
       size_t transmit_owned = 0;
     };
@@ -149,6 +155,13 @@ class MODLOCK_API WorldEntities {
   std::expected<bool, std::string> RemoveEntity(uint32_t handle);
   // Exists reports whether the handle still names a live entity.
   std::expected<bool, std::string> Exists(uint32_t handle) const;
+  // ForEachDescendant calls visit with the handle of each entity whose scene
+  // node hangs below the live entity handle names, at any depth, such as a
+  // particle parented to a model. It walks the scene graph's own child,
+  // sibling and parent links in place and allocates nothing, so it may run
+  // inside the engine's transmit pass. A gone entity has no descendants.
+  template <typename Visit>
+  void ForEachDescendant(uint32_t handle, Visit visit) const;
   // ReadNpc samples one live NPC by handle; nullopt once it is gone or dead.
   std::expected<std::optional<Sample>, std::string> ReadNpc(uint32_t handle) const;
   // Move places one live NPC through the absolute-state setters, so a mode
@@ -169,6 +182,15 @@ class MODLOCK_API WorldEntities {
   std::expected<std::vector<uint32_t>, std::string> HandlesWhere(
       std::string_view (*read)(void* entity), std::string_view want);
   std::expected<Sample, std::string> ReadEntity(void* entity, std::string name) const;
+  // SceneNodeOf returns the scene node of the live entity handle names, or
+  // null.
+  void* SceneNodeOf(uint32_t handle) const;
+  // NextBelow returns the scene node after node in a depth-first walk of
+  // root's subtree, or null once the walk has left it. NextBelow(root, root)
+  // starts the walk.
+  void* NextBelow(const void* root, void* node) const;
+  // OwnerOf returns the handle of the entity that owns node, if it lives.
+  std::optional<uint32_t> OwnerOf(const void* node) const;
   // LaneOffset returns where an entity whose class walks a lane, such as a
   // trooper, stores it, or nullopt for one that walks none.
   std::optional<size_t> LaneOffset(void* entity) const;
@@ -182,5 +204,20 @@ class MODLOCK_API WorldEntities {
   // lanes_ caches LaneOffset by schema class.
   mutable std::unordered_map<const void*, std::optional<size_t>> lanes_;
 };
+
+template <typename Visit>
+void WorldEntities::ForEachDescendant(uint32_t handle, Visit visit) const {
+  // Visit every node below the entity's own, skipping one whose owner is gone.
+  const void* root = SceneNodeOf(handle);
+  if (root == nullptr) {
+    return;
+  }
+  for (void* node = NextBelow(root, const_cast<void*>(root)); node != nullptr;
+       node = NextBelow(root, node)) {
+    if (const auto child = OwnerOf(node)) {
+      visit(*child);
+    }
+  }
+}
 
 }  // namespace modlock::gameinterop

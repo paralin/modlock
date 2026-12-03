@@ -115,6 +115,10 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
       {"CBaseEntity", "m_CBodyComponent", sizeof(void*), &offsets.body},
       {"CBodyComponent", "m_pSceneNode", sizeof(void*), &offsets.scene_node},
       {"CGameSceneNode", "m_vecAbsOrigin", sizeof(float) * 3, &offsets.origin},
+      {"CGameSceneNode", "m_pOwner", sizeof(void*), &offsets.scene_owner},
+      {"CGameSceneNode", "m_pChild", sizeof(void*), &offsets.scene_child},
+      {"CGameSceneNode", "m_pNextSibling", sizeof(void*), &offsets.scene_sibling},
+      {"CGameSceneNode", "m_pParent", sizeof(void*), &offsets.scene_parent},
       {"CBaseEntity", "m_NetworkTransmitComponent", sizeof(uint8_t), &offsets.transmit},
       {"CNetworkTransmitComponent", "m_nTransmitStateOwnedCounter", sizeof(uint8_t),
        &offsets.transmit_owned},
@@ -306,6 +310,33 @@ std::expected<bool, std::string> WorldEntities::Exists(uint32_t handle) const {
     return std::unexpected(system.error());
   }
   return EntityInstance(*system, handle) != nullptr;
+}
+
+void* WorldEntities::SceneNodeOf(uint32_t handle) const {
+  // Follow the live entity to its body and the body to its node.
+  auto system = ResolveLiveEntitySystem();
+  void* entity = system ? EntityInstance(*system, handle) : nullptr;
+  void* body = entity ? ReadAt<void*>(entity, calls_.offsets.body) : nullptr;
+  return body ? ReadAt<void*>(body, calls_.offsets.scene_node) : nullptr;
+}
+
+void* WorldEntities::NextBelow(const void* root, void* node) const {
+  // Descend to the first child, and from a leaf climb until a node on the way
+  // up has a next sibling, stopping at root.
+  if (void* child = ReadAt<void*>(node, calls_.offsets.scene_child)) {
+    return child;
+  }
+  for (; node != nullptr && node != root; node = ReadAt<void*>(node, calls_.offsets.scene_parent)) {
+    if (void* sibling = ReadAt<void*>(node, calls_.offsets.scene_sibling)) {
+      return sibling;
+    }
+  }
+  return nullptr;
+}
+
+std::optional<uint32_t> WorldEntities::OwnerOf(const void* node) const {
+  void* owner = ReadAt<void*>(node, calls_.offsets.scene_owner);
+  return owner ? ReferenceHandleOf(owner) : std::nullopt;
 }
 
 std::expected<std::optional<WorldEntities::Sample>, std::string> WorldEntities::ReadNpc(

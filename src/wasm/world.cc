@@ -171,8 +171,14 @@ void World::Clear() {
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& /*cameras*/) {
   // A text object's entity changes with its words, so each update reads the
-  // current handles.
-  visibility_.Withhold(set, [this](uint32_t id) { return ObjectHandle(id); });
+  // current handles. Without a loaded world nothing hangs below them.
+  visibility_.Withhold(
+      set, [this](uint32_t id) { return ObjectHandle(id); },
+      [this](uint32_t handle, auto visit) {
+        if (entities_) {
+          entities_->ForEachDescendant(handle, visit);
+        }
+      });
 }
 
 std::string World::WithAddon(std::string text) const {
