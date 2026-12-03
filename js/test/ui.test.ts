@@ -42,7 +42,7 @@ import {
   useDenseUiRecords,
   type Style,
 } from '../src/index.js'
-import { Player } from '../src/host.gen.js'
+import { Connection, Player } from '../src/host.gen.js'
 import { keepPlayers } from '../src/players.js'
 import {
   change,
@@ -331,16 +331,13 @@ test("the ability display names each row's player as Tab shows them", () => {
     [
       [2, 'Ada', false],
       [3, 'Bebop', true],
-    ].map(([slot, name, bot]) => ({
-      player: Player.of(slot as number),
-      steamId: 0n,
-      name: name as string,
-      bot: bot as boolean,
-      ready: false,
-      generation: 0,
-      away: false,
-      roles: [],
-    })),
+    ].map(([slot, name, bot]) =>
+      Connection.of({
+        player: Player.of(slot as number),
+        name: name as string,
+        bot: bot as boolean,
+      }),
+    ),
   )
   show(viewer, jsx('panel', {}))
   abilityDisplay(viewer, [
@@ -783,16 +780,13 @@ test('chat lines and the parts hidden for all reach each player, and a leave cle
     [
       [2, 'Ada'],
       [3, 'Bebop'],
-    ].map(([slot, name]) => ({
-      player: Player.of(slot as number),
-      steamId: 0n,
-      name: name as string,
-      bot: false,
-      ready: true,
-      generation: 0,
-      away: false,
-      roles: [],
-    })),
+    ].map(([slot, name]) =>
+      Connection.of({
+        player: Player.of(slot as number),
+        name: name as string,
+        ready: true,
+      }),
+    ),
   )
   const [ada, bebop] = [Player.of(2), Player.of(3)]
   // The style counts each time the library lays out Bebop's own tree.

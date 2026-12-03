@@ -15,7 +15,7 @@ import {
   ServiceReply,
   StartServiceCallRequest,
 } from '../../src/wasm/wasm.pb.js'
-import { Player, type Connection } from '../src/host.gen.js'
+import { Connection, Player } from '../src/host.gen.js'
 import { bind } from '../src/host.js'
 import {
   bindScorePlayer,
@@ -28,16 +28,13 @@ import {
 import { endServiceCall } from '../src/service-later.js'
 
 /** player is the enrolled human in slot zero. */
-const player: Connection = {
+const player = Connection.of({
   player: Player.of(0),
   steamId: 76561198000000002n,
   generation: 5,
-  bot: false,
   ready: true,
   name: 'Jun',
-  away: false,
-  roles: [],
-}
+})
 
 /** sent retains each started score request for the wire assertions. */
 const sent: StartServiceCallRequest[] = []

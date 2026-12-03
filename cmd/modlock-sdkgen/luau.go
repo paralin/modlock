@@ -194,8 +194,48 @@ func (w *luauWriter) writeTypes() error {
 			fmt.Fprintf(&w.out, "\t%s: %s%s,\n", luauKey(lowerCamel(f.name)), luauType(f), mark)
 		}
 		w.out.WriteString("}\n\n")
+		if w.outputs[m] {
+			w.writeConstructor(m)
+		}
 	}
 	return nil
+}
+
+// writeConstructor writes the table beside an output message's type whose of
+// builds one, as a test that feeds a handler without the host does. Each
+// field the caller leaves out takes the value the decoder gives a message
+// that omits it, so a fixture built with of keeps working when the schema
+// adds a field, while readers keep their fields required.
+func (w *luauWriter) writeConstructor(m *message) {
+	// Every field of the argument is optional, each oneof once.
+	var fields []string
+	for _, f := range m.fields {
+		if f == w.omitted[m] {
+			continue
+		}
+		if o := f.oneof; o != nil {
+			if o.fields[0] == f {
+				fields = append(fields, fmt.Sprintf("%s: (%s)?", luauKey(lowerCamel(o.name)), w.oneofType(o)))
+			}
+			continue
+		}
+		t := luauType(f)
+		if !strings.HasSuffix(t, "?") {
+			t += "?"
+		}
+		fields = append(fields, fmt.Sprintf("%s: %s", luauKey(lowerCamel(f.name)), t))
+	}
+	fmt.Fprintf(&w.out, "-- %s holds the constructor of %s.\n", m.name, article(m.name))
+	fmt.Fprintf(&w.out, "modlock.%s = {\n", m.name)
+	writeComment(&w.out, "\t", "--", fmt.Sprintf("of returns %s with fields, each field left out taking the\nvalue it has when the host's message omits it.", article(m.name)))
+	if len(fields) == 0 {
+		fmt.Fprintf(&w.out, "\tof = function(fields: {}?): %s\n", m.name)
+	} else {
+		fmt.Fprintf(&w.out, "\tof = function(fields: {\n\t\t%s,\n\t}?): %s\n", strings.Join(fields, ",\n\t\t"), m.name)
+	}
+	fmt.Fprintf(&w.out, "\t\tlocal value = wire.decode(schema, %q, \"\")\n", m.name)
+	w.out.WriteString("\t\tfor name, field in (fields or {}) :: { [string]: any } do\n\t\t\tvalue[name] = field\n\t\tend\n")
+	w.out.WriteString("\t\treturn value\n\tend,\n}\n\n")
 }
 
 // oneofType returns the union of the types of o's cases. The encoder finds

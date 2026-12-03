@@ -9,7 +9,7 @@ import {
   WriteFieldRequest,
 } from '../../src/wasm/fields/fields.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
-import { Player } from '../src/host.gen.js'
+import { Connection, Player } from '../src/host.gen.js'
 import { bind } from '../src/host.js'
 import { keepPlayers } from '../src/players.js'
 import { Strays } from '../src/kit/strays.js'
@@ -92,16 +92,13 @@ test('disconnected controllers do not retain abandoned heroes while joining hero
 test('an away seat keeps its hero until the seat ends', () => {
   // One disconnected controller, entity 101, whose slot 100 is away.
   const hits: number[] = []
-  const away = {
+  const away = Connection.of({
     player: Player.of(100),
     steamId: 1n,
     name: 'away',
-    bot: false,
-    ready: false,
     generation: 1,
     away: true,
-    roles: [],
-  }
+  })
   keepPlayers([away])
   bind((bytes) => {
     const call = Call.fromBinary(bytes)

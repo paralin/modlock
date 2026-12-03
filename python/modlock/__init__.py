@@ -5,7 +5,7 @@ import dataclasses
 import enum
 import traceback
 from collections.abc import Callable, Mapping
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import _modlock
 
@@ -1134,6 +1134,13 @@ class Ability:
     # imbues names the abilities an imbuing item strengthens.
     imbues: list[str] = dataclasses.field(default_factory=lambda: list[str]())
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an Ability with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Ability", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class AbilityOptions:
@@ -1197,6 +1204,13 @@ class Modifier:
     # disabled is true while the game keeps it without its effects.
     disabled: bool = False
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Modifier with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Modifier", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class BuildCategory:
@@ -1210,6 +1224,13 @@ class BuildCategory:
     # version does not define is left out.
     items: list[BuildItem] = dataclasses.field(default_factory=lambda: list[BuildItem]())
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a BuildCategory with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "BuildCategory", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class BuildItem:
@@ -1219,6 +1240,13 @@ class BuildItem:
     item: str = ""
     # annotation is the author's note on the item.
     annotation: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a BuildItem with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "BuildItem", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1243,6 +1271,13 @@ class AbilityCastEvent:
     # target is the entity the cast was aimed at, or zero without one.
     target: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an AbilityCastEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "AbilityCastEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class DamageEvent:
@@ -1266,6 +1301,13 @@ class DamageEvent:
     hit_group: int = 0
     # amount is the hit's damage before resistances.
     amount: float = 0.0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a DamageEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "DamageEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1297,6 +1339,13 @@ class DamagedEvent:
     # capped it.
     dealt: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a DamagedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "DamagedEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class KillEvent:
@@ -1315,6 +1364,13 @@ class KillEvent:
     # ability is the ability that dealt the killing hit, or zero.
     ability: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a KillEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "KillEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class LaunchEvent:
@@ -1330,6 +1386,13 @@ class LaunchEvent:
     player: Player
     # position is where the projectile is.
     position: Vector
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a LaunchEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "LaunchEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1352,6 +1415,13 @@ class ImpactEvent:
     position: Vector
     # hit is the entity struck, or zero for the world.
     hit: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an ImpactEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ImpactEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1438,6 +1508,13 @@ class TraceHit:
     # entity is the entity hit, or zero for the world.
     entity: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a TraceHit with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "TraceHit", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class ModifierFiredEvent:
@@ -1459,6 +1536,13 @@ class ModifierFiredEvent:
     # ability is the ability or other entity the event names as its source, or
     # zero.
     ability: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ModifierFiredEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ModifierFiredEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1487,6 +1571,13 @@ class HealEvent:
     # reached full health.
     requested: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a HealEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "HealEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class LevelEvent:
@@ -1498,6 +1589,13 @@ class LevelEvent:
     player: Player
     # level is the hero's new level.
     level: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a LevelEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "LevelEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1513,6 +1611,13 @@ class MeleeEvent:
     # hits are the entities the swing struck, empty for a miss.
     hits: list[int] = dataclasses.field(default_factory=lambda: list[int]())
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a MeleeEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "MeleeEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class ParryEvent:
@@ -1526,6 +1631,13 @@ class ParryEvent:
     attacker: int = 0
     # attacker_player is the slot of the player whose hero swung, or -1.
     attacker_player: Player
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ParryEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ParryEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1609,6 +1721,13 @@ class EntityClassName:
     # designer_name is the name maps and spawns use, such as npc_trooper.
     designer_name: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an EntityClassName with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "EntityClassName", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class EntityPlacement:
@@ -1621,6 +1740,13 @@ class EntityPlacement:
     # velocity is the entity's motion in units per second. For a body the
     # physics simulates, such as a prop_physics, it is the body's.
     velocity: Vector | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an EntityPlacement with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "EntityPlacement", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1690,6 +1816,13 @@ class InputEvent:
     # released holds one bit per button that went up.
     released: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an InputEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "InputEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class RiftState:
@@ -1705,6 +1838,13 @@ class RiftState:
     # next_spawn is when the Rift next opens.
     next_spawn: float = 0.0
     spawn_window: float = 0.0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a RiftState with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "RiftState", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1732,6 +1872,13 @@ class ControllerInfo:
     # carries the gamepad layer.
     gamepad: bool = False
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ControllerInfo with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ControllerInfo", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Gamepad:
@@ -1755,6 +1902,13 @@ class Gamepad:
     # is listed in both.
     pressed: list[GamepadButton] = dataclasses.field(default_factory=lambda: list[GamepadButton]())
     released: list[GamepadButton] = dataclasses.field(default_factory=lambda: list[GamepadButton]())
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Gamepad with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Gamepad", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1780,6 +1934,13 @@ class ControllerState:
     # gamepad is the gamepad layer, when the device has one.
     gamepad: Gamepad
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ControllerState with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ControllerState", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Controller:
@@ -1790,6 +1951,13 @@ class Controller:
     # state is its inputs now, with the presses and releases since the mod's
     # previous frame.
     state: ControllerState
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Controller with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Controller", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1806,6 +1974,13 @@ class PlayerControllers:
     # reason says why the stream is unavailable, such as SDL3's load error,
     # and is empty in every other state.
     reason: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerControllers with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerControllers", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1864,6 +2039,13 @@ class MovementSample:
     # by, or only benefited from another's pickup, has none.
     interactions: list[Interaction] = dataclasses.field(default_factory=lambda: list[Interaction]())
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a MovementSample with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "MovementSample", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Interaction:
@@ -1889,6 +2071,13 @@ class Interaction:
     # or zero.
     inflictor: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an Interaction with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Interaction", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class MovementCommand:
@@ -1911,6 +2100,13 @@ class MovementCommand:
     # grounded is true when the hero stood on something as the tick began.
     grounded: bool = False
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a MovementCommand with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "MovementCommand", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class LandedEvent:
@@ -1922,6 +2118,13 @@ class LandedEvent:
     on: int = 0
     # speed is the downward speed just before landing, in units per second.
     speed: float = 0.0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a LandedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "LandedEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1965,6 +2168,13 @@ class StepState:
     # moves it until the next StepMovement.
     failed: StepFailed | None = None
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a StepState with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "StepState", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class StepRunning:
@@ -1977,6 +2187,13 @@ class StepRunning:
     # before the first.
     state: bytes = b""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a StepRunning with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "StepRunning", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class StepFailed:
@@ -1986,6 +2203,13 @@ class StepFailed:
     # motion or state block the host refused.
     error: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a StepFailed with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "StepFailed", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class NpcsRestoredEvent:
@@ -1994,6 +2218,13 @@ class NpcsRestoredEvent:
     # error describes the unit that does not match its target, or is empty
     # when every target was found in place.
     error: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a NpcsRestoredEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "NpcsRestoredEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2039,6 +2270,13 @@ class NpcState:
     max_health: int = 0
     # team is the unit's team number.
     team: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a NpcState with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "NpcState", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2200,6 +2438,13 @@ class RestoredEvent:
     # it held the target for a second.
     error: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a RestoredEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "RestoredEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class PlayersChangedEvent:
@@ -2208,6 +2453,13 @@ class PlayersChangedEvent:
     """
 
     players: list[Connection] = dataclasses.field(default_factory=lambda: list[Connection]())
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayersChangedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayersChangedEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2220,6 +2472,13 @@ class PlayerJoinedEvent:
     # connection is the player as Players lists them.
     connection: Connection
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerJoinedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerJoinedEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class PlayerAwayEvent:
@@ -2231,6 +2490,13 @@ class PlayerAwayEvent:
     # connection is the player as Players lists them, away.
     connection: Connection
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerAwayEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerAwayEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class PlayerReturnedEvent:
@@ -2241,6 +2507,13 @@ class PlayerReturnedEvent:
 
     # connection is the player as Players lists them, ready again.
     connection: Connection
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerReturnedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerReturnedEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2258,6 +2531,13 @@ class PlayerLeftEvent:
     # reason is why the server dropped the connection, absent when the player
     # stays or the engine gave no reason this schema names.
     reason: DisconnectReason | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerLeftEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerLeftEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2287,6 +2567,13 @@ class Connection:
     # holds their seat for them to return.
     away: bool = False
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Connection with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Connection", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class PlayerPawn:
@@ -2295,6 +2582,13 @@ class PlayerPawn:
     # player is the player's server slot.
     player: Player
     pawn: Pawn
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerPawn with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerPawn", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2353,6 +2647,13 @@ class Pawn:
     # ability_unlocks is the ability unlocks the player holds unspent.
     ability_unlocks: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Pawn with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Pawn", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Score:
@@ -2373,6 +2674,13 @@ class Score:
     hero_healing: int = 0
     # net_worth is the souls the player has earned, spent or not.
     net_worth: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Score with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Score", b""), **fields)
 
 
 # CameraValue is a value for a camera param: a number for every param but
@@ -2596,6 +2904,13 @@ class SettingChangedEvent:
     # value is the new value.
     value: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a SettingChangedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "SettingChangedEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class UiWindowEvent:
@@ -2616,6 +2931,13 @@ class UiWindowEvent:
     # focus is the key of the row that has the focus, or empty for none.
     focus: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiWindowEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiWindowEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Wheel:
@@ -2625,6 +2947,13 @@ class Wheel:
     delta: float = 0.0
     # fraction is the pointer's horizontal position, bounded from 0 to 1.
     fraction: float = 0.0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Wheel with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Wheel", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2642,6 +2971,13 @@ class RangeEvent:
     # host clamps each to the range and its step, and refuses values out of
     # order.
     values: list[float] = dataclasses.field(default_factory=lambda: list[float]())
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a RangeEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "RangeEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2662,6 +2998,13 @@ class UiPressEvent:
     # writes as JSON: valid UTF-8 of at most 180 bytes.
     payload: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiPressEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiPressEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class UiInputEvent:
@@ -2675,6 +3018,13 @@ class UiInputEvent:
     node: str = ""
     # value is the input's new value, in the kind its control holds.
     value: str | float | bool | int | Wheel | RangeEvent | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiInputEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiInputEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2690,6 +3040,13 @@ class UiDocumentEvent:
     # result is the submission's outcome.
     result: DocumentDelivered | DocumentFailed | None = None
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiDocumentEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiDocumentEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class DocumentDelivered:
@@ -2698,6 +3055,13 @@ class DocumentDelivered:
     # text is the document the player submitted, at most 262,144 UTF-8 bytes.
     text: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a DocumentDelivered with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "DocumentDelivered", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class DocumentFailed:
@@ -2705,6 +3069,13 @@ class DocumentFailed:
 
     # reason says why it ended.
     reason: DocumentFailure | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a DocumentFailed with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "DocumentFailed", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2721,6 +3092,13 @@ class UiActionEvent:
     # phase is where the press stands.
     phase: ActionPhase | None = None
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiActionEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiActionEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class UiOverlayEvent:
@@ -2732,6 +3110,13 @@ class UiOverlayEvent:
     player: Player
     # overlay is the overlay that holds it, or OVERLAY_NONE.
     overlay: Overlay | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiOverlayEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiOverlayEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2749,6 +3134,13 @@ class Bounds:
     width: int = 0
     # height is the box's height.
     height: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Bounds with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Bounds", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2768,6 +3160,13 @@ class UiPlacementEvent:
     # once the renderer has laid it out, in the order of their names.
     measured: list[Measured] = dataclasses.field(default_factory=lambda: list[Measured]())
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an UiPlacementEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "UiPlacementEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class Measured:
@@ -2777,6 +3176,13 @@ class Measured:
     name: str = ""
     # bounds is where the screen laid the node out.
     bounds: Bounds
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a Measured with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "Measured", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2793,6 +3199,13 @@ class StartEvent:
     # source holds an interpreted mod's entry, which the interpreter module
     # evaluates during start. It is empty for a compiled mod.
     source: bytes = b""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a StartEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "StartEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2858,6 +3271,13 @@ class FrameEvent:
     # for the next frame.
     budget_microseconds: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a FrameEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "FrameEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class CommandEvent:
@@ -2871,6 +3291,13 @@ class CommandEvent:
     # line is the complete command line, starting with the command name in
     # lower case, whatever case the player typed; the arguments keep theirs.
     line: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a CommandEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "CommandEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2889,6 +3316,13 @@ class ChatEvent:
     # green, 4 blue, 6 purple, or 0 for none.
     lane: int = 0
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ChatEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ChatEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class PingEvent:
@@ -2905,6 +3339,13 @@ class PingEvent:
     # concept is the voice line the ping speaks, a CitadelConcept_t value, or
     # zero for none.
     concept: int = 0
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PingEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PingEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2936,6 +3377,13 @@ class WorldEvent:
     # map names the world's map.
     map: str = ""
 
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a WorldEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "WorldEvent", b""), **fields)
+
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class ServiceCall:
@@ -2951,6 +3399,13 @@ class ServiceCall:
     method: str = ""
     # payload is the call's argument.
     payload: bytes = b""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ServiceCall with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ServiceCall", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2973,6 +3428,13 @@ class ServiceRepliedEvent:
     failure: ServiceFailure | None = None
     # error describes the failure.
     error: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ServiceRepliedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ServiceRepliedEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)

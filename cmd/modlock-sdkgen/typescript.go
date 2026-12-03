@@ -355,8 +355,22 @@ func (w *tsWriter) writeInterface(m *message) error {
 			fmt.Fprintf(&w.out, "    %s: %s,\n", lowerCamel(f.name), w.fromField(f, "message."+lowerCamel(f.name)))
 		}
 		w.out.WriteString("  }\n}\n\n")
+		w.writeConstructor(m)
 	}
 	return nil
+}
+
+// writeConstructor writes the value beside an output message's interface
+// whose of builds one, as a test that feeds a handler without the host does.
+// Each field the caller leaves out takes the value the decoder gives a
+// message that omits it, so a fixture built with of keeps compiling when the
+// schema adds a field, while readers keep their fields required.
+func (w *tsWriter) writeConstructor(m *message) {
+	fmt.Fprintf(&w.out, "/** %s holds the constructor of %s. */\n", m.name, article(m.name))
+	fmt.Fprintf(&w.out, "export const %s = {\n", m.name)
+	writeDoc(&w.out, "  ", fmt.Sprintf("of returns %s with fields, each field left out taking the\nvalue it has when the host's message omits it.", article(m.name)))
+	fmt.Fprintf(&w.out, "  of(fields: Partial<%s> = {}): %s {\n", m.name, m.name)
+	fmt.Fprintf(&w.out, "    return { ...from%s({}), ...fields }\n  },\n}\n\n", m.name)
 }
 
 // interfaceFields returns the fields of m a mod sees.

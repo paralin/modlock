@@ -630,6 +630,32 @@ export type Ability = {
 	imbues: { string },
 }
 
+-- Ability holds the constructor of an Ability.
+modlock.Ability = {
+	-- of returns an Ability with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		name: string?,
+		slot: number?,
+		entity: number?,
+		upgrades: number?,
+		charges: number?,
+		cooldownEnd: number?,
+		id: number?,
+		state: number?,
+		cooldownStart: number?,
+		rechargeStart: number?,
+		rechargeEnd: number?,
+		imbues: { string }?,
+	}?): Ability
+		local value = wire.decode(schema, "Ability", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- AbilityOptions changes one ability of a player's hero.
 export type AbilityOptions = {
 	-- ability is the ability's name.
@@ -689,6 +715,30 @@ export type Modifier = {
 	disabled: boolean,
 }
 
+-- Modifier holds the constructor of a Modifier.
+modlock.Modifier = {
+	-- of returns a Modifier with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		name: string?,
+		className: string?,
+		caster: number?,
+		ability: number?,
+		age: number?,
+		remaining: number?,
+		stacks: number?,
+		maxStacks: number?,
+		team: number?,
+		disabled: boolean?,
+	}?): Modifier
+		local value = wire.decode(schema, "Modifier", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- BuildCategory is one named group of a build's items.
 export type BuildCategory = {
 	-- name is the category's title.
@@ -700,12 +750,45 @@ export type BuildCategory = {
 	items: { BuildItem },
 }
 
+-- BuildCategory holds the constructor of a BuildCategory.
+modlock.BuildCategory = {
+	-- of returns a BuildCategory with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		name: string?,
+		description: string?,
+		items: { BuildItem }?,
+	}?): BuildCategory
+		local value = wire.decode(schema, "BuildCategory", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- BuildItem is one item of a build.
 export type BuildItem = {
 	-- item is the item's name, as GiveItem takes it.
 	item: string,
 	-- annotation is the author's note on the item.
 	annotation: string,
+}
+
+-- BuildItem holds the constructor of a BuildItem.
+modlock.BuildItem = {
+	-- of returns a BuildItem with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		item: string?,
+		annotation: string?,
+	}?): BuildItem
+		local value = wire.decode(schema, "BuildItem", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- AbilityCastEvent reports one ability the game executed: the moment the
@@ -728,6 +811,26 @@ export type AbilityCastEvent = {
 	target: number,
 }
 
+-- AbilityCastEvent holds the constructor of an AbilityCastEvent.
+modlock.AbilityCastEvent = {
+	-- of returns an AbilityCastEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		caster: number?,
+		player: Player?,
+		ability: number?,
+		name: string?,
+		slot: number?,
+		target: number?,
+	}?): AbilityCastEvent
+		local value = wire.decode(schema, "AbilityCastEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- DamageEvent is one hit before the game applies it. Handles are zero when
 -- the game names no such entity.
 export type DamageEvent = {
@@ -747,6 +850,27 @@ export type DamageEvent = {
 	hitGroup: number,
 	-- amount is the hit's damage before resistances.
 	amount: number,
+}
+
+-- DamageEvent holds the constructor of a DamageEvent.
+modlock.DamageEvent = {
+	-- of returns a DamageEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		victim: number?,
+		attacker: number?,
+		inflictor: number?,
+		ability: number?,
+		flags: number?,
+		hitGroup: number?,
+		amount: number?,
+	}?): DamageEvent
+		local value = wire.decode(schema, "DamageEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- DamageResult answers a DamageEvent. An empty result lets the hit through.
@@ -775,6 +899,26 @@ export type DamagedEvent = {
 	dealt: number,
 }
 
+-- DamagedEvent holds the constructor of a DamagedEvent.
+modlock.DamagedEvent = {
+	-- of returns a DamagedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		victim: number?,
+		attacker: number?,
+		ability: number?,
+		healthLost: number?,
+		healthBefore: number?,
+		dealt: number?,
+	}?): DamagedEvent
+		local value = wire.decode(schema, "DamagedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- KillEvent reports one hero or unit that a hit killed.
 export type KillEvent = {
 	-- victim is the entity that died.
@@ -791,6 +935,25 @@ export type KillEvent = {
 	ability: number,
 }
 
+-- KillEvent holds the constructor of a KillEvent.
+modlock.KillEvent = {
+	-- of returns a KillEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		victim: number?,
+		victimPlayer: Player?,
+		attacker: number?,
+		attackerPlayer: Player?,
+		ability: number?,
+	}?): KillEvent
+		local value = wire.decode(schema, "KillEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- LaunchEvent is a watched projectile's first frame.
 export type LaunchEvent = {
 	-- entity is the projectile's entity handle.
@@ -803,6 +966,25 @@ export type LaunchEvent = {
 	player: Player,
 	-- position is where the projectile is.
 	position: Vector,
+}
+
+-- LaunchEvent holds the constructor of a LaunchEvent.
+modlock.LaunchEvent = {
+	-- of returns a LaunchEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		entity: number?,
+		name: string?,
+		owner: number?,
+		player: Player?,
+		position: Vector?,
+	}?): LaunchEvent
+		local value = wire.decode(schema, "LaunchEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ImpactEvent is a watched projectile striking something.
@@ -823,6 +1005,28 @@ export type ImpactEvent = {
 	position: Vector,
 	-- hit is the entity struck, or zero for the world.
 	hit: number,
+}
+
+-- ImpactEvent holds the constructor of an ImpactEvent.
+modlock.ImpactEvent = {
+	-- of returns an ImpactEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		entity: number?,
+		name: string?,
+		owner: number?,
+		player: Player?,
+		start: Vector?,
+		["end"]: Vector?,
+		position: Vector?,
+		hit: number?,
+	}?): ImpactEvent
+		local value = wire.decode(schema, "ImpactEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ProjectileOptions selects the projectiles a mod watches.
@@ -899,6 +1103,24 @@ export type TraceHit = {
 	entity: number,
 }
 
+-- TraceHit holds the constructor of a TraceHit.
+modlock.TraceHit = {
+	-- of returns a TraceHit with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		position: Vector?,
+		normal: Vector?,
+		startSolid: boolean?,
+		entity: number?,
+	}?): TraceHit
+		local value = wire.decode(schema, "TraceHit", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- ModifierFiredEvent reports one of the game's modifier events the mod
 -- watches, with the entities the game fired it with. Which of them an event
 -- fills depends on the event.
@@ -916,6 +1138,25 @@ export type ModifierFiredEvent = {
 	-- ability is the ability or other entity the event names as its source, or
 	-- zero.
 	ability: number,
+}
+
+-- ModifierFiredEvent holds the constructor of a ModifierFiredEvent.
+modlock.ModifierFiredEvent = {
+	-- of returns a ModifierFiredEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		name: string?,
+		caster: number?,
+		player: Player?,
+		target: number?,
+		ability: number?,
+	}?): ModifierFiredEvent
+		local value = wire.decode(schema, "ModifierFiredEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- HealEvent reports health an ability, item or lifesteal restored at once to
@@ -942,6 +1183,27 @@ export type HealEvent = {
 	requested: number,
 }
 
+-- HealEvent holds the constructor of a HealEvent.
+modlock.HealEvent = {
+	-- of returns a HealEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		target: number?,
+		targetPlayer: Player?,
+		healer: number?,
+		healerPlayer: Player?,
+		ability: number?,
+		applied: number?,
+		requested: number?,
+	}?): HealEvent
+		local value = wire.decode(schema, "HealEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- LevelEvent reports a hero reaching a new level.
 export type LevelEvent = {
 	-- hero is the hero's entity.
@@ -950,6 +1212,23 @@ export type LevelEvent = {
 	player: Player,
 	-- level is the hero's new level.
 	level: number,
+}
+
+-- LevelEvent holds the constructor of a LevelEvent.
+modlock.LevelEvent = {
+	-- of returns a LevelEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		hero: number?,
+		player: Player?,
+		level: number?,
+	}?): LevelEvent
+		local value = wire.decode(schema, "LevelEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- MeleeEvent reports one melee swing as the game resolves it.
@@ -964,6 +1243,24 @@ export type MeleeEvent = {
 	hits: { number },
 }
 
+-- MeleeEvent holds the constructor of a MeleeEvent.
+modlock.MeleeEvent = {
+	-- of returns a MeleeEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		attacker: number?,
+		attackerPlayer: Player?,
+		heavy: boolean?,
+		hits: { number }?,
+	}?): MeleeEvent
+		local value = wire.decode(schema, "MeleeEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- ParryEvent reports a parry that caught a melee swing.
 export type ParryEvent = {
 	-- parrier is the hero that parried.
@@ -974,6 +1271,24 @@ export type ParryEvent = {
 	attacker: number,
 	-- attackerPlayer is the slot of the player whose hero swung, or -1.
 	attackerPlayer: Player,
+}
+
+-- ParryEvent holds the constructor of a ParryEvent.
+modlock.ParryEvent = {
+	-- of returns a ParryEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		parrier: number?,
+		player: Player?,
+		attacker: number?,
+		attackerPlayer: Player?,
+	}?): ParryEvent
+		local value = wire.decode(schema, "ParryEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- SoundOptions shape one sound; the zero value plays it to every player as
@@ -1045,6 +1360,22 @@ export type EntityClassName = {
 	designerName: string,
 }
 
+-- EntityClassName holds the constructor of an EntityClassName.
+modlock.EntityClassName = {
+	-- of returns an EntityClassName with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		className: string?,
+		designerName: string?,
+	}?): EntityClassName
+		local value = wire.decode(schema, "EntityClassName", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- EntityPlacement is an entity's place in the world.
 export type EntityPlacement = {
 	-- position is the entity's absolute origin.
@@ -1054,6 +1385,23 @@ export type EntityPlacement = {
 	-- velocity is the entity's motion in units per second. For a body the
 	-- physics simulates, such as a prop_physics, it is the body's.
 	velocity: Vector?,
+}
+
+-- EntityPlacement holds the constructor of an EntityPlacement.
+modlock.EntityPlacement = {
+	-- of returns an EntityPlacement with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		position: Vector?,
+		facing: Angles?,
+		velocity: Vector?,
+	}?): EntityPlacement
+		local value = wire.decode(schema, "EntityPlacement", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- EntityOptions describes an entity to create.
@@ -1108,6 +1456,23 @@ export type InputEvent = {
 	released: number,
 }
 
+-- InputEvent holds the constructor of an InputEvent.
+modlock.InputEvent = {
+	-- of returns an InputEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		pressed: number?,
+		released: number?,
+	}?): InputEvent
+		local value = wire.decode(schema, "InputEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- RiftState is the Rift objective's timing as the game holds it. Times are
 -- game times in seconds, or zero when unset.
 export type RiftState = {
@@ -1119,6 +1484,26 @@ export type RiftState = {
 	-- nextSpawn is when the Rift next opens.
 	nextSpawn: number,
 	spawnWindow: number,
+}
+
+-- RiftState holds the constructor of a RiftState.
+modlock.RiftState = {
+	-- of returns a RiftState with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		scoringTeam: number?,
+		scoringTime: number?,
+		cashInStarted: number?,
+		giveUpTime: number?,
+		nextSpawn: number?,
+		spawnWindow: number?,
+	}?): RiftState
+		local value = wire.decode(schema, "RiftState", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ControllerInfo describes one device a client reads.
@@ -1145,6 +1530,29 @@ export type ControllerInfo = {
 	gamepad: boolean,
 }
 
+-- ControllerInfo holds the constructor of a ControllerInfo.
+modlock.ControllerInfo = {
+	-- of returns a ControllerInfo with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		id: number?,
+		name: string?,
+		guid: string?,
+		vendor: number?,
+		product: number?,
+		axes: number?,
+		buttons: number?,
+		hats: number?,
+		gamepad: boolean?,
+	}?): ControllerInfo
+		local value = wire.decode(schema, "ControllerInfo", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Gamepad is a device's gamepad layer, with named sticks, triggers and
 -- buttons, for a device whose layout SDL knows.
 export type Gamepad = {
@@ -1164,6 +1572,29 @@ export type Gamepad = {
 	-- is listed in both.
 	pressed: { GamepadButton },
 	released: { GamepadButton },
+}
+
+-- Gamepad holds the constructor of a Gamepad.
+modlock.Gamepad = {
+	-- of returns a Gamepad with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		leftX: number?,
+		leftY: number?,
+		rightX: number?,
+		rightY: number?,
+		leftTrigger: number?,
+		rightTrigger: number?,
+		held: { GamepadButton }?,
+		pressed: { GamepadButton }?,
+		released: { GamepadButton }?,
+	}?): Gamepad
+		local value = wire.decode(schema, "Gamepad", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ControllerState is one device's inputs, the raw joystick layer always and
@@ -1187,6 +1618,27 @@ export type ControllerState = {
 	gamepad: Gamepad,
 }
 
+-- ControllerState holds the constructor of a ControllerState.
+modlock.ControllerState = {
+	-- of returns a ControllerState with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		id: number?,
+		axes: { number }?,
+		buttons: { boolean }?,
+		hats: { number }?,
+		pressed: { number }?,
+		released: { number }?,
+		gamepad: Gamepad?,
+	}?): ControllerState
+		local value = wire.decode(schema, "ControllerState", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Controller is one device as a mod reads it.
 export type Controller = {
 	-- info describes the device.
@@ -1194,6 +1646,22 @@ export type Controller = {
 	-- state is its inputs now, with the presses and releases since the mod's
 	-- previous frame.
 	state: ControllerState,
+}
+
+-- Controller holds the constructor of a Controller.
+modlock.Controller = {
+	-- of returns a Controller with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		info: ControllerInfo?,
+		state: ControllerState?,
+	}?): Controller
+		local value = wire.decode(schema, "Controller", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- PlayerControllers is one watched player's controllers in a frame.
@@ -1208,6 +1676,24 @@ export type PlayerControllers = {
 	-- reason says why the stream is unavailable, such as SDL3's load error,
 	-- and is empty in every other state.
 	reason: string,
+}
+
+-- PlayerControllers holds the constructor of a PlayerControllers.
+modlock.PlayerControllers = {
+	-- of returns a PlayerControllers with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		stream: ControllerStream?,
+		controllers: { Controller }?,
+		reason: string?,
+	}?): PlayerControllers
+		local value = wire.decode(schema, "PlayerControllers", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- MovementSample is one watched hero's movement on one tick, as the game keeps
@@ -1264,6 +1750,42 @@ export type MovementSample = {
 	interactions: { Interaction },
 }
 
+-- MovementSample holds the constructor of a MovementSample.
+modlock.MovementSample = {
+	-- of returns a MovementSample with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		pawn: number?,
+		position: Vector?,
+		velocity: Vector?,
+		grounded: boolean?,
+		sliding: boolean?,
+		mantling: boolean?,
+		climbing: boolean?,
+		dashing: boolean?,
+		jumpAbility: number?,
+		wallJumps: number?,
+		mantleAbility: number?,
+		mantleStart: number?,
+		wallContact: Vector?,
+		wallNormal: Vector?,
+		wallJumpNormal: Vector?,
+		wallJumpFacing: number?,
+		ziplineTime: number?,
+		actions: { MovementAction }?,
+		casts: { number }?,
+		command: MovementCommand?,
+		interactions: { Interaction }?,
+	}?): MovementSample
+		local value = wire.decode(schema, "MovementSample", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Interaction is one completed interaction with a map object.
 export type Interaction = {
 	kind: InteractionKind?,
@@ -1287,6 +1809,27 @@ export type Interaction = {
 	inflictor: number,
 }
 
+-- Interaction holds the constructor of an Interaction.
+modlock.Interaction = {
+	-- of returns an Interaction with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		kind: InteractionKind?,
+		entity: number?,
+		designerName: string?,
+		subclassId: number?,
+		origin: Vector?,
+		vacuumStart: number?,
+		inflictor: number?,
+	}?): Interaction
+		local value = wire.decode(schema, "Interaction", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- MovementCommand is the movement a player commanded over one tick. The
 -- server runs a player's commands as they arrive, so a tick may run several
 -- or none: every press among them is kept once, and a tick that ran none
@@ -1306,6 +1849,27 @@ export type MovementCommand = {
 	grounded: boolean,
 }
 
+-- MovementCommand holds the constructor of a MovementCommand.
+modlock.MovementCommand = {
+	-- of returns a MovementCommand with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		held: number?,
+		changed: number?,
+		scroll: number?,
+		forward: number?,
+		left: number?,
+		up: number?,
+		grounded: boolean?,
+	}?): MovementCommand
+		local value = wire.decode(schema, "MovementCommand", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- LandedEvent is one hero landing.
 export type LandedEvent = {
 	-- player is the slot of the player who landed.
@@ -1314,6 +1878,23 @@ export type LandedEvent = {
 	on: number,
 	-- speed is the downward speed just before landing, in units per second.
 	speed: number,
+}
+
+-- LandedEvent holds the constructor of a LandedEvent.
+modlock.LandedEvent = {
+	-- of returns a LandedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		on: number?,
+		speed: number?,
+	}?): LandedEvent
+		local value = wire.decode(schema, "LandedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- Steering is one recorded movement command and the pose its step ends on.
@@ -1356,6 +1937,22 @@ export type StepRunning = {
 	state: string,
 }
 
+-- StepRunning holds the constructor of a StepRunning.
+modlock.StepRunning = {
+	-- of returns a StepRunning with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		command: number?,
+		state: string?,
+	}?): StepRunning
+		local value = wire.decode(schema, "StepRunning", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- StepFailed is a hero the step module failed for.
 export type StepFailed = {
 	-- error says why: the module trapped, ran past its fuel, or returned a
@@ -1363,11 +1960,41 @@ export type StepFailed = {
 	error: string,
 }
 
+-- StepFailed holds the constructor of a StepFailed.
+modlock.StepFailed = {
+	-- of returns a StepFailed with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		error: string?,
+	}?): StepFailed
+		local value = wire.decode(schema, "StepFailed", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- NpcsRestoredEvent reports how a RestoreNpcs ended.
 export type NpcsRestoredEvent = {
 	-- error describes the unit that does not match its target, or is empty
 	-- when every target was found in place.
 	error: string,
+}
+
+-- NpcsRestoredEvent holds the constructor of a NpcsRestoredEvent.
+modlock.NpcsRestoredEvent = {
+	-- of returns a NpcsRestoredEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		error: string?,
+	}?): NpcsRestoredEvent
+		local value = wire.decode(schema, "NpcsRestoredEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- NpcOptions describes a unit that is not a player, such as a trooper.
@@ -1409,6 +2036,25 @@ export type NpcState = {
 	maxHealth: number,
 	-- team is the unit's team number.
 	team: number,
+}
+
+-- NpcState holds the constructor of a NpcState.
+modlock.NpcState = {
+	-- of returns a NpcState with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		position: Vector?,
+		facing: Angles?,
+		health: number?,
+		maxHealth: number?,
+		team: number?,
+	}?): NpcState
+		local value = wire.decode(schema, "NpcState", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- NpcTarget is one unit or objective RestoreNpcs places, as replays record
@@ -1554,10 +2200,41 @@ export type RestoredEvent = {
 	error: string,
 }
 
+-- RestoredEvent holds the constructor of a RestoredEvent.
+modlock.RestoredEvent = {
+	-- of returns a RestoredEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		error: string?,
+	}?): RestoredEvent
+		local value = wire.decode(schema, "RestoredEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PlayersChangedEvent holds every player slot with a seat, connected or
 -- away, as Players lists them.
 export type PlayersChangedEvent = {
 	players: { Connection },
+}
+
+-- PlayersChangedEvent holds the constructor of a PlayersChangedEvent.
+modlock.PlayersChangedEvent = {
+	-- of returns a PlayersChangedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		players: { Connection }?,
+	}?): PlayersChangedEvent
+		local value = wire.decode(schema, "PlayersChangedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- PlayerJoinedEvent reports a player who joined the mod: a human who finished
@@ -1568,6 +2245,21 @@ export type PlayerJoinedEvent = {
 	connection: Connection,
 }
 
+-- PlayerJoinedEvent holds the constructor of a PlayerJoinedEvent.
+modlock.PlayerJoinedEvent = {
+	-- of returns a PlayerJoinedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		connection: Connection?,
+	}?): PlayerJoinedEvent
+		local value = wire.decode(schema, "PlayerJoinedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PlayerAwayEvent reports a joined player whose client disconnected while the
 -- server holds their seat. Their controller and hero stay in the game, and the
 -- player may return to them.
@@ -1576,12 +2268,42 @@ export type PlayerAwayEvent = {
 	connection: Connection,
 }
 
+-- PlayerAwayEvent holds the constructor of a PlayerAwayEvent.
+modlock.PlayerAwayEvent = {
+	-- of returns a PlayerAwayEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		connection: Connection?,
+	}?): PlayerAwayEvent
+		local value = wire.decode(schema, "PlayerAwayEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PlayerReturnedEvent reports an away player who reconnected to their seat
 -- and finished joining again. The seat, its generation and its hero are the
 -- ones they left.
 export type PlayerReturnedEvent = {
 	-- connection is the player as Players lists them, ready again.
 	connection: Connection,
+}
+
+-- PlayerReturnedEvent holds the constructor of a PlayerReturnedEvent.
+modlock.PlayerReturnedEvent = {
+	-- of returns a PlayerReturnedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		connection: Connection?,
+	}?): PlayerReturnedEvent
+		local value = wire.decode(schema, "PlayerReturnedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- PlayerLeftEvent reports a player leaving the mod, once for each
@@ -1596,6 +2318,23 @@ export type PlayerLeftEvent = {
 	-- reason is why the server dropped the connection, absent when the player
 	-- stays or the engine gave no reason this schema names.
 	reason: DisconnectReason?,
+}
+
+-- PlayerLeftEvent holds the constructor of a PlayerLeftEvent.
+modlock.PlayerLeftEvent = {
+	-- of returns a PlayerLeftEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		connection: Connection?,
+		disconnected: boolean?,
+		reason: DisconnectReason?,
+	}?): PlayerLeftEvent
+		local value = wire.decode(schema, "PlayerLeftEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- Connection is one occupied player slot.
@@ -1624,11 +2363,49 @@ export type Connection = {
 	away: boolean,
 }
 
+-- Connection holds the constructor of a Connection.
+modlock.Connection = {
+	-- of returns a Connection with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		steamId: string?,
+		name: string?,
+		bot: boolean?,
+		ready: boolean?,
+		generation: number?,
+		roles: { ModRole }?,
+		away: boolean?,
+	}?): Connection
+		local value = wire.decode(schema, "Connection", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PlayerPawn is one player's pawn.
 export type PlayerPawn = {
 	-- player is the player's server slot.
 	player: Player,
 	pawn: Pawn,
+}
+
+-- PlayerPawn holds the constructor of a PlayerPawn.
+modlock.PlayerPawn = {
+	-- of returns a PlayerPawn with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		pawn: Pawn?,
+	}?): PlayerPawn
+		local value = wire.decode(schema, "PlayerPawn", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- Pawn is one player's pawn this frame: their hero, or the game's placeholder
@@ -1685,6 +2462,40 @@ export type Pawn = {
 	abilityUnlocks: number,
 }
 
+-- Pawn holds the constructor of a Pawn.
+modlock.Pawn = {
+	-- of returns a Pawn with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		entity: number?,
+		hero: number?,
+		team: number?,
+		health: number?,
+		maxHealth: number?,
+		position: Vector?,
+		eyeAngles: Angles?,
+		cameraAngles: Angles?,
+		stamina: number?,
+		maxStamina: number?,
+		generation: number?,
+		souls: number?,
+		eyePosition: Vector?,
+		velocity: Vector?,
+		carryingUrn: boolean?,
+		score: Score?,
+		cameraPosition: Vector?,
+		effectiveMaxHealth: number?,
+		abilityPoints: number?,
+		abilityUnlocks: number?,
+	}?): Pawn
+		local value = wire.decode(schema, "Pawn", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Score is one player's scoreboard counters since the match began, as the
 -- game counts them.
 export type Score = {
@@ -1701,6 +2512,28 @@ export type Score = {
 	heroHealing: number,
 	-- netWorth is the souls the player has earned, spent or not.
 	netWorth: number,
+}
+
+-- Score holds the constructor of a Score.
+modlock.Score = {
+	-- of returns a Score with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		kills: number?,
+		deaths: number?,
+		assists: number?,
+		lastHits: number?,
+		denies: number?,
+		heroDamage: number?,
+		heroHealing: number?,
+		netWorth: number?,
+	}?): Score
+		local value = wire.decode(schema, "Score", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- CameraValue is a value for a camera param: a number for every param but
@@ -1887,6 +2720,23 @@ export type SettingChangedEvent = {
 	value: string,
 }
 
+-- SettingChangedEvent holds the constructor of a SettingChangedEvent.
+modlock.SettingChangedEvent = {
+	-- of returns a SettingChangedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		key: string?,
+		value: string?,
+	}?): SettingChangedEvent
+		local value = wire.decode(schema, "SettingChangedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- UiWindowEvent is the run of a list's rows a player's renderer asks for:
 -- those near the list's visible box, which it draws as the player scrolls.
 -- The mod answers by drawing the list with that window's rows. A list the
@@ -1904,12 +2754,47 @@ export type UiWindowEvent = {
 	focus: string,
 }
 
+-- UiWindowEvent holds the constructor of an UiWindowEvent.
+modlock.UiWindowEvent = {
+	-- of returns an UiWindowEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		node: string?,
+		first: number?,
+		count: number?,
+		focus: string?,
+	}?): UiWindowEvent
+		local value = wire.decode(schema, "UiWindowEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Wheel reports one wheel step over a slider, anchored to its pointer position.
 export type Wheel = {
 	-- delta is 1 for up and -1 for down. It never changes the slider's value.
 	delta: number,
 	-- fraction is the pointer's horizontal position, bounded from 0 to 1.
 	fraction: number,
+}
+
+-- Wheel holds the constructor of a Wheel.
+modlock.Wheel = {
+	-- of returns a Wheel with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		delta: number?,
+		fraction: number?,
+	}?): Wheel
+		local value = wire.decode(schema, "Wheel", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- RangeEvent reports the player's hold on one handle of a range.
@@ -1925,6 +2810,23 @@ export type RangeEvent = {
 	-- host clamps each to the range and its step, and refuses values out of
 	-- order.
 	values: { number },
+}
+
+-- RangeEvent holds the constructor of a RangeEvent.
+modlock.RangeEvent = {
+	-- of returns a RangeEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		phase: ActionPhase?,
+		handle: string?,
+		values: { number }?,
+	}?): RangeEvent
+		local value = wire.decode(schema, "RangeEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- UiPressEvent reports a press on a button in a player's interface, or a
@@ -1943,6 +2845,24 @@ export type UiPressEvent = {
 	payload: string,
 }
 
+-- UiPressEvent holds the constructor of an UiPressEvent.
+modlock.UiPressEvent = {
+	-- of returns an UiPressEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		node: string?,
+		action: string?,
+		payload: string?,
+	}?): UiPressEvent
+		local value = wire.decode(schema, "UiPressEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- UiInputEvent reports a change the player made to an input in their
 -- interface, with the value as the host checked it.
 export type UiInputEvent = {
@@ -1952,6 +2872,23 @@ export type UiInputEvent = {
 	node: string,
 	-- value is the input's new value, in the kind its control holds.
 	value: (string | number | boolean | Wheel | RangeEvent)?,
+}
+
+-- UiInputEvent holds the constructor of an UiInputEvent.
+modlock.UiInputEvent = {
+	-- of returns an UiInputEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		node: string?,
+		value: (string | number | boolean | Wheel | RangeEvent)?,
+	}?): UiInputEvent
+		local value = wire.decode(schema, "UiInputEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- UiDocumentEvent ends one submission from a player's document input: the
@@ -1965,16 +2902,63 @@ export type UiDocumentEvent = {
 	result: (DocumentDelivered | DocumentFailed)?,
 }
 
+-- UiDocumentEvent holds the constructor of an UiDocumentEvent.
+modlock.UiDocumentEvent = {
+	-- of returns an UiDocumentEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		node: string?,
+		result: (DocumentDelivered | DocumentFailed)?,
+	}?): UiDocumentEvent
+		local value = wire.decode(schema, "UiDocumentEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- DocumentDelivered is a submission that arrived whole.
 export type DocumentDelivered = {
 	-- text is the document the player submitted, at most 262,144 UTF-8 bytes.
 	text: string,
 }
 
+-- DocumentDelivered holds the constructor of a DocumentDelivered.
+modlock.DocumentDelivered = {
+	-- of returns a DocumentDelivered with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		text: string?,
+	}?): DocumentDelivered
+		local value = wire.decode(schema, "DocumentDelivered", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- DocumentFailed is a submission that ended without its document.
 export type DocumentFailed = {
 	-- reason says why it ended.
 	reason: DocumentFailure?,
+}
+
+-- DocumentFailed holds the constructor of a DocumentFailed.
+modlock.DocumentFailed = {
+	-- of returns a DocumentFailed with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		reason: DocumentFailure?,
+	}?): DocumentFailed
+		local value = wire.decode(schema, "DocumentFailed", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- UiActionEvent reports one phase of a game action the mod's root follows.
@@ -1989,6 +2973,23 @@ export type UiActionEvent = {
 	phase: ActionPhase?,
 }
 
+-- UiActionEvent holds the constructor of an UiActionEvent.
+modlock.UiActionEvent = {
+	-- of returns an UiActionEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		action: GameAction?,
+		phase: ActionPhase?,
+	}?): UiActionEvent
+		local value = wire.decode(schema, "UiActionEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- UiOverlayEvent reports the stock overlay that now holds a player's input,
 -- to a mod whose root follows overlays.
 export type UiOverlayEvent = {
@@ -1996,6 +2997,22 @@ export type UiOverlayEvent = {
 	player: Player,
 	-- overlay is the overlay that holds it, or OVERLAY_NONE.
 	overlay: Overlay?,
+}
+
+-- UiOverlayEvent holds the constructor of an UiOverlayEvent.
+modlock.UiOverlayEvent = {
+	-- of returns an UiOverlayEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		overlay: Overlay?,
+	}?): UiOverlayEvent
+		local value = wire.decode(schema, "UiOverlayEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- Bounds is a box on a player's screen in layout units, the units of a
@@ -2010,6 +3027,24 @@ export type Bounds = {
 	width: number,
 	-- height is the box's height.
 	height: number,
+}
+
+-- Bounds holds the constructor of a Bounds.
+modlock.Bounds = {
+	-- of returns a Bounds with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		x: number?,
+		y: number?,
+		width: number?,
+		height: number?,
+	}?): Bounds
+		local value = wire.decode(schema, "Bounds", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- UiPlacementEvent reports where a player's screen places a mod's
@@ -2027,12 +3062,46 @@ export type UiPlacementEvent = {
 	measured: { Measured },
 }
 
+-- UiPlacementEvent holds the constructor of an UiPlacementEvent.
+modlock.UiPlacementEvent = {
+	-- of returns an UiPlacementEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		screen: Bounds?,
+		hud: Bounds?,
+		measured: { Measured }?,
+	}?): UiPlacementEvent
+		local value = wire.decode(schema, "UiPlacementEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- Measured is the bounds of the node a tree names with measure.
 export type Measured = {
 	-- name is the node's measure.
 	name: string,
 	-- bounds is where the screen laid the node out.
 	bounds: Bounds,
+}
+
+-- Measured holds the constructor of a Measured.
+modlock.Measured = {
+	-- of returns a Measured with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		name: string?,
+		bounds: Bounds?,
+	}?): Measured
+		local value = wire.decode(schema, "Measured", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- StartEvent describes the server the mod starts in.
@@ -2047,6 +3116,23 @@ export type StartEvent = {
 	-- source holds an interpreted mod's entry, which the interpreter module
 	-- evaluates during start. It is empty for a compiled mod.
 	source: string,
+}
+
+-- StartEvent holds the constructor of a StartEvent.
+modlock.StartEvent = {
+	-- of returns a StartEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		args: { string }?,
+		checkOnly: boolean?,
+		source: string?,
+	}?): StartEvent
+		local value = wire.decode(schema, "StartEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- StartResult declares which events the mod consumes.
@@ -2109,6 +3195,26 @@ export type FrameEvent = {
 	budgetMicroseconds: number,
 }
 
+-- FrameEvent holds the constructor of a FrameEvent.
+modlock.FrameEvent = {
+	-- of returns a FrameEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		tick: number?,
+		timeSeconds: number?,
+		movement: { MovementSample }?,
+		interactions: { InteractionKind }?,
+		controllers: { PlayerControllers }?,
+		budgetMicroseconds: number?,
+	}?): FrameEvent
+		local value = wire.decode(schema, "FrameEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- CommandEvent carries one command line from a player: a chat line that
 -- starts with a slash (or ".", "+" or "-"), without that prefix, or a console
 -- command the server received.
@@ -2118,6 +3224,22 @@ export type CommandEvent = {
 	-- line is the complete command line, starting with the command name in
 	-- lower case, whatever case the player typed; the arguments keep theirs.
 	line: string,
+}
+
+-- CommandEvent holds the constructor of a CommandEvent.
+modlock.CommandEvent = {
+	-- of returns a CommandEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		line: string?,
+	}?): CommandEvent
+		local value = wire.decode(schema, "CommandEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ChatEvent carries one chat line as the server accepted it, commands
@@ -2134,6 +3256,24 @@ export type ChatEvent = {
 	lane: number,
 }
 
+-- ChatEvent holds the constructor of a ChatEvent.
+modlock.ChatEvent = {
+	-- of returns a ChatEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		text: string?,
+		all: boolean?,
+		lane: number?,
+	}?): ChatEvent
+		local value = wire.decode(schema, "ChatEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PingEvent carries one ping a player sent, before anyone sees it.
 export type PingEvent = {
 	-- player is the player who pinged.
@@ -2147,6 +3287,24 @@ export type PingEvent = {
 	-- concept is the voice line the ping speaks, a CitadelConcept_t value, or
 	-- zero for none.
 	concept: number,
+}
+
+-- PingEvent holds the constructor of a PingEvent.
+modlock.PingEvent = {
+	-- of returns a PingEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		kind: PingKind?,
+		option: number?,
+		concept: number?,
+	}?): PingEvent
+		local value = wire.decode(schema, "PingEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- PingResult answers a Ping event.
@@ -2173,6 +3331,21 @@ export type WorldEvent = {
 	map: string,
 }
 
+-- WorldEvent holds the constructor of a WorldEvent.
+modlock.WorldEvent = {
+	-- of returns a WorldEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		map: string?,
+	}?): WorldEvent
+		local value = wire.decode(schema, "WorldEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- ServiceCall calls one method of a service outside Modlock. A host that
 -- embeds Modlock provides services of its own, such as a game mode's match,
 -- and a mod may serve one to the host. The service and its caller agree on
@@ -2184,6 +3357,23 @@ export type ServiceCall = {
 	method: string,
 	-- payload is the call's argument.
 	payload: string,
+}
+
+-- ServiceCall holds the constructor of a ServiceCall.
+modlock.ServiceCall = {
+	-- of returns a ServiceCall with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		service: string?,
+		method: string?,
+		payload: string?,
+	}?): ServiceCall
+		local value = wire.decode(schema, "ServiceCall", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- ServiceReply is a service's answer.
@@ -2202,6 +3392,24 @@ export type ServiceRepliedEvent = {
 	failure: ServiceFailure?,
 	-- error describes the failure.
 	error: string,
+}
+
+-- ServiceRepliedEvent holds the constructor of a ServiceRepliedEvent.
+modlock.ServiceRepliedEvent = {
+	-- of returns a ServiceRepliedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		call: number?,
+		payload: string?,
+		failure: ServiceFailure?,
+		error: string?,
+	}?): ServiceRepliedEvent
+		local value = wire.decode(schema, "ServiceRepliedEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
 }
 
 -- PrecacheOptions names what the next world loads ahead of use.

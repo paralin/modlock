@@ -23,7 +23,7 @@ import dataclasses
 import enum
 import traceback
 from collections.abc import Callable, Mapping
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import _modlock
 
@@ -208,8 +208,22 @@ func (w *pythonWriter) writeTypes() {
 			writeComment(&w.out, "    ", "#", pythonFieldDoc(m, f.doc))
 			fmt.Fprintf(&w.out, "    %s: %s\n", pythonName(f.name), w.member(m, f))
 		}
+		if w.outputs[m] {
+			w.writeConstructor(m)
+		}
 		w.out.WriteString("\n\n")
 	}
+}
+
+// writeConstructor writes the of class method of an output message, which
+// builds one as a test that feeds a handler without the host does. Each field
+// the caller leaves out takes the value the decoder gives a message that
+// omits it, so a fixture built with of keeps working when the schema adds a
+// field, while readers keep their fields required.
+func (w *pythonWriter) writeConstructor(m *message) {
+	w.out.WriteString("\n    @classmethod\n    def of(cls, **fields: Any) -> Self:\n")
+	writePythonDocstring(&w.out, "        ", fmt.Sprintf("of returns %s with fields, each field left out taking the\nvalue it has when the host's message omits it.", article(m.name)))
+	fmt.Fprintf(&w.out, "        return dataclasses.replace(wire.decode(_SCHEMA, %q, b\"\"), **fields)\n", m.name)
 }
 
 // writeEnumTable writes the table that maps each of e's numbers to its name

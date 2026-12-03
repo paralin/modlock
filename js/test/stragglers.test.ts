@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { Call, Reply, ServerCommandRequest } from '../../src/wasm/wasm.pb.js'
-import { type Connection, Player } from '../src/host.gen.js'
+import { Connection, Player } from '../src/host.gen.js'
 import { bind } from '../src/host.js'
 import { keepPlayers } from '../src/players.js'
 import { Stragglers } from '../src/kit/stragglers.js'
@@ -27,16 +27,14 @@ function joined(
   generation = 1,
   bot = false,
 ): Connection {
-  return {
+  return Connection.of({
     player: Player.of(slot),
     steamId: bot ? 0n : BigInt(76561198000000000 + slot),
     name,
     bot,
     ready,
     generation,
-    away: false,
-    roles: [],
-  }
+  })
 }
 
 /** sweep runs one sweep at seconds and returns what it sent. */

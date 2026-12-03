@@ -735,6 +735,17 @@ function fromAbility(message: abilitiesPb.Ability): Ability {
   }
 }
 
+/** Ability holds the constructor of an Ability. */
+export const Ability = {
+  /**
+   * of returns an Ability with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Ability> = {}): Ability {
+    return { ...fromAbility({}), ...fields }
+  },
+}
+
 /** AbilityOptions changes one ability of a player's hero. */
 export interface AbilityOptions {
   /** ability is the ability's name. */
@@ -839,6 +850,17 @@ function fromModifier(message: abilitiesPb.Modifier): Modifier {
   }
 }
 
+/** Modifier holds the constructor of a Modifier. */
+export const Modifier = {
+  /**
+   * of returns a Modifier with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Modifier> = {}): Modifier {
+    return { ...fromModifier({}), ...fields }
+  },
+}
+
 /** BuildCategory is one named group of a build's items. */
 export interface BuildCategory {
   /** name is the category's title. */
@@ -861,6 +883,17 @@ function fromBuildCategory(message: abilitiesPb.BuildCategory): BuildCategory {
   }
 }
 
+/** BuildCategory holds the constructor of a BuildCategory. */
+export const BuildCategory = {
+  /**
+   * of returns a BuildCategory with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<BuildCategory> = {}): BuildCategory {
+    return { ...fromBuildCategory({}), ...fields }
+  },
+}
+
 /** BuildItem is one item of a build. */
 export interface BuildItem {
   /** item is the item's name, as GiveItem takes it. */
@@ -875,6 +908,17 @@ function fromBuildItem(message: abilitiesPb.BuildItem): BuildItem {
     item: message.item ?? '',
     annotation: message.annotation ?? '',
   }
+}
+
+/** BuildItem holds the constructor of a BuildItem. */
+export const BuildItem = {
+  /**
+   * of returns a BuildItem with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<BuildItem> = {}): BuildItem {
+    return { ...fromBuildItem({}), ...fields }
+  },
 }
 
 /**
@@ -915,6 +959,17 @@ function fromAbilityCastEvent(message: abilitiesPb.AbilityCastEvent): AbilityCas
   }
 }
 
+/** AbilityCastEvent holds the constructor of an AbilityCastEvent. */
+export const AbilityCastEvent = {
+  /**
+   * of returns an AbilityCastEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<AbilityCastEvent> = {}): AbilityCastEvent {
+    return { ...fromAbilityCastEvent({}), ...fields }
+  },
+}
+
 /**
  * DamageEvent is one hit before the game applies it. Handles are zero when
  * the game names no such entity.
@@ -951,6 +1006,17 @@ function fromDamageEvent(message: combatPb.DamageEvent): DamageEvent {
     hitGroup: message.hitGroup ?? 0,
     amount: message.amount ?? 0,
   }
+}
+
+/** DamageEvent holds the constructor of a DamageEvent. */
+export const DamageEvent = {
+  /**
+   * of returns a DamageEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<DamageEvent> = {}): DamageEvent {
+    return { ...fromDamageEvent({}), ...fields }
+  },
 }
 
 /**
@@ -997,6 +1063,17 @@ function fromDamagedEvent(message: combatPb.DamagedEvent): DamagedEvent {
   }
 }
 
+/** DamagedEvent holds the constructor of a DamagedEvent. */
+export const DamagedEvent = {
+  /**
+   * of returns a DamagedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<DamagedEvent> = {}): DamagedEvent {
+    return { ...fromDamagedEvent({}), ...fields }
+  },
+}
+
 /** KillEvent reports one hero or unit that a hit killed. */
 export interface KillEvent {
   /** victim is the entity that died. */
@@ -1030,6 +1107,17 @@ function fromKillEvent(message: combatPb.KillEvent): KillEvent {
   }
 }
 
+/** KillEvent holds the constructor of a KillEvent. */
+export const KillEvent = {
+  /**
+   * of returns a KillEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<KillEvent> = {}): KillEvent {
+    return { ...fromKillEvent({}), ...fields }
+  },
+}
+
 /** LaunchEvent is a watched projectile's first frame. */
 export interface LaunchEvent {
   /** entity is the projectile's entity handle. */
@@ -1053,6 +1141,17 @@ function fromLaunchEvent(message: combatPb.LaunchEvent): LaunchEvent {
     player: Player.of(message.player ?? 0),
     position: vector(message.position),
   }
+}
+
+/** LaunchEvent holds the constructor of a LaunchEvent. */
+export const LaunchEvent = {
+  /**
+   * of returns a LaunchEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<LaunchEvent> = {}): LaunchEvent {
+    return { ...fromLaunchEvent({}), ...fields }
+  },
 }
 
 /** ImpactEvent is a watched projectile striking something. */
@@ -1089,6 +1188,17 @@ function fromImpactEvent(message: combatPb.ImpactEvent): ImpactEvent {
     position: vector(message.position),
     hit: message.hit ?? 0,
   }
+}
+
+/** ImpactEvent holds the constructor of an ImpactEvent. */
+export const ImpactEvent = {
+  /**
+   * of returns an ImpactEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ImpactEvent> = {}): ImpactEvent {
+    return { ...fromImpactEvent({}), ...fields }
+  },
 }
 
 /** ProjectileOptions selects the projectiles a mod watches. */
@@ -1228,6 +1338,17 @@ function fromTraceHit(message: combatPb.TraceHit): TraceHit {
   }
 }
 
+/** TraceHit holds the constructor of a TraceHit. */
+export const TraceHit = {
+  /**
+   * of returns a TraceHit with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<TraceHit> = {}): TraceHit {
+    return { ...fromTraceHit({}), ...fields }
+  },
+}
+
 /**
  * ModifierFiredEvent reports one of the game's modifier events the mod
  * watches, with the entities the game fired it with. Which of them an event
@@ -1264,6 +1385,17 @@ function fromModifierFiredEvent(message: combatPb.ModifierFiredEvent): ModifierF
     target: message.target ?? 0,
     ability: message.ability ?? 0,
   }
+}
+
+/** ModifierFiredEvent holds the constructor of a ModifierFiredEvent. */
+export const ModifierFiredEvent = {
+  /**
+   * of returns a ModifierFiredEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ModifierFiredEvent> = {}): ModifierFiredEvent {
+    return { ...fromModifierFiredEvent({}), ...fields }
+  },
 }
 
 /**
@@ -1313,6 +1445,17 @@ function fromHealEvent(message: combatPb.HealEvent): HealEvent {
   }
 }
 
+/** HealEvent holds the constructor of a HealEvent. */
+export const HealEvent = {
+  /**
+   * of returns a HealEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<HealEvent> = {}): HealEvent {
+    return { ...fromHealEvent({}), ...fields }
+  },
+}
+
 /** LevelEvent reports a hero reaching a new level. */
 export interface LevelEvent {
   /** hero is the hero's entity. */
@@ -1330,6 +1473,17 @@ function fromLevelEvent(message: combatPb.LevelEvent): LevelEvent {
     player: Player.of(message.player ?? 0),
     level: message.level ?? 0,
   }
+}
+
+/** LevelEvent holds the constructor of a LevelEvent. */
+export const LevelEvent = {
+  /**
+   * of returns a LevelEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<LevelEvent> = {}): LevelEvent {
+    return { ...fromLevelEvent({}), ...fields }
+  },
 }
 
 /** MeleeEvent reports one melee swing as the game resolves it. */
@@ -1354,6 +1508,17 @@ function fromMeleeEvent(message: combatPb.MeleeEvent): MeleeEvent {
   }
 }
 
+/** MeleeEvent holds the constructor of a MeleeEvent. */
+export const MeleeEvent = {
+  /**
+   * of returns a MeleeEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<MeleeEvent> = {}): MeleeEvent {
+    return { ...fromMeleeEvent({}), ...fields }
+  },
+}
+
 /** ParryEvent reports a parry that caught a melee swing. */
 export interface ParryEvent {
   /** parrier is the hero that parried. */
@@ -1374,6 +1539,17 @@ function fromParryEvent(message: combatPb.ParryEvent): ParryEvent {
     attacker: message.attacker ?? 0,
     attackerPlayer: Player.of(message.attackerPlayer ?? 0),
   }
+}
+
+/** ParryEvent holds the constructor of a ParryEvent. */
+export const ParryEvent = {
+  /**
+   * of returns a ParryEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ParryEvent> = {}): ParryEvent {
+    return { ...fromParryEvent({}), ...fields }
+  },
 }
 
 /**
@@ -1516,6 +1692,17 @@ function fromEntityClassName(message: entitiesPb.EntityClassName): EntityClassNa
   }
 }
 
+/** EntityClassName holds the constructor of an EntityClassName. */
+export const EntityClassName = {
+  /**
+   * of returns an EntityClassName with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<EntityClassName> = {}): EntityClassName {
+    return { ...fromEntityClassName({}), ...fields }
+  },
+}
+
 /** EntityPlacement is an entity's place in the world. */
 export interface EntityPlacement {
   /** position is the entity's absolute origin. */
@@ -1536,6 +1723,17 @@ function fromEntityPlacement(message: entitiesPb.EntityPlacement): EntityPlaceme
     facing: angles(message.facing),
     velocity: message.velocity === undefined ? undefined : vector(message.velocity),
   }
+}
+
+/** EntityPlacement holds the constructor of an EntityPlacement. */
+export const EntityPlacement = {
+  /**
+   * of returns an EntityPlacement with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<EntityPlacement> = {}): EntityPlacement {
+    return { ...fromEntityPlacement({}), ...fields }
+  },
 }
 
 /** EntityOptions describes an entity to create. */
@@ -1647,6 +1845,17 @@ function fromInputEvent(message: inputPb.InputEvent): InputEvent {
   }
 }
 
+/** InputEvent holds the constructor of an InputEvent. */
+export const InputEvent = {
+  /**
+   * of returns an InputEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<InputEvent> = {}): InputEvent {
+    return { ...fromInputEvent({}), ...fields }
+  },
+}
+
 /**
  * RiftState is the Rift objective's timing as the game holds it. Times are
  * game times in seconds, or zero when unset.
@@ -1672,6 +1881,17 @@ function fromRiftState(message: matchPb.RiftState): RiftState {
     nextSpawn: message.nextSpawn ?? 0,
     spawnWindow: message.spawnWindow ?? 0,
   }
+}
+
+/** RiftState holds the constructor of a RiftState. */
+export const RiftState = {
+  /**
+   * of returns a RiftState with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<RiftState> = {}): RiftState {
+    return { ...fromRiftState({}), ...fields }
+  },
 }
 
 /** ControllerInfo describes one device a client reads. */
@@ -1723,6 +1943,17 @@ function fromControllerInfo(message: controllersPb.ControllerInfo): ControllerIn
   }
 }
 
+/** ControllerInfo holds the constructor of a ControllerInfo. */
+export const ControllerInfo = {
+  /**
+   * of returns a ControllerInfo with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ControllerInfo> = {}): ControllerInfo {
+    return { ...fromControllerInfo({}), ...fields }
+  },
+}
+
 /**
  * Gamepad is a device's gamepad layer, with named sticks, triggers and
  * buttons, for a device whose layout SDL knows.
@@ -1763,6 +1994,17 @@ function fromGamepad(message: controllersPb.Gamepad): Gamepad {
     pressed: known(message.pressed, (v) => gamepadButtonNames[v]),
     released: known(message.released, (v) => gamepadButtonNames[v]),
   }
+}
+
+/** Gamepad holds the constructor of a Gamepad. */
+export const Gamepad = {
+  /**
+   * of returns a Gamepad with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Gamepad> = {}): Gamepad {
+    return { ...fromGamepad({}), ...fields }
+  },
 }
 
 /**
@@ -1807,6 +2049,17 @@ function fromControllerState(message: controllersPb.ControllerState): Controller
   }
 }
 
+/** ControllerState holds the constructor of a ControllerState. */
+export const ControllerState = {
+  /**
+   * of returns a ControllerState with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ControllerState> = {}): ControllerState {
+    return { ...fromControllerState({}), ...fields }
+  },
+}
+
 /** Controller is one device as a mod reads it. */
 export interface Controller {
   /** info describes the device. */
@@ -1824,6 +2077,17 @@ function fromController(message: controllersPb.Controller): Controller {
     info: fromControllerInfo(message.info ?? {}),
     state: fromControllerState(message.state ?? {}),
   }
+}
+
+/** Controller holds the constructor of a Controller. */
+export const Controller = {
+  /**
+   * of returns a Controller with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Controller> = {}): Controller {
+    return { ...fromController({}), ...fields }
+  },
 }
 
 /** PlayerControllers is one watched player's controllers in a frame. */
@@ -1852,6 +2116,17 @@ function fromPlayerControllers(message: controllersPb.PlayerControllers): Player
     controllers: (message.controllers ?? []).map((v) => fromController(v)),
     reason: message.reason ?? '',
   }
+}
+
+/** PlayerControllers holds the constructor of a PlayerControllers. */
+export const PlayerControllers = {
+  /**
+   * of returns a PlayerControllers with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerControllers> = {}): PlayerControllers {
+    return { ...fromPlayerControllers({}), ...fields }
+  },
 }
 
 /**
@@ -1954,6 +2229,17 @@ function fromMovementSample(message: movementPb.MovementSample): MovementSample 
   }
 }
 
+/** MovementSample holds the constructor of a MovementSample. */
+export const MovementSample = {
+  /**
+   * of returns a MovementSample with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<MovementSample> = {}): MovementSample {
+    return { ...fromMovementSample({}), ...fields }
+  },
+}
+
 /** Interaction is one completed interaction with a map object. */
 export interface Interaction {
   readonly kind?: InteractionKind
@@ -2000,6 +2286,17 @@ function fromInteraction(message: movementPb.Interaction): Interaction {
   }
 }
 
+/** Interaction holds the constructor of an Interaction. */
+export const Interaction = {
+  /**
+   * of returns an Interaction with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Interaction> = {}): Interaction {
+    return { ...fromInteraction({}), ...fields }
+  },
+}
+
 /**
  * MovementCommand is the movement a player commanded over one tick. The
  * server runs a player's commands as they arrive, so a tick may run several
@@ -2036,6 +2333,17 @@ function fromMovementCommand(message: movementPb.MovementCommand): MovementComma
   }
 }
 
+/** MovementCommand holds the constructor of a MovementCommand. */
+export const MovementCommand = {
+  /**
+   * of returns a MovementCommand with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<MovementCommand> = {}): MovementCommand {
+    return { ...fromMovementCommand({}), ...fields }
+  },
+}
+
 /** LandedEvent is one hero landing. */
 export interface LandedEvent {
   /** player is the slot of the player who landed. */
@@ -2053,6 +2361,17 @@ function fromLandedEvent(message: movementPb.LandedEvent): LandedEvent {
     on: message.on ?? 0,
     speed: message.speed ?? 0,
   }
+}
+
+/** LandedEvent holds the constructor of a LandedEvent. */
+export const LandedEvent = {
+  /**
+   * of returns a LandedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<LandedEvent> = {}): LandedEvent {
+    return { ...fromLandedEvent({}), ...fields }
+  },
 }
 
 /** Steering is one recorded movement command and the pose its step ends on. */
@@ -2129,6 +2448,17 @@ function fromStepRunning(message: movementPb.StepRunning): StepRunning {
   }
 }
 
+/** StepRunning holds the constructor of a StepRunning. */
+export const StepRunning = {
+  /**
+   * of returns a StepRunning with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<StepRunning> = {}): StepRunning {
+    return { ...fromStepRunning({}), ...fields }
+  },
+}
+
 /** StepFailed is a hero the step module failed for. */
 export interface StepFailed {
   /**
@@ -2145,6 +2475,17 @@ function fromStepFailed(message: movementPb.StepFailed): StepFailed {
   }
 }
 
+/** StepFailed holds the constructor of a StepFailed. */
+export const StepFailed = {
+  /**
+   * of returns a StepFailed with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<StepFailed> = {}): StepFailed {
+    return { ...fromStepFailed({}), ...fields }
+  },
+}
+
 /** NpcsRestoredEvent reports how a RestoreNpcs ended. */
 export interface NpcsRestoredEvent {
   /**
@@ -2159,6 +2500,17 @@ function fromNpcsRestoredEvent(message: npcsPb.NpcsRestoredEvent): NpcsRestoredE
   return {
     error: message.error ?? '',
   }
+}
+
+/** NpcsRestoredEvent holds the constructor of a NpcsRestoredEvent. */
+export const NpcsRestoredEvent = {
+  /**
+   * of returns a NpcsRestoredEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<NpcsRestoredEvent> = {}): NpcsRestoredEvent {
+    return { ...fromNpcsRestoredEvent({}), ...fields }
+  },
 }
 
 /** NpcOptions describes a unit that is not a player, such as a trooper. */
@@ -2234,6 +2586,17 @@ function fromNpcState(message: npcsPb.NpcState): NpcState {
     maxHealth: message.maxHealth ?? 0,
     team: message.team ?? 0,
   }
+}
+
+/** NpcState holds the constructor of a NpcState. */
+export const NpcState = {
+  /**
+   * of returns a NpcState with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<NpcState> = {}): NpcState {
+    return { ...fromNpcState({}), ...fields }
+  },
 }
 
 /**
@@ -2478,6 +2841,17 @@ function fromRestoredEvent(message: playersPb.RestoredEvent): RestoredEvent {
   }
 }
 
+/** RestoredEvent holds the constructor of a RestoredEvent. */
+export const RestoredEvent = {
+  /**
+   * of returns a RestoredEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<RestoredEvent> = {}): RestoredEvent {
+    return { ...fromRestoredEvent({}), ...fields }
+  },
+}
+
 /**
  * PlayersChangedEvent holds every player slot with a seat, connected or
  * away, as Players lists them.
@@ -2491,6 +2865,17 @@ function fromPlayersChangedEvent(message: playersPb.PlayersChangedEvent): Player
   return {
     players: (message.players ?? []).map((v) => fromConnection(v)),
   }
+}
+
+/** PlayersChangedEvent holds the constructor of a PlayersChangedEvent. */
+export const PlayersChangedEvent = {
+  /**
+   * of returns a PlayersChangedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayersChangedEvent> = {}): PlayersChangedEvent {
+    return { ...fromPlayersChangedEvent({}), ...fields }
+  },
 }
 
 /**
@@ -2510,6 +2895,17 @@ function fromPlayerJoinedEvent(message: playersPb.PlayerJoinedEvent): PlayerJoin
   }
 }
 
+/** PlayerJoinedEvent holds the constructor of a PlayerJoinedEvent. */
+export const PlayerJoinedEvent = {
+  /**
+   * of returns a PlayerJoinedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerJoinedEvent> = {}): PlayerJoinedEvent {
+    return { ...fromPlayerJoinedEvent({}), ...fields }
+  },
+}
+
 /**
  * PlayerAwayEvent reports a joined player whose client disconnected while the
  * server holds their seat. Their controller and hero stay in the game, and the
@@ -2527,6 +2923,17 @@ function fromPlayerAwayEvent(message: playersPb.PlayerAwayEvent): PlayerAwayEven
   }
 }
 
+/** PlayerAwayEvent holds the constructor of a PlayerAwayEvent. */
+export const PlayerAwayEvent = {
+  /**
+   * of returns a PlayerAwayEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerAwayEvent> = {}): PlayerAwayEvent {
+    return { ...fromPlayerAwayEvent({}), ...fields }
+  },
+}
+
 /**
  * PlayerReturnedEvent reports an away player who reconnected to their seat
  * and finished joining again. The seat, its generation and its hero are the
@@ -2542,6 +2949,17 @@ function fromPlayerReturnedEvent(message: playersPb.PlayerReturnedEvent): Player
   return {
     connection: fromConnection(message.connection ?? {}),
   }
+}
+
+/** PlayerReturnedEvent holds the constructor of a PlayerReturnedEvent. */
+export const PlayerReturnedEvent = {
+  /**
+   * of returns a PlayerReturnedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerReturnedEvent> = {}): PlayerReturnedEvent {
+    return { ...fromPlayerReturnedEvent({}), ...fields }
+  },
 }
 
 /**
@@ -2573,6 +2991,17 @@ function fromPlayerLeftEvent(message: playersPb.PlayerLeftEvent): PlayerLeftEven
     disconnected: message.disconnected ?? false,
     reason: message.reason === undefined ? undefined : disconnectReasonNames[message.reason],
   }
+}
+
+/** PlayerLeftEvent holds the constructor of a PlayerLeftEvent. */
+export const PlayerLeftEvent = {
+  /**
+   * of returns a PlayerLeftEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerLeftEvent> = {}): PlayerLeftEvent {
+    return { ...fromPlayerLeftEvent({}), ...fields }
+  },
 }
 
 /** Connection is one occupied player slot. */
@@ -2623,6 +3052,17 @@ function fromConnection(message: playersPb.Connection): Connection {
   }
 }
 
+/** Connection holds the constructor of a Connection. */
+export const Connection = {
+  /**
+   * of returns a Connection with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Connection> = {}): Connection {
+    return { ...fromConnection({}), ...fields }
+  },
+}
+
 /** PlayerPawn is one player's pawn. */
 export interface PlayerPawn {
   /** player is the player's server slot. */
@@ -2636,6 +3076,17 @@ function fromPlayerPawn(message: playersPb.PlayerPawn): PlayerPawn {
     player: Player.of(message.player ?? 0),
     pawn: fromPawn(message.pawn ?? {}),
   }
+}
+
+/** PlayerPawn holds the constructor of a PlayerPawn. */
+export const PlayerPawn = {
+  /**
+   * of returns a PlayerPawn with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerPawn> = {}): PlayerPawn {
+    return { ...fromPlayerPawn({}), ...fields }
+  },
 }
 
 /**
@@ -2734,6 +3185,17 @@ function fromPawn(message: playersPb.Pawn): Pawn {
   }
 }
 
+/** Pawn holds the constructor of a Pawn. */
+export const Pawn = {
+  /**
+   * of returns a Pawn with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Pawn> = {}): Pawn {
+    return { ...fromPawn({}), ...fields }
+  },
+}
+
 /**
  * Score is one player's scoreboard counters since the match began, as the
  * game counts them.
@@ -2768,6 +3230,17 @@ function fromScore(message: playersPb.Score): Score {
     heroHealing: message.heroHealing ?? 0,
     netWorth: message.netWorth ?? 0,
   }
+}
+
+/** Score holds the constructor of a Score. */
+export const Score = {
+  /**
+   * of returns a Score with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Score> = {}): Score {
+    return { ...fromScore({}), ...fields }
+  },
 }
 
 /**
@@ -3117,6 +3590,17 @@ function fromSettingChangedEvent(message: settingsPb.SettingChangedEvent): Setti
   }
 }
 
+/** SettingChangedEvent holds the constructor of a SettingChangedEvent. */
+export const SettingChangedEvent = {
+  /**
+   * of returns a SettingChangedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<SettingChangedEvent> = {}): SettingChangedEvent {
+    return { ...fromSettingChangedEvent({}), ...fields }
+  },
+}
+
 /**
  * UiWindowEvent is the run of a list's rows a player's renderer asks for:
  * those near the list's visible box, which it draws as the player scrolls.
@@ -3149,6 +3633,17 @@ function fromUiWindowEvent(message: uiPb.UiWindowEvent): UiWindowEvent {
   }
 }
 
+/** UiWindowEvent holds the constructor of an UiWindowEvent. */
+export const UiWindowEvent = {
+  /**
+   * of returns an UiWindowEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiWindowEvent> = {}): UiWindowEvent {
+    return { ...fromUiWindowEvent({}), ...fields }
+  },
+}
+
 /**
  * Wheel reports one wheel step over a slider, anchored to its pointer position.
  */
@@ -3167,6 +3662,17 @@ function fromWheel(message: uiPb.Wheel): Wheel {
     delta: message.delta ?? 0,
     fraction: message.fraction ?? 0,
   }
+}
+
+/** Wheel holds the constructor of a Wheel. */
+export const Wheel = {
+  /**
+   * of returns a Wheel with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Wheel> = {}): Wheel {
+    return { ...fromWheel({}), ...fields }
+  },
 }
 
 /** RangeEvent reports the player's hold on one handle of a range. */
@@ -3195,6 +3701,17 @@ function fromRangeEvent(message: uiPb.RangeEvent): RangeEvent {
     handle: message.handle ?? '',
     values: message.values ?? [],
   }
+}
+
+/** RangeEvent holds the constructor of a RangeEvent. */
+export const RangeEvent = {
+  /**
+   * of returns a RangeEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<RangeEvent> = {}): RangeEvent {
+    return { ...fromRangeEvent({}), ...fields }
+  },
 }
 
 /**
@@ -3231,6 +3748,17 @@ function fromUiPressEvent(message: uiPb.UiPressEvent): UiPressEvent {
   }
 }
 
+/** UiPressEvent holds the constructor of an UiPressEvent. */
+export const UiPressEvent = {
+  /**
+   * of returns an UiPressEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiPressEvent> = {}): UiPressEvent {
+    return { ...fromUiPressEvent({}), ...fields }
+  },
+}
+
 /**
  * UiInputEvent reports a change the player made to an input in their
  * interface, with the value as the host checked it.
@@ -3251,6 +3779,17 @@ function fromUiInputEvent(message: uiPb.UiInputEvent): UiInputEvent {
     node: message.node ?? '',
     value: message.value?.case === "range" ? fromRangeEvent(message.value.value) : (message.value?.case === "wheel" ? fromWheel(message.value.value) : (message.value?.value)),
   }
+}
+
+/** UiInputEvent holds the constructor of an UiInputEvent. */
+export const UiInputEvent = {
+  /**
+   * of returns an UiInputEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiInputEvent> = {}): UiInputEvent {
+    return { ...fromUiInputEvent({}), ...fields }
+  },
 }
 
 /**
@@ -3275,6 +3814,17 @@ function fromUiDocumentEvent(message: uiPb.UiDocumentEvent): UiDocumentEvent {
   }
 }
 
+/** UiDocumentEvent holds the constructor of an UiDocumentEvent. */
+export const UiDocumentEvent = {
+  /**
+   * of returns an UiDocumentEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiDocumentEvent> = {}): UiDocumentEvent {
+    return { ...fromUiDocumentEvent({}), ...fields }
+  },
+}
+
 /** DocumentDelivered is a submission that arrived whole. */
 export interface DocumentDelivered {
   /**
@@ -3290,6 +3840,17 @@ function fromDocumentDelivered(message: uiPb.DocumentDelivered): DocumentDeliver
   }
 }
 
+/** DocumentDelivered holds the constructor of a DocumentDelivered. */
+export const DocumentDelivered = {
+  /**
+   * of returns a DocumentDelivered with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<DocumentDelivered> = {}): DocumentDelivered {
+    return { ...fromDocumentDelivered({}), ...fields }
+  },
+}
+
 /** DocumentFailed is a submission that ended without its document. */
 export interface DocumentFailed {
   /** reason says why it ended. */
@@ -3301,6 +3862,17 @@ function fromDocumentFailed(message: uiPb.DocumentFailed): DocumentFailed {
   return {
     reason: documentFailureNames[message.reason ?? 0],
   }
+}
+
+/** DocumentFailed holds the constructor of a DocumentFailed. */
+export const DocumentFailed = {
+  /**
+   * of returns a DocumentFailed with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<DocumentFailed> = {}): DocumentFailed {
+    return { ...fromDocumentFailed({}), ...fields }
+  },
 }
 
 /**
@@ -3326,6 +3898,17 @@ function fromUiActionEvent(message: uiPb.UiActionEvent): UiActionEvent {
   }
 }
 
+/** UiActionEvent holds the constructor of an UiActionEvent. */
+export const UiActionEvent = {
+  /**
+   * of returns an UiActionEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiActionEvent> = {}): UiActionEvent {
+    return { ...fromUiActionEvent({}), ...fields }
+  },
+}
+
 /**
  * UiOverlayEvent reports the stock overlay that now holds a player's input,
  * to a mod whose root follows overlays.
@@ -3343,6 +3926,17 @@ function fromUiOverlayEvent(message: uiPb.UiOverlayEvent): UiOverlayEvent {
     player: Player.of(message.player ?? 0),
     overlay: overlayNames[message.overlay ?? 0],
   }
+}
+
+/** UiOverlayEvent holds the constructor of an UiOverlayEvent. */
+export const UiOverlayEvent = {
+  /**
+   * of returns an UiOverlayEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiOverlayEvent> = {}): UiOverlayEvent {
+    return { ...fromUiOverlayEvent({}), ...fields }
+  },
 }
 
 /**
@@ -3369,6 +3963,17 @@ function fromBounds(message: uiPb.Bounds): Bounds {
     width: message.width ?? 0,
     height: message.height ?? 0,
   }
+}
+
+/** Bounds holds the constructor of a Bounds. */
+export const Bounds = {
+  /**
+   * of returns a Bounds with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Bounds> = {}): Bounds {
+    return { ...fromBounds({}), ...fields }
+  },
 }
 
 /**
@@ -3400,6 +4005,17 @@ function fromUiPlacementEvent(message: uiPb.UiPlacementEvent): UiPlacementEvent 
   }
 }
 
+/** UiPlacementEvent holds the constructor of an UiPlacementEvent. */
+export const UiPlacementEvent = {
+  /**
+   * of returns an UiPlacementEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<UiPlacementEvent> = {}): UiPlacementEvent {
+    return { ...fromUiPlacementEvent({}), ...fields }
+  },
+}
+
 /** Measured is the bounds of the node a tree names with measure. */
 export interface Measured {
   /** name is the node's measure. */
@@ -3414,6 +4030,17 @@ function fromMeasured(message: uiPb.Measured): Measured {
     name: message.name ?? '',
     bounds: fromBounds(message.bounds ?? {}),
   }
+}
+
+/** Measured holds the constructor of a Measured. */
+export const Measured = {
+  /**
+   * of returns a Measured with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<Measured> = {}): Measured {
+    return { ...fromMeasured({}), ...fields }
+  },
 }
 
 /** StartEvent describes the server the mod starts in. */
@@ -3441,6 +4068,17 @@ function fromStartEvent(message: wasmPb.StartEvent): StartEvent {
     checkOnly: message.checkOnly ?? false,
     source: message.source ?? new Uint8Array(),
   }
+}
+
+/** StartEvent holds the constructor of a StartEvent. */
+export const StartEvent = {
+  /**
+   * of returns a StartEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<StartEvent> = {}): StartEvent {
+    return { ...fromStartEvent({}), ...fields }
+  },
 }
 
 /** StartResult declares which events the mod consumes. */
@@ -3552,6 +4190,17 @@ function fromFrameEvent(message: wasmPb.FrameEvent): FrameEvent {
   }
 }
 
+/** FrameEvent holds the constructor of a FrameEvent. */
+export const FrameEvent = {
+  /**
+   * of returns a FrameEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<FrameEvent> = {}): FrameEvent {
+    return { ...fromFrameEvent({}), ...fields }
+  },
+}
+
 /**
  * CommandEvent carries one command line from a player: a chat line that
  * starts with a slash (or ".", "+" or "-"), without that prefix, or a console
@@ -3573,6 +4222,17 @@ function fromCommandEvent(message: wasmPb.CommandEvent): CommandEvent {
     player: Player.of(message.player ?? 0),
     line: message.line ?? '',
   }
+}
+
+/** CommandEvent holds the constructor of a CommandEvent. */
+export const CommandEvent = {
+  /**
+   * of returns a CommandEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<CommandEvent> = {}): CommandEvent {
+    return { ...fromCommandEvent({}), ...fields }
+  },
 }
 
 /**
@@ -3603,6 +4263,17 @@ function fromChatEvent(message: wasmPb.ChatEvent): ChatEvent {
   }
 }
 
+/** ChatEvent holds the constructor of a ChatEvent. */
+export const ChatEvent = {
+  /**
+   * of returns a ChatEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ChatEvent> = {}): ChatEvent {
+    return { ...fromChatEvent({}), ...fields }
+  },
+}
+
 /** PingEvent carries one ping a player sent, before anyone sees it. */
 export interface PingEvent {
   /** player is the player who pinged. */
@@ -3630,6 +4301,17 @@ function fromPingEvent(message: wasmPb.PingEvent): PingEvent {
     option: message.option ?? 0,
     concept: message.concept ?? 0,
   }
+}
+
+/** PingEvent holds the constructor of a PingEvent. */
+export const PingEvent = {
+  /**
+   * of returns a PingEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PingEvent> = {}): PingEvent {
+    return { ...fromPingEvent({}), ...fields }
+  },
 }
 
 /** PingResult answers a Ping event. */
@@ -3677,6 +4359,17 @@ function fromWorldEvent(message: wasmPb.WorldEvent): WorldEvent {
   }
 }
 
+/** WorldEvent holds the constructor of a WorldEvent. */
+export const WorldEvent = {
+  /**
+   * of returns a WorldEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<WorldEvent> = {}): WorldEvent {
+    return { ...fromWorldEvent({}), ...fields }
+  },
+}
+
 /**
  * ServiceCall calls one method of a service outside Modlock. A host that
  * embeds Modlock provides services of its own, such as a game mode's match,
@@ -3699,6 +4392,17 @@ function fromServiceCall(message: wasmPb.ServiceCall): ServiceCall {
     method: message.method ?? '',
     payload: message.payload ?? new Uint8Array(),
   }
+}
+
+/** ServiceCall holds the constructor of a ServiceCall. */
+export const ServiceCall = {
+  /**
+   * of returns a ServiceCall with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ServiceCall> = {}): ServiceCall {
+    return { ...fromServiceCall({}), ...fields }
+  },
 }
 
 /** ServiceReply is a service's answer. */
@@ -3727,6 +4431,17 @@ function fromServiceRepliedEvent(message: wasmPb.ServiceRepliedEvent): ServiceRe
     failure: serviceFailureNames[message.failure ?? 0],
     error: message.error ?? '',
   }
+}
+
+/** ServiceRepliedEvent holds the constructor of a ServiceRepliedEvent. */
+export const ServiceRepliedEvent = {
+  /**
+   * of returns a ServiceRepliedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ServiceRepliedEvent> = {}): ServiceRepliedEvent {
+    return { ...fromServiceRepliedEvent({}), ...fields }
+  },
 }
 
 /** PrecacheOptions names what the next world loads ahead of use. */
