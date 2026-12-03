@@ -393,7 +393,7 @@ FetchContent_Declare(luau
   SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(wasi_sdk luau)
 set(luau_parts Common Ast Bytecode Compiler VM)
-set(luau_sources ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/luau/runtime.cc)
+set(luau_sources ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/luau/runtime.cc)
 set(luau_includes)
 foreach(part IN LISTS luau_parts)
   file(GLOB part_sources ${luau_SOURCE_DIR}/${part}/src/*.cpp)
@@ -407,8 +407,8 @@ add_custom_command(OUTPUT ${luau_wasm}
     -D_WASI_EMULATED_PROCESS_CLOCKS -Wno-c23-extensions ${luau_includes}
     -Wl,-z,stack-size=2097152
     -o ${luau_wasm} ${luau_sources} -lunwind -lwasi-emulated-process-clocks
-  DEPENDS ${luau_sources} ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/boundary.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/luau/prelude.luau
+  DEPENDS ${luau_sources} ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/luau/prelude.luau
   COMMENT "Compiling the Luau runtime")
 add_custom_target(luau_runtime ALL DEPENDS ${luau_wasm})
 install(FILES ${luau_wasm} DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -428,13 +428,13 @@ set(quickjs_sources
   ${quickjs_ng_SOURCE_DIR}/libregexp.c
   ${quickjs_ng_SOURCE_DIR}/libunicode.c
   ${quickjs_ng_SOURCE_DIR}/quickjs.c
-  ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/quickjs/runtime.c)
+  ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/quickjs/runtime.c)
 set(quickjs_wasm ${CMAKE_CURRENT_BINARY_DIR}/quickjs.wasm)
 add_custom_command(OUTPUT ${quickjs_wasm}
   COMMAND ${wasi_sdk_SOURCE_DIR}/bin/clang --target=wasm32-wasip1 -O2 -s -mexec-model=reactor
     -D_GNU_SOURCE -I${quickjs_ng_SOURCE_DIR} -Wl,-z,stack-size=2097152
     -o ${quickjs_wasm} ${quickjs_sources}
-  DEPENDS ${quickjs_sources} ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/boundary.h
+  DEPENDS ${quickjs_sources} ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h
   COMMENT "Compiling the QuickJS runtime")
 add_custom_target(quickjs_runtime ALL DEPENDS ${quickjs_wasm})
 install(FILES ${quickjs_wasm} DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -483,7 +483,7 @@ set(python_build ${cpython_wasi_build_SOURCE_DIR})
 file(GLOB python_hacl ${python_build}/Modules/_hacl/*.a)
 set(python_libraries ${python_build}/libpython3.14.a ${python_build}/Modules/_decimal/libmpdec/libmpdec.a
   ${python_hacl} ${python_build}/Modules/expat/libexpat.a)
-set(python_sources ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/python/runtime.c)
+set(python_sources ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/python/runtime.c)
 set(python_raw_wasm ${CMAKE_CURRENT_BINARY_DIR}/python-uninitialized.wasm)
 set(python_wasm ${CMAKE_CURRENT_BINARY_DIR}/python.wasm)
 add_custom_command(OUTPUT ${python_raw_wasm}
@@ -493,15 +493,15 @@ add_custom_command(OUTPUT ${python_raw_wasm}
     -Wl,-z,stack-size=8388608 -Wl,--stack-first
     -o ${python_raw_wasm} ${python_sources} ${python_libraries} -ldl -lm
     -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks
-  DEPENDS ${python_sources} ${python_libraries} ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/boundary.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/python/prelude.py
+  DEPENDS ${python_sources} ${python_libraries} ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/python/prelude.py
   COMMENT "Compiling the Python runtime")
 add_custom_command(OUTPUT ${python_wasm}
   COMMAND ${wasmtime_cli_SOURCE_DIR}/wasmtime wizer -S cli=y -f modlock_initialize
     --dir ${cpython_wasi_SOURCE_DIR}/lib::/lib
-    --preload modlock=${CMAKE_CURRENT_SOURCE_DIR}/runtimes/python/host.wat
+    --preload modlock=${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/python/host.wat
     -o ${python_wasm} ${python_raw_wasm}
-  DEPENDS ${python_raw_wasm} ${CMAKE_CURRENT_SOURCE_DIR}/runtimes/python/host.wat
+  DEPENDS ${python_raw_wasm} ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/python/host.wat
   COMMENT "Initializing the Python runtime")
 add_custom_target(python_runtime ALL DEPENDS ${python_wasm})
 install(FILES ${python_wasm} DESTINATION ${CMAKE_INSTALL_BINDIR})

@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/paralin/modlock/runtimes"
+	"github.com/paralin/modlock/internal/runtimes"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/pkg/errors"
 	"github.com/tetratelabs/wazero"

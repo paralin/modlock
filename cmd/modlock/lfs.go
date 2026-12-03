@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
-	"github.com/paralin/modlock/lfs"
+	"github.com/paralin/modlock/internal/lfs"
 	"github.com/pkg/errors"
 )
 

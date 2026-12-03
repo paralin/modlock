@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/source2/vpk"
-	"github.com/paralin/modlock/studio"
 )
 
 // studioCommand serves Modlock Studio on a loopback port until interrupted.

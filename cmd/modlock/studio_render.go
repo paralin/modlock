@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
-	"github.com/paralin/modlock/studio"
+	"github.com/paralin/modlock/internal/studio"
 	"github.com/pkg/errors"
 )
 

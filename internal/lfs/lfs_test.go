@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/aperturerobotics/starpc/srpc"
-	"github.com/paralin/modlock/space"
+	"github.com/paralin/modlock/internal/space"
 	"github.com/sirupsen/logrus"
 )
 

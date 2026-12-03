@@ -9,11 +9,11 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/aperturerobotics/starpc/srpc"
-	"github.com/paralin/modlock/daemon"
-	"github.com/paralin/modlock/lfs"
+	"github.com/paralin/modlock/internal/daemon"
+	"github.com/paralin/modlock/internal/lfs"
+	"github.com/paralin/modlock/internal/space"
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/publish"
-	"github.com/paralin/modlock/space"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
 )

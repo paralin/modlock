@@ -40,7 +40,7 @@ Deadlock Dolly contributors. The notice is kept in those files.
 
 ## ValveResourceFormat
 
-Studio's environment-layer renderer in `studio/web/environment.ts` follows
+Studio's environment-layer renderer in `internal/studio/web/environment.ts` follows
 [ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat)'s
 Citadel environment shaders: the TEXCOORD4 blend paint, COLOR tint, packed
 texture channels and reveal-mask thresholds. The reference files are

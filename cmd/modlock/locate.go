@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/paralin/modlock/internal/sourcemap"
 	"github.com/paralin/modlock/project"
-	"github.com/paralin/modlock/sourcemap"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/profile"
 )

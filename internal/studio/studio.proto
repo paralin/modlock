@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package modlock.studio;
 
-option go_package = "github.com/paralin/modlock/studio;studio";
+option go_package = "github.com/paralin/modlock/internal/studio;studio";
 
 // Modlock Studio's server answers the page in these messages, in the protobuf
 // binary encoding. Every asset comes from the player's own install; the

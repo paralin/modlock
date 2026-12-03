@@ -10,7 +10,7 @@ import (
 	"io"
 
 	"github.com/aperturerobotics/starpc/srpc"
-	"github.com/paralin/modlock/space"
+	"github.com/paralin/modlock/internal/space"
 	resource "github.com/s4wave/spacewave/bldr/resource"
 	resource_client "github.com/s4wave/spacewave/bldr/resource/client"
 	resource_server "github.com/s4wave/spacewave/bldr/resource/server"

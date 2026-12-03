@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package modlock.daemon;
 
-option go_package = "github.com/paralin/modlock/daemon;daemon";
+option go_package = "github.com/paralin/modlock/internal/daemon;daemon";
 
 // Daemon is the service a modlock daemon serves the modlock processes on its
 // PC over its local socket.

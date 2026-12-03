@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paralin/modlock/internal/sourcemap"
 	"github.com/paralin/modlock/js"
-	"github.com/paralin/modlock/sourcemap"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )

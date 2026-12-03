@@ -39,10 +39,10 @@ import (
 
 	// Keep the library's TypeScript inputs when a consumer runs go mod vendor.
 	_ "github.com/paralin/modlock/cli"
+	_ "github.com/paralin/modlock/internal/studio"
 	_ "github.com/paralin/modlock/mod/spot"
 	_ "github.com/paralin/modlock/panorama"
 	_ "github.com/paralin/modlock/src/wasm"
-	_ "github.com/paralin/modlock/studio"
 )
 
 // Built is the directory under js that the release build fills with the
@@ -130,7 +130,7 @@ const banner = "/*! Includes protobuf-es-lite under the Apache License 2.0: http
 
 // sources are the paths under the Modlock source that Build reads. Under the
 // message roots it reads only the generated TypeScript messages.
-var sources = append([]string{"js/src", "js/tsconfig.json", "panorama/src", "panorama/browser", "studio/web", "studio/studio.pb.ts"}, messageRoots...)
+var sources = append([]string{"js/src", "js/tsconfig.json", "panorama/src", "panorama/browser", "internal/studio/web", "internal/studio/studio.pb.ts"}, messageRoots...)
 
 // escapingImport matches a declaration's import of a module outside the
 // declarations' directory, such as a generated message, which a script
@@ -160,11 +160,11 @@ func underMessageRoot(name string) bool {
 // pageFiles are the pages' files that Build copies as they are, by their
 // paths under the source and the built library.
 var pageFiles = map[string]string{
-	"panorama/browser/index.html":  Preview + "/index.html",
-	"panorama/browser/preview.css": Preview + "/preview.css",
-	"panorama/browser/panels.css":  Preview + "/panels.css",
-	"studio/web/index.html":        Studio + "/index.html",
-	"studio/web/studio.css":        Studio + "/studio.css",
+	"panorama/browser/index.html":    Preview + "/index.html",
+	"panorama/browser/preview.css":   Preview + "/preview.css",
+	"panorama/browser/panels.css":    Preview + "/panels.css",
+	"internal/studio/web/index.html": Studio + "/index.html",
+	"internal/studio/web/studio.css": Studio + "/studio.css",
 }
 
 // Library returns a directory holding the built library and renderer: one
@@ -446,7 +446,7 @@ func Build(ctx context.Context, source, out string) error {
 		{Preview + "/" + LayoutLibrary, api.BuildOptions{EntryPoints: []string{"panorama/src/layout.ts"}, Format: api.FormatIIFE, GlobalName: "Modlock", Target: api.ES2020, MinifySyntax: true}},
 		{Preview + "/preview.js", api.BuildOptions{EntryPoints: []string{"panorama/browser/preview.ts"}, Format: api.FormatIIFE, Target: api.ES2022, MinifySyntax: true}},
 		{Studio + "/studio.js", api.BuildOptions{
-			EntryPoints: []string{"studio/web/main.tsx"}, Format: api.FormatIIFE, Target: api.ES2022,
+			EntryPoints: []string{"internal/studio/web/main.tsx"}, Format: api.FormatIIFE, Target: api.ES2022,
 			JSX: api.JSXAutomatic, Define: map[string]string{"process.env.NODE_ENV": `"production"`},
 			MinifyWhitespace: true, MinifyIdentifiers: true, MinifySyntax: true,
 		}},

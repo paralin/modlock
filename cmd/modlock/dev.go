@@ -13,8 +13,8 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/internal/preview"
 	"github.com/paralin/modlock/js"
-	"github.com/paralin/modlock/preview"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
 	"github.com/pkg/errors"
