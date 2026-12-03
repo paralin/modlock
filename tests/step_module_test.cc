@@ -1,0 +1,207 @@
+#include "modlock/step/step_module.h"
+
+#include <array>
+#include <bit>
+#include <chrono>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <wasmtime.hh>
+
+#include "gtest/gtest.h"
+
+namespace {
+
+using modlock::step::Command;
+using modlock::step::Motion;
+using modlock::step::State;
+using modlock::step::StepEngine;
+using modlock::step::StepModule;
+using modlock::step::Traps;
+namespace io = modlock::step::io;
+
+// Server is the engine a server steps with: Wasmtime's signal handlers
+// catch traps, as they do for the process's other engines. It is created
+// first, as in a server, where the mod runtime's engine exists before any
+// step module loads.
+const StepEngine& Server() {
+  static const StepEngine engine(Traps::kSignals);
+  return engine;
+}
+
+// kBase is where the test modules place their exchange region.
+constexpr uint32_t kBase = 1024;
+
+// At returns the region field's address in a test module's memory.
+uint32_t At(size_t field) {
+  return kBase + static_cast<uint32_t>(field);
+}
+
+// Wasm assembles a step module whose step runs body.
+std::vector<uint8_t> Wasm(const std::string& body, const std::string& extra = "") {
+  const auto text = std::format(R"((module
+  {}
+  (memory (export "memory") 1)
+  (func (export "step_io") (result i32) (i32.const {}))
+  (func (export "step") (local $dt f32)
+    {}))
+)",
+                                extra, kBase, body);
+  auto wasm = wasmtime::wat2wasm(text);
+  EXPECT_TRUE(wasm) << text;
+  return wasm ? wasm.ok() : std::vector<uint8_t>{};
+}
+
+// Glide accelerates along the forward axis, integrates the origin, counts
+// its steps in the state block, and stores 0/0 and a square root there, so
+// the block depends on float results and on NaN canonicalization.
+std::vector<uint8_t> Glide() {
+  return Wasm(std::format(
+      R"((local.set $dt (f32.load (i32.const {0})))
+    (f32.store (i32.const {3})
+      (f32.add (f32.load (i32.const {3}))
+        (f32.mul (f32.mul (f32.load (i32.const {1})) (f32.const 800)) (local.get $dt))))
+    (f32.store (i32.const {2})
+      (f32.add (f32.load (i32.const {2})) (f32.mul (f32.load (i32.const {3})) (local.get $dt))))
+    (i32.store (i32.const {5}) (i32.const 0))
+    (i32.store (i32.const {6}) (i32.const 12))
+    (i32.store (i32.const {7}) (i32.add (i32.load (i32.const {7})) (i32.const 1)))
+    (f32.store (i32.const {8}) (f32.div (f32.load (i32.const {4})) (f32.load (i32.const {4}))))
+    (f32.store (i32.const {9}) (f32.sqrt (f32.load (i32.const {2}))))
+)",
+      At(io::kSeconds), At(io::kForward), At(io::kOrigin), At(io::kVelocity), At(io::kVelocity + 8),
+      At(io::kGrounded), At(io::kStateSize), At(io::kState), At(io::kState + 4),
+      At(io::kState + 8)));
+}
+
+// Forward is a full-tick command that pushes forward.
+Command Forward(int32_t number) {
+  return Command{.number = number,
+                 .seconds = modlock::step::CommandSeconds({0, 1}, {0.0f, 1.0f}),
+                 .forward = 1.0f};
+}
+
+// Bytes returns the motion and state as the bytes a step compares on.
+std::vector<uint8_t> Bytes(const Motion& motion, const State& state) {
+  std::vector<uint8_t> out(sizeof(float) * 6 + 1 + sizeof(uint32_t) + state.bytes.size());
+  auto* at = out.data();
+  std::memcpy(at, motion.origin.data(), sizeof(float) * 3);
+  std::memcpy(at + 12, motion.velocity.data(), sizeof(float) * 3);
+  at[24] = motion.grounded ? 1 : 0;
+  std::memcpy(at + 25, &state.size, sizeof(uint32_t));
+  std::memcpy(at + 29, state.bytes.data(), state.bytes.size());
+  return out;
+}
+
+TEST(StepModule, StepsAreBitIdenticalFromSerializedState) {
+  // Two loads of the same bytes stand for the server and a player's game,
+  // which detects traps by explicit checks rather than signals.
+  const auto bytes = Glide();
+  const StepEngine game(Traps::kChecks);
+  auto server = StepModule::Load(Server(), bytes);
+  auto client = StepModule::Load(game, bytes);
+  ASSERT_TRUE(server) << server.error();
+  ASSERT_TRUE(client) << client.error();
+
+  // The server steps a run of commands from a grounded start.
+  Motion motion{.origin = {1, 2, 3}, .grounded = true};
+  State state;
+  for (int32_t number = 1; number <= 64; ++number) {
+    ASSERT_TRUE(server->Step(Forward(number), motion, state));
+  }
+
+  // Serialize what the server holds after command 64, as a correction
+  // carries it, and step command 65 from it on both sides.
+  const auto serialized = Bytes(motion, state);
+  Motion replayed_motion = motion;
+  State replayed;
+  replayed.size = state.size;
+  std::memcpy(replayed.bytes.data(), state.bytes.data(), state.size);
+  ASSERT_EQ(Bytes(replayed_motion, replayed), serialized);
+  ASSERT_TRUE(server->Step(Forward(65), motion, state));
+  ASSERT_TRUE(client->Step(Forward(65), replayed_motion, replayed));
+  EXPECT_EQ(Bytes(replayed_motion, replayed), Bytes(motion, state));
+
+  // The block counted every step, and 0/0 is the canonical NaN, not the
+  // CPU's own default NaN, which on x86 has the sign bit set.
+  uint32_t count = 0;
+  uint32_t nan = 0;
+  std::memcpy(&count, state.bytes.data(), 4);
+  std::memcpy(&nan, state.bytes.data() + 4, 4);
+  EXPECT_EQ(count, 65u);
+  EXPECT_EQ(nan, 0x7fc00000u);
+  EXPECT_EQ(state.size, 12u);
+  EXPECT_FALSE(motion.grounded);
+  EXPECT_GT(motion.origin[0], 1.0f);
+}
+
+TEST(StepModule, FailuresLeaveMotionAndState) {
+  // Each failing step leaves the hero where it was.
+  const Motion start{.origin = {5, 6, 7}, .velocity = {1, 0, 0}, .grounded = true};
+  State block;
+  block.size = 1;
+  block.bytes[0] = 9;
+  // Both ways of detecting a trap fail the same steps.
+  const StepEngine game(Traps::kChecks);
+  const auto expect_failure = [&](const std::vector<uint8_t>& wasm, std::string_view reason) {
+    for (const auto* engine : {&Server(), &game}) {
+      auto module = StepModule::Load(*engine, wasm);
+      ASSERT_TRUE(module) << module.error();
+      Motion motion = start;
+      State state = block;
+      auto stepped = module->Step(Forward(1), motion, state);
+      ASSERT_FALSE(stepped);
+      EXPECT_NE(stepped.error().find(reason), std::string::npos) << stepped.error();
+      EXPECT_EQ(Bytes(motion, state), Bytes(start, block));
+    }
+  };
+  expect_failure(Wasm("(unreachable)"), "trapped");
+  // Bounds are checked in code, not by a signal from a guard page.
+  expect_failure(Wasm("(drop (i32.load (i32.const -16)))"), "trapped");
+  expect_failure(Wasm("(loop $forever (br $forever))"), "fuel");
+  expect_failure(Wasm(std::format("(f32.store (i32.const {}) (f32.const inf))", At(io::kOrigin))),
+                 "not finite");
+  expect_failure(
+      Wasm(std::format("(i32.store (i32.const {}) (i32.const 257))", At(io::kStateSize))),
+      "over 256");
+}
+
+TEST(StepModule, LoadRefusesImportsAndMissingExports) {
+  auto imports =
+      StepModule::Load(Server(), Wasm("", R"((import "env" "clock" (func (result f64))))"));
+  ASSERT_FALSE(imports);
+  EXPECT_NE(imports.error().find("imports"), std::string::npos);
+
+  auto bare = wasmtime::wat2wasm(R"((module (memory (export "memory") 1)))");
+  ASSERT_TRUE(bare);
+  auto missing = StepModule::Load(Server(), bare.ok_ref());
+  ASSERT_FALSE(missing);
+  EXPECT_NE(missing.error().find("step_io"), std::string::npos);
+
+  const std::vector<uint8_t> garbage{0, 1, 2, 3};
+  EXPECT_FALSE(StepModule::Load(Server(), garbage));
+}
+
+TEST(StepModule, StepWallTime) {
+  // One step is a fresh instance plus the module's own work; report its
+  // wall time for the movement cost at the game's tick rate.
+  auto module = StepModule::Load(Server(), Glide());
+  ASSERT_TRUE(module) << module.error();
+  Motion motion;
+  State state;
+  constexpr int kSteps = 20000;
+  const auto start = std::chrono::steady_clock::now();
+  for (int32_t number = 1; number <= kSteps; ++number) {
+    ASSERT_TRUE(module->Step(Forward(number), motion, state));
+  }
+  const std::chrono::duration<double, std::micro> elapsed =
+      std::chrono::steady_clock::now() - start;
+  const double per_step = elapsed.count() / kSteps;
+  std::cout << "step wall time: " << per_step << " us; at 64 Hz " << per_step * 64 / 1000
+            << " ms of a core per player per second\n";
+}
+
+}  // namespace

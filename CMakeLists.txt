@@ -198,6 +198,7 @@ add_library(modlock_sdk SHARED
   src/quake/player_movement.cc
   src/render/world_effect_game_factory.cc
   src/render/world_text_game_factory.cc
+  src/step/step_module.cc
   src/wasm/instance.cc
   src/wasm/stack_samples.cc
   src/wasm/runtime.cc
@@ -662,6 +663,7 @@ if(BUILD_TESTING)
   add_custom_target(extension_go_wasm DEPENDS ${extension_go_wasm})
   add_executable(modlock_mod_tests
     tests/host_fixtures_test.cc
+    tests/step_module_test.cc
     tests/wasm_host_test.cc
     tests/wasm_instance_test.cc
     src/host_app/control/control.pb.cc
