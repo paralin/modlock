@@ -15,7 +15,6 @@ import (
 	"maps"
 	"runtime"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -46,9 +45,6 @@ type Reader struct {
 
 	// epoch is the want epoch the next frame answers, 0 before any want.
 	epoch atomic.Uint32
-
-	// running holds one Run at a time.
-	running sync.Mutex
 }
 
 // LoadSDL loads the SDL3 library at path for every later Open, for an
@@ -90,8 +86,8 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error) 
 // before the first frame. An error before ready means SDL could not start.
 func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, ready func()) error {
 	// SDL reads devices on the thread that started it.
-	r.running.Lock()
-	defer r.running.Unlock()
+	r.lib.running.Lock()
+	defer r.lib.running.Unlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 

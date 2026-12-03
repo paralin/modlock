@@ -183,7 +183,17 @@ func TestFeedCarriesAGuestsDevices(t *testing.T) {
 	// The guest's client feeds while unwatched, and nothing arrives.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	go FeedHost(ctx, client)
+	// Wait for the feed's reader to close its devices before the next test,
+	// which shares SDL's event queue.
+	fed := make(chan struct{})
+	go func() {
+		defer close(fed)
+		FeedHost(ctx, client)
+	}()
+	defer func() {
+		cancel()
+		<-fed
+	}()
 	select {
 	case f := <-frames:
 		t.Fatalf("frames before a watch: %v", f)

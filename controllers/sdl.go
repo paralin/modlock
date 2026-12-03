@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -74,6 +75,11 @@ func (g sdlGUID) String() string {
 // sdlLib holds the SDL3 functions the reader calls, resolved from a loaded
 // library. Every pointer is an SDL handle owned by SDL.
 type sdlLib struct {
+	// running holds one reader's Run at a time in the process. SDL keeps one
+	// event queue per process, so a second reader pumping it would take the
+	// first one's hotplug and input events.
+	running sync.Mutex
+
 	SetHint          func(name, value string) bool
 	InitSubSystem    func(flags uint32) bool
 	QuitSubSystem    func(flags uint32)
