@@ -20,6 +20,7 @@ func (c *sdlCache) load() (*sdlLib, error) {
 		if err != nil {
 			return nil, err
 		}
+		lib.configure()
 		c.lib = lib
 	}
 	return c.lib, nil
@@ -34,6 +35,7 @@ func (c *sdlCache) loadPath(path string) error {
 		if err != nil {
 			return err
 		}
+		lib.configure()
 		c.lib = lib
 	}
 	return nil

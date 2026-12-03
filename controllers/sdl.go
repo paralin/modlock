@@ -163,6 +163,23 @@ func (lib *sdlLib) register(resolve func(string) (uintptr, error)) error {
 	return nil
 }
 
+// configure sets the process-wide hints the reader relies on. SDL reads some
+// of them only when a subsystem starts, so the cache calls it once, when it
+// keeps the library and before anything starts SDL.
+//
+// The reader reads devices in the background and leaves their reports and
+// lights as other programs set them. It reads them only through the system's
+// own drivers: SDL's libusb backend opens raw USB devices, which a desktop
+// can hold behind a permission prompt that blocks SDL_InitSubSystem until
+// someone answers it.
+func (lib *sdlLib) configure() {
+	lib.SetHint("SDL_HIDAPI_LIBUSB", "0")
+	lib.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+	lib.SetHint("SDL_JOYSTICK_ENHANCED_REPORTS", "0")
+	lib.SetHint("SDL_JOYSTICK_HIDAPI_PS5_PLAYER_LED", "0")
+	lib.SetHint("SDL_JOYSTICK_THREAD", "1")
+}
+
 // joysticks returns the ids of the attached joysticks.
 func (lib *sdlLib) joysticks() []uint32 {
 	// Ask SDL for the list, which the caller frees.

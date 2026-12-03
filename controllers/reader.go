@@ -89,13 +89,7 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error) 
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	// Read devices in the background, leaving their reports and lights as
-	// other programs set them.
 	lib := r.lib
-	lib.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
-	lib.SetHint("SDL_JOYSTICK_ENHANCED_REPORTS", "0")
-	lib.SetHint("SDL_JOYSTICK_HIDAPI_PS5_PLAYER_LED", "0")
-	lib.SetHint("SDL_JOYSTICK_THREAD", "1")
 
 	// Start SDL's joystick and gamepad layers, and wake them when ctx ends.
 	if !lib.InitSubSystem(sdlInitJoystick | sdlInitGamepad) {
