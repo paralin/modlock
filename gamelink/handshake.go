@@ -14,6 +14,12 @@ import (
 // closes promptly.
 const handshakeLimit = 15 * time.Second
 
+// ErrRefused reports that the host answered the handshake without admitting
+// the session: it closed the stream or declined, as a host does once it no
+// longer runs the server process the guest named. A link that drops, or a
+// host that never answers, fails with another error.
+var ErrRefused = errors.New("the game host refused this session")
+
 // handshake runs exchange on the game stream's control stream: the guest's
 // eight-byte big-endian server generation, then the host's one-byte
 // acceptance (1). Game packets flow only afterward.
@@ -41,13 +47,17 @@ func requestAdmission(ctx context.Context, stream io.ReadWriteCloser, generation
 			return err
 		}
 
-		// Wait for the host's answer.
+		// Wait for the host's answer. A host that closes the stream
+		// instead of answering refuses the session.
 		var accepted [1]byte
-		if _, err := io.ReadFull(stream, accepted[:]); err != nil {
-			return errors.Wrap(err, "the game host did not accept this session")
-		}
-		if accepted[0] != 1 {
-			return errors.New("the game host rejected this session")
+		_, err := io.ReadFull(stream, accepted[:])
+		switch {
+		case errors.Is(err, io.EOF):
+			return ErrRefused
+		case err != nil:
+			return errors.Wrap(err, "the game host did not answer this session")
+		case accepted[0] != 1:
+			return ErrRefused
 		}
 		return nil
 	})

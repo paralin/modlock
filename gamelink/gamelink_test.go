@@ -12,8 +12,9 @@ import (
 )
 
 // TestGameLink walks two guests through admission to one game server, checks
-// that the server sees each as its own client, then cancels an admission the
-// host never answers and ends a game that goes quiet.
+// that the server sees each as its own client, then refuses an admission the
+// host closes, cancels one the host never answers, and ends a game that goes
+// quiet.
 func TestGameLink(t *testing.T) {
 	// Run a game server that answers each packet to its sender.
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -35,6 +36,18 @@ func TestGameLink(t *testing.T) {
 		}
 		sources[source] = payload
 	}
+
+	// A host that no longer runs the generation closes the stream, which
+	// refuses the session.
+	refused, closer := net.Pipe()
+	go func() {
+		_, _ = io.ReadFull(closer, make([]byte, 8))
+		closer.Close()
+	}()
+	if err := requestAdmission(ctx, refused, 42); !errors.Is(err, ErrRefused) {
+		t.Fatalf("closed admission: %v", err)
+	}
+	refused.Close()
 
 	// A guest whose host never answers stops when its caller cancels.
 	pending, cancelPending := context.WithCancel(ctx)
