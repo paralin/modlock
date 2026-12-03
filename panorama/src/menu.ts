@@ -3,6 +3,7 @@
 // MenuQueue.tla models the one request that waits while something blocks it.
 
 import { type Menu, MenuMode } from '../../src/wasm/ui/ui.pb.js'
+import { buttonRest } from './button.js'
 import type { Panel, Panorama } from './draw.js'
 
 /** MenuHost reads the stock HUD and grants the menu its share of the cursor. */
@@ -81,6 +82,7 @@ export class Menus {
       )
       label.hittest = false
       Object.assign(opener.style, {
+        ...buttonRest,
         padding: '8px 16px',
         backgroundColor: '#39342d',
       })

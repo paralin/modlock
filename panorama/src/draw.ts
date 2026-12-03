@@ -80,6 +80,7 @@ import {
 import { LayoutBindings } from './binding.js'
 import { Voices } from './voice.js'
 import { type MenuHost, Menus, type Surface } from './menu.js'
+import { buttonRest } from './button.js'
 import { Documents, type Form } from './document.js'
 import {
   clamp,
@@ -2052,6 +2053,7 @@ export class Drawing {
     // Resolve its style and the styles laid over it, with the transition
     // that eases between them.
     const style: Record<string, string> = {
+      ...(type === 'Button' ? buttonRest : {}),
       ...(control === 'textEntry' ? entryLook : {}),
       ...(control === 'range' ? rangeLook : {}),
       ...(kind === Kind.DOCUMENT_INPUT

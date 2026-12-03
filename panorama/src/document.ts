@@ -3,6 +3,7 @@
 // calls the mod only after the final line completes the whole document.
 
 import type { DocumentInput } from '../../src/wasm/ui/ui.pb.js'
+import { buttonRest } from './button.js'
 import { base64Url, utf8 } from './data.js'
 import type { Panel, Panorama } from './draw.js'
 import type { MenuHost } from './menu.js'
@@ -105,6 +106,7 @@ export class Documents {
       border: '1px solid #847c6d',
     })
     Object.assign(submit.style, {
+      ...buttonRest,
       padding: '8px 16px',
       backgroundColor: '#39342d',
     })

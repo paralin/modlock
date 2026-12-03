@@ -587,13 +587,16 @@ test("draws the game's faces, styles, motion, hover and hero pictures", () => {
   const shown = () => root.children[root.children.length - 1]!.children
   const [button, hero, row, line] = shown()
 
-  // The button animates the fill and transform both of its styles write.
+  // The button animates the fill and transform both of its styles write. Its
+  // own zero border keeps the HUD sheet's hover border, which would widen it,
+  // off the panel.
   expect(button!.hittest).toBe(true)
   expect(button!.style).toMatchObject({
+    border: '0px none',
     backgroundColor: 'rgba(21, 22, 17, 1.000)',
     transform:
       'translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ) rotateZ( 0deg )',
-    transitionProperty: 'background-color, transform',
+    transitionProperty: 'border, background-color, transform',
     transitionDuration: '0.15s',
     transitionTimingFunction: 'ease-out',
   })
