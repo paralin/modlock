@@ -312,6 +312,18 @@ export type ServiceDone = (reply: string?, error: string?, failure: ServiceFailu
 -- runs.
 local waiting: { [number]: ServiceDone } = {}
 
+-- ConvarDone ends one queryConvarLater: with the variable's value as text and
+-- miss "none", or with no value and the miss that says why. A miss is timeout
+-- (no answer in time, or one the host could not read), left (the player
+-- disconnected or another player took the slot), refused (the client has no
+-- such variable, or will not tell) or unavailable (the host could not ask, as
+-- for a bot or a player still joining).
+export type ConvarDone = (value: string?, miss: ConvarMiss) -> ()
+
+-- queries maps each started console variable query's number to the function
+-- its end runs.
+local queries: { [number]: ConvarDone } = {}
+
 -- starts to settingChanges hold each event's handlers, which run in
 -- registration order.
 local starts: { (args: { string }) -> () } = {}
@@ -957,6 +969,53 @@ function modlock.callServiceLater(service: string, method: string, payload: stri
 		return
 	end
 	waiting[call] = done
+end
+
+-- hideoutHeroConvar is the client variable that holds the hideout's hero.
+modlock.hideoutHeroConvar = "citadel_hideout_hero_id"
+
+-- queryConvarLater asks player's client for the value of its console variable
+-- name and returns at once; done runs in a later frame with the answer, once,
+-- while the mod runs. The query waits timeout seconds, at most 30, which zero
+-- or nil also means.
+function modlock.queryConvarLater(player: Player, name: string, done: ConvarDone, timeout: number?)
+	-- A query the host refuses to start ends in the next frame as well, so
+	-- done never runs before this returns.
+	local query = player:startConvarQuery(name, math.floor((timeout or 0) * 1000))
+	if query == nil then
+		modlock.after(0, function()
+			done(nil, "unavailable")
+		end)
+		return
+	end
+	queries[query] = done
+end
+
+-- hideoutHero reads a positive hero identifier written in plain decimal, or
+-- returns nil for anything else.
+local function hideoutHero(value: string): number?
+	if not string.match(value, "^[1-9]%d*$") then
+		return nil
+	end
+	local hero = tonumber(value)
+	return if hero ~= nil and hero <= 0xFFFFFFFF then hero else nil
+end
+
+-- preferredHeroLater finds the hero player last chose in their hideout, the
+-- one the game's own hero picker starts on, as the identifier selectHero
+-- takes, and returns at once. done runs in a later frame with the hero, or
+-- with nil when the client gives no hero in time, so the mod leaves the
+-- player to choose:
+--
+--	modlock.preferredHeroLater(player, function(hero)
+--		if hero then player:selectHero(hero, team) end
+--	end)
+--
+-- The query waits timeout seconds, 10 by default.
+function modlock.preferredHeroLater(player: Player, done: (hero: number?) -> (), timeout: number?)
+	modlock.queryConvarLater(player, modlock.hideoutHeroConvar, function(value)
+		done(if value ~= nil then hideoutHero(value) else nil)
+	end, timeout or 10)
 end
 
 -- command calls handler when a player types /name in chat or their client
@@ -1784,6 +1843,20 @@ local handlers: ModHandlers = {
 			return
 		end
 		done(event.payload, nil, "none")
+	end,
+
+	convarAnswered = function(event)
+		-- A number the mod no longer waits for is ignored.
+		local done = queries[event.query]
+		if done == nil then
+			return
+		end
+		queries[event.query] = nil
+		if event.miss ~= nil and event.miss ~= "none" then
+			done(nil, event.miss)
+			return
+		end
+		done(event.value, "none")
 	end,
 
 	npcsRestored = function(event)

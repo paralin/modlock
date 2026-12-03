@@ -292,6 +292,61 @@ _ = p.Heal(250)
 
 </Samples>
 
+## Start on the player's own hero
+
+A player who joins through the team screen starts on the hero they last chose
+in their hideout, the same hero the game's own picker starts on. The host asks
+the player's client for it while they choose a side. If the answer is late or
+missing, the player picks a hero as usual.
+
+A mod that seats players itself can do the same with `preferredHero`. It asks
+the client, then gives back the hero's identifier, which `selectHero` takes,
+or nothing when the client gives no hero within 10 seconds. A player who has
+no hero is left to choose one.
+
+<Samples>
+
+```ts
+onPlayerJoin(async ({ connection }) => {
+  const hero = await preferredHero(connection.player)
+  connection.player.selectHero(hero ?? 'abrams', 2)
+})
+```
+
+```luau
+modlock.onPlayerJoin(function(joined)
+	local player = joined.connection.player
+	modlock.preferredHeroLater(player, function(hero)
+		player:selectHero(hero or "abrams", 2)
+	end)
+end)
+```
+
+```python
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    player = event.connection.player
+    modlock.preferred_hero_later(player, lambda hero: player.select_hero(hero or "abrams", 2))
+```
+
+```go
+p.PreferredHeroLater(0, func(hero uint32, ok bool) {
+	if ok {
+		_, _ = p.SelectHero(hero, 2)
+		return
+	}
+	_, _ = p.SelectHero("abrams", 2)
+})
+```
+
+</Samples>
+
+`queryConvar` (`queryConvarLater` in Luau, `query_convar_later` in Python and
+`QueryConvarLater` in Go) reads any client console variable the same way. It
+ends once, either with the value as text or with a reason there is none:
+`timeout`, `left` when the player disconnected, `refused` when the client has
+no such variable, or `unavailable` when the host could not ask, as for a bot.
+
 ## Spectate without leaving
 
 A player who is out of the round can watch it while keeping their hero, so the

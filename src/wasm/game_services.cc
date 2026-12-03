@@ -47,6 +47,20 @@ std::expected<const gameinterop::FullUpdates*, std::string> GameServices::FullUp
   return &*full_updates_;
 }
 
+std::expected<gameinterop::ClientConvarQueries*, std::string> GameServices::ConvarQueries() {
+  if (!convar_queries_) {
+    convar_queries_.emplace(gameinterop::ClientConvarQueries::Install());
+    if (!*convar_queries_) {
+      std::cerr << "console variable queries are unavailable: " << convar_queries_->error()
+                << '\n';
+    }
+  }
+  if (!*convar_queries_) {
+    return std::unexpected(convar_queries_->error());
+  }
+  return &**convar_queries_;
+}
+
 std::expected<void, std::string> GameServices::ServerCommand(std::string command) {
   // Refuse a line that reaches outside the game.
   if (auto refused = RefuseConsoleLine(command); !refused.empty()) {

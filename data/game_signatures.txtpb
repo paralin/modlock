@@ -960,3 +960,16 @@ slots {
   pattern: "40 53 48 83 EC 20 48 8B 01 48 8B DA 49 8B D0 FF 90 D8 00 00 00"
   shape: "SchemaEnumInfoData_t* ISchemaSystemTypeScope::FindDeclaredEnum(const char*)"
 }
+
+# The engine registers this method for clc_RespondCvarValue through a delegate
+# thunk that jumps to the table's +0x130 entry. Deadlock's entry is the shared
+# stub that returns true, and it is the only entry of the table that starts
+# with that stub, so ClientConvarQueries hooks it only while it still is.
+slots {
+  id: "server-side-client.respond-cvar-value"
+  module: "engine2.dll"
+  class_name: "CServerSideClient"
+  index: 38
+  pattern: "B0 01 C3"
+  shape: "bool CServerSideClient::ProcessRespondCvarValue(const CNetMessagePB<clc_RespondCvarValue, CCLCMsg_RespondCvarValue>&)"
+}

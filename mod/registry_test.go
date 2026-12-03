@@ -139,4 +139,42 @@ func TestRegistryFoldsAndCompletion(t *testing.T) {
 	if completions != 1 {
 		t.Fatalf("completed %d times", completions)
 	}
+
+	// A console variable query the host cannot start ends unavailable after
+	// QueryConvarLater returns, and a hero preselect then gives no hero.
+	var misses []ConvarMiss
+	PlayerOf(1).QueryConvarLater(HideoutHeroConvar, 0, func(_ string, miss ConvarMiss) { misses = append(misses, miss) })
+	heroes := 0
+	PlayerOf(1).PreferredHeroLater(0, func(_ uint32, ok bool) {
+		heroes++
+		if ok {
+			t.Fatal("unstarted preselect gave a hero")
+		}
+	})
+	if len(misses) != 0 || heroes != 0 {
+		t.Fatal("unstarted query ended before returning")
+	}
+	frame(0)
+	if !slices.Equal(misses, []ConvarMiss{ConvarMissUnavailable}) || heroes != 1 {
+		t.Fatalf("unstarted query: %v, %d", misses, heroes)
+	}
+
+	// An answered query ends once, even when its end reenters with the same
+	// event, and only a plain positive decimal counts as a hero.
+	queries := convarQueries{waiting: map[uint64]func(string, ConvarMiss){}}
+	answer := &ConvarAnsweredEvent{Query: 4, Value: "15"}
+	queries.waiting[4] = func(value string, miss ConvarMiss) {
+		misses = append(misses, miss)
+		_ = queries.ConvarAnswered(answer)
+	}
+	_ = queries.ConvarAnswered(answer)
+	_ = queries.ConvarAnswered(&ConvarAnsweredEvent{Query: 4, Miss: ConvarMissTimeout})
+	if !slices.Equal(misses, []ConvarMiss{ConvarMissUnavailable, ConvarMissNone}) {
+		t.Fatalf("answered query: %v", misses)
+	}
+	for value, want := range map[string]uint32{"15": 15, "0": 0, "015": 0, "+3": 0, "-1": 0, "4294967296": 0, "4294967295": 4294967295} {
+		if hero, _ := hideoutHero(value); hero != want {
+			t.Errorf("hideoutHero(%q) = %d, want %d", value, hero, want)
+		}
+	}
 }

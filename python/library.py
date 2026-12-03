@@ -895,6 +895,64 @@ def call_service_later(
     _waiting[call] = done
 
 
+# ConvarDone ends one query_convar_later: with the variable's value as text
+# and miss "none", or with no value and the miss that says why. A miss is
+# timeout (no answer in time, or one the host could not read), left (the
+# player disconnected or another player took the slot), refused (the client
+# has no such variable, or will not tell) or unavailable (the host could not
+# ask, as for a bot or a player still joining).
+type ConvarDone = Callable[[str | None, ConvarMiss], object]
+
+# _queries maps each started console variable query's number to the function
+# its end runs.
+_queries: dict[int, ConvarDone] = {}
+
+# HIDEOUT_HERO_CONVAR is the client variable that holds the hideout's hero.
+HIDEOUT_HERO_CONVAR = "citadel_hideout_hero_id"
+
+
+def query_convar_later(player: Player, name: str, done: ConvarDone, timeout: float = 0.0) -> None:
+    """query_convar_later asks player's client for the value of its console
+    variable name and returns at once; done runs in a later frame with the
+    answer, once, while the mod runs. The query waits timeout seconds, at
+    most 30, which zero also means."""
+    # A query the host refuses to start ends in the next frame as well, so
+    # done never runs before this returns.
+    query = player.start_convar_query(name, int(timeout * 1000))
+    if query is None:
+        after(0, lambda: done(None, "unavailable"))
+        return
+    _queries[query] = done
+
+
+def preferred_hero_later(
+    player: Player, done: Callable[[int | None], object], timeout: float = 10.0
+) -> None:
+    """preferred_hero_later finds the hero player last chose in their
+    hideout, the one the game's own hero picker starts on, as the identifier
+    select_hero takes, and returns at once. done runs in a later frame with
+    the hero, or with None when the client gives no hero in time, so the mod
+    leaves the player to choose:
+
+        preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, team))
+    """
+    query_convar_later(
+        player,
+        HIDEOUT_HERO_CONVAR,
+        lambda value, _: done(None if value is None else _hideout_hero(value)),
+        timeout,
+    )
+
+
+def _hideout_hero(value: str) -> int | None:
+    """_hideout_hero reads a positive hero identifier written in plain
+    decimal, or returns None for anything else."""
+    if not value.isascii() or not value.isdigit() or str(int(value)) != value:
+        return None
+    hero = int(value)
+    return hero if 0 < hero <= 0xFFFFFFFF else None
+
+
 def _schedule(delay: float, run: Callable[[], float | None]) -> Timer:
     entry = _Entry(delay, run)
     _entries.append(entry)
@@ -1624,6 +1682,17 @@ def _service_replied(event: ServiceRepliedEvent) -> None:
     done(event.payload, None, "none")
 
 
+def _convar_answered(event: ConvarAnsweredEvent) -> None:
+    # A number the mod no longer waits for is ignored.
+    done = _queries.pop(event.query, None)
+    if done is None:
+        return
+    if event.miss not in (None, "none"):
+        done(None, event.miss)
+        return
+    done(event.value, "none")
+
+
 def _launch(event: LaunchEvent) -> None:
     for handler in _launches:
         handler(event)
@@ -1717,6 +1786,7 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "ui_window": _ui_window,
     "serve": _serve,
     "service_replied": _service_replied,
+    "convar_answered": _convar_answered,
     "damage": _damage,
     "damaged": _damaged,
     "killed": _killed,

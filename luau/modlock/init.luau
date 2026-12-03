@@ -243,6 +243,21 @@ local TextVerticalAlign: { [any]: any } = {
 	top = 2,
 }
 
+-- ConvarMiss says why a console variable query ended without a value.
+export type ConvarMiss = "none" | "timeout" | "left" | "refused" | "unavailable"
+local ConvarMiss: { [any]: any } = {
+	[0] = "none",
+	none = 0,
+	[1] = "timeout",
+	timeout = 1,
+	[2] = "left",
+	left = 2,
+	[3] = "refused",
+	refused = 3,
+	[4] = "unavailable",
+	unavailable = 4,
+}
+
 -- DisconnectReason is why the server dropped a connection, numbered as the
 -- game's ENetworkDisconnectionReason.
 export type DisconnectReason = "shutdown" | "disconnectByUser" | "disconnectByServer" | "lost" | "overflow" | "steamBanned" | "steamInuse" | "steamTicket" | "steamLogon" | "steamAuthcancelled" | "steamAuthalreadyused" | "steamAuthinvalid" | "steamVacbanstate" | "steamLoggedInElsewhere" | "steamVacCheckTimedout" | "steamDropped" | "steamOwnership" | "serverinfoOverflow" | "tickmsgOverflow" | "stringtablemsgOverflow" | "deltaentmsgOverflow" | "tempentmsgOverflow" | "soundsmsgOverflow" | "snapshotoverflow" | "snapshoterror" | "reliableoverflow" | "baddeltatick" | "nomoresplits" | "timedout" | "disconnected" | "leavingsplit" | "differentclasstables" | "badrelaypassword" | "badspectatorpassword" | "hltvrestricted" | "nospectators" | "hltvunavailable" | "hltvstop" | "kicked" | "banadded" | "kickbanadded" | "hltvdirect" | "pureserverClientextra" | "pureserverMismatch" | "usercmd" | "rejectedByGame" | "messageParseError" | "invalidMessageError" | "badServerPassword" | "directConnectReservation" | "connectionFailure" | "noPeerGroupHandlers" | "reconnection" | "loopshutdown" | "loopdeactivate" | "hostEndgame" | "loopLevelloadActivate" | "createServerFailed" | "exiting" | "requestHoststateIdle" | "requestHoststateHltvrelay" | "clientConsistencyFail" | "clientUnableToCrcMap" | "clientNoMap" | "clientDifferentMap" | "serverRequiresSteam" | "steamDenyMisc" | "steamDenyBadAntiCheat" | "serverShutdown" | "replayIncompatible" | "connectRequestTimedout" | "serverIncompatible" | "localproblemManyrelays" | "localproblemHostedserverprimaryrelay" | "localproblemNetworkconfig" | "localproblemOther" | "remoteTimeout" | "remoteTimeoutConnecting" | "remoteOther" | "remoteBadcrypt" | "remoteCertnottrusted" | "unusual" | "internalError" | "rejectBadchallenge" | "rejectNolobby" | "rejectBackgroundMap" | "rejectSinglePlayer" | "rejectHiddenGame" | "rejectLanrestrict" | "rejectBadpassword" | "rejectServerfull" | "rejectInvalidreservation" | "rejectFailedchannel" | "rejectConnectFromLobby" | "rejectReservedForLobby" | "rejectInvalidkeylength" | "rejectOldprotocol" | "rejectNewprotocol" | "rejectInvalidconnection" | "rejectInvalidcertlen" | "rejectInvalidsteamcertlen" | "rejectSteam" | "rejectServerauthdisabled" | "rejectServercdkeyauthinvalid" | "rejectBanned" | "kickedTeamkilling" | "kickedTkStart" | "kickedUntrustedaccount" | "kickedConvictedaccount" | "kickedCompetitivecooldown" | "kickedTeamhurting" | "kickedHostagekilling" | "kickedVotedoff" | "kickedIdle" | "kickedSuicide" | "kickedNosteamlogin" | "kickedNosteamticket" | "kickedInputautomation" | "kickedVacnetabnormalbehavior" | "kickedInsecureclient"
@@ -2216,6 +2231,36 @@ modlock.RestoredEvent = {
 	end,
 }
 
+-- ConvarAnsweredEvent ends one StartConvarQuery.
+export type ConvarAnsweredEvent = {
+	-- query is the number StartConvarQuery returned.
+	query: number,
+	-- player is the player whose client was asked.
+	player: Player,
+	-- value is the console variable's value as text, when miss is none.
+	value: string,
+	-- miss says why the query ended without a value.
+	miss: ConvarMiss?,
+}
+
+-- ConvarAnsweredEvent holds the constructor of a ConvarAnsweredEvent.
+modlock.ConvarAnsweredEvent = {
+	-- of returns a ConvarAnsweredEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		query: number?,
+		player: Player?,
+		value: string?,
+		miss: ConvarMiss?,
+	}?): ConvarAnsweredEvent
+		local value = wire.decode(schema, "ConvarAnsweredEvent", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- PlayersChangedEvent holds every player slot with a seat, connected or
 -- away, as Players lists them.
 export type PlayersChangedEvent = {
@@ -3652,6 +3697,14 @@ export type Player = {
 	-- press presses buttons at the player's next input, even through a block.
 	-- A bot presses them as a player would.
 	press: (self: Player, buttons: number) -> boolean,
+	-- startConvarQuery asks the player's client for the value of one of its
+	-- console variables and returns at once with a number; the answer arrives
+	-- in a later frame as a ConvarAnswered event carrying that number. Every
+	-- query ends once: with the value, the client's refusal, a timeout or the
+	-- player's disconnect. Only a fully connected human can be asked. The host
+	-- waits at most 30 seconds, or the query's shorter timeout, and drops the
+	-- mod's waiting queries when the mod stops or reloads.
+	startConvarQuery: (self: Player, name: string, timeoutMilliseconds: number) -> number?,
 	-- kill kills a player's hero, crediting no one.
 	kill: (self: Player) -> boolean,
 	-- setVelocity replaces the motion of a player's hero without moving it.
@@ -4126,6 +4179,21 @@ end
 -- A bot presses them as a player would.
 function Player.press(self: Player, buttons: number): boolean
 	return call("Press", "PlayerInputRequest", { player = self, buttons = buttons }) ~= nil
+end
+
+-- startConvarQuery asks the player's client for the value of one of its
+-- console variables and returns at once with a number; the answer arrives
+-- in a later frame as a ConvarAnswered event carrying that number. Every
+-- query ends once: with the value, the client's refusal, a timeout or the
+-- player's disconnect. Only a fully connected human can be asked. The host
+-- waits at most 30 seconds, or the query's shorter timeout, and drops the
+-- mod's waiting queries when the mod stops or reloads.
+function Player.startConvarQuery(self: Player, name: string, timeoutMilliseconds: number): number?
+	local response = call("StartConvarQuery", "StartConvarQueryRequest", { player = self, name = name, timeoutMilliseconds = timeoutMilliseconds }, "ConvarQueryStarted")
+	if response == nil then
+		return nil
+	end
+	return response.query
 end
 
 -- kill kills a player's hero, crediting no one.
@@ -5508,6 +5576,12 @@ schema.RestoredEvent = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "error", kind = "string" },
 }
+schema.ConvarAnsweredEvent = {
+	{ number = 1, name = "query", kind = "uint64" },
+	{ number = 2, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 3, name = "value", kind = "string" },
+	{ number = 4, name = "miss", kind = "enum", enum = ConvarMiss },
+}
 schema.PlayersChangedEvent = {
 	{ number = 1, name = "players", kind = "message", repeated = true, message = "Connection" },
 }
@@ -5745,6 +5819,14 @@ schema.BotOptions = {
 }
 schema.BotResponse = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+}
+schema.StartConvarQueryRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "name", kind = "string" },
+	{ number = 3, name = "timeoutMilliseconds", kind = "uint32" },
+}
+schema.ConvarQueryStarted = {
+	{ number = 1, name = "query", kind = "uint64" },
 }
 schema.SettingChangedEvent = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -6969,6 +7051,8 @@ export type ModHandlers = {
 	serve: (event: ServiceCall) -> ServiceReply,
 	-- serviceReplied ends one StartServiceCall, in a frame after the call.
 	serviceReplied: (event: ServiceRepliedEvent) -> (),
+	-- convarAnswered ends one StartConvarQuery, in a frame after the query.
+	convarAnswered: (event: ConvarAnsweredEvent) -> (),
 	-- damage offers one hit before the game applies it, while the mod asked
 	-- for damage. The mod's answer may block the hit or change its amount.
 	damage: (event: DamageEvent) -> DamageResult,
@@ -7063,6 +7147,7 @@ local events: { [string]: { request: string, response: string, handler: string }
 	UiWindow = { request = "UiWindowEvent", response = "Empty", handler = "uiWindow" },
 	Serve = { request = "ServiceCall", response = "ServiceReply", handler = "serve" },
 	ServiceReplied = { request = "ServiceRepliedEvent", response = "Empty", handler = "serviceReplied" },
+	ConvarAnswered = { request = "ConvarAnsweredEvent", response = "Empty", handler = "convarAnswered" },
 	Damage = { request = "DamageEvent", response = "DamageResult", handler = "damage" },
 	Damaged = { request = "DamagedEvent", response = "Empty", handler = "damaged" },
 	Killed = { request = "KillEvent", response = "Empty", handler = "killed" },
@@ -7420,6 +7505,18 @@ export type ServiceDone = (reply: string?, error: string?, failure: ServiceFailu
 -- waiting maps each started service call's number to the function its end
 -- runs.
 local waiting: { [number]: ServiceDone } = {}
+
+-- ConvarDone ends one queryConvarLater: with the variable's value as text and
+-- miss "none", or with no value and the miss that says why. A miss is timeout
+-- (no answer in time, or one the host could not read), left (the player
+-- disconnected or another player took the slot), refused (the client has no
+-- such variable, or will not tell) or unavailable (the host could not ask, as
+-- for a bot or a player still joining).
+export type ConvarDone = (value: string?, miss: ConvarMiss) -> ()
+
+-- queries maps each started console variable query's number to the function
+-- its end runs.
+local queries: { [number]: ConvarDone } = {}
 
 -- starts to settingChanges hold each event's handlers, which run in
 -- registration order.
@@ -8066,6 +8163,53 @@ function modlock.callServiceLater(service: string, method: string, payload: stri
 		return
 	end
 	waiting[call] = done
+end
+
+-- hideoutHeroConvar is the client variable that holds the hideout's hero.
+modlock.hideoutHeroConvar = "citadel_hideout_hero_id"
+
+-- queryConvarLater asks player's client for the value of its console variable
+-- name and returns at once; done runs in a later frame with the answer, once,
+-- while the mod runs. The query waits timeout seconds, at most 30, which zero
+-- or nil also means.
+function modlock.queryConvarLater(player: Player, name: string, done: ConvarDone, timeout: number?)
+	-- A query the host refuses to start ends in the next frame as well, so
+	-- done never runs before this returns.
+	local query = player:startConvarQuery(name, math.floor((timeout or 0) * 1000))
+	if query == nil then
+		modlock.after(0, function()
+			done(nil, "unavailable")
+		end)
+		return
+	end
+	queries[query] = done
+end
+
+-- hideoutHero reads a positive hero identifier written in plain decimal, or
+-- returns nil for anything else.
+local function hideoutHero(value: string): number?
+	if not string.match(value, "^[1-9]%d*$") then
+		return nil
+	end
+	local hero = tonumber(value)
+	return if hero ~= nil and hero <= 0xFFFFFFFF then hero else nil
+end
+
+-- preferredHeroLater finds the hero player last chose in their hideout, the
+-- one the game's own hero picker starts on, as the identifier selectHero
+-- takes, and returns at once. done runs in a later frame with the hero, or
+-- with nil when the client gives no hero in time, so the mod leaves the
+-- player to choose:
+--
+--	modlock.preferredHeroLater(player, function(hero)
+--		if hero then player:selectHero(hero, team) end
+--	end)
+--
+-- The query waits timeout seconds, 10 by default.
+function modlock.preferredHeroLater(player: Player, done: (hero: number?) -> (), timeout: number?)
+	modlock.queryConvarLater(player, modlock.hideoutHeroConvar, function(value)
+		done(if value ~= nil then hideoutHero(value) else nil)
+	end, timeout or 10)
 end
 
 -- command calls handler when a player types /name in chat or their client
@@ -8893,6 +9037,20 @@ local handlers: ModHandlers = {
 			return
 		end
 		done(event.payload, nil, "none")
+	end,
+
+	convarAnswered = function(event)
+		-- A number the mod no longer waits for is ignored.
+		local done = queries[event.query]
+		if done == nil then
+			return
+		end
+		queries[event.query] = nil
+		if event.miss ~= nil and event.miss ~= "none" then
+			done(nil, event.miss)
+			return
+		end
+		done(event.value, "none")
 	end,
 
 	npcsRestored = function(event)

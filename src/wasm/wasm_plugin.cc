@@ -431,8 +431,9 @@ void WasmPlugin::Halt() {
   tuned_ = false;
 
   // Drop the movement, the subscriptions, the started service calls and
-  // the game state.
+  // console variable queries, and the game state.
   service_calls_.Drop();
+  DropConvarQueries();
   workers_.clear();
   host_.Notify([&](WasmHostObserver& observer) { observer.Halted(name_); });
   movement_.reset();
@@ -703,8 +704,10 @@ void WasmPlugin::Tick() {
     ReportCalls();
   }
 
-  // End the started service calls that ended, which need no game.
+  // End the started service calls and console variable queries that
+  // ended, which need no game.
   DeliverServiceReplies();
+  DeliverConvarAnswers();
 
   // Run the game's frame work, and deliver the frame to a mod that wants it.
   if (GameOpen()) {

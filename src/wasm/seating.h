@@ -3,11 +3,13 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 
 #include "src/wasm/match.pb.h"
+#include "wasm/hero_preselect.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/modifier_holds.h"
 #include "wasm/module.h"
@@ -78,6 +80,14 @@ class Seating final : public Module, public SeatingCalls {
   // SeatAssignedPlayer applies one pending host seat without choosing a hero.
   std::expected<void, std::string> SeatAssignedPlayer(int32_t slot, uint32_t generation,
                                                       uint64_t steam_id, int32_t team);
+  // PreselectQueries binds the preselect to the host's console variable
+  // queries, or returns nothing when they are unavailable.
+  std::optional<ConvarAsker> PreselectQueries();
+  // Preselect advances the preselect of a team-screen player who is still
+  // choosing, on team 0, or who reached team, their side, and gives the
+  // latter the hero their client answered while they have none.
+  void Preselect(int32_t slot, uint32_t generation, uint64_t steam_id, int32_t team,
+                 int32_t current);
 
   // SeatPlayers seats each player who has no team on the smaller side, with
   // no hero, while team seating or free-for-all is on. A host that cannot
@@ -104,6 +114,8 @@ class Seating final : public Module, public SeatingCalls {
   bool team_seating_ = false;
   std::set<uint32_t> ffa_held_;
   std::set<int32_t> seat_failed_;
+  // preselect_ holds each team-screen player's hideout hero query.
+  HeroPreselect preselect_;
   // assignments_ survives Clear: the host owns it, independently of the mod.
   TeamSeating assignments_;
 };

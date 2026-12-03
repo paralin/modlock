@@ -16,6 +16,40 @@ message RestoredEvent {
   string error = 2;
 }
 
+// ConvarAnsweredEvent ends one StartConvarQuery.
+message ConvarAnsweredEvent {
+  // Query is the number StartConvarQuery returned.
+  uint64 query = 1;
+
+  // Player is the player whose client was asked.
+  int32 player = 2;
+
+  // Value is the console variable's value as text, when miss is none.
+  string value = 3;
+
+  // Miss says why the query ended without a value.
+  ConvarMiss miss = 4;
+}
+
+// ConvarMiss says why a console variable query ended without a value.
+enum ConvarMiss {
+  // CONVAR_MISS_NONE is a query the client answered with the value.
+  CONVAR_MISS_NONE = 0;
+  // CONVAR_MISS_TIMEOUT is a query that waited out its timeout. A reply the
+  // host cannot read ends this way too, since it names no query.
+  CONVAR_MISS_TIMEOUT = 1;
+  // CONVAR_MISS_LEFT is a query whose player disconnected before the answer
+  // arrived, or whose slot another player took.
+  CONVAR_MISS_LEFT = 2;
+  // CONVAR_MISS_REFUSED is a query the client answered without a value: it
+  // has no such variable, the name is a command, or the variable is protected.
+  CONVAR_MISS_REFUSED = 3;
+  // CONVAR_MISS_UNAVAILABLE is a query the host could not send, as when the
+  // player is a bot or not fully connected, or this game build cannot read
+  // answers. The libraries report it when StartConvarQuery fails.
+  CONVAR_MISS_UNAVAILABLE = 4;
+}
+
 // PlayersChangedEvent holds every player slot with a seat, connected or
 // away, as Players lists them.
 message PlayersChangedEvent {
@@ -829,4 +863,24 @@ message BotOptions {
 // BotResponse holds the bot AddBot added.
 message BotResponse {
   int32 player = 1;
+}
+
+// StartConvarQueryRequest asks a player's client for one of its console
+// variables.
+message StartConvarQueryRequest {
+  // Player is the slot of the player to ask.
+  int32 player = 1;
+
+  // Name is the console variable, such as citadel_hideout_hero_id.
+  string name = 2;
+
+  // TimeoutMilliseconds is how long the mod waits for the answer; zero or
+  // more than 30 seconds waits 30 seconds.
+  uint32 timeout_milliseconds = 3;
+}
+
+// ConvarQueryStarted numbers one started query.
+message ConvarQueryStarted {
+  // Query is the number the query's ConvarAnswered event carries.
+  uint64 query = 1;
 }

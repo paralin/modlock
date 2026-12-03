@@ -658,6 +658,15 @@ service Host {
   // answers this way too, in the next frame.
   rpc StartServiceCall(StartServiceCallRequest) returns (ServiceCallStarted);
 
+  // StartConvarQuery asks the player's client for the value of one of its
+  // console variables and returns at once with a number; the answer arrives
+  // in a later frame as a ConvarAnswered event carrying that number. Every
+  // query ends once: with the value, the client's refusal, a timeout or the
+  // player's disconnect. Only a fully connected human can be asked. The host
+  // waits at most 30 seconds, or the query's shorter timeout, and drops the
+  // mod's waiting queries when the mod stops or reloads.
+  rpc StartConvarQuery(modlock.wasm.players.StartConvarQueryRequest) returns (modlock.wasm.players.ConvarQueryStarted);
+
   // CreateEntity creates an entity the server knows by its designer name,
   // such as npc_trooper_boss or prop_dynamic, with spawn key values and fields
   // written before it spawns. The world removes it when the world ends;
@@ -932,6 +941,9 @@ service Mod {
 
   // ServiceReplied ends one StartServiceCall, in a frame after the call.
   rpc ServiceReplied(ServiceRepliedEvent) returns (Empty);
+
+  // ConvarAnswered ends one StartConvarQuery, in a frame after the query.
+  rpc ConvarAnswered(modlock.wasm.players.ConvarAnsweredEvent) returns (Empty);
 
   // Damage offers one hit before the game applies it, while the mod asked
   // for damage. The mod's answer may block the hit or change its amount.

@@ -167,6 +167,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/native_damage.cc
   src/gameinterop/native_trace.cc
   src/gameinterop/native_user_messages.cc
+  src/gameinterop/client_convar_queries.cc
   src/gameinterop/modifier_states.cc
   src/gameinterop/pawn_observer.cc
   src/gameinterop/pawn_observer_abilities.cc
@@ -600,6 +601,7 @@ if(BUILD_TESTING)
     tests/mapped_module_image_test.cc
     tests/modifier_states_test.cc
     tests/client_command_hook_test.cc
+    tests/client_convar_queries_test.cc
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
     tests/native_ping_filter_test.cc

@@ -122,6 +122,11 @@ class WorkerHost : public PluginCalls {
     return Refused();
   }
 
+  std::expected<players::ConvarQueryStarted, std::string> StartConvarQuery(
+      const players::StartConvarQueryRequest&) override {
+    return Refused();
+  }
+
   // Calls is the dispatch table: this plugin part, and no game.
   HostCalls Calls() { return {.plugin = this, .absent = kNoGame}; }
 

@@ -302,6 +302,22 @@ _TextVerticalAlign: dict[Any, Any] = {
 }
 
 
+# ConvarMiss says why a console variable query ended without a value.
+type ConvarMiss = Literal["none", "timeout", "left", "refused", "unavailable"]
+_ConvarMiss: dict[Any, Any] = {
+    0: "none",
+    "none": 0,
+    1: "timeout",
+    "timeout": 1,
+    2: "left",
+    "left": 2,
+    3: "refused",
+    "refused": 3,
+    4: "unavailable",
+    "unavailable": 4,
+}
+
+
 # DisconnectReason is why the server dropped a connection, numbered as the
 # game's ENetworkDisconnectionReason.
 type DisconnectReason = Literal[
@@ -2447,6 +2463,27 @@ class RestoredEvent:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class ConvarAnsweredEvent:
+    """ConvarAnsweredEvent ends one StartConvarQuery."""
+
+    # query is the number StartConvarQuery returned.
+    query: int = 0
+    # player is the player whose client was asked.
+    player: Player
+    # value is the console variable's value as text, when miss is none.
+    value: str = ""
+    # miss says why the query ended without a value.
+    miss: ConvarMiss | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a ConvarAnsweredEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "ConvarAnsweredEvent", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class PlayersChangedEvent:
     """PlayersChangedEvent holds every player slot with a seat, connected or
     away, as Players lists them.
@@ -3871,6 +3908,20 @@ class Player:
         A bot presses them as a player would.
         """
         return _call("Press", "PlayerInputRequest", {"player": self, "buttons": buttons}) is not None
+
+    def start_convar_query(self, name: str, timeout_milliseconds: int) -> int | None:
+        """start_convar_query asks the player's client for the value of one of its
+        console variables and returns at once with a number; the answer arrives
+        in a later frame as a ConvarAnswered event carrying that number. Every
+        query ends once: with the value, the client's refusal, a timeout or the
+        player's disconnect. Only a fully connected human can be asked. The host
+        waits at most 30 seconds, or the query's shorter timeout, and drops the
+        mod's waiting queries when the mod stops or reloads.
+        """
+        response = _call("StartConvarQuery", "StartConvarQueryRequest", {"player": self, "name": name, "timeout_milliseconds": timeout_milliseconds}, "ConvarQueryStarted")
+        if response is None:
+            return None
+        return response["query"]
 
     def kill(self) -> bool:
         """kill kills a player's hero, crediting no one."""
@@ -5380,6 +5431,15 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "error", "string"),
         ],
     ),
+    "ConvarAnsweredEvent": (
+        ConvarAnsweredEvent,
+        [
+            wire.Field(1, "query", "uint64"),
+            wire.Field(2, "player", "int32", cls=Player, key="slot"),
+            wire.Field(3, "value", "string"),
+            wire.Field(4, "miss", "enum", enum=_ConvarMiss),
+        ],
+    ),
     "PlayersChangedEvent": (
         PlayersChangedEvent,
         [
@@ -5745,6 +5805,20 @@ _SCHEMA: wire.Schema = {
         None,
         [
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
+        ],
+    ),
+    "StartConvarQueryRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "name", "string"),
+            wire.Field(3, "timeout_milliseconds", "uint32"),
+        ],
+    ),
+    "ConvarQueryStarted": (
+        None,
+        [
+            wire.Field(1, "query", "uint64"),
         ],
     ),
     "SettingChangedEvent": (
@@ -7226,6 +7300,7 @@ _EVENTS: dict[str, tuple[str, str, str]] = {
     "UiWindow": ("UiWindowEvent", "Empty", "ui_window"),
     "Serve": ("ServiceCall", "ServiceReply", "serve"),
     "ServiceReplied": ("ServiceRepliedEvent", "Empty", "service_replied"),
+    "ConvarAnswered": ("ConvarAnsweredEvent", "Empty", "convar_answered"),
     "Damage": ("DamageEvent", "DamageResult", "damage"),
     "Damaged": ("DamagedEvent", "Empty", "damaged"),
     "Killed": ("KillEvent", "Empty", "killed"),
@@ -8128,6 +8203,64 @@ def call_service_later(
     _waiting[call] = done
 
 
+# ConvarDone ends one query_convar_later: with the variable's value as text
+# and miss "none", or with no value and the miss that says why. A miss is
+# timeout (no answer in time, or one the host could not read), left (the
+# player disconnected or another player took the slot), refused (the client
+# has no such variable, or will not tell) or unavailable (the host could not
+# ask, as for a bot or a player still joining).
+type ConvarDone = Callable[[str | None, ConvarMiss], object]
+
+# _queries maps each started console variable query's number to the function
+# its end runs.
+_queries: dict[int, ConvarDone] = {}
+
+# HIDEOUT_HERO_CONVAR is the client variable that holds the hideout's hero.
+HIDEOUT_HERO_CONVAR = "citadel_hideout_hero_id"
+
+
+def query_convar_later(player: Player, name: str, done: ConvarDone, timeout: float = 0.0) -> None:
+    """query_convar_later asks player's client for the value of its console
+    variable name and returns at once; done runs in a later frame with the
+    answer, once, while the mod runs. The query waits timeout seconds, at
+    most 30, which zero also means."""
+    # A query the host refuses to start ends in the next frame as well, so
+    # done never runs before this returns.
+    query = player.start_convar_query(name, int(timeout * 1000))
+    if query is None:
+        after(0, lambda: done(None, "unavailable"))
+        return
+    _queries[query] = done
+
+
+def preferred_hero_later(
+    player: Player, done: Callable[[int | None], object], timeout: float = 10.0
+) -> None:
+    """preferred_hero_later finds the hero player last chose in their
+    hideout, the one the game's own hero picker starts on, as the identifier
+    select_hero takes, and returns at once. done runs in a later frame with
+    the hero, or with None when the client gives no hero in time, so the mod
+    leaves the player to choose:
+
+        preferred_hero_later(player, lambda hero: hero and player.select_hero(hero, team))
+    """
+    query_convar_later(
+        player,
+        HIDEOUT_HERO_CONVAR,
+        lambda value, _: done(None if value is None else _hideout_hero(value)),
+        timeout,
+    )
+
+
+def _hideout_hero(value: str) -> int | None:
+    """_hideout_hero reads a positive hero identifier written in plain
+    decimal, or returns None for anything else."""
+    if not value.isascii() or not value.isdigit() or str(int(value)) != value:
+        return None
+    hero = int(value)
+    return hero if 0 < hero <= 0xFFFFFFFF else None
+
+
 def _schedule(delay: float, run: Callable[[], float | None]) -> Timer:
     entry = _Entry(delay, run)
     _entries.append(entry)
@@ -8857,6 +8990,17 @@ def _service_replied(event: ServiceRepliedEvent) -> None:
     done(event.payload, None, "none")
 
 
+def _convar_answered(event: ConvarAnsweredEvent) -> None:
+    # A number the mod no longer waits for is ignored.
+    done = _queries.pop(event.query, None)
+    if done is None:
+        return
+    if event.miss not in (None, "none"):
+        done(None, event.miss)
+        return
+    done(event.value, "none")
+
+
 def _launch(event: LaunchEvent) -> None:
     for handler in _launches:
         handler(event)
@@ -8950,6 +9094,7 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "ui_window": _ui_window,
     "serve": _serve,
     "service_replied": _service_replied,
+    "convar_answered": _convar_answered,
     "damage": _damage,
     "damaged": _damaged,
     "killed": _killed,

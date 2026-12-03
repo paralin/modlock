@@ -12,6 +12,54 @@ import type {
 import { EulerAngles, Vec3 } from '../../geometry/geometry.pb.js'
 
 /**
+ * ConvarMiss says why a console variable query ended without a value.
+ *
+ * @generated from enum modlock.wasm.players.ConvarMiss
+ */
+export enum ConvarMiss {
+  /**
+   * CONVAR_MISS_NONE is a query the client answered with the value.
+   */
+  NONE = 0,
+
+  /**
+   * CONVAR_MISS_TIMEOUT is a query that waited out its timeout. A reply the
+   * host cannot read ends this way too, since it names no query.
+   */
+  TIMEOUT = 1,
+
+  /**
+   * CONVAR_MISS_LEFT is a query whose player disconnected before the answer
+   * arrived, or whose slot another player took.
+   */
+  LEFT = 2,
+
+  /**
+   * CONVAR_MISS_REFUSED is a query the client answered without a value: it
+   * has no such variable, the name is a command, or the variable is protected.
+   */
+  REFUSED = 3,
+
+  /**
+   * CONVAR_MISS_UNAVAILABLE is a query the host could not send, as when the
+   * player is a bot or not fully connected, or this game build cannot read
+   * answers. The libraries report it when StartConvarQuery fails.
+   */
+  UNAVAILABLE = 4,
+}
+
+export const ConvarMiss_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.players.ConvarMiss',
+  [
+    [0, 'CONVAR_MISS_NONE'],
+    [1, 'CONVAR_MISS_TIMEOUT'],
+    [2, 'CONVAR_MISS_LEFT'],
+    [3, 'CONVAR_MISS_REFUSED'],
+    [4, 'CONVAR_MISS_UNAVAILABLE'],
+  ],
+)
+
+/**
  * DisconnectReason is why the server dropped a connection, numbered as the
  * game's ENetworkDisconnectionReason.
  *
@@ -397,6 +445,88 @@ export const RestoredEvent: MessageType<RestoredEvent> =
         {
           const v = m.error
           if (v) w.uint32(18).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * ConvarAnsweredEvent ends one StartConvarQuery.
+ *
+ * @generated from message modlock.wasm.players.ConvarAnsweredEvent
+ */
+export interface ConvarAnsweredEvent {
+  /**
+   * Query is the number StartConvarQuery returned.
+   */
+  query?: bigint
+  /**
+   * Player is the player whose client was asked.
+   */
+  player?: number
+  /**
+   * Value is the console variable's value as text, when miss is none.
+   */
+  value?: string
+  /**
+   * Miss says why the query ended without a value.
+   */
+  miss?: ConvarMiss
+}
+
+export const ConvarAnsweredEvent: MessageType<ConvarAnsweredEvent> =
+  /* @__PURE__ */ createMessageType<ConvarAnsweredEvent>(
+    'modlock.wasm.players.ConvarAnsweredEvent',
+    () => [
+      [1, 'query', 4],
+      [2, 'player', 5],
+      [3, 'value', 9],
+      [4, 'miss', 14, 0, ConvarMiss_Enum],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ConvarAnsweredEvent,
+      ): ConvarAnsweredEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.query = r.uint64()
+              break
+            case 2:
+              m.player = r.int32()
+              break
+            case 3:
+              m.value = r.string()
+              break
+            case 4:
+              m.miss = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ConvarAnsweredEvent, w: Writer): void => {
+        {
+          const v = m.query
+          if (v) w.uint32(8).uint64(v)
+        }
+        {
+          const v = m.player
+          if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.value
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.miss
+          if (v) w.uint32(32).int32(v)
         }
       },
     },
@@ -3834,6 +3964,122 @@ export const BotResponse: MessageType<BotResponse> =
         {
           const v = m.player
           if (v) w.uint32(8).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * StartConvarQueryRequest asks a player's client for one of its console
+ * variables.
+ *
+ * @generated from message modlock.wasm.players.StartConvarQueryRequest
+ */
+export interface StartConvarQueryRequest {
+  /**
+   * Player is the slot of the player to ask.
+   */
+  player?: number
+  /**
+   * Name is the console variable, such as citadel_hideout_hero_id.
+   */
+  name?: string
+  /**
+   * TimeoutMilliseconds is how long the mod waits for the answer; zero or
+   * more than 30 seconds waits 30 seconds.
+   */
+  timeoutMilliseconds?: number
+}
+
+export const StartConvarQueryRequest: MessageType<StartConvarQueryRequest> =
+  /* @__PURE__ */ createMessageType<StartConvarQueryRequest>(
+    'modlock.wasm.players.StartConvarQueryRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'name', 9],
+      [3, 'timeout_milliseconds', 13],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: StartConvarQueryRequest,
+      ): StartConvarQueryRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.name = r.string()
+              break
+            case 3:
+              m.timeoutMilliseconds = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StartConvarQueryRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.name
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.timeoutMilliseconds
+          if (v) w.uint32(24).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * ConvarQueryStarted numbers one started query.
+ *
+ * @generated from message modlock.wasm.players.ConvarQueryStarted
+ */
+export interface ConvarQueryStarted {
+  /**
+   * Query is the number the query's ConvarAnswered event carries.
+   */
+  query?: bigint
+}
+
+export const ConvarQueryStarted: MessageType<ConvarQueryStarted> =
+  /* @__PURE__ */ createMessageType<ConvarQueryStarted>(
+    'modlock.wasm.players.ConvarQueryStarted',
+    () => [[1, 'query', 4]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ConvarQueryStarted,
+      ): ConvarQueryStarted => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.query = r.uint64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ConvarQueryStarted, w: Writer): void => {
+        {
+          const v = m.query
+          if (v) w.uint32(8).uint64(v)
         }
       },
     },

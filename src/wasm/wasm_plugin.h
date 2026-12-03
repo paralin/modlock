@@ -25,6 +25,7 @@
 #include "wasm/attendance.h"
 #include "wasm/build.h"
 #include "wasm/call_profile.h"
+#include "wasm/convar_queries.h"
 #include "wasm/definition_changes.h"
 #include "wasm/files.h"
 #include "wasm/frame_pacer.h"
@@ -129,6 +130,8 @@ class PluginGame final : public wasm::Game, public wasm::PluginCalls {
       const wasm::ServiceCall& request) override;
   std::expected<wasm::ServiceCallStarted, std::string> StartServiceCall(
       const wasm::StartServiceCallRequest& request) override;
+  std::expected<wasm::players::ConvarQueryStarted, std::string> StartConvarQuery(
+      const wasm::players::StartConvarQueryRequest& request) override;
   std::expected<wasm::settings::SettingResponse, std::string> PlayerSetting(
       const wasm::settings::PlayerSettingRequest& request) override;
   std::expected<void, std::string> SetPlayerSetting(
@@ -321,6 +324,11 @@ class WasmPlugin final : public Plugin {
   std::expected<wasm::ServiceCallStarted, std::string> StartServiceCall(
       const wasm::StartServiceCallRequest& request);
 
+  // StartConvarQuery asks a player's client for one of its console
+  // variables, which a later frame answers with a ConvarAnswered event.
+  std::expected<wasm::players::ConvarQueryStarted, std::string> StartConvarQuery(
+      const wasm::players::StartConvarQueryRequest& request);
+
   // PostToWorker hands payload to the worker that runs script, a file of the
   // mod, starting that worker on its first request, and ends reply with its
   // answer.
@@ -463,6 +471,11 @@ class WasmPlugin final : public Plugin {
   // DeliverServiceReplies tells the mod of each started service call that
   // ended.
   void DeliverServiceReplies();
+  // DeliverConvarAnswers tells the mod of each console variable query that
+  // ended.
+  void DeliverConvarAnswers();
+  // DropConvarQueries forgets the mod's waiting console variable queries.
+  void DropConvarQueries();
   void Unsubscribe();
   // Move installs the manifest's movement model on the server.
   void Move();
@@ -653,6 +666,10 @@ class WasmPlugin final : public Plugin {
   // service_calls_ holds the running instance's started service calls until
   // a frame delivers their ends.
   wasm::ServiceCalls service_calls_;
+
+  // convar_queries_ holds the running instance's console variable queries
+  // until a frame delivers their answers.
+  wasm::ModConvarQueries convar_queries_;
 
   // workers_ holds the instance's compute workers by the file of their
   // script, started by the first call that names it.

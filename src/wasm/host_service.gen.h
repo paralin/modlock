@@ -142,6 +142,16 @@ class PluginCalls {
   virtual std::expected<ServiceCallStarted, std::string> StartServiceCall(
       const StartServiceCallRequest& request) = 0;
 
+  // StartConvarQuery asks the player's client for the value of one of its
+  // console variables and returns at once with a number; the answer arrives
+  // in a later frame as a ConvarAnswered event carrying that number. Every
+  // query ends once: with the value, the client's refusal, a timeout or the
+  // player's disconnect. Only a fully connected human can be asked. The host
+  // waits at most 30 seconds, or the query's shorter timeout, and drops the
+  // mod's waiting queries when the mod stops or reloads.
+  virtual std::expected<players::ConvarQueryStarted, std::string> StartConvarQuery(
+      const players::StartConvarQueryRequest& request) = 0;
+
  protected:
   ~PluginCalls() = default;
 };
@@ -1189,6 +1199,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the StartServiceCall request is malformed");
          }
          return detail::Answer(calls.plugin->StartServiceCall(request));
+       }},
+      {"StartConvarQuery",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.plugin == nullptr) {
+           return detail::Absent(calls.absent, "StartConvarQuery");
+         }
+         players::StartConvarQueryRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the StartConvarQuery request is malformed");
+         }
+         return detail::Answer(calls.plugin->StartConvarQuery(request));
        }},
       {"Players",
        [](const HostCalls& calls, const std::string& bytes) {
@@ -2618,6 +2639,11 @@ class ModClient {
   // ServiceReplied ends one StartServiceCall, in a frame after the call.
   std::expected<void, std::string> ServiceReplied(const ServiceRepliedEvent& event) {
     return Send<void>("ServiceReplied", event);
+  }
+
+  // ConvarAnswered ends one StartConvarQuery, in a frame after the query.
+  std::expected<void, std::string> ConvarAnswered(const players::ConvarAnsweredEvent& event) {
+    return Send<void>("ConvarAnswered", event);
   }
 
   // Damage offers one hit before the game applies it, while the mod asked

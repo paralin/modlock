@@ -229,6 +229,28 @@ const (
 	TextVerticalAlignTop = objectspb.TextVerticalAlign_TEXT_VERTICAL_ALIGN_TOP
 )
 
+// ConvarMiss says why a console variable query ended without a value.
+type ConvarMiss = playerspb.ConvarMiss
+
+// The values of ConvarMiss.
+const (
+	// ConvarMissNone is a query the client answered with the value.
+	ConvarMissNone = playerspb.ConvarMiss_CONVAR_MISS_NONE
+	// ConvarMissTimeout is a query that waited out its timeout. A reply the
+	// host cannot read ends this way too, since it names no query.
+	ConvarMissTimeout = playerspb.ConvarMiss_CONVAR_MISS_TIMEOUT
+	// ConvarMissLeft is a query whose player disconnected before the answer
+	// arrived, or whose slot another player took.
+	ConvarMissLeft = playerspb.ConvarMiss_CONVAR_MISS_LEFT
+	// ConvarMissRefused is a query the client answered without a value: it
+	// has no such variable, the name is a command, or the variable is protected.
+	ConvarMissRefused = playerspb.ConvarMiss_CONVAR_MISS_REFUSED
+	// ConvarMissUnavailable is a query the host could not send, as when the
+	// player is a bot or not fully connected, or this game build cannot read
+	// answers. The libraries report it when StartConvarQuery fails.
+	ConvarMissUnavailable = playerspb.ConvarMiss_CONVAR_MISS_UNAVAILABLE
+)
+
 // DisconnectReason is why the server dropped a connection, numbered as the
 // game's ENetworkDisconnectionReason.
 type DisconnectReason = playerspb.DisconnectReason
@@ -681,6 +703,9 @@ type FogOptions = objectspb.FogOptions
 
 // RestoredEvent reports how a RestoreHero ended.
 type RestoredEvent = playerspb.RestoredEvent
+
+// ConvarAnsweredEvent ends one StartConvarQuery.
+type ConvarAnsweredEvent = playerspb.ConvarAnsweredEvent
 
 // PlayersChangedEvent holds every player slot with a seat, connected or
 // away, as Players lists them.
@@ -1901,6 +1926,22 @@ func StartServiceCall(service, method string, payload []byte, timeoutMillisecond
 	return response.GetCall(), nil
 }
 
+// StartConvarQuery asks the player's client for the value of one of its
+// console variables and returns at once with a number; the answer arrives
+// in a later frame as a ConvarAnswered event carrying that number. Every
+// query ends once: with the value, the client's refusal, a timeout or the
+// player's disconnect. Only a fully connected human can be asked. The host
+// waits at most 30 seconds, or the query's shorter timeout, and drops the
+// mod's waiting queries when the mod stops or reloads.
+func (p Player) StartConvarQuery(name string, timeoutMilliseconds uint32) (uint64, error) {
+	request := &playerspb.StartConvarQueryRequest{Player: p.Slot(), Name: name, TimeoutMilliseconds: timeoutMilliseconds}
+	response := &playerspb.ConvarQueryStarted{}
+	if err := invoke("StartConvarQuery", request, response); err != nil {
+		return 0, err
+	}
+	return response.GetQuery(), nil
+}
+
 // CreateEntity creates an entity the server knows by its designer name,
 // such as npc_trooper_boss or prop_dynamic, with spawn key values and fields
 // written before it spawns. The world removes it when the world ends;
@@ -2325,6 +2366,8 @@ type modHandlers interface {
 	Serve(event *ServiceCall) (*ServiceReply, error)
 	// ServiceReplied ends one StartServiceCall, in a frame after the call.
 	ServiceReplied(event *ServiceRepliedEvent) error
+	// ConvarAnswered ends one StartConvarQuery, in a frame after the query.
+	ConvarAnswered(event *ConvarAnsweredEvent) error
 	// Damage offers one hit before the game applies it, while the mod asked
 	// for damage. The mod's answer may block the hit or change its amount.
 	Damage(event *DamageEvent) (*DamageResult, error)
@@ -2495,6 +2538,12 @@ func serveMod(handlers modHandlers, call *wasmpb.Call) *wasmpb.Reply {
 			return &wasmpb.Reply{Error: err.Error()}
 		}
 		return answer(nil, handlers.ServiceReplied(event))
+	case "ConvarAnswered":
+		event := &ConvarAnsweredEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.ConvarAnswered(event))
 	case "Damage":
 		event := &DamageEvent{}
 		if err := event.UnmarshalVT(call.GetRequest()); err != nil {

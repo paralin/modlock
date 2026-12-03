@@ -8,10 +8,12 @@ type eventAdapter struct {
 	connections *connectionSet
 	// calls completes outbound service requests.
 	calls *serviceCalls
+	// convars completes client console variable queries.
+	convars *convarQueries
 }
 
 // registered is the receiver of the generated serveMod adapter.
-var registered = &eventAdapter{Registry: &defaultRegistry, connections: &connections, calls: &calls}
+var registered = &eventAdapter{Registry: &defaultRegistry, connections: &connections, calls: &calls, convars: &convars}
 
 // Frame advances timers and spawn bookkeeping before registered frame callbacks.
 func (a *eventAdapter) Frame(event *FrameEvent) error {
@@ -38,6 +40,11 @@ func (a *eventAdapter) PlayersChanged(event *PlayersChangedEvent) error {
 // ServiceReplied removes a pending call before invoking its completion.
 func (a *eventAdapter) ServiceReplied(event *ServiceRepliedEvent) error {
 	return a.calls.ServiceReplied(event)
+}
+
+// ConvarAnswered removes a waiting query before running its end.
+func (a *eventAdapter) ConvarAnswered(event *ConvarAnsweredEvent) error {
+	return a.convars.ConvarAnswered(event)
 }
 
 var _ modHandlers = (*eventAdapter)(nil)

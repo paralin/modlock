@@ -298,6 +298,23 @@ const textVerticalAlignValues: Record<TextVerticalAlign, objectsPb.TextVerticalA
   top: 2,
 }
 
+/** ConvarMiss says why a console variable query ended without a value. */
+export type ConvarMiss =
+  | 'none'
+  | 'timeout'
+  | 'left'
+  | 'refused'
+  | 'unavailable'
+
+/** convarMissNames decodes each ConvarMiss; an unknown value has no name. */
+const convarMissNames: Partial<Record<number, ConvarMiss>> = {
+  0: 'none',
+  1: 'timeout',
+  2: 'left',
+  3: 'refused',
+  4: 'unavailable',
+}
+
 /**
  * DisconnectReason is why the server dropped a connection, numbered as the
  * game's ENetworkDisconnectionReason.
@@ -2852,6 +2869,39 @@ export const RestoredEvent = {
   },
 }
 
+/** ConvarAnsweredEvent ends one StartConvarQuery. */
+export interface ConvarAnsweredEvent {
+  /** query is the number StartConvarQuery returned. */
+  readonly query: bigint
+  /** player is the player whose client was asked. */
+  readonly player: Player
+  /** value is the console variable's value as text, when miss is none. */
+  readonly value: string
+  /** miss says why the query ended without a value. */
+  readonly miss?: ConvarMiss
+}
+
+/** fromConvarAnsweredEvent decodes a ConvarAnsweredEvent. */
+function fromConvarAnsweredEvent(message: playersPb.ConvarAnsweredEvent): ConvarAnsweredEvent {
+  return {
+    query: message.query ?? 0n,
+    player: Player.of(message.player ?? 0),
+    value: message.value ?? '',
+    miss: convarMissNames[message.miss ?? 0],
+  }
+}
+
+/** ConvarAnsweredEvent holds the constructor of a ConvarAnsweredEvent. */
+export const ConvarAnsweredEvent = {
+  /**
+   * of returns a ConvarAnsweredEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<ConvarAnsweredEvent> = {}): ConvarAnsweredEvent {
+    return { ...fromConvarAnsweredEvent({}), ...fields }
+  },
+}
+
 /**
  * PlayersChangedEvent holds every player slot with a seat, connected or
  * away, as Players lists them.
@@ -4979,6 +5029,22 @@ export class Player {
     return call('Press', inputPb.PlayerInputRequest.toBinary({ player: this.slot, buttons })) !== undefined
   }
 
+  /**
+   * startConvarQuery asks the player's client for the value of one of its
+   * console variables and returns at once with a number; the answer arrives
+   * in a later frame as a ConvarAnswered event carrying that number. Every
+   * query ends once: with the value, the client's refusal, a timeout or the
+   * player's disconnect. Only a fully connected human can be asked. The host
+   * waits at most 30 seconds, or the query's shorter timeout, and drops the
+   * mod's waiting queries when the mod stops or reloads.
+   */
+  startConvarQuery(name: string, timeoutMilliseconds: number): bigint | undefined {
+    const reply = call('StartConvarQuery', playersPb.StartConvarQueryRequest.toBinary({ player: this.slot, name, timeoutMilliseconds }))
+    if (reply === undefined) return undefined
+    const response = playersPb.ConvarQueryStarted.fromBinary(reply)
+    return response.query ?? 0n
+  }
+
   /** kill kills a player's hero, crediting no one. */
   kill(): boolean {
     return call('Kill', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined
@@ -5965,6 +6031,8 @@ export interface ModHandlers {
   serve(event: ServiceCall): ServiceReply
   /** serviceReplied ends one StartServiceCall, in a frame after the call. */
   serviceReplied(event: ServiceRepliedEvent): void
+  /** convarAnswered ends one StartConvarQuery, in a frame after the query. */
+  convarAnswered(event: ConvarAnsweredEvent): void
   /**
    * damage offers one hit before the game applies it, while the mod asked
    * for damage. The mod's answer may block the hit or change its amount.
@@ -6129,6 +6197,9 @@ export function serveMod(handlers: ModHandlers, bytes: Uint8Array): Uint8Array {
         return reply(wasmPb.ServiceReply.toBinary(handlers.serve(fromServiceCall(wasmPb.ServiceCall.fromBinary(input)))))
       case 'ServiceReplied':
         handlers.serviceReplied(fromServiceRepliedEvent(wasmPb.ServiceRepliedEvent.fromBinary(input)))
+        return reply()
+      case 'ConvarAnswered':
+        handlers.convarAnswered(fromConvarAnsweredEvent(playersPb.ConvarAnsweredEvent.fromBinary(input)))
         return reply()
       case 'Damage':
         return reply(combatPb.DamageResult.toBinary(handlers.damage(fromDamageEvent(combatPb.DamageEvent.fromBinary(input)))))

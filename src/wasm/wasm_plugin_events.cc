@@ -659,6 +659,30 @@ void WasmPlugin::DeliverServiceReplies() {
   }
 }
 
+void WasmPlugin::DeliverConvarAnswers() {
+  // A mod with a waiting query has installed the host's queries.
+  if (convar_queries_.Empty() || !instance_) {
+    return;
+  }
+  auto queries = host_.game.ConvarQueries();
+  if (!queries) {
+    return;
+  }
+  for (const auto& answered : convar_queries_.Take(wasm::ConvarAsker::Of(**queries))) {
+    static_cast<void>(mod_.ConvarAnswered(answered));
+  }
+}
+
+void WasmPlugin::DropConvarQueries() {
+  if (convar_queries_.Empty()) {
+    return;
+  }
+  auto queries = host_.game.ConvarQueries();
+  const auto asker =
+      queries ? std::optional(wasm::ConvarAsker::Of(**queries)) : std::nullopt;
+  convar_queries_.Drop(asker ? &*asker : nullptr);
+}
+
 void WasmPlugin::Unsubscribe() {
   // Drop the player and combat subscriptions.
   players_.Reset();

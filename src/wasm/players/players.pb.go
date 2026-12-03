@@ -16,6 +16,59 @@ import (
 	geometry "github.com/paralin/modlock/src/geometry"
 )
 
+// ConvarMiss says why a console variable query ended without a value.
+type ConvarMiss int32
+
+const (
+	// CONVAR_MISS_NONE is a query the client answered with the value.
+	ConvarMiss_CONVAR_MISS_NONE ConvarMiss = 0
+	// CONVAR_MISS_TIMEOUT is a query that waited out its timeout. A reply the
+	// host cannot read ends this way too, since it names no query.
+	ConvarMiss_CONVAR_MISS_TIMEOUT ConvarMiss = 1
+	// CONVAR_MISS_LEFT is a query whose player disconnected before the answer
+	// arrived, or whose slot another player took.
+	ConvarMiss_CONVAR_MISS_LEFT ConvarMiss = 2
+	// CONVAR_MISS_REFUSED is a query the client answered without a value: it
+	// has no such variable, the name is a command, or the variable is protected.
+	ConvarMiss_CONVAR_MISS_REFUSED ConvarMiss = 3
+	// CONVAR_MISS_UNAVAILABLE is a query the host could not send, as when the
+	// player is a bot or not fully connected, or this game build cannot read
+	// answers. The libraries report it when StartConvarQuery fails.
+	ConvarMiss_CONVAR_MISS_UNAVAILABLE ConvarMiss = 4
+)
+
+// Enum value maps for ConvarMiss.
+var (
+	ConvarMiss_name = map[int32]string{
+		0: "CONVAR_MISS_NONE",
+		1: "CONVAR_MISS_TIMEOUT",
+		2: "CONVAR_MISS_LEFT",
+		3: "CONVAR_MISS_REFUSED",
+		4: "CONVAR_MISS_UNAVAILABLE",
+	}
+	ConvarMiss_value = map[string]int32{
+		"CONVAR_MISS_NONE":        0,
+		"CONVAR_MISS_TIMEOUT":     1,
+		"CONVAR_MISS_LEFT":        2,
+		"CONVAR_MISS_REFUSED":     3,
+		"CONVAR_MISS_UNAVAILABLE": 4,
+	}
+)
+
+func (x ConvarMiss) Enum() *ConvarMiss {
+	p := new(ConvarMiss)
+	*p = x
+	return p
+}
+
+func (x ConvarMiss) String() string {
+	name, valid := ConvarMiss_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // DisconnectReason is why the server dropped a connection, numbered as the
 // game's ENetworkDisconnectionReason.
 type DisconnectReason int32
@@ -525,6 +578,53 @@ func (x *RestoredEvent) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+// ConvarAnsweredEvent ends one StartConvarQuery.
+type ConvarAnsweredEvent struct {
+	unknownFields []byte
+	// Query is the number StartConvarQuery returned.
+	Query uint64 `protobuf:"varint,1,opt,name=query,proto3" json:"query,omitempty"`
+	// Player is the player whose client was asked.
+	Player int32 `protobuf:"varint,2,opt,name=player,proto3" json:"player,omitempty"`
+	// Value is the console variable's value as text, when miss is none.
+	Value string `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
+	// Miss says why the query ended without a value.
+	Miss ConvarMiss `protobuf:"varint,4,opt,name=miss,proto3" json:"miss,omitempty"`
+}
+
+func (x *ConvarAnsweredEvent) Reset() {
+	*x = ConvarAnsweredEvent{}
+}
+
+func (*ConvarAnsweredEvent) ProtoMessage() {}
+
+func (x *ConvarAnsweredEvent) GetQuery() uint64 {
+	if x != nil {
+		return x.Query
+	}
+	return 0
+}
+
+func (x *ConvarAnsweredEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *ConvarAnsweredEvent) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *ConvarAnsweredEvent) GetMiss() ConvarMiss {
+	if x != nil {
+		return x.Miss
+	}
+	return ConvarMiss_CONVAR_MISS_NONE
 }
 
 // PlayersChangedEvent holds every player slot with a seat, connected or
@@ -2637,6 +2737,66 @@ func (x *BotResponse) GetPlayer() int32 {
 	return 0
 }
 
+// StartConvarQueryRequest asks a player's client for one of its console
+// variables.
+type StartConvarQueryRequest struct {
+	unknownFields []byte
+	// Player is the slot of the player to ask.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Name is the console variable, such as citadel_hideout_hero_id.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// TimeoutMilliseconds is how long the mod waits for the answer; zero or
+	// more than 30 seconds waits 30 seconds.
+	TimeoutMilliseconds uint32 `protobuf:"varint,3,opt,name=timeout_milliseconds,json=timeoutMilliseconds,proto3" json:"timeoutMilliseconds,omitempty"`
+}
+
+func (x *StartConvarQueryRequest) Reset() {
+	*x = StartConvarQueryRequest{}
+}
+
+func (*StartConvarQueryRequest) ProtoMessage() {}
+
+func (x *StartConvarQueryRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *StartConvarQueryRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *StartConvarQueryRequest) GetTimeoutMilliseconds() uint32 {
+	if x != nil {
+		return x.TimeoutMilliseconds
+	}
+	return 0
+}
+
+// ConvarQueryStarted numbers one started query.
+type ConvarQueryStarted struct {
+	unknownFields []byte
+	// Query is the number the query's ConvarAnswered event carries.
+	Query uint64 `protobuf:"varint,1,opt,name=query,proto3" json:"query,omitempty"`
+}
+
+func (x *ConvarQueryStarted) Reset() {
+	*x = ConvarQueryStarted{}
+}
+
+func (*ConvarQueryStarted) ProtoMessage() {}
+
+func (x *ConvarQueryStarted) GetQuery() uint64 {
+	if x != nil {
+		return x.Query
+	}
+	return 0
+}
+
 func (m *RestoredEvent) CloneVT() *RestoredEvent {
 	if m == nil {
 		return (*RestoredEvent)(nil)
@@ -2651,6 +2811,25 @@ func (m *RestoredEvent) CloneVT() *RestoredEvent {
 }
 
 func (m *RestoredEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *ConvarAnsweredEvent) CloneVT() *ConvarAnsweredEvent {
+	if m == nil {
+		return (*ConvarAnsweredEvent)(nil)
+	}
+	r := new(ConvarAnsweredEvent)
+	r.Query = m.Query
+	r.Player = m.Player
+	r.Value = m.Value
+	r.Miss = m.Miss
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ConvarAnsweredEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -3623,6 +3802,40 @@ func (m *BotResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *StartConvarQueryRequest) CloneVT() *StartConvarQueryRequest {
+	if m == nil {
+		return (*StartConvarQueryRequest)(nil)
+	}
+	r := new(StartConvarQueryRequest)
+	r.Player = m.Player
+	r.Name = m.Name
+	r.TimeoutMilliseconds = m.TimeoutMilliseconds
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StartConvarQueryRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *ConvarQueryStarted) CloneVT() *ConvarQueryStarted {
+	if m == nil {
+		return (*ConvarQueryStarted)(nil)
+	}
+	r := new(ConvarQueryStarted)
+	r.Query = m.Query
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ConvarQueryStarted) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (this *RestoredEvent) EqualVT(that *RestoredEvent) bool {
 	if this == that {
 		return true
@@ -3640,6 +3853,35 @@ func (this *RestoredEvent) EqualVT(that *RestoredEvent) bool {
 
 func (this *RestoredEvent) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*RestoredEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *ConvarAnsweredEvent) EqualVT(that *ConvarAnsweredEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Query != that.Query {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Value != that.Value {
+		return false
+	}
+	if this.Miss != that.Miss {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ConvarAnsweredEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ConvarAnsweredEvent)
 	if !ok {
 		return false
 	}
@@ -5083,6 +5325,92 @@ func (this *BotResponse) EqualMessageVT(thatMsg any) bool {
 	return this.EqualVT(that)
 }
 
+func (this *StartConvarQueryRequest) EqualVT(that *StartConvarQueryRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if this.TimeoutMilliseconds != that.TimeoutMilliseconds {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StartConvarQueryRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StartConvarQueryRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *ConvarQueryStarted) EqualVT(that *ConvarQueryStarted) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Query != that.Query {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ConvarQueryStarted) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ConvarQueryStarted)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+// MarshalProtoJSON marshals the ConvarMiss to JSON.
+func (x ConvarMiss) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), ConvarMiss_name)
+}
+
+// MarshalText marshals the ConvarMiss to text.
+func (x ConvarMiss) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), ConvarMiss_name)), nil
+}
+
+// MarshalJSON marshals the ConvarMiss to JSON.
+func (x ConvarMiss) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ConvarMiss from JSON.
+func (x *ConvarMiss) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(ConvarMiss_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read ConvarMiss enum: %v", err)
+		return
+	}
+	*x = ConvarMiss(v)
+}
+
+// UnmarshalText unmarshals the ConvarMiss from text.
+func (x *ConvarMiss) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), ConvarMiss_value)
+	if err != nil {
+		return err
+	}
+	*x = ConvarMiss(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the ConvarMiss from JSON.
+func (x *ConvarMiss) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 // MarshalProtoJSON marshals the DisconnectReason to JSON.
 func (x DisconnectReason) MarshalProtoJSON(s *json.MarshalState) {
 	s.WriteEnum(int32(x), DisconnectReason_name)
@@ -5250,6 +5578,72 @@ func (x *RestoredEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the RestoredEvent from JSON.
 func (x *RestoredEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ConvarAnsweredEvent message to JSON.
+func (x *ConvarAnsweredEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Query != 0 || s.HasField("query") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("query")
+		s.WriteUint64(x.Query)
+	}
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Value != "" || s.HasField("value") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("value")
+		s.WriteString(x.Value)
+	}
+	if x.Miss != 0 || s.HasField("miss") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("miss")
+		x.Miss.MarshalProtoJSON(s)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ConvarAnsweredEvent to JSON.
+func (x *ConvarAnsweredEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ConvarAnsweredEvent message from JSON.
+func (x *ConvarAnsweredEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "query":
+			s.AddField("query")
+			x.Query = s.ReadUint64()
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "value":
+			s.AddField("value")
+			x.Value = s.ReadString()
+		case "miss":
+			s.AddField("miss")
+			x.Miss.UnmarshalProtoJSON(s)
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the ConvarAnsweredEvent from JSON.
+func (x *ConvarAnsweredEvent) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -8650,6 +9044,106 @@ func (x *BotResponse) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the StartConvarQueryRequest message to JSON.
+func (x *StartConvarQueryRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.TimeoutMilliseconds != 0 || s.HasField("timeoutMilliseconds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("timeoutMilliseconds")
+		s.WriteUint32(x.TimeoutMilliseconds)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StartConvarQueryRequest to JSON.
+func (x *StartConvarQueryRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StartConvarQueryRequest message from JSON.
+func (x *StartConvarQueryRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "timeout_milliseconds", "timeoutMilliseconds":
+			s.AddField("timeout_milliseconds")
+			x.TimeoutMilliseconds = s.ReadUint32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StartConvarQueryRequest from JSON.
+func (x *StartConvarQueryRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ConvarQueryStarted message to JSON.
+func (x *ConvarQueryStarted) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Query != 0 || s.HasField("query") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("query")
+		s.WriteUint64(x.Query)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ConvarQueryStarted to JSON.
+func (x *ConvarQueryStarted) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ConvarQueryStarted message from JSON.
+func (x *ConvarQueryStarted) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "query":
+			s.AddField("query")
+			x.Query = s.ReadUint64()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the ConvarQueryStarted from JSON.
+func (x *ConvarQueryStarted) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 func (m *RestoredEvent) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -8686,6 +9180,58 @@ func (m *RestoredEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	}
 	if m.Player != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ConvarAnsweredEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ConvarAnsweredEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ConvarAnsweredEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Miss != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Miss))
+		i--
+		dAtA[i] = 0x20
+	}
+	if len(m.Value) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Value)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Query != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Query))
 		i--
 		dAtA[i] = 0x8
 	}
@@ -11308,6 +11854,90 @@ func (m *BotResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *StartConvarQueryRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StartConvarQueryRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StartConvarQueryRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.TimeoutMilliseconds != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.TimeoutMilliseconds))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ConvarQueryStarted) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ConvarQueryStarted) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ConvarQueryStarted) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Query != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Query))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *RestoredEvent) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -11316,6 +11946,20 @@ func (m *RestoredEvent) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Error)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *ConvarAnsweredEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Query)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Value)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Miss)
 	n += len(m.unknownFields)
 	return n
 }
@@ -12169,6 +12813,34 @@ func (m *BotResponse) SizeVT() (n int) {
 	return n
 }
 
+func (m *StartConvarQueryRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.TimeoutMilliseconds)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *ConvarQueryStarted) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Query)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (x ConvarMiss) MarshalProtoText() string {
+	return x.String()
+}
+
 func (x DisconnectReason) MarshalProtoText() string {
 	return x.String()
 }
@@ -12196,6 +12868,32 @@ func (x *RestoredEvent) MarshalProtoText() string {
 }
 
 func (x *RestoredEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ConvarAnsweredEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ConvarAnsweredEvent")
+	if x.Query != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "query")
+		protobuf_go_lite.TextWriteUint(&sb, x.Query)
+	}
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Value != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "value")
+		protobuf_go_lite.TextWriteString(&sb, x.Value)
+	}
+	if x.Miss != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "miss")
+		protobuf_go_lite.TextWriteStringer(&sb, ConvarMiss(x.Miss))
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ConvarAnsweredEvent) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -13384,6 +14082,42 @@ func (x *BotResponse) String() string {
 	return x.MarshalProtoText()
 }
 
+func (x *StartConvarQueryRequest) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StartConvarQueryRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.TimeoutMilliseconds != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "timeout_milliseconds")
+		protobuf_go_lite.TextWriteUint(&sb, x.TimeoutMilliseconds)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StartConvarQueryRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ConvarQueryStarted) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ConvarQueryStarted")
+	if x.Query != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "query")
+		protobuf_go_lite.TextWriteUint(&sb, x.Query)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ConvarQueryStarted) String() string {
+	return x.MarshalProtoText()
+}
+
 func (m *RestoredEvent) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -13423,6 +14157,88 @@ func (m *RestoredEvent) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Error = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ConvarAnsweredEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ConvarAnsweredEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ConvarAnsweredEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Query", wireType)
+			}
+			m.Query = 0
+			m.Query, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Value", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Value = v
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Miss", wireType)
+			}
+			m.Miss = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Miss = ConvarMiss(_v)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -17302,6 +18118,129 @@ func (m *BotResponse) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Player = 0
 			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StartConvarQueryRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StartConvarQueryRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StartConvarQueryRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TimeoutMilliseconds", wireType)
+			}
+			m.TimeoutMilliseconds = 0
+			m.TimeoutMilliseconds, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ConvarQueryStarted) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ConvarQueryStarted: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ConvarQueryStarted: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Query", wireType)
+			}
+			m.Query = 0
+			m.Query, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
 			if err != nil {
 				return err
 			}

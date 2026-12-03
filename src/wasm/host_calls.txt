@@ -7,7 +7,7 @@
 
 plugin: Log PlayerSetting SetPlayerSetting AddMetric ReadFile ReadFileBytes
     WriteFile HoldReload Handoff HandedOff PlayerHandoff PlayerHandedOff Ui
-    CallService StartServiceCall
+    CallService StartServiceCall StartConvarQuery
 players: Players Pawn Pawns
 world: Precache CreateModel CreateText CreateParticle CreateFog MoveObject
     SetText SetObjectHidden ShowObjectOnlyTo ShowObjectToAll RemoveObject

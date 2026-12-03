@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "modlock/engine_host.h"
+#include "modlock/gameinterop/client_convar_queries.h"
 #include "modlock/gameinterop/ability_input_hook.h"
 #include "modlock/gameinterop/ability_modifier.h"
 #include "modlock/gameinterop/ability_slots.h"
@@ -99,6 +100,11 @@ class GameServices {
 
   // FullUpdates returns the full update sender for connected clients.
   std::expected<const gameinterop::FullUpdates*, std::string> FullUpdates();
+
+  // ConvarQueries returns the client console variable queries. It installs
+  // them on first use; an install that fails logs one line and stays failed
+  // for the host's life, so the hook is tried once.
+  std::expected<gameinterop::ClientConvarQueries*, std::string> ConvarQueries();
 
   // WorldReady installs the input hook when a mod asked for input before the
   // first world loaded, and runs the waiting console commands when the mods
@@ -320,6 +326,7 @@ class GameServices {
   std::optional<gameinterop::EngineServer> server_;
   std::optional<gameinterop::NativeUserMessages> messages_;
   std::optional<gameinterop::FullUpdates> full_updates_;
+  std::optional<std::expected<gameinterop::ClientConvarQueries, std::string>> convar_queries_;
   std::optional<gameinterop::HeroDefinitions> heroes_;
   // world_calls_ are the entity calls every mod's world builds on; scanning
   // for them takes hundreds of milliseconds, so they resolve once per host.

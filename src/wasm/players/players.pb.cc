@@ -113,6 +113,35 @@ struct StartingSoulsRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 StartingSoulsRequestDefaultTypeInternal _StartingSoulsRequest_default_instance_;
 
+inline constexpr StartConvarQueryRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        name_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        player_{0},
+        timeout_milliseconds_{0u} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR StartConvarQueryRequest::StartConvarQueryRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(StartConvarQueryRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct StartConvarQueryRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR StartConvarQueryRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~StartConvarQueryRequestDefaultTypeInternal() {}
+  union {
+    StartConvarQueryRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 StartConvarQueryRequestDefaultTypeInternal _StartConvarQueryRequest_default_instance_;
+
 inline constexpr SetStaminaRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -381,6 +410,61 @@ struct EquipmentTargetDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 EquipmentTargetDefaultTypeInternal _EquipmentTarget_default_instance_;
+
+inline constexpr ConvarQueryStarted::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        query_{::uint64_t{0u}} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ConvarQueryStarted::ConvarQueryStarted(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ConvarQueryStarted_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ConvarQueryStartedDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ConvarQueryStartedDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ConvarQueryStartedDefaultTypeInternal() {}
+  union {
+    ConvarQueryStarted _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ConvarQueryStartedDefaultTypeInternal _ConvarQueryStarted_default_instance_;
+
+inline constexpr ConvarAnsweredEvent::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        value_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        query_{::uint64_t{0u}},
+        player_{0},
+        miss_{static_cast< ::modlock::wasm::players::ConvarMiss >(0)} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ConvarAnsweredEvent::ConvarAnsweredEvent(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ConvarAnsweredEvent_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ConvarAnsweredEventDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ConvarAnsweredEventDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ConvarAnsweredEventDefaultTypeInternal() {}
+  union {
+    ConvarAnsweredEvent _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ConvarAnsweredEventDefaultTypeInternal _ConvarAnsweredEvent_default_instance_;
 
 inline constexpr ConnectionRoles::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -1290,7 +1374,7 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
 }  // namespace wasm
 }  // namespace modlock
 static const ::_pb::EnumDescriptor* PROTOBUF_NONNULL
-    file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[3];
+    file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[4];
 static constexpr const ::_pb::ServiceDescriptor* PROTOBUF_NONNULL* PROTOBUF_NULLABLE
     file_level_service_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto = nullptr;
 const ::uint32_t
@@ -1303,6 +1387,17 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::RestoredEvent, _impl_.error_),
         1,
         0,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarAnsweredEvent, _impl_._has_bits_),
+        7, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarAnsweredEvent, _impl_.query_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarAnsweredEvent, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarAnsweredEvent, _impl_.value_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarAnsweredEvent, _impl_.miss_),
+        1,
+        2,
+        0,
+        3,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::PlayersChangedEvent, _impl_._has_bits_),
         4, // hasbit index offset
@@ -1758,58 +1853,76 @@ const ::uint32_t
         4, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::BotResponse, _impl_.player_),
         0,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::StartConvarQueryRequest, _impl_._has_bits_),
+        6, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::StartConvarQueryRequest, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::StartConvarQueryRequest, _impl_.name_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::StartConvarQueryRequest, _impl_.timeout_milliseconds_),
+        1,
+        0,
+        2,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarQueryStarted, _impl_._has_bits_),
+        4, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::ConvarQueryStarted, _impl_.query_),
+        0,
 };
 
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::players::RestoredEvent)},
-        {7, sizeof(::modlock::wasm::players::PlayersChangedEvent)},
-        {12, sizeof(::modlock::wasm::players::PlayerJoinedEvent)},
-        {17, sizeof(::modlock::wasm::players::PlayerAwayEvent)},
-        {22, sizeof(::modlock::wasm::players::PlayerReturnedEvent)},
-        {27, sizeof(::modlock::wasm::players::PlayerLeftEvent)},
-        {36, sizeof(::modlock::wasm::players::PlayerRequest)},
-        {41, sizeof(::modlock::wasm::players::PlayersResponse)},
-        {46, sizeof(::modlock::wasm::players::Connection)},
-        {65, sizeof(::modlock::wasm::players::RolesTable)},
-        {74, sizeof(::modlock::wasm::players::ConnectionRoles)},
-        {83, sizeof(::modlock::wasm::players::PawnResponse)},
-        {88, sizeof(::modlock::wasm::players::PawnsResponse)},
-        {93, sizeof(::modlock::wasm::players::PlayerPawn)},
-        {100, sizeof(::modlock::wasm::players::Pawn)},
-        {143, sizeof(::modlock::wasm::players::PlayerScore)},
-        {162, sizeof(::modlock::wasm::players::SelectHeroRequest)},
-        {175, sizeof(::modlock::wasm::players::HeroResponse)},
-        {180, sizeof(::modlock::wasm::players::WatchRequest)},
-        {189, sizeof(::modlock::wasm::players::FreeCameraRequest)},
-        {198, sizeof(::modlock::wasm::players::EntityCameraRequest)},
-        {217, sizeof(::modlock::wasm::players::MoveEntityCameraRequest)},
-        {228, sizeof(::modlock::wasm::players::CameraValue)},
-        {233, sizeof(::modlock::wasm::players::CameraMotion)},
-        {241, sizeof(::modlock::wasm::players::CameraHold)},
-        {246, sizeof(::modlock::wasm::players::CameraApproach)},
-        {261, sizeof(::modlock::wasm::players::CameraSpring)},
-        {272, sizeof(::modlock::wasm::players::CameraLerp)},
-        {285, sizeof(::modlock::wasm::players::CameraLag)},
-        {298, sizeof(::modlock::wasm::players::CameraOptions)},
-        {319, sizeof(::modlock::wasm::players::ClearCameraRequest)},
-        {326, sizeof(::modlock::wasm::players::ChangeTeamRequest)},
-        {333, sizeof(::modlock::wasm::players::FreezeRequest)},
-        {340, sizeof(::modlock::wasm::players::AdjustSoulsRequest)},
-        {349, sizeof(::modlock::wasm::players::AdjustAbilityPointsRequest)},
-        {358, sizeof(::modlock::wasm::players::StartingSoulsRequest)},
-        {365, sizeof(::modlock::wasm::players::ResetHeroRequest)},
-        {372, sizeof(::modlock::wasm::players::HealRequest)},
-        {379, sizeof(::modlock::wasm::players::SetStaminaRequest)},
-        {386, sizeof(::modlock::wasm::players::RestoreHeroRequest)},
-        {393, sizeof(::modlock::wasm::players::HeroTarget)},
-        {418, sizeof(::modlock::wasm::players::EquipmentTarget)},
-        {427, sizeof(::modlock::wasm::players::TimerTarget)},
-        {442, sizeof(::modlock::wasm::players::BotOptions)},
-        {457, sizeof(::modlock::wasm::players::BotResponse)},
+        {7, sizeof(::modlock::wasm::players::ConvarAnsweredEvent)},
+        {18, sizeof(::modlock::wasm::players::PlayersChangedEvent)},
+        {23, sizeof(::modlock::wasm::players::PlayerJoinedEvent)},
+        {28, sizeof(::modlock::wasm::players::PlayerAwayEvent)},
+        {33, sizeof(::modlock::wasm::players::PlayerReturnedEvent)},
+        {38, sizeof(::modlock::wasm::players::PlayerLeftEvent)},
+        {47, sizeof(::modlock::wasm::players::PlayerRequest)},
+        {52, sizeof(::modlock::wasm::players::PlayersResponse)},
+        {57, sizeof(::modlock::wasm::players::Connection)},
+        {76, sizeof(::modlock::wasm::players::RolesTable)},
+        {85, sizeof(::modlock::wasm::players::ConnectionRoles)},
+        {94, sizeof(::modlock::wasm::players::PawnResponse)},
+        {99, sizeof(::modlock::wasm::players::PawnsResponse)},
+        {104, sizeof(::modlock::wasm::players::PlayerPawn)},
+        {111, sizeof(::modlock::wasm::players::Pawn)},
+        {154, sizeof(::modlock::wasm::players::PlayerScore)},
+        {173, sizeof(::modlock::wasm::players::SelectHeroRequest)},
+        {186, sizeof(::modlock::wasm::players::HeroResponse)},
+        {191, sizeof(::modlock::wasm::players::WatchRequest)},
+        {200, sizeof(::modlock::wasm::players::FreeCameraRequest)},
+        {209, sizeof(::modlock::wasm::players::EntityCameraRequest)},
+        {228, sizeof(::modlock::wasm::players::MoveEntityCameraRequest)},
+        {239, sizeof(::modlock::wasm::players::CameraValue)},
+        {244, sizeof(::modlock::wasm::players::CameraMotion)},
+        {252, sizeof(::modlock::wasm::players::CameraHold)},
+        {257, sizeof(::modlock::wasm::players::CameraApproach)},
+        {272, sizeof(::modlock::wasm::players::CameraSpring)},
+        {283, sizeof(::modlock::wasm::players::CameraLerp)},
+        {296, sizeof(::modlock::wasm::players::CameraLag)},
+        {309, sizeof(::modlock::wasm::players::CameraOptions)},
+        {330, sizeof(::modlock::wasm::players::ClearCameraRequest)},
+        {337, sizeof(::modlock::wasm::players::ChangeTeamRequest)},
+        {344, sizeof(::modlock::wasm::players::FreezeRequest)},
+        {351, sizeof(::modlock::wasm::players::AdjustSoulsRequest)},
+        {360, sizeof(::modlock::wasm::players::AdjustAbilityPointsRequest)},
+        {369, sizeof(::modlock::wasm::players::StartingSoulsRequest)},
+        {376, sizeof(::modlock::wasm::players::ResetHeroRequest)},
+        {383, sizeof(::modlock::wasm::players::HealRequest)},
+        {390, sizeof(::modlock::wasm::players::SetStaminaRequest)},
+        {397, sizeof(::modlock::wasm::players::RestoreHeroRequest)},
+        {404, sizeof(::modlock::wasm::players::HeroTarget)},
+        {429, sizeof(::modlock::wasm::players::EquipmentTarget)},
+        {438, sizeof(::modlock::wasm::players::TimerTarget)},
+        {453, sizeof(::modlock::wasm::players::BotOptions)},
+        {468, sizeof(::modlock::wasm::players::BotResponse)},
+        {473, sizeof(::modlock::wasm::players::StartConvarQueryRequest)},
+        {482, sizeof(::modlock::wasm::players::ConvarQueryStarted)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::players::_RestoredEvent_default_instance_._instance,
+    &::modlock::wasm::players::_ConvarAnsweredEvent_default_instance_._instance,
     &::modlock::wasm::players::_PlayersChangedEvent_default_instance_._instance,
     &::modlock::wasm::players::_PlayerJoinedEvent_default_instance_._instance,
     &::modlock::wasm::players::_PlayerAwayEvent_default_instance_._instance,
@@ -1854,6 +1967,8 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::players::_TimerTarget_default_instance_._instance,
     &::modlock::wasm::players::_BotOptions_default_instance_._instance,
     &::modlock::wasm::players::_BotResponse_default_instance_._instance,
+    &::modlock::wasm::players::_StartConvarQueryRequest_default_instance_._instance,
+    &::modlock::wasm::players::_ConvarQueryStarted_default_instance_._instance,
 };
 const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[] ABSL_ATTRIBUTE_SECTION_VARIABLE(
     protodesc_cold) = {
@@ -1861,297 +1976,306 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "ayers/players.proto\022\024modlock.wasm.player"
     "s\0326github.com/paralin/modlock/src/geomet"
     "ry/geometry.proto\".\n\rRestoredEvent\022\016\n\006pl"
-    "ayer\030\001 \001(\005\022\r\n\005error\030\002 \001(\t\"H\n\023PlayersChan"
-    "gedEvent\0221\n\007players\030\001 \003(\0132 .modlock.wasm"
-    ".players.Connection\"I\n\021PlayerJoinedEvent"
-    "\0224\n\nconnection\030\001 \001(\0132 .modlock.wasm.play"
-    "ers.Connection\"G\n\017PlayerAwayEvent\0224\n\ncon"
-    "nection\030\001 \001(\0132 .modlock.wasm.players.Con"
-    "nection\"K\n\023PlayerReturnedEvent\0224\n\nconnec"
+    "ayer\030\001 \001(\005\022\r\n\005error\030\002 \001(\t\"s\n\023ConvarAnswe"
+    "redEvent\022\r\n\005query\030\001 \001(\004\022\016\n\006player\030\002 \001(\005\022"
+    "\r\n\005value\030\003 \001(\t\022.\n\004miss\030\004 \001(\0162 .modlock.w"
+    "asm.players.ConvarMiss\"H\n\023PlayersChanged"
+    "Event\0221\n\007players\030\001 \003(\0132 .modlock.wasm.pl"
+    "ayers.Connection\"I\n\021PlayerJoinedEvent\0224\n"
+    "\nconnection\030\001 \001(\0132 .modlock.wasm.players"
+    ".Connection\"G\n\017PlayerAwayEvent\0224\n\nconnec"
     "tion\030\001 \001(\0132 .modlock.wasm.players.Connec"
-    "tion\"\245\001\n\017PlayerLeftEvent\0224\n\nconnection\030\001"
-    " \001(\0132 .modlock.wasm.players.Connection\022\024"
-    "\n\014disconnected\030\002 \001(\010\022;\n\006reason\030\003 \001(\0162&.m"
-    "odlock.wasm.players.DisconnectReasonH\000\210\001"
-    "\001B\t\n\007_reason\"\037\n\rPlayerRequest\022\016\n\006player\030"
-    "\001 \001(\005\"D\n\017PlayersResponse\0221\n\007players\030\001 \003("
-    "\0132 .modlock.wasm.players.Connection\"\250\001\n\n"
-    "Connection\022\016\n\006player\030\001 \001(\005\022\020\n\010steam_id\030\002"
-    " \001(\004\022\014\n\004name\030\003 \001(\t\022\013\n\003bot\030\004 \001(\010\022\r\n\005ready"
-    "\030\005 \001(\010\022\022\n\ngeneration\030\006 \001(\r\022,\n\005roles\030\007 \003("
-    "\0162\035.modlock.wasm.players.ModRole\022\014\n\004away"
-    "\030\010 \001(\010\"\204\001\n\nRolesTable\022:\n\013connections\030\001 \003"
-    "(\0132%.modlock.wasm.players.ConnectionRole"
-    "s\022-\n\006humans\030\002 \003(\0162\035.modlock.wasm.players"
-    ".ModRole\022\013\n\003mod\030\003 \001(\t\"e\n\017ConnectionRoles"
-    "\022\020\n\010steam_id\030\001 \001(\004\022\022\n\ngeneration\030\002 \001(\r\022,"
-    "\n\005roles\030\003 \003(\0162\035.modlock.wasm.players.Mod"
-    "Role\"8\n\014PawnResponse\022(\n\004pawn\030\001 \001(\0132\032.mod"
-    "lock.wasm.players.Pawn\"@\n\rPawnsResponse\022"
-    "/\n\005pawns\030\001 \003(\0132 .modlock.wasm.players.Pl"
-    "ayerPawn\"F\n\nPlayerPawn\022\016\n\006player\030\001 \001(\005\022("
-    "\n\004pawn\030\002 \001(\0132\032.modlock.wasm.players.Pawn"
-    "\"\324\005\n\004Pawn\022\016\n\006entity\030\001 \001(\r\022\014\n\004hero\030\002 \001(\r\022"
-    "\014\n\004team\030\003 \001(\005\022\016\n\006health\030\004 \001(\005\022\022\n\nmax_hea"
-    "lth\030\005 \001(\005\022(\n\010position\030\006 \001(\0132\026.modlock.ge"
-    "ometry.Vec3\0221\n\neye_angles\030\007 \001(\0132\035.modloc"
-    "k.geometry.EulerAngles\0224\n\rcamera_angles\030"
-    "\010 \001(\0132\035.modlock.geometry.EulerAngles\022\024\n\007"
-    "stamina\030\t \001(\002H\000\210\001\001\022\030\n\013max_stamina\030\n \001(\002H"
-    "\001\210\001\001\022\022\n\ngeneration\030\013 \001(\r\022\r\n\005souls\030\014 \001(\005\022"
-    ",\n\014eye_position\030\r \001(\0132\026.modlock.geometry"
-    ".Vec3\022(\n\010velocity\030\016 \001(\0132\026.modlock.geomet"
-    "ry.Vec3\022\031\n\014carrying_urn\030\017 \001(\010H\002\210\001\001\0225\n\005sc"
-    "ore\030\020 \001(\0132!.modlock.wasm.players.PlayerS"
-    "coreH\003\210\001\001\0224\n\017camera_position\030\021 \001(\0132\026.mod"
-    "lock.geometry.Vec3H\004\210\001\001\022!\n\024effective_max"
-    "_health\030\022 \001(\005H\005\210\001\001\022\026\n\016ability_points\030\023 \001"
-    "(\005\022\027\n\017ability_unlocks\030\024 \001(\005B\n\n\010_staminaB"
-    "\016\n\014_max_staminaB\017\n\r_carrying_urnB\010\n\006_sco"
-    "reB\022\n\020_camera_positionB\027\n\025_effective_max"
-    "_health\"\236\001\n\013PlayerScore\022\r\n\005kills\030\001 \001(\005\022\016"
-    "\n\006deaths\030\002 \001(\005\022\017\n\007assists\030\003 \001(\005\022\021\n\tlast_"
-    "hits\030\004 \001(\005\022\016\n\006denies\030\005 \001(\005\022\023\n\013hero_damag"
-    "e\030\006 \001(\005\022\024\n\014hero_healing\030\007 \001(\005\022\021\n\tnet_wor"
-    "th\030\010 \001(\005\"a\n\021SelectHeroRequest\022\016\n\006player\030"
-    "\001 \001(\005\022\023\n\thero_name\030\002 \001(\tH\000\022\021\n\007hero_id\030\003 "
-    "\001(\rH\000\022\014\n\004team\030\004 \001(\005B\006\n\004hero\"\034\n\014HeroRespo"
-    "nse\022\014\n\004hero\030\001 \001(\r\"L\n\014WatchRequest\022\016\n\006pla"
-    "yer\030\001 \001(\005\022\016\n\006target\030\002 \001(\r\022\022\n\005chase\030\003 \001(\010"
-    "H\000\210\001\001B\010\n\006_chase\"|\n\021FreeCameraRequest\022\016\n\006"
-    "player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.modlock"
-    ".geometry.Vec3\022-\n\006facing\030\003 \001(\0132\035.modlock"
-    ".geometry.EulerAngles\"\242\002\n\023EntityCameraRe"
-    "quest\022\016\n\006player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132"
-    "\026.modlock.geometry.Vec3\022-\n\006facing\030\003 \001(\0132"
-    "\035.modlock.geometry.EulerAngles\022\020\n\003fov\030\004 "
-    "\001(\002H\000\210\001\001\022\023\n\006z_near\030\005 \001(\002H\001\210\001\001\022\022\n\005z_far\030\006"
-    " \001(\002H\002\210\001\001\022\022\n\005blend\030\007 \001(\010H\003\210\001\001\022\032\n\rkeep_co"
-    "ntrols\030\010 \001(\010H\004\210\001\001B\006\n\004_fovB\t\n\007_z_nearB\010\n\006"
-    "_z_farB\010\n\006_blendB\020\n\016_keep_controls\"\276\001\n\027M"
-    "oveEntityCameraRequest\022\016\n\006player\030\001 \001(\005\022-"
-    "\n\010position\030\002 \001(\0132\026.modlock.geometry.Vec3"
-    "H\000\210\001\001\0222\n\006facing\030\003 \001(\0132\035.modlock.geometry"
-    ".EulerAnglesH\001\210\001\001\022\020\n\003fov\030\004 \001(\002H\002\210\001\001B\013\n\t_"
-    "positionB\t\n\007_facingB\006\n\004_fov\"T\n\013CameraVal"
-    "ue\022\020\n\006number\030\001 \001(\002H\000\022*\n\010position\030\002 \001(\0132\026"
-    ".modlock.geometry.Vec3H\000B\007\n\005value\"\234\002\n\014Ca"
-    "meraMotion\0220\n\004hold\030\001 \001(\0132 .modlock.wasm."
-    "players.CameraHoldH\000\0228\n\010approach\030\002 \001(\0132$"
-    ".modlock.wasm.players.CameraApproachH\000\0224"
-    "\n\006spring\030\003 \001(\0132\".modlock.wasm.players.Ca"
-    "meraSpringH\000\0220\n\004lerp\030\004 \001(\0132 .modlock.was"
-    "m.players.CameraLerpH\000\022.\n\003lag\030\005 \001(\0132\037.mo"
-    "dlock.wasm.players.CameraLagH\000B\010\n\006motion"
-    "\"0\n\nCameraHold\022\025\n\010duration\030\001 \001(\002H\000\210\001\001B\013\n"
-    "\t_duration\"\243\002\n\016CameraApproach\0225\n\005value\030\001"
-    " \001(\0132!.modlock.wasm.players.CameraValueH"
-    "\000\210\001\001\022\022\n\005speed\030\002 \001(\002H\001\210\001\001\022\032\n\rdefault_spee"
-    "d\030\003 \001(\002H\002\210\001\001\022\031\n\014acceleration\030\004 \001(\002H\003\210\001\001\022"
-    "\031\n\014min_duration\030\005 \001(\002H\004\210\001\001\022\032\n\rchase_defa"
-    "ult\030\006 \001(\010H\005\210\001\001B\010\n\006_valueB\010\n\006_speedB\020\n\016_d"
-    "efault_speedB\017\n\r_accelerationB\017\n\r_min_du"
-    "rationB\020\n\016_chase_default\"\305\001\n\014CameraSprin"
-    "g\0225\n\005value\030\001 \001(\0132!.modlock.wasm.players."
-    "CameraValueH\000\210\001\001\022\025\n\010strength\030\002 \001(\002H\001\210\001\001\022"
-    "\026\n\tmin_speed\030\003 \001(\002H\002\210\001\001\022\031\n\014max_duration\030"
-    "\004 \001(\002H\003\210\001\001B\010\n\006_valueB\013\n\t_strengthB\014\n\n_mi"
-    "n_speedB\017\n\r_max_duration\"\312\001\n\nCameraLerp\022"
-    "0\n\005start\030\001 \001(\0132!.modlock.wasm.players.Ca"
-    "meraValue\022.\n\003end\030\002 \001(\0132!.modlock.wasm.pl"
-    "ayers.CameraValue\022\021\n\004bias\030\003 \001(\002H\000\210\001\001\022\021\n\004"
-    "gain\030\004 \001(\002H\001\210\001\001\022\025\n\010duration\030\005 \001(\002H\002\210\001\001B\007"
-    "\n\005_biasB\007\n\005_gainB\013\n\t_duration\"\361\001\n\tCamera"
-    "Lag\022\031\n\014min_duration\030\001 \001(\002H\000\210\001\001\022\025\n\010lag_ti"
-    "me\030\002 \001(\002H\001\210\001\001\022\026\n\tmax_speed\030\003 \001(\002H\002\210\001\001\022\034\n"
-    "\017spring_strength\030\004 \001(\002H\003\210\001\001\022\"\n\025keep_targ"
-    "et_on_screen\030\005 \001(\010H\004\210\001\001B\017\n\r_min_duration"
-    "B\013\n\t_lag_timeB\014\n\n_max_speedB\022\n\020_spring_s"
-    "trengthB\030\n\026_keep_target_on_screen\"\315\002\n\rCa"
-    "meraOptions\022\016\n\006player\030\001 \001(\005\022\024\n\007context\030\002"
-    " \001(\tH\000\210\001\001\0220\n\005param\030\003 \001(\0162!.modlock.wasm."
-    "players.CameraParam\0222\n\006motion\030\004 \001(\0132\".mo"
-    "dlock.wasm.players.CameraMotion\022\022\n\005delay"
-    "\030\005 \001(\002H\001\210\001\001\022\025\n\010relative\030\006 \001(\010H\002\210\001\001\022\025\n\010pr"
-    "iority\030\007 \001(\rH\003\210\001\001\022\023\n\006shared\030\010 \001(\010H\004\210\001\001\022\023"
-    "\n\006target\030\t \001(\rH\005\210\001\001B\n\n\010_contextB\010\n\006_dela"
-    "yB\013\n\t_relativeB\013\n\t_priorityB\t\n\007_sharedB\t"
-    "\n\007_target\"F\n\022ClearCameraRequest\022\016\n\006playe"
-    "r\030\001 \001(\005\022\024\n\007context\030\002 \001(\tH\000\210\001\001B\n\n\010_contex"
-    "t\"1\n\021ChangeTeamRequest\022\016\n\006player\030\001 \001(\005\022\014"
-    "\n\004team\030\002 \001(\005\"\?\n\rFreezeRequest\022\016\n\006player\030"
-    "\001 \001(\005\022\023\n\006frozen\030\002 \001(\010H\000\210\001\001B\t\n\007_frozen\"S\n"
-    "\022AdjustSoulsRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005d"
-    "elta\030\002 \001(\005\022\023\n\006silent\030\003 \001(\010H\000\210\001\001B\t\n\007_sile"
-    "nt\"M\n\032AdjustAbilityPointsRequest\022\016\n\006play"
-    "er\030\001 \001(\005\022\016\n\006points\030\002 \001(\005\022\017\n\007unlocks\030\003 \001("
-    "\005\"5\n\024StartingSoulsRequest\022\016\n\006player\030\001 \001("
-    "\005\022\r\n\005souls\030\002 \001(\005\"1\n\020ResetHeroRequest\022\016\n\006"
-    "player\030\001 \001(\005\022\r\n\005souls\030\002 \001(\005\"-\n\013HealReque"
-    "st\022\016\n\006player\030\001 \001(\005\022\016\n\006amount\030\002 \001(\005\"4\n\021Se"
-    "tStaminaRequest\022\016\n\006player\030\001 \001(\005\022\017\n\007stami"
-    "na\030\002 \001(\002\"V\n\022RestoreHeroRequest\022\016\n\006player"
-    "\030\001 \001(\005\0220\n\006target\030\002 \001(\0132 .modlock.wasm.pl"
-    "ayers.HeroTarget\"\323\003\n\nHeroTarget\022(\n\010posit"
-    "ion\030\001 \001(\0132\026.modlock.geometry.Vec3\022-\n\006fac"
-    "ing\030\002 \001(\0132\035.modlock.geometry.EulerAngles"
-    "\022\022\n\005fresh\030\003 \001(\010H\000\210\001\001\022\022\n\005level\030\004 \001(\005H\001\210\001\001"
-    "\022\023\n\006health\030\005 \001(\005H\002\210\001\001\022\027\n\nmax_health\030\006 \001("
-    "\005H\003\210\001\001\022\027\n\017upgrade_bonuses\030\007 \003(\002\0228\n\tabili"
-    "ties\030\010 \003(\0132%.modlock.wasm.players.Equipm"
-    "entTarget\0224\n\005items\030\t \003(\0132%.modlock.wasm."
-    "players.EquipmentTarget\022\032\n\rreplace_items"
-    "\030\n \001(\010H\004\210\001\001\0221\n\006timers\030\013 \003(\0132!.modlock.wa"
-    "sm.players.TimerTargetB\010\n\006_freshB\010\n\006_lev"
-    "elB\t\n\007_healthB\r\n\013_max_healthB\020\n\016_replace"
-    "_items\"H\n\017EquipmentTarget\022\n\n\002id\030\001 \001(\r\022\021\n"
-    "\004slot\030\002 \001(\005H\000\210\001\001\022\r\n\005state\030\003 \001(\rB\007\n\005_slot"
-    "\"\342\001\n\013TimerTarget\022\n\n\002id\030\001 \001(\r\022\017\n\007charges\030"
-    "\002 \001(\005\022\033\n\016cooldown_start\030\003 \001(\002H\000\210\001\001\022\031\n\014co"
-    "oldown_end\030\004 \001(\002H\001\210\001\001\022\033\n\016recharge_start\030"
-    "\005 \001(\002H\002\210\001\001\022\031\n\014recharge_end\030\006 \001(\002H\003\210\001\001B\021\n"
-    "\017_cooldown_startB\017\n\r_cooldown_endB\021\n\017_re"
-    "charge_startB\017\n\r_recharge_end\"\224\001\n\nBotOpt"
-    "ions\022\014\n\004name\030\001 \001(\t\022\014\n\004team\030\002 \001(\005\022\023\n\thero"
-    "_name\030\003 \001(\tH\000\022\021\n\007hero_id\030\004 \001(\rH\000\022-\n\010posi"
-    "tion\030\005 \001(\0132\026.modlock.geometry.Vec3H\001\210\001\001B"
-    "\006\n\004heroB\013\n\t_position\"\035\n\013BotResponse\022\016\n\006p"
-    "layer\030\001 \001(\005*\342\'\n\020DisconnectReason\022\035\n\031DISC"
-    "ONNECT_REASON_UNKNOWN\020\000\022\036\n\032DISCONNECT_RE"
-    "ASON_SHUTDOWN\020\001\022(\n$DISCONNECT_REASON_DIS"
-    "CONNECT_BY_USER\020\002\022*\n&DISCONNECT_REASON_D"
-    "ISCONNECT_BY_SERVER\020\003\022\032\n\026DISCONNECT_REAS"
-    "ON_LOST\020\004\022\036\n\032DISCONNECT_REASON_OVERFLOW\020"
-    "\005\022\"\n\036DISCONNECT_REASON_STEAM_BANNED\020\006\022!\n"
-    "\035DISCONNECT_REASON_STEAM_INUSE\020\007\022\"\n\036DISC"
-    "ONNECT_REASON_STEAM_TICKET\020\010\022!\n\035DISCONNE"
-    "CT_REASON_STEAM_LOGON\020\t\022)\n%DISCONNECT_RE"
-    "ASON_STEAM_AUTHCANCELLED\020\n\022+\n\'DISCONNECT"
-    "_REASON_STEAM_AUTHALREADYUSED\020\013\022\'\n#DISCO"
-    "NNECT_REASON_STEAM_AUTHINVALID\020\014\022\'\n#DISC"
-    "ONNECT_REASON_STEAM_VACBANSTATE\020\r\022/\n+DIS"
-    "CONNECT_REASON_STEAM_LOGGED_IN_ELSEWHERE"
-    "\020\016\022.\n*DISCONNECT_REASON_STEAM_VAC_CHECK_"
-    "TIMEDOUT\020\017\022#\n\037DISCONNECT_REASON_STEAM_DR"
-    "OPPED\020\020\022%\n!DISCONNECT_REASON_STEAM_OWNER"
-    "SHIP\020\021\022)\n%DISCONNECT_REASON_SERVERINFO_O"
-    "VERFLOW\020\022\022&\n\"DISCONNECT_REASON_TICKMSG_O"
-    "VERFLOW\020\023\022-\n)DISCONNECT_REASON_STRINGTAB"
-    "LEMSG_OVERFLOW\020\024\022*\n&DISCONNECT_REASON_DE"
-    "LTAENTMSG_OVERFLOW\020\025\022)\n%DISCONNECT_REASO"
-    "N_TEMPENTMSG_OVERFLOW\020\026\022(\n$DISCONNECT_RE"
-    "ASON_SOUNDSMSG_OVERFLOW\020\027\022&\n\"DISCONNECT_"
-    "REASON_SNAPSHOTOVERFLOW\020\030\022#\n\037DISCONNECT_"
-    "REASON_SNAPSHOTERROR\020\031\022&\n\"DISCONNECT_REA"
-    "SON_RELIABLEOVERFLOW\020\032\022\"\n\036DISCONNECT_REA"
-    "SON_BADDELTATICK\020\033\022\"\n\036DISCONNECT_REASON_"
-    "NOMORESPLITS\020\034\022\036\n\032DISCONNECT_REASON_TIME"
-    "DOUT\020\035\022\"\n\036DISCONNECT_REASON_DISCONNECTED"
-    "\020\036\022\"\n\036DISCONNECT_REASON_LEAVINGSPLIT\020\037\022*"
-    "\n&DISCONNECT_REASON_DIFFERENTCLASSTABLES"
-    "\020 \022&\n\"DISCONNECT_REASON_BADRELAYPASSWORD"
-    "\020!\022*\n&DISCONNECT_REASON_BADSPECTATORPASS"
-    "WORD\020\"\022$\n DISCONNECT_REASON_HLTVRESTRICT"
-    "ED\020#\022\"\n\036DISCONNECT_REASON_NOSPECTATORS\020$"
-    "\022%\n!DISCONNECT_REASON_HLTVUNAVAILABLE\020%\022"
-    "\036\n\032DISCONNECT_REASON_HLTVSTOP\020&\022\034\n\030DISCO"
-    "NNECT_REASON_KICKED\020\'\022\036\n\032DISCONNECT_REAS"
-    "ON_BANADDED\020(\022\"\n\036DISCONNECT_REASON_KICKB"
-    "ANADDED\020)\022 \n\034DISCONNECT_REASON_HLTVDIREC"
-    "T\020*\022,\n(DISCONNECT_REASON_PURESERVER_CLIE"
-    "NTEXTRA\020+\022)\n%DISCONNECT_REASON_PURESERVE"
-    "R_MISMATCH\020,\022\035\n\031DISCONNECT_REASON_USERCM"
-    "D\020-\022&\n\"DISCONNECT_REASON_REJECTED_BY_GAM"
-    "E\020.\022)\n%DISCONNECT_REASON_MESSAGE_PARSE_E"
-    "RROR\020/\022+\n\'DISCONNECT_REASON_INVALID_MESS"
-    "AGE_ERROR\0200\022)\n%DISCONNECT_REASON_BAD_SER"
-    "VER_PASSWORD\0201\0220\n,DISCONNECT_REASON_DIRE"
-    "CT_CONNECT_RESERVATION\0202\022(\n$DISCONNECT_R"
-    "EASON_CONNECTION_FAILURE\0203\022,\n(DISCONNECT"
-    "_REASON_NO_PEER_GROUP_HANDLERS\0204\022\"\n\036DISC"
-    "ONNECT_REASON_RECONNECTION\0205\022\"\n\036DISCONNE"
-    "CT_REASON_LOOPSHUTDOWN\0206\022$\n DISCONNECT_R"
-    "EASON_LOOPDEACTIVATE\0207\022\"\n\036DISCONNECT_REA"
-    "SON_HOST_ENDGAME\0208\022-\n)DISCONNECT_REASON_"
-    "LOOP_LEVELLOAD_ACTIVATE\0209\022*\n&DISCONNECT_"
-    "REASON_CREATE_SERVER_FAILED\020:\022\035\n\031DISCONN"
-    "ECT_REASON_EXITING\020;\022,\n(DISCONNECT_REASO"
-    "N_REQUEST_HOSTSTATE_IDLE\020<\0221\n-DISCONNECT"
-    "_REASON_REQUEST_HOSTSTATE_HLTVRELAY\020=\022-\n"
-    ")DISCONNECT_REASON_CLIENT_CONSISTENCY_FA"
-    "IL\020>\022.\n*DISCONNECT_REASON_CLIENT_UNABLE_"
-    "TO_CRC_MAP\020\?\022#\n\037DISCONNECT_REASON_CLIENT"
-    "_NO_MAP\020@\022*\n&DISCONNECT_REASON_CLIENT_DI"
-    "FFERENT_MAP\020A\022+\n\'DISCONNECT_REASON_SERVE"
-    "R_REQUIRES_STEAM\020B\022%\n!DISCONNECT_REASON_"
-    "STEAM_DENY_MISC\020C\022/\n+DISCONNECT_REASON_S"
-    "TEAM_DENY_BAD_ANTI_CHEAT\020D\022%\n!DISCONNECT"
-    "_REASON_SERVER_SHUTDOWN\020E\022)\n%DISCONNECT_"
-    "REASON_REPLAY_INCOMPATIBLE\020G\022.\n*DISCONNE"
-    "CT_REASON_CONNECT_REQUEST_TIMEDOUT\020H\022)\n%"
-    "DISCONNECT_REASON_SERVER_INCOMPATIBLE\020I\022"
-    "-\n)DISCONNECT_REASON_LOCALPROBLEM_MANYRE"
-    "LAYS\020J\022;\n7DISCONNECT_REASON_LOCALPROBLEM"
-    "_HOSTEDSERVERPRIMARYRELAY\020K\0220\n,DISCONNEC"
-    "T_REASON_LOCALPROBLEM_NETWORKCONFIG\020L\022(\n"
-    "$DISCONNECT_REASON_LOCALPROBLEM_OTHER\020M\022"
-    "$\n DISCONNECT_REASON_REMOTE_TIMEOUT\020O\022/\n"
-    "+DISCONNECT_REASON_REMOTE_TIMEOUT_CONNEC"
-    "TING\020P\022\"\n\036DISCONNECT_REASON_REMOTE_OTHER"
-    "\020Q\022%\n!DISCONNECT_REASON_REMOTE_BADCRYPT\020"
-    "R\022+\n\'DISCONNECT_REASON_REMOTE_CERTNOTTRU"
-    "STED\020S\022\035\n\031DISCONNECT_REASON_UNUSUAL\020T\022$\n"
-    " DISCONNECT_REASON_INTERNAL_ERROR\020U\022*\n%D"
-    "ISCONNECT_REASON_REJECT_BADCHALLENGE\020\200\001\022"
-    "%\n DISCONNECT_REASON_REJECT_NOLOBBY\020\201\001\022,"
-    "\n\'DISCONNECT_REASON_REJECT_BACKGROUND_MA"
-    "P\020\202\001\022+\n&DISCONNECT_REASON_REJECT_SINGLE_"
-    "PLAYER\020\203\001\022)\n$DISCONNECT_REASON_REJECT_HI"
-    "DDEN_GAME\020\204\001\022)\n$DISCONNECT_REASON_REJECT"
-    "_LANRESTRICT\020\205\001\022)\n$DISCONNECT_REASON_REJ"
-    "ECT_BADPASSWORD\020\206\001\022(\n#DISCONNECT_REASON_"
-    "REJECT_SERVERFULL\020\207\001\0220\n+DISCONNECT_REASO"
-    "N_REJECT_INVALIDRESERVATION\020\210\001\022+\n&DISCON"
-    "NECT_REASON_REJECT_FAILEDCHANNEL\020\211\001\0220\n+D"
-    "ISCONNECT_REASON_REJECT_CONNECT_FROM_LOB"
-    "BY\020\212\001\0220\n+DISCONNECT_REASON_REJECT_RESERV"
-    "ED_FOR_LOBBY\020\213\001\022.\n)DISCONNECT_REASON_REJ"
-    "ECT_INVALIDKEYLENGTH\020\214\001\022)\n$DISCONNECT_RE"
-    "ASON_REJECT_OLDPROTOCOL\020\215\001\022)\n$DISCONNECT"
-    "_REASON_REJECT_NEWPROTOCOL\020\216\001\022/\n*DISCONN"
-    "ECT_REASON_REJECT_INVALIDCONNECTION\020\217\001\022,"
-    "\n\'DISCONNECT_REASON_REJECT_INVALIDCERTLE"
-    "N\020\220\001\0221\n,DISCONNECT_REASON_REJECT_INVALID"
-    "STEAMCERTLEN\020\221\001\022#\n\036DISCONNECT_REASON_REJ"
-    "ECT_STEAM\020\222\001\0220\n+DISCONNECT_REASON_REJECT"
-    "_SERVERAUTHDISABLED\020\223\001\0224\n/DISCONNECT_REA"
-    "SON_REJECT_SERVERCDKEYAUTHINVALID\020\224\001\022$\n\037"
-    "DISCONNECT_REASON_REJECT_BANNED\020\225\001\022)\n$DI"
-    "SCONNECT_REASON_KICKED_TEAMKILLING\020\226\001\022&\n"
-    "!DISCONNECT_REASON_KICKED_TK_START\020\227\001\022.\n"
-    ")DISCONNECT_REASON_KICKED_UNTRUSTEDACCOU"
-    "NT\020\230\001\022.\n)DISCONNECT_REASON_KICKED_CONVIC"
-    "TEDACCOUNT\020\231\001\0221\n,DISCONNECT_REASON_KICKE"
-    "D_COMPETITIVECOOLDOWN\020\232\001\022)\n$DISCONNECT_R"
-    "EASON_KICKED_TEAMHURTING\020\233\001\022,\n\'DISCONNEC"
-    "T_REASON_KICKED_HOSTAGEKILLING\020\234\001\022&\n!DIS"
-    "CONNECT_REASON_KICKED_VOTEDOFF\020\235\001\022\"\n\035DIS"
-    "CONNECT_REASON_KICKED_IDLE\020\236\001\022%\n DISCONN"
-    "ECT_REASON_KICKED_SUICIDE\020\237\001\022*\n%DISCONNE"
-    "CT_REASON_KICKED_NOSTEAMLOGIN\020\240\001\022+\n&DISC"
-    "ONNECT_REASON_KICKED_NOSTEAMTICKET\020\241\001\022-\n"
-    "(DISCONNECT_REASON_KICKED_INPUTAUTOMATIO"
-    "N\020\242\001\0224\n/DISCONNECT_REASON_KICKED_VACNETA"
-    "BNORMALBEHAVIOR\020\243\001\022,\n\'DISCONNECT_REASON_"
-    "KICKED_INSECURECLIENT\020\244\001*P\n\007ModRole\022\030\n\024M"
-    "OD_ROLE_UNSPECIFIED\020\000\022\026\n\022MOD_ROLE_DEVELO"
-    "PER\020\001\022\023\n\017MOD_ROLE_TESTER\020\002*\247\001\n\013CameraPar"
-    "am\022\031\n\025CAMERA_PARAM_DISTANCE\020\000\022\036\n\032CAMERA_"
-    "PARAM_FIELD_OF_VIEW\020\001\022\027\n\023CAMERA_PARAM_TA"
-    "RGET\020\002\022 \n\034CAMERA_PARAM_VERTICAL_OFFSET\020\003"
-    "\022\"\n\036CAMERA_PARAM_HORIZONTAL_OFFSET\020\004B5Z3"
-    "github.com/paralin/modlock/src/wasm/play"
-    "ers;playersb\006proto3"
+    "tion\"K\n\023PlayerReturnedEvent\0224\n\nconnectio"
+    "n\030\001 \001(\0132 .modlock.wasm.players.Connectio"
+    "n\"\245\001\n\017PlayerLeftEvent\0224\n\nconnection\030\001 \001("
+    "\0132 .modlock.wasm.players.Connection\022\024\n\014d"
+    "isconnected\030\002 \001(\010\022;\n\006reason\030\003 \001(\0162&.modl"
+    "ock.wasm.players.DisconnectReasonH\000\210\001\001B\t"
+    "\n\007_reason\"\037\n\rPlayerRequest\022\016\n\006player\030\001 \001"
+    "(\005\"D\n\017PlayersResponse\0221\n\007players\030\001 \003(\0132 "
+    ".modlock.wasm.players.Connection\"\250\001\n\nCon"
+    "nection\022\016\n\006player\030\001 \001(\005\022\020\n\010steam_id\030\002 \001("
+    "\004\022\014\n\004name\030\003 \001(\t\022\013\n\003bot\030\004 \001(\010\022\r\n\005ready\030\005 "
+    "\001(\010\022\022\n\ngeneration\030\006 \001(\r\022,\n\005roles\030\007 \003(\0162\035"
+    ".modlock.wasm.players.ModRole\022\014\n\004away\030\010 "
+    "\001(\010\"\204\001\n\nRolesTable\022:\n\013connections\030\001 \003(\0132"
+    "%.modlock.wasm.players.ConnectionRoles\022-"
+    "\n\006humans\030\002 \003(\0162\035.modlock.wasm.players.Mo"
+    "dRole\022\013\n\003mod\030\003 \001(\t\"e\n\017ConnectionRoles\022\020\n"
+    "\010steam_id\030\001 \001(\004\022\022\n\ngeneration\030\002 \001(\r\022,\n\005r"
+    "oles\030\003 \003(\0162\035.modlock.wasm.players.ModRol"
+    "e\"8\n\014PawnResponse\022(\n\004pawn\030\001 \001(\0132\032.modloc"
+    "k.wasm.players.Pawn\"@\n\rPawnsResponse\022/\n\005"
+    "pawns\030\001 \003(\0132 .modlock.wasm.players.Playe"
+    "rPawn\"F\n\nPlayerPawn\022\016\n\006player\030\001 \001(\005\022(\n\004p"
+    "awn\030\002 \001(\0132\032.modlock.wasm.players.Pawn\"\324\005"
+    "\n\004Pawn\022\016\n\006entity\030\001 \001(\r\022\014\n\004hero\030\002 \001(\r\022\014\n\004"
+    "team\030\003 \001(\005\022\016\n\006health\030\004 \001(\005\022\022\n\nmax_health"
+    "\030\005 \001(\005\022(\n\010position\030\006 \001(\0132\026.modlock.geome"
+    "try.Vec3\0221\n\neye_angles\030\007 \001(\0132\035.modlock.g"
+    "eometry.EulerAngles\0224\n\rcamera_angles\030\010 \001"
+    "(\0132\035.modlock.geometry.EulerAngles\022\024\n\007sta"
+    "mina\030\t \001(\002H\000\210\001\001\022\030\n\013max_stamina\030\n \001(\002H\001\210\001"
+    "\001\022\022\n\ngeneration\030\013 \001(\r\022\r\n\005souls\030\014 \001(\005\022,\n\014"
+    "eye_position\030\r \001(\0132\026.modlock.geometry.Ve"
+    "c3\022(\n\010velocity\030\016 \001(\0132\026.modlock.geometry."
+    "Vec3\022\031\n\014carrying_urn\030\017 \001(\010H\002\210\001\001\0225\n\005score"
+    "\030\020 \001(\0132!.modlock.wasm.players.PlayerScor"
+    "eH\003\210\001\001\0224\n\017camera_position\030\021 \001(\0132\026.modloc"
+    "k.geometry.Vec3H\004\210\001\001\022!\n\024effective_max_he"
+    "alth\030\022 \001(\005H\005\210\001\001\022\026\n\016ability_points\030\023 \001(\005\022"
+    "\027\n\017ability_unlocks\030\024 \001(\005B\n\n\010_staminaB\016\n\014"
+    "_max_staminaB\017\n\r_carrying_urnB\010\n\006_scoreB"
+    "\022\n\020_camera_positionB\027\n\025_effective_max_he"
+    "alth\"\236\001\n\013PlayerScore\022\r\n\005kills\030\001 \001(\005\022\016\n\006d"
+    "eaths\030\002 \001(\005\022\017\n\007assists\030\003 \001(\005\022\021\n\tlast_hit"
+    "s\030\004 \001(\005\022\016\n\006denies\030\005 \001(\005\022\023\n\013hero_damage\030\006"
+    " \001(\005\022\024\n\014hero_healing\030\007 \001(\005\022\021\n\tnet_worth\030"
+    "\010 \001(\005\"a\n\021SelectHeroRequest\022\016\n\006player\030\001 \001"
+    "(\005\022\023\n\thero_name\030\002 \001(\tH\000\022\021\n\007hero_id\030\003 \001(\r"
+    "H\000\022\014\n\004team\030\004 \001(\005B\006\n\004hero\"\034\n\014HeroResponse"
+    "\022\014\n\004hero\030\001 \001(\r\"L\n\014WatchRequest\022\016\n\006player"
+    "\030\001 \001(\005\022\016\n\006target\030\002 \001(\r\022\022\n\005chase\030\003 \001(\010H\000\210"
+    "\001\001B\010\n\006_chase\"|\n\021FreeCameraRequest\022\016\n\006pla"
+    "yer\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.modlock.ge"
+    "ometry.Vec3\022-\n\006facing\030\003 \001(\0132\035.modlock.ge"
+    "ometry.EulerAngles\"\242\002\n\023EntityCameraReque"
+    "st\022\016\n\006player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.m"
+    "odlock.geometry.Vec3\022-\n\006facing\030\003 \001(\0132\035.m"
+    "odlock.geometry.EulerAngles\022\020\n\003fov\030\004 \001(\002"
+    "H\000\210\001\001\022\023\n\006z_near\030\005 \001(\002H\001\210\001\001\022\022\n\005z_far\030\006 \001("
+    "\002H\002\210\001\001\022\022\n\005blend\030\007 \001(\010H\003\210\001\001\022\032\n\rkeep_contr"
+    "ols\030\010 \001(\010H\004\210\001\001B\006\n\004_fovB\t\n\007_z_nearB\010\n\006_z_"
+    "farB\010\n\006_blendB\020\n\016_keep_controls\"\276\001\n\027Move"
+    "EntityCameraRequest\022\016\n\006player\030\001 \001(\005\022-\n\010p"
+    "osition\030\002 \001(\0132\026.modlock.geometry.Vec3H\000\210"
+    "\001\001\0222\n\006facing\030\003 \001(\0132\035.modlock.geometry.Eu"
+    "lerAnglesH\001\210\001\001\022\020\n\003fov\030\004 \001(\002H\002\210\001\001B\013\n\t_pos"
+    "itionB\t\n\007_facingB\006\n\004_fov\"T\n\013CameraValue\022"
+    "\020\n\006number\030\001 \001(\002H\000\022*\n\010position\030\002 \001(\0132\026.mo"
+    "dlock.geometry.Vec3H\000B\007\n\005value\"\234\002\n\014Camer"
+    "aMotion\0220\n\004hold\030\001 \001(\0132 .modlock.wasm.pla"
+    "yers.CameraHoldH\000\0228\n\010approach\030\002 \001(\0132$.mo"
+    "dlock.wasm.players.CameraApproachH\000\0224\n\006s"
+    "pring\030\003 \001(\0132\".modlock.wasm.players.Camer"
+    "aSpringH\000\0220\n\004lerp\030\004 \001(\0132 .modlock.wasm.p"
+    "layers.CameraLerpH\000\022.\n\003lag\030\005 \001(\0132\037.modlo"
+    "ck.wasm.players.CameraLagH\000B\010\n\006motion\"0\n"
+    "\nCameraHold\022\025\n\010duration\030\001 \001(\002H\000\210\001\001B\013\n\t_d"
+    "uration\"\243\002\n\016CameraApproach\0225\n\005value\030\001 \001("
+    "\0132!.modlock.wasm.players.CameraValueH\000\210\001"
+    "\001\022\022\n\005speed\030\002 \001(\002H\001\210\001\001\022\032\n\rdefault_speed\030\003"
+    " \001(\002H\002\210\001\001\022\031\n\014acceleration\030\004 \001(\002H\003\210\001\001\022\031\n\014"
+    "min_duration\030\005 \001(\002H\004\210\001\001\022\032\n\rchase_default"
+    "\030\006 \001(\010H\005\210\001\001B\010\n\006_valueB\010\n\006_speedB\020\n\016_defa"
+    "ult_speedB\017\n\r_accelerationB\017\n\r_min_durat"
+    "ionB\020\n\016_chase_default\"\305\001\n\014CameraSpring\0225"
+    "\n\005value\030\001 \001(\0132!.modlock.wasm.players.Cam"
+    "eraValueH\000\210\001\001\022\025\n\010strength\030\002 \001(\002H\001\210\001\001\022\026\n\t"
+    "min_speed\030\003 \001(\002H\002\210\001\001\022\031\n\014max_duration\030\004 \001"
+    "(\002H\003\210\001\001B\010\n\006_valueB\013\n\t_strengthB\014\n\n_min_s"
+    "peedB\017\n\r_max_duration\"\312\001\n\nCameraLerp\0220\n\005"
+    "start\030\001 \001(\0132!.modlock.wasm.players.Camer"
+    "aValue\022.\n\003end\030\002 \001(\0132!.modlock.wasm.playe"
+    "rs.CameraValue\022\021\n\004bias\030\003 \001(\002H\000\210\001\001\022\021\n\004gai"
+    "n\030\004 \001(\002H\001\210\001\001\022\025\n\010duration\030\005 \001(\002H\002\210\001\001B\007\n\005_"
+    "biasB\007\n\005_gainB\013\n\t_duration\"\361\001\n\tCameraLag"
+    "\022\031\n\014min_duration\030\001 \001(\002H\000\210\001\001\022\025\n\010lag_time\030"
+    "\002 \001(\002H\001\210\001\001\022\026\n\tmax_speed\030\003 \001(\002H\002\210\001\001\022\034\n\017sp"
+    "ring_strength\030\004 \001(\002H\003\210\001\001\022\"\n\025keep_target_"
+    "on_screen\030\005 \001(\010H\004\210\001\001B\017\n\r_min_durationB\013\n"
+    "\t_lag_timeB\014\n\n_max_speedB\022\n\020_spring_stre"
+    "ngthB\030\n\026_keep_target_on_screen\"\315\002\n\rCamer"
+    "aOptions\022\016\n\006player\030\001 \001(\005\022\024\n\007context\030\002 \001("
+    "\tH\000\210\001\001\0220\n\005param\030\003 \001(\0162!.modlock.wasm.pla"
+    "yers.CameraParam\0222\n\006motion\030\004 \001(\0132\".modlo"
+    "ck.wasm.players.CameraMotion\022\022\n\005delay\030\005 "
+    "\001(\002H\001\210\001\001\022\025\n\010relative\030\006 \001(\010H\002\210\001\001\022\025\n\010prior"
+    "ity\030\007 \001(\rH\003\210\001\001\022\023\n\006shared\030\010 \001(\010H\004\210\001\001\022\023\n\006t"
+    "arget\030\t \001(\rH\005\210\001\001B\n\n\010_contextB\010\n\006_delayB\013"
+    "\n\t_relativeB\013\n\t_priorityB\t\n\007_sharedB\t\n\007_"
+    "target\"F\n\022ClearCameraRequest\022\016\n\006player\030\001"
+    " \001(\005\022\024\n\007context\030\002 \001(\tH\000\210\001\001B\n\n\010_context\"1"
+    "\n\021ChangeTeamRequest\022\016\n\006player\030\001 \001(\005\022\014\n\004t"
+    "eam\030\002 \001(\005\"\?\n\rFreezeRequest\022\016\n\006player\030\001 \001"
+    "(\005\022\023\n\006frozen\030\002 \001(\010H\000\210\001\001B\t\n\007_frozen\"S\n\022Ad"
+    "justSoulsRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005delt"
+    "a\030\002 \001(\005\022\023\n\006silent\030\003 \001(\010H\000\210\001\001B\t\n\007_silent\""
+    "M\n\032AdjustAbilityPointsRequest\022\016\n\006player\030"
+    "\001 \001(\005\022\016\n\006points\030\002 \001(\005\022\017\n\007unlocks\030\003 \001(\005\"5"
+    "\n\024StartingSoulsRequest\022\016\n\006player\030\001 \001(\005\022\r"
+    "\n\005souls\030\002 \001(\005\"1\n\020ResetHeroRequest\022\016\n\006pla"
+    "yer\030\001 \001(\005\022\r\n\005souls\030\002 \001(\005\"-\n\013HealRequest\022"
+    "\016\n\006player\030\001 \001(\005\022\016\n\006amount\030\002 \001(\005\"4\n\021SetSt"
+    "aminaRequest\022\016\n\006player\030\001 \001(\005\022\017\n\007stamina\030"
+    "\002 \001(\002\"V\n\022RestoreHeroRequest\022\016\n\006player\030\001 "
+    "\001(\005\0220\n\006target\030\002 \001(\0132 .modlock.wasm.playe"
+    "rs.HeroTarget\"\323\003\n\nHeroTarget\022(\n\010position"
+    "\030\001 \001(\0132\026.modlock.geometry.Vec3\022-\n\006facing"
+    "\030\002 \001(\0132\035.modlock.geometry.EulerAngles\022\022\n"
+    "\005fresh\030\003 \001(\010H\000\210\001\001\022\022\n\005level\030\004 \001(\005H\001\210\001\001\022\023\n"
+    "\006health\030\005 \001(\005H\002\210\001\001\022\027\n\nmax_health\030\006 \001(\005H\003"
+    "\210\001\001\022\027\n\017upgrade_bonuses\030\007 \003(\002\0228\n\tabilitie"
+    "s\030\010 \003(\0132%.modlock.wasm.players.Equipment"
+    "Target\0224\n\005items\030\t \003(\0132%.modlock.wasm.pla"
+    "yers.EquipmentTarget\022\032\n\rreplace_items\030\n "
+    "\001(\010H\004\210\001\001\0221\n\006timers\030\013 \003(\0132!.modlock.wasm."
+    "players.TimerTargetB\010\n\006_freshB\010\n\006_levelB"
+    "\t\n\007_healthB\r\n\013_max_healthB\020\n\016_replace_it"
+    "ems\"H\n\017EquipmentTarget\022\n\n\002id\030\001 \001(\r\022\021\n\004sl"
+    "ot\030\002 \001(\005H\000\210\001\001\022\r\n\005state\030\003 \001(\rB\007\n\005_slot\"\342\001"
+    "\n\013TimerTarget\022\n\n\002id\030\001 \001(\r\022\017\n\007charges\030\002 \001"
+    "(\005\022\033\n\016cooldown_start\030\003 \001(\002H\000\210\001\001\022\031\n\014coold"
+    "own_end\030\004 \001(\002H\001\210\001\001\022\033\n\016recharge_start\030\005 \001"
+    "(\002H\002\210\001\001\022\031\n\014recharge_end\030\006 \001(\002H\003\210\001\001B\021\n\017_c"
+    "ooldown_startB\017\n\r_cooldown_endB\021\n\017_recha"
+    "rge_startB\017\n\r_recharge_end\"\224\001\n\nBotOption"
+    "s\022\014\n\004name\030\001 \001(\t\022\014\n\004team\030\002 \001(\005\022\023\n\thero_na"
+    "me\030\003 \001(\tH\000\022\021\n\007hero_id\030\004 \001(\rH\000\022-\n\010positio"
+    "n\030\005 \001(\0132\026.modlock.geometry.Vec3H\001\210\001\001B\006\n\004"
+    "heroB\013\n\t_position\"\035\n\013BotResponse\022\016\n\006play"
+    "er\030\001 \001(\005\"U\n\027StartConvarQueryRequest\022\016\n\006p"
+    "layer\030\001 \001(\005\022\014\n\004name\030\002 \001(\t\022\034\n\024timeout_mil"
+    "liseconds\030\003 \001(\r\"#\n\022ConvarQueryStarted\022\r\n"
+    "\005query\030\001 \001(\004*\207\001\n\nConvarMiss\022\024\n\020CONVAR_MI"
+    "SS_NONE\020\000\022\027\n\023CONVAR_MISS_TIMEOUT\020\001\022\024\n\020CO"
+    "NVAR_MISS_LEFT\020\002\022\027\n\023CONVAR_MISS_REFUSED\020"
+    "\003\022\033\n\027CONVAR_MISS_UNAVAILABLE\020\004*\342\'\n\020Disco"
+    "nnectReason\022\035\n\031DISCONNECT_REASON_UNKNOWN"
+    "\020\000\022\036\n\032DISCONNECT_REASON_SHUTDOWN\020\001\022(\n$DI"
+    "SCONNECT_REASON_DISCONNECT_BY_USER\020\002\022*\n&"
+    "DISCONNECT_REASON_DISCONNECT_BY_SERVER\020\003"
+    "\022\032\n\026DISCONNECT_REASON_LOST\020\004\022\036\n\032DISCONNE"
+    "CT_REASON_OVERFLOW\020\005\022\"\n\036DISCONNECT_REASO"
+    "N_STEAM_BANNED\020\006\022!\n\035DISCONNECT_REASON_ST"
+    "EAM_INUSE\020\007\022\"\n\036DISCONNECT_REASON_STEAM_T"
+    "ICKET\020\010\022!\n\035DISCONNECT_REASON_STEAM_LOGON"
+    "\020\t\022)\n%DISCONNECT_REASON_STEAM_AUTHCANCEL"
+    "LED\020\n\022+\n\'DISCONNECT_REASON_STEAM_AUTHALR"
+    "EADYUSED\020\013\022\'\n#DISCONNECT_REASON_STEAM_AU"
+    "THINVALID\020\014\022\'\n#DISCONNECT_REASON_STEAM_V"
+    "ACBANSTATE\020\r\022/\n+DISCONNECT_REASON_STEAM_"
+    "LOGGED_IN_ELSEWHERE\020\016\022.\n*DISCONNECT_REAS"
+    "ON_STEAM_VAC_CHECK_TIMEDOUT\020\017\022#\n\037DISCONN"
+    "ECT_REASON_STEAM_DROPPED\020\020\022%\n!DISCONNECT"
+    "_REASON_STEAM_OWNERSHIP\020\021\022)\n%DISCONNECT_"
+    "REASON_SERVERINFO_OVERFLOW\020\022\022&\n\"DISCONNE"
+    "CT_REASON_TICKMSG_OVERFLOW\020\023\022-\n)DISCONNE"
+    "CT_REASON_STRINGTABLEMSG_OVERFLOW\020\024\022*\n&D"
+    "ISCONNECT_REASON_DELTAENTMSG_OVERFLOW\020\025\022"
+    ")\n%DISCONNECT_REASON_TEMPENTMSG_OVERFLOW"
+    "\020\026\022(\n$DISCONNECT_REASON_SOUNDSMSG_OVERFL"
+    "OW\020\027\022&\n\"DISCONNECT_REASON_SNAPSHOTOVERFL"
+    "OW\020\030\022#\n\037DISCONNECT_REASON_SNAPSHOTERROR\020"
+    "\031\022&\n\"DISCONNECT_REASON_RELIABLEOVERFLOW\020"
+    "\032\022\"\n\036DISCONNECT_REASON_BADDELTATICK\020\033\022\"\n"
+    "\036DISCONNECT_REASON_NOMORESPLITS\020\034\022\036\n\032DIS"
+    "CONNECT_REASON_TIMEDOUT\020\035\022\"\n\036DISCONNECT_"
+    "REASON_DISCONNECTED\020\036\022\"\n\036DISCONNECT_REAS"
+    "ON_LEAVINGSPLIT\020\037\022*\n&DISCONNECT_REASON_D"
+    "IFFERENTCLASSTABLES\020 \022&\n\"DISCONNECT_REAS"
+    "ON_BADRELAYPASSWORD\020!\022*\n&DISCONNECT_REAS"
+    "ON_BADSPECTATORPASSWORD\020\"\022$\n DISCONNECT_"
+    "REASON_HLTVRESTRICTED\020#\022\"\n\036DISCONNECT_RE"
+    "ASON_NOSPECTATORS\020$\022%\n!DISCONNECT_REASON"
+    "_HLTVUNAVAILABLE\020%\022\036\n\032DISCONNECT_REASON_"
+    "HLTVSTOP\020&\022\034\n\030DISCONNECT_REASON_KICKED\020\'"
+    "\022\036\n\032DISCONNECT_REASON_BANADDED\020(\022\"\n\036DISC"
+    "ONNECT_REASON_KICKBANADDED\020)\022 \n\034DISCONNE"
+    "CT_REASON_HLTVDIRECT\020*\022,\n(DISCONNECT_REA"
+    "SON_PURESERVER_CLIENTEXTRA\020+\022)\n%DISCONNE"
+    "CT_REASON_PURESERVER_MISMATCH\020,\022\035\n\031DISCO"
+    "NNECT_REASON_USERCMD\020-\022&\n\"DISCONNECT_REA"
+    "SON_REJECTED_BY_GAME\020.\022)\n%DISCONNECT_REA"
+    "SON_MESSAGE_PARSE_ERROR\020/\022+\n\'DISCONNECT_"
+    "REASON_INVALID_MESSAGE_ERROR\0200\022)\n%DISCON"
+    "NECT_REASON_BAD_SERVER_PASSWORD\0201\0220\n,DIS"
+    "CONNECT_REASON_DIRECT_CONNECT_RESERVATIO"
+    "N\0202\022(\n$DISCONNECT_REASON_CONNECTION_FAIL"
+    "URE\0203\022,\n(DISCONNECT_REASON_NO_PEER_GROUP"
+    "_HANDLERS\0204\022\"\n\036DISCONNECT_REASON_RECONNE"
+    "CTION\0205\022\"\n\036DISCONNECT_REASON_LOOPSHUTDOW"
+    "N\0206\022$\n DISCONNECT_REASON_LOOPDEACTIVATE\020"
+    "7\022\"\n\036DISCONNECT_REASON_HOST_ENDGAME\0208\022-\n"
+    ")DISCONNECT_REASON_LOOP_LEVELLOAD_ACTIVA"
+    "TE\0209\022*\n&DISCONNECT_REASON_CREATE_SERVER_"
+    "FAILED\020:\022\035\n\031DISCONNECT_REASON_EXITING\020;\022"
+    ",\n(DISCONNECT_REASON_REQUEST_HOSTSTATE_I"
+    "DLE\020<\0221\n-DISCONNECT_REASON_REQUEST_HOSTS"
+    "TATE_HLTVRELAY\020=\022-\n)DISCONNECT_REASON_CL"
+    "IENT_CONSISTENCY_FAIL\020>\022.\n*DISCONNECT_RE"
+    "ASON_CLIENT_UNABLE_TO_CRC_MAP\020\?\022#\n\037DISCO"
+    "NNECT_REASON_CLIENT_NO_MAP\020@\022*\n&DISCONNE"
+    "CT_REASON_CLIENT_DIFFERENT_MAP\020A\022+\n\'DISC"
+    "ONNECT_REASON_SERVER_REQUIRES_STEAM\020B\022%\n"
+    "!DISCONNECT_REASON_STEAM_DENY_MISC\020C\022/\n+"
+    "DISCONNECT_REASON_STEAM_DENY_BAD_ANTI_CH"
+    "EAT\020D\022%\n!DISCONNECT_REASON_SERVER_SHUTDO"
+    "WN\020E\022)\n%DISCONNECT_REASON_REPLAY_INCOMPA"
+    "TIBLE\020G\022.\n*DISCONNECT_REASON_CONNECT_REQ"
+    "UEST_TIMEDOUT\020H\022)\n%DISCONNECT_REASON_SER"
+    "VER_INCOMPATIBLE\020I\022-\n)DISCONNECT_REASON_"
+    "LOCALPROBLEM_MANYRELAYS\020J\022;\n7DISCONNECT_"
+    "REASON_LOCALPROBLEM_HOSTEDSERVERPRIMARYR"
+    "ELAY\020K\0220\n,DISCONNECT_REASON_LOCALPROBLEM"
+    "_NETWORKCONFIG\020L\022(\n$DISCONNECT_REASON_LO"
+    "CALPROBLEM_OTHER\020M\022$\n DISCONNECT_REASON_"
+    "REMOTE_TIMEOUT\020O\022/\n+DISCONNECT_REASON_RE"
+    "MOTE_TIMEOUT_CONNECTING\020P\022\"\n\036DISCONNECT_"
+    "REASON_REMOTE_OTHER\020Q\022%\n!DISCONNECT_REAS"
+    "ON_REMOTE_BADCRYPT\020R\022+\n\'DISCONNECT_REASO"
+    "N_REMOTE_CERTNOTTRUSTED\020S\022\035\n\031DISCONNECT_"
+    "REASON_UNUSUAL\020T\022$\n DISCONNECT_REASON_IN"
+    "TERNAL_ERROR\020U\022*\n%DISCONNECT_REASON_REJE"
+    "CT_BADCHALLENGE\020\200\001\022%\n DISCONNECT_REASON_"
+    "REJECT_NOLOBBY\020\201\001\022,\n\'DISCONNECT_REASON_R"
+    "EJECT_BACKGROUND_MAP\020\202\001\022+\n&DISCONNECT_RE"
+    "ASON_REJECT_SINGLE_PLAYER\020\203\001\022)\n$DISCONNE"
+    "CT_REASON_REJECT_HIDDEN_GAME\020\204\001\022)\n$DISCO"
+    "NNECT_REASON_REJECT_LANRESTRICT\020\205\001\022)\n$DI"
+    "SCONNECT_REASON_REJECT_BADPASSWORD\020\206\001\022(\n"
+    "#DISCONNECT_REASON_REJECT_SERVERFULL\020\207\001\022"
+    "0\n+DISCONNECT_REASON_REJECT_INVALIDRESER"
+    "VATION\020\210\001\022+\n&DISCONNECT_REASON_REJECT_FA"
+    "ILEDCHANNEL\020\211\001\0220\n+DISCONNECT_REASON_REJE"
+    "CT_CONNECT_FROM_LOBBY\020\212\001\0220\n+DISCONNECT_R"
+    "EASON_REJECT_RESERVED_FOR_LOBBY\020\213\001\022.\n)DI"
+    "SCONNECT_REASON_REJECT_INVALIDKEYLENGTH\020"
+    "\214\001\022)\n$DISCONNECT_REASON_REJECT_OLDPROTOC"
+    "OL\020\215\001\022)\n$DISCONNECT_REASON_REJECT_NEWPRO"
+    "TOCOL\020\216\001\022/\n*DISCONNECT_REASON_REJECT_INV"
+    "ALIDCONNECTION\020\217\001\022,\n\'DISCONNECT_REASON_R"
+    "EJECT_INVALIDCERTLEN\020\220\001\0221\n,DISCONNECT_RE"
+    "ASON_REJECT_INVALIDSTEAMCERTLEN\020\221\001\022#\n\036DI"
+    "SCONNECT_REASON_REJECT_STEAM\020\222\001\0220\n+DISCO"
+    "NNECT_REASON_REJECT_SERVERAUTHDISABLED\020\223"
+    "\001\0224\n/DISCONNECT_REASON_REJECT_SERVERCDKE"
+    "YAUTHINVALID\020\224\001\022$\n\037DISCONNECT_REASON_REJ"
+    "ECT_BANNED\020\225\001\022)\n$DISCONNECT_REASON_KICKE"
+    "D_TEAMKILLING\020\226\001\022&\n!DISCONNECT_REASON_KI"
+    "CKED_TK_START\020\227\001\022.\n)DISCONNECT_REASON_KI"
+    "CKED_UNTRUSTEDACCOUNT\020\230\001\022.\n)DISCONNECT_R"
+    "EASON_KICKED_CONVICTEDACCOUNT\020\231\001\0221\n,DISC"
+    "ONNECT_REASON_KICKED_COMPETITIVECOOLDOWN"
+    "\020\232\001\022)\n$DISCONNECT_REASON_KICKED_TEAMHURT"
+    "ING\020\233\001\022,\n\'DISCONNECT_REASON_KICKED_HOSTA"
+    "GEKILLING\020\234\001\022&\n!DISCONNECT_REASON_KICKED"
+    "_VOTEDOFF\020\235\001\022\"\n\035DISCONNECT_REASON_KICKED"
+    "_IDLE\020\236\001\022%\n DISCONNECT_REASON_KICKED_SUI"
+    "CIDE\020\237\001\022*\n%DISCONNECT_REASON_KICKED_NOST"
+    "EAMLOGIN\020\240\001\022+\n&DISCONNECT_REASON_KICKED_"
+    "NOSTEAMTICKET\020\241\001\022-\n(DISCONNECT_REASON_KI"
+    "CKED_INPUTAUTOMATION\020\242\001\0224\n/DISCONNECT_RE"
+    "ASON_KICKED_VACNETABNORMALBEHAVIOR\020\243\001\022,\n"
+    "\'DISCONNECT_REASON_KICKED_INSECURECLIENT"
+    "\020\244\001*P\n\007ModRole\022\030\n\024MOD_ROLE_UNSPECIFIED\020\000"
+    "\022\026\n\022MOD_ROLE_DEVELOPER\020\001\022\023\n\017MOD_ROLE_TES"
+    "TER\020\002*\247\001\n\013CameraParam\022\031\n\025CAMERA_PARAM_DI"
+    "STANCE\020\000\022\036\n\032CAMERA_PARAM_FIELD_OF_VIEW\020\001"
+    "\022\027\n\023CAMERA_PARAM_TARGET\020\002\022 \n\034CAMERA_PARA"
+    "M_VERTICAL_OFFSET\020\003\022\"\n\036CAMERA_PARAM_HORI"
+    "ZONTAL_OFFSET\020\004B5Z3github.com/paralin/mo"
+    "dlock/src/wasm/players;playersb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_deps[1] = {
@@ -2161,13 +2285,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto = {
     false,
     false,
-    11779,
+    12158,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
     "github.com/paralin/modlock/src/wasm/players/players.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_deps,
     1,
-    45,
+    48,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto::offsets,
@@ -2177,21 +2301,27 @@ PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2
 namespace modlock {
 namespace wasm {
 namespace players {
-const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL DisconnectReason_descriptor() {
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ConvarMiss_descriptor() {
   ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto);
   return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[0];
+}
+PROTOBUF_CONSTINIT const uint32_t ConvarMiss_internal_data_[] = {
+    327680u, 0u, };
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL DisconnectReason_descriptor() {
+  ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto);
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[1];
 }
 PROTOBUF_CONSTINIT const uint32_t DisconnectReason_internal_data_[] = {
     4587520u, 96u, 65278u, 4227858432u, 2147483647u, };
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ModRole_descriptor() {
   ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto);
-  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[1];
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[2];
 }
 PROTOBUF_CONSTINIT const uint32_t ModRole_internal_data_[] = {
     196608u, 0u, };
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL CameraParam_descriptor() {
   ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto);
-  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[2];
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[3];
 }
 PROTOBUF_CONSTINIT const uint32_t CameraParam_internal_data_[] = {
     327680u, 0u, };
@@ -2502,6 +2632,389 @@ void RestoredEvent::InternalSwap(RestoredEvent* PROTOBUF_RESTRICT PROTOBUF_NONNU
 }
 
 ::google::protobuf::Metadata RestoredEvent::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class ConvarAnsweredEvent::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<ConvarAnsweredEvent>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_._has_bits_);
+};
+
+ConvarAnsweredEvent::ConvarAnsweredEvent(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ConvarAnsweredEvent_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.players.ConvarAnsweredEvent)
+}
+PROTOBUF_NDEBUG_INLINE ConvarAnsweredEvent::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::players::ConvarAnsweredEvent& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        value_(arena, from.value_) {}
+
+ConvarAnsweredEvent::ConvarAnsweredEvent(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const ConvarAnsweredEvent& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ConvarAnsweredEvent_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  ConvarAnsweredEvent* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, query_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, query_),
+           offsetof(Impl_, miss_) -
+               offsetof(Impl_, query_) +
+               sizeof(Impl_::miss_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.players.ConvarAnsweredEvent)
+}
+PROTOBUF_NDEBUG_INLINE ConvarAnsweredEvent::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        value_(arena) {}
+
+inline void ConvarAnsweredEvent::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, query_),
+           0,
+           offsetof(Impl_, miss_) -
+               offsetof(Impl_, query_) +
+               sizeof(Impl_::miss_));
+}
+ConvarAnsweredEvent::~ConvarAnsweredEvent() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.players.ConvarAnsweredEvent)
+  SharedDtor(*this);
+}
+inline void ConvarAnsweredEvent::SharedDtor(MessageLite& self) {
+  ConvarAnsweredEvent& this_ = static_cast<ConvarAnsweredEvent&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.value_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL ConvarAnsweredEvent::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) ConvarAnsweredEvent(arena);
+}
+constexpr auto ConvarAnsweredEvent::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(ConvarAnsweredEvent),
+                                            alignof(ConvarAnsweredEvent));
+}
+constexpr auto ConvarAnsweredEvent::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_ConvarAnsweredEvent_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &ConvarAnsweredEvent::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<ConvarAnsweredEvent>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &ConvarAnsweredEvent::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<ConvarAnsweredEvent>(), &ConvarAnsweredEvent::ByteSizeLong,
+              &ConvarAnsweredEvent::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_._cached_size_),
+          false,
+      },
+      &ConvarAnsweredEvent::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull ConvarAnsweredEvent_class_data_ =
+        ConvarAnsweredEvent::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+ConvarAnsweredEvent::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&ConvarAnsweredEvent_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(ConvarAnsweredEvent_class_data_.tc_table);
+  return ConvarAnsweredEvent_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 4, 0, 54, 2>
+ConvarAnsweredEvent::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_._has_bits_),
+    0, // no _extensions_
+    4, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    ConvarAnsweredEvent_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::players::ConvarAnsweredEvent>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // .modlock.wasm.players.ConvarMiss miss = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ConvarAnsweredEvent, _impl_.miss_), 3>(),
+     {32, 3, 0,
+      PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.miss_)}},
+    // uint64 query = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(ConvarAnsweredEvent, _impl_.query_), 1>(),
+     {8, 1, 0,
+      PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.query_)}},
+    // int32 player = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ConvarAnsweredEvent, _impl_.player_), 2>(),
+     {16, 2, 0,
+      PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.player_)}},
+    // string value = 3;
+    {::_pbi::TcParser::FastUS1,
+     {26, 0, 0,
+      PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.value_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // uint64 query = 1;
+    {PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.query_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // int32 player = 2;
+    {PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.player_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // string value = 3;
+    {PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.value_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // .modlock.wasm.players.ConvarMiss miss = 4;
+    {PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.miss_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+  }},
+  // no aux_entries
+  {{
+    "\50\0\0\5\0\0\0\0"
+    "modlock.wasm.players.ConvarAnsweredEvent"
+    "value"
+  }},
+};
+PROTOBUF_NOINLINE void ConvarAnsweredEvent::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.players.ConvarAnsweredEvent)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    _impl_.value_.ClearNonDefaultToEmpty();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000eU)) {
+    ::memset(&_impl_.query_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.miss_) -
+        reinterpret_cast<char*>(&_impl_.query_)) + sizeof(_impl_.miss_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL ConvarAnsweredEvent::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const ConvarAnsweredEvent& this_ = static_cast<const ConvarAnsweredEvent&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL ConvarAnsweredEvent::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const ConvarAnsweredEvent& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.players.ConvarAnsweredEvent)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // uint64 query = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_query() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          1, this_._internal_query(), target);
+    }
+  }
+
+  // int32 player = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<2>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // string value = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_value().empty()) {
+      const ::std::string& _s = this_._internal_value();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.players.ConvarAnsweredEvent.value");
+      target = stream->WriteStringMaybeAliased(3, _s, target);
+    }
+  }
+
+  // .modlock.wasm.players.ConvarMiss miss = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (this_._internal_miss() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteEnumToArray(
+          4, this_._internal_miss(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.players.ConvarAnsweredEvent)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t ConvarAnsweredEvent::ByteSizeLong(const MessageLite& base) {
+  const ConvarAnsweredEvent& this_ = static_cast<const ConvarAnsweredEvent&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t ConvarAnsweredEvent::ByteSizeLong() const {
+  const ConvarAnsweredEvent& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.players.ConvarAnsweredEvent)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    // string value = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_value().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_value());
+      }
+    }
+    // uint64 query = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_query() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_query());
+      }
+    }
+    // int32 player = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+    // .modlock.wasm.players.ConvarMiss miss = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (this_._internal_miss() != 0) {
+        total_size += 1 +
+                      ::_pbi::WireFormatLite::EnumSize(this_._internal_miss());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void ConvarAnsweredEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<ConvarAnsweredEvent*>(&to_msg);
+  auto& from = static_cast<const ConvarAnsweredEvent&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.players.ConvarAnsweredEvent)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_value().empty()) {
+        _this->_internal_set_value(from._internal_value());
+      } else {
+        if (_this->_impl_.value_.IsDefault()) {
+          _this->_internal_set_value("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_query() != 0) {
+        _this->_impl_.query_ = from._impl_.query_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (from._internal_miss() != 0) {
+        _this->_impl_.miss_ = from._impl_.miss_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void ConvarAnsweredEvent::CopyFrom(const ConvarAnsweredEvent& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.players.ConvarAnsweredEvent)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void ConvarAnsweredEvent::InternalSwap(ConvarAnsweredEvent* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.value_, &other->_impl_.value_, arena);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.miss_)
+      + sizeof(ConvarAnsweredEvent::_impl_.miss_)
+      - PROTOBUF_FIELD_OFFSET(ConvarAnsweredEvent, _impl_.query_)>(
+          reinterpret_cast<char*>(&_impl_.query_),
+          reinterpret_cast<char*>(&other->_impl_.query_));
+}
+
+::google::protobuf::Metadata ConvarAnsweredEvent::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================
@@ -18142,6 +18655,611 @@ void BotResponse::InternalSwap(BotResponse* PROTOBUF_RESTRICT PROTOBUF_NONNULL o
 }
 
 ::google::protobuf::Metadata BotResponse::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class StartConvarQueryRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<StartConvarQueryRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_._has_bits_);
+};
+
+StartConvarQueryRequest::StartConvarQueryRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, StartConvarQueryRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.players.StartConvarQueryRequest)
+}
+PROTOBUF_NDEBUG_INLINE StartConvarQueryRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::players::StartConvarQueryRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        name_(arena, from.name_) {}
+
+StartConvarQueryRequest::StartConvarQueryRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const StartConvarQueryRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, StartConvarQueryRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  StartConvarQueryRequest* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, player_),
+           offsetof(Impl_, timeout_milliseconds_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::timeout_milliseconds_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.players.StartConvarQueryRequest)
+}
+PROTOBUF_NDEBUG_INLINE StartConvarQueryRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        name_(arena) {}
+
+inline void StartConvarQueryRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           0,
+           offsetof(Impl_, timeout_milliseconds_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::timeout_milliseconds_));
+}
+StartConvarQueryRequest::~StartConvarQueryRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.players.StartConvarQueryRequest)
+  SharedDtor(*this);
+}
+inline void StartConvarQueryRequest::SharedDtor(MessageLite& self) {
+  StartConvarQueryRequest& this_ = static_cast<StartConvarQueryRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.name_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL StartConvarQueryRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) StartConvarQueryRequest(arena);
+}
+constexpr auto StartConvarQueryRequest::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(StartConvarQueryRequest),
+                                            alignof(StartConvarQueryRequest));
+}
+constexpr auto StartConvarQueryRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_StartConvarQueryRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &StartConvarQueryRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<StartConvarQueryRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &StartConvarQueryRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<StartConvarQueryRequest>(), &StartConvarQueryRequest::ByteSizeLong,
+              &StartConvarQueryRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_._cached_size_),
+          false,
+      },
+      &StartConvarQueryRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull StartConvarQueryRequest_class_data_ =
+        StartConvarQueryRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+StartConvarQueryRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&StartConvarQueryRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(StartConvarQueryRequest_class_data_.tc_table);
+  return StartConvarQueryRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 3, 0, 57, 2>
+StartConvarQueryRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    3, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967288,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    3,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    StartConvarQueryRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::players::StartConvarQueryRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+    // int32 player = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(StartConvarQueryRequest, _impl_.player_), 1>(),
+     {8, 1, 0,
+      PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.player_)}},
+    // string name = 2;
+    {::_pbi::TcParser::FastUS1,
+     {18, 0, 0,
+      PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.name_)}},
+    // uint32 timeout_milliseconds = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(StartConvarQueryRequest, _impl_.timeout_milliseconds_), 2>(),
+     {24, 2, 0,
+      PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.timeout_milliseconds_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // int32 player = 1;
+    {PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.player_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // string name = 2;
+    {PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.name_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // uint32 timeout_milliseconds = 3;
+    {PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.timeout_milliseconds_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+  }},
+  // no aux_entries
+  {{
+    "\54\0\4\0\0\0\0\0"
+    "modlock.wasm.players.StartConvarQueryRequest"
+    "name"
+  }},
+};
+PROTOBUF_NOINLINE void StartConvarQueryRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.players.StartConvarQueryRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    _impl_.name_.ClearNonDefaultToEmpty();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
+    ::memset(&_impl_.player_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.timeout_milliseconds_) -
+        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.timeout_milliseconds_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL StartConvarQueryRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const StartConvarQueryRequest& this_ = static_cast<const StartConvarQueryRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL StartConvarQueryRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const StartConvarQueryRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.players.StartConvarQueryRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // int32 player = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // string name = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_name().empty()) {
+      const ::std::string& _s = this_._internal_name();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.players.StartConvarQueryRequest.name");
+      target = stream->WriteStringMaybeAliased(2, _s, target);
+    }
+  }
+
+  // uint32 timeout_milliseconds = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_timeout_milliseconds() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          3, this_._internal_timeout_milliseconds(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.players.StartConvarQueryRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t StartConvarQueryRequest::ByteSizeLong(const MessageLite& base) {
+  const StartConvarQueryRequest& this_ = static_cast<const StartConvarQueryRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t StartConvarQueryRequest::ByteSizeLong() const {
+  const StartConvarQueryRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.players.StartConvarQueryRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // string name = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_name().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_name());
+      }
+    }
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+    // uint32 timeout_milliseconds = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_timeout_milliseconds() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_timeout_milliseconds());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void StartConvarQueryRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<StartConvarQueryRequest*>(&to_msg);
+  auto& from = static_cast<const StartConvarQueryRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.players.StartConvarQueryRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_name().empty()) {
+        _this->_internal_set_name(from._internal_name());
+      } else {
+        if (_this->_impl_.name_.IsDefault()) {
+          _this->_internal_set_name("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_timeout_milliseconds() != 0) {
+        _this->_impl_.timeout_milliseconds_ = from._impl_.timeout_milliseconds_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void StartConvarQueryRequest::CopyFrom(const StartConvarQueryRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.players.StartConvarQueryRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void StartConvarQueryRequest::InternalSwap(StartConvarQueryRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.name_, &other->_impl_.name_, arena);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.timeout_milliseconds_)
+      + sizeof(StartConvarQueryRequest::_impl_.timeout_milliseconds_)
+      - PROTOBUF_FIELD_OFFSET(StartConvarQueryRequest, _impl_.player_)>(
+          reinterpret_cast<char*>(&_impl_.player_),
+          reinterpret_cast<char*>(&other->_impl_.player_));
+}
+
+::google::protobuf::Metadata StartConvarQueryRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class ConvarQueryStarted::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<ConvarQueryStarted>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(ConvarQueryStarted, _impl_._has_bits_);
+};
+
+ConvarQueryStarted::ConvarQueryStarted(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ConvarQueryStarted_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.players.ConvarQueryStarted)
+}
+ConvarQueryStarted::ConvarQueryStarted(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ConvarQueryStarted& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ConvarQueryStarted_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE ConvarQueryStarted::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void ConvarQueryStarted::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.query_ = {};
+}
+ConvarQueryStarted::~ConvarQueryStarted() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.players.ConvarQueryStarted)
+  SharedDtor(*this);
+}
+inline void ConvarQueryStarted::SharedDtor(MessageLite& self) {
+  ConvarQueryStarted& this_ = static_cast<ConvarQueryStarted&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL ConvarQueryStarted::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) ConvarQueryStarted(arena);
+}
+constexpr auto ConvarQueryStarted::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(ConvarQueryStarted),
+                                            alignof(ConvarQueryStarted));
+}
+constexpr auto ConvarQueryStarted::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_ConvarQueryStarted_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &ConvarQueryStarted::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<ConvarQueryStarted>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &ConvarQueryStarted::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<ConvarQueryStarted>(), &ConvarQueryStarted::ByteSizeLong,
+              &ConvarQueryStarted::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(ConvarQueryStarted, _impl_._cached_size_),
+          false,
+      },
+      &ConvarQueryStarted::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull ConvarQueryStarted_class_data_ =
+        ConvarQueryStarted::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+ConvarQueryStarted::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&ConvarQueryStarted_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(ConvarQueryStarted_class_data_.tc_table);
+  return ConvarQueryStarted_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 1, 0, 0, 2>
+ConvarQueryStarted::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(ConvarQueryStarted, _impl_._has_bits_),
+    0, // no _extensions_
+    1, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967294,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    1,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    ConvarQueryStarted_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::players::ConvarQueryStarted>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // uint64 query = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(ConvarQueryStarted, _impl_.query_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(ConvarQueryStarted, _impl_.query_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // uint64 query = 1;
+    {PROTOBUF_FIELD_OFFSET(ConvarQueryStarted, _impl_.query_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void ConvarQueryStarted::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.players.ConvarQueryStarted)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  _impl_.query_ = ::uint64_t{0u};
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL ConvarQueryStarted::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const ConvarQueryStarted& this_ = static_cast<const ConvarQueryStarted&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL ConvarQueryStarted::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const ConvarQueryStarted& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.players.ConvarQueryStarted)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // uint64 query = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_query() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          1, this_._internal_query(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.players.ConvarQueryStarted)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t ConvarQueryStarted::ByteSizeLong(const MessageLite& base) {
+  const ConvarQueryStarted& this_ = static_cast<const ConvarQueryStarted&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t ConvarQueryStarted::ByteSizeLong() const {
+  const ConvarQueryStarted& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.players.ConvarQueryStarted)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+   {
+    // uint64 query = 1;
+    cached_has_bits = this_._impl_._has_bits_[0];
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_query() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_query());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void ConvarQueryStarted::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<ConvarQueryStarted*>(&to_msg);
+  auto& from = static_cast<const ConvarQueryStarted&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.players.ConvarQueryStarted)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (from._internal_query() != 0) {
+      _this->_impl_.query_ = from._impl_.query_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void ConvarQueryStarted::CopyFrom(const ConvarQueryStarted& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.players.ConvarQueryStarted)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void ConvarQueryStarted::InternalSwap(ConvarQueryStarted* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  swap(_impl_.query_, other->_impl_.query_);
+}
+
+::google::protobuf::Metadata ConvarQueryStarted::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // @@protoc_insertion_point(namespace_scope)

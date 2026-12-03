@@ -7,8 +7,19 @@ import {
   ServiceFailure,
   ServiceRepliedEvent,
 } from '../../src/wasm/wasm.pb.js'
+import {
+  ConvarAnsweredEvent,
+  ConvarMiss,
+} from '../../src/wasm/players/players.pb.js'
+import { Player } from '../src/host.gen.js'
 import { bind, deliver } from '../src/host.js'
-import { task, worker } from '../src/index.js'
+import {
+  type ConvarAnswer,
+  preferredHero,
+  queryConvar,
+  task,
+  worker,
+} from '../src/index.js'
 
 // The library answers every host call it makes with an empty reply.
 bind(() => Reply.toBinary({}))
@@ -121,4 +132,49 @@ test('a worker the host does not run answers inline in a later frame', async () 
   expect(answer).toBeUndefined()
   await frame(100)
   expect(answer).toEqual(new Uint8Array([2, 4, 6]))
+})
+
+test('a console variable query resolves once with its answer or its miss', async () => {
+  // The bound host starts every query as number 0, so each query here ends
+  // before the next starts. Each frame has a budget, because an earlier test
+  // leaves endless tasks that a frame without one would run forever.
+  const player = new Player(2)
+  const answer = (event: { value?: string; miss?: ConvarMiss }) =>
+    deliver(
+      Call.toBinary({
+        method: 'ConvarAnswered',
+        request: ConvarAnsweredEvent.toBinary({
+          query: 0n,
+          player: 2,
+          ...event,
+        }),
+      }),
+    )
+
+  // The hideout's hero is the one the game's picker starts on.
+  let hero: number | undefined = -1
+  void preferredHero(player).then((h) => {
+    hero = h
+  })
+  answer({ value: '13' })
+  answer({ value: '14' })
+  await frame(100)
+  expect(hero).toBe(13)
+
+  // A refused or garbled answer gives no hero, and a miss says why.
+  hero = -1
+  void preferredHero(player).then((h) => {
+    hero = h
+  })
+  answer({ value: '13 ' })
+  await frame(100)
+  expect(hero).toBeUndefined()
+
+  let missed: ConvarAnswer | undefined
+  void queryConvar(player, 'sv_cheats', { timeoutMs: 1000 }).then((a) => {
+    missed = a
+  })
+  answer({ miss: ConvarMiss.LEFT })
+  await frame(100)
+  expect(missed).toEqual({ miss: 'left' })
 })

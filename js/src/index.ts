@@ -49,6 +49,7 @@ import { serveEvents } from './host.js'
 import { Cast, type Want } from './cast.js'
 import { connection, keepPlayers } from './players.js'
 import { settleRestore } from './restore.js'
+import { endConvarQuery } from './convar-later.js'
 import { endServiceCall } from './service-later.js'
 import { advance, after } from './timer.js'
 import { beginFrame, endFrame } from './budget.js'
@@ -76,6 +77,18 @@ export { after, every, sequence, type Timer } from './timer.js'
 export { late } from './budget.js'
 export { task, type Task } from './tasks.js'
 export { worker, type Worker } from './workers.js'
+export {
+  type ConvarAnswer,
+  type ConvarDone,
+  queryConvarLater,
+} from './convar-later.js'
+export {
+  type ConvarOptions,
+  heroOf,
+  hideoutHeroConvar,
+  preferredHero,
+  queryConvar,
+} from './convar.js'
 export {
   type CameraMove,
   type CameraPlayOptions,
@@ -890,6 +903,10 @@ const handlers: ModHandlers = {
 
   serviceReplied(event) {
     endServiceCall(event)
+  },
+
+  convarAnswered(event) {
+    endConvarQuery(event)
   },
 
   // scriptc types an unannotated method that returns literals of different

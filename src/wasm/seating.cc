@@ -26,16 +26,75 @@ void Seating::WorldEnding() {
   // Drop the per-world player state and reapply host seats on the next map.
   assignments_.WorldEnding();
   ffa_held_.clear();
+  if (!preselect_.Empty()) {
+    const auto queries = PreselectQueries();
+    preselect_.Clear(queries ? &*queries : nullptr);
+  }
 }
 
 void Seating::Leave(int32_t slot) {
   seat_failed_.erase(slot);
+  if (!preselect_.Empty()) {
+    const auto queries = PreselectQueries();
+    preselect_.Leave(slot, queries ? &*queries : nullptr);
+  }
 }
 
 void Seating::Clear() {
   free_for_all_ = false;
   team_seating_ = false;
   ReleaseFreeForAll();
+}
+
+std::optional<ConvarAsker> Seating::PreselectQueries() {
+  auto queries = services_.ConvarQueries();
+  if (!queries) {
+    return std::nullopt;
+  }
+  return ConvarAsker::Of(**queries);
+}
+
+void Seating::Preselect(int32_t slot, uint32_t generation, uint64_t steam_id, int32_t team,
+                        int32_t current) {
+  // Without the queries every player keeps the game's own picker.
+  const auto queries = PreselectQueries();
+  if (!queries) {
+    return;
+  }
+  if (current == 0) {
+    if (auto ended = preselect_.Choosing(slot, generation, *queries)) {
+      std::cerr << "hero preselect slot " << slot << ": " << *ended << '\n';
+    }
+    return;
+  }
+
+  // On their side, a player the picker has not given a hero yet gets the
+  // answered one; a hero the player already has stands.
+  const auto hero = preselect_.Seated(slot, generation, *queries);
+  const auto live = players_.Observer().Observe(slot);
+  if (!hero || (live && live->hero_id != 0)) {
+    return;
+  }
+  auto selected = [&]() -> std::expected<void, std::string> {
+    auto heroes = services_.Heroes();
+    if (!heroes) {
+      return std::unexpected(heroes.error());
+    }
+    auto definition = (*heroes)->Find(*hero);
+    if (!definition) {
+      return std::unexpected(definition.error());
+    }
+    auto selection = services_.Selection();
+    if (!selection) {
+      return std::unexpected(selection.error());
+    }
+    return players_.Observer().SelectPlayer(slot, steam_id, generation, team,
+                                            definition->native_definition_pointer, **selection);
+  }();
+  if (!selected) {
+    std::cerr << "hero preselect slot " << slot << ": hero " << *hero
+              << " was not selected: " << selected.error() << '\n';
+  }
 }
 
 void Seating::StartFreeForAll(bool enabled) {
@@ -194,6 +253,7 @@ std::expected<void, std::string> Seating::SeatAssignedPlayer(int32_t slot, uint3
   // choice that could not be routed is moved below.
   if (team >= 2 && assignments_.TeamScreen() && !free_for_all_ &&
       (*current == 0 || *current == team)) {
+    Preselect(slot, generation, steam_id, team, *current);
     return {};
   }
   const auto hero = team != 1 && *current >= 2 ? players_.Observer().Observe(slot) : std::nullopt;

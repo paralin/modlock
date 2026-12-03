@@ -61,6 +61,8 @@ namespace wasm {
 namespace players {
 enum CameraParam : int;
 extern const uint32_t CameraParam_internal_data_[];
+enum ConvarMiss : int;
+extern const uint32_t ConvarMiss_internal_data_[];
 enum DisconnectReason : int;
 extern const uint32_t DisconnectReason_internal_data_[];
 enum ModRole : int;
@@ -129,6 +131,14 @@ class ConnectionRoles;
 struct ConnectionRolesDefaultTypeInternal;
 MODLOCK_API extern ConnectionRolesDefaultTypeInternal _ConnectionRoles_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConnectionRoles_class_data_;
+class ConvarAnsweredEvent;
+struct ConvarAnsweredEventDefaultTypeInternal;
+MODLOCK_API extern ConvarAnsweredEventDefaultTypeInternal _ConvarAnsweredEvent_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConvarAnsweredEvent_class_data_;
+class ConvarQueryStarted;
+struct ConvarQueryStartedDefaultTypeInternal;
+MODLOCK_API extern ConvarQueryStartedDefaultTypeInternal _ConvarQueryStarted_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConvarQueryStarted_class_data_;
 class EntityCameraRequest;
 struct EntityCameraRequestDefaultTypeInternal;
 MODLOCK_API extern EntityCameraRequestDefaultTypeInternal _EntityCameraRequest_default_instance_;
@@ -233,6 +243,10 @@ class SetStaminaRequest;
 struct SetStaminaRequestDefaultTypeInternal;
 MODLOCK_API extern SetStaminaRequestDefaultTypeInternal _SetStaminaRequest_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetStaminaRequest_class_data_;
+class StartConvarQueryRequest;
+struct StartConvarQueryRequestDefaultTypeInternal;
+MODLOCK_API extern StartConvarQueryRequestDefaultTypeInternal _StartConvarQueryRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StartConvarQueryRequest_class_data_;
 class StartingSoulsRequest;
 struct StartingSoulsRequestDefaultTypeInternal;
 MODLOCK_API extern StartingSoulsRequestDefaultTypeInternal _StartingSoulsRequest_default_instance_;
@@ -254,6 +268,9 @@ template <>
 internal::EnumTraitsT<::modlock::wasm::players::CameraParam_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::players::CameraParam>;
 template <>
+internal::EnumTraitsT<::modlock::wasm::players::ConvarMiss_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::players::ConvarMiss>;
+template <>
 internal::EnumTraitsT<::modlock::wasm::players::DisconnectReason_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::players::DisconnectReason>;
 template <>
@@ -265,6 +282,45 @@ internal::EnumTraitsT<::modlock::wasm::players::ModRole_internal_data_>
 namespace modlock {
 namespace wasm {
 namespace players {
+enum ConvarMiss : int {
+  CONVAR_MISS_NONE = 0,
+  CONVAR_MISS_TIMEOUT = 1,
+  CONVAR_MISS_LEFT = 2,
+  CONVAR_MISS_REFUSED = 3,
+  CONVAR_MISS_UNAVAILABLE = 4,
+  ConvarMiss_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  ConvarMiss_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t ConvarMiss_internal_data_[];
+inline constexpr ConvarMiss ConvarMiss_MIN =
+    static_cast<ConvarMiss>(0);
+inline constexpr ConvarMiss ConvarMiss_MAX =
+    static_cast<ConvarMiss>(4);
+inline bool ConvarMiss_IsValid(int value) {
+  return 0 <= value && value <= 4;
+}
+inline constexpr int ConvarMiss_ARRAYSIZE = 4 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ConvarMiss_descriptor();
+template <typename T>
+const ::std::string& ConvarMiss_Name(T value) {
+  static_assert(::std::is_same<T, ConvarMiss>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to ConvarMiss_Name().");
+  return ConvarMiss_Name(static_cast<ConvarMiss>(value));
+}
+template <>
+inline const ::std::string& ConvarMiss_Name(ConvarMiss value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<ConvarMiss_descriptor, 0, 4>(
+      static_cast<int>(value));
+}
+inline bool ConvarMiss_Parse(
+    ::absl::string_view name, ConvarMiss* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<ConvarMiss>(ConvarMiss_descriptor(), name,
+                                           value);
+}
 enum DisconnectReason : int {
   DISCONNECT_REASON_UNKNOWN = 0,
   DISCONNECT_REASON_SHUTDOWN = 1,
@@ -557,7 +613,7 @@ class MODLOCK_API WatchRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const WatchRequest*>(
         &_WatchRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(WatchRequest& a, WatchRequest& b) { a.Swap(&b); }
   inline void Swap(WatchRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -772,7 +828,7 @@ class MODLOCK_API TimerTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const TimerTarget*>(
         &_TimerTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 42;
+  static constexpr int kIndexInFileMessages = 43;
   friend void swap(TimerTarget& a, TimerTarget& b) { a.Swap(&b); }
   inline void Swap(TimerTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1026,7 +1082,7 @@ class MODLOCK_API StartingSoulsRequest final : public ::google::protobuf::Messag
     return *reinterpret_cast<const StartingSoulsRequest*>(
         &_StartingSoulsRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 35;
+  static constexpr int kIndexInFileMessages = 36;
   friend void swap(StartingSoulsRequest& a, StartingSoulsRequest& b) { a.Swap(&b); }
   inline void Swap(StartingSoulsRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1173,6 +1229,225 @@ class MODLOCK_API StartingSoulsRequest final : public ::google::protobuf::Messag
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StartingSoulsRequest_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API StartConvarQueryRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.players.StartConvarQueryRequest) */ {
+ public:
+  inline StartConvarQueryRequest() : StartConvarQueryRequest(nullptr) {}
+  ~StartConvarQueryRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StartConvarQueryRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StartConvarQueryRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StartConvarQueryRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline StartConvarQueryRequest(const StartConvarQueryRequest& from) : StartConvarQueryRequest(nullptr, from) {}
+  inline StartConvarQueryRequest(StartConvarQueryRequest&& from) noexcept
+      : StartConvarQueryRequest(nullptr, ::std::move(from)) {}
+  inline StartConvarQueryRequest& operator=(const StartConvarQueryRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StartConvarQueryRequest& operator=(StartConvarQueryRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StartConvarQueryRequest& default_instance() {
+    return *reinterpret_cast<const StartConvarQueryRequest*>(
+        &_StartConvarQueryRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 46;
+  friend void swap(StartConvarQueryRequest& a, StartConvarQueryRequest& b) { a.Swap(&b); }
+  inline void Swap(StartConvarQueryRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StartConvarQueryRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StartConvarQueryRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StartConvarQueryRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StartConvarQueryRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StartConvarQueryRequest& from) { StartConvarQueryRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StartConvarQueryRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.StartConvarQueryRequest"; }
+
+  explicit StartConvarQueryRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StartConvarQueryRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StartConvarQueryRequest& from);
+  StartConvarQueryRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StartConvarQueryRequest&& from) noexcept
+      : StartConvarQueryRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kNameFieldNumber = 2,
+    kPlayerFieldNumber = 1,
+    kTimeoutMillisecondsFieldNumber = 3,
+  };
+  // string name = 2;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // uint32 timeout_milliseconds = 3;
+  void clear_timeout_milliseconds() ;
+  ::uint32_t timeout_milliseconds() const;
+  void set_timeout_milliseconds(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_timeout_milliseconds() const;
+  void _internal_set_timeout_milliseconds(::uint32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.players.StartConvarQueryRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   0, 57,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StartConvarQueryRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::int32_t player_;
+    ::uint32_t timeout_milliseconds_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StartConvarQueryRequest_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API SetStaminaRequest final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.players.SetStaminaRequest) */ {
  public:
@@ -1228,7 +1503,7 @@ class MODLOCK_API SetStaminaRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const SetStaminaRequest*>(
         &_SetStaminaRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 38;
+  static constexpr int kIndexInFileMessages = 39;
   friend void swap(SetStaminaRequest& a, SetStaminaRequest& b) { a.Swap(&b); }
   inline void Swap(SetStaminaRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1435,7 +1710,7 @@ class MODLOCK_API SelectHeroRequest final : public ::google::protobuf::Message
     kHeroId = 3,
     HERO_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(SelectHeroRequest& a, SelectHeroRequest& b) { a.Swap(&b); }
   inline void Swap(SelectHeroRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1886,7 +2161,7 @@ class MODLOCK_API ResetHeroRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ResetHeroRequest*>(
         &_ResetHeroRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 36;
+  static constexpr int kIndexInFileMessages = 37;
   friend void swap(ResetHeroRequest& a, ResetHeroRequest& b) { a.Swap(&b); }
   inline void Swap(ResetHeroRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2088,7 +2363,7 @@ class MODLOCK_API PlayerScore final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerScore*>(
         &_PlayerScore_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(PlayerScore& a, PlayerScore& b) { a.Swap(&b); }
   inline void Swap(PlayerScore* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2362,7 +2637,7 @@ class MODLOCK_API PlayerRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerRequest*>(
         &_PlayerRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 7;
   friend void swap(PlayerRequest& a, PlayerRequest& b) { a.Swap(&b); }
   inline void Swap(PlayerRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2552,7 +2827,7 @@ class MODLOCK_API HeroResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const HeroResponse*>(
         &_HeroResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(HeroResponse& a, HeroResponse& b) { a.Swap(&b); }
   inline void Swap(HeroResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2742,7 +3017,7 @@ class MODLOCK_API HealRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const HealRequest*>(
         &_HealRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 37;
+  static constexpr int kIndexInFileMessages = 38;
   friend void swap(HealRequest& a, HealRequest& b) { a.Swap(&b); }
   inline void Swap(HealRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2944,7 +3219,7 @@ class MODLOCK_API FreezeRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const FreezeRequest*>(
         &_FreezeRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 32;
+  static constexpr int kIndexInFileMessages = 33;
   friend void swap(FreezeRequest& a, FreezeRequest& b) { a.Swap(&b); }
   inline void Swap(FreezeRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3147,7 +3422,7 @@ class MODLOCK_API EquipmentTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const EquipmentTarget*>(
         &_EquipmentTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 41;
+  static constexpr int kIndexInFileMessages = 42;
   friend void swap(EquipmentTarget& a, EquipmentTarget& b) { a.Swap(&b); }
   inline void Swap(EquipmentTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3307,6 +3582,427 @@ class MODLOCK_API EquipmentTarget final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EquipmentTarget_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API ConvarQueryStarted final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.players.ConvarQueryStarted) */ {
+ public:
+  inline ConvarQueryStarted() : ConvarQueryStarted(nullptr) {}
+  ~ConvarQueryStarted() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ConvarQueryStarted* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ConvarQueryStarted));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ConvarQueryStarted(::google::protobuf::internal::ConstantInitialized);
+
+  inline ConvarQueryStarted(const ConvarQueryStarted& from) : ConvarQueryStarted(nullptr, from) {}
+  inline ConvarQueryStarted(ConvarQueryStarted&& from) noexcept
+      : ConvarQueryStarted(nullptr, ::std::move(from)) {}
+  inline ConvarQueryStarted& operator=(const ConvarQueryStarted& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ConvarQueryStarted& operator=(ConvarQueryStarted&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ConvarQueryStarted& default_instance() {
+    return *reinterpret_cast<const ConvarQueryStarted*>(
+        &_ConvarQueryStarted_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 47;
+  friend void swap(ConvarQueryStarted& a, ConvarQueryStarted& b) { a.Swap(&b); }
+  inline void Swap(ConvarQueryStarted* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ConvarQueryStarted* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ConvarQueryStarted* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ConvarQueryStarted>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ConvarQueryStarted& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ConvarQueryStarted& from) { ConvarQueryStarted::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ConvarQueryStarted* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.ConvarQueryStarted"; }
+
+  explicit ConvarQueryStarted(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ConvarQueryStarted(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ConvarQueryStarted& from);
+  ConvarQueryStarted(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ConvarQueryStarted&& from) noexcept
+      : ConvarQueryStarted(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kQueryFieldNumber = 1,
+  };
+  // uint64 query = 1;
+  void clear_query() ;
+  ::uint64_t query() const;
+  void set_query(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_query() const;
+  void _internal_set_query(::uint64_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.players.ConvarQueryStarted)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ConvarQueryStarted& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::uint64_t query_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConvarQueryStarted_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ConvarAnsweredEvent final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.players.ConvarAnsweredEvent) */ {
+ public:
+  inline ConvarAnsweredEvent() : ConvarAnsweredEvent(nullptr) {}
+  ~ConvarAnsweredEvent() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ConvarAnsweredEvent* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ConvarAnsweredEvent));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ConvarAnsweredEvent(::google::protobuf::internal::ConstantInitialized);
+
+  inline ConvarAnsweredEvent(const ConvarAnsweredEvent& from) : ConvarAnsweredEvent(nullptr, from) {}
+  inline ConvarAnsweredEvent(ConvarAnsweredEvent&& from) noexcept
+      : ConvarAnsweredEvent(nullptr, ::std::move(from)) {}
+  inline ConvarAnsweredEvent& operator=(const ConvarAnsweredEvent& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ConvarAnsweredEvent& operator=(ConvarAnsweredEvent&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ConvarAnsweredEvent& default_instance() {
+    return *reinterpret_cast<const ConvarAnsweredEvent*>(
+        &_ConvarAnsweredEvent_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 1;
+  friend void swap(ConvarAnsweredEvent& a, ConvarAnsweredEvent& b) { a.Swap(&b); }
+  inline void Swap(ConvarAnsweredEvent* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ConvarAnsweredEvent* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ConvarAnsweredEvent* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ConvarAnsweredEvent>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ConvarAnsweredEvent& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ConvarAnsweredEvent& from) { ConvarAnsweredEvent::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ConvarAnsweredEvent* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.ConvarAnsweredEvent"; }
+
+  explicit ConvarAnsweredEvent(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ConvarAnsweredEvent(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ConvarAnsweredEvent& from);
+  ConvarAnsweredEvent(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ConvarAnsweredEvent&& from) noexcept
+      : ConvarAnsweredEvent(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kValueFieldNumber = 3,
+    kQueryFieldNumber = 1,
+    kPlayerFieldNumber = 2,
+    kMissFieldNumber = 4,
+  };
+  // string value = 3;
+  void clear_value() ;
+  const ::std::string& value() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_value(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_value();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_value();
+  void set_allocated_value(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_value() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_value(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_value();
+
+  public:
+  // uint64 query = 1;
+  void clear_query() ;
+  ::uint64_t query() const;
+  void set_query(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_query() const;
+  void _internal_set_query(::uint64_t value);
+
+  public:
+  // int32 player = 2;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // .modlock.wasm.players.ConvarMiss miss = 4;
+  void clear_miss() ;
+  ::modlock::wasm::players::ConvarMiss miss() const;
+  void set_miss(::modlock::wasm::players::ConvarMiss value);
+
+  private:
+  ::modlock::wasm::players::ConvarMiss _internal_miss() const;
+  void _internal_set_miss(::modlock::wasm::players::ConvarMiss value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.players.ConvarAnsweredEvent)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   0, 54,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ConvarAnsweredEvent& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr value_;
+    ::uint64_t query_;
+    ::int32_t player_;
+    int miss_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConvarAnsweredEvent_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API ConnectionRoles final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.players.ConnectionRoles) */ {
  public:
@@ -3362,7 +4058,7 @@ class MODLOCK_API ConnectionRoles final : public ::google::protobuf::Message
     return *reinterpret_cast<const ConnectionRoles*>(
         &_ConnectionRoles_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 10;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(ConnectionRoles& a, ConnectionRoles& b) { a.Swap(&b); }
   inline void Swap(ConnectionRoles* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3586,7 +4282,7 @@ class MODLOCK_API Connection final : public ::google::protobuf::Message
     return *reinterpret_cast<const Connection*>(
         &_Connection_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 9;
   friend void swap(Connection& a, Connection& b) { a.Swap(&b); }
   inline void Swap(Connection* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3875,7 +4571,7 @@ class MODLOCK_API ClearCameraRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ClearCameraRequest*>(
         &_ClearCameraRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 30;
+  static constexpr int kIndexInFileMessages = 31;
   friend void swap(ClearCameraRequest& a, ClearCameraRequest& b) { a.Swap(&b); }
   inline void Swap(ClearCameraRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4083,7 +4779,7 @@ class MODLOCK_API ChangeTeamRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ChangeTeamRequest*>(
         &_ChangeTeamRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 31;
+  static constexpr int kIndexInFileMessages = 32;
   friend void swap(ChangeTeamRequest& a, ChangeTeamRequest& b) { a.Swap(&b); }
   inline void Swap(ChangeTeamRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4285,7 +4981,7 @@ class MODLOCK_API CameraLag final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraLag*>(
         &_CameraLag_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 28;
+  static constexpr int kIndexInFileMessages = 29;
   friend void swap(CameraLag& a, CameraLag& b) { a.Swap(&b); }
   inline void Swap(CameraLag* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4528,7 +5224,7 @@ class MODLOCK_API CameraHold final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraHold*>(
         &_CameraHold_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 24;
+  static constexpr int kIndexInFileMessages = 25;
   friend void swap(CameraHold& a, CameraHold& b) { a.Swap(&b); }
   inline void Swap(CameraHold* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4719,7 +5415,7 @@ class MODLOCK_API BotResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const BotResponse*>(
         &_BotResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 44;
+  static constexpr int kIndexInFileMessages = 45;
   friend void swap(BotResponse& a, BotResponse& b) { a.Swap(&b); }
   inline void Swap(BotResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4909,7 +5605,7 @@ class MODLOCK_API AdjustSoulsRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const AdjustSoulsRequest*>(
         &_AdjustSoulsRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 33;
+  static constexpr int kIndexInFileMessages = 34;
   friend void swap(AdjustSoulsRequest& a, AdjustSoulsRequest& b) { a.Swap(&b); }
   inline void Swap(AdjustSoulsRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5124,7 +5820,7 @@ class MODLOCK_API AdjustAbilityPointsRequest final : public ::google::protobuf::
     return *reinterpret_cast<const AdjustAbilityPointsRequest*>(
         &_AdjustAbilityPointsRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 34;
+  static constexpr int kIndexInFileMessages = 35;
   friend void swap(AdjustAbilityPointsRequest& a, AdjustAbilityPointsRequest& b) { a.Swap(&b); }
   inline void Swap(AdjustAbilityPointsRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5338,7 +6034,7 @@ class MODLOCK_API RolesTable final : public ::google::protobuf::Message
     return *reinterpret_cast<const RolesTable*>(
         &_RolesTable_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 10;
   friend void swap(RolesTable& a, RolesTable& b) { a.Swap(&b); }
   inline void Swap(RolesTable* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5574,7 +6270,7 @@ class MODLOCK_API PlayersResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayersResponse*>(
         &_PlayersResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 8;
   friend void swap(PlayersResponse& a, PlayersResponse& b) { a.Swap(&b); }
   inline void Swap(PlayersResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5771,7 +6467,7 @@ class MODLOCK_API PlayersChangedEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayersChangedEvent*>(
         &_PlayersChangedEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 1;
+  static constexpr int kIndexInFileMessages = 2;
   friend void swap(PlayersChangedEvent& a, PlayersChangedEvent& b) { a.Swap(&b); }
   inline void Swap(PlayersChangedEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5968,7 +6664,7 @@ class MODLOCK_API PlayerReturnedEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerReturnedEvent*>(
         &_PlayerReturnedEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 4;
+  static constexpr int kIndexInFileMessages = 5;
   friend void swap(PlayerReturnedEvent& a, PlayerReturnedEvent& b) { a.Swap(&b); }
   inline void Swap(PlayerReturnedEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6163,7 +6859,7 @@ class MODLOCK_API PlayerLeftEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerLeftEvent*>(
         &_PlayerLeftEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 5;
+  static constexpr int kIndexInFileMessages = 6;
   friend void swap(PlayerLeftEvent& a, PlayerLeftEvent& b) { a.Swap(&b); }
   inline void Swap(PlayerLeftEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6383,7 +7079,7 @@ class MODLOCK_API PlayerJoinedEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerJoinedEvent*>(
         &_PlayerJoinedEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 2;
+  static constexpr int kIndexInFileMessages = 3;
   friend void swap(PlayerJoinedEvent& a, PlayerJoinedEvent& b) { a.Swap(&b); }
   inline void Swap(PlayerJoinedEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6578,7 +7274,7 @@ class MODLOCK_API PlayerAwayEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerAwayEvent*>(
         &_PlayerAwayEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 3;
+  static constexpr int kIndexInFileMessages = 4;
   friend void swap(PlayerAwayEvent& a, PlayerAwayEvent& b) { a.Swap(&b); }
   inline void Swap(PlayerAwayEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6773,7 +7469,7 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
     return *reinterpret_cast<const Pawn*>(
         &_Pawn_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(Pawn& a, Pawn& b) { a.Swap(&b); }
   inline void Swap(Pawn* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7230,7 +7926,7 @@ class MODLOCK_API MoveEntityCameraRequest final : public ::google::protobuf::Mes
     return *reinterpret_cast<const MoveEntityCameraRequest*>(
         &_MoveEntityCameraRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 21;
+  static constexpr int kIndexInFileMessages = 22;
   friend void swap(MoveEntityCameraRequest& a, MoveEntityCameraRequest& b) { a.Swap(&b); }
   inline void Swap(MoveEntityCameraRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7467,7 +8163,7 @@ class MODLOCK_API HeroTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const HeroTarget*>(
         &_HeroTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 40;
+  static constexpr int kIndexInFileMessages = 41;
   friend void swap(HeroTarget& a, HeroTarget& b) { a.Swap(&b); }
   inline void Swap(HeroTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7821,7 +8517,7 @@ class MODLOCK_API FreeCameraRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const FreeCameraRequest*>(
         &_FreeCameraRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 19;
+  static constexpr int kIndexInFileMessages = 20;
   friend void swap(FreeCameraRequest& a, FreeCameraRequest& b) { a.Swap(&b); }
   inline void Swap(FreeCameraRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8045,7 +8741,7 @@ class MODLOCK_API EntityCameraRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntityCameraRequest*>(
         &_EntityCameraRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(EntityCameraRequest& a, EntityCameraRequest& b) { a.Swap(&b); }
   inline void Swap(EntityCameraRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8339,7 +9035,7 @@ class MODLOCK_API CameraValue final : public ::google::protobuf::Message
     kPosition = 2,
     VALUE_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 22;
+  static constexpr int kIndexInFileMessages = 23;
   friend void swap(CameraValue& a, CameraValue& b) { a.Swap(&b); }
   inline void Swap(CameraValue* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8566,7 +9262,7 @@ class MODLOCK_API BotOptions final : public ::google::protobuf::Message
     kHeroId = 4,
     HERO_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 43;
+  static constexpr int kIndexInFileMessages = 44;
   friend void swap(BotOptions& a, BotOptions& b) { a.Swap(&b); }
   inline void Swap(BotOptions* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8832,7 +9528,7 @@ class MODLOCK_API RestoreHeroRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const RestoreHeroRequest*>(
         &_RestoreHeroRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 39;
+  static constexpr int kIndexInFileMessages = 40;
   friend void swap(RestoreHeroRequest& a, RestoreHeroRequest& b) { a.Swap(&b); }
   inline void Swap(RestoreHeroRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9039,7 +9735,7 @@ class MODLOCK_API PlayerPawn final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerPawn*>(
         &_PlayerPawn_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(PlayerPawn& a, PlayerPawn& b) { a.Swap(&b); }
   inline void Swap(PlayerPawn* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9246,7 +9942,7 @@ class MODLOCK_API PawnResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const PawnResponse*>(
         &_PawnResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(PawnResponse& a, PawnResponse& b) { a.Swap(&b); }
   inline void Swap(PawnResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9441,7 +10137,7 @@ class MODLOCK_API CameraSpring final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraSpring*>(
         &_CameraSpring_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 26;
+  static constexpr int kIndexInFileMessages = 27;
   friend void swap(CameraSpring& a, CameraSpring& b) { a.Swap(&b); }
   inline void Swap(CameraSpring* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9675,7 +10371,7 @@ class MODLOCK_API CameraLerp final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraLerp*>(
         &_CameraLerp_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 27;
+  static constexpr int kIndexInFileMessages = 28;
   friend void swap(CameraLerp& a, CameraLerp& b) { a.Swap(&b); }
   inline void Swap(CameraLerp* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9926,7 +10622,7 @@ class MODLOCK_API CameraApproach final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraApproach*>(
         &_CameraApproach_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 25;
+  static constexpr int kIndexInFileMessages = 26;
   friend void swap(CameraApproach& a, CameraApproach& b) { a.Swap(&b); }
   inline void Swap(CameraApproach* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -10186,7 +10882,7 @@ class MODLOCK_API PawnsResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const PawnsResponse*>(
         &_PawnsResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(PawnsResponse& a, PawnsResponse& b) { a.Swap(&b); }
   inline void Swap(PawnsResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -10391,7 +11087,7 @@ class MODLOCK_API CameraMotion final : public ::google::protobuf::Message
     kLag = 5,
     MOTION_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 23;
+  static constexpr int kIndexInFileMessages = 24;
   friend void swap(CameraMotion& a, CameraMotion& b) { a.Swap(&b); }
   inline void Swap(CameraMotion* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -10687,7 +11383,7 @@ class MODLOCK_API CameraOptions final : public ::google::protobuf::Message
     return *reinterpret_cast<const CameraOptions*>(
         &_CameraOptions_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 29;
+  static constexpr int kIndexInFileMessages = 30;
   friend void swap(CameraOptions& a, CameraOptions& b) { a.Swap(&b); }
   inline void Swap(CameraOptions* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -11037,6 +11733,150 @@ inline void RestoredEvent::set_allocated_error(::std::string* PROTOBUF_NULLABLE 
     _impl_.error_.Set("", GetArena());
   }
   // @@protoc_insertion_point(field_set_allocated:modlock.wasm.players.RestoredEvent.error)
+}
+
+// -------------------------------------------------------------------
+
+// ConvarAnsweredEvent
+
+// uint64 query = 1;
+inline void ConvarAnsweredEvent::clear_query() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.query_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::uint64_t ConvarAnsweredEvent::query() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.ConvarAnsweredEvent.query)
+  return _internal_query();
+}
+inline void ConvarAnsweredEvent::set_query(::uint64_t value) {
+  _internal_set_query(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.ConvarAnsweredEvent.query)
+}
+inline ::uint64_t ConvarAnsweredEvent::_internal_query() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.query_;
+}
+inline void ConvarAnsweredEvent::_internal_set_query(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.query_ = value;
+}
+
+// int32 player = 2;
+inline void ConvarAnsweredEvent::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::int32_t ConvarAnsweredEvent::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.ConvarAnsweredEvent.player)
+  return _internal_player();
+}
+inline void ConvarAnsweredEvent::set_player(::int32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.ConvarAnsweredEvent.player)
+}
+inline ::int32_t ConvarAnsweredEvent::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void ConvarAnsweredEvent::_internal_set_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// string value = 3;
+inline void ConvarAnsweredEvent::clear_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.value_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& ConvarAnsweredEvent::value() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.ConvarAnsweredEvent.value)
+  return _internal_value();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ConvarAnsweredEvent::set_value(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.value_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.ConvarAnsweredEvent.value)
+}
+inline ::std::string* PROTOBUF_NONNULL ConvarAnsweredEvent::mutable_value()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_value();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.players.ConvarAnsweredEvent.value)
+  return _s;
+}
+inline const ::std::string& ConvarAnsweredEvent::_internal_value() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.value_.Get();
+}
+inline void ConvarAnsweredEvent::_internal_set_value(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.value_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ConvarAnsweredEvent::_internal_mutable_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.value_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ConvarAnsweredEvent::release_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.players.ConvarAnsweredEvent.value)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.value_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.value_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ConvarAnsweredEvent::set_allocated_value(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.value_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.value_.IsDefault()) {
+    _impl_.value_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.players.ConvarAnsweredEvent.value)
+}
+
+// .modlock.wasm.players.ConvarMiss miss = 4;
+inline void ConvarAnsweredEvent::clear_miss() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.miss_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline ::modlock::wasm::players::ConvarMiss ConvarAnsweredEvent::miss() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.ConvarAnsweredEvent.miss)
+  return _internal_miss();
+}
+inline void ConvarAnsweredEvent::set_miss(::modlock::wasm::players::ConvarMiss value) {
+  _internal_set_miss(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.ConvarAnsweredEvent.miss)
+}
+inline ::modlock::wasm::players::ConvarMiss ConvarAnsweredEvent::_internal_miss() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::players::ConvarMiss>(_impl_.miss_);
+}
+inline void ConvarAnsweredEvent::_internal_set_miss(::modlock::wasm::players::ConvarMiss value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.miss_ = value;
 }
 
 // -------------------------------------------------------------------
@@ -18480,6 +19320,154 @@ inline void BotResponse::_internal_set_player(::int32_t value) {
   _impl_.player_ = value;
 }
 
+// -------------------------------------------------------------------
+
+// StartConvarQueryRequest
+
+// int32 player = 1;
+inline void StartConvarQueryRequest::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t StartConvarQueryRequest::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.StartConvarQueryRequest.player)
+  return _internal_player();
+}
+inline void StartConvarQueryRequest::set_player(::int32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.StartConvarQueryRequest.player)
+}
+inline ::int32_t StartConvarQueryRequest::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void StartConvarQueryRequest::_internal_set_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// string name = 2;
+inline void StartConvarQueryRequest::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& StartConvarQueryRequest::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.StartConvarQueryRequest.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void StartConvarQueryRequest::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.StartConvarQueryRequest.name)
+}
+inline ::std::string* PROTOBUF_NONNULL StartConvarQueryRequest::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.players.StartConvarQueryRequest.name)
+  return _s;
+}
+inline const ::std::string& StartConvarQueryRequest::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void StartConvarQueryRequest::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL StartConvarQueryRequest::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE StartConvarQueryRequest::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.players.StartConvarQueryRequest.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void StartConvarQueryRequest::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.players.StartConvarQueryRequest.name)
+}
+
+// uint32 timeout_milliseconds = 3;
+inline void StartConvarQueryRequest::clear_timeout_milliseconds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.timeout_milliseconds_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::uint32_t StartConvarQueryRequest::timeout_milliseconds() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.StartConvarQueryRequest.timeout_milliseconds)
+  return _internal_timeout_milliseconds();
+}
+inline void StartConvarQueryRequest::set_timeout_milliseconds(::uint32_t value) {
+  _internal_set_timeout_milliseconds(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.StartConvarQueryRequest.timeout_milliseconds)
+}
+inline ::uint32_t StartConvarQueryRequest::_internal_timeout_milliseconds() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.timeout_milliseconds_;
+}
+inline void StartConvarQueryRequest::_internal_set_timeout_milliseconds(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.timeout_milliseconds_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// ConvarQueryStarted
+
+// uint64 query = 1;
+inline void ConvarQueryStarted::clear_query() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.query_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint64_t ConvarQueryStarted::query() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.ConvarQueryStarted.query)
+  return _internal_query();
+}
+inline void ConvarQueryStarted::set_query(::uint64_t value) {
+  _internal_set_query(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.ConvarQueryStarted.query)
+}
+inline ::uint64_t ConvarQueryStarted::_internal_query() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.query_;
+}
+inline void ConvarQueryStarted::_internal_set_query(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.query_ = value;
+}
+
 #ifdef __GNUC__
 #pragma GCC diagnostic pop
 #endif  // __GNUC__
@@ -18493,6 +19481,12 @@ inline void BotResponse::_internal_set_player(::int32_t value) {
 namespace google {
 namespace protobuf {
 
+template <>
+struct is_proto_enum<::modlock::wasm::players::ConvarMiss> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::players::ConvarMiss>() {
+  return ::modlock::wasm::players::ConvarMiss_descriptor();
+}
 template <>
 struct is_proto_enum<::modlock::wasm::players::DisconnectReason> : std::true_type {};
 template <>

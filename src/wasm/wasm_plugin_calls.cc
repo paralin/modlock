@@ -478,6 +478,24 @@ std::expected<wasm::ServiceCallStarted, std::string> WasmPlugin::StartServiceCal
   return reply;
 }
 
+std::expected<wasm::players::ConvarQueryStarted, std::string> WasmPlugin::StartConvarQuery(
+    const wasm::players::StartConvarQueryRequest& request) {
+  // The host installs its queries on the first one a mod starts.
+  auto queries = host_.game.ConvarQueries();
+  if (!queries) {
+    return std::unexpected(queries.error());
+  }
+  auto query = convar_queries_.Start(
+      wasm::ConvarAsker::Of(**queries), request.player(), request.name(),
+      std::chrono::milliseconds(request.timeout_milliseconds()));
+  if (!query) {
+    return std::unexpected(query.error());
+  }
+  wasm::players::ConvarQueryStarted started;
+  started.set_query(*query);
+  return started;
+}
+
 void WasmPlugin::PostToWorker(const std::string& script, std::string payload, WasmReply reply) {
   // Start the worker the first request names, from the script the mod
   // ships, and again after its store trapped on a request.
@@ -705,6 +723,11 @@ std::expected<wasm::ServiceReply, std::string> PluginGame::CallService(
 std::expected<wasm::ServiceCallStarted, std::string> PluginGame::StartServiceCall(
     const wasm::StartServiceCallRequest& request) {
   return plugin_.StartServiceCall(request);
+}
+
+std::expected<wasm::players::ConvarQueryStarted, std::string> PluginGame::StartConvarQuery(
+    const wasm::players::StartConvarQueryRequest& request) {
+  return plugin_.StartConvarQuery(request);
 }
 
 std::expected<wasm::settings::SettingResponse, std::string> PluginGame::PlayerSetting(
