@@ -144,6 +144,14 @@ func (t *Twin) Deliver(ctx context.Context, method string, request message, resp
 		return &Divergence{Event: t.events, Method: method, Reference: reference, Candidate: candidate}
 	}
 	if reference, candidate, ok := t.compare(); !ok {
+		// A build that failed mid-event stops calling, so name its failure
+		// beside the calls it left out.
+		if refErr != nil {
+			reference += " and then " + outcome(refErr)
+		}
+		if candErr != nil {
+			candidate += " and then " + outcome(candErr)
+		}
 		return divergence(reference, candidate)
 	}
 	if (refErr == nil) != (candErr == nil) {
