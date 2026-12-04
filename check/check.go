@@ -26,6 +26,16 @@ const ManifestFile = sandbox.ManifestFile
 // DataDir is the built mod's directory of the files the mod reads.
 const DataDir = sandbox.DataDir
 
+// NativeDir is the built mod's directory of native client modules: files a
+// publisher such as hyperline.gg delivers to players' games beside the mod,
+// as mod.json's nativeClient declares them. The Modlock host never loads
+// them; the build and publish carry them as they are.
+const NativeDir = "native"
+
+// ShippedDirs are the project directories a build copies into the built mod
+// unchanged, and a release carries.
+var ShippedDirs = []string{DataDir, NativeDir}
+
 // slugPattern matches a valid slug.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 

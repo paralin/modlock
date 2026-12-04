@@ -25,7 +25,8 @@ type Mod struct {
 }
 
 // Files lists the files a release holds: the manifest, the entry, and the map
-// files, client content and data the mod ships, if any. Other files in the
+// files, client content, data and native client modules the mod ships, if
+// any. Other files in the
 // directory, such as a session's log, stay out.
 func (m *Mod) Files() ([]string, error) {
 	// Every release holds the manifest and its entry.
@@ -41,8 +42,8 @@ func (m *Mod) Files() ([]string, error) {
 		}
 	}
 
-	// Add the client content and the data.
-	for _, dir := range append(check.AddonDirs(), check.DataDir) {
+	// Add the client content and the shipped directories.
+	for _, dir := range append(check.AddonDirs(), check.ShippedDirs...) {
 		err := fs.WalkDir(os.DirFS(m.Dir), dir, func(name string, entry fs.DirEntry, err error) error {
 			switch {
 			case name == dir && errors.Is(err, fs.ErrNotExist):

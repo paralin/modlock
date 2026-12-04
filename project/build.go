@@ -76,8 +76,10 @@ func (p *Project) Build(ctx context.Context, output io.Writer, mode Mode) error 
 	if err := p.shipMap(); err != nil {
 		return err
 	}
-	if err := p.shipData(); err != nil {
-		return err
+	for _, dir := range check.ShippedDirs {
+		if err := p.shipDir(dir); err != nil {
+			return err
+		}
 	}
 	if err := p.buildContent(); err != nil {
 		return err
@@ -149,37 +151,37 @@ func (p *Project) shipMap() error {
 	return nil
 }
 
-// shipData copies the project's data directory, the files the mod reads
-// with readFile such as data/areas.yaml, into the built mod's,
+// shipDir copies one of the project's shipped directories, such as data/
+// with the files the mod reads through readFile, into the built mod's,
 // replacing the previous one; a failed copy leaves it in place. A project
-// without data ships none.
-func (p *Project) shipData() error {
-	// Stage a copy of the project's data.
-	final := filepath.Join(p.Output(), check.DataDir)
+// without the directory ships none.
+func (p *Project) shipDir(dir string) error {
+	// Stage a copy of the project's directory.
+	final := filepath.Join(p.Output(), dir)
 	staged := final + ".tmp"
 	if err := os.RemoveAll(staged); err != nil {
-		return errors.Wrap(err, "copy the data")
+		return errors.Wrap(err, "copy "+dir)
 	}
 	defer os.RemoveAll(staged)
-	source := filepath.Join(p.Dir, check.DataDir)
+	source := filepath.Join(p.Dir, dir)
 	_, err := os.Stat(source)
 	shipped := err == nil
 	if shipped {
 		if err := os.CopyFS(staged, os.DirFS(source)); err != nil {
-			return errors.Wrap(err, "copy the data")
+			return errors.Wrap(err, "copy "+dir)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return errors.Wrap(err, "read the data")
+		return errors.Wrap(err, "read "+dir)
 	}
 
-	// Replace the previous data with it.
+	// Replace the previous copy with it.
 	if err := os.RemoveAll(final); err != nil {
-		return errors.Wrap(err, "copy the data")
+		return errors.Wrap(err, "copy "+dir)
 	}
 	if !shipped {
 		return nil
 	}
-	return errors.Wrap(fileretry.Rename(staged, final), "copy the data")
+	return errors.Wrap(fileretry.Rename(staged, final), "copy "+dir)
 }
 
 // shipMapFile copies one map file, when the project has it.

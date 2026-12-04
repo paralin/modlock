@@ -22,14 +22,14 @@ func TestPublish(t *testing.T) {
 	// Lay out a built mod with a map, client content and a log that must
 	// stay out.
 	dir := t.TempDir()
-	for _, sub := range []string{"maps", "panorama/layout/hello-1.0.0"} {
+	for _, sub := range []string{"maps", "panorama/layout/hello-1.0.0", "native"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for name, content := range map[string]string{
 		"mod.json": "{}", "mod.wasm": "module", "server.log": "log", "maps/hl_court.vpk": "map",
-		"panorama/layout/hello-1.0.0/panel.vxml_c": "layout",
+		"panorama/layout/hello-1.0.0/panel.vxml_c": "layout", "native/step.wasm": "step",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -79,8 +79,8 @@ func TestPublish(t *testing.T) {
 	if release.GetReviewState() != ReviewState_REVIEW_STATE_APPROVED {
 		t.Errorf("review state %v, want approved", release.GetReviewState())
 	}
-	if !slices.Equal(uploaded, []string{"mod.json", "mod.wasm", "maps/hl_court.vpk", "panorama/layout/hello-1.0.0/panel.vxml_c"}) {
-		t.Errorf("uploaded %v, want the manifest, entry, map and content only", uploaded)
+	if !slices.Equal(uploaded, []string{"mod.json", "mod.wasm", "maps/hl_court.vpk", "panorama/layout/hello-1.0.0/panel.vxml_c", "native/step.wasm"}) {
+		t.Errorf("uploaded %v, want the manifest, entry, map, content and native modules only", uploaded)
 	}
 	if notes != mod.Notes {
 		t.Errorf("notes %q, want %q", notes, mod.Notes)
