@@ -7,6 +7,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     permissions:
       contents: write
     steps:
@@ -19,6 +22,14 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+      # Read the Windows game server's ccache entries that the Master build
+      # workflow saves, so a tag of a built commit recompiles nothing.
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: windows-zig
+          max-size: 1G
+          evict-old-files: job
+          save: false
       - name: Build the files
         # The runner only builds, so the game server compiles on every core.
         run: MODLOCK_BUILD_JOBS=$(nproc) scripts/dist.sh "$GITHUB_REF_NAME"

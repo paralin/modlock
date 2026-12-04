@@ -16,6 +16,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     permissions:
       contents: write
     steps:
@@ -26,6 +29,16 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+      # Each master build saves the Windows game server's ccache entries, and
+      # the Release workflow and pull requests read them. ccache caches zig cc
+      # and zig c++ as they are, so abseil and protobuf compile only when they
+      # change.
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: windows-zig
+          max-size: 1G
+          evict-old-files: job
+          save: true
       - name: Build the files
         # The runner only builds, so the game server compiles on every core.
         run: MODLOCK_BUILD_JOBS=$(nproc) scripts/dist.sh "master-${GITHUB_SHA::12}"
