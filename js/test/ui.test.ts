@@ -214,6 +214,43 @@ test('a redraw sends only the nodes that changed, under their first ids', () => 
   expect(sent.length).toBe(sends)
   press(player, pressed)
   expect(presses).toBe(20)
+
+  // Beside a kept subtree, a dropped label is removed and nothing else is
+  // sent; a label added back comes under a new id; and the subtree moved to
+  // another place is laid out anew there while its old nodes go.
+  const row = (labels: string[]) =>
+    jsx('panel', {
+      children: [
+        kept,
+        ...labels.map((text) => jsx('label', { children: text })),
+      ],
+    })
+  show(player, row(['x', 'y']))
+  const both = new Map(
+    sent.at(-1)!.change!.set!.map((node) => [node.text ?? '', node.id!]),
+  )
+  show(player, row(['x']))
+  const dropped = sent.at(-1)!.change!
+  expect(dropped.set!.map((node) => node.children)).toEqual([
+    [button, both.get('x')!],
+  ])
+  expect(dropped.removed).toEqual([both.get('y')!])
+  show(player, row(['x', 'y']))
+  const back = sent.at(-1)!.change!
+  const label = back.set!.find((node) => node.text === 'y')!
+  expect(back.set!.length).toBe(2)
+  expect(label.id).not.toBe(both.get('y'))
+  expect(back.removed ?? []).toEqual([])
+  show(
+    player,
+    jsx('panel', { children: [jsx('label', { children: 'z' }), kept] }),
+  )
+  const moved = sent.at(-1)!.change!
+  const movedButton = moved.set!.find((node) => node.kind === Kind.BUTTON)!
+  expect(movedButton.id).not.toBe(button)
+  expect(moved.removed!.length).toBeGreaterThan(0)
+  press(player, movedButton.id!)
+  expect(presses).toBe(21)
 })
 
 test('clicks on the ability bar reach the handler while the root asks', () => {

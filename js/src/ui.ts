@@ -1930,7 +1930,7 @@ function notices(stack: readonly Notice[]): Child {
  */
 interface Part {
   /** nodes maps each node's id to its encoding, to find what changed. */
-  readonly nodes: Map<string, { node: Node; encoded: string }>
+  readonly nodes: Map<string, NodeEntry>
   /**
    * ids maps each element's place in the tree to its node's id. A place is
    * its parent's place, then "/" for the children, ",index" or ",=key" in an
@@ -1951,6 +1951,32 @@ interface Part {
   readonly lists: Map<string, ListState>
   /** top lists the ids of the layer's outermost nodes, the root's children. */
   top: string[]
+  /**
+   * delta says how the layout that made the part changed base, so diff
+   * compares only the nodes it added. diff clears it, since it holds base,
+   * and each part holding the one before it would keep every layer the
+   * player was ever sent. A part copied before then, as a list's new window
+   * copies one, holds a delta whose base is not the part diff compares it
+   * against, so diff walks such a part whole.
+   */
+  delta?: Delta
+}
+
+/** NodeEntry is one node and its JSON encoding, to find what changed. */
+interface NodeEntry {
+  readonly node: Node
+  readonly encoded: string
+}
+
+/**
+ * Delta is how a layout built a part from base: the ids of the nodes it
+ * added, encoded anew, and the count of nodes it kept from base unchanged,
+ * which tells diff whether base had nodes the part dropped.
+ */
+interface Delta {
+  readonly base: Part | undefined
+  readonly added: string[]
+  kept: number
 }
 
 /**
@@ -2019,18 +2045,28 @@ const windows = new Map<number, Map<string, ListWindow>>()
  */
 const ordered = new WeakMap<readonly ListRow[], Rows>()
 
-/** Placed is what one element laid out in a part. */
+/**
+ * Placed is what one element laid out in a part, held as the values its
+ * reuse copies, so a reused subtree is copied without a lookup.
+ */
 interface Placed {
   readonly element: UiElement
   /** top lists the ids of the element's outermost nodes, as place returns. */
   readonly top: string[]
-  /** places lists the places in the element's subtree that have an id. */
-  readonly places: string[]
-  /** nodes lists the ids of the nodes in the element's subtree. */
-  readonly nodes: string[]
-  /** elements lists the places of the elements in the subtree, itself last. */
-  readonly elements: string[]
+  /** placesAt lists the places in the subtree that have an id, and placesId those ids. */
+  readonly placesAt: string[]
+  readonly placesId: string[]
+  /** nodes lists the subtree's nodes as the layout added them. */
+  readonly nodes: NodeEntry[]
+  /** extras lists the ids of the subtree's nodes with handlers or a list. */
+  readonly extras: string[]
+  /** elementsAt lists the places of the elements inside the subtree, and elementsRecord their records. */
+  readonly elementsAt: string[]
+  readonly elementsRecord: Placed[]
 }
+
+/** Mark is where a layout's logs ended: places, nodes, extras and elements. */
+type Mark = [number, number, number, number]
 
 /** Screen is what one player's interface holds: the root and its layers. */
 interface Screen {
@@ -2068,11 +2104,17 @@ class Layout {
   readonly part: Part
   private readonly previous: Part | undefined
   private readonly screen: Screen
-  // The logs list, in order, each place given an id, each node added and each
-  // element placed, so an element's subtree is the stretch its placing added.
-  private readonly placesLog: string[]
-  private readonly nodesLog: string[]
-  private readonly elementsLog: string[]
+  // The logs list, in order, what the layout gave each place, node and
+  // element, so an element's subtree is the stretch its placing added and a
+  // reused subtree is copied from its record without a lookup. placesAt and
+  // placesId run in step, as do elementsAt and elementsRecord; extrasLog
+  // holds the ids of the nodes with handlers or a list.
+  private readonly placesAt: string[]
+  private readonly placesId: string[]
+  private readonly nodesLog: NodeEntry[]
+  private readonly extrasLog: string[]
+  private readonly elementsAt: string[]
+  private readonly elementsRecord: Placed[]
   // compared holds each element same compared, with the element it was
   // compared to and the answer, so an element compared while its parent was
   // is not compared again when it is placed: each pair is walked once.
@@ -2083,12 +2125,17 @@ class Layout {
 
   /** The layout keeps previous's ids and numbers new nodes from screen's counter. */
   constructor(previous: Part | undefined, screen: Screen) {
-    // Start with empty logs and an empty part.
+    // Keep what the layout builds against.
     this.previous = previous
     this.screen = screen
-    this.placesLog = []
+
+    // Start with empty logs and an empty part.
+    this.placesAt = []
+    this.placesId = []
     this.nodesLog = []
-    this.elementsLog = []
+    this.extrasLog = []
+    this.elementsAt = []
+    this.elementsRecord = []
     this.compared = new Map()
     this.part = {
       nodes: new Map(),
@@ -2097,6 +2144,7 @@ class Layout {
       placed: new Map(),
       lists: new Map(),
       top: [],
+      delta: { base: previous, added: [], kept: 0 },
     }
   }
 
@@ -2110,9 +2158,10 @@ class Layout {
       node.steamId === undefined
         ? node
         : { ...node, steamId: String(node.steamId) }
-    const encoded = JSON.stringify(value)
-    this.part.nodes.set(node.id!, { node, encoded })
-    this.nodesLog.push(node.id!)
+    const entry = { node, encoded: JSON.stringify(value) }
+    this.part.nodes.set(node.id!, entry)
+    this.part.delta!.added.push(node.id!)
+    this.nodesLog.push(entry)
   }
 
   /** handle returns the handlers of the node with id, adding a record. */
@@ -2121,15 +2170,22 @@ class Layout {
     if (!handlers) {
       handlers = {}
       this.part.handlers.set(id, handlers)
+      if (!this.part.lists.has(id)) this.extrasLog.push(id)
     }
     return handlers
+  }
+
+  /** list records the list the node with id holds. */
+  list(id: string, list: ListState): void {
+    if (!this.part.handlers.has(id)) this.extrasLog.push(id)
+    this.part.lists.set(id, list)
   }
 
   /**
    * reuse carries over what element laid out at place last time when the
    * previous part drew the same element there, and returns its top ids;
-   * otherwise it returns undefined. The copy touches each node of the
-   * subtree once and encodes none of them.
+   * otherwise it returns undefined. The copy reads each node, place and
+   * element from the record, so it touches each once and encodes none.
    */
   reuse(element: UiElement, place: string): string[] | undefined {
     // Only an element the same as the one drawn at this place is unchanged.
@@ -2139,29 +2195,41 @@ class Layout {
       return undefined
     }
 
-    // Carry over its ids, nodes with their handlers, and the elements in it.
+    // Carry over its ids, nodes, handlers and lists, and the elements in it.
     const part = this.part
-    for (const at of placed.places) {
-      part.ids.set(at, previous.ids.get(at)!)
-      this.placesLog.push(at)
+    for (let i = 0; i < placed.placesAt.length; i++) {
+      const at = placed.placesAt[i]!
+      const id = placed.placesId[i]!
+      part.ids.set(at, id)
+      this.placesAt.push(at)
+      this.placesId.push(id)
     }
-    for (const id of placed.nodes) {
-      part.nodes.set(id, previous.nodes.get(id)!)
-      this.nodesLog.push(id)
+    for (const entry of placed.nodes) {
+      part.nodes.set(entry.node.id!, entry)
+      this.nodesLog.push(entry)
+    }
+    part.delta!.kept += placed.nodes.length
+    for (const id of placed.extras) {
       const handlers = previous.handlers.get(id)
       if (handlers) part.handlers.set(id, handlers)
       const list = previous.lists.get(id)
       if (list) part.lists.set(id, list)
+      this.extrasLog.push(id)
     }
-    for (const at of placed.elements) {
-      part.placed.set(at, previous.placed.get(at)!)
-      this.elementsLog.push(at)
+    for (let i = 0; i < placed.elementsAt.length; i++) {
+      const at = placed.elementsAt[i]!
+      const record = placed.elementsRecord[i]!
+      part.placed.set(at, record)
+      this.elementsAt.push(at)
+      this.elementsRecord.push(record)
     }
 
     // The place now holds element, the object its parent's props hold, so
     // the next draw compares the pair its parent's comparison compares.
-    if (placed.element !== element)
-      part.placed.set(place, { ...placed, element })
+    const record = placed.element === element ? placed : { ...placed, element }
+    part.placed.set(place, record)
+    this.elementsAt.push(place)
+    this.elementsRecord.push(record)
     return placed.top
   }
 
@@ -2175,43 +2243,45 @@ class Layout {
    * the speaker's current connection, which its props do not hold.
    */
   same(next: UiElement, last: UiElement): boolean {
-    // The same object matches; any other pair is compared once.
+    // The same object matches, and so do elements sharing one props object.
     if (next === last) return true
+    if (next.type !== last.type || next.key !== last.key) return false
+    if (next.props.speaking !== undefined) return false
+    if (next.props === last.props) return true
+
+    // Compare any other pair by value, once.
     const known = this.compared.get(next)
     if (known?.last === last) return known.same
-    const same =
-      next.type === last.type &&
-      next.key === last.key &&
-      next.props.speaking === undefined &&
-      sameValue(this, next.props, last.props)
+    const same = sameValue(this, next.props, last.props)
     this.compared.set(next, { last, same })
     return same
   }
 
   /** mark notes where the logs end, before placing an element. */
-  mark(): [number, number, number] {
+  mark(): Mark {
     return [
-      this.placesLog.length,
+      this.placesAt.length,
       this.nodesLog.length,
-      this.elementsLog.length,
+      this.extrasLog.length,
+      this.elementsAt.length,
     ]
   }
 
   /** placed records that element, laid out at place since mark, made top. */
-  placed(
-    element: UiElement,
-    place: string,
-    mark: [number, number, number],
-    top: string[],
-  ): void {
-    this.elementsLog.push(place)
-    this.part.placed.set(place, {
+  placed(element: UiElement, place: string, mark: Mark, top: string[]): void {
+    const record: Placed = {
       element,
       top,
-      places: this.placesLog.slice(mark[0]),
+      placesAt: this.placesAt.slice(mark[0]),
+      placesId: this.placesId.slice(mark[0]),
       nodes: this.nodesLog.slice(mark[1]),
-      elements: this.elementsLog.slice(mark[2]),
-    })
+      extras: this.extrasLog.slice(mark[2]),
+      elementsAt: this.elementsAt.slice(mark[3]),
+      elementsRecord: this.elementsRecord.slice(mark[3]),
+    }
+    this.part.placed.set(place, record)
+    this.elementsAt.push(place)
+    this.elementsRecord.push(record)
   }
 
   /** id returns the node id for the element at place. */
@@ -2222,7 +2292,8 @@ class Layout {
       found = (this.screen.next++).toString(36)
     }
     this.part.ids.set(place, found)
-    this.placesLog.push(place)
+    this.placesAt.push(place)
+    this.placesId.push(found)
     return found
   }
 }
@@ -2392,7 +2463,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
         selected:
           typeof props.selected === 'string' ? props.selected : undefined,
       }
-      layout.part.lists.set(node.id!, {
+      layout.list(node.id!, {
         rows: listRows(props.rows ?? []),
         node,
       })
@@ -2835,7 +2906,9 @@ function cycle(value: Cycle | undefined): WireCycle | undefined {
 
 /**
  * diff returns the change from previous to next, or undefined when nothing
- * changed. A layer next shares with previous is unchanged and not walked.
+ * changed. A layer next shares with previous is unchanged and not walked, and
+ * a layer laid out from previous's compares only the nodes its layout added.
+ * diff clears each delta it reads.
  */
 function diff(previous: Screen | undefined, next: Screen): Change | undefined {
   // The root goes when it changed, and each changed layer sends its new and
@@ -2847,6 +2920,12 @@ function diff(previous: Screen | undefined, next: Screen): Change | undefined {
     const before = previous?.parts.get(layer)
     const after = next.parts.get(layer)
     if (before === after) continue
+    const delta = after?.delta
+    if (after) after.delta = undefined
+    if (before && after && delta?.base === before) {
+      diffDelta(before, after, delta, set, removed)
+      continue
+    }
     for (const { node, encoded } of after?.nodes.values() ?? []) {
       if (before?.nodes.get(node.id!)?.encoded !== encoded) set.push(node)
     }
@@ -2856,6 +2935,46 @@ function diff(previous: Screen | undefined, next: Screen): Change | undefined {
   }
   if (previous && set.length === 0 && removed.length === 0) return undefined
   return { reset: !previous, set, removed }
+}
+
+/**
+ * diffDelta adds to set and removed the change from before to after, which a
+ * layout built from before as delta says. Only the nodes it added and the
+ * lists, which are filled after layout, can differ from before; the kept
+ * nodes are before's own. before dropped nodes only when fewer of its nodes
+ * are in after than it holds, so the walk over before runs only then.
+ */
+function diffDelta(
+  before: Part,
+  after: Part,
+  delta: Delta,
+  set: Node[],
+  removed: string[],
+): void {
+  // Send each added node that differs, counting those before held.
+  let shared = delta.kept
+  for (const id of delta.added) {
+    const was = before.nodes.get(id)
+    if (was) shared++
+    const now = after.nodes.get(id)!
+    if (was?.encoded !== now.encoded) set.push(now.node)
+  }
+
+  // A kept list may hold another window of rows.
+  if (after.lists.size > 0) {
+    const added = new Set(delta.added)
+    for (const id of after.lists.keys()) {
+      if (added.has(id)) continue
+      const now = after.nodes.get(id)!
+      if (before.nodes.get(id)?.encoded !== now.encoded) set.push(now.node)
+    }
+  }
+
+  // Remove what before held and after does not.
+  if (shared === before.nodes.size) return
+  for (const id of before.nodes.keys()) {
+    if (!after.nodes.has(id)) removed.push(id)
+  }
 }
 
 /** send asks the host to apply change to the player in slot. */
