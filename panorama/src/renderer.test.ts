@@ -597,7 +597,7 @@ test("draws the game's faces, styles, motion, hover and hero pictures", () => {
     backgroundColor: 'rgba(21, 22, 17, 1.000)',
     transform:
       'translate3d( 0px, 0px, 0px ) scale3d( 1, 1, 1 ) rotateZ( 0deg )',
-    transitionProperty: 'border, background-color, transform',
+    transitionProperty: 'background-color, border, transform',
     transitionDuration: '0.15s',
     transitionTimingFunction: 'ease-out',
   })
@@ -644,6 +644,22 @@ test("draws the game's faces, styles, motion, hover and hero pictures", () => {
   expect(button!.style.backgroundColor).toBe('none')
   button!.events.get('onactivate')!()
   expect(presses).toEqual(['arena:go'])
+
+  // A new button that sets no fill rests at none, not the HUD sheet's grey
+  // Button fill, both before the pointer first crosses it and after.
+  live.draw(
+    screen(
+      { id: '', children: ['plain'] },
+      { id: 'plain', kind: 'KIND_BUTTON', hover: { background: 0x2b2a24ff } },
+    ),
+  )
+  const [plain] = shown()
+  expect(plain!.style.backgroundColor).toBe('none')
+  plain!.events.get('onmouseover')!()
+  expect(plain!.style.backgroundColor).toBe('rgba(43, 42, 36, 1.000)')
+  plain!.events.get('onmouseout')!()
+  expect(plain!.style.backgroundColor).toBe('none')
+  live.draw(tree(go(), ...rest))
 
   // The hero image is made with its hero, picture and scaling.
   expect(hero!.paneltype).toBe('CitadelHeroImage')
