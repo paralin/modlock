@@ -43,8 +43,10 @@ type Reader struct {
 	lib *sdlLib
 	log *slog.Logger
 
-	// epoch is the want epoch the next frame answers, 0 before any want.
-	epoch atomic.Uint32
+	// epoch is the want epoch the next frame answers, 0 before any want,
+	// and binding the want's command binding, nil while it has none.
+	epoch   atomic.Uint32
+	binding atomic.Pointer[pb.CommandBinding]
 }
 
 // LoadSDL loads the SDL3 library at path for every later Open, for an
@@ -68,23 +70,30 @@ func Open(log *slog.Logger) (*Reader, error) {
 	return &Reader{lib: lib, log: log}, nil
 }
 
-// Want sets the want epoch the frames answer. A running reader sends a full
-// frame for each new epoch.
-func (r *Reader) Want(epoch uint32) {
+// Want sets the want epoch the frames answer and the command binding the
+// commands apply, nil for none. A running reader sends a full frame for each
+// new epoch.
+func (r *Reader) Want(epoch uint32, binding *pb.CommandBinding) {
+	if len(binding.GetAxes())+len(binding.GetButtons()) == 0 && binding.GetMarker() == 0 {
+		binding = nil
+	}
 	r.epoch.Store(epoch)
+	r.binding.Store(binding)
 	r.lib.wake()
 }
 
 // Run opens every attached device, follows hotplug and focus, and calls send
 // with each frame until ctx ends, then closes the devices and returns nil.
-// It sends nothing until Want gives an epoch. A send error ends Run with it.
-func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error) error {
-	return r.run(ctx, send, func() {})
+// With each frame it applies the want's command binding and passes the
+// result to commands, when commands is not nil, and nil once it stops. It
+// sends nothing until Want gives an epoch. A send error ends Run with it.
+func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error, commands CommandSink) error {
+	return r.run(ctx, send, commands, func() {})
 }
 
 // run is Run, calling ready once SDL has started and the devices are open,
 // before the first frame. An error before ready means SDL could not start.
-func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, ready func()) error {
+func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, commands CommandSink, ready func()) error {
 	// SDL reads devices on the thread that started it.
 	r.lib.running.Lock()
 	defer r.lib.running.Unlock()
@@ -104,6 +113,9 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 	// Open the devices attached now; later ones arrive as events.
 	s := &stream{lib: lib, log: r.log, devices: make(map[uint32]*device)}
 	defer s.closeAll()
+	if commands != nil {
+		defer commands(nil)
+	}
 	for _, id := range lib.joysticks() {
 		s.attach(id)
 	}
@@ -130,9 +142,13 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 				s.event(&ev)
 			}
 		}
-		if frame := s.frame(r.epoch.Load(), time.Now()); frame != nil {
+		now := time.Now()
+		if frame := s.frame(r.epoch.Load(), now); frame != nil {
 			if err := send(frame); err != nil {
 				return err
+			}
+			if commands != nil {
+				commands(s.command(r.binding.Load(), now))
 			}
 		}
 		wait := s.wait(time.Now())
@@ -167,6 +183,12 @@ type stream struct {
 	focused bool
 	last    time.Time
 	dirty   bool
+
+	// binder applies the current command binding, and keeps its threshold
+	// latches until the binding or its device changes.
+	binder *binder
+	// bound is the device binder reads, 0 for none.
+	bound uint32
 }
 
 // attach opens joystick id unless it is open. A device that fails to open,
@@ -278,4 +300,37 @@ func (s *stream) frame(epoch uint32, now time.Time) *pb.ControllerFrame {
 	}
 	s.epoch, s.focused, s.last, s.dirty = epoch, focused, now, false
 	return frame
+}
+
+// command applies binding to the states the last frame read, or returns nil
+// when there is none, no device matches it, or the game is unfocused. It
+// keeps reading the device it picked while that one stays attached, so a
+// second device plugged in does not take over, and a new binding or device
+// starts with every threshold released.
+func (s *stream) command(binding *pb.CommandBinding, at time.Time) *Command {
+	// Start a binder for a new binding.
+	if binding == nil {
+		s.binder, s.bound = nil, 0
+		return nil
+	}
+	if s.binder == nil || s.binder.binding != binding {
+		s.binder, s.bound = newBinder(binding), 0
+	}
+
+	// Keep the device picked before, or pick the lowest id that matches.
+	d := s.devices[s.bound]
+	if d == nil {
+		s.binder = newBinder(binding)
+		s.bound = 0
+		for _, id := range slices.Sorted(maps.Keys(s.devices)) {
+			if s.binder.picks(s.devices[id].info) {
+				s.bound, d = id, s.devices[id]
+				break
+			}
+		}
+	}
+	if d == nil || d.sent == nil || !s.focused {
+		return nil
+	}
+	return s.binder.command(d.sent, at)
 }

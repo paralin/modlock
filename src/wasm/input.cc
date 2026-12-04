@@ -131,12 +131,102 @@ std::expected<wasm::ButtonsResponse, std::string> Input::Buttons(
   return response;
 }
 
+namespace {
+
+// kMaxBindingInputs bounds a command binding's button entries, one per
+// command button bit.
+constexpr int kMaxBindingInputs = 64;
+
+// AxisSourceError checks that exactly one of a raw axis and a known gamepad
+// axis is set.
+template <typename Entry>
+std::expected<void, std::string> AxisSourceError(const Entry& entry, const char* what) {
+  if (entry.has_raw() == entry.has_gamepad()) {
+    return std::unexpected(std::string(what) + " needs exactly one of raw and gamepad");
+  }
+  if (entry.has_gamepad() && (entry.gamepad() == controllers::GAMEPAD_AXIS_UNKNOWN ||
+                              !controllers::GamepadAxis_IsValid(entry.gamepad()))) {
+    return std::unexpected(std::string(what) + " names no gamepad axis");
+  }
+  return {};
+}
+
+// CheckBinding refuses a command binding the client would ignore part of,
+// so a mod learns of its mistake where it made it.
+std::expected<void, std::string> CheckBinding(const controllers::CommandBinding& binding) {
+  // Each command axis comes from one device axis.
+  uint32_t seen = 0;
+  for (const auto& axis : binding.axes()) {
+    if (axis.axis() <= controllers::COMMAND_AXIS_UNKNOWN ||
+        axis.axis() > controllers::COMMAND_AXIS_ROLL) {
+      return std::unexpected("a command binding axis names no command axis");
+    }
+    if ((seen & (1U << axis.axis())) != 0) {
+      return std::unexpected("a command binding drives a command axis twice");
+    }
+    seen |= 1U << axis.axis();
+    if (auto ok = AxisSourceError(axis, "a command binding axis"); !ok) {
+      return ok;
+    }
+  }
+
+  // Each button entry has one source and holds some bit.
+  if (binding.buttons_size() > kMaxBindingInputs) {
+    return std::unexpected("a command binding has more than 64 buttons");
+  }
+  for (const auto& button : binding.buttons()) {
+    const int sources = int(button.has_raw()) + int(button.has_gamepad()) +
+                        int(button.has_threshold()) + int(button.has_hat());
+    if (sources != 1) {
+      return std::unexpected("a command binding button needs exactly one source");
+    }
+    if (button.bits() == 0) {
+      return std::unexpected("a command binding button holds no bits");
+    }
+    if (button.has_gamepad() && (button.gamepad() == controllers::GAMEPAD_BUTTON_UNKNOWN ||
+                                 !controllers::GamepadButton_IsValid(button.gamepad()))) {
+      return std::unexpected("a command binding button names no gamepad button");
+    }
+    if (button.has_hat() && (button.hat().mask() == 0 || button.hat().mask() > 15)) {
+      return std::unexpected("a command binding hat mask names no direction");
+    }
+    if (button.has_threshold()) {
+      const auto& threshold = button.threshold();
+      if (auto ok = AxisSourceError(threshold, "a command binding threshold"); !ok) {
+        return ok;
+      }
+      if (threshold.direction() != controllers::THRESHOLD_DIRECTION_ABOVE &&
+          threshold.direction() != controllers::THRESHOLD_DIRECTION_BELOW) {
+        return std::unexpected("a command binding threshold names no direction");
+      }
+      if (!(threshold.threshold() >= -1.0F && threshold.threshold() <= 1.0F)) {
+        return std::unexpected("a command binding threshold lies outside -1 to 1");
+      }
+      if (!(threshold.hysteresis() >= 0.0F && threshold.hysteresis() <= 2.0F)) {
+        return std::unexpected("a command binding hysteresis lies outside 0 to 2");
+      }
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
 std::expected<void, std::string> Input::WatchControllers(
     const controllers::WatchControllersRequest& request) {
   if (request.player() < 0 || request.player() >= gameinterop::kMaxPlayerSlots) {
     return std::unexpected("no player has that slot");
   }
-  services_.Controllers().Watch(this, request.player(), request.watch());
+  if (request.has_binding()) {
+    if (!request.watch()) {
+      return std::unexpected("a command binding needs a watch");
+    }
+    if (auto ok = CheckBinding(request.binding()); !ok) {
+      return ok;
+    }
+  }
+  services_.Controllers().Watch(this, request.player(), request.watch(),
+                                request.has_binding() ? &request.binding() : nullptr);
   return {};
 }
 

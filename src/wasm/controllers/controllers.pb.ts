@@ -235,6 +235,117 @@ export const GamepadButton_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
+ * CommandAxis names one analog field of the player's user command
+ * (CBaseUserCmdPB) that a command binding can drive.
+ *
+ * @generated from enum modlock.wasm.controllers.CommandAxis
+ */
+export enum CommandAxis {
+  /**
+   * COMMAND_AXIS_UNKNOWN is no field; a binding entry naming it is ignored.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * COMMAND_AXIS_FORWARD is forwardmove.
+   */
+  FORWARD = 1,
+
+  /**
+   * COMMAND_AXIS_LEFT is leftmove.
+   */
+  LEFT = 2,
+
+  /**
+   * COMMAND_AXIS_UP is upmove.
+   */
+  UP = 3,
+
+  /**
+   * COMMAND_AXIS_ROLL is the roll of viewangles, its z component.
+   */
+  ROLL = 4,
+}
+
+export const CommandAxis_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.controllers.CommandAxis',
+  [
+    [0, 'COMMAND_AXIS_UNKNOWN'],
+    [1, 'COMMAND_AXIS_FORWARD'],
+    [2, 'COMMAND_AXIS_LEFT'],
+    [3, 'COMMAND_AXIS_UP'],
+    [4, 'COMMAND_AXIS_ROLL'],
+  ],
+)
+
+/**
+ * GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+ *
+ * @generated from enum modlock.wasm.controllers.GamepadAxis
+ */
+export enum GamepadAxis {
+  /**
+   * GAMEPAD_AXIS_UNKNOWN is no axis; a binding entry naming it is ignored.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * GAMEPAD_AXIS_LEFT_X and the others are Gamepad's fields of that name.
+   */
+  LEFT_X = 1,
+  LEFT_Y = 2,
+  RIGHT_X = 3,
+  RIGHT_Y = 4,
+  LEFT_TRIGGER = 5,
+  RIGHT_TRIGGER = 6,
+}
+
+export const GamepadAxis_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.controllers.GamepadAxis',
+  [
+    [0, 'GAMEPAD_AXIS_UNKNOWN'],
+    [1, 'GAMEPAD_AXIS_LEFT_X'],
+    [2, 'GAMEPAD_AXIS_LEFT_Y'],
+    [3, 'GAMEPAD_AXIS_RIGHT_X'],
+    [4, 'GAMEPAD_AXIS_RIGHT_Y'],
+    [5, 'GAMEPAD_AXIS_LEFT_TRIGGER'],
+    [6, 'GAMEPAD_AXIS_RIGHT_TRIGGER'],
+  ],
+)
+
+/**
+ * ThresholdDirection says which side of its threshold holds an axis button.
+ *
+ * @generated from enum modlock.wasm.controllers.ThresholdDirection
+ */
+export enum ThresholdDirection {
+  /**
+   * THRESHOLD_DIRECTION_UNKNOWN is no side; a binding entry naming it is
+   * ignored.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * THRESHOLD_DIRECTION_ABOVE holds the button at or above the threshold.
+   */
+  ABOVE = 1,
+
+  /**
+   * THRESHOLD_DIRECTION_BELOW holds the button at or below the threshold.
+   */
+  BELOW = 2,
+}
+
+export const ThresholdDirection_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.controllers.ThresholdDirection',
+  [
+    [0, 'THRESHOLD_DIRECTION_UNKNOWN'],
+    [1, 'THRESHOLD_DIRECTION_ABOVE'],
+    [2, 'THRESHOLD_DIRECTION_BELOW'],
+  ],
+)
+
+/**
  * ControllerInfo describes one device a client reads.
  *
  * @generated from message modlock.wasm.controllers.ControllerInfo
@@ -823,6 +934,12 @@ export interface ControllerWant {
    * and starts again before the client hears either still gets a full frame.
    */
   epoch?: number
+  /**
+   * Binding is the command binding the watching mods set, which the client
+   * applies to its devices for the host application, or empty when none is
+   * set. A change of binding keeps the epoch.
+   */
+  binding?: CommandBinding
 }
 
 export const ControllerWant: MessageType<ControllerWant> =
@@ -831,6 +948,7 @@ export const ControllerWant: MessageType<ControllerWant> =
     () => [
       [1, 'player', 5],
       [2, 'epoch', 13],
+      [3, 'binding', 11, 0, CommandBinding.codec],
     ],
     {
       decode: (
@@ -848,6 +966,13 @@ export const ControllerWant: MessageType<ControllerWant> =
             case 2:
               m.epoch = r.uint32()
               break
+            case 3:
+              m.binding = CommandBinding.decode(
+                r,
+                r.delimited(),
+                m.binding ?? {},
+              )
+              break
             default:
               r.skip(t)
           }
@@ -862,6 +987,439 @@ export const ControllerWant: MessageType<ControllerWant> =
         {
           const v = m.epoch
           if (v) w.uint32(16).uint32(v)
+        }
+        {
+          const v = m.binding
+          if (v != null) CommandBinding.writeField(w, 3, v)
+        }
+      },
+    },
+  )
+
+/**
+ * AxisBinding drives one command axis from one device axis: a raw axis or
+ * an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+ * entry with neither or both is ignored.
+ *
+ * @generated from message modlock.wasm.controllers.AxisBinding
+ */
+export interface AxisBinding {
+  /**
+   * Axis is the command field the value goes to.
+   */
+  axis?: CommandAxis
+  /**
+   * Raw is the index of a raw axis in ControllerState's axes. A radio
+   * transmitter's channels are its raw axes.
+   */
+  raw?: number
+  /**
+   * Gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+   * trigger.
+   */
+  gamepad?: GamepadAxis
+  /**
+   * Invert negates the value.
+   */
+  invert?: boolean
+}
+
+export const AxisBinding: MessageType<AxisBinding> =
+  /* @__PURE__ */ createMessageType<AxisBinding>(
+    'modlock.wasm.controllers.AxisBinding',
+    () => [
+      [1, 'axis', 14, 0, CommandAxis_Enum],
+      [2, 'raw', 13, 4],
+      [3, 'gamepad', 14, 4, GamepadAxis_Enum],
+      [4, 'invert', 8, 4],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: AxisBinding): AxisBinding => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.axis = r.int32()
+              break
+            case 2:
+              m.raw = r.uint32()
+              break
+            case 3:
+              m.gamepad = r.int32()
+              break
+            case 4:
+              m.invert = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: AxisBinding, w: Writer): void => {
+        {
+          const v = m.axis
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.raw
+          if (v != null) w.uint32(16).uint32(v)
+        }
+        {
+          const v = m.gamepad
+          if (v != null) w.uint32(24).int32(v)
+        }
+        {
+          const v = m.invert
+          if (v != null) w.uint32(32).bool(v)
+        }
+      },
+    },
+  )
+
+/**
+ * AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+ * three-position switches report themselves as axes. The button goes down
+ * when the axis reaches the threshold from the released side, and up only
+ * once the axis has gone back past the threshold by the hysteresis, so noise
+ * around the threshold never toggles it.
+ *
+ * @generated from message modlock.wasm.controllers.AxisThreshold
+ */
+export interface AxisThreshold {
+  /**
+   * Raw and Gamepad pick the axis read, as in AxisBinding: exactly one is
+   * set.
+   */
+  raw?: number
+  gamepad?: GamepadAxis
+  /**
+   * Direction is the side of the threshold that holds the button.
+   */
+  direction?: ThresholdDirection
+  /**
+   * Threshold is the axis value, -1 to 1, at which the button goes down.
+   */
+  threshold?: number
+  /**
+   * Hysteresis is how far, 0 to 2, the axis must go back past the threshold
+   * before the button goes up.
+   */
+  hysteresis?: number
+}
+
+export const AxisThreshold: MessageType<AxisThreshold> =
+  /* @__PURE__ */ createMessageType<AxisThreshold>(
+    'modlock.wasm.controllers.AxisThreshold',
+    () => [
+      [1, 'raw', 13, 4],
+      [2, 'gamepad', 14, 4, GamepadAxis_Enum],
+      [3, 'direction', 14, 0, ThresholdDirection_Enum],
+      [4, 'threshold', 2],
+      [5, 'hysteresis', 2, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: AxisThreshold,
+      ): AxisThreshold => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.raw = r.uint32()
+              break
+            case 2:
+              m.gamepad = r.int32()
+              break
+            case 3:
+              m.direction = r.int32()
+              break
+            case 4:
+              m.threshold = r.float()
+              break
+            case 5:
+              m.hysteresis = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: AxisThreshold, w: Writer): void => {
+        {
+          const v = m.raw
+          if (v != null) w.uint32(8).uint32(v)
+        }
+        {
+          const v = m.gamepad
+          if (v != null) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.direction
+          if (v) w.uint32(24).int32(v)
+        }
+        {
+          const v = m.threshold
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.hysteresis
+          if (v != null) w.uint32(45).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * HatPosition reads a hat as a button, held while the hat points any of the
+ * directions its mask names.
+ *
+ * @generated from message modlock.wasm.controllers.HatPosition
+ */
+export interface HatPosition {
+  /**
+   * Hat is the index of the hat in ControllerState's hats.
+   */
+  hat?: number
+  /**
+   * Mask holds the directions, as ControllerState's hats encode them: 1 up,
+   * 2 right, 4 down and 8 left.
+   */
+  mask?: number
+}
+
+export const HatPosition: MessageType<HatPosition> =
+  /* @__PURE__ */ createMessageType<HatPosition>(
+    'modlock.wasm.controllers.HatPosition',
+    () => [
+      [1, 'hat', 13],
+      [2, 'mask', 13],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: HatPosition): HatPosition => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.hat = r.uint32()
+              break
+            case 2:
+              m.mask = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: HatPosition, w: Writer): void => {
+        {
+          const v = m.hat
+          if (v) w.uint32(8).uint32(v)
+        }
+        {
+          const v = m.mask
+          if (v) w.uint32(16).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * ButtonBinding holds command button bits while one device input is held:
+ * a raw button, a gamepad button, an axis past a threshold or a hat
+ * direction. Exactly one source is set; an entry with none or several is
+ * ignored.
+ *
+ * @generated from message modlock.wasm.controllers.ButtonBinding
+ */
+export interface ButtonBinding {
+  /**
+   * Bits are the command's button bits (buttonstate1) the input holds.
+   */
+  bits?: bigint
+  /**
+   * Raw is the index of a raw button in ControllerState's buttons.
+   */
+  raw?: number
+  /**
+   * Gamepad is a button of the gamepad layer.
+   */
+  gamepad?: GamepadButton
+  /**
+   * Threshold is an axis read as a button.
+   */
+  threshold?: AxisThreshold
+  /**
+   * Hat is a hat read as a button.
+   */
+  hat?: HatPosition
+}
+
+export const ButtonBinding: MessageType<ButtonBinding> =
+  /* @__PURE__ */ createMessageType<ButtonBinding>(
+    'modlock.wasm.controllers.ButtonBinding',
+    () => [
+      [1, 'bits', 4],
+      [2, 'raw', 13, 4],
+      [3, 'gamepad', 14, 4, GamepadButton_Enum],
+      [4, 'threshold', 11, 0, AxisThreshold.codec],
+      [5, 'hat', 11, 0, HatPosition.codec],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ButtonBinding,
+      ): ButtonBinding => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.bits = r.uint64()
+              break
+            case 2:
+              m.raw = r.uint32()
+              break
+            case 3:
+              m.gamepad = r.int32()
+              break
+            case 4:
+              m.threshold = AxisThreshold.decode(
+                r,
+                r.delimited(),
+                m.threshold ?? {},
+              )
+              break
+            case 5:
+              m.hat = HatPosition.decode(r, r.delimited(), m.hat ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ButtonBinding, w: Writer): void => {
+        {
+          const v = m.bits
+          if (v) w.uint32(8).uint64(v)
+        }
+        {
+          const v = m.raw
+          if (v != null) w.uint32(16).uint32(v)
+        }
+        {
+          const v = m.gamepad
+          if (v != null) w.uint32(24).int32(v)
+        }
+        {
+          const v = m.threshold
+          if (v != null) AxisThreshold.writeField(w, 4, v)
+        }
+        {
+          const v = m.hat
+          if (v != null) HatPosition.writeField(w, 5, v)
+        }
+      },
+    },
+  )
+
+/**
+ * CommandBinding maps one device's inputs to the fields of the player's user
+ * commands. The player's client applies it to each state it reads and hands
+ * the result to its host application, which may carry it in the commands the
+ * game sends, so the server receives the device's input with each command
+ * instead of a round trip later. Modlock itself writes nothing into the
+ * game.
+ *
+ * @generated from message modlock.wasm.controllers.CommandBinding
+ */
+export interface CommandBinding {
+  /**
+   * Guid picks the device by its ControllerInfo guid. Empty picks the
+   * attached device with the lowest id that has every input the binding
+   * reads.
+   */
+  guid?: string
+  /**
+   * Axes drives each command axis at most once; a later entry for the same
+   * axis is ignored.
+   */
+  axes?: AxisBinding[]
+  /**
+   * Buttons holds command button bits.
+   */
+  buttons?: ButtonBinding[]
+  /**
+   * Marker holds button bits on every command the binding drives, so the
+   * server can tell such a command from one without the device's input.
+   */
+  marker?: bigint
+}
+
+export const CommandBinding: MessageType<CommandBinding> =
+  /* @__PURE__ */ createMessageType<CommandBinding>(
+    'modlock.wasm.controllers.CommandBinding',
+    () => [
+      [1, 'guid', 9, 4],
+      [2, 'axes', 11, 1, AxisBinding.codec],
+      [3, 'buttons', 11, 1, ButtonBinding.codec],
+      [4, 'marker', 4, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: CommandBinding,
+      ): CommandBinding => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.guid = r.string()
+              break
+            case 2:
+              ;(m.axes ??= []).push(AxisBinding.decode(r, r.delimited(), {}))
+              break
+            case 3:
+              ;(m.buttons ??= []).push(
+                ButtonBinding.decode(r, r.delimited(), {}),
+              )
+              break
+            case 4:
+              m.marker = r.uint64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: CommandBinding, w: Writer): void => {
+        {
+          const v = m.guid
+          if (v != null) w.uint32(10).string(v)
+        }
+        {
+          const a = m.axes
+          if (a != null) for (const e of a) AxisBinding.writeField(w, 2, e)
+        }
+        {
+          const a = m.buttons
+          if (a != null) for (const e of a) ButtonBinding.writeField(w, 3, e)
+        }
+        {
+          const v = m.marker
+          if (v != null) w.uint32(32).uint64(v)
         }
       },
     },
@@ -1145,6 +1703,13 @@ export interface WatchControllersRequest {
    * Watch is true to start watching and false to stop.
    */
   watch?: boolean
+  /**
+   * Binding sets this mod's command binding for the player while it
+   * watches, replacing the one it set before; a watch without one clears
+   * it. The client applies the binding most recently set by a mod that
+   * still watches.
+   */
+  binding?: CommandBinding
 }
 
 export const WatchControllersRequest: MessageType<WatchControllersRequest> =
@@ -1153,6 +1718,7 @@ export const WatchControllersRequest: MessageType<WatchControllersRequest> =
     () => [
       [1, 'player', 5],
       [2, 'watch', 8],
+      [3, 'binding', 11, 0, CommandBinding.codec],
     ],
     {
       decode: (
@@ -1170,6 +1736,13 @@ export const WatchControllersRequest: MessageType<WatchControllersRequest> =
             case 2:
               m.watch = r.bool()
               break
+            case 3:
+              m.binding = CommandBinding.decode(
+                r,
+                r.delimited(),
+                m.binding ?? {},
+              )
+              break
             default:
               r.skip(t)
           }
@@ -1184,6 +1757,10 @@ export const WatchControllersRequest: MessageType<WatchControllersRequest> =
         {
           const v = m.watch
           if (v) w.uint32(16).bool(v)
+        }
+        {
+          const v = m.binding
+          if (v != null) CommandBinding.writeField(w, 3, v)
         }
       },
     },

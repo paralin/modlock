@@ -211,6 +211,49 @@ _GamepadButton: dict[Any, Any] = {
 }
 
 
+# CommandAxis names one analog field of the player's user command
+# (CBaseUserCmdPB) that a command binding can drive.
+type CommandAxis = Literal["forward", "left", "up", "roll"]
+_CommandAxis: dict[Any, Any] = {
+    1: "forward",
+    "forward": 1,
+    2: "left",
+    "left": 2,
+    3: "up",
+    "up": 3,
+    4: "roll",
+    "roll": 4,
+}
+
+
+# GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+type GamepadAxis = Literal["left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger"]
+_GamepadAxis: dict[Any, Any] = {
+    1: "left_x",
+    "left_x": 1,
+    2: "left_y",
+    "left_y": 2,
+    3: "right_x",
+    "right_x": 3,
+    4: "right_y",
+    "right_y": 4,
+    5: "left_trigger",
+    "left_trigger": 5,
+    6: "right_trigger",
+    "right_trigger": 6,
+}
+
+
+# ThresholdDirection says which side of its threshold holds an axis button.
+type ThresholdDirection = Literal["above", "below"]
+_ThresholdDirection: dict[Any, Any] = {
+    1: "above",
+    "above": 1,
+    2: "below",
+    "below": 2,
+}
+
+
 # MovementAction is a movement fact the game announced for a hero.
 type MovementAction = Literal[
     "landed",
@@ -1956,6 +1999,104 @@ class ControllerState:
         value it has when the host's message omits it.
         """
         return dataclasses.replace(wire.decode(_SCHEMA, "ControllerState", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class AxisBinding:
+    """AxisBinding drives one command axis from one device axis: a raw axis or
+    an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+    entry with neither or both is ignored.
+    """
+
+    # axis is the command field the value goes to.
+    axis: CommandAxis
+    # raw is the index of a raw axis in ControllerState's axes. A radio
+    # transmitter's channels are its raw axes.
+    raw: int | None = None
+    # gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+    # trigger.
+    gamepad: GamepadAxis | None = None
+    # invert negates the value.
+    invert: bool | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class AxisThreshold:
+    """AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+    three-position switches report themselves as axes. The button goes down
+    when the axis reaches the threshold from the released side, and up only
+    once the axis has gone back past the threshold by the hysteresis, so noise
+    around the threshold never toggles it.
+    """
+
+    # raw and gamepad pick the axis read, as in AxisBinding: exactly one is
+    # set.
+    raw: int | None = None
+    gamepad: GamepadAxis | None = None
+    # direction is the side of the threshold that holds the button.
+    direction: ThresholdDirection
+    # threshold is the axis value, -1 to 1, at which the button goes down.
+    threshold: float = 0.0
+    # hysteresis is how far, 0 to 2, the axis must go back past the threshold
+    # before the button goes up.
+    hysteresis: float | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class HatPosition:
+    """HatPosition reads a hat as a button, held while the hat points any of the
+    directions its mask names.
+    """
+
+    # hat is the index of the hat in ControllerState's hats.
+    hat: int = 0
+    # mask holds the directions, as ControllerState's hats encode them: 1 up,
+    # 2 right, 4 down and 8 left.
+    mask: int = 0
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class ButtonBinding:
+    """ButtonBinding holds command button bits while one device input is held:
+    a raw button, a gamepad button, an axis past a threshold or a hat
+    direction. Exactly one source is set; an entry with none or several is
+    ignored.
+    """
+
+    # bits are the command's button bits (buttonstate1) the input holds.
+    bits: int = 0
+    # raw is the index of a raw button in ControllerState's buttons.
+    raw: int | None = None
+    # gamepad is a button of the gamepad layer.
+    gamepad: GamepadButton | None = None
+    # threshold is an axis read as a button.
+    threshold: AxisThreshold | None = None
+    # hat is a hat read as a button.
+    hat: HatPosition | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class CommandBinding:
+    """CommandBinding maps one device's inputs to the fields of the player's user
+    commands. The player's client applies it to each state it reads and hands
+    the result to its host application, which may carry it in the commands the
+    game sends, so the server receives the device's input with each command
+    instead of a round trip later. Modlock itself writes nothing into the
+    game.
+    """
+
+    # guid picks the device by its ControllerInfo guid. Empty picks the
+    # attached device with the lowest id that has every input the binding
+    # reads.
+    guid: str | None = None
+    # axes drives each command axis at most once; a later entry for the same
+    # axis is ignored.
+    axes: list[AxisBinding] = dataclasses.field(default_factory=lambda: list[AxisBinding]())
+    # buttons holds command button bits.
+    buttons: list[ButtonBinding] = dataclasses.field(default_factory=lambda: list[ButtonBinding]())
+    # marker holds button bits on every command the binding drives, so the
+    # server can tell such a command from one without the device's input.
+    marker: int | None = None
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -3967,13 +4108,15 @@ class Player:
             return None
         return response["state"]
 
-    def watch_controllers(self, watch: bool) -> bool:
+    def watch_controllers(self, watch: bool, binding: CommandBinding | None = None) -> bool:
         """watch_controllers adds a player's controllers to the controller lists of
         each Frame event, or removes them. The player's client reads the devices
         only while some mod watches them, and until it answers the player is
-        listed with no stream.
+        listed with no stream. A watch may carry a command binding, which the
+        client applies to the player's device for its host application to carry
+        in the player's commands.
         """
-        return _call("WatchControllers", "WatchControllersRequest", {"player": self, "watch": watch}) is not None
+        return _call("WatchControllers", "WatchControllersRequest", {"player": self, "watch": watch, "binding": binding}) is not None
 
     def connection(self: Player) -> Connection | None:
         """connection returns the player's connection: their name, Steam ID,
@@ -5044,6 +5187,51 @@ _SCHEMA: wire.Schema = {
             wire.Field(7, "gamepad", "message", message="Gamepad"),
         ],
     ),
+    "AxisBinding": (
+        AxisBinding,
+        [
+            wire.Field(1, "axis", "enum", enum=_CommandAxis),
+            wire.Field(2, "raw", "uint32", optional=True),
+            wire.Field(3, "gamepad", "enum", optional=True, enum=_GamepadAxis),
+            wire.Field(4, "invert", "bool", optional=True),
+        ],
+    ),
+    "AxisThreshold": (
+        AxisThreshold,
+        [
+            wire.Field(1, "raw", "uint32", optional=True),
+            wire.Field(2, "gamepad", "enum", optional=True, enum=_GamepadAxis),
+            wire.Field(3, "direction", "enum", enum=_ThresholdDirection),
+            wire.Field(4, "threshold", "float"),
+            wire.Field(5, "hysteresis", "float", optional=True),
+        ],
+    ),
+    "HatPosition": (
+        HatPosition,
+        [
+            wire.Field(1, "hat", "uint32"),
+            wire.Field(2, "mask", "uint32"),
+        ],
+    ),
+    "ButtonBinding": (
+        ButtonBinding,
+        [
+            wire.Field(1, "bits", "uint64"),
+            wire.Field(2, "raw", "uint32", optional=True),
+            wire.Field(3, "gamepad", "enum", optional=True, enum=_GamepadButton),
+            wire.Field(4, "threshold", "message", optional=True, message="AxisThreshold"),
+            wire.Field(5, "hat", "message", optional=True, message="HatPosition"),
+        ],
+    ),
+    "CommandBinding": (
+        CommandBinding,
+        [
+            wire.Field(1, "guid", "string", optional=True),
+            wire.Field(2, "axes", "message", repeated=True, message="AxisBinding"),
+            wire.Field(3, "buttons", "message", repeated=True, message="ButtonBinding"),
+            wire.Field(4, "marker", "uint64", optional=True),
+        ],
+    ),
     "Controller": (
         Controller,
         [
@@ -5065,6 +5253,7 @@ _SCHEMA: wire.Schema = {
         [
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "watch", "bool"),
+            wire.Field(3, "binding", "message", optional=True, message="CommandBinding"),
         ],
     ),
     "MovementSample": (

@@ -831,7 +831,9 @@ class InputCalls {
   // WatchControllers adds a player's controllers to the controller lists of
   // each Frame event, or removes them. The player's client reads the devices
   // only while some mod watches them, and until it answers the player is
-  // listed with no stream.
+  // listed with no stream. A watch may carry a command binding, which the
+  // client applies to the player's device for its host application to carry
+  // in the player's commands.
   virtual std::expected<void, std::string> WatchControllers(
       const controllers::WatchControllersRequest& request) = 0;
 

@@ -502,6 +502,42 @@ TEST(ControllerTable, KeepsEachWatchersPressesAndOnlyTheCurrentEpoch) {
   EXPECT_TRUE(read(start).empty());
 }
 
+TEST(ControllerTable, WantCarriesTheNewestHeldBinding) {
+  namespace controllers = modlock::wasm::controllers;
+  modlock::wasm::ControllerTable table;
+  std::vector<controllers::ControllerWants> wants;
+  table.Listen([&](const controllers::ControllerWants& next) { wants.push_back(next); });
+  int first = 0;
+  int second = 0;
+  controllers::CommandBinding sticks;
+  sticks.set_marker(1);
+  controllers::CommandBinding other;
+  other.set_marker(2);
+
+  // A watch with a binding carries it, at the watch's epoch.
+  table.Watch(&first, 3, true, &sticks);
+  ASSERT_EQ(wants.back().wants_size(), 1);
+  EXPECT_EQ(wants.back().wants(0).epoch(), 1u);
+  EXPECT_EQ(wants.back().wants(0).binding().marker(), 1u);
+
+  // The same binding again publishes nothing; a second watcher's binding
+  // replaces it and keeps the epoch.
+  const auto published = wants.size();
+  table.Watch(&first, 3, true, &sticks);
+  EXPECT_EQ(wants.size(), published);
+  table.Watch(&second, 3, true, &other);
+  EXPECT_EQ(wants.back().wants(0).epoch(), 1u);
+  EXPECT_EQ(wants.back().wants(0).binding().marker(), 2u);
+
+  // The newest watcher's stop restores the older binding, and the last
+  // binding cleared leaves none.
+  table.Watch(&second, 3, false);
+  EXPECT_EQ(wants.back().wants(0).binding().marker(), 1u);
+  table.Watch(&first, 3, true);
+  EXPECT_FALSE(wants.back().wants(0).has_binding());
+  EXPECT_EQ(wants.back().wants(0).epoch(), 1u);
+}
+
 TEST(WasmHost, HeldModKeepsItsBuildUntilReleased) {
   // Load the test mod, watching its events.
   WasmHost host({});

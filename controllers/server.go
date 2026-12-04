@@ -14,6 +14,8 @@ type server struct {
 	ctx    context.Context
 	log    *slog.Logger
 	answer answer
+	// commands receives the reader's commands, or is nil.
+	commands CommandSink
 	// open loads SDL3 for each reader start: Open, or a stand-in in tests.
 	open func(*slog.Logger) (*Reader, error)
 
@@ -33,8 +35,10 @@ type answer struct {
 
 	// mu guards the fields below.
 	mu sync.Mutex
-	// epoch is the latest want epoch, 0 while none.
-	epoch uint32
+	// epoch is the latest want epoch, 0 while none, and binding its command
+	// binding.
+	epoch   uint32
+	binding *pb.CommandBinding
 	// reader answers the epochs once it reads, and is nil before.
 	reader *Reader
 	// state and reason are the reader's state while reader is nil.
@@ -42,15 +46,16 @@ type answer struct {
 	reason string
 }
 
-// want records epoch and answers it: through the reader once it reads, and
-// with the opening state while it starts. It returns false, sending nothing,
-// once the reader has failed, so the caller opens a new one for epoch.
-func (a *answer) want(epoch uint32) (bool, error) {
+// want records the want's epoch and binding and answers it: through the
+// reader once it reads, and with the opening state while it starts. It
+// returns false, sending nothing, once the reader has failed, so the caller
+// opens a new one for the want.
+func (a *answer) want(want *pb.ControllerWant) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch = epoch
+	a.epoch, a.binding = want.GetEpoch(), want.GetBinding()
 	if a.reader != nil {
-		a.reader.Want(epoch)
+		a.reader.Want(a.epoch, a.binding)
 		return true, nil
 	}
 	if a.state == pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE {
@@ -59,11 +64,12 @@ func (a *answer) want(epoch uint32) (bool, error) {
 	return true, a.tell()
 }
 
-// open records a reader starting for epoch, and tells epoch it is opening.
-func (a *answer) open(epoch uint32) error {
+// open records a reader starting for want, and tells its epoch it is
+// opening.
+func (a *answer) open(want *pb.ControllerWant) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch, a.reader = epoch, nil
+	a.epoch, a.binding, a.reader = want.GetEpoch(), want.GetBinding(), nil
 	a.state, a.reason = pb.ControllerReader_CONTROLLER_READER_OPENING, ""
 	return a.tell()
 }
@@ -82,7 +88,7 @@ func (a *answer) fail(reason string) error {
 func (a *answer) idle() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.epoch, a.reader = 0, nil
+	a.epoch, a.binding, a.reader = 0, nil, nil
 }
 
 // read hands the epochs to reader, which sends its full set for the current
@@ -91,7 +97,7 @@ func (a *answer) read(reader *Reader) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.reader = reader
-	reader.Want(a.epoch)
+	reader.Want(a.epoch, a.binding)
 }
 
 // tell sends the reader's state for the current epoch, if any. Callers hold
@@ -105,9 +111,9 @@ func (a *answer) tell() error {
 
 // want starts the reader for a nonzero epoch, or stops it for zero, and
 // returns a send error from a reader it stopped.
-func (s *server) want(epoch uint32) error {
+func (s *server) want(want *pb.ControllerWant) error {
 	// Stop reading while nothing is wanted.
-	if epoch == 0 {
+	if want.GetEpoch() == 0 {
 		err := s.stop()
 		s.answer.idle()
 		return err
@@ -116,7 +122,7 @@ func (s *server) want(epoch uint32) error {
 	// Answer the epoch through the running reader, or collect one that failed,
 	// whose completion may not have reached serve yet.
 	if s.cancel != nil {
-		answered, err := s.answer.want(epoch)
+		answered, err := s.answer.want(want)
 		if answered || err != nil {
 			return err
 		}
@@ -126,7 +132,7 @@ func (s *server) want(epoch uint32) error {
 	}
 
 	// Otherwise start one, so an idle or failed reader opens again.
-	if err := s.answer.open(epoch); err != nil {
+	if err := s.answer.open(want); err != nil {
 		return err
 	}
 	run, cancel := context.WithCancel(s.ctx)
@@ -148,7 +154,7 @@ func (s *server) run(ctx context.Context) error {
 	// Start it and read, handing the epochs to the reader once it reads.
 	s.log.Info("controllers: reading devices")
 	started := false
-	err = reader.run(ctx, s.answer.send, func() {
+	err = reader.run(ctx, s.answer.send, s.commands, func() {
 		started = true
 		s.answer.read(reader)
 	})
@@ -180,7 +186,7 @@ func (s *server) stop() error {
 }
 
 // serve follows demand and consumes the completion of the reader it starts.
-func (s *server) serve(wants <-chan uint32) error {
+func (s *server) serve(wants <-chan *pb.ControllerWant) error {
 	defer s.stop()
 	for {
 		select {
@@ -191,11 +197,11 @@ func (s *server) serve(wants <-chan uint32) error {
 			if err != nil {
 				return err
 			}
-		case epoch, ok := <-wants:
+		case want, ok := <-wants:
 			if !ok {
 				return nil
 			}
-			if err := s.want(epoch); err != nil {
+			if err := s.want(want); err != nil {
 				return err
 			}
 		}

@@ -29,14 +29,14 @@ func TestHubBindsOwnSlot(t *testing.T) {
 	hub.Joined(2, "127.0.0.1:40002", 0)
 	want(&pb.ControllerWant{Player: 1, Epoch: 7})
 	own, theirs, none := hub.Open(""), hub.Open(guest), hub.Open(stranger)
-	if slot, epoch := own.Want(); slot != 1 || epoch != 7 {
-		t.Fatalf("host player bound to %d at %d", slot, epoch)
+	if want := own.Want(); want.GetPlayer() != 1 || want.GetEpoch() != 7 {
+		t.Fatalf("host player bound to %v", want)
 	}
-	if slot, epoch := theirs.Want(); slot != 2 || epoch != 0 {
-		t.Fatalf("guest bound to %d at %d", slot, epoch)
+	if want := theirs.Want(); want.GetPlayer() != 2 || want.GetEpoch() != 0 {
+		t.Fatalf("guest bound to %v", want)
 	}
-	if slot, epoch := none.Want(); slot != -1 || epoch != 0 {
-		t.Fatalf("stranger bound to %d at %d", slot, epoch)
+	if want := none.Want(); want.GetPlayer() != -1 || want.GetEpoch() != 0 {
+		t.Fatalf("stranger bound to %v", want)
 	}
 
 	// The guest's and stranger's frames reach no one; the host's own reach
@@ -58,8 +58,8 @@ func TestHubBindsOwnSlot(t *testing.T) {
 	// The guest's game stream ending unbinds it and ends slot 2's stream.
 	events = nil
 	release()
-	if slot, _ := theirs.Want(); slot != -1 || len(events) != 1 || !events[0].GetEnded() || events[0].GetPlayer() != 2 {
-		t.Fatalf("after release: slot %d, events %v", slot, events)
+	if theirs.Want().GetPlayer() != -1 || len(events) != 1 || !events[0].GetEnded() || events[0].GetPlayer() != 2 {
+		t.Fatalf("after release: slot %d, events %v", theirs.Want().GetPlayer(), events)
 	}
 	theirs.Frame(frame)
 	if len(events) != 1 {
@@ -85,12 +85,12 @@ func TestHubBindsVerifiedAccount(t *testing.T) {
 	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{{Player: 4, Epoch: 2}, {Player: 5, Epoch: 3}}})
 	hub.Members(map[string]uint64{"guest": 76, "other": 78})
 	theirs, stranger, other := hub.Open("guest"), hub.Open("stranger"), hub.Open("other")
-	if slot, epoch := theirs.Want(); slot != 4 || epoch != 2 {
-		t.Fatalf("member bound to %d at %d", slot, epoch)
+	if want := theirs.Want(); want.GetPlayer() != 4 || want.GetEpoch() != 2 {
+		t.Fatalf("member bound to %v", want)
 	}
 	for _, feed := range []*Feed{stranger, other} {
-		if slot, _ := feed.Want(); slot != -1 {
-			t.Fatalf("%s bound to %d", feed.guest, slot)
+		if feed.Want().GetPlayer() != -1 {
+			t.Fatalf("%s bound to %v", feed.guest, feed.Want())
 		}
 		feed.Frame(&pb.ControllerFrame{Epoch: 3, Full: true})
 	}
@@ -100,8 +100,8 @@ func TestHubBindsVerifiedAccount(t *testing.T) {
 
 	// Dropping the member ends slot 4's stream.
 	hub.Members(nil)
-	if slot, _ := theirs.Want(); slot != -1 || len(events) != 1 || !events[0].GetEnded() || events[0].GetPlayer() != 4 {
-		t.Fatalf("after the roster change: slot %d, events %v", slot, events)
+	if theirs.Want().GetPlayer() != -1 || len(events) != 1 || !events[0].GetEnded() || events[0].GetPlayer() != 4 {
+		t.Fatalf("after the roster change: slot %d, events %v", theirs.Want().GetPlayer(), events)
 	}
 }
 
@@ -136,6 +136,20 @@ func TestHubServeSendsChanges(t *testing.T) {
 	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{{Player: 3, Epoch: 4}}})
 	if w := next(); w.GetPlayer() != 3 || w.GetEpoch() != 4 {
 		t.Fatalf("watched want: %v", w)
+	}
+
+	// A binding at the same epoch is sent with it, and an unchanged want is
+	// not sent again.
+	bound := &pb.ControllerWant{Player: 3, Epoch: 4, Binding: &pb.CommandBinding{Marker: ptr[uint64](1 << 41)}}
+	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{bound}})
+	if w := next(); w.GetEpoch() != 4 || w.GetBinding().GetMarker() != 1<<41 {
+		t.Fatalf("bound want: %v", w)
+	}
+	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{bound.CloneVT()}})
+	select {
+	case w := <-sent:
+		t.Fatalf("unchanged want sent again: %v", w)
+	case <-time.After(50 * time.Millisecond):
 	}
 
 	// Ending the context ends serve.
@@ -188,7 +202,7 @@ func TestFeedCarriesAGuestsDevices(t *testing.T) {
 	fed := make(chan struct{})
 	go func() {
 		defer close(fed)
-		FeedHost(ctx, client)
+		FeedHost(ctx, client, nil)
 	}()
 	defer func() {
 		cancel()

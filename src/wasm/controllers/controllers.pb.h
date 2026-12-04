@@ -58,12 +58,34 @@ MODLOCK_API extern const ::google::protobuf::internal::DescriptorTable descripto
 namespace modlock {
 namespace wasm {
 namespace controllers {
+enum CommandAxis : int;
+extern const uint32_t CommandAxis_internal_data_[];
 enum ControllerReader : int;
 extern const uint32_t ControllerReader_internal_data_[];
 enum ControllerStream : int;
 extern const uint32_t ControllerStream_internal_data_[];
+enum GamepadAxis : int;
+extern const uint32_t GamepadAxis_internal_data_[];
 enum GamepadButton : int;
 extern const uint32_t GamepadButton_internal_data_[];
+enum ThresholdDirection : int;
+extern const uint32_t ThresholdDirection_internal_data_[];
+class AxisBinding;
+struct AxisBindingDefaultTypeInternal;
+MODLOCK_API extern AxisBindingDefaultTypeInternal _AxisBinding_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AxisBinding_class_data_;
+class AxisThreshold;
+struct AxisThresholdDefaultTypeInternal;
+MODLOCK_API extern AxisThresholdDefaultTypeInternal _AxisThreshold_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AxisThreshold_class_data_;
+class ButtonBinding;
+struct ButtonBindingDefaultTypeInternal;
+MODLOCK_API extern ButtonBindingDefaultTypeInternal _ButtonBinding_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ButtonBinding_class_data_;
+class CommandBinding;
+struct CommandBindingDefaultTypeInternal;
+MODLOCK_API extern CommandBindingDefaultTypeInternal _CommandBinding_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull CommandBinding_class_data_;
 class Controller;
 struct ControllerDefaultTypeInternal;
 MODLOCK_API extern ControllerDefaultTypeInternal _Controller_default_instance_;
@@ -96,6 +118,10 @@ class Gamepad;
 struct GamepadDefaultTypeInternal;
 MODLOCK_API extern GamepadDefaultTypeInternal _Gamepad_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Gamepad_class_data_;
+class HatPosition;
+struct HatPositionDefaultTypeInternal;
+MODLOCK_API extern HatPositionDefaultTypeInternal _HatPosition_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull HatPosition_class_data_;
 class PlayerControllers;
 struct PlayerControllersDefaultTypeInternal;
 MODLOCK_API extern PlayerControllersDefaultTypeInternal _PlayerControllers_default_instance_;
@@ -110,14 +136,23 @@ MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull WatchContro
 namespace google {
 namespace protobuf {
 template <>
+internal::EnumTraitsT<::modlock::wasm::controllers::CommandAxis_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::controllers::CommandAxis>;
+template <>
 internal::EnumTraitsT<::modlock::wasm::controllers::ControllerReader_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::controllers::ControllerReader>;
 template <>
 internal::EnumTraitsT<::modlock::wasm::controllers::ControllerStream_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::controllers::ControllerStream>;
 template <>
+internal::EnumTraitsT<::modlock::wasm::controllers::GamepadAxis_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::controllers::GamepadAxis>;
+template <>
 internal::EnumTraitsT<::modlock::wasm::controllers::GamepadButton_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::controllers::GamepadButton>;
+template <>
+internal::EnumTraitsT<::modlock::wasm::controllers::ThresholdDirection_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::controllers::ThresholdDirection>;
 }  // namespace protobuf
 }  // namespace google
 
@@ -254,36 +289,153 @@ inline bool GamepadButton_Parse(
   return ::google::protobuf::internal::ParseNamedEnum<GamepadButton>(GamepadButton_descriptor(), name,
                                            value);
 }
+enum CommandAxis : int {
+  COMMAND_AXIS_UNKNOWN = 0,
+  COMMAND_AXIS_FORWARD = 1,
+  COMMAND_AXIS_LEFT = 2,
+  COMMAND_AXIS_UP = 3,
+  COMMAND_AXIS_ROLL = 4,
+  CommandAxis_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  CommandAxis_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t CommandAxis_internal_data_[];
+inline constexpr CommandAxis CommandAxis_MIN =
+    static_cast<CommandAxis>(0);
+inline constexpr CommandAxis CommandAxis_MAX =
+    static_cast<CommandAxis>(4);
+inline bool CommandAxis_IsValid(int value) {
+  return 0 <= value && value <= 4;
+}
+inline constexpr int CommandAxis_ARRAYSIZE = 4 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL CommandAxis_descriptor();
+template <typename T>
+const ::std::string& CommandAxis_Name(T value) {
+  static_assert(::std::is_same<T, CommandAxis>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to CommandAxis_Name().");
+  return CommandAxis_Name(static_cast<CommandAxis>(value));
+}
+template <>
+inline const ::std::string& CommandAxis_Name(CommandAxis value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<CommandAxis_descriptor, 0, 4>(
+      static_cast<int>(value));
+}
+inline bool CommandAxis_Parse(
+    ::absl::string_view name, CommandAxis* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<CommandAxis>(CommandAxis_descriptor(), name,
+                                           value);
+}
+enum GamepadAxis : int {
+  GAMEPAD_AXIS_UNKNOWN = 0,
+  GAMEPAD_AXIS_LEFT_X = 1,
+  GAMEPAD_AXIS_LEFT_Y = 2,
+  GAMEPAD_AXIS_RIGHT_X = 3,
+  GAMEPAD_AXIS_RIGHT_Y = 4,
+  GAMEPAD_AXIS_LEFT_TRIGGER = 5,
+  GAMEPAD_AXIS_RIGHT_TRIGGER = 6,
+  GamepadAxis_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  GamepadAxis_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t GamepadAxis_internal_data_[];
+inline constexpr GamepadAxis GamepadAxis_MIN =
+    static_cast<GamepadAxis>(0);
+inline constexpr GamepadAxis GamepadAxis_MAX =
+    static_cast<GamepadAxis>(6);
+inline bool GamepadAxis_IsValid(int value) {
+  return 0 <= value && value <= 6;
+}
+inline constexpr int GamepadAxis_ARRAYSIZE = 6 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL GamepadAxis_descriptor();
+template <typename T>
+const ::std::string& GamepadAxis_Name(T value) {
+  static_assert(::std::is_same<T, GamepadAxis>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to GamepadAxis_Name().");
+  return GamepadAxis_Name(static_cast<GamepadAxis>(value));
+}
+template <>
+inline const ::std::string& GamepadAxis_Name(GamepadAxis value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<GamepadAxis_descriptor, 0, 6>(
+      static_cast<int>(value));
+}
+inline bool GamepadAxis_Parse(
+    ::absl::string_view name, GamepadAxis* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<GamepadAxis>(GamepadAxis_descriptor(), name,
+                                           value);
+}
+enum ThresholdDirection : int {
+  THRESHOLD_DIRECTION_UNKNOWN = 0,
+  THRESHOLD_DIRECTION_ABOVE = 1,
+  THRESHOLD_DIRECTION_BELOW = 2,
+  ThresholdDirection_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  ThresholdDirection_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t ThresholdDirection_internal_data_[];
+inline constexpr ThresholdDirection ThresholdDirection_MIN =
+    static_cast<ThresholdDirection>(0);
+inline constexpr ThresholdDirection ThresholdDirection_MAX =
+    static_cast<ThresholdDirection>(2);
+inline bool ThresholdDirection_IsValid(int value) {
+  return 0 <= value && value <= 2;
+}
+inline constexpr int ThresholdDirection_ARRAYSIZE = 2 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ThresholdDirection_descriptor();
+template <typename T>
+const ::std::string& ThresholdDirection_Name(T value) {
+  static_assert(::std::is_same<T, ThresholdDirection>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to ThresholdDirection_Name().");
+  return ThresholdDirection_Name(static_cast<ThresholdDirection>(value));
+}
+template <>
+inline const ::std::string& ThresholdDirection_Name(ThresholdDirection value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<ThresholdDirection_descriptor, 0, 2>(
+      static_cast<int>(value));
+}
+inline bool ThresholdDirection_Parse(
+    ::absl::string_view name, ThresholdDirection* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<ThresholdDirection>(ThresholdDirection_descriptor(), name,
+                                           value);
+}
 
 // ===================================================================
 
 
 // -------------------------------------------------------------------
 
-class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.WatchControllersRequest) */ {
+class MODLOCK_API HatPosition final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.HatPosition) */ {
  public:
-  inline WatchControllersRequest() : WatchControllersRequest(nullptr) {}
-  ~WatchControllersRequest() PROTOBUF_FINAL;
+  inline HatPosition() : HatPosition(nullptr) {}
+  ~HatPosition() PROTOBUF_FINAL;
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(WatchControllersRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+  void operator delete(HatPosition* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
     SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(WatchControllersRequest));
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(HatPosition));
   }
 #endif
 
   template <typename = void>
-  explicit PROTOBUF_CONSTEXPR WatchControllersRequest(::google::protobuf::internal::ConstantInitialized);
+  explicit PROTOBUF_CONSTEXPR HatPosition(::google::protobuf::internal::ConstantInitialized);
 
-  inline WatchControllersRequest(const WatchControllersRequest& from) : WatchControllersRequest(nullptr, from) {}
-  inline WatchControllersRequest(WatchControllersRequest&& from) noexcept
-      : WatchControllersRequest(nullptr, ::std::move(from)) {}
-  inline WatchControllersRequest& operator=(const WatchControllersRequest& from) {
+  inline HatPosition(const HatPosition& from) : HatPosition(nullptr, from) {}
+  inline HatPosition(HatPosition&& from) noexcept
+      : HatPosition(nullptr, ::std::move(from)) {}
+  inline HatPosition& operator=(const HatPosition& from) {
     CopyFrom(from);
     return *this;
   }
-  inline WatchControllersRequest& operator=(WatchControllersRequest&& from) noexcept {
+  inline HatPosition& operator=(HatPosition&& from) noexcept {
     if (this == &from) return *this;
     if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
       InternalSwap(&from);
@@ -311,13 +463,13 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
   static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  static const WatchControllersRequest& default_instance() {
-    return *reinterpret_cast<const WatchControllersRequest*>(
-        &_WatchControllersRequest_default_instance_);
+  static const HatPosition& default_instance() {
+    return *reinterpret_cast<const HatPosition*>(
+        &_HatPosition_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
-  friend void swap(WatchControllersRequest& a, WatchControllersRequest& b) { a.Swap(&b); }
-  inline void Swap(WatchControllersRequest* PROTOBUF_NONNULL other) {
+  static constexpr int kIndexInFileMessages = 7;
+  friend void swap(HatPosition& a, HatPosition& b) { a.Swap(&b); }
+  inline void Swap(HatPosition* PROTOBUF_NONNULL other) {
     if (other == this) return;
     if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
       InternalSwap(other);
@@ -325,7 +477,7 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
       ::google::protobuf::internal::GenericSwap(this, other);
     }
   }
-  void UnsafeArenaSwap(WatchControllersRequest* PROTOBUF_NONNULL other) {
+  void UnsafeArenaSwap(HatPosition* PROTOBUF_NONNULL other) {
     if (other == this) return;
     ABSL_DCHECK(GetArena() == other->GetArena());
     InternalSwap(other);
@@ -333,13 +485,13 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
 
   // implements Message ----------------------------------------------
 
-  WatchControllersRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<WatchControllersRequest>(arena);
+  HatPosition* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<HatPosition>(arena);
   }
   using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const WatchControllersRequest& from);
+  void CopyFrom(const HatPosition& from);
   using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const WatchControllersRequest& from) { WatchControllersRequest::MergeImpl(*this, from); }
+  void MergeFrom(const HatPosition& from) { HatPosition::MergeImpl(*this, from); }
 
   private:
   static void MergeImpl(::google::protobuf::MessageLite& to_msg,
@@ -375,17 +527,17 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
   private:
   void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
   static void SharedDtor(MessageLite& self);
-  void InternalSwap(WatchControllersRequest* PROTOBUF_NONNULL other);
+  void InternalSwap(HatPosition* PROTOBUF_NONNULL other);
  private:
   template <typename T>
   friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.WatchControllersRequest"; }
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.HatPosition"; }
 
-  explicit WatchControllersRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  WatchControllersRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const WatchControllersRequest& from);
-  WatchControllersRequest(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, WatchControllersRequest&& from) noexcept
-      : WatchControllersRequest(arena) {
+  explicit HatPosition(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  HatPosition(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const HatPosition& from);
+  HatPosition(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, HatPosition&& from) noexcept
+      : HatPosition(arena) {
     *this = ::std::move(from);
   }
   const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
@@ -402,30 +554,30 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
 
   // accessors -------------------------------------------------------
   enum : int {
-    kPlayerFieldNumber = 1,
-    kWatchFieldNumber = 2,
+    kHatFieldNumber = 1,
+    kMaskFieldNumber = 2,
   };
-  // int32 player = 1;
-  void clear_player() ;
-  ::int32_t player() const;
-  void set_player(::int32_t value);
+  // uint32 hat = 1;
+  void clear_hat() ;
+  ::uint32_t hat() const;
+  void set_hat(::uint32_t value);
 
   private:
-  ::int32_t _internal_player() const;
-  void _internal_set_player(::int32_t value);
+  ::uint32_t _internal_hat() const;
+  void _internal_set_hat(::uint32_t value);
 
   public:
-  // bool watch = 2;
-  void clear_watch() ;
-  bool watch() const;
-  void set_watch(bool value);
+  // uint32 mask = 2;
+  void clear_mask() ;
+  ::uint32_t mask() const;
+  void set_mask(::uint32_t value);
 
   private:
-  bool _internal_watch() const;
-  void _internal_set_watch(bool value);
+  ::uint32_t _internal_mask() const;
+  void _internal_set_mask(::uint32_t value);
 
   public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.WatchControllersRequest)
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.HatPosition)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
@@ -448,18 +600,18 @@ class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Mes
     inline explicit Impl_(
         ::google::protobuf::internal::InternalVisibility visibility,
         ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const WatchControllersRequest& from_msg);
+        const HatPosition& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
-    ::int32_t player_;
-    bool watch_;
+    ::uint32_t hat_;
+    ::uint32_t mask_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
   friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
 };
 
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull WatchControllersRequest_class_data_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull HatPosition_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API Gamepad final : public ::google::protobuf::Message
@@ -778,208 +930,6 @@ class MODLOCK_API Gamepad final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Gamepad_class_data_;
 // -------------------------------------------------------------------
 
-class MODLOCK_API ControllerWant final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerWant) */ {
- public:
-  inline ControllerWant() : ControllerWant(nullptr) {}
-  ~ControllerWant() PROTOBUF_FINAL;
-
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(ControllerWant* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
-    SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(ControllerWant));
-  }
-#endif
-
-  template <typename = void>
-  explicit PROTOBUF_CONSTEXPR ControllerWant(::google::protobuf::internal::ConstantInitialized);
-
-  inline ControllerWant(const ControllerWant& from) : ControllerWant(nullptr, from) {}
-  inline ControllerWant(ControllerWant&& from) noexcept
-      : ControllerWant(nullptr, ::std::move(from)) {}
-  inline ControllerWant& operator=(const ControllerWant& from) {
-    CopyFrom(from);
-    return *this;
-  }
-  inline ControllerWant& operator=(ControllerWant&& from) noexcept {
-    if (this == &from) return *this;
-    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
-      InternalSwap(&from);
-    } else {
-      CopyFrom(from);
-    }
-    return *this;
-  }
-
-  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
-  }
-  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
-  }
-
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
-    return GetDescriptor();
-  }
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
-    return default_instance().GetMetadata().descriptor;
-  }
-  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
-    return default_instance().GetMetadata().reflection;
-  }
-  static const ControllerWant& default_instance() {
-    return *reinterpret_cast<const ControllerWant*>(
-        &_ControllerWant_default_instance_);
-  }
-  static constexpr int kIndexInFileMessages = 4;
-  friend void swap(ControllerWant& a, ControllerWant& b) { a.Swap(&b); }
-  inline void Swap(ControllerWant* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
-      InternalSwap(other);
-    } else {
-      ::google::protobuf::internal::GenericSwap(this, other);
-    }
-  }
-  void UnsafeArenaSwap(ControllerWant* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    ABSL_DCHECK(GetArena() == other->GetArena());
-    InternalSwap(other);
-  }
-
-  // implements Message ----------------------------------------------
-
-  ControllerWant* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<ControllerWant>(arena);
-  }
-  using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const ControllerWant& from);
-  using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const ControllerWant& from) { ControllerWant::MergeImpl(*this, from); }
-
-  private:
-  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
-                        const ::google::protobuf::MessageLite& from_msg);
-
-  public:
-  bool IsInitialized() const {
-    return true;
-  }
-  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
-  #if defined(PROTOBUF_CUSTOM_VTABLE)
-  private:
-  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
-
-  public:
-  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
-    return _InternalSerialize(*this, target, stream);
-  }
-  #else   // PROTOBUF_CUSTOM_VTABLE
-  ::size_t ByteSizeLong() const final;
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
-  #endif  // PROTOBUF_CUSTOM_VTABLE
-  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
-
-  private:
-  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static void SharedDtor(MessageLite& self);
-  void InternalSwap(ControllerWant* PROTOBUF_NONNULL other);
- private:
-  template <typename T>
-  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.ControllerWant"; }
-
-  explicit ControllerWant(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  ControllerWant(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ControllerWant& from);
-  ControllerWant(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ControllerWant&& from) noexcept
-      : ControllerWant(arena) {
-    *this = ::std::move(from);
-  }
-  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
-  static void* PROTOBUF_NONNULL PlacementNew_(
-      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static constexpr auto InternalNewImpl_();
-
- public:
-  static constexpr auto InternalGenerateClassData_();
-
-  ::google::protobuf::Metadata GetMetadata() const;
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-  enum : int {
-    kPlayerFieldNumber = 1,
-    kEpochFieldNumber = 2,
-  };
-  // int32 player = 1;
-  void clear_player() ;
-  ::int32_t player() const;
-  void set_player(::int32_t value);
-
-  private:
-  ::int32_t _internal_player() const;
-  void _internal_set_player(::int32_t value);
-
-  public:
-  // uint32 epoch = 2;
-  void clear_epoch() ;
-  ::uint32_t epoch() const;
-  void set_epoch(::uint32_t value);
-
-  private:
-  ::uint32_t _internal_epoch() const;
-  void _internal_set_epoch(::uint32_t value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ControllerWant)
- private:
-  class _Internal;
-  friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<1, 2,
-                                   0, 0,
-                                   2>
-      _table_;
-
-  friend class ::google::protobuf::MessageLite;
-  friend class ::google::protobuf::Arena;
-  template <typename T>
-  friend class ::google::protobuf::Arena::InternalHelper;
-  using InternalArenaConstructable_ = void;
-  using DestructorSkippable_ = void;
-  struct Impl_ {
-    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const ControllerWant& from_msg);
-    ::google::protobuf::internal::HasBits<1> _has_bits_;
-    ::google::protobuf::internal::CachedSize _cached_size_;
-    ::int32_t player_;
-    ::uint32_t epoch_;
-    PROTOBUF_TSAN_DECLARE_MEMBER
-  };
-  union { Impl_ _impl_; };
-  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
-};
-
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerWant_class_data_;
-// -------------------------------------------------------------------
-
 class MODLOCK_API ControllerInfo final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerInfo) */ {
  public:
@@ -1276,30 +1226,30 @@ class MODLOCK_API ControllerInfo final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerInfo_class_data_;
 // -------------------------------------------------------------------
 
-class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerWants) */ {
+class MODLOCK_API AxisThreshold final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.AxisThreshold) */ {
  public:
-  inline ControllerWants() : ControllerWants(nullptr) {}
-  ~ControllerWants() PROTOBUF_FINAL;
+  inline AxisThreshold() : AxisThreshold(nullptr) {}
+  ~AxisThreshold() PROTOBUF_FINAL;
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(ControllerWants* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+  void operator delete(AxisThreshold* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
     SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(ControllerWants));
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(AxisThreshold));
   }
 #endif
 
   template <typename = void>
-  explicit PROTOBUF_CONSTEXPR ControllerWants(::google::protobuf::internal::ConstantInitialized);
+  explicit PROTOBUF_CONSTEXPR AxisThreshold(::google::protobuf::internal::ConstantInitialized);
 
-  inline ControllerWants(const ControllerWants& from) : ControllerWants(nullptr, from) {}
-  inline ControllerWants(ControllerWants&& from) noexcept
-      : ControllerWants(nullptr, ::std::move(from)) {}
-  inline ControllerWants& operator=(const ControllerWants& from) {
+  inline AxisThreshold(const AxisThreshold& from) : AxisThreshold(nullptr, from) {}
+  inline AxisThreshold(AxisThreshold&& from) noexcept
+      : AxisThreshold(nullptr, ::std::move(from)) {}
+  inline AxisThreshold& operator=(const AxisThreshold& from) {
     CopyFrom(from);
     return *this;
   }
-  inline ControllerWants& operator=(ControllerWants&& from) noexcept {
+  inline AxisThreshold& operator=(AxisThreshold&& from) noexcept {
     if (this == &from) return *this;
     if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
       InternalSwap(&from);
@@ -1327,13 +1277,13 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
   static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  static const ControllerWants& default_instance() {
-    return *reinterpret_cast<const ControllerWants*>(
-        &_ControllerWants_default_instance_);
+  static const AxisThreshold& default_instance() {
+    return *reinterpret_cast<const AxisThreshold*>(
+        &_AxisThreshold_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 5;
-  friend void swap(ControllerWants& a, ControllerWants& b) { a.Swap(&b); }
-  inline void Swap(ControllerWants* PROTOBUF_NONNULL other) {
+  static constexpr int kIndexInFileMessages = 6;
+  friend void swap(AxisThreshold& a, AxisThreshold& b) { a.Swap(&b); }
+  inline void Swap(AxisThreshold* PROTOBUF_NONNULL other) {
     if (other == this) return;
     if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
       InternalSwap(other);
@@ -1341,7 +1291,7 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
       ::google::protobuf::internal::GenericSwap(this, other);
     }
   }
-  void UnsafeArenaSwap(ControllerWants* PROTOBUF_NONNULL other) {
+  void UnsafeArenaSwap(AxisThreshold* PROTOBUF_NONNULL other) {
     if (other == this) return;
     ABSL_DCHECK(GetArena() == other->GetArena());
     InternalSwap(other);
@@ -1349,13 +1299,13 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
 
   // implements Message ----------------------------------------------
 
-  ControllerWants* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<ControllerWants>(arena);
+  AxisThreshold* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<AxisThreshold>(arena);
   }
   using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const ControllerWants& from);
+  void CopyFrom(const AxisThreshold& from);
   using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const ControllerWants& from) { ControllerWants::MergeImpl(*this, from); }
+  void MergeFrom(const AxisThreshold& from) { AxisThreshold::MergeImpl(*this, from); }
 
   private:
   static void MergeImpl(::google::protobuf::MessageLite& to_msg,
@@ -1391,17 +1341,17 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
   private:
   void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
   static void SharedDtor(MessageLite& self);
-  void InternalSwap(ControllerWants* PROTOBUF_NONNULL other);
+  void InternalSwap(AxisThreshold* PROTOBUF_NONNULL other);
  private:
   template <typename T>
   friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.ControllerWants"; }
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.AxisThreshold"; }
 
-  explicit ControllerWants(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  ControllerWants(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ControllerWants& from);
-  ControllerWants(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ControllerWants&& from) noexcept
-      : ControllerWants(arena) {
+  explicit AxisThreshold(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  AxisThreshold(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AxisThreshold& from);
+  AxisThreshold(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, AxisThreshold&& from) noexcept
+      : AxisThreshold(arena) {
     *this = ::std::move(from);
   }
   const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
@@ -1418,31 +1368,71 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
-    kWantsFieldNumber = 1,
+    kRawFieldNumber = 1,
+    kGamepadFieldNumber = 2,
+    kDirectionFieldNumber = 3,
+    kThresholdFieldNumber = 4,
+    kHysteresisFieldNumber = 5,
   };
-  // repeated .modlock.wasm.controllers.ControllerWant wants = 1;
-  int wants_size() const;
-  private:
-  int _internal_wants_size() const;
-
-  public:
-  void clear_wants() ;
-  ::modlock::wasm::controllers::ControllerWant* PROTOBUF_NONNULL mutable_wants(int index);
-  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>* PROTOBUF_NONNULL mutable_wants();
+  // optional uint32 raw = 1;
+  bool has_raw() const;
+  void clear_raw() ;
+  ::uint32_t raw() const;
+  void set_raw(::uint32_t value);
 
   private:
-  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>& _internal_wants() const;
-  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>* PROTOBUF_NONNULL _internal_mutable_wants();
+  ::uint32_t _internal_raw() const;
+  void _internal_set_raw(::uint32_t value);
+
   public:
-  const ::modlock::wasm::controllers::ControllerWant& wants(int index) const;
-  ::modlock::wasm::controllers::ControllerWant* PROTOBUF_NONNULL add_wants();
-  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>& wants() const;
-  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ControllerWants)
+  // optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+  bool has_gamepad() const;
+  void clear_gamepad() ;
+  ::modlock::wasm::controllers::GamepadAxis gamepad() const;
+  void set_gamepad(::modlock::wasm::controllers::GamepadAxis value);
+
+  private:
+  ::modlock::wasm::controllers::GamepadAxis _internal_gamepad() const;
+  void _internal_set_gamepad(::modlock::wasm::controllers::GamepadAxis value);
+
+  public:
+  // .modlock.wasm.controllers.ThresholdDirection direction = 3;
+  void clear_direction() ;
+  ::modlock::wasm::controllers::ThresholdDirection direction() const;
+  void set_direction(::modlock::wasm::controllers::ThresholdDirection value);
+
+  private:
+  ::modlock::wasm::controllers::ThresholdDirection _internal_direction() const;
+  void _internal_set_direction(::modlock::wasm::controllers::ThresholdDirection value);
+
+  public:
+  // float threshold = 4;
+  void clear_threshold() ;
+  float threshold() const;
+  void set_threshold(float value);
+
+  private:
+  float _internal_threshold() const;
+  void _internal_set_threshold(float value);
+
+  public:
+  // optional float hysteresis = 5;
+  bool has_hysteresis() const;
+  void clear_hysteresis() ;
+  float hysteresis() const;
+  void set_hysteresis(float value);
+
+  private:
+  float _internal_hysteresis() const;
+  void _internal_set_hysteresis(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.AxisThreshold)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<0, 1,
-                                   1, 0,
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   0, 0,
                                    2>
       _table_;
 
@@ -1460,17 +1450,250 @@ class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
     inline explicit Impl_(
         ::google::protobuf::internal::InternalVisibility visibility,
         ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const ControllerWants& from_msg);
+        const AxisThreshold& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
-    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::ControllerWant > wants_;
+    ::uint32_t raw_;
+    int gamepad_;
+    int direction_;
+    float threshold_;
+    float hysteresis_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
   friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
 };
 
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerWants_class_data_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AxisThreshold_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API AxisBinding final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.AxisBinding) */ {
+ public:
+  inline AxisBinding() : AxisBinding(nullptr) {}
+  ~AxisBinding() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(AxisBinding* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(AxisBinding));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR AxisBinding(::google::protobuf::internal::ConstantInitialized);
+
+  inline AxisBinding(const AxisBinding& from) : AxisBinding(nullptr, from) {}
+  inline AxisBinding(AxisBinding&& from) noexcept
+      : AxisBinding(nullptr, ::std::move(from)) {}
+  inline AxisBinding& operator=(const AxisBinding& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline AxisBinding& operator=(AxisBinding&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const AxisBinding& default_instance() {
+    return *reinterpret_cast<const AxisBinding*>(
+        &_AxisBinding_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 5;
+  friend void swap(AxisBinding& a, AxisBinding& b) { a.Swap(&b); }
+  inline void Swap(AxisBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(AxisBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  AxisBinding* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<AxisBinding>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const AxisBinding& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const AxisBinding& from) { AxisBinding::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(AxisBinding* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.AxisBinding"; }
+
+  explicit AxisBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  AxisBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AxisBinding& from);
+  AxisBinding(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, AxisBinding&& from) noexcept
+      : AxisBinding(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kAxisFieldNumber = 1,
+    kRawFieldNumber = 2,
+    kGamepadFieldNumber = 3,
+    kInvertFieldNumber = 4,
+  };
+  // .modlock.wasm.controllers.CommandAxis axis = 1;
+  void clear_axis() ;
+  ::modlock::wasm::controllers::CommandAxis axis() const;
+  void set_axis(::modlock::wasm::controllers::CommandAxis value);
+
+  private:
+  ::modlock::wasm::controllers::CommandAxis _internal_axis() const;
+  void _internal_set_axis(::modlock::wasm::controllers::CommandAxis value);
+
+  public:
+  // optional uint32 raw = 2;
+  bool has_raw() const;
+  void clear_raw() ;
+  ::uint32_t raw() const;
+  void set_raw(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_raw() const;
+  void _internal_set_raw(::uint32_t value);
+
+  public:
+  // optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+  bool has_gamepad() const;
+  void clear_gamepad() ;
+  ::modlock::wasm::controllers::GamepadAxis gamepad() const;
+  void set_gamepad(::modlock::wasm::controllers::GamepadAxis value);
+
+  private:
+  ::modlock::wasm::controllers::GamepadAxis _internal_gamepad() const;
+  void _internal_set_gamepad(::modlock::wasm::controllers::GamepadAxis value);
+
+  public:
+  // optional bool invert = 4;
+  bool has_invert() const;
+  void clear_invert() ;
+  bool invert() const;
+  void set_invert(bool value);
+
+  private:
+  bool _internal_invert() const;
+  void _internal_set_invert(bool value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.AxisBinding)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const AxisBinding& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    int axis_;
+    ::uint32_t raw_;
+    int gamepad_;
+    bool invert_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AxisBinding_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API ControllerState final : public ::google::protobuf::Message
@@ -1781,6 +2004,256 @@ class MODLOCK_API ControllerState final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerState_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ButtonBinding final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ButtonBinding) */ {
+ public:
+  inline ButtonBinding() : ButtonBinding(nullptr) {}
+  ~ButtonBinding() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ButtonBinding* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ButtonBinding));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ButtonBinding(::google::protobuf::internal::ConstantInitialized);
+
+  inline ButtonBinding(const ButtonBinding& from) : ButtonBinding(nullptr, from) {}
+  inline ButtonBinding(ButtonBinding&& from) noexcept
+      : ButtonBinding(nullptr, ::std::move(from)) {}
+  inline ButtonBinding& operator=(const ButtonBinding& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ButtonBinding& operator=(ButtonBinding&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ButtonBinding& default_instance() {
+    return *reinterpret_cast<const ButtonBinding*>(
+        &_ButtonBinding_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 8;
+  friend void swap(ButtonBinding& a, ButtonBinding& b) { a.Swap(&b); }
+  inline void Swap(ButtonBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ButtonBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ButtonBinding* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ButtonBinding>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ButtonBinding& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ButtonBinding& from) { ButtonBinding::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ButtonBinding* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.ButtonBinding"; }
+
+  explicit ButtonBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ButtonBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ButtonBinding& from);
+  ButtonBinding(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ButtonBinding&& from) noexcept
+      : ButtonBinding(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kThresholdFieldNumber = 4,
+    kHatFieldNumber = 5,
+    kBitsFieldNumber = 1,
+    kRawFieldNumber = 2,
+    kGamepadFieldNumber = 3,
+  };
+  // optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+  bool has_threshold() const;
+  void clear_threshold() ;
+  const ::modlock::wasm::controllers::AxisThreshold& threshold() const;
+  [[nodiscard]] ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE release_threshold();
+  ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NONNULL mutable_threshold();
+  void set_allocated_threshold(::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_threshold(::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE unsafe_arena_release_threshold();
+
+  private:
+  const ::modlock::wasm::controllers::AxisThreshold& _internal_threshold() const;
+  ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NONNULL _internal_mutable_threshold();
+
+  public:
+  // optional .modlock.wasm.controllers.HatPosition hat = 5;
+  bool has_hat() const;
+  void clear_hat() ;
+  const ::modlock::wasm::controllers::HatPosition& hat() const;
+  [[nodiscard]] ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE release_hat();
+  ::modlock::wasm::controllers::HatPosition* PROTOBUF_NONNULL mutable_hat();
+  void set_allocated_hat(::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_hat(::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE unsafe_arena_release_hat();
+
+  private:
+  const ::modlock::wasm::controllers::HatPosition& _internal_hat() const;
+  ::modlock::wasm::controllers::HatPosition* PROTOBUF_NONNULL _internal_mutable_hat();
+
+  public:
+  // uint64 bits = 1;
+  void clear_bits() ;
+  ::uint64_t bits() const;
+  void set_bits(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_bits() const;
+  void _internal_set_bits(::uint64_t value);
+
+  public:
+  // optional uint32 raw = 2;
+  bool has_raw() const;
+  void clear_raw() ;
+  ::uint32_t raw() const;
+  void set_raw(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_raw() const;
+  void _internal_set_raw(::uint32_t value);
+
+  public:
+  // optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+  bool has_gamepad() const;
+  void clear_gamepad() ;
+  ::modlock::wasm::controllers::GamepadButton gamepad() const;
+  void set_gamepad(::modlock::wasm::controllers::GamepadButton value);
+
+  private:
+  ::modlock::wasm::controllers::GamepadButton _internal_gamepad() const;
+  void _internal_set_gamepad(::modlock::wasm::controllers::GamepadButton value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ButtonBinding)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   2, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ButtonBinding& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE threshold_;
+    ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE hat_;
+    ::uint64_t bits_;
+    ::uint32_t raw_;
+    int gamepad_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ButtonBinding_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API ControllerFrame final : public ::google::protobuf::Message
@@ -2140,7 +2613,7 @@ class MODLOCK_API Controller final : public ::google::protobuf::Message
     return *reinterpret_cast<const Controller*>(
         &_Controller_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(Controller& a, Controller& b) { a.Swap(&b); }
   inline void Swap(Controller* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2297,6 +2770,472 @@ class MODLOCK_API Controller final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Controller_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API CommandBinding final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.CommandBinding) */ {
+ public:
+  inline CommandBinding() : CommandBinding(nullptr) {}
+  ~CommandBinding() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(CommandBinding* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(CommandBinding));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR CommandBinding(::google::protobuf::internal::ConstantInitialized);
+
+  inline CommandBinding(const CommandBinding& from) : CommandBinding(nullptr, from) {}
+  inline CommandBinding(CommandBinding&& from) noexcept
+      : CommandBinding(nullptr, ::std::move(from)) {}
+  inline CommandBinding& operator=(const CommandBinding& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline CommandBinding& operator=(CommandBinding&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const CommandBinding& default_instance() {
+    return *reinterpret_cast<const CommandBinding*>(
+        &_CommandBinding_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 9;
+  friend void swap(CommandBinding& a, CommandBinding& b) { a.Swap(&b); }
+  inline void Swap(CommandBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(CommandBinding* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  CommandBinding* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<CommandBinding>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const CommandBinding& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const CommandBinding& from) { CommandBinding::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(CommandBinding* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.CommandBinding"; }
+
+  explicit CommandBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  CommandBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const CommandBinding& from);
+  CommandBinding(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, CommandBinding&& from) noexcept
+      : CommandBinding(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kAxesFieldNumber = 2,
+    kButtonsFieldNumber = 3,
+    kGuidFieldNumber = 1,
+    kMarkerFieldNumber = 4,
+  };
+  // repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+  int axes_size() const;
+  private:
+  int _internal_axes_size() const;
+
+  public:
+  void clear_axes() ;
+  ::modlock::wasm::controllers::AxisBinding* PROTOBUF_NONNULL mutable_axes(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>* PROTOBUF_NONNULL mutable_axes();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>& _internal_axes() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>* PROTOBUF_NONNULL _internal_mutable_axes();
+  public:
+  const ::modlock::wasm::controllers::AxisBinding& axes(int index) const;
+  ::modlock::wasm::controllers::AxisBinding* PROTOBUF_NONNULL add_axes();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>& axes() const;
+  // repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+  int buttons_size() const;
+  private:
+  int _internal_buttons_size() const;
+
+  public:
+  void clear_buttons() ;
+  ::modlock::wasm::controllers::ButtonBinding* PROTOBUF_NONNULL mutable_buttons(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>* PROTOBUF_NONNULL mutable_buttons();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>& _internal_buttons() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>* PROTOBUF_NONNULL _internal_mutable_buttons();
+  public:
+  const ::modlock::wasm::controllers::ButtonBinding& buttons(int index) const;
+  ::modlock::wasm::controllers::ButtonBinding* PROTOBUF_NONNULL add_buttons();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>& buttons() const;
+  // optional string guid = 1;
+  bool has_guid() const;
+  void clear_guid() ;
+  const ::std::string& guid() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_guid(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_guid();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_guid();
+  void set_allocated_guid(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_guid() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_guid(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_guid();
+
+  public:
+  // optional uint64 marker = 4;
+  bool has_marker() const;
+  void clear_marker() ;
+  ::uint64_t marker() const;
+  void set_marker(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_marker() const;
+  void _internal_set_marker(::uint64_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.CommandBinding)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   2, 52,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const CommandBinding& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::AxisBinding > axes_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::ButtonBinding > buttons_;
+    ::google::protobuf::internal::ArenaStringPtr guid_;
+    ::uint64_t marker_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull CommandBinding_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API WatchControllersRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.WatchControllersRequest) */ {
+ public:
+  inline WatchControllersRequest() : WatchControllersRequest(nullptr) {}
+  ~WatchControllersRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(WatchControllersRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(WatchControllersRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR WatchControllersRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline WatchControllersRequest(const WatchControllersRequest& from) : WatchControllersRequest(nullptr, from) {}
+  inline WatchControllersRequest(WatchControllersRequest&& from) noexcept
+      : WatchControllersRequest(nullptr, ::std::move(from)) {}
+  inline WatchControllersRequest& operator=(const WatchControllersRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline WatchControllersRequest& operator=(WatchControllersRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const WatchControllersRequest& default_instance() {
+    return *reinterpret_cast<const WatchControllersRequest*>(
+        &_WatchControllersRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 14;
+  friend void swap(WatchControllersRequest& a, WatchControllersRequest& b) { a.Swap(&b); }
+  inline void Swap(WatchControllersRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(WatchControllersRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  WatchControllersRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<WatchControllersRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const WatchControllersRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const WatchControllersRequest& from) { WatchControllersRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(WatchControllersRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.WatchControllersRequest"; }
+
+  explicit WatchControllersRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  WatchControllersRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const WatchControllersRequest& from);
+  WatchControllersRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, WatchControllersRequest&& from) noexcept
+      : WatchControllersRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kBindingFieldNumber = 3,
+    kPlayerFieldNumber = 1,
+    kWatchFieldNumber = 2,
+  };
+  // optional .modlock.wasm.controllers.CommandBinding binding = 3;
+  bool has_binding() const;
+  void clear_binding() ;
+  const ::modlock::wasm::controllers::CommandBinding& binding() const;
+  [[nodiscard]] ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE release_binding();
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL mutable_binding();
+  void set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE unsafe_arena_release_binding();
+
+  private:
+  const ::modlock::wasm::controllers::CommandBinding& _internal_binding() const;
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL _internal_mutable_binding();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // bool watch = 2;
+  void clear_watch() ;
+  bool watch() const;
+  void set_watch(bool value);
+
+  private:
+  bool _internal_watch() const;
+  void _internal_set_watch(bool value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.WatchControllersRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const WatchControllersRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE binding_;
+    ::int32_t player_;
+    bool watch_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull WatchControllersRequest_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.PlayerControllers) */ {
  public:
@@ -2352,7 +3291,7 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerControllers*>(
         &_PlayerControllers_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(PlayerControllers& a, PlayerControllers& b) { a.Swap(&b); }
   inline void Swap(PlayerControllers* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2535,6 +3474,225 @@ class MODLOCK_API PlayerControllers final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull PlayerControllers_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API ControllerWant final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerWant) */ {
+ public:
+  inline ControllerWant() : ControllerWant(nullptr) {}
+  ~ControllerWant() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ControllerWant* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ControllerWant));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ControllerWant(::google::protobuf::internal::ConstantInitialized);
+
+  inline ControllerWant(const ControllerWant& from) : ControllerWant(nullptr, from) {}
+  inline ControllerWant(ControllerWant&& from) noexcept
+      : ControllerWant(nullptr, ::std::move(from)) {}
+  inline ControllerWant& operator=(const ControllerWant& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ControllerWant& operator=(ControllerWant&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ControllerWant& default_instance() {
+    return *reinterpret_cast<const ControllerWant*>(
+        &_ControllerWant_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 4;
+  friend void swap(ControllerWant& a, ControllerWant& b) { a.Swap(&b); }
+  inline void Swap(ControllerWant* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ControllerWant* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ControllerWant* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ControllerWant>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ControllerWant& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ControllerWant& from) { ControllerWant::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ControllerWant* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.ControllerWant"; }
+
+  explicit ControllerWant(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ControllerWant(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ControllerWant& from);
+  ControllerWant(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ControllerWant&& from) noexcept
+      : ControllerWant(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kBindingFieldNumber = 3,
+    kPlayerFieldNumber = 1,
+    kEpochFieldNumber = 2,
+  };
+  // .modlock.wasm.controllers.CommandBinding binding = 3;
+  bool has_binding() const;
+  void clear_binding() ;
+  const ::modlock::wasm::controllers::CommandBinding& binding() const;
+  [[nodiscard]] ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE release_binding();
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL mutable_binding();
+  void set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE unsafe_arena_release_binding();
+
+  private:
+  const ::modlock::wasm::controllers::CommandBinding& _internal_binding() const;
+  ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL _internal_mutable_binding();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // uint32 epoch = 2;
+  void clear_epoch() ;
+  ::uint32_t epoch() const;
+  void set_epoch(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_epoch() const;
+  void _internal_set_epoch(::uint32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ControllerWant)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ControllerWant& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE binding_;
+    ::int32_t player_;
+    ::uint32_t epoch_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerWant_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API ControllerFrames final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerFrames) */ {
  public:
@@ -2590,7 +3748,7 @@ class MODLOCK_API ControllerFrames final : public ::google::protobuf::Message
     return *reinterpret_cast<const ControllerFrames*>(
         &_ControllerFrames_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(ControllerFrames& a, ControllerFrames& b) { a.Swap(&b); }
   inline void Swap(ControllerFrames* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2754,6 +3912,203 @@ class MODLOCK_API ControllerFrames final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerFrames_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ControllerWants final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.controllers.ControllerWants) */ {
+ public:
+  inline ControllerWants() : ControllerWants(nullptr) {}
+  ~ControllerWants() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ControllerWants* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ControllerWants));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ControllerWants(::google::protobuf::internal::ConstantInitialized);
+
+  inline ControllerWants(const ControllerWants& from) : ControllerWants(nullptr, from) {}
+  inline ControllerWants(ControllerWants&& from) noexcept
+      : ControllerWants(nullptr, ::std::move(from)) {}
+  inline ControllerWants& operator=(const ControllerWants& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ControllerWants& operator=(ControllerWants&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ControllerWants& default_instance() {
+    return *reinterpret_cast<const ControllerWants*>(
+        &_ControllerWants_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 10;
+  friend void swap(ControllerWants& a, ControllerWants& b) { a.Swap(&b); }
+  inline void Swap(ControllerWants* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ControllerWants* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ControllerWants* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ControllerWants>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ControllerWants& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ControllerWants& from) { ControllerWants::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ControllerWants* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.controllers.ControllerWants"; }
+
+  explicit ControllerWants(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ControllerWants(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ControllerWants& from);
+  ControllerWants(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ControllerWants&& from) noexcept
+      : ControllerWants(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kWantsFieldNumber = 1,
+  };
+  // repeated .modlock.wasm.controllers.ControllerWant wants = 1;
+  int wants_size() const;
+  private:
+  int _internal_wants_size() const;
+
+  public:
+  void clear_wants() ;
+  ::modlock::wasm::controllers::ControllerWant* PROTOBUF_NONNULL mutable_wants(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>* PROTOBUF_NONNULL mutable_wants();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>& _internal_wants() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>* PROTOBUF_NONNULL _internal_mutable_wants();
+  public:
+  const ::modlock::wasm::controllers::ControllerWant& wants(int index) const;
+  ::modlock::wasm::controllers::ControllerWant* PROTOBUF_NONNULL add_wants();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ControllerWant>& wants() const;
+  // @@protoc_insertion_point(class_scope:modlock.wasm.controllers.ControllerWants)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ControllerWants& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::controllers::ControllerWant > wants_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ControllerWants_class_data_;
 
 // ===================================================================
 
@@ -4098,7 +5453,7 @@ inline void ControllerWant::clear_player() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.player_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000002U);
 }
 inline ::int32_t ControllerWant::player() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerWant.player)
@@ -4106,7 +5461,7 @@ inline ::int32_t ControllerWant::player() const {
 }
 inline void ControllerWant::set_player(::int32_t value) {
   _internal_set_player(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerWant.player)
 }
 inline ::int32_t ControllerWant::_internal_player() const {
@@ -4123,7 +5478,7 @@ inline void ControllerWant::clear_epoch() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.epoch_ = 0u;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000004U);
 }
 inline ::uint32_t ControllerWant::epoch() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerWant.epoch)
@@ -4131,7 +5486,7 @@ inline ::uint32_t ControllerWant::epoch() const {
 }
 inline void ControllerWant::set_epoch(::uint32_t value) {
   _internal_set_epoch(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ControllerWant.epoch)
 }
 inline ::uint32_t ControllerWant::_internal_epoch() const {
@@ -4141,6 +5496,915 @@ inline ::uint32_t ControllerWant::_internal_epoch() const {
 inline void ControllerWant::_internal_set_epoch(::uint32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.epoch_ = value;
+}
+
+// .modlock.wasm.controllers.CommandBinding binding = 3;
+inline bool ControllerWant::has_binding() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.binding_ != nullptr);
+  return value;
+}
+inline void ControllerWant::clear_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.binding_ != nullptr) _impl_.binding_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::wasm::controllers::CommandBinding& ControllerWant::_internal_binding() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::controllers::CommandBinding* p = _impl_.binding_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::controllers::CommandBinding&>(::modlock::wasm::controllers::_CommandBinding_default_instance_);
+}
+inline const ::modlock::wasm::controllers::CommandBinding& ControllerWant::binding() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ControllerWant.binding)
+  return _internal_binding();
+}
+inline void ControllerWant::unsafe_arena_set_allocated_binding(
+    ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.binding_);
+  }
+  _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.controllers.ControllerWant.binding)
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE ControllerWant::release_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* released = _impl_.binding_;
+  _impl_.binding_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE ControllerWant::unsafe_arena_release_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.ControllerWant.binding)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* temp = _impl_.binding_;
+  _impl_.binding_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL ControllerWant::_internal_mutable_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.binding_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::controllers::CommandBinding>(GetArena());
+    _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(p);
+  }
+  return _impl_.binding_;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL ControllerWant::mutable_binding()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* _msg = _internal_mutable_binding();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.ControllerWant.binding)
+  return _msg;
+}
+inline void ControllerWant::set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.binding_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.ControllerWant.binding)
+}
+
+// -------------------------------------------------------------------
+
+// AxisBinding
+
+// .modlock.wasm.controllers.CommandAxis axis = 1;
+inline void AxisBinding::clear_axis() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.axis_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::modlock::wasm::controllers::CommandAxis AxisBinding::axis() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisBinding.axis)
+  return _internal_axis();
+}
+inline void AxisBinding::set_axis(::modlock::wasm::controllers::CommandAxis value) {
+  _internal_set_axis(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisBinding.axis)
+}
+inline ::modlock::wasm::controllers::CommandAxis AxisBinding::_internal_axis() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::CommandAxis>(_impl_.axis_);
+}
+inline void AxisBinding::_internal_set_axis(::modlock::wasm::controllers::CommandAxis value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.axis_ = value;
+}
+
+// optional uint32 raw = 2;
+inline bool AxisBinding::has_raw() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  return value;
+}
+inline void AxisBinding::clear_raw() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::uint32_t AxisBinding::raw() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisBinding.raw)
+  return _internal_raw();
+}
+inline void AxisBinding::set_raw(::uint32_t value) {
+  _internal_set_raw(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisBinding.raw)
+}
+inline ::uint32_t AxisBinding::_internal_raw() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.raw_;
+}
+inline void AxisBinding::_internal_set_raw(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = value;
+}
+
+// optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+inline bool AxisBinding::has_gamepad() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  return value;
+}
+inline void AxisBinding::clear_gamepad() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::modlock::wasm::controllers::GamepadAxis AxisBinding::gamepad() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisBinding.gamepad)
+  return _internal_gamepad();
+}
+inline void AxisBinding::set_gamepad(::modlock::wasm::controllers::GamepadAxis value) {
+  _internal_set_gamepad(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisBinding.gamepad)
+}
+inline ::modlock::wasm::controllers::GamepadAxis AxisBinding::_internal_gamepad() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::GamepadAxis>(_impl_.gamepad_);
+}
+inline void AxisBinding::_internal_set_gamepad(::modlock::wasm::controllers::GamepadAxis value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = value;
+}
+
+// optional bool invert = 4;
+inline bool AxisBinding::has_invert() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
+  return value;
+}
+inline void AxisBinding::clear_invert() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.invert_ = false;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline bool AxisBinding::invert() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisBinding.invert)
+  return _internal_invert();
+}
+inline void AxisBinding::set_invert(bool value) {
+  _internal_set_invert(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisBinding.invert)
+}
+inline bool AxisBinding::_internal_invert() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.invert_;
+}
+inline void AxisBinding::_internal_set_invert(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.invert_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// AxisThreshold
+
+// optional uint32 raw = 1;
+inline bool AxisThreshold::has_raw() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  return value;
+}
+inline void AxisThreshold::clear_raw() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint32_t AxisThreshold::raw() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisThreshold.raw)
+  return _internal_raw();
+}
+inline void AxisThreshold::set_raw(::uint32_t value) {
+  _internal_set_raw(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisThreshold.raw)
+}
+inline ::uint32_t AxisThreshold::_internal_raw() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.raw_;
+}
+inline void AxisThreshold::_internal_set_raw(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = value;
+}
+
+// optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+inline bool AxisThreshold::has_gamepad() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  return value;
+}
+inline void AxisThreshold::clear_gamepad() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::modlock::wasm::controllers::GamepadAxis AxisThreshold::gamepad() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisThreshold.gamepad)
+  return _internal_gamepad();
+}
+inline void AxisThreshold::set_gamepad(::modlock::wasm::controllers::GamepadAxis value) {
+  _internal_set_gamepad(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisThreshold.gamepad)
+}
+inline ::modlock::wasm::controllers::GamepadAxis AxisThreshold::_internal_gamepad() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::GamepadAxis>(_impl_.gamepad_);
+}
+inline void AxisThreshold::_internal_set_gamepad(::modlock::wasm::controllers::GamepadAxis value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = value;
+}
+
+// .modlock.wasm.controllers.ThresholdDirection direction = 3;
+inline void AxisThreshold::clear_direction() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.direction_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::modlock::wasm::controllers::ThresholdDirection AxisThreshold::direction() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisThreshold.direction)
+  return _internal_direction();
+}
+inline void AxisThreshold::set_direction(::modlock::wasm::controllers::ThresholdDirection value) {
+  _internal_set_direction(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisThreshold.direction)
+}
+inline ::modlock::wasm::controllers::ThresholdDirection AxisThreshold::_internal_direction() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::ThresholdDirection>(_impl_.direction_);
+}
+inline void AxisThreshold::_internal_set_direction(::modlock::wasm::controllers::ThresholdDirection value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.direction_ = value;
+}
+
+// float threshold = 4;
+inline void AxisThreshold::clear_threshold() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.threshold_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline float AxisThreshold::threshold() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisThreshold.threshold)
+  return _internal_threshold();
+}
+inline void AxisThreshold::set_threshold(float value) {
+  _internal_set_threshold(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisThreshold.threshold)
+}
+inline float AxisThreshold::_internal_threshold() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.threshold_;
+}
+inline void AxisThreshold::_internal_set_threshold(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.threshold_ = value;
+}
+
+// optional float hysteresis = 5;
+inline bool AxisThreshold::has_hysteresis() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000010U);
+  return value;
+}
+inline void AxisThreshold::clear_hysteresis() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hysteresis_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline float AxisThreshold::hysteresis() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.AxisThreshold.hysteresis)
+  return _internal_hysteresis();
+}
+inline void AxisThreshold::set_hysteresis(float value) {
+  _internal_set_hysteresis(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.AxisThreshold.hysteresis)
+}
+inline float AxisThreshold::_internal_hysteresis() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.hysteresis_;
+}
+inline void AxisThreshold::_internal_set_hysteresis(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hysteresis_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// HatPosition
+
+// uint32 hat = 1;
+inline void HatPosition::clear_hat() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hat_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint32_t HatPosition::hat() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.HatPosition.hat)
+  return _internal_hat();
+}
+inline void HatPosition::set_hat(::uint32_t value) {
+  _internal_set_hat(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.HatPosition.hat)
+}
+inline ::uint32_t HatPosition::_internal_hat() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.hat_;
+}
+inline void HatPosition::_internal_set_hat(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hat_ = value;
+}
+
+// uint32 mask = 2;
+inline void HatPosition::clear_mask() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.mask_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::uint32_t HatPosition::mask() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.HatPosition.mask)
+  return _internal_mask();
+}
+inline void HatPosition::set_mask(::uint32_t value) {
+  _internal_set_mask(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.HatPosition.mask)
+}
+inline ::uint32_t HatPosition::_internal_mask() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.mask_;
+}
+inline void HatPosition::_internal_set_mask(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.mask_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// ButtonBinding
+
+// uint64 bits = 1;
+inline void ButtonBinding::clear_bits() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.bits_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::uint64_t ButtonBinding::bits() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ButtonBinding.bits)
+  return _internal_bits();
+}
+inline void ButtonBinding::set_bits(::uint64_t value) {
+  _internal_set_bits(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ButtonBinding.bits)
+}
+inline ::uint64_t ButtonBinding::_internal_bits() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.bits_;
+}
+inline void ButtonBinding::_internal_set_bits(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.bits_ = value;
+}
+
+// optional uint32 raw = 2;
+inline bool ButtonBinding::has_raw() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
+  return value;
+}
+inline void ButtonBinding::clear_raw() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline ::uint32_t ButtonBinding::raw() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ButtonBinding.raw)
+  return _internal_raw();
+}
+inline void ButtonBinding::set_raw(::uint32_t value) {
+  _internal_set_raw(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ButtonBinding.raw)
+}
+inline ::uint32_t ButtonBinding::_internal_raw() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.raw_;
+}
+inline void ButtonBinding::_internal_set_raw(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.raw_ = value;
+}
+
+// optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+inline bool ButtonBinding::has_gamepad() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000010U);
+  return value;
+}
+inline void ButtonBinding::clear_gamepad() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline ::modlock::wasm::controllers::GamepadButton ButtonBinding::gamepad() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ButtonBinding.gamepad)
+  return _internal_gamepad();
+}
+inline void ButtonBinding::set_gamepad(::modlock::wasm::controllers::GamepadButton value) {
+  _internal_set_gamepad(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.ButtonBinding.gamepad)
+}
+inline ::modlock::wasm::controllers::GamepadButton ButtonBinding::_internal_gamepad() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::controllers::GamepadButton>(_impl_.gamepad_);
+}
+inline void ButtonBinding::_internal_set_gamepad(::modlock::wasm::controllers::GamepadButton value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.gamepad_ = value;
+}
+
+// optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+inline bool ButtonBinding::has_threshold() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.threshold_ != nullptr);
+  return value;
+}
+inline void ButtonBinding::clear_threshold() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.threshold_ != nullptr) _impl_.threshold_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::wasm::controllers::AxisThreshold& ButtonBinding::_internal_threshold() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::controllers::AxisThreshold* p = _impl_.threshold_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::controllers::AxisThreshold&>(::modlock::wasm::controllers::_AxisThreshold_default_instance_);
+}
+inline const ::modlock::wasm::controllers::AxisThreshold& ButtonBinding::threshold() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ButtonBinding.threshold)
+  return _internal_threshold();
+}
+inline void ButtonBinding::unsafe_arena_set_allocated_threshold(
+    ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.threshold_);
+  }
+  _impl_.threshold_ = reinterpret_cast<::modlock::wasm::controllers::AxisThreshold*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.controllers.ButtonBinding.threshold)
+}
+inline ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE ButtonBinding::release_threshold() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::AxisThreshold* released = _impl_.threshold_;
+  _impl_.threshold_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE ButtonBinding::unsafe_arena_release_threshold() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.ButtonBinding.threshold)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::AxisThreshold* temp = _impl_.threshold_;
+  _impl_.threshold_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NONNULL ButtonBinding::_internal_mutable_threshold() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.threshold_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::controllers::AxisThreshold>(GetArena());
+    _impl_.threshold_ = reinterpret_cast<::modlock::wasm::controllers::AxisThreshold*>(p);
+  }
+  return _impl_.threshold_;
+}
+inline ::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NONNULL ButtonBinding::mutable_threshold()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::AxisThreshold* _msg = _internal_mutable_threshold();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.ButtonBinding.threshold)
+  return _msg;
+}
+inline void ButtonBinding::set_allocated_threshold(::modlock::wasm::controllers::AxisThreshold* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.threshold_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.threshold_ = reinterpret_cast<::modlock::wasm::controllers::AxisThreshold*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.ButtonBinding.threshold)
+}
+
+// optional .modlock.wasm.controllers.HatPosition hat = 5;
+inline bool ButtonBinding::has_hat() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  PROTOBUF_ASSUME(!value || _impl_.hat_ != nullptr);
+  return value;
+}
+inline void ButtonBinding::clear_hat() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.hat_ != nullptr) _impl_.hat_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::modlock::wasm::controllers::HatPosition& ButtonBinding::_internal_hat() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::controllers::HatPosition* p = _impl_.hat_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::controllers::HatPosition&>(::modlock::wasm::controllers::_HatPosition_default_instance_);
+}
+inline const ::modlock::wasm::controllers::HatPosition& ButtonBinding::hat() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.ButtonBinding.hat)
+  return _internal_hat();
+}
+inline void ButtonBinding::unsafe_arena_set_allocated_hat(
+    ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.hat_);
+  }
+  _impl_.hat_ = reinterpret_cast<::modlock::wasm::controllers::HatPosition*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.controllers.ButtonBinding.hat)
+}
+inline ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE ButtonBinding::release_hat() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::controllers::HatPosition* released = _impl_.hat_;
+  _impl_.hat_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE ButtonBinding::unsafe_arena_release_hat() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.ButtonBinding.hat)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::controllers::HatPosition* temp = _impl_.hat_;
+  _impl_.hat_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::controllers::HatPosition* PROTOBUF_NONNULL ButtonBinding::_internal_mutable_hat() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.hat_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::controllers::HatPosition>(GetArena());
+    _impl_.hat_ = reinterpret_cast<::modlock::wasm::controllers::HatPosition*>(p);
+  }
+  return _impl_.hat_;
+}
+inline ::modlock::wasm::controllers::HatPosition* PROTOBUF_NONNULL ButtonBinding::mutable_hat()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::controllers::HatPosition* _msg = _internal_mutable_hat();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.ButtonBinding.hat)
+  return _msg;
+}
+inline void ButtonBinding::set_allocated_hat(::modlock::wasm::controllers::HatPosition* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.hat_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+
+  _impl_.hat_ = reinterpret_cast<::modlock::wasm::controllers::HatPosition*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.ButtonBinding.hat)
+}
+
+// -------------------------------------------------------------------
+
+// CommandBinding
+
+// optional string guid = 1;
+inline bool CommandBinding::has_guid() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  return value;
+}
+inline void CommandBinding::clear_guid() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.guid_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline const ::std::string& CommandBinding::guid() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.CommandBinding.guid)
+  return _internal_guid();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void CommandBinding::set_guid(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  _impl_.guid_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.CommandBinding.guid)
+}
+inline ::std::string* PROTOBUF_NONNULL CommandBinding::mutable_guid()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ::std::string* _s = _internal_mutable_guid();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.CommandBinding.guid)
+  return _s;
+}
+inline const ::std::string& CommandBinding::_internal_guid() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.guid_.Get();
+}
+inline void CommandBinding::_internal_set_guid(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.guid_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL CommandBinding::_internal_mutable_guid() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.guid_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE CommandBinding::release_guid() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.CommandBinding.guid)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  auto* released = _impl_.guid_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.guid_.Set("", GetArena());
+  }
+  return released;
+}
+inline void CommandBinding::set_allocated_guid(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  }
+  _impl_.guid_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.guid_.IsDefault()) {
+    _impl_.guid_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.CommandBinding.guid)
+}
+
+// repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+inline int CommandBinding::_internal_axes_size() const {
+  return _internal_axes().size();
+}
+inline int CommandBinding::axes_size() const {
+  return _internal_axes_size();
+}
+inline void CommandBinding::clear_axes() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.axes_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::modlock::wasm::controllers::AxisBinding* PROTOBUF_NONNULL CommandBinding::mutable_axes(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.CommandBinding.axes)
+  return _internal_mutable_axes()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>* PROTOBUF_NONNULL CommandBinding::mutable_axes()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.controllers.CommandBinding.axes)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_axes();
+}
+inline const ::modlock::wasm::controllers::AxisBinding& CommandBinding::axes(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.CommandBinding.axes)
+  return _internal_axes().Get(index);
+}
+inline ::modlock::wasm::controllers::AxisBinding* PROTOBUF_NONNULL CommandBinding::add_axes()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::controllers::AxisBinding* _add =
+      _internal_mutable_axes()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.controllers.CommandBinding.axes)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>& CommandBinding::axes() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.controllers.CommandBinding.axes)
+  return _internal_axes();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>&
+CommandBinding::_internal_axes() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.axes_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::AxisBinding>* PROTOBUF_NONNULL
+CommandBinding::_internal_mutable_axes() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.axes_;
+}
+
+// repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+inline int CommandBinding::_internal_buttons_size() const {
+  return _internal_buttons().size();
+}
+inline int CommandBinding::buttons_size() const {
+  return _internal_buttons_size();
+}
+inline void CommandBinding::clear_buttons() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.buttons_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::modlock::wasm::controllers::ButtonBinding* PROTOBUF_NONNULL CommandBinding::mutable_buttons(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.CommandBinding.buttons)
+  return _internal_mutable_buttons()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>* PROTOBUF_NONNULL CommandBinding::mutable_buttons()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.controllers.CommandBinding.buttons)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_buttons();
+}
+inline const ::modlock::wasm::controllers::ButtonBinding& CommandBinding::buttons(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.CommandBinding.buttons)
+  return _internal_buttons().Get(index);
+}
+inline ::modlock::wasm::controllers::ButtonBinding* PROTOBUF_NONNULL CommandBinding::add_buttons()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::controllers::ButtonBinding* _add =
+      _internal_mutable_buttons()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.controllers.CommandBinding.buttons)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>& CommandBinding::buttons() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.controllers.CommandBinding.buttons)
+  return _internal_buttons();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>&
+CommandBinding::_internal_buttons() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.buttons_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::controllers::ButtonBinding>* PROTOBUF_NONNULL
+CommandBinding::_internal_mutable_buttons() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.buttons_;
+}
+
+// optional uint64 marker = 4;
+inline bool CommandBinding::has_marker() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
+  return value;
+}
+inline void CommandBinding::clear_marker() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.marker_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline ::uint64_t CommandBinding::marker() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.CommandBinding.marker)
+  return _internal_marker();
+}
+inline void CommandBinding::set_marker(::uint64_t value) {
+  _internal_set_marker(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.controllers.CommandBinding.marker)
+}
+inline ::uint64_t CommandBinding::_internal_marker() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.marker_;
+}
+inline void CommandBinding::_internal_set_marker(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.marker_ = value;
 }
 
 // -------------------------------------------------------------------
@@ -4699,7 +6963,7 @@ inline void WatchControllersRequest::clear_player() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.player_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000002U);
 }
 inline ::int32_t WatchControllersRequest::player() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.WatchControllersRequest.player)
@@ -4707,7 +6971,7 @@ inline ::int32_t WatchControllersRequest::player() const {
 }
 inline void WatchControllersRequest::set_player(::int32_t value) {
   _internal_set_player(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.WatchControllersRequest.player)
 }
 inline ::int32_t WatchControllersRequest::_internal_player() const {
@@ -4724,7 +6988,7 @@ inline void WatchControllersRequest::clear_watch() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.watch_ = false;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000004U);
 }
 inline bool WatchControllersRequest::watch() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.controllers.WatchControllersRequest.watch)
@@ -4732,7 +6996,7 @@ inline bool WatchControllersRequest::watch() const {
 }
 inline void WatchControllersRequest::set_watch(bool value) {
   _internal_set_watch(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.controllers.WatchControllersRequest.watch)
 }
 inline bool WatchControllersRequest::_internal_watch() const {
@@ -4742,6 +7006,105 @@ inline bool WatchControllersRequest::_internal_watch() const {
 inline void WatchControllersRequest::_internal_set_watch(bool value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.watch_ = value;
+}
+
+// optional .modlock.wasm.controllers.CommandBinding binding = 3;
+inline bool WatchControllersRequest::has_binding() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.binding_ != nullptr);
+  return value;
+}
+inline void WatchControllersRequest::clear_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.binding_ != nullptr) _impl_.binding_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::wasm::controllers::CommandBinding& WatchControllersRequest::_internal_binding() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::controllers::CommandBinding* p = _impl_.binding_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::controllers::CommandBinding&>(::modlock::wasm::controllers::_CommandBinding_default_instance_);
+}
+inline const ::modlock::wasm::controllers::CommandBinding& WatchControllersRequest::binding() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.controllers.WatchControllersRequest.binding)
+  return _internal_binding();
+}
+inline void WatchControllersRequest::unsafe_arena_set_allocated_binding(
+    ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.binding_);
+  }
+  _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.controllers.WatchControllersRequest.binding)
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE WatchControllersRequest::release_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* released = _impl_.binding_;
+  _impl_.binding_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE WatchControllersRequest::unsafe_arena_release_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.controllers.WatchControllersRequest.binding)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* temp = _impl_.binding_;
+  _impl_.binding_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL WatchControllersRequest::_internal_mutable_binding() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.binding_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::controllers::CommandBinding>(GetArena());
+    _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(p);
+  }
+  return _impl_.binding_;
+}
+inline ::modlock::wasm::controllers::CommandBinding* PROTOBUF_NONNULL WatchControllersRequest::mutable_binding()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::controllers::CommandBinding* _msg = _internal_mutable_binding();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.controllers.WatchControllersRequest.binding)
+  return _msg;
+}
+inline void WatchControllersRequest::set_allocated_binding(::modlock::wasm::controllers::CommandBinding* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.binding_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.binding_ = reinterpret_cast<::modlock::wasm::controllers::CommandBinding*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.controllers.WatchControllersRequest.binding)
 }
 
 #ifdef __GNUC__
@@ -4774,6 +7137,24 @@ struct is_proto_enum<::modlock::wasm::controllers::GamepadButton> : std::true_ty
 template <>
 inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::GamepadButton>() {
   return ::modlock::wasm::controllers::GamepadButton_descriptor();
+}
+template <>
+struct is_proto_enum<::modlock::wasm::controllers::CommandAxis> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::CommandAxis>() {
+  return ::modlock::wasm::controllers::CommandAxis_descriptor();
+}
+template <>
+struct is_proto_enum<::modlock::wasm::controllers::GamepadAxis> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::GamepadAxis>() {
+  return ::modlock::wasm::controllers::GamepadAxis_descriptor();
+}
+template <>
+struct is_proto_enum<::modlock::wasm::controllers::ThresholdDirection> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::controllers::ThresholdDirection>() {
+  return ::modlock::wasm::controllers::ThresholdDirection_descriptor();
 }
 
 }  // namespace protobuf

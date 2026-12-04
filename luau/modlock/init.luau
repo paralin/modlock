@@ -169,6 +169,46 @@ local GamepadButton: { [any]: any } = {
 	touchpad = 17,
 }
 
+-- CommandAxis names one analog field of the player's user command
+-- (CBaseUserCmdPB) that a command binding can drive.
+export type CommandAxis = "forward" | "left" | "up" | "roll"
+local CommandAxis: { [any]: any } = {
+	[1] = "forward",
+	forward = 1,
+	[2] = "left",
+	left = 2,
+	[3] = "up",
+	up = 3,
+	[4] = "roll",
+	roll = 4,
+}
+
+-- GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+export type GamepadAxis = "leftX" | "leftY" | "rightX" | "rightY" | "leftTrigger" | "rightTrigger"
+local GamepadAxis: { [any]: any } = {
+	[1] = "leftX",
+	leftX = 1,
+	[2] = "leftY",
+	leftY = 2,
+	[3] = "rightX",
+	rightX = 3,
+	[4] = "rightY",
+	rightY = 4,
+	[5] = "leftTrigger",
+	leftTrigger = 5,
+	[6] = "rightTrigger",
+	rightTrigger = 6,
+}
+
+-- ThresholdDirection says which side of its threshold holds an axis button.
+export type ThresholdDirection = "above" | "below"
+local ThresholdDirection: { [any]: any } = {
+	[1] = "above",
+	above = 1,
+	[2] = "below",
+	below = 2,
+}
+
 -- MovementAction is a movement fact the game announced for a hero.
 export type MovementAction = "landed" | "ziplineAttached" | "groundDash" | "slide" | "bouncePad" | "dashJump" | "airJump" | "wallJump" | "airDash" | "meleeStarted" | "abilityExecuted"
 local MovementAction: { [any]: any } = {
@@ -1652,6 +1692,89 @@ modlock.ControllerState = {
 		end
 		return value
 	end,
+}
+
+-- AxisBinding drives one command axis from one device axis: a raw axis or
+-- an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+-- entry with neither or both is ignored.
+export type AxisBinding = {
+	-- axis is the command field the value goes to.
+	axis: CommandAxis,
+	-- raw is the index of a raw axis in ControllerState's axes. A radio
+	-- transmitter's channels are its raw axes.
+	raw: number?,
+	-- gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+	-- trigger.
+	gamepad: GamepadAxis?,
+	-- invert negates the value.
+	invert: boolean?,
+}
+
+-- AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+-- three-position switches report themselves as axes. The button goes down
+-- when the axis reaches the threshold from the released side, and up only
+-- once the axis has gone back past the threshold by the hysteresis, so noise
+-- around the threshold never toggles it.
+export type AxisThreshold = {
+	-- raw and gamepad pick the axis read, as in AxisBinding: exactly one is
+	-- set.
+	raw: number?,
+	gamepad: GamepadAxis?,
+	-- direction is the side of the threshold that holds the button.
+	direction: ThresholdDirection,
+	-- threshold is the axis value, -1 to 1, at which the button goes down.
+	threshold: number,
+	-- hysteresis is how far, 0 to 2, the axis must go back past the threshold
+	-- before the button goes up.
+	hysteresis: number?,
+}
+
+-- HatPosition reads a hat as a button, held while the hat points any of the
+-- directions its mask names.
+export type HatPosition = {
+	-- hat is the index of the hat in ControllerState's hats.
+	hat: number,
+	-- mask holds the directions, as ControllerState's hats encode them: 1 up,
+	-- 2 right, 4 down and 8 left.
+	mask: number,
+}
+
+-- ButtonBinding holds command button bits while one device input is held:
+-- a raw button, a gamepad button, an axis past a threshold or a hat
+-- direction. Exactly one source is set; an entry with none or several is
+-- ignored.
+export type ButtonBinding = {
+	-- bits are the command's button bits (buttonstate1) the input holds.
+	bits: number,
+	-- raw is the index of a raw button in ControllerState's buttons.
+	raw: number?,
+	-- gamepad is a button of the gamepad layer.
+	gamepad: GamepadButton?,
+	-- threshold is an axis read as a button.
+	threshold: AxisThreshold?,
+	-- hat is a hat read as a button.
+	hat: HatPosition?,
+}
+
+-- CommandBinding maps one device's inputs to the fields of the player's user
+-- commands. The player's client applies it to each state it reads and hands
+-- the result to its host application, which may carry it in the commands the
+-- game sends, so the server receives the device's input with each command
+-- instead of a round trip later. Modlock itself writes nothing into the
+-- game.
+export type CommandBinding = {
+	-- guid picks the device by its ControllerInfo guid. Empty picks the
+	-- attached device with the lowest id that has every input the binding
+	-- reads.
+	guid: string?,
+	-- axes drives each command axis at most once; a later entry for the same
+	-- axis is ignored.
+	axes: { AxisBinding }?,
+	-- buttons holds command button bits.
+	buttons: { ButtonBinding }?,
+	-- marker holds button bits on every command the binding drives, so the
+	-- server can tell such a command from one without the device's input.
+	marker: number?,
 }
 
 -- Controller is one device as a mod reads it.
@@ -3730,8 +3853,10 @@ export type Player = {
 	-- watchControllers adds a player's controllers to the controller lists of
 	-- each Frame event, or removes them. The player's client reads the devices
 	-- only while some mod watches them, and until it answers the player is
-	-- listed with no stream.
-	watchControllers: (self: Player, watch: boolean) -> boolean,
+	-- listed with no stream. A watch may carry a command binding, which the
+	-- client applies to the player's device for its host application to carry
+	-- in the player's commands.
+	watchControllers: (self: Player, watch: boolean, binding: CommandBinding?) -> boolean,
 	-- connection returns the player's connection: their name, Steam ID, whether
 	-- they are a bot and whether they finished joining. It returns nil when
 	-- nobody holds the slot.
@@ -4247,9 +4372,11 @@ end
 -- watchControllers adds a player's controllers to the controller lists of
 -- each Frame event, or removes them. The player's client reads the devices
 -- only while some mod watches them, and until it answers the player is
--- listed with no stream.
-function Player.watchControllers(self: Player, watch: boolean): boolean
-	return call("WatchControllers", "WatchControllersRequest", { player = self, watch = watch }) ~= nil
+-- listed with no stream. A watch may carry a command binding, which the
+-- client applies to the player's device for its host application to carry
+-- in the player's commands.
+function Player.watchControllers(self: Player, watch: boolean, binding: CommandBinding?): boolean
+	return call("WatchControllers", "WatchControllersRequest", { player = self, watch = watch, binding = binding }) ~= nil
 end
 
 modlock.Player = Player
@@ -5321,6 +5448,36 @@ schema.ControllerState = {
 	{ number = 6, name = "released", kind = "uint32", repeated = true },
 	{ number = 7, name = "gamepad", kind = "message", message = "Gamepad" },
 }
+schema.AxisBinding = {
+	{ number = 1, name = "axis", kind = "enum", enum = CommandAxis },
+	{ number = 2, name = "raw", kind = "uint32", optional = true },
+	{ number = 3, name = "gamepad", kind = "enum", optional = true, enum = GamepadAxis },
+	{ number = 4, name = "invert", kind = "bool", optional = true },
+}
+schema.AxisThreshold = {
+	{ number = 1, name = "raw", kind = "uint32", optional = true },
+	{ number = 2, name = "gamepad", kind = "enum", optional = true, enum = GamepadAxis },
+	{ number = 3, name = "direction", kind = "enum", enum = ThresholdDirection },
+	{ number = 4, name = "threshold", kind = "float" },
+	{ number = 5, name = "hysteresis", kind = "float", optional = true },
+}
+schema.HatPosition = {
+	{ number = 1, name = "hat", kind = "uint32" },
+	{ number = 2, name = "mask", kind = "uint32" },
+}
+schema.ButtonBinding = {
+	{ number = 1, name = "bits", kind = "uint64" },
+	{ number = 2, name = "raw", kind = "uint32", optional = true },
+	{ number = 3, name = "gamepad", kind = "enum", optional = true, enum = GamepadButton },
+	{ number = 4, name = "threshold", kind = "message", optional = true, message = "AxisThreshold" },
+	{ number = 5, name = "hat", kind = "message", optional = true, message = "HatPosition" },
+}
+schema.CommandBinding = {
+	{ number = 1, name = "guid", kind = "string", optional = true },
+	{ number = 2, name = "axes", kind = "message", repeated = true, message = "AxisBinding" },
+	{ number = 3, name = "buttons", kind = "message", repeated = true, message = "ButtonBinding" },
+	{ number = 4, name = "marker", kind = "uint64", optional = true },
+}
 schema.Controller = {
 	{ number = 1, name = "info", kind = "message", message = "ControllerInfo" },
 	{ number = 2, name = "state", kind = "message", message = "ControllerState" },
@@ -5334,6 +5491,7 @@ schema.PlayerControllers = {
 schema.WatchControllersRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "watch", kind = "bool" },
+	{ number = 3, name = "binding", kind = "message", optional = true, message = "CommandBinding" },
 }
 schema.MovementSample = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },

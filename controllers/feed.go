@@ -46,9 +46,10 @@ func (h *Hub) ServeFeed(guest string, strm SRPCControllerFeed_FeedStream) error 
 
 // FeedHost streams this PC's controllers to a game server for the player
 // whose game this peer carries, reading them only while the server's mods
-// watch, until ctx ends. A server that serves no feed, or one that drops it,
-// leaves the player with no controllers and the game playing on.
-func FeedHost(ctx context.Context, host SRPCControllerFeedClient) {
+// watch, until ctx ends, and passes the commands of the mods' binding to
+// commands, when it is not nil. A server that serves no feed, or one that
+// drops it, leaves the player with no controllers and the game playing on.
+func FeedHost(ctx context.Context, host SRPCControllerFeedClient, commands CommandSink) {
 	// Open the stream; the server binds it to this peer's game connection.
 	strm, err := host.Feed(ctx)
 	if err != nil {
@@ -56,8 +57,8 @@ func FeedHost(ctx context.Context, host SRPCControllerFeedClient) {
 	}
 	defer strm.Close()
 
-	// Follow the server's want, keeping only the latest epoch.
-	wants := make(chan uint32, 1)
+	// Follow the server's want, keeping only the latest.
+	wants := make(chan *pb.ControllerWant, 1)
 	go func() {
 		defer close(wants)
 		for {
@@ -65,33 +66,26 @@ func FeedHost(ctx context.Context, host SRPCControllerFeedClient) {
 			if err != nil {
 				return
 			}
-			select {
-			case <-wants:
-			default:
-			}
-			wants <- want.GetEpoch()
+			latest(wants, want)
 		}
 	}()
 
 	// Read the devices while wanted.
-	_ = Serve(ctx, nil, wants, strm.Send)
+	_ = Serve(ctx, nil, wants, strm.Send, commands)
 }
 
 // FeedLocal streams this PC's controllers to the host's own player on the
 // game server this program runs, reading them only while the server's mods
-// watch, until ctx ends.
-func FeedLocal(ctx context.Context, hub *Hub) {
-	// Follow the host player's want, keeping only the latest epoch.
+// watch, until ctx ends, and passes the commands of the mods' binding to
+// commands, when it is not nil.
+func FeedLocal(ctx context.Context, hub *Hub, commands CommandSink) {
+	// Follow the host player's want, keeping only the latest.
 	feed := hub.Open("")
 	defer feed.Close()
-	wants := make(chan uint32, 1)
+	wants := make(chan *pb.ControllerWant, 1)
 	go func() {
 		_ = feed.Serve(ctx, func(want *pb.ControllerWant) error {
-			select {
-			case <-wants:
-			default:
-			}
-			wants <- want.GetEpoch()
+			latest(wants, want)
 			return nil
 		})
 	}()
@@ -100,5 +94,15 @@ func FeedLocal(ctx context.Context, hub *Hub) {
 	_ = Serve(ctx, nil, wants, func(frame *pb.ControllerFrame) error {
 		feed.Frame(frame)
 		return nil
-	})
+	}, commands)
+}
+
+// latest replaces the want waiting in wants, a channel of one, with want.
+// Only its sender fills wants, so the send never blocks.
+func latest(wants chan *pb.ControllerWant, want *pb.ControllerWant) {
+	select {
+	case <-wants:
+	default:
+	}
+	wants <- want
 }

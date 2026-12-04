@@ -245,6 +245,154 @@ message ControllerWant {
   // The client answers each new epoch with a full frame, so a watch that ends
   // and starts again before the client hears either still gets a full frame.
   uint32 epoch = 2;
+
+  // Binding is the command binding the watching mods set, which the client
+  // applies to its devices for the host application, or empty when none is
+  // set. A change of binding keeps the epoch.
+  CommandBinding binding = 3;
+}
+
+// CommandAxis names one analog field of the player's user command
+// (CBaseUserCmdPB) that a command binding can drive.
+enum CommandAxis {
+  // COMMAND_AXIS_UNKNOWN is no field; a binding entry naming it is ignored.
+  COMMAND_AXIS_UNKNOWN = 0;
+
+  // COMMAND_AXIS_FORWARD is forwardmove.
+  COMMAND_AXIS_FORWARD = 1;
+
+  // COMMAND_AXIS_LEFT is leftmove.
+  COMMAND_AXIS_LEFT = 2;
+
+  // COMMAND_AXIS_UP is upmove.
+  COMMAND_AXIS_UP = 3;
+
+  // COMMAND_AXIS_ROLL is the roll of viewangles, its z component.
+  COMMAND_AXIS_ROLL = 4;
+}
+
+// GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+enum GamepadAxis {
+  // GAMEPAD_AXIS_UNKNOWN is no axis; a binding entry naming it is ignored.
+  GAMEPAD_AXIS_UNKNOWN = 0;
+
+  // GAMEPAD_AXIS_LEFT_X and the others are Gamepad's fields of that name.
+  GAMEPAD_AXIS_LEFT_X = 1;
+  GAMEPAD_AXIS_LEFT_Y = 2;
+  GAMEPAD_AXIS_RIGHT_X = 3;
+  GAMEPAD_AXIS_RIGHT_Y = 4;
+  GAMEPAD_AXIS_LEFT_TRIGGER = 5;
+  GAMEPAD_AXIS_RIGHT_TRIGGER = 6;
+}
+
+// AxisBinding drives one command axis from one device axis: a raw axis or
+// an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+// entry with neither or both is ignored.
+message AxisBinding {
+  // Axis is the command field the value goes to.
+  CommandAxis axis = 1;
+
+  // Raw is the index of a raw axis in ControllerState's axes. A radio
+  // transmitter's channels are its raw axes.
+  optional uint32 raw = 2;
+
+  // Gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+  // trigger.
+  optional GamepadAxis gamepad = 3;
+
+  // Invert negates the value.
+  optional bool invert = 4;
+}
+
+// ThresholdDirection says which side of its threshold holds an axis button.
+enum ThresholdDirection {
+  // THRESHOLD_DIRECTION_UNKNOWN is no side; a binding entry naming it is
+  // ignored.
+  THRESHOLD_DIRECTION_UNKNOWN = 0;
+
+  // THRESHOLD_DIRECTION_ABOVE holds the button at or above the threshold.
+  THRESHOLD_DIRECTION_ABOVE = 1;
+
+  // THRESHOLD_DIRECTION_BELOW holds the button at or below the threshold.
+  THRESHOLD_DIRECTION_BELOW = 2;
+}
+
+// AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+// three-position switches report themselves as axes. The button goes down
+// when the axis reaches the threshold from the released side, and up only
+// once the axis has gone back past the threshold by the hysteresis, so noise
+// around the threshold never toggles it.
+message AxisThreshold {
+  // Raw and Gamepad pick the axis read, as in AxisBinding: exactly one is
+  // set.
+  optional uint32 raw = 1;
+  optional GamepadAxis gamepad = 2;
+
+  // Direction is the side of the threshold that holds the button.
+  ThresholdDirection direction = 3;
+
+  // Threshold is the axis value, -1 to 1, at which the button goes down.
+  float threshold = 4;
+
+  // Hysteresis is how far, 0 to 2, the axis must go back past the threshold
+  // before the button goes up.
+  optional float hysteresis = 5;
+}
+
+// HatPosition reads a hat as a button, held while the hat points any of the
+// directions its mask names.
+message HatPosition {
+  // Hat is the index of the hat in ControllerState's hats.
+  uint32 hat = 1;
+
+  // Mask holds the directions, as ControllerState's hats encode them: 1 up,
+  // 2 right, 4 down and 8 left.
+  uint32 mask = 2;
+}
+
+// ButtonBinding holds command button bits while one device input is held:
+// a raw button, a gamepad button, an axis past a threshold or a hat
+// direction. Exactly one source is set; an entry with none or several is
+// ignored.
+message ButtonBinding {
+  // Bits are the command's button bits (buttonstate1) the input holds.
+  uint64 bits = 1;
+
+  // Raw is the index of a raw button in ControllerState's buttons.
+  optional uint32 raw = 2;
+
+  // Gamepad is a button of the gamepad layer.
+  optional GamepadButton gamepad = 3;
+
+  // Threshold is an axis read as a button.
+  optional AxisThreshold threshold = 4;
+
+  // Hat is a hat read as a button.
+  optional HatPosition hat = 5;
+}
+
+// CommandBinding maps one device's inputs to the fields of the player's user
+// commands. The player's client applies it to each state it reads and hands
+// the result to its host application, which may carry it in the commands the
+// game sends, so the server receives the device's input with each command
+// instead of a round trip later. Modlock itself writes nothing into the
+// game.
+message CommandBinding {
+  // Guid picks the device by its ControllerInfo guid. Empty picks the
+  // attached device with the lowest id that has every input the binding
+  // reads.
+  optional string guid = 1;
+
+  // Axes drives each command axis at most once; a later entry for the same
+  // axis is ignored.
+  repeated AxisBinding axes = 2;
+
+  // Buttons holds command button bits.
+  repeated ButtonBinding buttons = 3;
+
+  // Marker holds button bits on every command the binding drives, so the
+  // server can tell such a command from one without the device's input.
+  optional uint64 marker = 4;
 }
 
 // ControllerWants is every player whose controllers some mod watches. A
@@ -304,4 +452,10 @@ message WatchControllersRequest {
 
   // Watch is true to start watching and false to stop.
   bool watch = 2;
+
+  // Binding sets this mod's command binding for the player while it
+  // watches, replacing the one it set before; a watch without one clears
+  // it. The client applies the binding most recently set by a mod that
+  // still watches.
+  optional CommandBinding binding = 3;
 }

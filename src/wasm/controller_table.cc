@@ -22,15 +22,24 @@ void ControllerTable::Listen(Wanted wanted) {
   Publish();
 }
 
-void ControllerTable::Watch(const void* watcher, int32_t slot, bool watch) {
+void ControllerTable::Watch(const void* watcher, int32_t slot, bool watch,
+                            const controllers::CommandBinding* binding) {
   // A stop forgets the watcher, and the last one the slot's copy.
   if (!watch) {
     const auto found = streams_.find(slot);
-    if (found == streams_.end() || found->second.watchers.erase(watcher) == 0) {
+    if (found == streams_.end()) {
       return;
     }
+    const auto mine = found->second.watchers.find(watcher);
+    if (mine == found->second.watchers.end()) {
+      return;
+    }
+    const bool bound = mine->second.bound != 0;
+    found->second.watchers.erase(mine);
     if (found->second.watchers.empty()) {
       streams_.erase(found);
+      Publish();
+    } else if (bound) {
       Publish();
     }
     return;
@@ -39,18 +48,40 @@ void ControllerTable::Watch(const void* watcher, int32_t slot, bool watch) {
   // The first watcher of a slot starts its next epoch.
   auto& stream = streams_[slot];
   const bool first = stream.watchers.empty();
-  if (!stream.watchers.try_emplace(watcher).second || !first) {
+  const auto [mine, added] = stream.watchers.try_emplace(watcher);
+  if (first) {
+    stream.epoch = ++epochs_[slot];
+  }
+
+  // Keep the watcher's binding; a new one, or a cleared one, may change the
+  // slot's want.
+  auto& entry = mine->second;
+  const bool had = entry.bound != 0;
+  if (binding != nullptr && had &&
+      entry.binding.SerializeAsString() == binding->SerializeAsString()) {
     return;
   }
-  stream.epoch = ++epochs_[slot];
-  Publish();
+  if (binding != nullptr) {
+    entry.binding = *binding;
+    entry.bound = ++binds_;
+  } else {
+    entry.binding.Clear();
+    entry.bound = 0;
+  }
+  if (first || binding != nullptr || had) {
+    Publish();
+  }
 }
 
 void ControllerTable::Release(const void* watcher) {
   bool changed = false;
   for (auto it = streams_.begin(); it != streams_.end();) {
     // Forget the watcher, and each slot it watched alone.
-    it->second.watchers.erase(watcher);
+    const auto mine = it->second.watchers.find(watcher);
+    if (mine != it->second.watchers.end()) {
+      changed = changed || mine->second.bound != 0;
+      it->second.watchers.erase(mine);
+    }
     if (it->second.watchers.empty()) {
       it = streams_.erase(it);
       changed = true;
@@ -112,7 +143,7 @@ void ControllerTable::Read(const void* watcher,
     }
 
     // List each device with the edges this watcher has not read.
-    auto& edges = mine->second;
+    auto& edges = mine->second.edges;
     for (const auto& [id, device] : stream.devices) {
       auto* controller = player->add_controllers();
       *controller = device;
@@ -157,14 +188,15 @@ void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFr
       listed.insert(info.id());
     }
     std::erase_if(stream.devices, [&](const auto& entry) { return !listed.contains(entry.first); });
-    for (auto& [watcher, edges] : stream.watchers) {
-      std::erase_if(edges, [&](const auto& entry) { return !listed.contains(entry.first); });
+    for (auto& [watcher, entry] : stream.watchers) {
+      std::erase_if(entry.edges,
+                    [&](const auto& device) { return !listed.contains(device.first); });
     }
   }
   for (const auto id : frame.removed()) {
     stream.devices.erase(id);
-    for (auto& [watcher, edges] : stream.watchers) {
-      edges.erase(id);
+    for (auto& [watcher, entry] : stream.watchers) {
+      entry.edges.erase(id);
     }
   }
 
@@ -181,8 +213,8 @@ void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFr
     if (device == stream.devices.end()) {
       continue;
     }
-    for (auto& [watcher, edges] : stream.watchers) {
-      auto& unread = edges[state.id()];
+    for (auto& [watcher, entry] : stream.watchers) {
+      auto& unread = entry.edges[state.id()];
       Append(unread.pressed, state.pressed());
       Append(unread.released, state.released());
       for (const auto button : state.gamepad().pressed()) {
@@ -213,8 +245,8 @@ void ControllerTable::Drop(Stream& stream) {
   stream.reason.clear();
   stream.focused = false;
   stream.devices.clear();
-  for (auto& [watcher, edges] : stream.watchers) {
-    edges.clear();
+  for (auto& [watcher, entry] : stream.watchers) {
+    entry.edges.clear();
   }
 }
 
@@ -227,8 +259,21 @@ void ControllerTable::Publish() const {
     auto* want = wants.add_wants();
     want->set_player(slot);
     want->set_epoch(stream.epoch);
+    if (const auto* binding = Binding(stream)) {
+      *want->mutable_binding() = *binding;
+    }
   }
   wanted_(wants);
+}
+
+const controllers::CommandBinding* ControllerTable::Binding(const Stream& stream) {
+  const Watcher* newest = nullptr;
+  for (const auto& [watcher, entry] : stream.watchers) {
+    if (entry.bound != 0 && (newest == nullptr || entry.bound > newest->bound)) {
+      newest = &entry;
+    }
+  }
+  return newest == nullptr ? nullptr : &newest->binding;
 }
 
 }  // namespace modlock::wasm

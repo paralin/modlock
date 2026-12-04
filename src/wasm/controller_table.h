@@ -38,8 +38,8 @@ class ControllerTable {
 
   using Clock = std::chrono::steady_clock;
 
-  // Wanted is called with every wanted slot and its epoch each time the set
-  // changes.
+  // Wanted is called with every wanted slot, its epoch and its command
+  // binding each time one of them changes.
   using Wanted = std::function<void(const controllers::ControllerWants&)>;
 
   // Listen sends each later change of the wanted slots to wanted, and the
@@ -47,8 +47,12 @@ class ControllerTable {
   void Listen(Wanted wanted);
 
   // Watch starts or stops watcher's watch of slot. The first watcher starts a
-  // new epoch and the last one drops the slot's copy.
-  void Watch(const void* watcher, int32_t slot, bool watch);
+  // new epoch and the last one drops the slot's copy. A watch sets the
+  // watcher's command binding to binding, or clears it when binding is null;
+  // the slot's want carries the binding set most recently by a watcher that
+  // still holds one, and a change of it keeps the epoch.
+  void Watch(const void* watcher, int32_t slot, bool watch,
+             const controllers::CommandBinding* binding = nullptr);
 
   // Release stops every watch watcher holds, as when its mod stops.
   void Release(const void* watcher);
@@ -74,12 +78,20 @@ class ControllerTable {
     std::vector<controllers::GamepadButton> pad_released;
   };
 
-  // Stream is one watched slot: its watchers, each one's unread edges by
-  // device, and the copy of the client's devices by id once a full frame of
-  // the current epoch synced it. Before that, answer is the state the
-  // client's reader last reported, with its reason.
+  // Watcher is one watcher of a slot: its unread edges by device, and the
+  // command binding it set with the order of setting it, zero for none.
+  struct Watcher {
+    std::map<uint32_t, Edges> edges;
+    controllers::CommandBinding binding;
+    uint64_t bound = 0;
+  };
+
+  // Stream is one watched slot: its watchers, and the copy of the client's
+  // devices by id once a full frame of the current epoch synced it. Before
+  // that, answer is the state the client's reader last reported, with its
+  // reason.
   struct Stream {
-    std::map<const void*, std::map<uint32_t, Edges>> watchers;
+    std::map<const void*, Watcher> watchers;
     uint32_t epoch = 0;
     bool synced = false;
     controllers::ControllerStream answer = controllers::CONTROLLER_STREAM_NONE;
@@ -98,10 +110,15 @@ class ControllerTable {
   // Publish sends the wanted slots to the listener.
   void Publish() const;
 
+  // Binding returns the binding stream's want carries, or null.
+  static const controllers::CommandBinding* Binding(const Stream& stream);
+
   // streams_ holds each watched slot, and epochs_ each slot's last epoch,
   // which outlives its watches so an epoch never repeats.
   std::map<int32_t, Stream> streams_;
   std::map<int32_t, uint32_t> epochs_;
+  // binds_ counts the bindings set, ordering them.
+  uint64_t binds_ = 0;
   Wanted wanted_;
 };
 

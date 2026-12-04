@@ -35,8 +35,8 @@ type Hub struct {
 	mu sync.Mutex
 	// players maps each joined player's slot to its client.
 	players map[int32]client
-	// wants maps each watched slot to its epoch.
-	wants map[int32]uint32
+	// wants maps each watched slot to the server's want for it.
+	wants map[int32]*pb.ControllerWant
 	// forwards maps each guest to the addresses of the sockets that forward
 	// its game streams, each counted by its open streams.
 	forwards map[string]map[string]int
@@ -75,7 +75,7 @@ func NewHub(send func(*pb.ControllerFrames)) *Hub {
 	return &Hub{
 		send:     send,
 		players:  make(map[int32]client),
-		wants:    make(map[int32]uint32),
+		wants:    make(map[int32]*pb.ControllerWant),
 		forwards: make(map[string]map[string]int),
 		members:  make(map[string]uint64),
 		feeds:    make(map[*Feed]struct{}),
@@ -112,7 +112,7 @@ func (h *Hub) Wanted(wants *pb.ControllerWants) {
 	defer h.mu.Unlock()
 	clear(h.wants)
 	for _, want := range wants.GetWants() {
-		h.wants[want.GetPlayer()] = want.GetEpoch()
+		h.wants[want.GetPlayer()] = want
 	}
 	h.rebind()
 }
@@ -203,17 +203,18 @@ func (f *Feed) Close() {
 	h.bind(f, -1)
 }
 
-// Want returns the feed's slot, or -1, and the epoch the mods watch it at,
-// zero when they do not.
-func (f *Feed) Want() (int32, uint32) {
-	// Read the slot and its epoch together.
+// Want returns the feed's want: its slot, or -1, with the epoch the mods
+// watch it at, zero when they do not, and their command binding.
+func (f *Feed) Want() *pb.ControllerWant {
+	// Read the slot and its want together.
 	h := f.hub
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if f.bound < 0 {
-		return -1, 0
+		return &pb.ControllerWant{Player: -1}
 	}
-	return f.bound, h.wants[f.bound]
+	want := h.wants[f.bound]
+	return &pb.ControllerWant{Player: f.bound, Epoch: want.GetEpoch(), Binding: want.GetBinding()}
 }
 
 // Frame passes a frame from the feed to its slot's player while the mods
@@ -223,7 +224,7 @@ func (f *Feed) Frame(frame *pb.ControllerFrame) {
 	h := f.hub
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if f.bound < 0 || h.wants[f.bound] == 0 {
+	if f.bound < 0 || h.wants[f.bound].GetEpoch() == 0 {
 		return
 	}
 
@@ -236,9 +237,8 @@ func (f *Feed) Frame(frame *pb.ControllerFrame) {
 func (f *Feed) Serve(ctx context.Context, want func(*pb.ControllerWant) error) error {
 	sent := &pb.ControllerWant{Player: -2}
 	for {
-		slot, epoch := f.Want()
-		if slot != sent.GetPlayer() || epoch != sent.GetEpoch() {
-			sent = &pb.ControllerWant{Player: slot, Epoch: epoch}
+		if next := f.Want(); !next.EqualVT(sent) {
+			sent = next
 			if err := want(sent); err != nil {
 				return err
 			}

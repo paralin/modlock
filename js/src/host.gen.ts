@@ -189,6 +189,27 @@ export type GamepadButton =
   | 'misc'
   | 'touchpad'
 
+/** gamepadButtonValues encodes each GamepadButton. */
+const gamepadButtonValues: Record<GamepadButton, controllersPb.GamepadButton> = {
+  south: 1,
+  east: 2,
+  west: 3,
+  north: 4,
+  back: 5,
+  guide: 6,
+  start: 7,
+  leftStick: 8,
+  rightStick: 9,
+  leftShoulder: 10,
+  rightShoulder: 11,
+  dpadUp: 12,
+  dpadDown: 13,
+  dpadLeft: 14,
+  dpadRight: 15,
+  misc: 16,
+  touchpad: 17,
+}
+
 /** gamepadButtonNames decodes each GamepadButton; an unknown value has no name. */
 const gamepadButtonNames: Partial<Record<number, GamepadButton>> = {
   1: 'south',
@@ -208,6 +229,56 @@ const gamepadButtonNames: Partial<Record<number, GamepadButton>> = {
   15: 'dpadRight',
   16: 'misc',
   17: 'touchpad',
+}
+
+/**
+ * CommandAxis names one analog field of the player's user command
+ * (CBaseUserCmdPB) that a command binding can drive.
+ */
+export type CommandAxis =
+  | 'forward'
+  | 'left'
+  | 'up'
+  | 'roll'
+
+/** commandAxisValues encodes each CommandAxis. */
+const commandAxisValues: Record<CommandAxis, controllersPb.CommandAxis> = {
+  forward: 1,
+  left: 2,
+  up: 3,
+  roll: 4,
+}
+
+/** GamepadAxis names one axis of the gamepad layout, as Gamepad carries it. */
+export type GamepadAxis =
+  | 'leftX'
+  | 'leftY'
+  | 'rightX'
+  | 'rightY'
+  | 'leftTrigger'
+  | 'rightTrigger'
+
+/** gamepadAxisValues encodes each GamepadAxis. */
+const gamepadAxisValues: Record<GamepadAxis, controllersPb.GamepadAxis> = {
+  leftX: 1,
+  leftY: 2,
+  rightX: 3,
+  rightY: 4,
+  leftTrigger: 5,
+  rightTrigger: 6,
+}
+
+/**
+ * ThresholdDirection says which side of its threshold holds an axis button.
+ */
+export type ThresholdDirection =
+  | 'above'
+  | 'below'
+
+/** thresholdDirectionValues encodes each ThresholdDirection. */
+const thresholdDirectionValues: Record<ThresholdDirection, controllersPb.ThresholdDirection> = {
+  above: 1,
+  below: 2,
 }
 
 /** MovementAction is a movement fact the game announced for a hero. */
@@ -2075,6 +2146,157 @@ export const ControllerState = {
   of(fields: Partial<ControllerState> = {}): ControllerState {
     return { ...fromControllerState({}), ...fields }
   },
+}
+
+/**
+ * AxisBinding drives one command axis from one device axis: a raw axis or
+ * an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+ * entry with neither or both is ignored.
+ */
+export interface AxisBinding {
+  /** axis is the command field the value goes to. */
+  axis: CommandAxis
+  /**
+   * raw is the index of a raw axis in ControllerState's axes. A radio
+   * transmitter's channels are its raw axes.
+   */
+  raw?: number
+  /**
+   * gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+   * trigger.
+   */
+  gamepad?: GamepadAxis
+  /** invert negates the value. */
+  invert?: boolean
+}
+
+/** toAxisBinding encodes an AxisBinding. */
+function toAxisBinding(value: AxisBinding): controllersPb.AxisBinding {
+  return {
+    axis: commandAxisValues[value.axis],
+    raw: value.raw,
+    gamepad: value.gamepad === undefined ? undefined : gamepadAxisValues[value.gamepad],
+    invert: value.invert,
+  }
+}
+
+/**
+ * AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+ * three-position switches report themselves as axes. The button goes down
+ * when the axis reaches the threshold from the released side, and up only
+ * once the axis has gone back past the threshold by the hysteresis, so noise
+ * around the threshold never toggles it.
+ */
+export interface AxisThreshold {
+  /**
+   * raw and gamepad pick the axis read, as in AxisBinding: exactly one is
+   * set.
+   */
+  raw?: number
+  gamepad?: GamepadAxis
+  /** direction is the side of the threshold that holds the button. */
+  direction: ThresholdDirection
+  /** threshold is the axis value, -1 to 1, at which the button goes down. */
+  threshold: number
+  /**
+   * hysteresis is how far, 0 to 2, the axis must go back past the threshold
+   * before the button goes up.
+   */
+  hysteresis?: number
+}
+
+/** toAxisThreshold encodes an AxisThreshold. */
+function toAxisThreshold(value: AxisThreshold): controllersPb.AxisThreshold {
+  return {
+    raw: value.raw,
+    gamepad: value.gamepad === undefined ? undefined : gamepadAxisValues[value.gamepad],
+    direction: thresholdDirectionValues[value.direction],
+    threshold: value.threshold,
+    hysteresis: value.hysteresis,
+  }
+}
+
+/**
+ * HatPosition reads a hat as a button, held while the hat points any of the
+ * directions its mask names.
+ */
+export interface HatPosition {
+  /** hat is the index of the hat in ControllerState's hats. */
+  hat: number
+  /**
+   * mask holds the directions, as ControllerState's hats encode them: 1 up,
+   * 2 right, 4 down and 8 left.
+   */
+  mask: number
+}
+
+/**
+ * ButtonBinding holds command button bits while one device input is held:
+ * a raw button, a gamepad button, an axis past a threshold or a hat
+ * direction. Exactly one source is set; an entry with none or several is
+ * ignored.
+ */
+export interface ButtonBinding {
+  /** bits are the command's button bits (buttonstate1) the input holds. */
+  bits: bigint
+  /** raw is the index of a raw button in ControllerState's buttons. */
+  raw?: number
+  /** gamepad is a button of the gamepad layer. */
+  gamepad?: GamepadButton
+  /** threshold is an axis read as a button. */
+  threshold?: AxisThreshold
+  /** hat is a hat read as a button. */
+  hat?: HatPosition
+}
+
+/** toButtonBinding encodes a ButtonBinding. */
+function toButtonBinding(value: ButtonBinding): controllersPb.ButtonBinding {
+  return {
+    bits: value.bits,
+    raw: value.raw,
+    gamepad: value.gamepad === undefined ? undefined : gamepadButtonValues[value.gamepad],
+    threshold: value.threshold === undefined ? undefined : toAxisThreshold(value.threshold),
+    hat: value.hat,
+  }
+}
+
+/**
+ * CommandBinding maps one device's inputs to the fields of the player's user
+ * commands. The player's client applies it to each state it reads and hands
+ * the result to its host application, which may carry it in the commands the
+ * game sends, so the server receives the device's input with each command
+ * instead of a round trip later. Modlock itself writes nothing into the
+ * game.
+ */
+export interface CommandBinding {
+  /**
+   * guid picks the device by its ControllerInfo guid. Empty picks the
+   * attached device with the lowest id that has every input the binding
+   * reads.
+   */
+  guid?: string
+  /**
+   * axes drives each command axis at most once; a later entry for the same
+   * axis is ignored.
+   */
+  axes?: readonly AxisBinding[]
+  /** buttons holds command button bits. */
+  buttons?: readonly ButtonBinding[]
+  /**
+   * marker holds button bits on every command the binding drives, so the
+   * server can tell such a command from one without the device's input.
+   */
+  marker?: bigint
+}
+
+/** toCommandBinding encodes a CommandBinding. */
+function toCommandBinding(value: CommandBinding): controllersPb.CommandBinding {
+  return {
+    guid: value.guid,
+    axes: value.axes?.map((v) => toAxisBinding(v)),
+    buttons: value.buttons?.map((v) => toButtonBinding(v)),
+    marker: value.marker,
+  }
 }
 
 /** Controller is one device as a mod reads it. */
@@ -5103,10 +5325,12 @@ export class Player {
    * watchControllers adds a player's controllers to the controller lists of
    * each Frame event, or removes them. The player's client reads the devices
    * only while some mod watches them, and until it answers the player is
-   * listed with no stream.
+   * listed with no stream. A watch may carry a command binding, which the
+   * client applies to the player's device for its host application to carry
+   * in the player's commands.
    */
-  watchControllers(watch: boolean): boolean {
-    return call('WatchControllers', controllersPb.WatchControllersRequest.toBinary({ player: this.slot, watch })) !== undefined
+  watchControllers(watch: boolean, binding?: CommandBinding): boolean {
+    return call('WatchControllers', controllersPb.WatchControllersRequest.toBinary({ player: this.slot, watch, binding: binding === undefined ? undefined : toCommandBinding(binding) })) !== undefined
   }
 }
 

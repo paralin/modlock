@@ -52,6 +52,6 @@ func observeControllers(c *cli.Context, out *printer, feed *hostFeed) func(runni
 				}
 			}
 		}()
-		go controllers.FeedLocal(c.Context, hub)
+		go controllers.FeedLocal(c.Context, hub, nil)
 	}
 }

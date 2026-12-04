@@ -271,7 +271,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	if err != nil {
 		return err
 	}
-	go controllers.FeedLocal(ctx, hub)
+	go controllers.FeedLocal(ctx, hub, nil)
 	release, err := s.node.GetBus().AddController(ctx, h, nil)
 	if err != nil {
 		return err
@@ -498,7 +498,7 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 	// Feed the player's controllers while the host's mods watch them.
 	feed, stopFeed := context.WithCancel(ctx)
 	defer stopFeed()
-	go controllers.FeedHost(feed, controllers.NewSRPCControllerFeedClient(srpc.NewClient(stream_srpc.NewOpenStreamFunc(s.node.GetBus(), controllers.FeedProtocolID, s.local, code.Host, 0))))
+	go controllers.FeedHost(feed, controllers.NewSRPCControllerFeedClient(srpc.NewClient(stream_srpc.NewOpenStreamFunc(s.node.GetBus(), controllers.FeedProtocolID, s.local, code.Host, 0))), nil)
 
 	// Report the game's arrival, then hold until it leaves.
 	select {

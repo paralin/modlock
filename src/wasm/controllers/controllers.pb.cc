@@ -30,31 +30,31 @@ namespace modlock {
 namespace wasm {
 namespace controllers {
 
-inline constexpr WatchControllersRequest::Impl_::Impl_(
+inline constexpr HatPosition::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
-        player_{0},
-        watch_{false} {}
+        hat_{0u},
+        mask_{0u} {}
 
 template <typename>
-PROTOBUF_CONSTEXPR WatchControllersRequest::WatchControllersRequest(::_pbi::ConstantInitialized)
+PROTOBUF_CONSTEXPR HatPosition::HatPosition(::_pbi::ConstantInitialized)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(WatchControllersRequest_class_data_.base()),
+    : ::google::protobuf::Message(HatPosition_class_data_.base()),
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(),
 #endif  // PROTOBUF_CUSTOM_VTABLE
       _impl_(::_pbi::ConstantInitialized()) {
 }
-struct WatchControllersRequestDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR WatchControllersRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~WatchControllersRequestDefaultTypeInternal() {}
+struct HatPositionDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR HatPositionDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~HatPositionDefaultTypeInternal() {}
   union {
-    WatchControllersRequest _instance;
+    HatPosition _instance;
   };
 };
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 WatchControllersRequestDefaultTypeInternal _WatchControllersRequest_default_instance_;
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 HatPositionDefaultTypeInternal _HatPosition_default_instance_;
 
 inline constexpr Gamepad::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -91,32 +91,6 @@ struct GamepadDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 GamepadDefaultTypeInternal _Gamepad_default_instance_;
-
-inline constexpr ControllerWant::Impl_::Impl_(
-    ::_pbi::ConstantInitialized) noexcept
-      : _cached_size_{0},
-        player_{0},
-        epoch_{0u} {}
-
-template <typename>
-PROTOBUF_CONSTEXPR ControllerWant::ControllerWant(::_pbi::ConstantInitialized)
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(ControllerWant_class_data_.base()),
-#else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(),
-#endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(::_pbi::ConstantInitialized()) {
-}
-struct ControllerWantDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR ControllerWantDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~ControllerWantDefaultTypeInternal() {}
-  union {
-    ControllerWant _instance;
-  };
-};
-
-PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerWantDefaultTypeInternal _ControllerWant_default_instance_;
 
 inline constexpr ControllerInfo::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -155,30 +129,62 @@ struct ControllerInfoDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerInfoDefaultTypeInternal _ControllerInfo_default_instance_;
 
-inline constexpr ControllerWants::Impl_::Impl_(
+inline constexpr AxisThreshold::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
-        wants_{} {}
+        raw_{0u},
+        gamepad_{static_cast< ::modlock::wasm::controllers::GamepadAxis >(0)},
+        direction_{static_cast< ::modlock::wasm::controllers::ThresholdDirection >(0)},
+        threshold_{0},
+        hysteresis_{0} {}
 
 template <typename>
-PROTOBUF_CONSTEXPR ControllerWants::ControllerWants(::_pbi::ConstantInitialized)
+PROTOBUF_CONSTEXPR AxisThreshold::AxisThreshold(::_pbi::ConstantInitialized)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(ControllerWants_class_data_.base()),
+    : ::google::protobuf::Message(AxisThreshold_class_data_.base()),
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(),
 #endif  // PROTOBUF_CUSTOM_VTABLE
       _impl_(::_pbi::ConstantInitialized()) {
 }
-struct ControllerWantsDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR ControllerWantsDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~ControllerWantsDefaultTypeInternal() {}
+struct AxisThresholdDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR AxisThresholdDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~AxisThresholdDefaultTypeInternal() {}
   union {
-    ControllerWants _instance;
+    AxisThreshold _instance;
   };
 };
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerWantsDefaultTypeInternal _ControllerWants_default_instance_;
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AxisThresholdDefaultTypeInternal _AxisThreshold_default_instance_;
+
+inline constexpr AxisBinding::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        axis_{static_cast< ::modlock::wasm::controllers::CommandAxis >(0)},
+        raw_{0u},
+        gamepad_{static_cast< ::modlock::wasm::controllers::GamepadAxis >(0)},
+        invert_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR AxisBinding::AxisBinding(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(AxisBinding_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct AxisBindingDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR AxisBindingDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~AxisBindingDefaultTypeInternal() {}
+  union {
+    AxisBinding _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AxisBindingDefaultTypeInternal _AxisBinding_default_instance_;
 
 inline constexpr ControllerState::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -213,6 +219,35 @@ struct ControllerStateDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerStateDefaultTypeInternal _ControllerState_default_instance_;
+
+inline constexpr ButtonBinding::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        threshold_{nullptr},
+        hat_{nullptr},
+        bits_{::uint64_t{0u}},
+        raw_{0u},
+        gamepad_{static_cast< ::modlock::wasm::controllers::GamepadButton >(0)} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ButtonBinding::ButtonBinding(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ButtonBinding_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ButtonBindingDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ButtonBindingDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ButtonBindingDefaultTypeInternal() {}
+  union {
+    ButtonBinding _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ButtonBindingDefaultTypeInternal _ButtonBinding_default_instance_;
 
 inline constexpr ControllerFrame::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -275,6 +310,63 @@ struct ControllerDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerDefaultTypeInternal _Controller_default_instance_;
 
+inline constexpr CommandBinding::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        axes_{},
+        buttons_{},
+        guid_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        marker_{::uint64_t{0u}} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR CommandBinding::CommandBinding(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(CommandBinding_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct CommandBindingDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR CommandBindingDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~CommandBindingDefaultTypeInternal() {}
+  union {
+    CommandBinding _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 CommandBindingDefaultTypeInternal _CommandBinding_default_instance_;
+
+inline constexpr WatchControllersRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        binding_{nullptr},
+        player_{0},
+        watch_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR WatchControllersRequest::WatchControllersRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(WatchControllersRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct WatchControllersRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR WatchControllersRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~WatchControllersRequestDefaultTypeInternal() {}
+  union {
+    WatchControllersRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 WatchControllersRequestDefaultTypeInternal _WatchControllersRequest_default_instance_;
+
 inline constexpr PlayerControllers::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -305,6 +397,33 @@ struct PlayerControllersDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 PlayerControllersDefaultTypeInternal _PlayerControllers_default_instance_;
 
+inline constexpr ControllerWant::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        binding_{nullptr},
+        player_{0},
+        epoch_{0u} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ControllerWant::ControllerWant(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ControllerWant_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ControllerWantDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ControllerWantDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ControllerWantDefaultTypeInternal() {}
+  union {
+    ControllerWant _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerWantDefaultTypeInternal _ControllerWant_default_instance_;
+
 inline constexpr ControllerFrames::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -331,11 +450,36 @@ struct ControllerFramesDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerFramesDefaultTypeInternal _ControllerFrames_default_instance_;
+
+inline constexpr ControllerWants::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        wants_{} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ControllerWants::ControllerWants(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ControllerWants_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ControllerWantsDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ControllerWantsDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ControllerWantsDefaultTypeInternal() {}
+  union {
+    ControllerWants _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ControllerWantsDefaultTypeInternal _ControllerWants_default_instance_;
 }  // namespace controllers
 }  // namespace wasm
 }  // namespace modlock
 static const ::_pb::EnumDescriptor* PROTOBUF_NONNULL
-    file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto[3];
+    file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto[6];
 static constexpr const ::_pb::ServiceDescriptor* PROTOBUF_NONNULL* PROTOBUF_NULLABLE
     file_level_service_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto = nullptr;
 const ::uint32_t
@@ -421,11 +565,68 @@ const ::uint32_t
         3,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ControllerWant, _impl_._has_bits_),
-        5, // hasbit index offset
+        6, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ControllerWant, _impl_.player_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ControllerWant, _impl_.epoch_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ControllerWant, _impl_.binding_),
+        1,
+        2,
+        0,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisBinding, _impl_._has_bits_),
+        7, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisBinding, _impl_.axis_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisBinding, _impl_.raw_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisBinding, _impl_.gamepad_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisBinding, _impl_.invert_),
         0,
         1,
+        2,
+        3,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_._has_bits_),
+        8, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_.raw_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_.gamepad_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_.direction_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_.threshold_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::AxisThreshold, _impl_.hysteresis_),
+        0,
+        1,
+        2,
+        3,
+        4,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::HatPosition, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::HatPosition, _impl_.hat_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::HatPosition, _impl_.mask_),
+        0,
+        1,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_._has_bits_),
+        8, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_.bits_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_.raw_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_.gamepad_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_.threshold_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ButtonBinding, _impl_.hat_),
+        2,
+        3,
+        4,
+        0,
+        1,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::CommandBinding, _impl_._has_bits_),
+        7, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::CommandBinding, _impl_.guid_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::CommandBinding, _impl_.axes_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::CommandBinding, _impl_.buttons_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::CommandBinding, _impl_.marker_),
+        2,
+        0,
+        1,
+        3,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::ControllerWants, _impl_._has_bits_),
         4, // hasbit index offset
@@ -460,11 +661,13 @@ const ::uint32_t
         1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::WatchControllersRequest, _impl_._has_bits_),
-        5, // hasbit index offset
+        6, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::WatchControllersRequest, _impl_.player_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::WatchControllersRequest, _impl_.watch_),
-        0,
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::controllers::WatchControllersRequest, _impl_.binding_),
         1,
+        2,
+        0,
 };
 
 static const ::_pbi::MigrationSchema
@@ -474,11 +677,16 @@ static const ::_pbi::MigrationSchema
         {42, sizeof(::modlock::wasm::controllers::ControllerState)},
         {59, sizeof(::modlock::wasm::controllers::ControllerFrame)},
         {78, sizeof(::modlock::wasm::controllers::ControllerWant)},
-        {85, sizeof(::modlock::wasm::controllers::ControllerWants)},
-        {90, sizeof(::modlock::wasm::controllers::ControllerFrames)},
-        {99, sizeof(::modlock::wasm::controllers::Controller)},
-        {106, sizeof(::modlock::wasm::controllers::PlayerControllers)},
-        {117, sizeof(::modlock::wasm::controllers::WatchControllersRequest)},
+        {87, sizeof(::modlock::wasm::controllers::AxisBinding)},
+        {98, sizeof(::modlock::wasm::controllers::AxisThreshold)},
+        {111, sizeof(::modlock::wasm::controllers::HatPosition)},
+        {118, sizeof(::modlock::wasm::controllers::ButtonBinding)},
+        {131, sizeof(::modlock::wasm::controllers::CommandBinding)},
+        {142, sizeof(::modlock::wasm::controllers::ControllerWants)},
+        {147, sizeof(::modlock::wasm::controllers::ControllerFrames)},
+        {156, sizeof(::modlock::wasm::controllers::Controller)},
+        {163, sizeof(::modlock::wasm::controllers::PlayerControllers)},
+        {174, sizeof(::modlock::wasm::controllers::WatchControllersRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::controllers::_ControllerInfo_default_instance_._instance,
@@ -486,6 +694,11 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::controllers::_ControllerState_default_instance_._instance,
     &::modlock::wasm::controllers::_ControllerFrame_default_instance_._instance,
     &::modlock::wasm::controllers::_ControllerWant_default_instance_._instance,
+    &::modlock::wasm::controllers::_AxisBinding_default_instance_._instance,
+    &::modlock::wasm::controllers::_AxisThreshold_default_instance_._instance,
+    &::modlock::wasm::controllers::_HatPosition_default_instance_._instance,
+    &::modlock::wasm::controllers::_ButtonBinding_default_instance_._instance,
+    &::modlock::wasm::controllers::_CommandBinding_default_instance_._instance,
     &::modlock::wasm::controllers::_ControllerWants_default_instance_._instance,
     &::modlock::wasm::controllers::_ControllerFrames_default_instance_._instance,
     &::modlock::wasm::controllers::_Controller_default_instance_._instance,
@@ -518,58 +731,96 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\030\005 \003(\0132).modlock.wasm.controllers.Contro"
     "llerState\022\017\n\007removed\030\006 \003(\r\022:\n\006reader\030\007 \001"
     "(\0162*.modlock.wasm.controllers.Controller"
-    "Reader\022\016\n\006reason\030\010 \001(\t\"/\n\016ControllerWant"
-    "\022\016\n\006player\030\001 \001(\005\022\r\n\005epoch\030\002 \001(\r\"J\n\017Contr"
-    "ollerWants\0227\n\005wants\030\001 \003(\0132(.modlock.wasm"
-    ".controllers.ControllerWant\"l\n\020Controlle"
-    "rFrames\022\016\n\006player\030\001 \001(\005\0229\n\006frames\030\002 \003(\0132"
-    ").modlock.wasm.controllers.ControllerFra"
-    "me\022\r\n\005ended\030\003 \001(\010\"~\n\nController\0226\n\004info\030"
-    "\001 \001(\0132(.modlock.wasm.controllers.Control"
-    "lerInfo\0228\n\005state\030\002 \001(\0132).modlock.wasm.co"
-    "ntrollers.ControllerState\"\252\001\n\021PlayerCont"
-    "rollers\022\016\n\006player\030\001 \001(\005\022:\n\006stream\030\002 \001(\0162"
-    "*.modlock.wasm.controllers.ControllerStr"
-    "eam\0229\n\013controllers\030\003 \003(\0132$.modlock.wasm."
-    "controllers.Controller\022\016\n\006reason\030\004 \001(\t\"8"
-    "\n\027WatchControllersRequest\022\016\n\006player\030\001 \001("
-    "\005\022\r\n\005watch\030\002 \001(\010*\351\001\n\020ControllerStream\022\035\n"
-    "\031CONTROLLER_STREAM_UNKNOWN\020\000\022\032\n\026CONTROLL"
-    "ER_STREAM_NONE\020\001\022\032\n\026CONTROLLER_STREAM_LI"
-    "VE\020\002\022\037\n\033CONTROLLER_STREAM_UNFOCUSED\020\003\022\033\n"
-    "\027CONTROLLER_STREAM_STALE\020\004\022\035\n\031CONTROLLER"
-    "_STREAM_OPENING\020\005\022!\n\035CONTROLLER_STREAM_U"
-    "NAVAILABLE\020\006*s\n\020ControllerReader\022\035\n\031CONT"
-    "ROLLER_READER_READING\020\000\022\035\n\031CONTROLLER_RE"
-    "ADER_OPENING\020\001\022!\n\035CONTROLLER_READER_UNAV"
-    "AILABLE\020\002*\217\004\n\rGamepadButton\022\032\n\026GAMEPAD_B"
-    "UTTON_UNKNOWN\020\000\022\030\n\024GAMEPAD_BUTTON_SOUTH\020"
-    "\001\022\027\n\023GAMEPAD_BUTTON_EAST\020\002\022\027\n\023GAMEPAD_BU"
-    "TTON_WEST\020\003\022\030\n\024GAMEPAD_BUTTON_NORTH\020\004\022\027\n"
-    "\023GAMEPAD_BUTTON_BACK\020\005\022\030\n\024GAMEPAD_BUTTON"
-    "_GUIDE\020\006\022\030\n\024GAMEPAD_BUTTON_START\020\007\022\035\n\031GA"
-    "MEPAD_BUTTON_LEFT_STICK\020\010\022\036\n\032GAMEPAD_BUT"
-    "TON_RIGHT_STICK\020\t\022 \n\034GAMEPAD_BUTTON_LEFT"
-    "_SHOULDER\020\n\022!\n\035GAMEPAD_BUTTON_RIGHT_SHOU"
-    "LDER\020\013\022\032\n\026GAMEPAD_BUTTON_DPAD_UP\020\014\022\034\n\030GA"
-    "MEPAD_BUTTON_DPAD_DOWN\020\r\022\034\n\030GAMEPAD_BUTT"
-    "ON_DPAD_LEFT\020\016\022\035\n\031GAMEPAD_BUTTON_DPAD_RI"
-    "GHT\020\017\022\027\n\023GAMEPAD_BUTTON_MISC\020\020\022\033\n\027GAMEPA"
-    "D_BUTTON_TOUCHPAD\020\021B=Z;github.com/parali"
-    "n/modlock/src/wasm/controllers;controlle"
-    "rsb\006proto3"
+    "Reader\022\016\n\006reason\030\010 \001(\t\"j\n\016ControllerWant"
+    "\022\016\n\006player\030\001 \001(\005\022\r\n\005epoch\030\002 \001(\r\0229\n\007bindi"
+    "ng\030\003 \001(\0132(.modlock.wasm.controllers.Comm"
+    "andBinding\"\305\001\n\013AxisBinding\0223\n\004axis\030\001 \001(\016"
+    "2%.modlock.wasm.controllers.CommandAxis\022"
+    "\020\n\003raw\030\002 \001(\rH\000\210\001\001\022;\n\007gamepad\030\003 \001(\0162%.mod"
+    "lock.wasm.controllers.GamepadAxisH\001\210\001\001\022\023"
+    "\n\006invert\030\004 \001(\010H\002\210\001\001B\006\n\004_rawB\n\n\010_gamepadB"
+    "\t\n\007_invert\"\356\001\n\rAxisThreshold\022\020\n\003raw\030\001 \001("
+    "\rH\000\210\001\001\022;\n\007gamepad\030\002 \001(\0162%.modlock.wasm.c"
+    "ontrollers.GamepadAxisH\001\210\001\001\022\?\n\tdirection"
+    "\030\003 \001(\0162,.modlock.wasm.controllers.Thresh"
+    "oldDirection\022\021\n\tthreshold\030\004 \001(\002\022\027\n\nhyste"
+    "resis\030\005 \001(\002H\002\210\001\001B\006\n\004_rawB\n\n\010_gamepadB\r\n\013"
+    "_hysteresis\"(\n\013HatPosition\022\013\n\003hat\030\001 \001(\r\022"
+    "\014\n\004mask\030\002 \001(\r\"\222\002\n\rButtonBinding\022\014\n\004bits\030"
+    "\001 \001(\004\022\020\n\003raw\030\002 \001(\rH\000\210\001\001\022=\n\007gamepad\030\003 \001(\016"
+    "2\'.modlock.wasm.controllers.GamepadButto"
+    "nH\001\210\001\001\022\?\n\tthreshold\030\004 \001(\0132\'.modlock.wasm"
+    ".controllers.AxisThresholdH\002\210\001\001\0227\n\003hat\030\005"
+    " \001(\0132%.modlock.wasm.controllers.HatPosit"
+    "ionH\003\210\001\001B\006\n\004_rawB\n\n\010_gamepadB\014\n\n_thresho"
+    "ldB\006\n\004_hat\"\273\001\n\016CommandBinding\022\021\n\004guid\030\001 "
+    "\001(\tH\000\210\001\001\0223\n\004axes\030\002 \003(\0132%.modlock.wasm.co"
+    "ntrollers.AxisBinding\0228\n\007buttons\030\003 \003(\0132\'"
+    ".modlock.wasm.controllers.ButtonBinding\022"
+    "\023\n\006marker\030\004 \001(\004H\001\210\001\001B\007\n\005_guidB\t\n\007_marker"
+    "\"J\n\017ControllerWants\0227\n\005wants\030\001 \003(\0132(.mod"
+    "lock.wasm.controllers.ControllerWant\"l\n\020"
+    "ControllerFrames\022\016\n\006player\030\001 \001(\005\0229\n\006fram"
+    "es\030\002 \003(\0132).modlock.wasm.controllers.Cont"
+    "rollerFrame\022\r\n\005ended\030\003 \001(\010\"~\n\nController"
+    "\0226\n\004info\030\001 \001(\0132(.modlock.wasm.controller"
+    "s.ControllerInfo\0228\n\005state\030\002 \001(\0132).modloc"
+    "k.wasm.controllers.ControllerState\"\252\001\n\021P"
+    "layerControllers\022\016\n\006player\030\001 \001(\005\022:\n\006stre"
+    "am\030\002 \001(\0162*.modlock.wasm.controllers.Cont"
+    "rollerStream\0229\n\013controllers\030\003 \003(\0132$.modl"
+    "ock.wasm.controllers.Controller\022\016\n\006reaso"
+    "n\030\004 \001(\t\"\204\001\n\027WatchControllersRequest\022\016\n\006p"
+    "layer\030\001 \001(\005\022\r\n\005watch\030\002 \001(\010\022>\n\007binding\030\003 "
+    "\001(\0132(.modlock.wasm.controllers.CommandBi"
+    "ndingH\000\210\001\001B\n\n\010_binding*\351\001\n\020ControllerStr"
+    "eam\022\035\n\031CONTROLLER_STREAM_UNKNOWN\020\000\022\032\n\026CO"
+    "NTROLLER_STREAM_NONE\020\001\022\032\n\026CONTROLLER_STR"
+    "EAM_LIVE\020\002\022\037\n\033CONTROLLER_STREAM_UNFOCUSE"
+    "D\020\003\022\033\n\027CONTROLLER_STREAM_STALE\020\004\022\035\n\031CONT"
+    "ROLLER_STREAM_OPENING\020\005\022!\n\035CONTROLLER_ST"
+    "REAM_UNAVAILABLE\020\006*s\n\020ControllerReader\022\035"
+    "\n\031CONTROLLER_READER_READING\020\000\022\035\n\031CONTROL"
+    "LER_READER_OPENING\020\001\022!\n\035CONTROLLER_READE"
+    "R_UNAVAILABLE\020\002*\217\004\n\rGamepadButton\022\032\n\026GAM"
+    "EPAD_BUTTON_UNKNOWN\020\000\022\030\n\024GAMEPAD_BUTTON_"
+    "SOUTH\020\001\022\027\n\023GAMEPAD_BUTTON_EAST\020\002\022\027\n\023GAME"
+    "PAD_BUTTON_WEST\020\003\022\030\n\024GAMEPAD_BUTTON_NORT"
+    "H\020\004\022\027\n\023GAMEPAD_BUTTON_BACK\020\005\022\030\n\024GAMEPAD_"
+    "BUTTON_GUIDE\020\006\022\030\n\024GAMEPAD_BUTTON_START\020\007"
+    "\022\035\n\031GAMEPAD_BUTTON_LEFT_STICK\020\010\022\036\n\032GAMEP"
+    "AD_BUTTON_RIGHT_STICK\020\t\022 \n\034GAMEPAD_BUTTO"
+    "N_LEFT_SHOULDER\020\n\022!\n\035GAMEPAD_BUTTON_RIGH"
+    "T_SHOULDER\020\013\022\032\n\026GAMEPAD_BUTTON_DPAD_UP\020\014"
+    "\022\034\n\030GAMEPAD_BUTTON_DPAD_DOWN\020\r\022\034\n\030GAMEPA"
+    "D_BUTTON_DPAD_LEFT\020\016\022\035\n\031GAMEPAD_BUTTON_D"
+    "PAD_RIGHT\020\017\022\027\n\023GAMEPAD_BUTTON_MISC\020\020\022\033\n\027"
+    "GAMEPAD_BUTTON_TOUCHPAD\020\021*\204\001\n\013CommandAxi"
+    "s\022\030\n\024COMMAND_AXIS_UNKNOWN\020\000\022\030\n\024COMMAND_A"
+    "XIS_FORWARD\020\001\022\025\n\021COMMAND_AXIS_LEFT\020\002\022\023\n\017"
+    "COMMAND_AXIS_UP\020\003\022\025\n\021COMMAND_AXIS_ROLL\020\004"
+    "*\314\001\n\013GamepadAxis\022\030\n\024GAMEPAD_AXIS_UNKNOWN"
+    "\020\000\022\027\n\023GAMEPAD_AXIS_LEFT_X\020\001\022\027\n\023GAMEPAD_A"
+    "XIS_LEFT_Y\020\002\022\030\n\024GAMEPAD_AXIS_RIGHT_X\020\003\022\030"
+    "\n\024GAMEPAD_AXIS_RIGHT_Y\020\004\022\035\n\031GAMEPAD_AXIS"
+    "_LEFT_TRIGGER\020\005\022\036\n\032GAMEPAD_AXIS_RIGHT_TR"
+    "IGGER\020\006*s\n\022ThresholdDirection\022\037\n\033THRESHO"
+    "LD_DIRECTION_UNKNOWN\020\000\022\035\n\031THRESHOLD_DIRE"
+    "CTION_ABOVE\020\001\022\035\n\031THRESHOLD_DIRECTION_BEL"
+    "OW\020\002B=Z;github.com/paralin/modlock/src/w"
+    "asm/controllers;controllersb\006proto3"
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto = {
     false,
     false,
-    2530,
+    4075,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
     "github.com/paralin/modlock/src/wasm/controllers/controllers.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto_once,
     nullptr,
     0,
-    10,
+    15,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto::offsets,
@@ -597,6 +848,24 @@ const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL GamepadButton_descrip
 }
 PROTOBUF_CONSTINIT const uint32_t GamepadButton_internal_data_[] = {
     1179648u, 0u, };
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL CommandAxis_descriptor() {
+  ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto);
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto[3];
+}
+PROTOBUF_CONSTINIT const uint32_t CommandAxis_internal_data_[] = {
+    327680u, 0u, };
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL GamepadAxis_descriptor() {
+  ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto);
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto[4];
+}
+PROTOBUF_CONSTINIT const uint32_t GamepadAxis_internal_data_[] = {
+    458752u, 0u, };
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ThresholdDirection_descriptor() {
+  ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto);
+  return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto[5];
+}
+PROTOBUF_CONSTINIT const uint32_t ThresholdDirection_internal_data_[] = {
+    196608u, 0u, };
 // ===================================================================
 
 class ControllerInfo::_Internal {
@@ -2759,16 +3028,39 @@ ControllerWant::ControllerWant(::google::protobuf::Arena* PROTOBUF_NULLABLE aren
   SharedCtor(arena);
   // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.ControllerWant)
 }
+PROTOBUF_NDEBUG_INLINE ControllerWant::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::controllers::ControllerWant& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0} {}
+
 ControllerWant::ControllerWant(
-    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ControllerWant& from)
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const ControllerWant& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, ControllerWant_class_data_.base()),
+    : ::google::protobuf::Message(arena, ControllerWant_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(arena),
+    : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(from._impl_) {
+  ControllerWant* const _this = this;
+  (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.binding_ = (CheckHasBit(cached_has_bits, 0x00000001U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.binding_)
+                : nullptr;
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, player_),
+           offsetof(Impl_, epoch_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::epoch_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.controllers.ControllerWant)
 }
 PROTOBUF_NDEBUG_INLINE ControllerWant::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
@@ -2778,10 +3070,10 @@ PROTOBUF_NDEBUG_INLINE ControllerWant::Impl_::Impl_(
 inline void ControllerWant::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
   ::memset(reinterpret_cast<char*>(&_impl_) +
-               offsetof(Impl_, player_),
+               offsetof(Impl_, binding_),
            0,
            offsetof(Impl_, epoch_) -
-               offsetof(Impl_, player_) +
+               offsetof(Impl_, binding_) +
                sizeof(Impl_::epoch_));
 }
 ControllerWant::~ControllerWant() {
@@ -2795,6 +3087,7 @@ inline void ControllerWant::SharedDtor(MessageLite& self) {
   }
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
+  delete this_._impl_.binding_;
   this_._impl_.~Impl_();
 }
 
@@ -2841,18 +3134,18 @@ ControllerWant::GetClassData() const {
   return ControllerWant_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+const ::_pbi::TcParseTable<2, 3, 1, 0, 2>
 ControllerWant::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_._has_bits_),
     0, // no _extensions_
-    2, 8,  // max_field_number, fast_idx_mask
+    3, 24,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967292,  // skipmap
+    4294967288,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    2,  // num_field_entries
-    0,  // num_aux_entries
-    offsetof(decltype(_table_), field_names),  // no aux_entries
+    3,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
     ControllerWant_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
@@ -2860,23 +3153,32 @@ ControllerWant::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::ControllerWant>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // uint32 epoch = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ControllerWant, _impl_.epoch_), 1>(),
-     {16, 1, 0,
-      PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.epoch_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // int32 player = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ControllerWant, _impl_.player_), 0>(),
-     {8, 0, 0,
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ControllerWant, _impl_.player_), 1>(),
+     {8, 1, 0,
       PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.player_)}},
+    // uint32 epoch = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ControllerWant, _impl_.epoch_), 2>(),
+     {16, 2, 0,
+      PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.epoch_)}},
+    // .modlock.wasm.controllers.CommandBinding binding = 3;
+    {::_pbi::TcParser::FastMtS1,
+     {26, 0, 0,
+      PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.binding_)}},
   }}, {{
     65535, 65535
   }}, {{
     // int32 player = 1;
-    {PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.player_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    {PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.player_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // uint32 epoch = 2;
-    {PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.epoch_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    {PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.epoch_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // .modlock.wasm.controllers.CommandBinding binding = 3;
+    {PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.binding_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
-  // no aux_entries
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::CommandBinding>()},
+  }},
   {{
   }},
 };
@@ -2888,7 +3190,11 @@ PROTOBUF_NOINLINE void ControllerWant::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    ABSL_DCHECK(_impl_.binding_ != nullptr);
+    _impl_.binding_->Clear();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
     ::memset(&_impl_.player_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.epoch_) -
         reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.epoch_));
@@ -2917,7 +3223,7 @@ PROTOBUF_NOINLINE void ControllerWant::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // int32 player = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_player() != 0) {
       target =
           ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
@@ -2926,12 +3232,19 @@ PROTOBUF_NOINLINE void ControllerWant::Clear() {
   }
 
   // uint32 epoch = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_epoch() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
           2, this_._internal_epoch(), target);
     }
+  }
+
+  // .modlock.wasm.controllers.CommandBinding binding = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        3, *this_._impl_.binding_, this_._impl_.binding_->GetCachedSize(), target,
+        stream);
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -2959,16 +3272,21 @@ PROTOBUF_NOINLINE void ControllerWant::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
-    // int32 player = 1;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // .modlock.wasm.controllers.CommandBinding binding = 3;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.binding_);
+    }
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_player() != 0) {
         total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
             this_._internal_player());
       }
     }
     // uint32 epoch = 2;
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_epoch() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
             this_._internal_epoch());
@@ -2987,19 +3305,28 @@ void ControllerWant::MergeImpl(::google::protobuf::MessageLite& to_msg,
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
+  ::google::protobuf::Arena* arena = _this->GetArena();
   // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.ControllerWant)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(from._impl_.binding_ != nullptr);
+      if (_this->_impl_.binding_ == nullptr) {
+        _this->_impl_.binding_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.binding_);
+      } else {
+        _this->_impl_.binding_->MergeFrom(*from._impl_.binding_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (from._internal_player() != 0) {
         _this->_impl_.player_ = from._impl_.player_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_epoch() != 0) {
         _this->_impl_.epoch_ = from._impl_.epoch_;
       }
@@ -3025,12 +3352,1778 @@ void ControllerWant::InternalSwap(ControllerWant* PROTOBUF_RESTRICT PROTOBUF_NON
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.epoch_)
       + sizeof(ControllerWant::_impl_.epoch_)
-      - PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.player_)>(
-          reinterpret_cast<char*>(&_impl_.player_),
-          reinterpret_cast<char*>(&other->_impl_.player_));
+      - PROTOBUF_FIELD_OFFSET(ControllerWant, _impl_.binding_)>(
+          reinterpret_cast<char*>(&_impl_.binding_),
+          reinterpret_cast<char*>(&other->_impl_.binding_));
 }
 
 ::google::protobuf::Metadata ControllerWant::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class AxisBinding::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<AxisBinding>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_._has_bits_);
+};
+
+AxisBinding::AxisBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AxisBinding_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.AxisBinding)
+}
+AxisBinding::AxisBinding(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AxisBinding& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AxisBinding_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE AxisBinding::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void AxisBinding::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, axis_),
+           0,
+           offsetof(Impl_, invert_) -
+               offsetof(Impl_, axis_) +
+               sizeof(Impl_::invert_));
+}
+AxisBinding::~AxisBinding() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.controllers.AxisBinding)
+  SharedDtor(*this);
+}
+inline void AxisBinding::SharedDtor(MessageLite& self) {
+  AxisBinding& this_ = static_cast<AxisBinding&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL AxisBinding::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) AxisBinding(arena);
+}
+constexpr auto AxisBinding::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(AxisBinding),
+                                            alignof(AxisBinding));
+}
+constexpr auto AxisBinding::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_AxisBinding_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &AxisBinding::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<AxisBinding>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &AxisBinding::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<AxisBinding>(), &AxisBinding::ByteSizeLong,
+              &AxisBinding::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_._cached_size_),
+          false,
+      },
+      &AxisBinding::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull AxisBinding_class_data_ =
+        AxisBinding::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+AxisBinding::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&AxisBinding_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(AxisBinding_class_data_.tc_table);
+  return AxisBinding_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 4, 0, 0, 2>
+AxisBinding::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_._has_bits_),
+    0, // no _extensions_
+    4, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    AxisBinding_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::AxisBinding>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // optional bool invert = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(AxisBinding, _impl_.invert_), 3>(),
+     {32, 3, 0,
+      PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.invert_)}},
+    // .modlock.wasm.controllers.CommandAxis axis = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisBinding, _impl_.axis_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.axis_)}},
+    // optional uint32 raw = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisBinding, _impl_.raw_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.raw_)}},
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisBinding, _impl_.gamepad_), 2>(),
+     {24, 2, 0,
+      PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.gamepad_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // .modlock.wasm.controllers.CommandAxis axis = 1;
+    {PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.axis_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // optional uint32 raw = 2;
+    {PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.raw_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+    {PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.gamepad_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // optional bool invert = 4;
+    {PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.invert_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void AxisBinding::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.controllers.AxisBinding)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    ::memset(&_impl_.axis_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.invert_) -
+        reinterpret_cast<char*>(&_impl_.axis_)) + sizeof(_impl_.invert_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL AxisBinding::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const AxisBinding& this_ = static_cast<const AxisBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL AxisBinding::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const AxisBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.controllers.AxisBinding)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // .modlock.wasm.controllers.CommandAxis axis = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_axis() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteEnumToArray(
+          1, this_._internal_axis(), target);
+    }
+  }
+
+  // optional uint32 raw = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+        2, this_._internal_raw(), target);
+  }
+
+  // optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteEnumToArray(
+        3, this_._internal_gamepad(), target);
+  }
+
+  // optional bool invert = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        4, this_._internal_invert(), target);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.controllers.AxisBinding)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t AxisBinding::ByteSizeLong(const MessageLite& base) {
+  const AxisBinding& this_ = static_cast<const AxisBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t AxisBinding::ByteSizeLong() const {
+  const AxisBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.controllers.AxisBinding)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  total_size += static_cast<bool>(0x00000008U & cached_has_bits) * 2;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // .modlock.wasm.controllers.CommandAxis axis = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_axis() != 0) {
+        total_size += 1 +
+                      ::_pbi::WireFormatLite::EnumSize(this_._internal_axis());
+      }
+    }
+    // optional uint32 raw = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+          this_._internal_raw());
+    }
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      total_size += 1 +
+                    ::_pbi::WireFormatLite::EnumSize(this_._internal_gamepad());
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void AxisBinding::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<AxisBinding*>(&to_msg);
+  auto& from = static_cast<const AxisBinding&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.AxisBinding)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_axis() != 0) {
+        _this->_impl_.axis_ = from._impl_.axis_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      _this->_impl_.raw_ = from._impl_.raw_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      _this->_impl_.gamepad_ = from._impl_.gamepad_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      _this->_impl_.invert_ = from._impl_.invert_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void AxisBinding::CopyFrom(const AxisBinding& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.controllers.AxisBinding)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void AxisBinding::InternalSwap(AxisBinding* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.invert_)
+      + sizeof(AxisBinding::_impl_.invert_)
+      - PROTOBUF_FIELD_OFFSET(AxisBinding, _impl_.axis_)>(
+          reinterpret_cast<char*>(&_impl_.axis_),
+          reinterpret_cast<char*>(&other->_impl_.axis_));
+}
+
+::google::protobuf::Metadata AxisBinding::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class AxisThreshold::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<AxisThreshold>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_._has_bits_);
+};
+
+AxisThreshold::AxisThreshold(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AxisThreshold_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.AxisThreshold)
+}
+AxisThreshold::AxisThreshold(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AxisThreshold& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AxisThreshold_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE AxisThreshold::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void AxisThreshold::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, raw_),
+           0,
+           offsetof(Impl_, hysteresis_) -
+               offsetof(Impl_, raw_) +
+               sizeof(Impl_::hysteresis_));
+}
+AxisThreshold::~AxisThreshold() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.controllers.AxisThreshold)
+  SharedDtor(*this);
+}
+inline void AxisThreshold::SharedDtor(MessageLite& self) {
+  AxisThreshold& this_ = static_cast<AxisThreshold&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL AxisThreshold::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) AxisThreshold(arena);
+}
+constexpr auto AxisThreshold::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(AxisThreshold),
+                                            alignof(AxisThreshold));
+}
+constexpr auto AxisThreshold::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_AxisThreshold_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &AxisThreshold::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<AxisThreshold>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &AxisThreshold::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<AxisThreshold>(), &AxisThreshold::ByteSizeLong,
+              &AxisThreshold::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_._cached_size_),
+          false,
+      },
+      &AxisThreshold::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull AxisThreshold_class_data_ =
+        AxisThreshold::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+AxisThreshold::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&AxisThreshold_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(AxisThreshold_class_data_.tc_table);
+  return AxisThreshold_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<3, 5, 0, 0, 2>
+AxisThreshold::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_._has_bits_),
+    0, // no _extensions_
+    5, 56,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967264,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    5,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    AxisThreshold_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::AxisThreshold>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+    // optional uint32 raw = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisThreshold, _impl_.raw_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.raw_)}},
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisThreshold, _impl_.gamepad_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.gamepad_)}},
+    // .modlock.wasm.controllers.ThresholdDirection direction = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AxisThreshold, _impl_.direction_), 2>(),
+     {24, 2, 0,
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.direction_)}},
+    // float threshold = 4;
+    {::_pbi::TcParser::FastF32S1,
+     {37, 3, 0,
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.threshold_)}},
+    // optional float hysteresis = 5;
+    {::_pbi::TcParser::FastF32S1,
+     {45, 4, 0,
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.hysteresis_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // optional uint32 raw = 1;
+    {PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.raw_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+    {PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.gamepad_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // .modlock.wasm.controllers.ThresholdDirection direction = 3;
+    {PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.direction_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // float threshold = 4;
+    {PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.threshold_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    // optional float hysteresis = 5;
+    {PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.hysteresis_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void AxisThreshold::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.controllers.AxisThreshold)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+    ::memset(&_impl_.raw_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.hysteresis_) -
+        reinterpret_cast<char*>(&_impl_.raw_)) + sizeof(_impl_.hysteresis_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL AxisThreshold::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const AxisThreshold& this_ = static_cast<const AxisThreshold&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL AxisThreshold::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const AxisThreshold& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.controllers.AxisThreshold)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // optional uint32 raw = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+        1, this_._internal_raw(), target);
+  }
+
+  // optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteEnumToArray(
+        2, this_._internal_gamepad(), target);
+  }
+
+  // .modlock.wasm.controllers.ThresholdDirection direction = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_direction() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteEnumToArray(
+          3, this_._internal_direction(), target);
+    }
+  }
+
+  // float threshold = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (::absl::bit_cast<::uint32_t>(this_._internal_threshold()) != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteFloatToArray(
+          4, this_._internal_threshold(), target);
+    }
+  }
+
+  // optional float hysteresis = 5;
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteFloatToArray(
+        5, this_._internal_hysteresis(), target);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.controllers.AxisThreshold)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t AxisThreshold::ByteSizeLong(const MessageLite& base) {
+  const AxisThreshold& this_ = static_cast<const AxisThreshold&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t AxisThreshold::ByteSizeLong() const {
+  const AxisThreshold& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.controllers.AxisThreshold)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  total_size += static_cast<bool>(0x00000010U & cached_has_bits) * 5;
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    // optional uint32 raw = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+          this_._internal_raw());
+    }
+    // optional .modlock.wasm.controllers.GamepadAxis gamepad = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += 1 +
+                    ::_pbi::WireFormatLite::EnumSize(this_._internal_gamepad());
+    }
+    // .modlock.wasm.controllers.ThresholdDirection direction = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_direction() != 0) {
+        total_size += 1 +
+                      ::_pbi::WireFormatLite::EnumSize(this_._internal_direction());
+      }
+    }
+    // float threshold = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (::absl::bit_cast<::uint32_t>(this_._internal_threshold()) != 0) {
+        total_size += 5;
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void AxisThreshold::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<AxisThreshold*>(&to_msg);
+  auto& from = static_cast<const AxisThreshold&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.AxisThreshold)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      _this->_impl_.raw_ = from._impl_.raw_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      _this->_impl_.gamepad_ = from._impl_.gamepad_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_direction() != 0) {
+        _this->_impl_.direction_ = from._impl_.direction_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (::absl::bit_cast<::uint32_t>(from._internal_threshold()) != 0) {
+        _this->_impl_.threshold_ = from._impl_.threshold_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      _this->_impl_.hysteresis_ = from._impl_.hysteresis_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void AxisThreshold::CopyFrom(const AxisThreshold& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.controllers.AxisThreshold)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void AxisThreshold::InternalSwap(AxisThreshold* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.hysteresis_)
+      + sizeof(AxisThreshold::_impl_.hysteresis_)
+      - PROTOBUF_FIELD_OFFSET(AxisThreshold, _impl_.raw_)>(
+          reinterpret_cast<char*>(&_impl_.raw_),
+          reinterpret_cast<char*>(&other->_impl_.raw_));
+}
+
+::google::protobuf::Metadata AxisThreshold::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class HatPosition::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<HatPosition>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(HatPosition, _impl_._has_bits_);
+};
+
+HatPosition::HatPosition(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, HatPosition_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.HatPosition)
+}
+HatPosition::HatPosition(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const HatPosition& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, HatPosition_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE HatPosition::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void HatPosition::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, hat_),
+           0,
+           offsetof(Impl_, mask_) -
+               offsetof(Impl_, hat_) +
+               sizeof(Impl_::mask_));
+}
+HatPosition::~HatPosition() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.controllers.HatPosition)
+  SharedDtor(*this);
+}
+inline void HatPosition::SharedDtor(MessageLite& self) {
+  HatPosition& this_ = static_cast<HatPosition&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL HatPosition::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) HatPosition(arena);
+}
+constexpr auto HatPosition::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(HatPosition),
+                                            alignof(HatPosition));
+}
+constexpr auto HatPosition::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_HatPosition_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &HatPosition::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<HatPosition>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &HatPosition::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<HatPosition>(), &HatPosition::ByteSizeLong,
+              &HatPosition::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(HatPosition, _impl_._cached_size_),
+          false,
+      },
+      &HatPosition::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull HatPosition_class_data_ =
+        HatPosition::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+HatPosition::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&HatPosition_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(HatPosition_class_data_.tc_table);
+  return HatPosition_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+HatPosition::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(HatPosition, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    HatPosition_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::HatPosition>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // uint32 mask = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(HatPosition, _impl_.mask_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.mask_)}},
+    // uint32 hat = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(HatPosition, _impl_.hat_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.hat_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // uint32 hat = 1;
+    {PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.hat_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // uint32 mask = 2;
+    {PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.mask_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void HatPosition::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.controllers.HatPosition)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    ::memset(&_impl_.hat_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.mask_) -
+        reinterpret_cast<char*>(&_impl_.hat_)) + sizeof(_impl_.mask_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL HatPosition::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const HatPosition& this_ = static_cast<const HatPosition&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL HatPosition::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const HatPosition& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.controllers.HatPosition)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // uint32 hat = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_hat() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          1, this_._internal_hat(), target);
+    }
+  }
+
+  // uint32 mask = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_mask() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          2, this_._internal_mask(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.controllers.HatPosition)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t HatPosition::ByteSizeLong(const MessageLite& base) {
+  const HatPosition& this_ = static_cast<const HatPosition&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t HatPosition::ByteSizeLong() const {
+  const HatPosition& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.controllers.HatPosition)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // uint32 hat = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_hat() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_hat());
+      }
+    }
+    // uint32 mask = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_mask() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_mask());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void HatPosition::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<HatPosition*>(&to_msg);
+  auto& from = static_cast<const HatPosition&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.HatPosition)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_hat() != 0) {
+        _this->_impl_.hat_ = from._impl_.hat_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_mask() != 0) {
+        _this->_impl_.mask_ = from._impl_.mask_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void HatPosition::CopyFrom(const HatPosition& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.controllers.HatPosition)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void HatPosition::InternalSwap(HatPosition* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.mask_)
+      + sizeof(HatPosition::_impl_.mask_)
+      - PROTOBUF_FIELD_OFFSET(HatPosition, _impl_.hat_)>(
+          reinterpret_cast<char*>(&_impl_.hat_),
+          reinterpret_cast<char*>(&other->_impl_.hat_));
+}
+
+::google::protobuf::Metadata HatPosition::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class ButtonBinding::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<ButtonBinding>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_._has_bits_);
+};
+
+ButtonBinding::ButtonBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ButtonBinding_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.ButtonBinding)
+}
+PROTOBUF_NDEBUG_INLINE ButtonBinding::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::controllers::ButtonBinding& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0} {}
+
+ButtonBinding::ButtonBinding(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const ButtonBinding& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, ButtonBinding_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  ButtonBinding* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.threshold_ = (CheckHasBit(cached_has_bits, 0x00000001U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.threshold_)
+                : nullptr;
+  _impl_.hat_ = (CheckHasBit(cached_has_bits, 0x00000002U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.hat_)
+                : nullptr;
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, bits_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, bits_),
+           offsetof(Impl_, gamepad_) -
+               offsetof(Impl_, bits_) +
+               sizeof(Impl_::gamepad_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.controllers.ButtonBinding)
+}
+PROTOBUF_NDEBUG_INLINE ButtonBinding::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void ButtonBinding::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, threshold_),
+           0,
+           offsetof(Impl_, gamepad_) -
+               offsetof(Impl_, threshold_) +
+               sizeof(Impl_::gamepad_));
+}
+ButtonBinding::~ButtonBinding() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.controllers.ButtonBinding)
+  SharedDtor(*this);
+}
+inline void ButtonBinding::SharedDtor(MessageLite& self) {
+  ButtonBinding& this_ = static_cast<ButtonBinding&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  delete this_._impl_.threshold_;
+  delete this_._impl_.hat_;
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL ButtonBinding::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) ButtonBinding(arena);
+}
+constexpr auto ButtonBinding::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(ButtonBinding),
+                                            alignof(ButtonBinding));
+}
+constexpr auto ButtonBinding::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_ButtonBinding_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &ButtonBinding::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<ButtonBinding>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &ButtonBinding::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<ButtonBinding>(), &ButtonBinding::ByteSizeLong,
+              &ButtonBinding::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_._cached_size_),
+          false,
+      },
+      &ButtonBinding::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull ButtonBinding_class_data_ =
+        ButtonBinding::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+ButtonBinding::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&ButtonBinding_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(ButtonBinding_class_data_.tc_table);
+  return ButtonBinding_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<3, 5, 2, 0, 2>
+ButtonBinding::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_._has_bits_),
+    0, // no _extensions_
+    5, 56,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967264,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    5,  // num_field_entries
+    2,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    ButtonBinding_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::ButtonBinding>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+    // uint64 bits = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(ButtonBinding, _impl_.bits_), 2>(),
+     {8, 2, 0,
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.bits_)}},
+    // optional uint32 raw = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ButtonBinding, _impl_.raw_), 3>(),
+     {16, 3, 0,
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.raw_)}},
+    // optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ButtonBinding, _impl_.gamepad_), 4>(),
+     {24, 4, 0,
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.gamepad_)}},
+    // optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+    {::_pbi::TcParser::FastMtS1,
+     {34, 0, 0,
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.threshold_)}},
+    // optional .modlock.wasm.controllers.HatPosition hat = 5;
+    {::_pbi::TcParser::FastMtS1,
+     {42, 1, 1,
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.hat_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // uint64 bits = 1;
+    {PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.bits_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // optional uint32 raw = 2;
+    {PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.raw_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+    {PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.gamepad_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+    {PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.threshold_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+    // optional .modlock.wasm.controllers.HatPosition hat = 5;
+    {PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.hat_), _Internal::kHasBitsOffset + 1, 1, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::AxisThreshold>()},
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::HatPosition>()},
+  }},
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void ButtonBinding::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.controllers.ButtonBinding)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(_impl_.threshold_ != nullptr);
+      _impl_.threshold_->Clear();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(_impl_.hat_ != nullptr);
+      _impl_.hat_->Clear();
+    }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001cU)) {
+    ::memset(&_impl_.bits_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.gamepad_) -
+        reinterpret_cast<char*>(&_impl_.bits_)) + sizeof(_impl_.gamepad_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL ButtonBinding::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const ButtonBinding& this_ = static_cast<const ButtonBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL ButtonBinding::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const ButtonBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.controllers.ButtonBinding)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // uint64 bits = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_bits() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          1, this_._internal_bits(), target);
+    }
+  }
+
+  // optional uint32 raw = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+        2, this_._internal_raw(), target);
+  }
+
+  // optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteEnumToArray(
+        3, this_._internal_gamepad(), target);
+  }
+
+  // optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        4, *this_._impl_.threshold_, this_._impl_.threshold_->GetCachedSize(), target,
+        stream);
+  }
+
+  // optional .modlock.wasm.controllers.HatPosition hat = 5;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        5, *this_._impl_.hat_, this_._impl_.hat_->GetCachedSize(), target,
+        stream);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.controllers.ButtonBinding)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t ButtonBinding::ByteSizeLong(const MessageLite& base) {
+  const ButtonBinding& this_ = static_cast<const ButtonBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t ButtonBinding::ByteSizeLong() const {
+  const ButtonBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.controllers.ButtonBinding)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+    // optional .modlock.wasm.controllers.AxisThreshold threshold = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.threshold_);
+    }
+    // optional .modlock.wasm.controllers.HatPosition hat = 5;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.hat_);
+    }
+    // uint64 bits = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_bits() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_bits());
+      }
+    }
+    // optional uint32 raw = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+          this_._internal_raw());
+    }
+    // optional .modlock.wasm.controllers.GamepadButton gamepad = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      total_size += 1 +
+                    ::_pbi::WireFormatLite::EnumSize(this_._internal_gamepad());
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void ButtonBinding::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<ButtonBinding*>(&to_msg);
+  auto& from = static_cast<const ButtonBinding&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.ButtonBinding)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(from._impl_.threshold_ != nullptr);
+      if (_this->_impl_.threshold_ == nullptr) {
+        _this->_impl_.threshold_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.threshold_);
+      } else {
+        _this->_impl_.threshold_->MergeFrom(*from._impl_.threshold_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(from._impl_.hat_ != nullptr);
+      if (_this->_impl_.hat_ == nullptr) {
+        _this->_impl_.hat_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.hat_);
+      } else {
+        _this->_impl_.hat_->MergeFrom(*from._impl_.hat_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_bits() != 0) {
+        _this->_impl_.bits_ = from._impl_.bits_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      _this->_impl_.raw_ = from._impl_.raw_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      _this->_impl_.gamepad_ = from._impl_.gamepad_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void ButtonBinding::CopyFrom(const ButtonBinding& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.controllers.ButtonBinding)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void ButtonBinding::InternalSwap(ButtonBinding* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.gamepad_)
+      + sizeof(ButtonBinding::_impl_.gamepad_)
+      - PROTOBUF_FIELD_OFFSET(ButtonBinding, _impl_.threshold_)>(
+          reinterpret_cast<char*>(&_impl_.threshold_),
+          reinterpret_cast<char*>(&other->_impl_.threshold_));
+}
+
+::google::protobuf::Metadata ButtonBinding::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class CommandBinding::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<CommandBinding>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_._has_bits_);
+};
+
+CommandBinding::CommandBinding(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, CommandBinding_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.CommandBinding)
+}
+PROTOBUF_NDEBUG_INLINE CommandBinding::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::controllers::CommandBinding& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        axes_{visibility, arena, from.axes_},
+        buttons_{visibility, arena, from.buttons_},
+        guid_(arena, from.guid_) {}
+
+CommandBinding::CommandBinding(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const CommandBinding& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, CommandBinding_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  CommandBinding* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  _impl_.marker_ = from._impl_.marker_;
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.controllers.CommandBinding)
+}
+PROTOBUF_NDEBUG_INLINE CommandBinding::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        axes_{visibility, arena},
+        buttons_{visibility, arena},
+        guid_(arena) {}
+
+inline void CommandBinding::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.marker_ = {};
+}
+CommandBinding::~CommandBinding() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.controllers.CommandBinding)
+  SharedDtor(*this);
+}
+inline void CommandBinding::SharedDtor(MessageLite& self) {
+  CommandBinding& this_ = static_cast<CommandBinding&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.guid_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL CommandBinding::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) CommandBinding(arena);
+}
+constexpr auto CommandBinding::InternalNewImpl_() {
+  constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.axes_) +
+          decltype(CommandBinding::_impl_.axes_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.buttons_) +
+          decltype(CommandBinding::_impl_.buttons_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+  });
+  if (arena_bits.has_value()) {
+    return ::google::protobuf::internal::MessageCreator::CopyInit(
+        sizeof(CommandBinding), alignof(CommandBinding), *arena_bits);
+  } else {
+    return ::google::protobuf::internal::MessageCreator(&CommandBinding::PlacementNew_,
+                                 sizeof(CommandBinding),
+                                 alignof(CommandBinding));
+  }
+}
+constexpr auto CommandBinding::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_CommandBinding_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &CommandBinding::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<CommandBinding>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &CommandBinding::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<CommandBinding>(), &CommandBinding::ByteSizeLong,
+              &CommandBinding::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_._cached_size_),
+          false,
+      },
+      &CommandBinding::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcontrollers_2fcontrollers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull CommandBinding_class_data_ =
+        CommandBinding::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+CommandBinding::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&CommandBinding_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(CommandBinding_class_data_.tc_table);
+  return CommandBinding_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 4, 2, 52, 2>
+CommandBinding::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_._has_bits_),
+    0, // no _extensions_
+    4, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    2,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    CommandBinding_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::CommandBinding>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // optional uint64 marker = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(CommandBinding, _impl_.marker_), 3>(),
+     {32, 3, 0,
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.marker_)}},
+    // optional string guid = 1;
+    {::_pbi::TcParser::FastUS1,
+     {10, 2, 0,
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.guid_)}},
+    // repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+    {::_pbi::TcParser::FastMtR1,
+     {18, 0, 0,
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.axes_)}},
+    // repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+    {::_pbi::TcParser::FastMtR1,
+     {26, 1, 1,
+      PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.buttons_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // optional string guid = 1;
+    {PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.guid_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+    {PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.axes_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
+    // repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+    {PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.buttons_), _Internal::kHasBitsOffset + 1, 1, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
+    // optional uint64 marker = 4;
+    {PROTOBUF_FIELD_OFFSET(CommandBinding, _impl_.marker_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::AxisBinding>()},
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::ButtonBinding>()},
+  }},
+  {{
+    "\47\4\0\0\0\0\0\0"
+    "modlock.wasm.controllers.CommandBinding"
+    "guid"
+  }},
+};
+PROTOBUF_NOINLINE void CommandBinding::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.controllers.CommandBinding)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _impl_.axes_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _impl_.buttons_.Clear();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      _impl_.guid_.ClearNonDefaultToEmpty();
+    }
+  }
+  _impl_.marker_ = ::uint64_t{0u};
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL CommandBinding::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const CommandBinding& this_ = static_cast<const CommandBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL CommandBinding::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const CommandBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.controllers.CommandBinding)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // optional string guid = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    const ::std::string& _s = this_._internal_guid();
+    ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+        _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.controllers.CommandBinding.guid");
+    target = stream->WriteStringMaybeAliased(1, _s, target);
+  }
+
+  // repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    for (unsigned i = 0, n = static_cast<unsigned>(
+                             this_._internal_axes_size());
+         i < n; i++) {
+      const auto& repfield = this_._internal_axes().Get(i);
+      target =
+          ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+              2, repfield, repfield.GetCachedSize(),
+              target, stream);
+    }
+  }
+
+  // repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+    for (unsigned i = 0, n = static_cast<unsigned>(
+                             this_._internal_buttons_size());
+         i < n; i++) {
+      const auto& repfield = this_._internal_buttons().Get(i);
+      target =
+          ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+              3, repfield, repfield.GetCachedSize(),
+              target, stream);
+    }
+  }
+
+  // optional uint64 marker = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+        4, this_._internal_marker(), target);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.controllers.CommandBinding)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t CommandBinding::ByteSizeLong(const MessageLite& base) {
+  const CommandBinding& this_ = static_cast<const CommandBinding&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t CommandBinding::ByteSizeLong() const {
+  const CommandBinding& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.controllers.CommandBinding)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    // repeated .modlock.wasm.controllers.AxisBinding axes = 2;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      total_size += 1UL * this_._internal_axes_size();
+      for (const auto& msg : this_._internal_axes()) {
+        total_size += ::google::protobuf::internal::WireFormatLite::MessageSize(msg);
+      }
+    }
+    // repeated .modlock.wasm.controllers.ButtonBinding buttons = 3;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      total_size += 1UL * this_._internal_buttons_size();
+      for (const auto& msg : this_._internal_buttons()) {
+        total_size += ::google::protobuf::internal::WireFormatLite::MessageSize(msg);
+      }
+    }
+    // optional string guid = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                      this_._internal_guid());
+    }
+    // optional uint64 marker = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+          this_._internal_marker());
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void CommandBinding::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<CommandBinding*>(&to_msg);
+  auto& from = static_cast<const CommandBinding&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.CommandBinding)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _this->_internal_mutable_axes()->InternalMergeFromWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), arena,
+          from._internal_axes());
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _this->_internal_mutable_buttons()->InternalMergeFromWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), arena,
+          from._internal_buttons());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      _this->_internal_set_guid(from._internal_guid());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      _this->_impl_.marker_ = from._impl_.marker_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void CommandBinding::CopyFrom(const CommandBinding& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.controllers.CommandBinding)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void CommandBinding::InternalSwap(CommandBinding* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  _impl_.axes_.InternalSwap(&other->_impl_.axes_);
+  _impl_.buttons_.InternalSwap(&other->_impl_.buttons_);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.guid_, &other->_impl_.guid_, arena);
+  swap(_impl_.marker_, other->_impl_.marker_);
+}
+
+::google::protobuf::Metadata CommandBinding::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================
@@ -4431,16 +6524,39 @@ WatchControllersRequest::WatchControllersRequest(::google::protobuf::Arena* PROT
   SharedCtor(arena);
   // @@protoc_insertion_point(arena_constructor:modlock.wasm.controllers.WatchControllersRequest)
 }
+PROTOBUF_NDEBUG_INLINE WatchControllersRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::controllers::WatchControllersRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0} {}
+
 WatchControllersRequest::WatchControllersRequest(
-    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const WatchControllersRequest& from)
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const WatchControllersRequest& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, WatchControllersRequest_class_data_.base()),
+    : ::google::protobuf::Message(arena, WatchControllersRequest_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(arena),
+    : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(from._impl_) {
+  WatchControllersRequest* const _this = this;
+  (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.binding_ = (CheckHasBit(cached_has_bits, 0x00000001U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.binding_)
+                : nullptr;
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, player_),
+           offsetof(Impl_, watch_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::watch_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.controllers.WatchControllersRequest)
 }
 PROTOBUF_NDEBUG_INLINE WatchControllersRequest::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
@@ -4450,10 +6566,10 @@ PROTOBUF_NDEBUG_INLINE WatchControllersRequest::Impl_::Impl_(
 inline void WatchControllersRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
   ::memset(reinterpret_cast<char*>(&_impl_) +
-               offsetof(Impl_, player_),
+               offsetof(Impl_, binding_),
            0,
            offsetof(Impl_, watch_) -
-               offsetof(Impl_, player_) +
+               offsetof(Impl_, binding_) +
                sizeof(Impl_::watch_));
 }
 WatchControllersRequest::~WatchControllersRequest() {
@@ -4467,6 +6583,7 @@ inline void WatchControllersRequest::SharedDtor(MessageLite& self) {
   }
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
+  delete this_._impl_.binding_;
   this_._impl_.~Impl_();
 }
 
@@ -4513,18 +6630,18 @@ WatchControllersRequest::GetClassData() const {
   return WatchControllersRequest_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+const ::_pbi::TcParseTable<2, 3, 1, 0, 2>
 WatchControllersRequest::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_._has_bits_),
     0, // no _extensions_
-    2, 8,  // max_field_number, fast_idx_mask
+    3, 24,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967292,  // skipmap
+    4294967288,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    2,  // num_field_entries
-    0,  // num_aux_entries
-    offsetof(decltype(_table_), field_names),  // no aux_entries
+    3,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
     WatchControllersRequest_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
@@ -4532,23 +6649,32 @@ WatchControllersRequest::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::controllers::WatchControllersRequest>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // bool watch = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(WatchControllersRequest, _impl_.watch_), 1>(),
-     {16, 1, 0,
-      PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.watch_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // int32 player = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(WatchControllersRequest, _impl_.player_), 0>(),
-     {8, 0, 0,
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(WatchControllersRequest, _impl_.player_), 1>(),
+     {8, 1, 0,
       PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.player_)}},
+    // bool watch = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(WatchControllersRequest, _impl_.watch_), 2>(),
+     {16, 2, 0,
+      PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.watch_)}},
+    // optional .modlock.wasm.controllers.CommandBinding binding = 3;
+    {::_pbi::TcParser::FastMtS1,
+     {26, 0, 0,
+      PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.binding_)}},
   }}, {{
     65535, 65535
   }}, {{
     // int32 player = 1;
-    {PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.player_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    {PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.player_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // bool watch = 2;
-    {PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.watch_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    {PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.watch_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // optional .modlock.wasm.controllers.CommandBinding binding = 3;
+    {PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.binding_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
-  // no aux_entries
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::CommandBinding>()},
+  }},
   {{
   }},
 };
@@ -4560,7 +6686,11 @@ PROTOBUF_NOINLINE void WatchControllersRequest::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    ABSL_DCHECK(_impl_.binding_ != nullptr);
+    _impl_.binding_->Clear();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
     ::memset(&_impl_.player_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.watch_) -
         reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.watch_));
@@ -4589,7 +6719,7 @@ PROTOBUF_NOINLINE void WatchControllersRequest::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // int32 player = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_player() != 0) {
       target =
           ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
@@ -4598,12 +6728,19 @@ PROTOBUF_NOINLINE void WatchControllersRequest::Clear() {
   }
 
   // bool watch = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_watch() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteBoolToArray(
           2, this_._internal_watch(), target);
     }
+  }
+
+  // optional .modlock.wasm.controllers.CommandBinding binding = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        3, *this_._impl_.binding_, this_._impl_.binding_->GetCachedSize(), target,
+        stream);
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -4631,16 +6768,21 @@ PROTOBUF_NOINLINE void WatchControllersRequest::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
-    // int32 player = 1;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // optional .modlock.wasm.controllers.CommandBinding binding = 3;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.binding_);
+    }
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_player() != 0) {
         total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
             this_._internal_player());
       }
     }
     // bool watch = 2;
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_watch() != 0) {
         total_size += 2;
       }
@@ -4658,19 +6800,28 @@ void WatchControllersRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
+  ::google::protobuf::Arena* arena = _this->GetArena();
   // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.controllers.WatchControllersRequest)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(from._impl_.binding_ != nullptr);
+      if (_this->_impl_.binding_ == nullptr) {
+        _this->_impl_.binding_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.binding_);
+      } else {
+        _this->_impl_.binding_->MergeFrom(*from._impl_.binding_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (from._internal_player() != 0) {
         _this->_impl_.player_ = from._impl_.player_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_watch() != 0) {
         _this->_impl_.watch_ = from._impl_.watch_;
       }
@@ -4696,9 +6847,9 @@ void WatchControllersRequest::InternalSwap(WatchControllersRequest* PROTOBUF_RES
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.watch_)
       + sizeof(WatchControllersRequest::_impl_.watch_)
-      - PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.player_)>(
-          reinterpret_cast<char*>(&_impl_.player_),
-          reinterpret_cast<char*>(&other->_impl_.player_));
+      - PROTOBUF_FIELD_OFFSET(WatchControllersRequest, _impl_.binding_)>(
+          reinterpret_cast<char*>(&_impl_.binding_),
+          reinterpret_cast<char*>(&other->_impl_.binding_));
 }
 
 ::google::protobuf::Metadata WatchControllersRequest::GetMetadata() const {

@@ -228,6 +228,147 @@ func (x GamepadButton) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// CommandAxis names one analog field of the player's user command
+// (CBaseUserCmdPB) that a command binding can drive.
+type CommandAxis int32
+
+const (
+	// COMMAND_AXIS_UNKNOWN is no field; a binding entry naming it is ignored.
+	CommandAxis_COMMAND_AXIS_UNKNOWN CommandAxis = 0
+	// COMMAND_AXIS_FORWARD is forwardmove.
+	CommandAxis_COMMAND_AXIS_FORWARD CommandAxis = 1
+	// COMMAND_AXIS_LEFT is leftmove.
+	CommandAxis_COMMAND_AXIS_LEFT CommandAxis = 2
+	// COMMAND_AXIS_UP is upmove.
+	CommandAxis_COMMAND_AXIS_UP CommandAxis = 3
+	// COMMAND_AXIS_ROLL is the roll of viewangles, its z component.
+	CommandAxis_COMMAND_AXIS_ROLL CommandAxis = 4
+)
+
+// Enum value maps for CommandAxis.
+var (
+	CommandAxis_name = map[int32]string{
+		0: "COMMAND_AXIS_UNKNOWN",
+		1: "COMMAND_AXIS_FORWARD",
+		2: "COMMAND_AXIS_LEFT",
+		3: "COMMAND_AXIS_UP",
+		4: "COMMAND_AXIS_ROLL",
+	}
+	CommandAxis_value = map[string]int32{
+		"COMMAND_AXIS_UNKNOWN": 0,
+		"COMMAND_AXIS_FORWARD": 1,
+		"COMMAND_AXIS_LEFT":    2,
+		"COMMAND_AXIS_UP":      3,
+		"COMMAND_AXIS_ROLL":    4,
+	}
+)
+
+func (x CommandAxis) Enum() *CommandAxis {
+	p := new(CommandAxis)
+	*p = x
+	return p
+}
+
+func (x CommandAxis) String() string {
+	name, valid := CommandAxis_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+type GamepadAxis int32
+
+const (
+	// GAMEPAD_AXIS_UNKNOWN is no axis; a binding entry naming it is ignored.
+	GamepadAxis_GAMEPAD_AXIS_UNKNOWN GamepadAxis = 0
+	// GAMEPAD_AXIS_LEFT_X and the others are Gamepad's fields of that name.
+	GamepadAxis_GAMEPAD_AXIS_LEFT_X        GamepadAxis = 1
+	GamepadAxis_GAMEPAD_AXIS_LEFT_Y        GamepadAxis = 2
+	GamepadAxis_GAMEPAD_AXIS_RIGHT_X       GamepadAxis = 3
+	GamepadAxis_GAMEPAD_AXIS_RIGHT_Y       GamepadAxis = 4
+	GamepadAxis_GAMEPAD_AXIS_LEFT_TRIGGER  GamepadAxis = 5
+	GamepadAxis_GAMEPAD_AXIS_RIGHT_TRIGGER GamepadAxis = 6
+)
+
+// Enum value maps for GamepadAxis.
+var (
+	GamepadAxis_name = map[int32]string{
+		0: "GAMEPAD_AXIS_UNKNOWN",
+		1: "GAMEPAD_AXIS_LEFT_X",
+		2: "GAMEPAD_AXIS_LEFT_Y",
+		3: "GAMEPAD_AXIS_RIGHT_X",
+		4: "GAMEPAD_AXIS_RIGHT_Y",
+		5: "GAMEPAD_AXIS_LEFT_TRIGGER",
+		6: "GAMEPAD_AXIS_RIGHT_TRIGGER",
+	}
+	GamepadAxis_value = map[string]int32{
+		"GAMEPAD_AXIS_UNKNOWN":       0,
+		"GAMEPAD_AXIS_LEFT_X":        1,
+		"GAMEPAD_AXIS_LEFT_Y":        2,
+		"GAMEPAD_AXIS_RIGHT_X":       3,
+		"GAMEPAD_AXIS_RIGHT_Y":       4,
+		"GAMEPAD_AXIS_LEFT_TRIGGER":  5,
+		"GAMEPAD_AXIS_RIGHT_TRIGGER": 6,
+	}
+)
+
+func (x GamepadAxis) Enum() *GamepadAxis {
+	p := new(GamepadAxis)
+	*p = x
+	return p
+}
+
+func (x GamepadAxis) String() string {
+	name, valid := GamepadAxis_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// ThresholdDirection says which side of its threshold holds an axis button.
+type ThresholdDirection int32
+
+const (
+	// THRESHOLD_DIRECTION_UNKNOWN is no side; a binding entry naming it is
+	// ignored.
+	ThresholdDirection_THRESHOLD_DIRECTION_UNKNOWN ThresholdDirection = 0
+	// THRESHOLD_DIRECTION_ABOVE holds the button at or above the threshold.
+	ThresholdDirection_THRESHOLD_DIRECTION_ABOVE ThresholdDirection = 1
+	// THRESHOLD_DIRECTION_BELOW holds the button at or below the threshold.
+	ThresholdDirection_THRESHOLD_DIRECTION_BELOW ThresholdDirection = 2
+)
+
+// Enum value maps for ThresholdDirection.
+var (
+	ThresholdDirection_name = map[int32]string{
+		0: "THRESHOLD_DIRECTION_UNKNOWN",
+		1: "THRESHOLD_DIRECTION_ABOVE",
+		2: "THRESHOLD_DIRECTION_BELOW",
+	}
+	ThresholdDirection_value = map[string]int32{
+		"THRESHOLD_DIRECTION_UNKNOWN": 0,
+		"THRESHOLD_DIRECTION_ABOVE":   1,
+		"THRESHOLD_DIRECTION_BELOW":   2,
+	}
+)
+
+func (x ThresholdDirection) Enum() *ThresholdDirection {
+	p := new(ThresholdDirection)
+	*p = x
+	return p
+}
+
+func (x ThresholdDirection) String() string {
+	name, valid := ThresholdDirection_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // ControllerInfo describes one device a client reads.
 type ControllerInfo struct {
 	unknownFields []byte
@@ -592,6 +733,10 @@ type ControllerWant struct {
 	// The client answers each new epoch with a full frame, so a watch that ends
 	// and starts again before the client hears either still gets a full frame.
 	Epoch uint32 `protobuf:"varint,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// Binding is the command binding the watching mods set, which the client
+	// applies to its devices for the host application, or empty when none is
+	// set. A change of binding keeps the epoch.
+	Binding *CommandBinding `protobuf:"bytes,3,opt,name=binding,proto3" json:"binding,omitempty"`
 }
 
 func (x *ControllerWant) Reset() {
@@ -610,6 +755,271 @@ func (x *ControllerWant) GetPlayer() int32 {
 func (x *ControllerWant) GetEpoch() uint32 {
 	if x != nil {
 		return x.Epoch
+	}
+	return 0
+}
+
+func (x *ControllerWant) GetBinding() *CommandBinding {
+	if x != nil {
+		return x.Binding
+	}
+	return nil
+}
+
+// AxisBinding drives one command axis from one device axis: a raw axis or
+// an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+// entry with neither or both is ignored.
+type AxisBinding struct {
+	unknownFields []byte
+	// Axis is the command field the value goes to.
+	Axis CommandAxis `protobuf:"varint,1,opt,name=axis,proto3" json:"axis,omitempty"`
+	// Raw is the index of a raw axis in ControllerState's axes. A radio
+	// transmitter's channels are its raw axes.
+	Raw *uint32 `protobuf:"varint,2,opt,name=raw,proto3,oneof" json:"raw,omitempty"`
+	// Gamepad is an axis of the gamepad layer, -1 to 1, or 0 to 1 for a
+	// trigger.
+	Gamepad *GamepadAxis `protobuf:"varint,3,opt,name=gamepad,proto3,oneof" json:"gamepad,omitempty"`
+	// Invert negates the value.
+	Invert *bool `protobuf:"varint,4,opt,name=invert,proto3,oneof" json:"invert,omitempty"`
+}
+
+func (x *AxisBinding) Reset() {
+	*x = AxisBinding{}
+}
+
+func (*AxisBinding) ProtoMessage() {}
+
+func (x *AxisBinding) GetAxis() CommandAxis {
+	if x != nil {
+		return x.Axis
+	}
+	return CommandAxis_COMMAND_AXIS_UNKNOWN
+}
+
+func (x *AxisBinding) GetRaw() uint32 {
+	if x != nil && x.Raw != nil {
+		return *x.Raw
+	}
+	return 0
+}
+
+func (x *AxisBinding) GetGamepad() GamepadAxis {
+	if x != nil && x.Gamepad != nil {
+		return *x.Gamepad
+	}
+	return GamepadAxis_GAMEPAD_AXIS_UNKNOWN
+}
+
+func (x *AxisBinding) GetInvert() bool {
+	if x != nil && x.Invert != nil {
+		return *x.Invert
+	}
+	return false
+}
+
+// AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+// three-position switches report themselves as axes. The button goes down
+// when the axis reaches the threshold from the released side, and up only
+// once the axis has gone back past the threshold by the hysteresis, so noise
+// around the threshold never toggles it.
+type AxisThreshold struct {
+	unknownFields []byte
+	// Raw and Gamepad pick the axis read, as in AxisBinding: exactly one is
+	// set.
+	Raw     *uint32      `protobuf:"varint,1,opt,name=raw,proto3,oneof" json:"raw,omitempty"`
+	Gamepad *GamepadAxis `protobuf:"varint,2,opt,name=gamepad,proto3,oneof" json:"gamepad,omitempty"`
+	// Direction is the side of the threshold that holds the button.
+	Direction ThresholdDirection `protobuf:"varint,3,opt,name=direction,proto3" json:"direction,omitempty"`
+	// Threshold is the axis value, -1 to 1, at which the button goes down.
+	Threshold float32 `protobuf:"fixed32,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	// Hysteresis is how far, 0 to 2, the axis must go back past the threshold
+	// before the button goes up.
+	Hysteresis *float32 `protobuf:"fixed32,5,opt,name=hysteresis,proto3,oneof" json:"hysteresis,omitempty"`
+}
+
+func (x *AxisThreshold) Reset() {
+	*x = AxisThreshold{}
+}
+
+func (*AxisThreshold) ProtoMessage() {}
+
+func (x *AxisThreshold) GetRaw() uint32 {
+	if x != nil && x.Raw != nil {
+		return *x.Raw
+	}
+	return 0
+}
+
+func (x *AxisThreshold) GetGamepad() GamepadAxis {
+	if x != nil && x.Gamepad != nil {
+		return *x.Gamepad
+	}
+	return GamepadAxis_GAMEPAD_AXIS_UNKNOWN
+}
+
+func (x *AxisThreshold) GetDirection() ThresholdDirection {
+	if x != nil {
+		return x.Direction
+	}
+	return ThresholdDirection_THRESHOLD_DIRECTION_UNKNOWN
+}
+
+func (x *AxisThreshold) GetThreshold() float32 {
+	if x != nil {
+		return x.Threshold
+	}
+	return 0
+}
+
+func (x *AxisThreshold) GetHysteresis() float32 {
+	if x != nil && x.Hysteresis != nil {
+		return *x.Hysteresis
+	}
+	return 0
+}
+
+// HatPosition reads a hat as a button, held while the hat points any of the
+// directions its mask names.
+type HatPosition struct {
+	unknownFields []byte
+	// Hat is the index of the hat in ControllerState's hats.
+	Hat uint32 `protobuf:"varint,1,opt,name=hat,proto3" json:"hat,omitempty"`
+	// Mask holds the directions, as ControllerState's hats encode them: 1 up,
+	// 2 right, 4 down and 8 left.
+	Mask uint32 `protobuf:"varint,2,opt,name=mask,proto3" json:"mask,omitempty"`
+}
+
+func (x *HatPosition) Reset() {
+	*x = HatPosition{}
+}
+
+func (*HatPosition) ProtoMessage() {}
+
+func (x *HatPosition) GetHat() uint32 {
+	if x != nil {
+		return x.Hat
+	}
+	return 0
+}
+
+func (x *HatPosition) GetMask() uint32 {
+	if x != nil {
+		return x.Mask
+	}
+	return 0
+}
+
+// ButtonBinding holds command button bits while one device input is held:
+// a raw button, a gamepad button, an axis past a threshold or a hat
+// direction. Exactly one source is set; an entry with none or several is
+// ignored.
+type ButtonBinding struct {
+	unknownFields []byte
+	// Bits are the command's button bits (buttonstate1) the input holds.
+	Bits uint64 `protobuf:"varint,1,opt,name=bits,proto3" json:"bits,omitempty"`
+	// Raw is the index of a raw button in ControllerState's buttons.
+	Raw *uint32 `protobuf:"varint,2,opt,name=raw,proto3,oneof" json:"raw,omitempty"`
+	// Gamepad is a button of the gamepad layer.
+	Gamepad *GamepadButton `protobuf:"varint,3,opt,name=gamepad,proto3,oneof" json:"gamepad,omitempty"`
+	// Threshold is an axis read as a button.
+	Threshold *AxisThreshold `protobuf:"bytes,4,opt,name=threshold,proto3,oneof" json:"threshold,omitempty"`
+	// Hat is a hat read as a button.
+	Hat *HatPosition `protobuf:"bytes,5,opt,name=hat,proto3,oneof" json:"hat,omitempty"`
+}
+
+func (x *ButtonBinding) Reset() {
+	*x = ButtonBinding{}
+}
+
+func (*ButtonBinding) ProtoMessage() {}
+
+func (x *ButtonBinding) GetBits() uint64 {
+	if x != nil {
+		return x.Bits
+	}
+	return 0
+}
+
+func (x *ButtonBinding) GetRaw() uint32 {
+	if x != nil && x.Raw != nil {
+		return *x.Raw
+	}
+	return 0
+}
+
+func (x *ButtonBinding) GetGamepad() GamepadButton {
+	if x != nil && x.Gamepad != nil {
+		return *x.Gamepad
+	}
+	return GamepadButton_GAMEPAD_BUTTON_UNKNOWN
+}
+
+func (x *ButtonBinding) GetThreshold() *AxisThreshold {
+	if x != nil {
+		return x.Threshold
+	}
+	return nil
+}
+
+func (x *ButtonBinding) GetHat() *HatPosition {
+	if x != nil {
+		return x.Hat
+	}
+	return nil
+}
+
+// CommandBinding maps one device's inputs to the fields of the player's user
+// commands. The player's client applies it to each state it reads and hands
+// the result to its host application, which may carry it in the commands the
+// game sends, so the server receives the device's input with each command
+// instead of a round trip later. Modlock itself writes nothing into the
+// game.
+type CommandBinding struct {
+	unknownFields []byte
+	// Guid picks the device by its ControllerInfo guid. Empty picks the
+	// attached device with the lowest id that has every input the binding
+	// reads.
+	Guid *string `protobuf:"bytes,1,opt,name=guid,proto3,oneof" json:"guid,omitempty"`
+	// Axes drives each command axis at most once; a later entry for the same
+	// axis is ignored.
+	Axes []*AxisBinding `protobuf:"bytes,2,rep,name=axes,proto3" json:"axes,omitempty"`
+	// Buttons holds command button bits.
+	Buttons []*ButtonBinding `protobuf:"bytes,3,rep,name=buttons,proto3" json:"buttons,omitempty"`
+	// Marker holds button bits on every command the binding drives, so the
+	// server can tell such a command from one without the device's input.
+	Marker *uint64 `protobuf:"varint,4,opt,name=marker,proto3,oneof" json:"marker,omitempty"`
+}
+
+func (x *CommandBinding) Reset() {
+	*x = CommandBinding{}
+}
+
+func (*CommandBinding) ProtoMessage() {}
+
+func (x *CommandBinding) GetGuid() string {
+	if x != nil && x.Guid != nil {
+		return *x.Guid
+	}
+	return ""
+}
+
+func (x *CommandBinding) GetAxes() []*AxisBinding {
+	if x != nil {
+		return x.Axes
+	}
+	return nil
+}
+
+func (x *CommandBinding) GetButtons() []*ButtonBinding {
+	if x != nil {
+		return x.Buttons
+	}
+	return nil
+}
+
+func (x *CommandBinding) GetMarker() uint64 {
+	if x != nil && x.Marker != nil {
+		return *x.Marker
 	}
 	return 0
 }
@@ -763,6 +1173,11 @@ type WatchControllersRequest struct {
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Watch is true to start watching and false to stop.
 	Watch bool `protobuf:"varint,2,opt,name=watch,proto3" json:"watch,omitempty"`
+	// Binding sets this mod's command binding for the player while it
+	// watches, replacing the one it set before; a watch without one clears
+	// it. The client applies the binding most recently set by a mod that
+	// still watches.
+	Binding *CommandBinding `protobuf:"bytes,3,opt,name=binding,proto3,oneof" json:"binding,omitempty"`
 }
 
 func (x *WatchControllersRequest) Reset() {
@@ -783,6 +1198,13 @@ func (x *WatchControllersRequest) GetWatch() bool {
 		return x.Watch
 	}
 	return false
+}
+
+func (x *WatchControllersRequest) GetBinding() *CommandBinding {
+	if x != nil {
+		return x.Binding
+	}
+	return nil
 }
 
 func (m *ControllerInfo) CloneVT() *ControllerInfo {
@@ -885,6 +1307,7 @@ func (m *ControllerWant) CloneVT() *ControllerWant {
 	r := new(ControllerWant)
 	r.Player = m.Player
 	r.Epoch = m.Epoch
+	r.Binding = protobuf_go_lite.CloneVTValue(m.Binding)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -892,6 +1315,101 @@ func (m *ControllerWant) CloneVT() *ControllerWant {
 }
 
 func (m *ControllerWant) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *AxisBinding) CloneVT() *AxisBinding {
+	if m == nil {
+		return (*AxisBinding)(nil)
+	}
+	r := new(AxisBinding)
+	r.Axis = m.Axis
+	r.Raw = protobuf_go_lite.ClonePtr(m.Raw)
+	r.Gamepad = protobuf_go_lite.ClonePtr(m.Gamepad)
+	r.Invert = protobuf_go_lite.ClonePtr(m.Invert)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *AxisBinding) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *AxisThreshold) CloneVT() *AxisThreshold {
+	if m == nil {
+		return (*AxisThreshold)(nil)
+	}
+	r := new(AxisThreshold)
+	r.Direction = m.Direction
+	r.Threshold = m.Threshold
+	r.Raw = protobuf_go_lite.ClonePtr(m.Raw)
+	r.Gamepad = protobuf_go_lite.ClonePtr(m.Gamepad)
+	r.Hysteresis = protobuf_go_lite.ClonePtr(m.Hysteresis)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *AxisThreshold) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *HatPosition) CloneVT() *HatPosition {
+	if m == nil {
+		return (*HatPosition)(nil)
+	}
+	r := new(HatPosition)
+	r.Hat = m.Hat
+	r.Mask = m.Mask
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *HatPosition) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *ButtonBinding) CloneVT() *ButtonBinding {
+	if m == nil {
+		return (*ButtonBinding)(nil)
+	}
+	r := new(ButtonBinding)
+	r.Bits = m.Bits
+	r.Raw = protobuf_go_lite.ClonePtr(m.Raw)
+	r.Gamepad = protobuf_go_lite.ClonePtr(m.Gamepad)
+	r.Threshold = protobuf_go_lite.CloneVTValue(m.Threshold)
+	r.Hat = protobuf_go_lite.CloneVTValue(m.Hat)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ButtonBinding) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *CommandBinding) CloneVT() *CommandBinding {
+	if m == nil {
+		return (*CommandBinding)(nil)
+	}
+	r := new(CommandBinding)
+	r.Guid = protobuf_go_lite.ClonePtr(m.Guid)
+	r.Axes = protobuf_go_lite.CloneVTSlice(m.Axes)
+	r.Buttons = protobuf_go_lite.CloneVTSlice(m.Buttons)
+	r.Marker = protobuf_go_lite.ClonePtr(m.Marker)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *CommandBinding) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -972,6 +1490,7 @@ func (m *WatchControllersRequest) CloneVT() *WatchControllersRequest {
 	r := new(WatchControllersRequest)
 	r.Player = m.Player
 	r.Watch = m.Watch
+	r.Binding = protobuf_go_lite.CloneVTValue(m.Binding)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -1161,11 +1680,159 @@ func (this *ControllerWant) EqualVT(that *ControllerWant) bool {
 	if this.Epoch != that.Epoch {
 		return false
 	}
+	if !protobuf_go_lite.IsEqualVT(this.Binding, that.Binding) {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
 func (this *ControllerWant) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*ControllerWant)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *AxisBinding) EqualVT(that *AxisBinding) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Axis != that.Axis {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Raw, that.Raw) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Gamepad, that.Gamepad) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Invert, that.Invert) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *AxisBinding) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*AxisBinding)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *AxisThreshold) EqualVT(that *AxisThreshold) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Raw, that.Raw) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Gamepad, that.Gamepad) {
+		return false
+	}
+	if this.Direction != that.Direction {
+		return false
+	}
+	if this.Threshold != that.Threshold {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Hysteresis, that.Hysteresis) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *AxisThreshold) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*AxisThreshold)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *HatPosition) EqualVT(that *HatPosition) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Hat != that.Hat {
+		return false
+	}
+	if this.Mask != that.Mask {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *HatPosition) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*HatPosition)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *ButtonBinding) EqualVT(that *ButtonBinding) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Bits != that.Bits {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Raw, that.Raw) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Gamepad, that.Gamepad) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Threshold, that.Threshold) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Hat, that.Hat) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ButtonBinding) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ButtonBinding)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *CommandBinding) EqualVT(that *CommandBinding) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Guid, that.Guid) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Axes, that.Axes, func() *AxisBinding { return &AxisBinding{} }) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Buttons, that.Buttons, func() *ButtonBinding { return &ButtonBinding{} }) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Marker, that.Marker) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *CommandBinding) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*CommandBinding)
 	if !ok {
 		return false
 	}
@@ -1280,6 +1947,9 @@ func (this *WatchControllersRequest) EqualVT(that *WatchControllersRequest) bool
 		return false
 	}
 	if this.Watch != that.Watch {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Binding, that.Binding) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1410,6 +2080,126 @@ func (x *GamepadButton) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the GamepadButton from JSON.
 func (x *GamepadButton) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the CommandAxis to JSON.
+func (x CommandAxis) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), CommandAxis_name)
+}
+
+// MarshalText marshals the CommandAxis to text.
+func (x CommandAxis) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), CommandAxis_name)), nil
+}
+
+// MarshalJSON marshals the CommandAxis to JSON.
+func (x CommandAxis) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the CommandAxis from JSON.
+func (x *CommandAxis) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(CommandAxis_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read CommandAxis enum: %v", err)
+		return
+	}
+	*x = CommandAxis(v)
+}
+
+// UnmarshalText unmarshals the CommandAxis from text.
+func (x *CommandAxis) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), CommandAxis_value)
+	if err != nil {
+		return err
+	}
+	*x = CommandAxis(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the CommandAxis from JSON.
+func (x *CommandAxis) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the GamepadAxis to JSON.
+func (x GamepadAxis) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), GamepadAxis_name)
+}
+
+// MarshalText marshals the GamepadAxis to text.
+func (x GamepadAxis) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), GamepadAxis_name)), nil
+}
+
+// MarshalJSON marshals the GamepadAxis to JSON.
+func (x GamepadAxis) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the GamepadAxis from JSON.
+func (x *GamepadAxis) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(GamepadAxis_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read GamepadAxis enum: %v", err)
+		return
+	}
+	*x = GamepadAxis(v)
+}
+
+// UnmarshalText unmarshals the GamepadAxis from text.
+func (x *GamepadAxis) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), GamepadAxis_value)
+	if err != nil {
+		return err
+	}
+	*x = GamepadAxis(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the GamepadAxis from JSON.
+func (x *GamepadAxis) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ThresholdDirection to JSON.
+func (x ThresholdDirection) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), ThresholdDirection_name)
+}
+
+// MarshalText marshals the ThresholdDirection to text.
+func (x ThresholdDirection) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), ThresholdDirection_name)), nil
+}
+
+// MarshalJSON marshals the ThresholdDirection to JSON.
+func (x ThresholdDirection) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ThresholdDirection from JSON.
+func (x *ThresholdDirection) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(ThresholdDirection_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read ThresholdDirection enum: %v", err)
+		return
+	}
+	*x = ThresholdDirection(v)
+}
+
+// UnmarshalText unmarshals the ThresholdDirection from text.
+func (x *ThresholdDirection) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), ThresholdDirection_value)
+	if err != nil {
+		return err
+	}
+	*x = ThresholdDirection(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the ThresholdDirection from JSON.
+func (x *ThresholdDirection) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -1943,6 +2733,11 @@ func (x *ControllerWant) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("epoch")
 		s.WriteUint32(x.Epoch)
 	}
+	if x.Binding != nil || s.HasField("binding") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("binding")
+		x.Binding.MarshalProtoJSON(s.WithField("binding"))
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1966,12 +2761,452 @@ func (x *ControllerWant) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "epoch":
 			s.AddField("epoch")
 			x.Epoch = s.ReadUint32()
+		case "binding":
+			if s.ReadNil() {
+				x.Binding = nil
+				return
+			}
+			x.Binding = &CommandBinding{}
+			x.Binding.UnmarshalProtoJSON(s.WithField("binding", true))
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the ControllerWant from JSON.
 func (x *ControllerWant) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the AxisBinding message to JSON.
+func (x *AxisBinding) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Axis != 0 || s.HasField("axis") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("axis")
+		x.Axis.MarshalProtoJSON(s)
+	}
+	if x.Raw != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("raw")
+		s.WriteUint32(*x.Raw)
+	}
+	if x.Gamepad != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gamepad")
+		(*x.Gamepad).MarshalProtoJSON(s)
+	}
+	if x.Invert != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("invert")
+		s.WriteBool(*x.Invert)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the AxisBinding to JSON.
+func (x *AxisBinding) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the AxisBinding message from JSON.
+func (x *AxisBinding) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "axis":
+			s.AddField("axis")
+			x.Axis.UnmarshalProtoJSON(s)
+		case "raw":
+			s.AddField("raw")
+			if s.ReadNil() {
+				x.Raw = nil
+				return
+			}
+			t := s.ReadUint32()
+			x.Raw = &t
+		case "gamepad":
+			s.AddField("gamepad")
+			if s.ReadNil() {
+				x.Gamepad = nil
+				return
+			}
+			var v GamepadAxis
+			v.UnmarshalProtoJSON(s)
+			x.Gamepad = &v
+		case "invert":
+			s.AddField("invert")
+			if s.ReadNil() {
+				x.Invert = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Invert = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the AxisBinding from JSON.
+func (x *AxisBinding) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the AxisThreshold message to JSON.
+func (x *AxisThreshold) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Raw != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("raw")
+		s.WriteUint32(*x.Raw)
+	}
+	if x.Gamepad != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gamepad")
+		(*x.Gamepad).MarshalProtoJSON(s)
+	}
+	if x.Direction != 0 || s.HasField("direction") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("direction")
+		x.Direction.MarshalProtoJSON(s)
+	}
+	if x.Threshold != 0 || s.HasField("threshold") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("threshold")
+		s.WriteFloat32(x.Threshold)
+	}
+	if x.Hysteresis != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hysteresis")
+		s.WriteFloat32(*x.Hysteresis)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the AxisThreshold to JSON.
+func (x *AxisThreshold) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the AxisThreshold message from JSON.
+func (x *AxisThreshold) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "raw":
+			s.AddField("raw")
+			if s.ReadNil() {
+				x.Raw = nil
+				return
+			}
+			t := s.ReadUint32()
+			x.Raw = &t
+		case "gamepad":
+			s.AddField("gamepad")
+			if s.ReadNil() {
+				x.Gamepad = nil
+				return
+			}
+			var v GamepadAxis
+			v.UnmarshalProtoJSON(s)
+			x.Gamepad = &v
+		case "direction":
+			s.AddField("direction")
+			x.Direction.UnmarshalProtoJSON(s)
+		case "threshold":
+			s.AddField("threshold")
+			x.Threshold = s.ReadFloat32()
+		case "hysteresis":
+			s.AddField("hysteresis")
+			if s.ReadNil() {
+				x.Hysteresis = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.Hysteresis = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the AxisThreshold from JSON.
+func (x *AxisThreshold) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the HatPosition message to JSON.
+func (x *HatPosition) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Hat != 0 || s.HasField("hat") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hat")
+		s.WriteUint32(x.Hat)
+	}
+	if x.Mask != 0 || s.HasField("mask") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mask")
+		s.WriteUint32(x.Mask)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the HatPosition to JSON.
+func (x *HatPosition) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the HatPosition message from JSON.
+func (x *HatPosition) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "hat":
+			s.AddField("hat")
+			x.Hat = s.ReadUint32()
+		case "mask":
+			s.AddField("mask")
+			x.Mask = s.ReadUint32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the HatPosition from JSON.
+func (x *HatPosition) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ButtonBinding message to JSON.
+func (x *ButtonBinding) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Bits != 0 || s.HasField("bits") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("bits")
+		s.WriteUint64(x.Bits)
+	}
+	if x.Raw != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("raw")
+		s.WriteUint32(*x.Raw)
+	}
+	if x.Gamepad != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gamepad")
+		(*x.Gamepad).MarshalProtoJSON(s)
+	}
+	if x.Threshold != nil || s.HasField("threshold") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("threshold")
+		x.Threshold.MarshalProtoJSON(s.WithField("threshold"))
+	}
+	if x.Hat != nil || s.HasField("hat") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hat")
+		x.Hat.MarshalProtoJSON(s.WithField("hat"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ButtonBinding to JSON.
+func (x *ButtonBinding) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ButtonBinding message from JSON.
+func (x *ButtonBinding) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "bits":
+			s.AddField("bits")
+			x.Bits = s.ReadUint64()
+		case "raw":
+			s.AddField("raw")
+			if s.ReadNil() {
+				x.Raw = nil
+				return
+			}
+			t := s.ReadUint32()
+			x.Raw = &t
+		case "gamepad":
+			s.AddField("gamepad")
+			if s.ReadNil() {
+				x.Gamepad = nil
+				return
+			}
+			var v GamepadButton
+			v.UnmarshalProtoJSON(s)
+			x.Gamepad = &v
+		case "threshold":
+			if s.ReadNil() {
+				x.Threshold = nil
+				return
+			}
+			x.Threshold = &AxisThreshold{}
+			x.Threshold.UnmarshalProtoJSON(s.WithField("threshold", true))
+		case "hat":
+			if s.ReadNil() {
+				x.Hat = nil
+				return
+			}
+			x.Hat = &HatPosition{}
+			x.Hat.UnmarshalProtoJSON(s.WithField("hat", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the ButtonBinding from JSON.
+func (x *ButtonBinding) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the CommandBinding message to JSON.
+func (x *CommandBinding) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Guid != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("guid")
+		s.WriteString(*x.Guid)
+	}
+	if len(x.Axes) > 0 || s.HasField("axes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("axes")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Axes {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("axes"))
+		}
+		s.WriteArrayEnd()
+	}
+	if len(x.Buttons) > 0 || s.HasField("buttons") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("buttons")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Buttons {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("buttons"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.Marker != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("marker")
+		s.WriteUint64(*x.Marker)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the CommandBinding to JSON.
+func (x *CommandBinding) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the CommandBinding message from JSON.
+func (x *CommandBinding) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "guid":
+			s.AddField("guid")
+			if s.ReadNil() {
+				x.Guid = nil
+				return
+			}
+			t := s.ReadString()
+			x.Guid = &t
+		case "axes":
+			s.AddField("axes")
+			if s.ReadNil() {
+				x.Axes = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Axes = append(x.Axes, nil)
+					return
+				}
+				v := &AxisBinding{}
+				v.UnmarshalProtoJSON(s.WithField("axes", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Axes = append(x.Axes, v)
+			})
+		case "buttons":
+			s.AddField("buttons")
+			if s.ReadNil() {
+				x.Buttons = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Buttons = append(x.Buttons, nil)
+					return
+				}
+				v := &ButtonBinding{}
+				v.UnmarshalProtoJSON(s.WithField("buttons", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Buttons = append(x.Buttons, v)
+			})
+		case "marker":
+			s.AddField("marker")
+			if s.ReadNil() {
+				x.Marker = nil
+				return
+			}
+			t := s.ReadUint64()
+			x.Marker = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the CommandBinding from JSON.
+func (x *CommandBinding) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -2280,6 +3515,11 @@ func (x *WatchControllersRequest) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("watch")
 		s.WriteBool(x.Watch)
 	}
+	if x.Binding != nil || s.HasField("binding") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("binding")
+		x.Binding.MarshalProtoJSON(s.WithField("binding"))
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2303,6 +3543,13 @@ func (x *WatchControllersRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "watch":
 			s.AddField("watch")
 			x.Watch = s.ReadBool()
+		case "binding":
+			if s.ReadNil() {
+				x.Binding = nil
+				return
+			}
+			x.Binding = &CommandBinding{}
+			x.Binding.UnmarshalProtoJSON(s.WithField("binding", true))
 		}
 	})
 }
@@ -2660,6 +3907,16 @@ func (m *ControllerWant) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Binding != nil {
+		size, err := m.Binding.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
 	if m.Epoch != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Epoch))
 		i--
@@ -2669,6 +3926,290 @@ func (m *ControllerWant) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
 		i--
 		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *AxisBinding) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *AxisBinding) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *AxisBinding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Invert != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Invert)
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.Gamepad != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Gamepad))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Raw != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Raw))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Axis != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Axis))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *AxisThreshold) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *AxisThreshold) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *AxisThreshold) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Hysteresis != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.Hysteresis))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.Threshold != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Threshold))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Direction != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Direction))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Gamepad != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Gamepad))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Raw != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Raw))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *HatPosition) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *HatPosition) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HatPosition) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Mask != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Mask))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Hat != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Hat))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ButtonBinding) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ButtonBinding) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ButtonBinding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Hat != nil {
+		size, err := m.Hat.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.Threshold != nil {
+		size, err := m.Threshold.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	}
+	if m.Gamepad != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Gamepad))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Raw != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Raw))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Bits != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Bits))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *CommandBinding) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *CommandBinding) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *CommandBinding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Marker != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Marker))
+		i--
+		dAtA[i] = 0x20
+	}
+	if len(m.Buttons) > 0 {
+		for iNdEx := len(m.Buttons) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Buttons[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if len(m.Axes) > 0 {
+		for iNdEx := len(m.Axes) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Axes[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if m.Guid != nil {
+		i = protobuf_go_lite.EncodeString(dAtA, i, *m.Guid)
+		i--
+		dAtA[i] = 0xa
 	}
 	return len(dAtA) - i, nil
 }
@@ -2911,6 +4452,16 @@ func (m *WatchControllersRequest) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Binding != nil {
+		size, err := m.Binding.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
 	if m.Watch {
 		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Watch)
 		i--
@@ -3014,6 +4565,92 @@ func (m *ControllerWant) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Epoch)
+	if m.Binding != nil {
+		l = m.Binding.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *AxisBinding) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Axis)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Raw)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Gamepad)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Invert)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *AxisThreshold) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Raw)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Gamepad)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Direction)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Threshold)
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Hysteresis)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *HatPosition) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Hat)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Mask)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *ButtonBinding) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Bits)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Raw)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Gamepad)
+	if m.Threshold != nil {
+		l = m.Threshold.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.Hat != nil {
+		l = m.Hat.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *CommandBinding) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringPtr(1, m.Guid)
+	for _, e := range m.Axes {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	for _, e := range m.Buttons {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Marker)
 	n += len(m.unknownFields)
 	return n
 }
@@ -3091,6 +4728,10 @@ func (m *WatchControllersRequest) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.Watch)
+	if m.Binding != nil {
+		l = m.Binding.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -3104,6 +4745,18 @@ func (x ControllerReader) MarshalProtoText() string {
 }
 
 func (x GamepadButton) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x CommandAxis) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x GamepadAxis) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x ThresholdDirection) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -3342,10 +4995,160 @@ func (x *ControllerWant) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "epoch")
 		protobuf_go_lite.TextWriteUint(&sb, x.Epoch)
 	}
+	if x.Binding != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "binding")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Binding)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *ControllerWant) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *AxisBinding) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "AxisBinding")
+	if x.Axis != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "axis")
+		protobuf_go_lite.TextWriteStringer(&sb, CommandAxis(x.Axis))
+	}
+	if x.Raw != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "raw")
+		protobuf_go_lite.TextWriteUint(&sb, *x.Raw)
+	}
+	if x.Gamepad != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "gamepad")
+		protobuf_go_lite.TextWriteStringer(&sb, x.Gamepad)
+	}
+	if x.Invert != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "invert")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Invert)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *AxisBinding) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *AxisThreshold) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "AxisThreshold")
+	if x.Raw != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "raw")
+		protobuf_go_lite.TextWriteUint(&sb, *x.Raw)
+	}
+	if x.Gamepad != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "gamepad")
+		protobuf_go_lite.TextWriteStringer(&sb, x.Gamepad)
+	}
+	if x.Direction != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "direction")
+		protobuf_go_lite.TextWriteStringer(&sb, ThresholdDirection(x.Direction))
+	}
+	if x.Threshold != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "threshold")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Threshold)
+	}
+	if x.Hysteresis != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hysteresis")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.Hysteresis)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *AxisThreshold) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *HatPosition) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "HatPosition")
+	if x.Hat != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hat")
+		protobuf_go_lite.TextWriteUint(&sb, x.Hat)
+	}
+	if x.Mask != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mask")
+		protobuf_go_lite.TextWriteUint(&sb, x.Mask)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *HatPosition) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ButtonBinding) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ButtonBinding")
+	if x.Bits != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "bits")
+		protobuf_go_lite.TextWriteUint(&sb, x.Bits)
+	}
+	if x.Raw != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "raw")
+		protobuf_go_lite.TextWriteUint(&sb, *x.Raw)
+	}
+	if x.Gamepad != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "gamepad")
+		protobuf_go_lite.TextWriteStringer(&sb, x.Gamepad)
+	}
+	if x.Threshold != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "threshold")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Threshold)
+	}
+	if x.Hat != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hat")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Hat)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ButtonBinding) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *CommandBinding) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "CommandBinding")
+	if x.Guid != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "guid")
+		protobuf_go_lite.TextWriteString(&sb, *x.Guid)
+	}
+	if len(x.Axes) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "axes")
+		for i, v := range x.Axes {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &AxisBinding{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Buttons) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "buttons")
+		for i, v := range x.Buttons {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &ButtonBinding{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Marker != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "marker")
+		protobuf_go_lite.TextWriteUint(&sb, *x.Marker)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *CommandBinding) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -3463,6 +5266,10 @@ func (x *WatchControllersRequest) MarshalProtoText() string {
 	if x.Watch != false {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "watch")
 		protobuf_go_lite.TextWriteBool(&sb, x.Watch)
+	}
+	if x.Binding != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "binding")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Binding)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -4225,6 +6032,463 @@ func (m *ControllerWant) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Binding", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Binding == nil {
+				m.Binding = &CommandBinding{}
+			}
+			if err := m.Binding.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *AxisBinding) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: AxisBinding: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: AxisBinding: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Axis", wireType)
+			}
+			m.Axis = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Axis = CommandAxis(_v)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Raw", wireType)
+			}
+			var v uint32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Raw = &v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Gamepad", wireType)
+			}
+			var v GamepadAxis
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			v = GamepadAxis(_v)
+			if err != nil {
+				return err
+			}
+			m.Gamepad = &v
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Invert", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Invert = &b
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *AxisThreshold) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: AxisThreshold: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: AxisThreshold: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Raw", wireType)
+			}
+			var v uint32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Raw = &v
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Gamepad", wireType)
+			}
+			var v GamepadAxis
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			v = GamepadAxis(_v)
+			if err != nil {
+				return err
+			}
+			m.Gamepad = &v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Direction", wireType)
+			}
+			m.Direction = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Direction = ThresholdDirection(_v)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Threshold", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Threshold = float32(math.Float32frombits(v))
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Hysteresis", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.Hysteresis = &v2
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *HatPosition) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: HatPosition: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: HatPosition: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Hat", wireType)
+			}
+			m.Hat = 0
+			m.Hat, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mask", wireType)
+			}
+			m.Mask = 0
+			m.Mask, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ButtonBinding) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ButtonBinding: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ButtonBinding: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Bits", wireType)
+			}
+			m.Bits = 0
+			m.Bits, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Raw", wireType)
+			}
+			var v uint32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Raw = &v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Gamepad", wireType)
+			}
+			var v GamepadButton
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			v = GamepadButton(_v)
+			if err != nil {
+				return err
+			}
+			m.Gamepad = &v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Threshold", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Threshold == nil {
+				m.Threshold = &AxisThreshold{}
+			}
+			if err := m.Threshold.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Hat", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Hat == nil {
+				m.Hat = &HatPosition{}
+			}
+			if err := m.Hat.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *CommandBinding) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: CommandBinding: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: CommandBinding: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Guid", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Guid = &v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Axes", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Axes = append(m.Axes, &AxisBinding{})
+			if err := m.Axes[len(m.Axes)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Buttons", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Buttons = append(m.Buttons, &ButtonBinding{})
+			if err := m.Buttons[len(m.Buttons)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Marker", wireType)
+			}
+			var v uint64
+			v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Marker = &v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -4577,6 +6841,21 @@ func (m *WatchControllersRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Watch = bool(v)
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Binding", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Binding == nil {
+				m.Binding = &CommandBinding{}
+			}
+			if err := m.Binding.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

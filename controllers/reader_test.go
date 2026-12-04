@@ -185,7 +185,7 @@ func TestRunFollowsHotplugAndStops(t *testing.T) {
 	}
 	t.Cleanup(func() { lib.QuitSubSystem(sdlInitJoystick | sdlInitGamepad) })
 	r := &Reader{lib: lib, log: slog.Default()}
-	r.Want(1)
+	r.Want(1, nil)
 
 	// Run the reader, handing each frame to the test.
 	ctx, cancel := context.WithCancel(context.Background())
@@ -198,7 +198,7 @@ func TestRunFollowsHotplugAndStops(t *testing.T) {
 			case <-ctx.Done():
 			}
 			return nil
-		})
+		}, nil)
 	}()
 	next := func() *pb.ControllerFrame {
 		select {
@@ -240,7 +240,7 @@ func TestRunStreamsVirtualDevices(t *testing.T) {
 	lib := testSDL(t)
 	t.Setenv(VirtualEnv, "1")
 	r := &Reader{lib: lib, log: slog.Default()}
-	r.Want(1)
+	r.Want(1, nil)
 
 	// Run the reader until the pad's clock axis has been read.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -263,7 +263,7 @@ func TestRunStreamsVirtualDevices(t *testing.T) {
 			cancel()
 		}
 		return nil
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestServerAnswersUnavailable(t *testing.T) {
 	}
 
 	// The first want opens, and the failed load answers why.
-	if err := s.want(1); err != nil {
+	if err := s.want(&pb.ControllerWant{Epoch: 1}); err != nil {
 		t.Fatal(err)
 	}
 	next(1, pb.ControllerReader_CONTROLLER_READER_OPENING)
@@ -379,7 +379,7 @@ func TestServerAnswersUnavailable(t *testing.T) {
 	finish()
 
 	// A new epoch tries the load again.
-	if err := s.want(2); err != nil {
+	if err := s.want(&pb.ControllerWant{Epoch: 2}); err != nil {
 		t.Fatal(err)
 	}
 	next(2, pb.ControllerReader_CONTROLLER_READER_OPENING)
@@ -391,12 +391,12 @@ func TestServerAnswersUnavailable(t *testing.T) {
 
 	// A want that arrives before serve collects the failed reader opens
 	// again too.
-	if err := s.want(3); err != nil {
+	if err := s.want(&pb.ControllerWant{Epoch: 3}); err != nil {
 		t.Fatal(err)
 	}
 	next(3, pb.ControllerReader_CONTROLLER_READER_OPENING)
 	next(3, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	if err := s.want(4); err != nil {
+	if err := s.want(&pb.ControllerWant{Epoch: 4}); err != nil {
 		t.Fatal(err)
 	}
 	next(4, pb.ControllerReader_CONTROLLER_READER_OPENING)
@@ -407,7 +407,7 @@ func TestServerAnswersUnavailable(t *testing.T) {
 	}
 
 	// No want answers nothing, and the stopped reader's state stays unsent.
-	if err := s.want(0); err != nil {
+	if err := s.want(&pb.ControllerWant{Epoch: 0}); err != nil {
 		t.Fatal(err)
 	}
 	select {

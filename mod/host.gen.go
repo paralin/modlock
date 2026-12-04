@@ -158,6 +158,47 @@ const (
 	GamepadButtonTouchpad = controllerspb.GamepadButton_GAMEPAD_BUTTON_TOUCHPAD
 )
 
+// CommandAxis names one analog field of the player's user command
+// (CBaseUserCmdPB) that a command binding can drive.
+type CommandAxis = controllerspb.CommandAxis
+
+// The values of CommandAxis.
+const (
+	// CommandAxisForward is forwardmove.
+	CommandAxisForward = controllerspb.CommandAxis_COMMAND_AXIS_FORWARD
+	// CommandAxisLeft is leftmove.
+	CommandAxisLeft = controllerspb.CommandAxis_COMMAND_AXIS_LEFT
+	// CommandAxisUp is upmove.
+	CommandAxisUp = controllerspb.CommandAxis_COMMAND_AXIS_UP
+	// CommandAxisRoll is the roll of viewangles, its z component.
+	CommandAxisRoll = controllerspb.CommandAxis_COMMAND_AXIS_ROLL
+)
+
+// GamepadAxis names one axis of the gamepad layout, as Gamepad carries it.
+type GamepadAxis = controllerspb.GamepadAxis
+
+// The values of GamepadAxis.
+const (
+	// GamepadAxisLeftX and the others are Gamepad's fields of that name.
+	GamepadAxisLeftX        = controllerspb.GamepadAxis_GAMEPAD_AXIS_LEFT_X
+	GamepadAxisLeftY        = controllerspb.GamepadAxis_GAMEPAD_AXIS_LEFT_Y
+	GamepadAxisRightX       = controllerspb.GamepadAxis_GAMEPAD_AXIS_RIGHT_X
+	GamepadAxisRightY       = controllerspb.GamepadAxis_GAMEPAD_AXIS_RIGHT_Y
+	GamepadAxisLeftTrigger  = controllerspb.GamepadAxis_GAMEPAD_AXIS_LEFT_TRIGGER
+	GamepadAxisRightTrigger = controllerspb.GamepadAxis_GAMEPAD_AXIS_RIGHT_TRIGGER
+)
+
+// ThresholdDirection says which side of its threshold holds an axis button.
+type ThresholdDirection = controllerspb.ThresholdDirection
+
+// The values of ThresholdDirection.
+const (
+	// ThresholdDirectionAbove holds the button at or above the threshold.
+	ThresholdDirectionAbove = controllerspb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE
+	// ThresholdDirectionBelow holds the button at or below the threshold.
+	ThresholdDirectionBelow = controllerspb.ThresholdDirection_THRESHOLD_DIRECTION_BELOW
+)
+
 // MovementAction is a movement fact the game announced for a hero.
 type MovementAction = movementpb.MovementAction
 
@@ -634,6 +675,36 @@ type Gamepad = controllerspb.Gamepad
 // ControllerState is one device's inputs, the raw joystick layer always and
 // the gamepad layer when SDL knows the device.
 type ControllerState = controllerspb.ControllerState
+
+// AxisBinding drives one command axis from one device axis: a raw axis or
+// an axis of the gamepad layer. Exactly one of Raw and Gamepad is set; an
+// entry with neither or both is ignored.
+type AxisBinding = controllerspb.AxisBinding
+
+// AxisThreshold reads an axis as a button, as a radio transmitter's two- and
+// three-position switches report themselves as axes. The button goes down
+// when the axis reaches the threshold from the released side, and up only
+// once the axis has gone back past the threshold by the hysteresis, so noise
+// around the threshold never toggles it.
+type AxisThreshold = controllerspb.AxisThreshold
+
+// HatPosition reads a hat as a button, held while the hat points any of the
+// directions its mask names.
+type HatPosition = controllerspb.HatPosition
+
+// ButtonBinding holds command button bits while one device input is held:
+// a raw button, a gamepad button, an axis past a threshold or a hat
+// direction. Exactly one source is set; an entry with none or several is
+// ignored.
+type ButtonBinding = controllerspb.ButtonBinding
+
+// CommandBinding maps one device's inputs to the fields of the player's user
+// commands. The player's client applies it to each state it reads and hands
+// the result to its host application, which may carry it in the commands the
+// game sends, so the server receives the device's input with each command
+// instead of a round trip later. Modlock itself writes nothing into the
+// game.
+type CommandBinding = controllerspb.CommandBinding
 
 // Controller is one device as a mod reads it.
 type Controller = controllerspb.Controller
@@ -2296,9 +2367,11 @@ func (p Player) StepState() (any, error) {
 // WatchControllers adds a player's controllers to the controller lists of
 // each Frame event, or removes them. The player's client reads the devices
 // only while some mod watches them, and until it answers the player is
-// listed with no stream.
-func (p Player) WatchControllers(watch bool) error {
-	return invoke("WatchControllers", &controllerspb.WatchControllersRequest{Player: p.Slot(), Watch: watch}, nil)
+// listed with no stream. A watch may carry a command binding, which the
+// client applies to the player's device for its host application to carry
+// in the player's commands.
+func (p Player) WatchControllers(watch bool, binding *CommandBinding) error {
+	return invoke("WatchControllers", &controllerspb.WatchControllersRequest{Player: p.Slot(), Watch: watch, Binding: binding}, nil)
 }
 
 // WatchProjectiles reports the projectiles with these designer names, such
