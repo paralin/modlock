@@ -155,6 +155,19 @@ export * from './host.gen.js'
 export { Cast, type CastOptions, type Want } from './cast.js'
 export { frameClock } from './frameclock.js'
 export { ground, type GroundOptions } from './ground.js'
+export {
+  nearestSurface,
+  type NearestSurfaceOptions,
+  planeAxes,
+  type Surface,
+  surfaceDistance,
+  type SurfaceRay,
+  type SurfaceRayHit,
+  type SurfaceRayOptions,
+  SurfaceTracker,
+  type SurfaceTrackerOptions,
+  worldRay,
+} from './surface.js'
 export { connection, players } from './players.js'
 export { decodeSpot, encodeSpot, type Spot, type SpotObject } from './spot.js'
 export { setPawnCache } from './pawns.js'
