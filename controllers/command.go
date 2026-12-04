@@ -19,10 +19,13 @@ type Command struct {
 	Axes [CommandAxes]float32
 	// Bound has bit CommandAxis - 1 set for each axis the binding drives.
 	Bound uint8
-	// Buttons holds the bits held now, the marker included, and Mask every
-	// bit the binding drives, so a bit in Mask but not Buttons is released.
+	// Buttons holds the button bits held now, and Mask every bit the
+	// binding's buttons drive, so a bit in Mask but not Buttons is released.
 	Buttons uint64
 	Mask    uint64
+	// Marker is the binding's marker, the bits a command carries whenever
+	// the binding applies, apart from its buttons.
+	Marker uint64
 	// At is when the reader read the state, with a monotonic reading.
 	At time.Time
 }
@@ -78,7 +81,7 @@ func (b *binder) picks(info *pb.ControllerInfo) bool {
 // command applies the binding to st, its device's state read at at.
 func (b *binder) command(st *pb.ControllerState, at time.Time) *Command {
 	// Drive each bound axis.
-	cmd := &Command{Buttons: b.binding.GetMarker(), Mask: b.binding.GetMarker(), At: at}
+	cmd := &Command{Marker: b.binding.GetMarker(), At: at}
 	for _, axis := range b.axes() {
 		v := readAxis(st, axis.Raw, axis.Gamepad)
 		if axis.GetInvert() {

@@ -45,13 +45,13 @@ func TestCommandMapsAxesAndButtons(t *testing.T) {
 	if cmd.Axes != want || cmd.Bound != 0xf || !cmd.At.Equal(at) {
 		t.Fatalf("axes = %v bound %x; want %v", cmd.Axes, cmd.Bound, want)
 	}
-	if cmd.Buttons != 1<<41|0x40|0x1000|0x8 || cmd.Mask != 1<<41|0x40|0x1000|0x8 {
-		t.Fatalf("buttons = %x mask %x", cmd.Buttons, cmd.Mask)
+	if cmd.Buttons != 0x40|0x1000|0x8 || cmd.Mask != 0x40|0x1000|0x8 || cmd.Marker != 1<<41 {
+		t.Fatalf("buttons = %x mask %x marker %x", cmd.Buttons, cmd.Mask, cmd.Marker)
 	}
 
 	// Released inputs leave only the marker held.
 	st = &pb.ControllerState{Axes: make([]float32, 8), Buttons: make([]bool, 2), Hats: []uint32{4}}
-	if cmd = b.command(st, at); cmd.Buttons != 1<<41 {
+	if cmd = b.command(st, at); cmd.Buttons != 0 || cmd.Marker != 1<<41 {
 		t.Fatalf("released buttons = %x", cmd.Buttons)
 	}
 }
