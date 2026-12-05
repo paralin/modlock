@@ -276,6 +276,9 @@ enum ModRole {
 
   // MOD_ROLE_TESTER tries the mod's unfinished features.
   MOD_ROLE_TESTER = 2;
+
+  // MOD_ROLE_LEADER leads the lobby that owns the room (absent in Quick Play).
+  MOD_ROLE_LEADER = 3;
 }
 
 // RolesTable gives each connected player their roles in one mod. Each table

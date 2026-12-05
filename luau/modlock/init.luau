@@ -545,7 +545,7 @@ local DisconnectReason: { [any]: any } = {
 }
 
 -- ModRole is what a player is to the running mods.
-export type ModRole = "unspecified" | "developer" | "tester"
+export type ModRole = "unspecified" | "developer" | "tester" | "leader"
 local ModRole: { [any]: any } = {
 	[0] = "unspecified",
 	unspecified = 0,
@@ -553,6 +553,8 @@ local ModRole: { [any]: any } = {
 	developer = 1,
 	[2] = "tester",
 	tester = 2,
+	[3] = "leader",
+	leader = 3,
 }
 
 -- CameraParam is one value of the camera that follows a hero, which the

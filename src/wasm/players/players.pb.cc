@@ -2268,14 +2268,15 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "CKED_INPUTAUTOMATION\020\242\001\0224\n/DISCONNECT_RE"
     "ASON_KICKED_VACNETABNORMALBEHAVIOR\020\243\001\022,\n"
     "\'DISCONNECT_REASON_KICKED_INSECURECLIENT"
-    "\020\244\001*P\n\007ModRole\022\030\n\024MOD_ROLE_UNSPECIFIED\020\000"
+    "\020\244\001*e\n\007ModRole\022\030\n\024MOD_ROLE_UNSPECIFIED\020\000"
     "\022\026\n\022MOD_ROLE_DEVELOPER\020\001\022\023\n\017MOD_ROLE_TES"
-    "TER\020\002*\247\001\n\013CameraParam\022\031\n\025CAMERA_PARAM_DI"
-    "STANCE\020\000\022\036\n\032CAMERA_PARAM_FIELD_OF_VIEW\020\001"
-    "\022\027\n\023CAMERA_PARAM_TARGET\020\002\022 \n\034CAMERA_PARA"
-    "M_VERTICAL_OFFSET\020\003\022\"\n\036CAMERA_PARAM_HORI"
-    "ZONTAL_OFFSET\020\004B5Z3github.com/paralin/mo"
-    "dlock/src/wasm/players;playersb\006proto3"
+    "TER\020\002\022\023\n\017MOD_ROLE_LEADER\020\003*\247\001\n\013CameraPar"
+    "am\022\031\n\025CAMERA_PARAM_DISTANCE\020\000\022\036\n\032CAMERA_"
+    "PARAM_FIELD_OF_VIEW\020\001\022\027\n\023CAMERA_PARAM_TA"
+    "RGET\020\002\022 \n\034CAMERA_PARAM_VERTICAL_OFFSET\020\003"
+    "\022\"\n\036CAMERA_PARAM_HORIZONTAL_OFFSET\020\004B5Z3"
+    "github.com/paralin/modlock/src/wasm/play"
+    "ers;playersb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_deps[1] = {
@@ -2285,7 +2286,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto = {
     false,
     false,
-    12158,
+    12179,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
     "github.com/paralin/modlock/src/wasm/players/players.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_once,
@@ -2318,7 +2319,7 @@ const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ModRole_descriptor() 
   return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[2];
 }
 PROTOBUF_CONSTINIT const uint32_t ModRole_internal_data_[] = {
-    196608u, 0u, };
+    262144u, 0u, };
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL CameraParam_descriptor() {
   ::google::protobuf::internal::AssignDescriptors(&descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto);
   return file_level_enum_descriptors_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto[3];

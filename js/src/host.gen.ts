@@ -641,12 +641,14 @@ export type ModRole =
   | 'unspecified'
   | 'developer'
   | 'tester'
+  | 'leader'
 
 /** modRoleNames decodes each ModRole; an unknown value has no name. */
 const modRoleNames: Partial<Record<number, ModRole>> = {
   0: 'unspecified',
   1: 'developer',
   2: 'tester',
+  3: 'leader',
 }
 
 /**

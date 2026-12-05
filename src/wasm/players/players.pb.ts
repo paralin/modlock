@@ -336,6 +336,11 @@ export enum ModRole {
    * MOD_ROLE_TESTER tries the mod's unfinished features.
    */
   TESTER = 2,
+
+  /**
+   * MOD_ROLE_LEADER leads the lobby that owns the room (absent in Quick Play).
+   */
+  LEADER = 3,
 }
 
 export const ModRole_Enum = /* @__PURE__ */ createEnumType(
@@ -344,6 +349,7 @@ export const ModRole_Enum = /* @__PURE__ */ createEnumType(
     [0, 'MOD_ROLE_UNSPECIFIED'],
     [1, 'MOD_ROLE_DEVELOPER'],
     [2, 'MOD_ROLE_TESTER'],
+    [3, 'MOD_ROLE_LEADER'],
   ],
 )
 

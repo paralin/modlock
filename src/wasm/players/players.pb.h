@@ -480,6 +480,7 @@ enum ModRole : int {
   MOD_ROLE_UNSPECIFIED = 0,
   MOD_ROLE_DEVELOPER = 1,
   MOD_ROLE_TESTER = 2,
+  MOD_ROLE_LEADER = 3,
   ModRole_INT_MIN_SENTINEL_DO_NOT_USE_ =
       ::std::numeric_limits<::int32_t>::min(),
   ModRole_INT_MAX_SENTINEL_DO_NOT_USE_ =
@@ -490,11 +491,11 @@ extern const uint32_t ModRole_internal_data_[];
 inline constexpr ModRole ModRole_MIN =
     static_cast<ModRole>(0);
 inline constexpr ModRole ModRole_MAX =
-    static_cast<ModRole>(2);
+    static_cast<ModRole>(3);
 inline bool ModRole_IsValid(int value) {
-  return 0 <= value && value <= 2;
+  return 0 <= value && value <= 3;
 }
-inline constexpr int ModRole_ARRAYSIZE = 2 + 1;
+inline constexpr int ModRole_ARRAYSIZE = 3 + 1;
 const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL ModRole_descriptor();
 template <typename T>
 const ::std::string& ModRole_Name(T value) {
@@ -505,7 +506,7 @@ const ::std::string& ModRole_Name(T value) {
 }
 template <>
 inline const ::std::string& ModRole_Name(ModRole value) {
-  return ::google::protobuf::internal::NameOfDenseEnum<ModRole_descriptor, 0, 2>(
+  return ::google::protobuf::internal::NameOfDenseEnum<ModRole_descriptor, 0, 3>(
       static_cast<int>(value));
 }
 inline bool ModRole_Parse(

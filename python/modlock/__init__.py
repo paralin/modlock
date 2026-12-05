@@ -730,7 +730,7 @@ _DisconnectReason: dict[Any, Any] = {
 
 
 # ModRole is what a player is to the running mods.
-type ModRole = Literal["unspecified", "developer", "tester"]
+type ModRole = Literal["unspecified", "developer", "tester", "leader"]
 _ModRole: dict[Any, Any] = {
     0: "unspecified",
     "unspecified": 0,
@@ -738,6 +738,8 @@ _ModRole: dict[Any, Any] = {
     "developer": 1,
     2: "tester",
     "tester": 2,
+    3: "leader",
+    "leader": 3,
 }
 
 

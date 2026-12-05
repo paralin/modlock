@@ -471,6 +471,8 @@ const (
 	ModRole_MOD_ROLE_DEVELOPER ModRole = 1
 	// MOD_ROLE_TESTER tries the mod's unfinished features.
 	ModRole_MOD_ROLE_TESTER ModRole = 2
+	// MOD_ROLE_LEADER leads the lobby that owns the room (absent in Quick Play).
+	ModRole_MOD_ROLE_LEADER ModRole = 3
 )
 
 // Enum value maps for ModRole.
@@ -479,11 +481,13 @@ var (
 		0: "MOD_ROLE_UNSPECIFIED",
 		1: "MOD_ROLE_DEVELOPER",
 		2: "MOD_ROLE_TESTER",
+		3: "MOD_ROLE_LEADER",
 	}
 	ModRole_value = map[string]int32{
 		"MOD_ROLE_UNSPECIFIED": 0,
 		"MOD_ROLE_DEVELOPER":   1,
 		"MOD_ROLE_TESTER":      2,
+		"MOD_ROLE_LEADER":      3,
 	}
 )
 

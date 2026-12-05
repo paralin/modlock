@@ -431,6 +431,8 @@ const (
 	ModRoleDeveloper = playerspb.ModRole_MOD_ROLE_DEVELOPER
 	// ModRoleTester tries the mod's unfinished features.
 	ModRoleTester = playerspb.ModRole_MOD_ROLE_TESTER
+	// ModRoleLeader leads the lobby that owns the room (absent in Quick Play).
+	ModRoleLeader = playerspb.ModRole_MOD_ROLE_LEADER
 )
 
 // CameraParam is one value of the camera that follows a hero, which the
