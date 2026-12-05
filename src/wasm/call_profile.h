@@ -41,7 +41,8 @@ class CallProfile {
 
   // Count records call and the host's reply to it. refused is true when the
   // host refused the call before reaching the game, as a limited scope does.
-  void Count(const Call& call, const Reply& reply, bool refused);
+  // elapsed_micros is the host-side duration of the call in microseconds.
+  void Count(const Call& call, const Reply& reply, bool refused, uint64_t elapsed_micros = 0);
 
   // Take returns what was counted since the last Take, or nullopt when
   // nothing was, and starts the next interval.
@@ -67,6 +68,8 @@ class CallProfile {
     uint64_t calls = 0;
     uint64_t failed = 0;
     uint64_t refused = 0;
+    uint64_t total_micros = 0;
+    uint64_t max_micros = 0;
   };
 
   // Method is one Host method and how its requests hold keys, or the last
@@ -97,9 +100,9 @@ class CallProfile {
   // Scan counts each key the encoded message holds, as plan places them.
   // depth bounds the nesting a crafted request can make the scan follow.
   void Scan(size_t method, const Plan& plan, std::string_view message, Outcome outcome, int depth,
-            bool& refused);
+            bool& refused, uint64_t elapsed_micros);
   // CountKey counts one key of method.
-  void CountKey(size_t method, std::string_view key, Outcome outcome);
+  void CountKey(size_t method, std::string_view key, Outcome outcome, uint64_t elapsed_micros);
 
   // methods_ holds every Host method by its position, then the unknown entry;
   // index_ finds a method's position by name.

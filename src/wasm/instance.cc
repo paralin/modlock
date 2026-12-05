@@ -242,6 +242,7 @@ std::expected<Reply, std::string> Instance::Deliver(const Call& call) {
   auto called = typed.ok_ref().call(store_.context(), static_cast<uint32_t>(pending_.size()));
   busy_ = false;
   budget_.spent = ThreadTime() - budget_.began;
+  budget_.memory_bytes = MemoryBytes();
   pending_.clear();
   if (!called) {
     return std::unexpected(Stop(called.err().message()));
@@ -432,6 +433,7 @@ profile::SlowFrame Instance::Describe() const {
   frame.set_host_micros(duration_cast<microseconds>(budget_.host).count());
   frame.set_slowest_host_call(budget_.slowest);
   frame.set_slowest_host_call_micros(duration_cast<microseconds>(budget_.slowest_time).count());
+  frame.set_wasm_memory_bytes(budget_.memory_bytes);
   *frame.mutable_samples() = samples_;
   return frame;
 }

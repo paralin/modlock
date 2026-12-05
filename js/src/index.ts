@@ -170,6 +170,7 @@ export {
 } from './surface.js'
 export { connection, players } from './players.js'
 export { decodeSpot, encodeSpot, type Spot, type SpotObject } from './spot.js'
+import { pawnCacheRebuilds, resetPawnBatchReads } from './pawns.js'
 export { setPawnCache } from './pawns.js'
 export {
   type ChatLinesOptions,
@@ -380,6 +381,26 @@ const respawnedEvent = 'PLAYER_RESPAWNED'
 
 /** frameCount counts frames, so spawnedAt can tell one frame's events apart. */
 let frameCount = 0
+
+/** FramePhases holds the timing breakdown (microseconds) of the last Frame event. */
+export interface FramePhases {
+  readonly timersMicros: number
+  readonly uiAdvanceMicros: number
+  readonly modFramesMicros: number
+  readonly pawnCacheRebuilds: number
+}
+
+let lastPhases: FramePhases = {
+  timersMicros: 0,
+  uiAdvanceMicros: 0,
+  modFramesMicros: 0,
+  pawnCacheRebuilds: 0,
+}
+
+/** lastFramePhases returns the phase timing breakdown of the last Frame event. */
+export function lastFramePhases(): FramePhases {
+  return lastPhases
+}
 
 /**
  * spawnedAt maps each slot to the frame the spawn handlers last heard of its
@@ -804,10 +825,14 @@ const handlers: ModHandlers = {
 
   frame(event) {
     // Start the frame's budget, then advance the library's own clocks before
-    // the mod's handlers run.
+    // the mod's handlers run, recording each phase's duration.
+    resetPawnBatchReads()
     beginFrame(event.budgetMicroseconds)
+    const t0 = performance.now()
     tick(event.timeSeconds)
+    const t1 = performance.now()
     advance(event.timeSeconds)
+    const t2 = performance.now()
 
     // Count the frame and tell the mod, then resume its tasks with what is
     // left of the budget.
@@ -815,7 +840,14 @@ const handlers: ModHandlers = {
     for (const handler of frames) {
       handler(event)
     }
+    const t3 = performance.now()
     endFrame()
+    lastPhases = {
+      timersMicros: Math.max(0, Math.round((t1 - t0) * 1000)),
+      uiAdvanceMicros: Math.max(0, Math.round((t2 - t1) * 1000)),
+      modFramesMicros: Math.max(0, Math.round((t3 - t2) * 1000)),
+      pawnCacheRebuilds: pawnCacheRebuilds(),
+    }
   },
 
   command(event) {

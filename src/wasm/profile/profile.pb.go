@@ -68,6 +68,10 @@ type Counts struct {
 	// mod's scope, a console command a mod may not run, or a file name outside
 	// the mod's files.
 	Refused uint64 `protobuf:"varint,3,opt,name=refused,proto3" json:"refused,omitempty"`
+	// TotalMicros sums the host-call duration across every counted call.
+	TotalMicros uint64 `protobuf:"varint,4,opt,name=total_micros,json=totalMicros,proto3" json:"totalMicros,omitempty"`
+	// MaxMicros is the longest single host call in the interval.
+	MaxMicros uint64 `protobuf:"varint,5,opt,name=max_micros,json=maxMicros,proto3" json:"maxMicros,omitempty"`
 }
 
 func (x *Counts) Reset() {
@@ -93,6 +97,20 @@ func (x *Counts) GetFailed() uint64 {
 func (x *Counts) GetRefused() uint64 {
 	if x != nil {
 		return x.Refused
+	}
+	return 0
+}
+
+func (x *Counts) GetTotalMicros() uint64 {
+	if x != nil {
+		return x.TotalMicros
+	}
+	return 0
+}
+
+func (x *Counts) GetMaxMicros() uint64 {
+	if x != nil {
+		return x.MaxMicros
 	}
 	return 0
 }
@@ -305,6 +323,22 @@ type SlowFrame struct {
 	// Frames counts the frames due since the last report, the skipped ones
 	// among them.
 	Frames uint32 `protobuf:"varint,7,opt,name=frames,proto3" json:"frames,omitempty"`
+	// WasmMemoryBytes is the mod's linear memory size in bytes after the slowest
+	// frame ran.
+	WasmMemoryBytes uint64 `protobuf:"varint,8,opt,name=wasm_memory_bytes,json=wasmMemoryBytes,proto3" json:"wasmMemoryBytes,omitempty"`
+	// DecodeMicros is time spent decoding FrameEvent before mod handlers ran.
+	DecodeMicros uint64 `protobuf:"varint,9,opt,name=decode_micros,json=decodeMicros,proto3" json:"decodeMicros,omitempty"`
+	// TimersMicros is time spent in scheduled timers and deferred UI/command
+	// callbacks (tick) before onFrame handlers ran.
+	TimersMicros uint64 `protobuf:"varint,10,opt,name=timers_micros,json=timersMicros,proto3" json:"timersMicros,omitempty"`
+	// UiAdvanceMicros is time spent in the library's UI advance step.
+	UiAdvanceMicros uint64 `protobuf:"varint,11,opt,name=ui_advance_micros,json=uiAdvanceMicros,proto3" json:"uiAdvanceMicros,omitempty"`
+	// ModFramesMicros is time spent inside the mod's registered onFrame handlers.
+	ModFramesMicros uint64 `protobuf:"varint,12,opt,name=mod_frames_micros,json=modFramesMicros,proto3" json:"modFramesMicros,omitempty"`
+	// PawnCacheRebuilds counts how many times the Pawns batch cache was
+	// re-fetched during the frame because intervening host writes bumped the
+	// revision epoch.
+	PawnCacheRebuilds uint32 `protobuf:"varint,13,opt,name=pawn_cache_rebuilds,json=pawnCacheRebuilds,proto3" json:"pawnCacheRebuilds,omitempty"`
 }
 
 func (x *SlowFrame) Reset() {
@@ -362,6 +396,48 @@ func (x *SlowFrame) GetFrames() uint32 {
 	return 0
 }
 
+func (x *SlowFrame) GetWasmMemoryBytes() uint64 {
+	if x != nil {
+		return x.WasmMemoryBytes
+	}
+	return 0
+}
+
+func (x *SlowFrame) GetDecodeMicros() uint64 {
+	if x != nil {
+		return x.DecodeMicros
+	}
+	return 0
+}
+
+func (x *SlowFrame) GetTimersMicros() uint64 {
+	if x != nil {
+		return x.TimersMicros
+	}
+	return 0
+}
+
+func (x *SlowFrame) GetUiAdvanceMicros() uint64 {
+	if x != nil {
+		return x.UiAdvanceMicros
+	}
+	return 0
+}
+
+func (x *SlowFrame) GetModFramesMicros() uint64 {
+	if x != nil {
+		return x.ModFramesMicros
+	}
+	return 0
+}
+
+func (x *SlowFrame) GetPawnCacheRebuilds() uint32 {
+	if x != nil {
+		return x.PawnCacheRebuilds
+	}
+	return 0
+}
+
 func (m *CallProfile) CloneVT() *CallProfile {
 	if m == nil {
 		return (*CallProfile)(nil)
@@ -388,6 +464,8 @@ func (m *Counts) CloneVT() *Counts {
 	r.Calls = m.Calls
 	r.Failed = m.Failed
 	r.Refused = m.Refused
+	r.TotalMicros = m.TotalMicros
+	r.MaxMicros = m.MaxMicros
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -497,6 +575,12 @@ func (m *SlowFrame) CloneVT() *SlowFrame {
 	r.SlowestHostCallMicros = m.SlowestHostCallMicros
 	r.Skipped = m.Skipped
 	r.Frames = m.Frames
+	r.WasmMemoryBytes = m.WasmMemoryBytes
+	r.DecodeMicros = m.DecodeMicros
+	r.TimersMicros = m.TimersMicros
+	r.UiAdvanceMicros = m.UiAdvanceMicros
+	r.ModFramesMicros = m.ModFramesMicros
+	r.PawnCacheRebuilds = m.PawnCacheRebuilds
 	r.Samples = protobuf_go_lite.CloneVTValue(m.Samples)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -547,6 +631,12 @@ func (this *Counts) EqualVT(that *Counts) bool {
 		return false
 	}
 	if this.Refused != that.Refused {
+		return false
+	}
+	if this.TotalMicros != that.TotalMicros {
+		return false
+	}
+	if this.MaxMicros != that.MaxMicros {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -711,6 +801,24 @@ func (this *SlowFrame) EqualVT(that *SlowFrame) bool {
 	if this.Frames != that.Frames {
 		return false
 	}
+	if this.WasmMemoryBytes != that.WasmMemoryBytes {
+		return false
+	}
+	if this.DecodeMicros != that.DecodeMicros {
+		return false
+	}
+	if this.TimersMicros != that.TimersMicros {
+		return false
+	}
+	if this.UiAdvanceMicros != that.UiAdvanceMicros {
+		return false
+	}
+	if this.ModFramesMicros != that.ModFramesMicros {
+		return false
+	}
+	if this.PawnCacheRebuilds != that.PawnCacheRebuilds {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -845,6 +953,16 @@ func (x *Counts) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("refused")
 		s.WriteUint64(x.Refused)
 	}
+	if x.TotalMicros != 0 || s.HasField("totalMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("totalMicros")
+		s.WriteUint64(x.TotalMicros)
+	}
+	if x.MaxMicros != 0 || s.HasField("maxMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("maxMicros")
+		s.WriteUint64(x.MaxMicros)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -871,6 +989,12 @@ func (x *Counts) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "refused":
 			s.AddField("refused")
 			x.Refused = s.ReadUint64()
+		case "total_micros", "totalMicros":
+			s.AddField("total_micros")
+			x.TotalMicros = s.ReadUint64()
+		case "max_micros", "maxMicros":
+			s.AddField("max_micros")
+			x.MaxMicros = s.ReadUint64()
 		}
 	})
 }
@@ -1247,6 +1371,36 @@ func (x *SlowFrame) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("frames")
 		s.WriteUint32(x.Frames)
 	}
+	if x.WasmMemoryBytes != 0 || s.HasField("wasmMemoryBytes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("wasmMemoryBytes")
+		s.WriteUint64(x.WasmMemoryBytes)
+	}
+	if x.DecodeMicros != 0 || s.HasField("decodeMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("decodeMicros")
+		s.WriteUint64(x.DecodeMicros)
+	}
+	if x.TimersMicros != 0 || s.HasField("timersMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("timersMicros")
+		s.WriteUint64(x.TimersMicros)
+	}
+	if x.UiAdvanceMicros != 0 || s.HasField("uiAdvanceMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("uiAdvanceMicros")
+		s.WriteUint64(x.UiAdvanceMicros)
+	}
+	if x.ModFramesMicros != 0 || s.HasField("modFramesMicros") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("modFramesMicros")
+		s.WriteUint64(x.ModFramesMicros)
+	}
+	if x.PawnCacheRebuilds != 0 || s.HasField("pawnCacheRebuilds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("pawnCacheRebuilds")
+		s.WriteUint32(x.PawnCacheRebuilds)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1289,6 +1443,24 @@ func (x *SlowFrame) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "frames":
 			s.AddField("frames")
 			x.Frames = s.ReadUint32()
+		case "wasm_memory_bytes", "wasmMemoryBytes":
+			s.AddField("wasm_memory_bytes")
+			x.WasmMemoryBytes = s.ReadUint64()
+		case "decode_micros", "decodeMicros":
+			s.AddField("decode_micros")
+			x.DecodeMicros = s.ReadUint64()
+		case "timers_micros", "timersMicros":
+			s.AddField("timers_micros")
+			x.TimersMicros = s.ReadUint64()
+		case "ui_advance_micros", "uiAdvanceMicros":
+			s.AddField("ui_advance_micros")
+			x.UiAdvanceMicros = s.ReadUint64()
+		case "mod_frames_micros", "modFramesMicros":
+			s.AddField("mod_frames_micros")
+			x.ModFramesMicros = s.ReadUint64()
+		case "pawn_cache_rebuilds", "pawnCacheRebuilds":
+			s.AddField("pawn_cache_rebuilds")
+			x.PawnCacheRebuilds = s.ReadUint32()
 		}
 	})
 }
@@ -1387,6 +1559,16 @@ func (m *Counts) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.MaxMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.MaxMicros))
+		i--
+		dAtA[i] = 0x28
+	}
+	if m.TotalMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.TotalMicros))
+		i--
+		dAtA[i] = 0x20
 	}
 	if m.Refused != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Refused))
@@ -1684,6 +1866,36 @@ func (m *SlowFrame) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.PawnCacheRebuilds != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.PawnCacheRebuilds))
+		i--
+		dAtA[i] = 0x68
+	}
+	if m.ModFramesMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.ModFramesMicros))
+		i--
+		dAtA[i] = 0x60
+	}
+	if m.UiAdvanceMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.UiAdvanceMicros))
+		i--
+		dAtA[i] = 0x58
+	}
+	if m.TimersMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.TimersMicros))
+		i--
+		dAtA[i] = 0x50
+	}
+	if m.DecodeMicros != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.DecodeMicros))
+		i--
+		dAtA[i] = 0x48
+	}
+	if m.WasmMemoryBytes != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.WasmMemoryBytes))
+		i--
+		dAtA[i] = 0x40
+	}
 	if m.Frames != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Frames))
 		i--
@@ -1755,6 +1967,8 @@ func (m *Counts) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Calls)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Failed)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Refused)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.TotalMicros)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.MaxMicros)
 	n += len(m.unknownFields)
 	return n
 }
@@ -1850,6 +2064,12 @@ func (m *SlowFrame) SizeVT() (n int) {
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Frames)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.WasmMemoryBytes)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.DecodeMicros)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.TimersMicros)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.UiAdvanceMicros)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.ModFramesMicros)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.PawnCacheRebuilds)
 	n += len(m.unknownFields)
 	return n
 }
@@ -1906,6 +2126,14 @@ func (x *Counts) MarshalProtoText() string {
 	if x.Refused != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "refused")
 		protobuf_go_lite.TextWriteUint(&sb, x.Refused)
+	}
+	if x.TotalMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "total_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.TotalMicros)
+	}
+	if x.MaxMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "max_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.MaxMicros)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -2063,6 +2291,30 @@ func (x *SlowFrame) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frames")
 		protobuf_go_lite.TextWriteUint(&sb, x.Frames)
 	}
+	if x.WasmMemoryBytes != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "wasm_memory_bytes")
+		protobuf_go_lite.TextWriteUint(&sb, x.WasmMemoryBytes)
+	}
+	if x.DecodeMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "decode_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.DecodeMicros)
+	}
+	if x.TimersMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "timers_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.TimersMicros)
+	}
+	if x.UiAdvanceMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "ui_advance_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.UiAdvanceMicros)
+	}
+	if x.ModFramesMicros != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod_frames_micros")
+		protobuf_go_lite.TextWriteUint(&sb, x.ModFramesMicros)
+	}
+	if x.PawnCacheRebuilds != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "pawn_cache_rebuilds")
+		protobuf_go_lite.TextWriteUint(&sb, x.PawnCacheRebuilds)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -2192,6 +2444,24 @@ func (m *Counts) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Refused = 0
 			m.Refused, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TotalMicros", wireType)
+			}
+			m.TotalMicros = 0
+			m.TotalMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxMicros", wireType)
+			}
+			m.MaxMicros = 0
+			m.MaxMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
 			if err != nil {
 				return err
 			}
@@ -2662,6 +2932,60 @@ func (m *SlowFrame) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Frames = 0
 			m.Frames, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WasmMemoryBytes", wireType)
+			}
+			m.WasmMemoryBytes = 0
+			m.WasmMemoryBytes, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 9:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DecodeMicros", wireType)
+			}
+			m.DecodeMicros = 0
+			m.DecodeMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TimersMicros", wireType)
+			}
+			m.TimersMicros = 0
+			m.TimersMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 11:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field UiAdvanceMicros", wireType)
+			}
+			m.UiAdvanceMicros = 0
+			m.UiAdvanceMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 12:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModFramesMicros", wireType)
+			}
+			m.ModFramesMicros = 0
+			m.ModFramesMicros, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 13:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PawnCacheRebuilds", wireType)
+			}
+			m.PawnCacheRebuilds = 0
+			m.PawnCacheRebuilds, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
 			if err != nil {
 				return err
 			}

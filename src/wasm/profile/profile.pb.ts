@@ -101,6 +101,14 @@ export interface Counts {
    * the mod's files.
    */
   refused?: bigint
+  /**
+   * TotalMicros sums the host-call duration across every counted call.
+   */
+  totalMicros?: bigint
+  /**
+   * MaxMicros is the longest single host call in the interval.
+   */
+  maxMicros?: bigint
 }
 
 export const Counts: MessageType<Counts> =
@@ -110,6 +118,8 @@ export const Counts: MessageType<Counts> =
       [1, 'calls', 4],
       [2, 'failed', 4],
       [3, 'refused', 4],
+      [4, 'total_micros', 4],
+      [5, 'max_micros', 4],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Counts): Counts => {
@@ -125,6 +135,12 @@ export const Counts: MessageType<Counts> =
               break
             case 3:
               m.refused = r.uint64()
+              break
+            case 4:
+              m.totalMicros = r.uint64()
+              break
+            case 5:
+              m.maxMicros = r.uint64()
               break
             default:
               r.skip(t)
@@ -144,6 +160,14 @@ export const Counts: MessageType<Counts> =
         {
           const v = m.refused
           if (v) w.uint32(24).uint64(v)
+        }
+        {
+          const v = m.totalMicros
+          if (v) w.uint32(32).uint64(v)
+        }
+        {
+          const v = m.maxMicros
+          if (v) w.uint32(40).uint64(v)
         }
       },
     },
@@ -508,6 +532,34 @@ export interface SlowFrame {
    * among them.
    */
   frames?: number
+  /**
+   * WasmMemoryBytes is the mod's linear memory size in bytes after the slowest
+   * frame ran.
+   */
+  wasmMemoryBytes?: bigint
+  /**
+   * DecodeMicros is time spent decoding FrameEvent before mod handlers ran.
+   */
+  decodeMicros?: bigint
+  /**
+   * TimersMicros is time spent in scheduled timers and deferred UI/command
+   * callbacks (tick) before onFrame handlers ran.
+   */
+  timersMicros?: bigint
+  /**
+   * UiAdvanceMicros is time spent in the library's UI advance step.
+   */
+  uiAdvanceMicros?: bigint
+  /**
+   * ModFramesMicros is time spent inside the mod's registered onFrame handlers.
+   */
+  modFramesMicros?: bigint
+  /**
+   * PawnCacheRebuilds counts how many times the Pawns batch cache was
+   * re-fetched during the frame because intervening host writes bumped the
+   * revision epoch.
+   */
+  pawnCacheRebuilds?: number
 }
 
 export const SlowFrame: MessageType<SlowFrame> =
@@ -521,6 +573,12 @@ export const SlowFrame: MessageType<SlowFrame> =
       [5, 'skipped', 13],
       [6, 'samples', 11, 0, StackSamples.codec],
       [7, 'frames', 13],
+      [8, 'wasm_memory_bytes', 4],
+      [9, 'decode_micros', 4],
+      [10, 'timers_micros', 4],
+      [11, 'ui_advance_micros', 4],
+      [12, 'mod_frames_micros', 4],
+      [13, 'pawn_cache_rebuilds', 13],
     ],
     {
       decode: (r: BinaryReader, end: number, m: SlowFrame): SlowFrame => {
@@ -548,6 +606,24 @@ export const SlowFrame: MessageType<SlowFrame> =
               break
             case 7:
               m.frames = r.uint32()
+              break
+            case 8:
+              m.wasmMemoryBytes = r.uint64()
+              break
+            case 9:
+              m.decodeMicros = r.uint64()
+              break
+            case 10:
+              m.timersMicros = r.uint64()
+              break
+            case 11:
+              m.uiAdvanceMicros = r.uint64()
+              break
+            case 12:
+              m.modFramesMicros = r.uint64()
+              break
+            case 13:
+              m.pawnCacheRebuilds = r.uint32()
               break
             default:
               r.skip(t)
@@ -583,6 +659,30 @@ export const SlowFrame: MessageType<SlowFrame> =
         {
           const v = m.frames
           if (v) w.uint32(56).uint32(v)
+        }
+        {
+          const v = m.wasmMemoryBytes
+          if (v) w.uint32(64).uint64(v)
+        }
+        {
+          const v = m.decodeMicros
+          if (v) w.uint32(72).uint64(v)
+        }
+        {
+          const v = m.timersMicros
+          if (v) w.uint32(80).uint64(v)
+        }
+        {
+          const v = m.uiAdvanceMicros
+          if (v) w.uint32(88).uint64(v)
+        }
+        {
+          const v = m.modFramesMicros
+          if (v) w.uint32(96).uint64(v)
+        }
+        {
+          const v = m.pawnCacheRebuilds
+          if (v) w.uint32(104).uint32(v)
         }
       },
     },

@@ -34,6 +34,12 @@ message Counts {
   // mod's scope, a console command a mod may not run, or a file name outside
   // the mod's files.
   uint64 refused = 3;
+
+  // TotalMicros sums the host-call duration across every counted call.
+  uint64 total_micros = 4;
+
+  // MaxMicros is the longest single host call in the interval.
+  uint64 max_micros = 5;
 }
 
 // MethodCalls is the calls of one Host method.
@@ -131,4 +137,26 @@ message SlowFrame {
   // Frames counts the frames due since the last report, the skipped ones
   // among them.
   uint32 frames = 7;
+
+  // WasmMemoryBytes is the mod's linear memory size in bytes after the slowest
+  // frame ran.
+  uint64 wasm_memory_bytes = 8;
+
+  // DecodeMicros is time spent decoding FrameEvent before mod handlers ran.
+  uint64 decode_micros = 9;
+
+  // TimersMicros is time spent in scheduled timers and deferred UI/command
+  // callbacks (tick) before onFrame handlers ran.
+  uint64 timers_micros = 10;
+
+  // UiAdvanceMicros is time spent in the library's UI advance step.
+  uint64 ui_advance_micros = 11;
+
+  // ModFramesMicros is time spent inside the mod's registered onFrame handlers.
+  uint64 mod_frames_micros = 12;
+
+  // PawnCacheRebuilds counts how many times the Pawns batch cache was
+  // re-fetched during the frame because intervening host writes bumped the
+  // revision epoch.
+  uint32 pawn_cache_rebuilds = 13;
 }

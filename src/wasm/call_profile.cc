@@ -145,7 +145,8 @@ const CallProfile::Plan* CallProfile::PlanFor(const Descriptor* type) {
   return &*kept;
 }
 
-void CallProfile::Count(const Call& call, const Reply& reply, bool refused) {
+void CallProfile::Count(const Call& call, const Reply& reply, bool refused,
+                        uint64_t elapsed_micros) {
   counted_ = true;
   const auto found = index_.find(call.method());
   const bool unknown = found == index_.end();
@@ -154,18 +155,22 @@ void CallProfile::Count(const Call& call, const Reply& reply, bool refused) {
                         .refused = refused || unknown};
   bool key_refused = false;
   if (unknown) {
-    CountKey(method, call.method(), outcome);
+    CountKey(method, call.method(), outcome, elapsed_micros);
   } else if (const auto* plan = methods_[method].plan) {
-    Scan(method, *plan, call.request(), outcome, kMaxDepth, key_refused);
+    Scan(method, *plan, call.request(), outcome, kMaxDepth, key_refused, elapsed_micros);
   }
   auto& counts = methods_[method].counts;
   counts.calls++;
   counts.failed += outcome.failed || key_refused;
   counts.refused += outcome.refused || key_refused;
+  counts.total_micros += elapsed_micros;
+  if (elapsed_micros > counts.max_micros) {
+    counts.max_micros = elapsed_micros;
+  }
 }
 
 void CallProfile::Scan(size_t method, const Plan& plan, std::string_view message, Outcome outcome,
-                       int depth, bool& refused) {
+                       int depth, bool& refused, uint64_t elapsed_micros) {
   std::string_view parts[kMaxParts];
   bool path_refused = false;
   Wire wire{message};
@@ -186,13 +191,14 @@ void CallProfile::Scan(size_t method, const Plan& plan, std::string_view message
         const bool denied = !RefuseConsoleLine(line).empty();
         refused |= denied;
         CountKey(method, command.name,
-                 {.failed = outcome.failed || denied, .refused = outcome.refused || denied});
+                 {.failed = outcome.failed || denied, .refused = outcome.refused || denied},
+                 elapsed_micros);
       }
     }
     if (depth > 0) {
       for (const auto& [field, nested] : plan.nested) {
         if (field == number) {
-          Scan(method, *nested, value, outcome, depth - 1, refused);
+          Scan(method, *nested, value, outcome, depth - 1, refused, elapsed_micros);
         }
       }
     }
@@ -212,10 +218,12 @@ void CallProfile::Scan(size_t method, const Plan& plan, std::string_view message
   }
   refused |= path_refused;
   CountKey(method, joined_,
-           {.failed = outcome.failed || path_refused, .refused = outcome.refused || path_refused});
+           {.failed = outcome.failed || path_refused, .refused = outcome.refused || path_refused},
+           elapsed_micros);
 }
 
-void CallProfile::CountKey(size_t method, std::string_view key, Outcome outcome) {
+void CallProfile::CountKey(size_t method, std::string_view key, Outcome outcome,
+                           uint64_t elapsed_micros) {
   scratch_.assign(methods_[method].name);
   scratch_ += '\n';
   scratch_ += Truncate(key);
@@ -231,6 +239,10 @@ void CallProfile::CountKey(size_t method, std::string_view key, Outcome outcome)
   counts.calls++;
   counts.failed += outcome.failed;
   counts.refused += outcome.refused;
+  counts.total_micros += elapsed_micros;
+  if (elapsed_micros > counts.max_micros) {
+    counts.max_micros = elapsed_micros;
+  }
 }
 
 std::optional<profile::CallProfile> CallProfile::Take() {
@@ -242,6 +254,8 @@ std::optional<profile::CallProfile> CallProfile::Take() {
     out->set_calls(counts.calls);
     out->set_failed(counts.failed);
     out->set_refused(counts.refused);
+    out->set_total_micros(counts.total_micros);
+    out->set_max_micros(counts.max_micros);
     counts = {};
   };
   profile::CallProfile taken;

@@ -487,6 +487,8 @@ class MODLOCK_API Counts final : public ::google::protobuf::Message
     kCallsFieldNumber = 1,
     kFailedFieldNumber = 2,
     kRefusedFieldNumber = 3,
+    kTotalMicrosFieldNumber = 4,
+    kMaxMicrosFieldNumber = 5,
   };
   // uint64 calls = 1;
   void clear_calls() ;
@@ -518,11 +520,31 @@ class MODLOCK_API Counts final : public ::google::protobuf::Message
   void _internal_set_refused(::uint64_t value);
 
   public:
+  // uint64 total_micros = 4;
+  void clear_total_micros() ;
+  ::uint64_t total_micros() const;
+  void set_total_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_total_micros() const;
+  void _internal_set_total_micros(::uint64_t value);
+
+  public:
+  // uint64 max_micros = 5;
+  void clear_max_micros() ;
+  ::uint64_t max_micros() const;
+  void set_max_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_max_micros() const;
+  void _internal_set_max_micros(::uint64_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.profile.Counts)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<2, 3,
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
                                    0, 0,
                                    2>
       _table_;
@@ -547,6 +569,8 @@ class MODLOCK_API Counts final : public ::google::protobuf::Message
     ::uint64_t calls_;
     ::uint64_t failed_;
     ::uint64_t refused_;
+    ::uint64_t total_micros_;
+    ::uint64_t max_micros_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -1792,6 +1816,12 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
     kSlowestHostCallMicrosFieldNumber = 4,
     kSkippedFieldNumber = 5,
     kFramesFieldNumber = 7,
+    kWasmMemoryBytesFieldNumber = 8,
+    kDecodeMicrosFieldNumber = 9,
+    kTimersMicrosFieldNumber = 10,
+    kUiAdvanceMicrosFieldNumber = 11,
+    kModFramesMicrosFieldNumber = 12,
+    kPawnCacheRebuildsFieldNumber = 13,
   };
   // string slowest_host_call = 3;
   void clear_slowest_host_call() ;
@@ -1873,12 +1903,72 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
   void _internal_set_frames(::uint32_t value);
 
   public:
+  // uint64 wasm_memory_bytes = 8;
+  void clear_wasm_memory_bytes() ;
+  ::uint64_t wasm_memory_bytes() const;
+  void set_wasm_memory_bytes(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_wasm_memory_bytes() const;
+  void _internal_set_wasm_memory_bytes(::uint64_t value);
+
+  public:
+  // uint64 decode_micros = 9;
+  void clear_decode_micros() ;
+  ::uint64_t decode_micros() const;
+  void set_decode_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_decode_micros() const;
+  void _internal_set_decode_micros(::uint64_t value);
+
+  public:
+  // uint64 timers_micros = 10;
+  void clear_timers_micros() ;
+  ::uint64_t timers_micros() const;
+  void set_timers_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_timers_micros() const;
+  void _internal_set_timers_micros(::uint64_t value);
+
+  public:
+  // uint64 ui_advance_micros = 11;
+  void clear_ui_advance_micros() ;
+  ::uint64_t ui_advance_micros() const;
+  void set_ui_advance_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_ui_advance_micros() const;
+  void _internal_set_ui_advance_micros(::uint64_t value);
+
+  public:
+  // uint64 mod_frames_micros = 12;
+  void clear_mod_frames_micros() ;
+  ::uint64_t mod_frames_micros() const;
+  void set_mod_frames_micros(::uint64_t value);
+
+  private:
+  ::uint64_t _internal_mod_frames_micros() const;
+  void _internal_set_mod_frames_micros(::uint64_t value);
+
+  public:
+  // uint32 pawn_cache_rebuilds = 13;
+  void clear_pawn_cache_rebuilds() ;
+  ::uint32_t pawn_cache_rebuilds() const;
+  void set_pawn_cache_rebuilds(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_pawn_cache_rebuilds() const;
+  void _internal_set_pawn_cache_rebuilds(::uint32_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.profile.SlowFrame)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 7,
-                                   1, 56,
+  static const ::google::protobuf::internal::TcParseTable<4, 13,
+                                   1, 64,
                                    2>
       _table_;
 
@@ -1906,6 +1996,12 @@ class MODLOCK_API SlowFrame final : public ::google::protobuf::Message
     ::uint64_t slowest_host_call_micros_;
     ::uint32_t skipped_;
     ::uint32_t frames_;
+    ::uint64_t wasm_memory_bytes_;
+    ::uint64_t decode_micros_;
+    ::uint64_t timers_micros_;
+    ::uint64_t ui_advance_micros_;
+    ::uint64_t mod_frames_micros_;
+    ::uint32_t pawn_cache_rebuilds_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -2144,6 +2240,56 @@ inline ::uint64_t Counts::_internal_refused() const {
 inline void Counts::_internal_set_refused(::uint64_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.refused_ = value;
+}
+
+// uint64 total_micros = 4;
+inline void Counts::clear_total_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.total_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline ::uint64_t Counts::total_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.Counts.total_micros)
+  return _internal_total_micros();
+}
+inline void Counts::set_total_micros(::uint64_t value) {
+  _internal_set_total_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.Counts.total_micros)
+}
+inline ::uint64_t Counts::_internal_total_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.total_micros_;
+}
+inline void Counts::_internal_set_total_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.total_micros_ = value;
+}
+
+// uint64 max_micros = 5;
+inline void Counts::clear_max_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline ::uint64_t Counts::max_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.Counts.max_micros)
+  return _internal_max_micros();
+}
+inline void Counts::set_max_micros(::uint64_t value) {
+  _internal_set_max_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.Counts.max_micros)
+}
+inline ::uint64_t Counts::_internal_max_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.max_micros_;
+}
+inline void Counts::_internal_set_max_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_micros_ = value;
 }
 
 // -------------------------------------------------------------------
@@ -3192,6 +3338,156 @@ inline ::uint32_t SlowFrame::_internal_frames() const {
 inline void SlowFrame::_internal_set_frames(::uint32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.frames_ = value;
+}
+
+// uint64 wasm_memory_bytes = 8;
+inline void SlowFrame::clear_wasm_memory_bytes() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.wasm_memory_bytes_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000080U);
+}
+inline ::uint64_t SlowFrame::wasm_memory_bytes() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.wasm_memory_bytes)
+  return _internal_wasm_memory_bytes();
+}
+inline void SlowFrame::set_wasm_memory_bytes(::uint64_t value) {
+  _internal_set_wasm_memory_bytes(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000080U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.wasm_memory_bytes)
+}
+inline ::uint64_t SlowFrame::_internal_wasm_memory_bytes() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.wasm_memory_bytes_;
+}
+inline void SlowFrame::_internal_set_wasm_memory_bytes(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.wasm_memory_bytes_ = value;
+}
+
+// uint64 decode_micros = 9;
+inline void SlowFrame::clear_decode_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.decode_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000100U);
+}
+inline ::uint64_t SlowFrame::decode_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.decode_micros)
+  return _internal_decode_micros();
+}
+inline void SlowFrame::set_decode_micros(::uint64_t value) {
+  _internal_set_decode_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000100U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.decode_micros)
+}
+inline ::uint64_t SlowFrame::_internal_decode_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.decode_micros_;
+}
+inline void SlowFrame::_internal_set_decode_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.decode_micros_ = value;
+}
+
+// uint64 timers_micros = 10;
+inline void SlowFrame::clear_timers_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.timers_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000200U);
+}
+inline ::uint64_t SlowFrame::timers_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.timers_micros)
+  return _internal_timers_micros();
+}
+inline void SlowFrame::set_timers_micros(::uint64_t value) {
+  _internal_set_timers_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000200U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.timers_micros)
+}
+inline ::uint64_t SlowFrame::_internal_timers_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.timers_micros_;
+}
+inline void SlowFrame::_internal_set_timers_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.timers_micros_ = value;
+}
+
+// uint64 ui_advance_micros = 11;
+inline void SlowFrame::clear_ui_advance_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.ui_advance_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000400U);
+}
+inline ::uint64_t SlowFrame::ui_advance_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.ui_advance_micros)
+  return _internal_ui_advance_micros();
+}
+inline void SlowFrame::set_ui_advance_micros(::uint64_t value) {
+  _internal_set_ui_advance_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000400U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.ui_advance_micros)
+}
+inline ::uint64_t SlowFrame::_internal_ui_advance_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.ui_advance_micros_;
+}
+inline void SlowFrame::_internal_set_ui_advance_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.ui_advance_micros_ = value;
+}
+
+// uint64 mod_frames_micros = 12;
+inline void SlowFrame::clear_mod_frames_micros() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.mod_frames_micros_ = ::uint64_t{0u};
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000800U);
+}
+inline ::uint64_t SlowFrame::mod_frames_micros() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.mod_frames_micros)
+  return _internal_mod_frames_micros();
+}
+inline void SlowFrame::set_mod_frames_micros(::uint64_t value) {
+  _internal_set_mod_frames_micros(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000800U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.mod_frames_micros)
+}
+inline ::uint64_t SlowFrame::_internal_mod_frames_micros() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.mod_frames_micros_;
+}
+inline void SlowFrame::_internal_set_mod_frames_micros(::uint64_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.mod_frames_micros_ = value;
+}
+
+// uint32 pawn_cache_rebuilds = 13;
+inline void SlowFrame::clear_pawn_cache_rebuilds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.pawn_cache_rebuilds_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00001000U);
+}
+inline ::uint32_t SlowFrame::pawn_cache_rebuilds() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.profile.SlowFrame.pawn_cache_rebuilds)
+  return _internal_pawn_cache_rebuilds();
+}
+inline void SlowFrame::set_pawn_cache_rebuilds(::uint32_t value) {
+  _internal_set_pawn_cache_rebuilds(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.profile.SlowFrame.pawn_cache_rebuilds)
+}
+inline ::uint32_t SlowFrame::_internal_pawn_cache_rebuilds() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.pawn_cache_rebuilds_;
+}
+inline void SlowFrame::_internal_set_pawn_cache_rebuilds(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.pawn_cache_rebuilds_ = value;
 }
 
 #ifdef __GNUC__

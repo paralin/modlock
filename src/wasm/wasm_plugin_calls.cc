@@ -398,6 +398,7 @@ void WasmPlugin::Scope(WasmScope scope) {
 
 wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
   // A mod that serves some players reaches only them.
+  const auto began = std::chrono::steady_clock::now();
   wasm::Reply reply;
   const auto refused = scope_.Refuse(call);
   if (!refused.empty()) {
@@ -415,8 +416,12 @@ wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
     }
   }
 
-  // Count the call, and report a failed one in the server log too.
-  calls_.Count(call, reply, !refused.empty());
+  // Count the call with its elapsed microseconds, and report a failed one in
+  // the server log too.
+  const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+      std::chrono::steady_clock::now() - began);
+  calls_.Count(call, reply, !refused.empty(),
+               elapsed.count() > 0 ? static_cast<uint64_t>(elapsed.count()) : 0);
   if (!reply.error().empty()) {
     Log(reply.error());
   }

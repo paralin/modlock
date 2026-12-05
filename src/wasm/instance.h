@@ -109,7 +109,7 @@ class Instance {
   [[nodiscard]] std::string Report() const;
 
   // Describe returns the same as Report in a message, with the stacks sampled
-  // while the event ran. Skipped is left zero.
+  // while the event ran and the linear memory size. Skipped is left zero.
   [[nodiscard]] profile::SlowFrame Describe() const;
 
  private:
@@ -137,6 +137,7 @@ class Instance {
     std::chrono::nanoseconds host{};
     std::string slowest;
     std::chrono::nanoseconds slowest_time{};
+    uint64_t memory_bytes = 0;
   };
 
   // SetBudget starts the budget limit for call.

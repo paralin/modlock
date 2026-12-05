@@ -47,6 +47,19 @@ let singleRevision = -1
 /** batchRevision is the revision batch was read at. */
 let batchRevision = -1
 
+/** frameBatchReads counts how many Pawns batches were fetched in the current frame. */
+let frameBatchReads = 0
+
+/** resetPawnBatchReads resets the per-frame Pawns batch counter at frame start. */
+export function resetPawnBatchReads(): void {
+  frameBatchReads = 0
+}
+
+/** pawnCacheRebuilds returns extra Pawns batch fetches in the current frame beyond the first. */
+export function pawnCacheRebuilds(): number {
+  return frameBatchReads > 1 ? frameBatchReads - 1 : 0
+}
+
 /** batch holds each slot's encoded Pawn from the last Pawns call. */
 const batch = new Map<number, Uint8Array>()
 
@@ -171,6 +184,7 @@ function readBatch(now: number): void {
   }
   if (entries.bad) return
   batchRevision = now
+  frameBatchReads++
 }
 
 /**

@@ -67,7 +67,9 @@ inline constexpr Counts::Impl_::Impl_(
       : _cached_size_{0},
         calls_{::uint64_t{0u}},
         failed_{::uint64_t{0u}},
-        refused_{::uint64_t{0u}} {}
+        refused_{::uint64_t{0u}},
+        total_micros_{::uint64_t{0u}},
+        max_micros_{::uint64_t{0u}} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR Counts::Counts(::_pbi::ConstantInitialized)
@@ -238,7 +240,13 @@ inline constexpr SlowFrame::Impl_::Impl_(
         host_micros_{::uint64_t{0u}},
         slowest_host_call_micros_{::uint64_t{0u}},
         skipped_{0u},
-        frames_{0u} {}
+        frames_{0u},
+        wasm_memory_bytes_{::uint64_t{0u}},
+        decode_micros_{::uint64_t{0u}},
+        timers_micros_{::uint64_t{0u}},
+        ui_advance_micros_{::uint64_t{0u}},
+        mod_frames_micros_{::uint64_t{0u}},
+        pawn_cache_rebuilds_{0u} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR SlowFrame::SlowFrame(::_pbi::ConstantInitialized)
@@ -280,13 +288,17 @@ const ::uint32_t
         2,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_._has_bits_),
-        6, // hasbit index offset
+        8, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_.calls_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_.failed_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_.refused_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_.total_micros_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::Counts, _impl_.max_micros_),
         0,
         1,
         2,
+        3,
+        4,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::MethodCalls, _impl_._has_bits_),
         5, // hasbit index offset
@@ -330,7 +342,7 @@ const ::uint32_t
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_._has_bits_),
-        10, // hasbit index offset
+        16, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.took_micros_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.host_micros_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.slowest_host_call_),
@@ -338,6 +350,12 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.skipped_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.samples_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.frames_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.wasm_memory_bytes_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.decode_micros_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.timers_micros_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.ui_advance_micros_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.mod_frames_micros_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::profile::SlowFrame, _impl_.pawn_cache_rebuilds_),
         2,
         3,
         0,
@@ -345,18 +363,24 @@ const ::uint32_t
         5,
         1,
         6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
 };
 
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::profile::CallProfile)},
         {9, sizeof(::modlock::wasm::profile::Counts)},
-        {18, sizeof(::modlock::wasm::profile::MethodCalls)},
-        {25, sizeof(::modlock::wasm::profile::KeyCalls)},
-        {34, sizeof(::modlock::wasm::profile::StackFrame)},
-        {45, sizeof(::modlock::wasm::profile::HotStack)},
-        {52, sizeof(::modlock::wasm::profile::StackSamples)},
-        {59, sizeof(::modlock::wasm::profile::SlowFrame)},
+        {22, sizeof(::modlock::wasm::profile::MethodCalls)},
+        {29, sizeof(::modlock::wasm::profile::KeyCalls)},
+        {38, sizeof(::modlock::wasm::profile::StackFrame)},
+        {49, sizeof(::modlock::wasm::profile::HotStack)},
+        {56, sizeof(::modlock::wasm::profile::StackSamples)},
+        {63, sizeof(::modlock::wasm::profile::SlowFrame)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::profile::_CallProfile_default_instance_._instance,
@@ -375,31 +399,36 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "e\"\201\001\n\013CallProfile\0222\n\007methods\030\001 \003(\0132!.mod"
     "lock.wasm.profile.MethodCalls\022,\n\004keys\030\002 "
     "\003(\0132\036.modlock.wasm.profile.KeyCalls\022\020\n\010o"
-    "verflow\030\003 \001(\004\"8\n\006Counts\022\r\n\005calls\030\001 \001(\004\022\016"
-    "\n\006failed\030\002 \001(\004\022\017\n\007refused\030\003 \001(\004\"K\n\013Metho"
-    "dCalls\022\016\n\006method\030\001 \001(\t\022,\n\006counts\030\002 \001(\0132\034"
-    ".modlock.wasm.profile.Counts\"U\n\010KeyCalls"
-    "\022\016\n\006method\030\001 \001(\t\022\013\n\003key\030\002 \001(\t\022,\n\006counts\030"
-    "\003 \001(\0132\034.modlock.wasm.profile.Counts\"J\n\nS"
-    "tackFrame\022\020\n\010function\030\001 \001(\t\022\014\n\004file\030\002 \001("
-    "\t\022\014\n\004line\030\003 \001(\r\022\016\n\006column\030\004 \001(\r\"M\n\010HotSt"
-    "ack\0220\n\006frames\030\001 \003(\0132 .modlock.wasm.profi"
-    "le.StackFrame\022\017\n\007samples\030\002 \001(\r\"M\n\014StackS"
-    "amples\022\r\n\005total\030\001 \001(\r\022.\n\006stacks\030\002 \003(\0132\036."
-    "modlock.wasm.profile.HotStack\"\310\001\n\tSlowFr"
-    "ame\022\023\n\013took_micros\030\001 \001(\004\022\023\n\013host_micros\030"
-    "\002 \001(\004\022\031\n\021slowest_host_call\030\003 \001(\t\022 \n\030slow"
-    "est_host_call_micros\030\004 \001(\004\022\017\n\007skipped\030\005 "
-    "\001(\r\0223\n\007samples\030\006 \001(\0132\".modlock.wasm.prof"
-    "ile.StackSamples\022\016\n\006frames\030\007 \001(\rB5Z3gith"
-    "ub.com/paralin/modlock/src/wasm/profile;"
-    "profileb\006proto3"
+    "verflow\030\003 \001(\004\"b\n\006Counts\022\r\n\005calls\030\001 \001(\004\022\016"
+    "\n\006failed\030\002 \001(\004\022\017\n\007refused\030\003 \001(\004\022\024\n\014total"
+    "_micros\030\004 \001(\004\022\022\n\nmax_micros\030\005 \001(\004\"K\n\013Met"
+    "hodCalls\022\016\n\006method\030\001 \001(\t\022,\n\006counts\030\002 \001(\013"
+    "2\034.modlock.wasm.profile.Counts\"U\n\010KeyCal"
+    "ls\022\016\n\006method\030\001 \001(\t\022\013\n\003key\030\002 \001(\t\022,\n\006count"
+    "s\030\003 \001(\0132\034.modlock.wasm.profile.Counts\"J\n"
+    "\nStackFrame\022\020\n\010function\030\001 \001(\t\022\014\n\004file\030\002 "
+    "\001(\t\022\014\n\004line\030\003 \001(\r\022\016\n\006column\030\004 \001(\r\"M\n\010Hot"
+    "Stack\0220\n\006frames\030\001 \003(\0132 .modlock.wasm.pro"
+    "file.StackFrame\022\017\n\007samples\030\002 \001(\r\"M\n\014Stac"
+    "kSamples\022\r\n\005total\030\001 \001(\r\022.\n\006stacks\030\002 \003(\0132"
+    "\036.modlock.wasm.profile.HotStack\"\344\002\n\tSlow"
+    "Frame\022\023\n\013took_micros\030\001 \001(\004\022\023\n\013host_micro"
+    "s\030\002 \001(\004\022\031\n\021slowest_host_call\030\003 \001(\t\022 \n\030sl"
+    "owest_host_call_micros\030\004 \001(\004\022\017\n\007skipped\030"
+    "\005 \001(\r\0223\n\007samples\030\006 \001(\0132\".modlock.wasm.pr"
+    "ofile.StackSamples\022\016\n\006frames\030\007 \001(\r\022\031\n\021wa"
+    "sm_memory_bytes\030\010 \001(\004\022\025\n\rdecode_micros\030\t"
+    " \001(\004\022\025\n\rtimers_micros\030\n \001(\004\022\031\n\021ui_advanc"
+    "e_micros\030\013 \001(\004\022\031\n\021mod_frames_micros\030\014 \001("
+    "\004\022\033\n\023pawn_cache_rebuilds\030\r \001(\rB5Z3github"
+    ".com/paralin/modlock/src/wasm/profile;pr"
+    "ofileb\006proto3"
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fprofile_2fprofile_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fprofile_2fprofile_2eproto = {
     false,
     false,
-    935,
+    1133,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fprofile_2fprofile_2eproto,
     "github.com/paralin/modlock/src/wasm/profile/profile.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fprofile_2fprofile_2eproto_once,
@@ -817,9 +846,9 @@ inline void Counts::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, calls_),
            0,
-           offsetof(Impl_, refused_) -
+           offsetof(Impl_, max_micros_) -
                offsetof(Impl_, calls_) +
-               sizeof(Impl_::refused_));
+               sizeof(Impl_::max_micros_));
 }
 Counts::~Counts() {
   // @@protoc_insertion_point(destructor:modlock.wasm.profile.Counts)
@@ -878,16 +907,16 @@ Counts::GetClassData() const {
   return Counts_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<2, 3, 0, 0, 2>
+const ::_pbi::TcParseTable<3, 5, 0, 0, 2>
 Counts::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(Counts, _impl_._has_bits_),
     0, // no _extensions_
-    3, 24,  // max_field_number, fast_idx_mask
+    5, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967288,  // skipmap
+    4294967264,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    3,  // num_field_entries
+    5,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     Counts_class_data_.base(),
@@ -910,6 +939,16 @@ Counts::_table_ = {
     {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(Counts, _impl_.refused_), 2>(),
      {24, 2, 0,
       PROTOBUF_FIELD_OFFSET(Counts, _impl_.refused_)}},
+    // uint64 total_micros = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(Counts, _impl_.total_micros_), 3>(),
+     {32, 3, 0,
+      PROTOBUF_FIELD_OFFSET(Counts, _impl_.total_micros_)}},
+    // uint64 max_micros = 5;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(Counts, _impl_.max_micros_), 4>(),
+     {40, 4, 0,
+      PROTOBUF_FIELD_OFFSET(Counts, _impl_.max_micros_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
@@ -919,6 +958,10 @@ Counts::_table_ = {
     {PROTOBUF_FIELD_OFFSET(Counts, _impl_.failed_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
     // uint64 refused = 3;
     {PROTOBUF_FIELD_OFFSET(Counts, _impl_.refused_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 total_micros = 4;
+    {PROTOBUF_FIELD_OFFSET(Counts, _impl_.total_micros_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 max_micros = 5;
+    {PROTOBUF_FIELD_OFFSET(Counts, _impl_.max_micros_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
   }},
   // no aux_entries
   {{
@@ -932,10 +975,10 @@ PROTOBUF_NOINLINE void Counts::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
     ::memset(&_impl_.calls_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.refused_) -
-        reinterpret_cast<char*>(&_impl_.calls_)) + sizeof(_impl_.refused_));
+        reinterpret_cast<char*>(&_impl_.max_micros_) -
+        reinterpret_cast<char*>(&_impl_.calls_)) + sizeof(_impl_.max_micros_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -987,6 +1030,24 @@ PROTOBUF_NOINLINE void Counts::Clear() {
     }
   }
 
+  // uint64 total_micros = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    if (this_._internal_total_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          4, this_._internal_total_micros(), target);
+    }
+  }
+
+  // uint64 max_micros = 5;
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    if (this_._internal_max_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          5, this_._internal_max_micros(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -1012,7 +1073,7 @@ PROTOBUF_NOINLINE void Counts::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
     // uint64 calls = 1;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (this_._internal_calls() != 0) {
@@ -1034,6 +1095,20 @@ PROTOBUF_NOINLINE void Counts::Clear() {
             this_._internal_refused());
       }
     }
+    // uint64 total_micros = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (this_._internal_total_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_total_micros());
+      }
+    }
+    // uint64 max_micros = 5;
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      if (this_._internal_max_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_max_micros());
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -1053,7 +1128,7 @@ void Counts::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (from._internal_calls() != 0) {
         _this->_impl_.calls_ = from._impl_.calls_;
@@ -1067,6 +1142,16 @@ void Counts::MergeImpl(::google::protobuf::MessageLite& to_msg,
     if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_refused() != 0) {
         _this->_impl_.refused_ = from._impl_.refused_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      if (from._internal_total_micros() != 0) {
+        _this->_impl_.total_micros_ = from._impl_.total_micros_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      if (from._internal_max_micros() != 0) {
+        _this->_impl_.max_micros_ = from._impl_.max_micros_;
       }
     }
   }
@@ -1088,8 +1173,8 @@ void Counts::InternalSwap(Counts* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(Counts, _impl_.refused_)
-      + sizeof(Counts::_impl_.refused_)
+      PROTOBUF_FIELD_OFFSET(Counts, _impl_.max_micros_)
+      + sizeof(Counts::_impl_.max_micros_)
       - PROTOBUF_FIELD_OFFSET(Counts, _impl_.calls_)>(
           reinterpret_cast<char*>(&_impl_.calls_),
           reinterpret_cast<char*>(&other->_impl_.calls_));
@@ -2859,9 +2944,9 @@ SlowFrame::SlowFrame(
                offsetof(Impl_, took_micros_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, took_micros_),
-           offsetof(Impl_, frames_) -
+           offsetof(Impl_, pawn_cache_rebuilds_) -
                offsetof(Impl_, took_micros_) +
-               sizeof(Impl_::frames_));
+               sizeof(Impl_::pawn_cache_rebuilds_));
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.profile.SlowFrame)
 }
@@ -2876,9 +2961,9 @@ inline void SlowFrame::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, samples_),
            0,
-           offsetof(Impl_, frames_) -
+           offsetof(Impl_, pawn_cache_rebuilds_) -
                offsetof(Impl_, samples_) +
-               sizeof(Impl_::frames_));
+               sizeof(Impl_::pawn_cache_rebuilds_));
 }
 SlowFrame::~SlowFrame() {
   // @@protoc_insertion_point(destructor:modlock.wasm.profile.SlowFrame)
@@ -2939,16 +3024,16 @@ SlowFrame::GetClassData() const {
   return SlowFrame_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 7, 1, 56, 2>
+const ::_pbi::TcParseTable<4, 13, 1, 64, 2>
 SlowFrame::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_._has_bits_),
     0, // no _extensions_
-    7, 56,  // max_field_number, fast_idx_mask
+    13, 120,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967168,  // skipmap
+    4294959104,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    7,  // num_field_entries
+    13,  // num_field_entries
     1,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     SlowFrame_class_data_.base(),
@@ -2987,6 +3072,32 @@ SlowFrame::_table_ = {
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SlowFrame, _impl_.frames_), 6>(),
      {56, 6, 0,
       PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.frames_)}},
+    // uint64 wasm_memory_bytes = 8;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(SlowFrame, _impl_.wasm_memory_bytes_), 7>(),
+     {64, 7, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.wasm_memory_bytes_)}},
+    // uint64 decode_micros = 9;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(SlowFrame, _impl_.decode_micros_), 8>(),
+     {72, 8, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.decode_micros_)}},
+    // uint64 timers_micros = 10;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(SlowFrame, _impl_.timers_micros_), 9>(),
+     {80, 9, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.timers_micros_)}},
+    // uint64 ui_advance_micros = 11;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(SlowFrame, _impl_.ui_advance_micros_), 10>(),
+     {88, 10, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.ui_advance_micros_)}},
+    // uint64 mod_frames_micros = 12;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint64_t, offsetof(SlowFrame, _impl_.mod_frames_micros_), 11>(),
+     {96, 11, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.mod_frames_micros_)}},
+    // uint32 pawn_cache_rebuilds = 13;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SlowFrame, _impl_.pawn_cache_rebuilds_), 12>(),
+     {104, 12, 0,
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.pawn_cache_rebuilds_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
@@ -3004,12 +3115,24 @@ SlowFrame::_table_ = {
     {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.samples_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // uint32 frames = 7;
     {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.frames_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // uint64 wasm_memory_bytes = 8;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.wasm_memory_bytes_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 decode_micros = 9;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.decode_micros_), _Internal::kHasBitsOffset + 8, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 timers_micros = 10;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.timers_micros_), _Internal::kHasBitsOffset + 9, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 ui_advance_micros = 11;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.ui_advance_micros_), _Internal::kHasBitsOffset + 10, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint64 mod_frames_micros = 12;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.mod_frames_micros_), _Internal::kHasBitsOffset + 11, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt64)},
+    // uint32 pawn_cache_rebuilds = 13;
+    {PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.pawn_cache_rebuilds_), _Internal::kHasBitsOffset + 12, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::wasm::profile::StackSamples>()},
   }},
   {{
-    "\36\0\0\21\0\0\0\0"
+    "\36\0\0\21\0\0\0\0\0\0\0\0\0\0\0\0"
     "modlock.wasm.profile.SlowFrame"
     "slowest_host_call"
   }},
@@ -3031,10 +3154,15 @@ PROTOBUF_NOINLINE void SlowFrame::Clear() {
       _impl_.samples_->Clear();
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007cU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000fcU)) {
     ::memset(&_impl_.took_micros_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.frames_) -
-        reinterpret_cast<char*>(&_impl_.took_micros_)) + sizeof(_impl_.frames_));
+        reinterpret_cast<char*>(&_impl_.wasm_memory_bytes_) -
+        reinterpret_cast<char*>(&_impl_.took_micros_)) + sizeof(_impl_.wasm_memory_bytes_));
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00001f00U)) {
+    ::memset(&_impl_.decode_micros_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.pawn_cache_rebuilds_) -
+        reinterpret_cast<char*>(&_impl_.decode_micros_)) + sizeof(_impl_.pawn_cache_rebuilds_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -3121,6 +3249,60 @@ PROTOBUF_NOINLINE void SlowFrame::Clear() {
     }
   }
 
+  // uint64 wasm_memory_bytes = 8;
+  if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+    if (this_._internal_wasm_memory_bytes() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          8, this_._internal_wasm_memory_bytes(), target);
+    }
+  }
+
+  // uint64 decode_micros = 9;
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    if (this_._internal_decode_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          9, this_._internal_decode_micros(), target);
+    }
+  }
+
+  // uint64 timers_micros = 10;
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    if (this_._internal_timers_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          10, this_._internal_timers_micros(), target);
+    }
+  }
+
+  // uint64 ui_advance_micros = 11;
+  if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+    if (this_._internal_ui_advance_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          11, this_._internal_ui_advance_micros(), target);
+    }
+  }
+
+  // uint64 mod_frames_micros = 12;
+  if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+    if (this_._internal_mod_frames_micros() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt64ToArray(
+          12, this_._internal_mod_frames_micros(), target);
+    }
+  }
+
+  // uint32 pawn_cache_rebuilds = 13;
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (this_._internal_pawn_cache_rebuilds() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          13, this_._internal_pawn_cache_rebuilds(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -3146,7 +3328,7 @@ PROTOBUF_NOINLINE void SlowFrame::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     // string slowest_host_call = 3;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (!this_._internal_slowest_host_call().empty()) {
@@ -3194,6 +3376,50 @@ PROTOBUF_NOINLINE void SlowFrame::Clear() {
             this_._internal_frames());
       }
     }
+    // uint64 wasm_memory_bytes = 8;
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (this_._internal_wasm_memory_bytes() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_wasm_memory_bytes());
+      }
+    }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00001f00U)) {
+    // uint64 decode_micros = 9;
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (this_._internal_decode_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_decode_micros());
+      }
+    }
+    // uint64 timers_micros = 10;
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (this_._internal_timers_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_timers_micros());
+      }
+    }
+    // uint64 ui_advance_micros = 11;
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+      if (this_._internal_ui_advance_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_ui_advance_micros());
+      }
+    }
+    // uint64 mod_frames_micros = 12;
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+      if (this_._internal_mod_frames_micros() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt64SizePlusOne(
+            this_._internal_mod_frames_micros());
+      }
+    }
+    // uint32 pawn_cache_rebuilds = 13;
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+      if (this_._internal_pawn_cache_rebuilds() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_pawn_cache_rebuilds());
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -3214,7 +3440,7 @@ void SlowFrame::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000000ffU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (!from._internal_slowest_host_call().empty()) {
         _this->_internal_set_slowest_host_call(from._internal_slowest_host_call());
@@ -3257,6 +3483,38 @@ void SlowFrame::MergeImpl(::google::protobuf::MessageLite& to_msg,
         _this->_impl_.frames_ = from._impl_.frames_;
       }
     }
+    if (CheckHasBit(cached_has_bits, 0x00000080U)) {
+      if (from._internal_wasm_memory_bytes() != 0) {
+        _this->_impl_.wasm_memory_bytes_ = from._impl_.wasm_memory_bytes_;
+      }
+    }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00001f00U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      if (from._internal_decode_micros() != 0) {
+        _this->_impl_.decode_micros_ = from._impl_.decode_micros_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      if (from._internal_timers_micros() != 0) {
+        _this->_impl_.timers_micros_ = from._impl_.timers_micros_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000400U)) {
+      if (from._internal_ui_advance_micros() != 0) {
+        _this->_impl_.ui_advance_micros_ = from._impl_.ui_advance_micros_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000800U)) {
+      if (from._internal_mod_frames_micros() != 0) {
+        _this->_impl_.mod_frames_micros_ = from._impl_.mod_frames_micros_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+      if (from._internal_pawn_cache_rebuilds() != 0) {
+        _this->_impl_.pawn_cache_rebuilds_ = from._impl_.pawn_cache_rebuilds_;
+      }
+    }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
@@ -3279,8 +3537,8 @@ void SlowFrame::InternalSwap(SlowFrame* PROTOBUF_RESTRICT PROTOBUF_NONNULL other
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.slowest_host_call_, &other->_impl_.slowest_host_call_, arena);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.frames_)
-      + sizeof(SlowFrame::_impl_.frames_)
+      PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.pawn_cache_rebuilds_)
+      + sizeof(SlowFrame::_impl_.pawn_cache_rebuilds_)
       - PROTOBUF_FIELD_OFFSET(SlowFrame, _impl_.samples_)>(
           reinterpret_cast<char*>(&_impl_.samples_),
           reinterpret_cast<char*>(&other->_impl_.samples_));
