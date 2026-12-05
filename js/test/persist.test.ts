@@ -316,3 +316,41 @@ test('a Player kept after its player left is refused before anything is sent', (
   persist.update(next, 'stats', { title: { set: 'gone' } })
   expect(started.length).toBe(at + 2)
 })
+
+test('a failing getMany falls back to individual reads so one bad slot does not poison the batch', () => {
+  // Two seated players are read together in one GetMany batch.
+  seat(11, 1)
+  seat(12, 1)
+  const good = Player.of(11)
+  const bad = Player.of(12)
+  const at = started.length
+  persist.getMany([good, bad], 'stats')
+  const many = started[at]!
+  expect(many.method).toBe('GetMany')
+
+  // When GetMany fails because one slot is empty, each player falls back to Get.
+  replied(at + 1, {
+    failure: ServiceFailure.UNAVAILABLE,
+    error: 'player slot 12 is empty',
+  })
+  expect(started.slice(at + 1).map((s) => s.method)).toEqual(['Get', 'Get'])
+
+  // The healthy slot loads while only the empty slot becomes unavailable.
+  replied(at + 2, {
+    payload: GetReply.toBinary({
+      record: { fields: { roundsWon: number(7) } },
+    }),
+  })
+  replied(at + 3, {
+    failure: ServiceFailure.UNAVAILABLE,
+    error: 'player slot 12 is empty',
+  })
+  expect(persist.get(good, 'stats')).toEqual({
+    state: 'loaded',
+    record: { roundsWon: 7 },
+  })
+  expect(persist.get(bad, 'stats')).toEqual({
+    state: 'unavailable',
+    error: 'player slot 12 is empty',
+  })
+})

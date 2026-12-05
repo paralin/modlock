@@ -221,6 +221,14 @@ export const persist = {
       }),
       (reply, error) => {
         if (reply === undefined) {
+          // One bad or empty slot in a batch fails the whole GetMany RPC, so
+          // fall back to individual Get calls instead of poisoning the rest.
+          if (pending.length > 1) {
+            for (const p of pending) {
+              if (p.known.started === p.request) load(p.player, type, p.known)
+            }
+            return
+          }
           const read = unavailable(type, error)
           for (const p of pending) settle(p.known, p.request, read)
           return
