@@ -20,7 +20,7 @@
 
 import { PlayerRequest } from '../../src/wasm/players/players.pb.js'
 import type { Pawn } from './host.gen.js'
-import { callRead, gameEvent, gameRevision } from './host.js'
+import { callRead, gameEvent, pawnRevision } from './host.js'
 
 /** PawnDecoder turns one slot's encoded Pawn into the library's Pawn. */
 export type PawnDecoder = (bytes: Uint8Array) => Pawn
@@ -78,7 +78,7 @@ export function setPawnCache(on: boolean): void {
  */
 export function pawnOf(slot: number, decode: PawnDecoder): Pawn | undefined {
   // Outside an event, or with the cache off, every read reaches the host.
-  const now = gameRevision()
+  const now = pawnRevision()
   if (!cacheOn || now === undefined) {
     const bytes = readOne(slot)
     return bytes === undefined ? undefined : decode(bytes)

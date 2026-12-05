@@ -39,6 +39,69 @@ export function serveEvents(d: Dispatch): void {
  */
 let revision = 0
 
+/**
+ * pawnRev counts the moments a player's Pawn may have changed: each event
+ * delivery and each host call that is not known to leave every pawn intact.
+ */
+let pawnRev = 0
+
+/**
+ * keepsPawns lists mutating host methods that cannot change any player's Pawn
+ * fields, so calling them during an event does not force a fresh Pawns batch.
+ */
+const keepsPawns = new Set([
+  'Log',
+  'AddMetric',
+  'WriteFile',
+  'CallService',
+  'StartServiceCall',
+  'StartConvarQuery',
+  'Ui',
+  'ShowUi',
+  'HideUi',
+  'HideHud',
+  'FreeCursor',
+  'CenterText',
+  'Announce',
+  'Chat',
+  'HideCues',
+  'ScreenEffect',
+  'ClearScreenEffect',
+  'SetText',
+  'EmitSound',
+  'AdjustSound',
+  'StopSound',
+  'Sound',
+  'SilenceVoice',
+  'SilencePlayerVoice',
+  'Precache',
+  'CreateParticle',
+  'CreateModel',
+  'CreateText',
+  'CreateFog',
+  'CreatePickup',
+  'MoveObject',
+  'RemoveObject',
+  'SetObjectHidden',
+  'ShowObjectToAll',
+  'ShowObjectOnlyTo',
+  'ShowEntityToAll',
+  'ShowEntityOnlyTo',
+  'BlockInput',
+  'BlockPlayerInput',
+  'RemapInput',
+  'WatchInput',
+  'WatchMovement',
+  'WatchControllers',
+  'WatchProjectiles',
+  'HoldReload',
+  'HoldMatchClock',
+  'SetTeamSeating',
+  'SetFreeForAll',
+  'SetPlayerSetting',
+  'StartingSouls',
+])
+
 /** inEvent is how many deliveries are running, nested ones included. */
 let inEvent = 0
 
@@ -52,6 +115,14 @@ let events = 0
  */
 export function gameRevision(): number | undefined {
   return inEvent > 0 ? revision : undefined
+}
+
+/**
+ * pawnRevision returns the current pawn revision while an event is running,
+ * or undefined outside one.
+ */
+export function pawnRevision(): number | undefined {
+  return inEvent > 0 ? pawnRev : undefined
 }
 
 /**
@@ -72,16 +143,19 @@ export function deliver(call: Uint8Array): Uint8Array {
     return Reply.toBinary({ error: 'the mod library is not loaded' })
   }
 
-  // The game ran since the last event and runs again after this one. An
-  // event whose handler throws fails as a whole, and the next event starts
-  // from a new revision all the same.
+  // The game ran since the last event. An event whose handler throws fails as
+  // a whole, and the next event starts from a new revision all the same.
   const depth = inEvent
   events++
   revision++
+  pawnRev++
   inEvent = depth + 1
+
+  // Deliver the event and advance revisions for the game work that follows.
   const reply = dispatch(call)
   inEvent = depth
   revision++
+  pawnRev++
   return reply
 }
 
@@ -208,6 +282,7 @@ export function call(
 ): Uint8Array | undefined {
   const reply = transport(encodeCall(method, request))
   revision++
+  if (!keepsPawns.has(method)) pawnRev++
   return decodeReply(reply)
 }
 

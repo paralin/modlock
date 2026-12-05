@@ -163,6 +163,14 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(one.pawn()).toBe(first)
     expect(methods()).toEqual(['Pawns'])
 
+    // Non-pawn calls (Log, CenterText, BlockInput) keep the cached pawns intact.
+    call('Log', new Uint8Array())
+    call('CenterText', new Uint8Array())
+    call('BlockInput', new Uint8Array())
+    expect(one.pawn()).toBe(first)
+    expect(two.pawn()?.health).toBe(200)
+    expect(methods()).toEqual(['Log', 'CenterText', 'BlockInput'])
+
     // A call that may write drops the reads; unchanged bytes keep their Pawn,
     // and changed ones decode anew.
     health.set(2, 150)
