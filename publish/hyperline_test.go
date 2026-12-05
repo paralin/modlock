@@ -2,6 +2,7 @@ package publish
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"io"
@@ -208,5 +209,55 @@ func TestCallService(t *testing.T) {
 	// Another origin is refused before any session is read.
 	if _, err := (&Hyperline{Origin: "http://example.com", SessionFile: sessionFile}).CallService(t.Context(), call); err == nil {
 		t.Error("a plain http origin was used")
+	}
+}
+
+func TestPackTarIncludesSymbolSidecarsButFilesExcludesThem(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"mod.json":              `{"slug":"demo","version":"0.1.0","entry":"mod.js"}`,
+		"mod.js":                `console.log("hi")`,
+		"mod.js.map":            `{"version":3,"sources":["main.ts"],"mappings":"AAAA"}`,
+		"mod.wasm.symbols.json": `{"1":"Game_frame"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mod := &Mod{Dir: dir, Manifest: &wasm.Manifest{Slug: "demo", Version: "0.1.0", Entry: "mod.js"}}
+	shipped, err := mod.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range shipped {
+		if name == "mod.js.map" || name == "mod.wasm.symbols.json" {
+			t.Fatalf("player Files() must not include private sidecar %s", name)
+		}
+	}
+	if len(mod.SymbolFiles()) != 2 {
+		t.Fatalf("SymbolFiles() = %v, want 2 sidecars", mod.SymbolFiles())
+	}
+	body, err := packTar(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(gz)
+	got := map[string]bool{}
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[h.Name] = true
+	}
+	if !got["mod.js.map"] || !got["mod.wasm.symbols.json"] {
+		t.Fatalf("packTar missing sidecars: %v", got)
 	}
 }

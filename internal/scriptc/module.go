@@ -68,9 +68,10 @@ func (m *module) rewrite(s section) ([]byte, bool, error) {
 	var err error
 	switch s.id {
 	case sectionCustom:
-		// Debug names index functions by their old numbers.
+		// Remap function debug names to the fitted indices so wasm-opt -g
+		// preserves accurate names for symbol sidecar extraction.
 		if r.name() == "name" {
-			return nil, false, nil
+			return m.rewriteNameSection(r)
 		}
 		return s.payload, true, nil
 	case sectionType:

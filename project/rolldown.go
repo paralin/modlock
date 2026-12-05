@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -54,16 +55,17 @@ type rolldownError struct {
 }
 
 // bundleRolldown bundles the project's sources and the library into one
-// minified script for QuickJS, writing any bundling errors to output.
-func (p *Project) bundleRolldown(ctx context.Context, library, entry string, output io.Writer) ([]byte, error) {
+// minified script for QuickJS and its version 3 source map (without
+// sourcesContent), writing any bundling errors to output.
+func (p *Project) bundleRolldown(ctx context.Context, library, entry string, output io.Writer) ([]byte, []byte, error) {
 	// Install Node and Rolldown with this system's binding.
 	binding, ok := rolldownBindings[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
-		return nil, errors.Errorf("Rolldown publishes no binding for %s/%s", runtime.GOOS, runtime.GOARCH)
+		return nil, nil, errors.Errorf("Rolldown publishes no binding for %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
 	node, err := python.Node(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	packages := map[string]string{"@rolldown/binding-" + binding: RolldownVersion}
 	for name, version := range rolldownPackages {
@@ -71,19 +73,26 @@ func (p *Project) bundleRolldown(ctx context.Context, library, entry string, out
 	}
 	modules, err := npm.Modules(ctx, packages)
 	if err != nil {
-		return nil, errors.Wrap(err, "install Rolldown")
+		return nil, nil, errors.Wrap(err, "install Rolldown")
 	}
 
-	// Bundle the mod.
+	// Bundle the mod and capture the source map in a temporary file.
+	mapDir, err := os.MkdirTemp("", "modlock-rolldown-map-")
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "create source map directory")
+	}
+	defer os.RemoveAll(mapDir)
+	mapOut := filepath.Join(mapDir, SourceMapEntry)
 	options, err := json.Marshal(map[string]string{
 		"rolldown": filepath.Join(modules, "node_modules", "rolldown", "dist", "index.mjs"),
 		"dir":      p.Dir,
 		"entry":    entry,
 		"library":  library,
 		"styles":   filepath.Join(p.Dir, ContentDir, "styles"),
+		"mapOut":   mapOut,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var bundled, stderr bytes.Buffer
 	bundle := exec.CommandContext(ctx, node, "--input-type=module-typescript", "--eval", rolldownScript, string(options))
@@ -93,10 +102,11 @@ func (p *Project) bundleRolldown(ctx context.Context, library, entry string, out
 	err = bundle.Run()
 	var exit *exec.ExitError
 	if err == nil {
-		return bundled.Bytes(), nil
+		sourceMap, _ := os.ReadFile(mapOut)
+		return bundled.Bytes(), sourceMap, nil
 	}
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
-		return nil, errors.Errorf("run Rolldown: %v: %s", err, stderr.Bytes())
+		return nil, nil, errors.Errorf("run Rolldown: %v: %s", err, stderr.Bytes())
 	}
 
 	// Print and locate each bundling error.
@@ -117,5 +127,5 @@ func (p *Project) bundleRolldown(ctx context.Context, library, entry string, out
 		diagnostics = append(diagnostics, diagnostic)
 		_, _ = fmt.Fprintln(output, found.Message)
 	}
-	return nil, &CheckError{Err: errors.New("the mod does not bundle"), Diagnostics: diagnostics}
+	return nil, nil, &CheckError{Err: errors.New("the mod does not bundle"), Diagnostics: diagnostics}
 }

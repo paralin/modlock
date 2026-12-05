@@ -56,13 +56,7 @@ func TestBuildRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 		built[mode] = string(script)
-		_, err = os.Stat(filepath.Join(p.Output(), SourceMapEntry))
-		if mode == Release && err == nil {
-			t.Error("the release kept the dev build's source map")
-		}
-		if mode == Dev {
-			locateGreeting(t, p, main, string(script))
-		}
+		locateGreeting(t, p, main, string(script))
 	}
 	for mode, script := range built {
 		if !strings.Contains(script, "Hello from Probe!") {
@@ -120,7 +114,7 @@ func TestBundleRolldownError(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := &Project{Dir: dir, Manifest: &wasm.Manifest{}}
-	_, err = p.bundleRolldown(ctx, library, p.scriptEntry(), io.Discard)
+	_, _, err = p.bundleRolldown(ctx, library, p.scriptEntry(), io.Discard)
 	var check *CheckError
 	if !errors.As(err, &check) {
 		t.Fatalf("got %v, want a CheckError", err)

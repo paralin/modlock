@@ -46,8 +46,9 @@ func Optimize(ctx context.Context, wasm []byte) ([]byte, error) {
 		return nil, errors.Wrap(err, "optimize the module")
 	}
 
-	// Run wasm-opt over it.
-	args := append([]string{"-O2"}, features...)
+	// Run wasm-opt over it, keeping debug names so the caller can extract a
+	// private symbol sidecar before stripping the name section.
+	args := append([]string{"-O2", "-g"}, features...)
 	cmd := exec.CommandContext(ctx, tool, append(args, input, "-o", output)...)
 	cmd.Env = os.Environ()
 	if _, set := os.LookupEnv("BINARYEN_CORES"); !set {

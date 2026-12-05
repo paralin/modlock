@@ -61,3 +61,17 @@ func (m *Mod) Files() ([]string, error) {
 	}
 	return files, nil
 }
+
+// SymbolFiles lists private debug symbol sidecars present in the built mod
+// directory (JS source maps and WASM function-name maps). These are excluded
+// from player archives and uploaded only to publishing providers that store
+// them privately for the mod's developers.
+func (m *Mod) SymbolFiles() []string {
+	var files []string
+	for _, name := range []string{"mod.js.map", "mod.wasm.symbols.json"} {
+		if _, err := os.Stat(filepath.Join(m.Dir, name)); err == nil {
+			files = append(files, name)
+		}
+	}
+	return files
+}

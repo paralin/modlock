@@ -26,10 +26,13 @@ import (
 // ScriptEntry is the bundled JavaScript's file name in a built mod.
 const ScriptEntry = "mod.js"
 
-// SourceMapEntry is the file beside a dev build's script that maps its lines
-// to the mod's sources, which the session uses to name the source line of a
-// slow frame. Other builds hold none.
+// SourceMapEntry is the file beside a built script that maps its lines and
+// symbols back to the project's sources.
 const SourceMapEntry = ScriptEntry + ".map"
+
+// WasmSymbolsEntry is the file beside a compiled WebAssembly module that maps
+// function indices back to their debug names.
+const WasmSymbolsEntry = Entry + ".symbols.json"
 
 // libraryDir is where a script project's copy of the modlock library's
 // declarations lives, so the type checker and editors resolve imports of
@@ -112,22 +115,22 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 	// builds, so it stays playable, and the build ends on a warning that
 	// names why, below the diagnostics where it is seen.
 	if mode == Release {
-		bundled, err := p.bundleRolldown(ctx, library, p.scriptEntry(), output)
+		bundled, sourceMap, err := p.bundleRolldown(ctx, library, p.scriptEntry(), output)
 		if err != nil {
 			return err
 		}
 		var fallback error
 		if p.Manifest.GetRuntime() == wasm.Manifest_RUNTIME_WASM {
-			module, err := p.compileScriptc(ctx, library, tsgo, output)
+			module, symbols, err := p.compileScriptc(ctx, library, tsgo, output)
 			if err == nil {
 				err = p.checkTwin(ctx, output, module, bundled)
 			}
 			if err == nil {
-				return p.writeBuild(module, nil, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
+				return p.writeBuild(module, nil, symbols, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
 			}
 			fallback = err
 		}
-		if err := p.writeBuild(bundled, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry); err != nil {
+		if err := p.writeBuild(bundled, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry); err != nil {
 			return err
 		}
 		if fallback != nil {
@@ -174,7 +177,7 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 			script = file.Contents
 		}
 	}
-	return p.writeBuild(script, sourceMap, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
 }
 
 // workerSuffix ends the name of a source a mod's worker runs, such as
@@ -219,7 +222,7 @@ func (p *Project) buildWorkers(ctx context.Context, library string, output io.Wr
 		name := strings.TrimSuffix(filepath.Base(entry), ".ts") + ".js"
 		var script []byte
 		if mode == Release {
-			if script, err = p.bundleRolldown(ctx, library, entry, output); err != nil {
+			if script, _, err = p.bundleRolldown(ctx, library, entry, output); err != nil {
 				return errors.Wrap(err, entry)
 			}
 		} else {
@@ -315,11 +318,11 @@ func (p *Project) sheetPlugin() api.Plugin {
 	}}
 }
 
-// writeBuild replaces the built mod's entry with content and its source map
-// with sourceMap, removing the map when sourceMap is nil, then the manifest
-// that names the entry, and removes the entry of the other runtime, stale, a
-// script mod builds for.
-func (p *Project) writeBuild(content, sourceMap []byte, runtime wasm.Manifest_Runtime, entry, stale string) error {
+// writeBuild replaces the built mod's entry with content, its JS source map
+// with sourceMap, and its WASM symbol map with wasmSymbols (removing any nil
+// sidecar), then updates the manifest and removes the other runtime's stale
+// entry.
+func (p *Project) writeBuild(content, sourceMap, wasmSymbols []byte, runtime wasm.Manifest_Runtime, entry, stale string) error {
 	// Stage the entry so a failed write leaves the previous build in place.
 	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
 		return errors.Wrap(err, "create the build directory")
@@ -332,15 +335,12 @@ func (p *Project) writeBuild(content, sourceMap []byte, runtime wasm.Manifest_Ru
 		return errors.Wrap(err, "write the build")
 	}
 
-	// Write or drop the map; a map that outlived its script would name the
-	// wrong lines, and a missing one only leaves the bundle's.
-	mapPath := filepath.Join(p.Output(), SourceMapEntry)
-	if sourceMap == nil {
-		if err := os.Remove(mapPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return errors.Wrap(err, "remove the previous source map")
-		}
-	} else if err := os.WriteFile(mapPath, sourceMap, 0o644); err != nil {
-		return errors.Wrap(err, "write the source map")
+	// Write or drop each symbol sidecar so stale maps never outlive their build.
+	if err := writeOrRemove(filepath.Join(p.Output(), SourceMapEntry), sourceMap, "source map"); err != nil {
+		return err
+	}
+	if err := writeOrRemove(filepath.Join(p.Output(), WasmSymbolsEntry), wasmSymbols, "wasm symbol map"); err != nil {
+		return err
 	}
 
 	// Name it in the manifest, then drop the entry the manifest stopped naming.
@@ -349,6 +349,20 @@ func (p *Project) writeBuild(content, sourceMap []byte, runtime wasm.Manifest_Ru
 	}
 	if err := os.Remove(filepath.Join(p.Output(), stale)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return errors.Wrap(err, "remove the previous build")
+	}
+	return nil
+}
+
+// writeOrRemove writes data to path, or removes path when data is nil.
+func writeOrRemove(path string, data []byte, label string) error {
+	if data == nil {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return errors.Wrapf(err, "remove the previous %s", label)
+		}
+		return nil
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return errors.Wrapf(err, "write the %s", label)
 	}
 	return nil
 }

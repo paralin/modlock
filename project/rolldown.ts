@@ -7,7 +7,7 @@
 // exits 2 after writing each error as a JSON line to standard output.
 
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
@@ -18,12 +18,15 @@ interface Options {
   entry: string
   library: string
   styles: string
+  mapOut?: string
 }
 
 /** Rolldown is the part of the rolldown module this script calls. */
 interface Rolldown {
   rolldown: (input: object) => Promise<{
-    generate: (output: object) => Promise<{ output: [{ code: string }] }>
+    generate: (output: object) => Promise<{
+      output: [{ code: string; map?: { sourcesContent?: unknown } | null }]
+    }>
   }>
 }
 
@@ -164,7 +167,13 @@ try {
     format: 'iife',
     minify: true,
     comments: false,
+    sourcemap: options.mapOut ? true : false,
   })
+  if (options.mapOut && output[0].map) {
+    const map = { ...output[0].map }
+    delete map.sourcesContent
+    writeFileSync(options.mapOut, JSON.stringify(map))
+  }
   process.stdout.write(output[0].code)
 } catch (error) {
   // Write each error with its location, the message's first line uncolored.

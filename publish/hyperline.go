@@ -358,13 +358,15 @@ func openURL(page string) error {
 	}
 }
 
-// packTar returns mod's files as a gzip-compressed tar.
+// packTar returns mod's shipped files plus any private symbol sidecars as a
+// gzip-compressed tar for the Hyperline publishing service.
 func packTar(mod *Mod) ([]byte, error) {
 	// Write each file into the tar inside the gzip stream.
 	files, err := mod.Files()
 	if err != nil {
 		return nil, err
 	}
+	files = append(files, mod.SymbolFiles()...)
 	var buf bytes.Buffer
 	compressed := gzip.NewWriter(&buf)
 	archive := tar.NewWriter(compressed)

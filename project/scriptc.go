@@ -114,36 +114,36 @@ func (p *Project) writeScriptcConfig(dir, library string, own map[string][]strin
 // no JSX, and it judges a bare import as an npm package whenever a
 // node_modules beside the source holds its declarations, even when the
 // configuration maps it to source.
-func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, output io.Writer) ([]byte, error) {
+func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, output io.Writer) ([]byte, []byte, error) {
 	// Install the compiler.
 	compiler, runtimePack, err := scriptc.Compiler(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Make the mirror's directory, named as scriptc resolves it.
 	mirror, err := os.MkdirTemp("", "modlock-scriptc-")
 	if err != nil {
-		return nil, errors.Wrap(err, "mirror the mod's sources")
+		return nil, nil, errors.Wrap(err, "mirror the mod's sources")
 	}
 	defer os.RemoveAll(mirror)
 	if mirror, err = filepath.EvalSymlinks(mirror); err != nil {
-		return nil, errors.Wrap(err, "mirror the mod's sources")
+		return nil, nil, errors.Wrap(err, "mirror the mod's sources")
 	}
 
 	// Mirror the program's sources, and write the entry beside the mirrored
 	// project.
 	project, sources, err := p.mirrorSources(ctx, tsgo, mirror)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	own, err := p.projectPaths(ctx, tsgo, project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	dir := filepath.Join(project, scriptcEntryDir)
 	if err := p.writeScriptcEntry(dir, library, own); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Compile a WASI reactor in the entry's directory. scriptc's cycle
@@ -169,28 +169,41 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 	_, _ = io.WriteString(output, named)
 	if err != nil {
 		if first := firstScriptcError(named); first != "" {
-			return nil, errors.Errorf("scriptc cannot compile the mod: %s", first)
+			return nil, nil, errors.Errorf("scriptc cannot compile the mod: %s", first)
 		}
-		return nil, errors.Wrap(err, "scriptc cannot compile the mod")
+		return nil, nil, errors.Wrap(err, "scriptc cannot compile the mod")
 	}
 
 	// Fit the reactor to the mod boundary.
 	built, err := os.ReadFile(filepath.Join(dir, Entry))
 	if err != nil {
-		return nil, errors.Wrap(err, "read the scriptc build")
+		return nil, nil, errors.Wrap(err, "read the scriptc build")
 	}
 	fitted, err := scriptc.Fit(built)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Optimize the module, keeping the fitted one if wasm-opt cannot run.
+	final := fitted
 	optimized, err := binaryen.Optimize(ctx, fitted)
 	if err != nil {
 		_, _ = fmt.Fprintf(output, "%v; the module is not optimized\n", err)
-		return fitted, nil
+	} else {
+		final = optimized
 	}
-	return optimized, nil
+
+	// Extract function debug names into a private sidecar and strip the name
+	// section from the shipped module.
+	names, stripped, err := scriptc.ExtractNames(final)
+	if err != nil {
+		return final, nil, nil
+	}
+	var symbols []byte
+	if len(names) > 0 {
+		symbols, _ = json.Marshal(names)
+	}
+	return stripped, symbols, nil
 }
 
 // writeScriptcEntry writes the build's entry, its profile and its
