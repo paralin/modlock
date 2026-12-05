@@ -7,6 +7,7 @@ package publish
 import (
 	fmt "fmt"
 	io "io"
+	math "math"
 	slices "slices"
 	strconv "strconv"
 
@@ -612,6 +613,768 @@ func (x *ServiceAnswer) GetPayload() []byte {
 	return nil
 }
 
+// Timestamp mirrors google.protobuf.Timestamp on the wire.
+type Timestamp struct {
+	unknownFields []byte
+	Seconds       int64 `protobuf:"varint,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Nanos         int32 `protobuf:"varint,2,opt,name=nanos,proto3" json:"nanos,omitempty"`
+}
+
+func (x *Timestamp) Reset() {
+	*x = Timestamp{}
+}
+
+func (*Timestamp) ProtoMessage() {}
+
+func (x *Timestamp) GetSeconds() int64 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *Timestamp) GetNanos() int32 {
+	if x != nil {
+		return x.Nanos
+	}
+	return 0
+}
+
+// StackFrame mirrors ModStackFrame.
+type StackFrame struct {
+	unknownFields []byte
+	Function      string `protobuf:"bytes,1,opt,name=function,proto3" json:"function,omitempty"`
+	File          string `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	Line          uint32 `protobuf:"varint,3,opt,name=line,proto3" json:"line,omitempty"`
+	Column        uint32 `protobuf:"varint,4,opt,name=column,proto3" json:"column,omitempty"`
+}
+
+func (x *StackFrame) Reset() {
+	*x = StackFrame{}
+}
+
+func (*StackFrame) ProtoMessage() {}
+
+func (x *StackFrame) GetFunction() string {
+	if x != nil {
+		return x.Function
+	}
+	return ""
+}
+
+func (x *StackFrame) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *StackFrame) GetLine() uint32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *StackFrame) GetColumn() uint32 {
+	if x != nil {
+		return x.Column
+	}
+	return 0
+}
+
+// HotStack mirrors ModHotStack.
+type HotStack struct {
+	unknownFields []byte
+	Frames        []*StackFrame `protobuf:"bytes,1,rep,name=frames,proto3" json:"frames,omitempty"`
+	Samples       uint32        `protobuf:"varint,2,opt,name=samples,proto3" json:"samples,omitempty"`
+}
+
+func (x *HotStack) Reset() {
+	*x = HotStack{}
+}
+
+func (*HotStack) ProtoMessage() {}
+
+func (x *HotStack) GetFrames() []*StackFrame {
+	if x != nil {
+		return x.Frames
+	}
+	return nil
+}
+
+func (x *HotStack) GetSamples() uint32 {
+	if x != nil {
+		return x.Samples
+	}
+	return 0
+}
+
+// StackSamples mirrors ModStackSamples.
+type StackSamples struct {
+	unknownFields []byte
+	Total         uint32      `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Stacks        []*HotStack `protobuf:"bytes,2,rep,name=stacks,proto3" json:"stacks,omitempty"`
+}
+
+func (x *StackSamples) Reset() {
+	*x = StackSamples{}
+}
+
+func (*StackSamples) ProtoMessage() {}
+
+func (x *StackSamples) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *StackSamples) GetStacks() []*HotStack {
+	if x != nil {
+		return x.Stacks
+	}
+	return nil
+}
+
+// Problem mirrors ModProblem.
+type Problem struct {
+	unknownFields []byte
+	Mod           string        `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
+	Version       string        `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Source        int32         `protobuf:"varint,3,opt,name=source,proto3" json:"source,omitempty"`
+	Message       string        `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	Count         uint64        `protobuf:"varint,5,opt,name=count,proto3" json:"count,omitempty"`
+	FirstAt       *Timestamp    `protobuf:"bytes,6,opt,name=first_at,json=firstAt,proto3" json:"firstAt,omitempty"`
+	LastAt        *Timestamp    `protobuf:"bytes,7,opt,name=last_at,json=lastAt,proto3" json:"lastAt,omitempty"`
+	LastError     string        `protobuf:"bytes,8,opt,name=last_error,json=lastError,proto3" json:"lastError,omitempty"`
+	LobbyIds      []string      `protobuf:"bytes,9,rep,name=lobby_ids,json=lobbyIds,proto3" json:"lobbyIds,omitempty"`
+	Slow          bool          `protobuf:"varint,10,opt,name=slow,proto3" json:"slow,omitempty"`
+	WorstMs       uint32        `protobuf:"varint,11,opt,name=worst_ms,json=worstMs,proto3" json:"worstMs,omitempty"`
+	LastLog       []string      `protobuf:"bytes,12,rep,name=last_log,json=lastLog,proto3" json:"lastLog,omitempty"`
+	LastSamples   *StackSamples `protobuf:"bytes,13,opt,name=last_samples,json=lastSamples,proto3" json:"lastSamples,omitempty"`
+}
+
+func (x *Problem) Reset() {
+	*x = Problem{}
+}
+
+func (*Problem) ProtoMessage() {}
+
+func (x *Problem) GetMod() string {
+	if x != nil {
+		return x.Mod
+	}
+	return ""
+}
+
+func (x *Problem) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *Problem) GetSource() int32 {
+	if x != nil {
+		return x.Source
+	}
+	return 0
+}
+
+func (x *Problem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *Problem) GetCount() uint64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *Problem) GetFirstAt() *Timestamp {
+	if x != nil {
+		return x.FirstAt
+	}
+	return nil
+}
+
+func (x *Problem) GetLastAt() *Timestamp {
+	if x != nil {
+		return x.LastAt
+	}
+	return nil
+}
+
+func (x *Problem) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+func (x *Problem) GetLobbyIds() []string {
+	if x != nil {
+		return x.LobbyIds
+	}
+	return nil
+}
+
+func (x *Problem) GetSlow() bool {
+	if x != nil {
+		return x.Slow
+	}
+	return false
+}
+
+func (x *Problem) GetWorstMs() uint32 {
+	if x != nil {
+		return x.WorstMs
+	}
+	return 0
+}
+
+func (x *Problem) GetLastLog() []string {
+	if x != nil {
+		return x.LastLog
+	}
+	return nil
+}
+
+func (x *Problem) GetLastSamples() *StackSamples {
+	if x != nil {
+		return x.LastSamples
+	}
+	return nil
+}
+
+// DiagnosticsResponse mirrors ModDiagnosticsResponse.
+type DiagnosticsResponse struct {
+	unknownFields []byte
+	Problems      []*Problem `protobuf:"bytes,1,rep,name=problems,proto3" json:"problems,omitempty"`
+}
+
+func (x *DiagnosticsResponse) Reset() {
+	*x = DiagnosticsResponse{}
+}
+
+func (*DiagnosticsResponse) ProtoMessage() {}
+
+func (x *DiagnosticsResponse) GetProblems() []*Problem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+// PerfMinute mirrors ModPerfMinute.
+type PerfMinute struct {
+	unknownFields   []byte
+	AtUnixMillis    int64   `protobuf:"varint,1,opt,name=at_unix_millis,json=atUnixMillis,proto3" json:"atUnixMillis,omitempty"`
+	Mod             string  `protobuf:"bytes,2,opt,name=mod,proto3" json:"mod,omitempty"`
+	Version         string  `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	Runtime         string  `protobuf:"bytes,4,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	LobbyId         string  `protobuf:"bytes,5,opt,name=lobby_id,json=lobbyId,proto3" json:"lobbyId,omitempty"`
+	PlayerCount     uint32  `protobuf:"varint,6,opt,name=player_count,json=playerCount,proto3" json:"playerCount,omitempty"`
+	Region          string  `protobuf:"bytes,7,opt,name=region,proto3" json:"region,omitempty"`
+	HostClass       string  `protobuf:"bytes,8,opt,name=host_class,json=hostClass,proto3" json:"hostClass,omitempty"`
+	FrameP50Ms      float32 `protobuf:"fixed32,9,opt,name=frame_p50_ms,json=frameP50Ms,proto3" json:"frameP50Ms,omitempty"`
+	FrameP99Ms      float32 `protobuf:"fixed32,10,opt,name=frame_p99_ms,json=frameP99Ms,proto3" json:"frameP99Ms,omitempty"`
+	FrameMaxMs      float32 `protobuf:"fixed32,11,opt,name=frame_max_ms,json=frameMaxMs,proto3" json:"frameMaxMs,omitempty"`
+	Skipped         uint32  `protobuf:"varint,12,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	Frames          uint32  `protobuf:"varint,13,opt,name=frames,proto3" json:"frames,omitempty"`
+	WasmMemoryBytes uint64  `protobuf:"varint,14,opt,name=wasm_memory_bytes,json=wasmMemoryBytes,proto3" json:"wasmMemoryBytes,omitempty"`
+	EngineWorkP50Ms float32 `protobuf:"fixed32,15,opt,name=engine_work_p50_ms,json=engineWorkP50Ms,proto3" json:"engineWorkP50Ms,omitempty"`
+	EngineWorkP99Ms float32 `protobuf:"fixed32,16,opt,name=engine_work_p99_ms,json=engineWorkP99Ms,proto3" json:"engineWorkP99Ms,omitempty"`
+	EngineWorkMaxMs float32 `protobuf:"fixed32,17,opt,name=engine_work_max_ms,json=engineWorkMaxMs,proto3" json:"engineWorkMaxMs,omitempty"`
+	HostStealPct    float32 `protobuf:"fixed32,18,opt,name=host_steal_pct,json=hostStealPct,proto3" json:"hostStealPct,omitempty"`
+	HostPressurePct float32 `protobuf:"fixed32,19,opt,name=host_pressure_pct,json=hostPressurePct,proto3" json:"hostPressurePct,omitempty"`
+	PerfLine        string  `protobuf:"bytes,20,opt,name=perf_line,json=perfLine,proto3" json:"perfLine,omitempty"`
+}
+
+func (x *PerfMinute) Reset() {
+	*x = PerfMinute{}
+}
+
+func (*PerfMinute) ProtoMessage() {}
+
+func (x *PerfMinute) GetAtUnixMillis() int64 {
+	if x != nil {
+		return x.AtUnixMillis
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetMod() string {
+	if x != nil {
+		return x.Mod
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetLobbyId() string {
+	if x != nil {
+		return x.LobbyId
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetPlayerCount() uint32 {
+	if x != nil {
+		return x.PlayerCount
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetHostClass() string {
+	if x != nil {
+		return x.HostClass
+	}
+	return ""
+}
+
+func (x *PerfMinute) GetFrameP50Ms() float32 {
+	if x != nil {
+		return x.FrameP50Ms
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetFrameP99Ms() float32 {
+	if x != nil {
+		return x.FrameP99Ms
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetFrameMaxMs() float32 {
+	if x != nil {
+		return x.FrameMaxMs
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetSkipped() uint32 {
+	if x != nil {
+		return x.Skipped
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetFrames() uint32 {
+	if x != nil {
+		return x.Frames
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetWasmMemoryBytes() uint64 {
+	if x != nil {
+		return x.WasmMemoryBytes
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetEngineWorkP50Ms() float32 {
+	if x != nil {
+		return x.EngineWorkP50Ms
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetEngineWorkP99Ms() float32 {
+	if x != nil {
+		return x.EngineWorkP99Ms
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetEngineWorkMaxMs() float32 {
+	if x != nil {
+		return x.EngineWorkMaxMs
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetHostStealPct() float32 {
+	if x != nil {
+		return x.HostStealPct
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetHostPressurePct() float32 {
+	if x != nil {
+		return x.HostPressurePct
+	}
+	return 0
+}
+
+func (x *PerfMinute) GetPerfLine() string {
+	if x != nil {
+		return x.PerfLine
+	}
+	return ""
+}
+
+// PerfBandSummary mirrors ModPerfBandSummary.
+type PerfBandSummary struct {
+	unknownFields       []byte
+	Version             string  `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Band                string  `protobuf:"bytes,2,opt,name=band,proto3" json:"band,omitempty"`
+	Minutes             uint32  `protobuf:"varint,3,opt,name=minutes,proto3" json:"minutes,omitempty"`
+	AvgFrameP50Ms       float32 `protobuf:"fixed32,4,opt,name=avg_frame_p50_ms,json=avgFrameP50Ms,proto3" json:"avgFrameP50Ms,omitempty"`
+	AvgFrameP99Ms       float32 `protobuf:"fixed32,5,opt,name=avg_frame_p99_ms,json=avgFrameP99Ms,proto3" json:"avgFrameP99Ms,omitempty"`
+	SkipRatePct         float32 `protobuf:"fixed32,6,opt,name=skip_rate_pct,json=skipRatePct,proto3" json:"skipRatePct,omitempty"`
+	PeakWasmMemoryBytes uint64  `protobuf:"varint,7,opt,name=peak_wasm_memory_bytes,json=peakWasmMemoryBytes,proto3" json:"peakWasmMemoryBytes,omitempty"`
+}
+
+func (x *PerfBandSummary) Reset() {
+	*x = PerfBandSummary{}
+}
+
+func (*PerfBandSummary) ProtoMessage() {}
+
+func (x *PerfBandSummary) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PerfBandSummary) GetBand() string {
+	if x != nil {
+		return x.Band
+	}
+	return ""
+}
+
+func (x *PerfBandSummary) GetMinutes() uint32 {
+	if x != nil {
+		return x.Minutes
+	}
+	return 0
+}
+
+func (x *PerfBandSummary) GetAvgFrameP50Ms() float32 {
+	if x != nil {
+		return x.AvgFrameP50Ms
+	}
+	return 0
+}
+
+func (x *PerfBandSummary) GetAvgFrameP99Ms() float32 {
+	if x != nil {
+		return x.AvgFrameP99Ms
+	}
+	return 0
+}
+
+func (x *PerfBandSummary) GetSkipRatePct() float32 {
+	if x != nil {
+		return x.SkipRatePct
+	}
+	return 0
+}
+
+func (x *PerfBandSummary) GetPeakWasmMemoryBytes() uint64 {
+	if x != nil {
+		return x.PeakWasmMemoryBytes
+	}
+	return 0
+}
+
+// PerfCallEntry mirrors ModPerfCallEntry.
+type PerfCallEntry struct {
+	unknownFields []byte
+	Version       string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Method        string `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
+	Key           string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	Calls         uint64 `protobuf:"varint,4,opt,name=calls,proto3" json:"calls,omitempty"`
+	Failed        uint64 `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
+	Refused       uint64 `protobuf:"varint,6,opt,name=refused,proto3" json:"refused,omitempty"`
+	Reports       uint64 `protobuf:"varint,7,opt,name=reports,proto3" json:"reports,omitempty"`
+}
+
+func (x *PerfCallEntry) Reset() {
+	*x = PerfCallEntry{}
+}
+
+func (*PerfCallEntry) ProtoMessage() {}
+
+func (x *PerfCallEntry) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PerfCallEntry) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *PerfCallEntry) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *PerfCallEntry) GetCalls() uint64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *PerfCallEntry) GetFailed() uint64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *PerfCallEntry) GetRefused() uint64 {
+	if x != nil {
+		return x.Refused
+	}
+	return 0
+}
+
+func (x *PerfCallEntry) GetReports() uint64 {
+	if x != nil {
+		return x.Reports
+	}
+	return 0
+}
+
+// PerfResponse mirrors ModPerfResponse.
+type PerfResponse struct {
+	unknownFields []byte
+	Minutes       []*PerfMinute      `protobuf:"bytes,1,rep,name=minutes,proto3" json:"minutes,omitempty"`
+	Compare       []*PerfBandSummary `protobuf:"bytes,2,rep,name=compare,proto3" json:"compare,omitempty"`
+	Calls         []*PerfCallEntry   `protobuf:"bytes,3,rep,name=calls,proto3" json:"calls,omitempty"`
+}
+
+func (x *PerfResponse) Reset() {
+	*x = PerfResponse{}
+}
+
+func (*PerfResponse) ProtoMessage() {}
+
+func (x *PerfResponse) GetMinutes() []*PerfMinute {
+	if x != nil {
+		return x.Minutes
+	}
+	return nil
+}
+
+func (x *PerfResponse) GetCompare() []*PerfBandSummary {
+	if x != nil {
+		return x.Compare
+	}
+	return nil
+}
+
+func (x *PerfResponse) GetCalls() []*PerfCallEntry {
+	if x != nil {
+		return x.Calls
+	}
+	return nil
+}
+
+// LiveLobby mirrors ModLiveLobby.
+type LiveLobby struct {
+	unknownFields      []byte
+	LobbyId            string  `protobuf:"bytes,1,opt,name=lobby_id,json=lobbyId,proto3" json:"lobbyId,omitempty"`
+	Version            string  `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Runtime            string  `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	PlayerCount        uint32  `protobuf:"varint,4,opt,name=player_count,json=playerCount,proto3" json:"playerCount,omitempty"`
+	Region             string  `protobuf:"bytes,5,opt,name=region,proto3" json:"region,omitempty"`
+	HostClass          string  `protobuf:"bytes,6,opt,name=host_class,json=hostClass,proto3" json:"hostClass,omitempty"`
+	FrameP99Ms         float32 `protobuf:"fixed32,7,opt,name=frame_p99_ms,json=frameP99Ms,proto3" json:"frameP99Ms,omitempty"`
+	SkipRatePct        float32 `protobuf:"fixed32,8,opt,name=skip_rate_pct,json=skipRatePct,proto3" json:"skipRatePct,omitempty"`
+	LastSeenUnixMillis int64   `protobuf:"varint,9,opt,name=last_seen_unix_millis,json=lastSeenUnixMillis,proto3" json:"lastSeenUnixMillis,omitempty"`
+}
+
+func (x *LiveLobby) Reset() {
+	*x = LiveLobby{}
+}
+
+func (*LiveLobby) ProtoMessage() {}
+
+func (x *LiveLobby) GetLobbyId() string {
+	if x != nil {
+		return x.LobbyId
+	}
+	return ""
+}
+
+func (x *LiveLobby) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *LiveLobby) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *LiveLobby) GetPlayerCount() uint32 {
+	if x != nil {
+		return x.PlayerCount
+	}
+	return 0
+}
+
+func (x *LiveLobby) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *LiveLobby) GetHostClass() string {
+	if x != nil {
+		return x.HostClass
+	}
+	return ""
+}
+
+func (x *LiveLobby) GetFrameP99Ms() float32 {
+	if x != nil {
+		return x.FrameP99Ms
+	}
+	return 0
+}
+
+func (x *LiveLobby) GetSkipRatePct() float32 {
+	if x != nil {
+		return x.SkipRatePct
+	}
+	return 0
+}
+
+func (x *LiveLobby) GetLastSeenUnixMillis() int64 {
+	if x != nil {
+		return x.LastSeenUnixMillis
+	}
+	return 0
+}
+
+// LobbiesResponse mirrors ModLobbiesResponse.
+type LobbiesResponse struct {
+	unknownFields []byte
+	Lobbies       []*LiveLobby `protobuf:"bytes,1,rep,name=lobbies,proto3" json:"lobbies,omitempty"`
+}
+
+func (x *LobbiesResponse) Reset() {
+	*x = LobbiesResponse{}
+}
+
+func (*LobbiesResponse) ProtoMessage() {}
+
+func (x *LobbiesResponse) GetLobbies() []*LiveLobby {
+	if x != nil {
+		return x.Lobbies
+	}
+	return nil
+}
+
+// LogEntry mirrors ModLogEntry.
+type LogEntry struct {
+	unknownFields []byte
+	AtUnixMillis  int64  `protobuf:"varint,1,opt,name=at_unix_millis,json=atUnixMillis,proto3" json:"atUnixMillis,omitempty"`
+	LobbyId       string `protobuf:"bytes,2,opt,name=lobby_id,json=lobbyId,proto3" json:"lobbyId,omitempty"`
+	Version       string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	Line          string `protobuf:"bytes,4,opt,name=line,proto3" json:"line,omitempty"`
+}
+
+func (x *LogEntry) Reset() {
+	*x = LogEntry{}
+}
+
+func (*LogEntry) ProtoMessage() {}
+
+func (x *LogEntry) GetAtUnixMillis() int64 {
+	if x != nil {
+		return x.AtUnixMillis
+	}
+	return 0
+}
+
+func (x *LogEntry) GetLobbyId() string {
+	if x != nil {
+		return x.LobbyId
+	}
+	return ""
+}
+
+func (x *LogEntry) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *LogEntry) GetLine() string {
+	if x != nil {
+		return x.Line
+	}
+	return ""
+}
+
+// LogsResponse mirrors ModLogsResponse.
+type LogsResponse struct {
+	unknownFields []byte
+	Entries       []*LogEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+}
+
+func (x *LogsResponse) Reset() {
+	*x = LogsResponse{}
+}
+
+func (*LogsResponse) ProtoMessage() {}
+
+func (x *LogsResponse) GetEntries() []*LogEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 func (m *SignInExchange) CloneVT() *SignInExchange {
 	if m == nil {
 		return (*SignInExchange)(nil)
@@ -886,6 +1649,292 @@ func (m *ServiceAnswer) CloneVT() *ServiceAnswer {
 }
 
 func (m *ServiceAnswer) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Timestamp) CloneVT() *Timestamp {
+	if m == nil {
+		return (*Timestamp)(nil)
+	}
+	r := new(Timestamp)
+	r.Seconds = m.Seconds
+	r.Nanos = m.Nanos
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Timestamp) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StackFrame) CloneVT() *StackFrame {
+	if m == nil {
+		return (*StackFrame)(nil)
+	}
+	r := new(StackFrame)
+	r.Function = m.Function
+	r.File = m.File
+	r.Line = m.Line
+	r.Column = m.Column
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StackFrame) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *HotStack) CloneVT() *HotStack {
+	if m == nil {
+		return (*HotStack)(nil)
+	}
+	r := new(HotStack)
+	r.Samples = m.Samples
+	r.Frames = protobuf_go_lite.CloneVTSlice(m.Frames)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *HotStack) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *StackSamples) CloneVT() *StackSamples {
+	if m == nil {
+		return (*StackSamples)(nil)
+	}
+	r := new(StackSamples)
+	r.Total = m.Total
+	r.Stacks = protobuf_go_lite.CloneVTSlice(m.Stacks)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StackSamples) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Problem) CloneVT() *Problem {
+	if m == nil {
+		return (*Problem)(nil)
+	}
+	r := new(Problem)
+	r.Mod = m.Mod
+	r.Version = m.Version
+	r.Source = m.Source
+	r.Message = m.Message
+	r.Count = m.Count
+	r.LastError = m.LastError
+	r.Slow = m.Slow
+	r.WorstMs = m.WorstMs
+	r.FirstAt = protobuf_go_lite.CloneVTValue(m.FirstAt)
+	r.LastAt = protobuf_go_lite.CloneVTValue(m.LastAt)
+	r.LobbyIds = protobuf_go_lite.CloneSlice(m.LobbyIds)
+	r.LastLog = protobuf_go_lite.CloneSlice(m.LastLog)
+	r.LastSamples = protobuf_go_lite.CloneVTValue(m.LastSamples)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Problem) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *DiagnosticsResponse) CloneVT() *DiagnosticsResponse {
+	if m == nil {
+		return (*DiagnosticsResponse)(nil)
+	}
+	r := new(DiagnosticsResponse)
+	r.Problems = protobuf_go_lite.CloneVTSlice(m.Problems)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *DiagnosticsResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PerfMinute) CloneVT() *PerfMinute {
+	if m == nil {
+		return (*PerfMinute)(nil)
+	}
+	r := new(PerfMinute)
+	r.AtUnixMillis = m.AtUnixMillis
+	r.Mod = m.Mod
+	r.Version = m.Version
+	r.Runtime = m.Runtime
+	r.LobbyId = m.LobbyId
+	r.PlayerCount = m.PlayerCount
+	r.Region = m.Region
+	r.HostClass = m.HostClass
+	r.FrameP50Ms = m.FrameP50Ms
+	r.FrameP99Ms = m.FrameP99Ms
+	r.FrameMaxMs = m.FrameMaxMs
+	r.Skipped = m.Skipped
+	r.Frames = m.Frames
+	r.WasmMemoryBytes = m.WasmMemoryBytes
+	r.EngineWorkP50Ms = m.EngineWorkP50Ms
+	r.EngineWorkP99Ms = m.EngineWorkP99Ms
+	r.EngineWorkMaxMs = m.EngineWorkMaxMs
+	r.HostStealPct = m.HostStealPct
+	r.HostPressurePct = m.HostPressurePct
+	r.PerfLine = m.PerfLine
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PerfMinute) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PerfBandSummary) CloneVT() *PerfBandSummary {
+	if m == nil {
+		return (*PerfBandSummary)(nil)
+	}
+	r := new(PerfBandSummary)
+	r.Version = m.Version
+	r.Band = m.Band
+	r.Minutes = m.Minutes
+	r.AvgFrameP50Ms = m.AvgFrameP50Ms
+	r.AvgFrameP99Ms = m.AvgFrameP99Ms
+	r.SkipRatePct = m.SkipRatePct
+	r.PeakWasmMemoryBytes = m.PeakWasmMemoryBytes
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PerfBandSummary) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PerfCallEntry) CloneVT() *PerfCallEntry {
+	if m == nil {
+		return (*PerfCallEntry)(nil)
+	}
+	r := new(PerfCallEntry)
+	r.Version = m.Version
+	r.Method = m.Method
+	r.Key = m.Key
+	r.Calls = m.Calls
+	r.Failed = m.Failed
+	r.Refused = m.Refused
+	r.Reports = m.Reports
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PerfCallEntry) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PerfResponse) CloneVT() *PerfResponse {
+	if m == nil {
+		return (*PerfResponse)(nil)
+	}
+	r := new(PerfResponse)
+	r.Minutes = protobuf_go_lite.CloneVTSlice(m.Minutes)
+	r.Compare = protobuf_go_lite.CloneVTSlice(m.Compare)
+	r.Calls = protobuf_go_lite.CloneVTSlice(m.Calls)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PerfResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LiveLobby) CloneVT() *LiveLobby {
+	if m == nil {
+		return (*LiveLobby)(nil)
+	}
+	r := new(LiveLobby)
+	r.LobbyId = m.LobbyId
+	r.Version = m.Version
+	r.Runtime = m.Runtime
+	r.PlayerCount = m.PlayerCount
+	r.Region = m.Region
+	r.HostClass = m.HostClass
+	r.FrameP99Ms = m.FrameP99Ms
+	r.SkipRatePct = m.SkipRatePct
+	r.LastSeenUnixMillis = m.LastSeenUnixMillis
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LiveLobby) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LobbiesResponse) CloneVT() *LobbiesResponse {
+	if m == nil {
+		return (*LobbiesResponse)(nil)
+	}
+	r := new(LobbiesResponse)
+	r.Lobbies = protobuf_go_lite.CloneVTSlice(m.Lobbies)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LobbiesResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LogEntry) CloneVT() *LogEntry {
+	if m == nil {
+		return (*LogEntry)(nil)
+	}
+	r := new(LogEntry)
+	r.AtUnixMillis = m.AtUnixMillis
+	r.LobbyId = m.LobbyId
+	r.Version = m.Version
+	r.Line = m.Line
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LogEntry) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LogsResponse) CloneVT() *LogsResponse {
+	if m == nil {
+		return (*LogsResponse)(nil)
+	}
+	r := new(LogsResponse)
+	r.Entries = protobuf_go_lite.CloneVTSlice(m.Entries)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LogsResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1281,6 +2330,472 @@ func (this *ServiceAnswer) EqualVT(that *ServiceAnswer) bool {
 
 func (this *ServiceAnswer) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*ServiceAnswer)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Timestamp) EqualVT(that *Timestamp) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Seconds != that.Seconds {
+		return false
+	}
+	if this.Nanos != that.Nanos {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Timestamp) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Timestamp)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StackFrame) EqualVT(that *StackFrame) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Function != that.Function {
+		return false
+	}
+	if this.File != that.File {
+		return false
+	}
+	if this.Line != that.Line {
+		return false
+	}
+	if this.Column != that.Column {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StackFrame) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StackFrame)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *HotStack) EqualVT(that *HotStack) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Frames, that.Frames, func() *StackFrame { return &StackFrame{} }) {
+		return false
+	}
+	if this.Samples != that.Samples {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *HotStack) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*HotStack)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StackSamples) EqualVT(that *StackSamples) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Total != that.Total {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Stacks, that.Stacks, func() *HotStack { return &HotStack{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StackSamples) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StackSamples)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Problem) EqualVT(that *Problem) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Mod != that.Mod {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Source != that.Source {
+		return false
+	}
+	if this.Message != that.Message {
+		return false
+	}
+	if this.Count != that.Count {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.FirstAt, that.FirstAt) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.LastAt, that.LastAt) {
+		return false
+	}
+	if this.LastError != that.LastError {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.LobbyIds, that.LobbyIds) {
+		return false
+	}
+	if this.Slow != that.Slow {
+		return false
+	}
+	if this.WorstMs != that.WorstMs {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.LastLog, that.LastLog) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.LastSamples, that.LastSamples) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Problem) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Problem)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *DiagnosticsResponse) EqualVT(that *DiagnosticsResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Problems, that.Problems, func() *Problem { return &Problem{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *DiagnosticsResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*DiagnosticsResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PerfMinute) EqualVT(that *PerfMinute) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.AtUnixMillis != that.AtUnixMillis {
+		return false
+	}
+	if this.Mod != that.Mod {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Runtime != that.Runtime {
+		return false
+	}
+	if this.LobbyId != that.LobbyId {
+		return false
+	}
+	if this.PlayerCount != that.PlayerCount {
+		return false
+	}
+	if this.Region != that.Region {
+		return false
+	}
+	if this.HostClass != that.HostClass {
+		return false
+	}
+	if this.FrameP50Ms != that.FrameP50Ms {
+		return false
+	}
+	if this.FrameP99Ms != that.FrameP99Ms {
+		return false
+	}
+	if this.FrameMaxMs != that.FrameMaxMs {
+		return false
+	}
+	if this.Skipped != that.Skipped {
+		return false
+	}
+	if this.Frames != that.Frames {
+		return false
+	}
+	if this.WasmMemoryBytes != that.WasmMemoryBytes {
+		return false
+	}
+	if this.EngineWorkP50Ms != that.EngineWorkP50Ms {
+		return false
+	}
+	if this.EngineWorkP99Ms != that.EngineWorkP99Ms {
+		return false
+	}
+	if this.EngineWorkMaxMs != that.EngineWorkMaxMs {
+		return false
+	}
+	if this.HostStealPct != that.HostStealPct {
+		return false
+	}
+	if this.HostPressurePct != that.HostPressurePct {
+		return false
+	}
+	if this.PerfLine != that.PerfLine {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PerfMinute) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PerfMinute)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PerfBandSummary) EqualVT(that *PerfBandSummary) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Band != that.Band {
+		return false
+	}
+	if this.Minutes != that.Minutes {
+		return false
+	}
+	if this.AvgFrameP50Ms != that.AvgFrameP50Ms {
+		return false
+	}
+	if this.AvgFrameP99Ms != that.AvgFrameP99Ms {
+		return false
+	}
+	if this.SkipRatePct != that.SkipRatePct {
+		return false
+	}
+	if this.PeakWasmMemoryBytes != that.PeakWasmMemoryBytes {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PerfBandSummary) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PerfBandSummary)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PerfCallEntry) EqualVT(that *PerfCallEntry) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Method != that.Method {
+		return false
+	}
+	if this.Key != that.Key {
+		return false
+	}
+	if this.Calls != that.Calls {
+		return false
+	}
+	if this.Failed != that.Failed {
+		return false
+	}
+	if this.Refused != that.Refused {
+		return false
+	}
+	if this.Reports != that.Reports {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PerfCallEntry) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PerfCallEntry)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PerfResponse) EqualVT(that *PerfResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Minutes, that.Minutes, func() *PerfMinute { return &PerfMinute{} }) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Compare, that.Compare, func() *PerfBandSummary { return &PerfBandSummary{} }) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Calls, that.Calls, func() *PerfCallEntry { return &PerfCallEntry{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PerfResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PerfResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LiveLobby) EqualVT(that *LiveLobby) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.LobbyId != that.LobbyId {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Runtime != that.Runtime {
+		return false
+	}
+	if this.PlayerCount != that.PlayerCount {
+		return false
+	}
+	if this.Region != that.Region {
+		return false
+	}
+	if this.HostClass != that.HostClass {
+		return false
+	}
+	if this.FrameP99Ms != that.FrameP99Ms {
+		return false
+	}
+	if this.SkipRatePct != that.SkipRatePct {
+		return false
+	}
+	if this.LastSeenUnixMillis != that.LastSeenUnixMillis {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LiveLobby) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LiveLobby)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LobbiesResponse) EqualVT(that *LobbiesResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Lobbies, that.Lobbies, func() *LiveLobby { return &LiveLobby{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LobbiesResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LobbiesResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LogEntry) EqualVT(that *LogEntry) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.AtUnixMillis != that.AtUnixMillis {
+		return false
+	}
+	if this.LobbyId != that.LobbyId {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	if this.Line != that.Line {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LogEntry) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LogEntry)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LogsResponse) EqualVT(that *LogsResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Entries, that.Entries, func() *LogEntry { return &LogEntry{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LogsResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LogsResponse)
 	if !ok {
 		return false
 	}
@@ -2170,6 +3685,1278 @@ func (x *ServiceAnswer) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the Timestamp message to JSON.
+func (x *Timestamp) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Seconds != 0 || s.HasField("seconds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("seconds")
+		s.WriteInt64(x.Seconds)
+	}
+	if x.Nanos != 0 || s.HasField("nanos") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("nanos")
+		s.WriteInt32(x.Nanos)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Timestamp to JSON.
+func (x *Timestamp) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Timestamp message from JSON.
+func (x *Timestamp) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "seconds":
+			s.AddField("seconds")
+			x.Seconds = s.ReadInt64()
+		case "nanos":
+			s.AddField("nanos")
+			x.Nanos = s.ReadInt32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Timestamp from JSON.
+func (x *Timestamp) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StackFrame message to JSON.
+func (x *StackFrame) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Function != "" || s.HasField("function") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("function")
+		s.WriteString(x.Function)
+	}
+	if x.File != "" || s.HasField("file") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("file")
+		s.WriteString(x.File)
+	}
+	if x.Line != 0 || s.HasField("line") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("line")
+		s.WriteUint32(x.Line)
+	}
+	if x.Column != 0 || s.HasField("column") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("column")
+		s.WriteUint32(x.Column)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StackFrame to JSON.
+func (x *StackFrame) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StackFrame message from JSON.
+func (x *StackFrame) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "function":
+			s.AddField("function")
+			x.Function = s.ReadString()
+		case "file":
+			s.AddField("file")
+			x.File = s.ReadString()
+		case "line":
+			s.AddField("line")
+			x.Line = s.ReadUint32()
+		case "column":
+			s.AddField("column")
+			x.Column = s.ReadUint32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StackFrame from JSON.
+func (x *StackFrame) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the HotStack message to JSON.
+func (x *HotStack) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Frames) > 0 || s.HasField("frames") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frames")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Frames {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("frames"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.Samples != 0 || s.HasField("samples") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("samples")
+		s.WriteUint32(x.Samples)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the HotStack to JSON.
+func (x *HotStack) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the HotStack message from JSON.
+func (x *HotStack) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "frames":
+			s.AddField("frames")
+			if s.ReadNil() {
+				x.Frames = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Frames = append(x.Frames, nil)
+					return
+				}
+				v := &StackFrame{}
+				v.UnmarshalProtoJSON(s.WithField("frames", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Frames = append(x.Frames, v)
+			})
+		case "samples":
+			s.AddField("samples")
+			x.Samples = s.ReadUint32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the HotStack from JSON.
+func (x *HotStack) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StackSamples message to JSON.
+func (x *StackSamples) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Total != 0 || s.HasField("total") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("total")
+		s.WriteUint32(x.Total)
+	}
+	if len(x.Stacks) > 0 || s.HasField("stacks") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("stacks")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Stacks {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("stacks"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StackSamples to JSON.
+func (x *StackSamples) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StackSamples message from JSON.
+func (x *StackSamples) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "total":
+			s.AddField("total")
+			x.Total = s.ReadUint32()
+		case "stacks":
+			s.AddField("stacks")
+			if s.ReadNil() {
+				x.Stacks = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Stacks = append(x.Stacks, nil)
+					return
+				}
+				v := &HotStack{}
+				v.UnmarshalProtoJSON(s.WithField("stacks", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Stacks = append(x.Stacks, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StackSamples from JSON.
+func (x *StackSamples) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Problem message to JSON.
+func (x *Problem) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Mod != "" || s.HasField("mod") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mod")
+		s.WriteString(x.Mod)
+	}
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Source != 0 || s.HasField("source") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("source")
+		s.WriteInt32(x.Source)
+	}
+	if x.Message != "" || s.HasField("message") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("message")
+		s.WriteString(x.Message)
+	}
+	if x.Count != 0 || s.HasField("count") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("count")
+		s.WriteUint64(x.Count)
+	}
+	if x.FirstAt != nil || s.HasField("firstAt") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("firstAt")
+		x.FirstAt.MarshalProtoJSON(s.WithField("firstAt"))
+	}
+	if x.LastAt != nil || s.HasField("lastAt") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lastAt")
+		x.LastAt.MarshalProtoJSON(s.WithField("lastAt"))
+	}
+	if x.LastError != "" || s.HasField("lastError") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lastError")
+		s.WriteString(x.LastError)
+	}
+	if len(x.LobbyIds) > 0 || s.HasField("lobbyIds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyIds")
+		s.WriteStringArray(x.LobbyIds)
+	}
+	if x.Slow || s.HasField("slow") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slow")
+		s.WriteBool(x.Slow)
+	}
+	if x.WorstMs != 0 || s.HasField("worstMs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("worstMs")
+		s.WriteUint32(x.WorstMs)
+	}
+	if len(x.LastLog) > 0 || s.HasField("lastLog") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lastLog")
+		s.WriteStringArray(x.LastLog)
+	}
+	if x.LastSamples != nil || s.HasField("lastSamples") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lastSamples")
+		x.LastSamples.MarshalProtoJSON(s.WithField("lastSamples"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Problem to JSON.
+func (x *Problem) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Problem message from JSON.
+func (x *Problem) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "mod":
+			s.AddField("mod")
+			x.Mod = s.ReadString()
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "source":
+			s.AddField("source")
+			x.Source = s.ReadInt32()
+		case "message":
+			s.AddField("message")
+			x.Message = s.ReadString()
+		case "count":
+			s.AddField("count")
+			x.Count = s.ReadUint64()
+		case "first_at", "firstAt":
+			if s.ReadNil() {
+				x.FirstAt = nil
+				return
+			}
+			x.FirstAt = &Timestamp{}
+			x.FirstAt.UnmarshalProtoJSON(s.WithField("first_at", true))
+		case "last_at", "lastAt":
+			if s.ReadNil() {
+				x.LastAt = nil
+				return
+			}
+			x.LastAt = &Timestamp{}
+			x.LastAt.UnmarshalProtoJSON(s.WithField("last_at", true))
+		case "last_error", "lastError":
+			s.AddField("last_error")
+			x.LastError = s.ReadString()
+		case "lobby_ids", "lobbyIds":
+			s.AddField("lobby_ids")
+			if s.ReadNil() {
+				x.LobbyIds = nil
+				return
+			}
+			x.LobbyIds = s.ReadStringArray()
+		case "slow":
+			s.AddField("slow")
+			x.Slow = s.ReadBool()
+		case "worst_ms", "worstMs":
+			s.AddField("worst_ms")
+			x.WorstMs = s.ReadUint32()
+		case "last_log", "lastLog":
+			s.AddField("last_log")
+			if s.ReadNil() {
+				x.LastLog = nil
+				return
+			}
+			x.LastLog = s.ReadStringArray()
+		case "last_samples", "lastSamples":
+			if s.ReadNil() {
+				x.LastSamples = nil
+				return
+			}
+			x.LastSamples = &StackSamples{}
+			x.LastSamples.UnmarshalProtoJSON(s.WithField("last_samples", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Problem from JSON.
+func (x *Problem) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the DiagnosticsResponse message to JSON.
+func (x *DiagnosticsResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Problems) > 0 || s.HasField("problems") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("problems")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Problems {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("problems"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the DiagnosticsResponse to JSON.
+func (x *DiagnosticsResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the DiagnosticsResponse message from JSON.
+func (x *DiagnosticsResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "problems":
+			s.AddField("problems")
+			if s.ReadNil() {
+				x.Problems = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Problems = append(x.Problems, nil)
+					return
+				}
+				v := &Problem{}
+				v.UnmarshalProtoJSON(s.WithField("problems", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Problems = append(x.Problems, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the DiagnosticsResponse from JSON.
+func (x *DiagnosticsResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PerfMinute message to JSON.
+func (x *PerfMinute) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.AtUnixMillis != 0 || s.HasField("atUnixMillis") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("atUnixMillis")
+		s.WriteInt64(x.AtUnixMillis)
+	}
+	if x.Mod != "" || s.HasField("mod") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mod")
+		s.WriteString(x.Mod)
+	}
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Runtime != "" || s.HasField("runtime") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("runtime")
+		s.WriteString(x.Runtime)
+	}
+	if x.LobbyId != "" || s.HasField("lobbyId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyId")
+		s.WriteString(x.LobbyId)
+	}
+	if x.PlayerCount != 0 || s.HasField("playerCount") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("playerCount")
+		s.WriteUint32(x.PlayerCount)
+	}
+	if x.Region != "" || s.HasField("region") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("region")
+		s.WriteString(x.Region)
+	}
+	if x.HostClass != "" || s.HasField("hostClass") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hostClass")
+		s.WriteString(x.HostClass)
+	}
+	if x.FrameP50Ms != 0 || s.HasField("frameP50Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frameP50Ms")
+		s.WriteFloat32(x.FrameP50Ms)
+	}
+	if x.FrameP99Ms != 0 || s.HasField("frameP99Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frameP99Ms")
+		s.WriteFloat32(x.FrameP99Ms)
+	}
+	if x.FrameMaxMs != 0 || s.HasField("frameMaxMs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frameMaxMs")
+		s.WriteFloat32(x.FrameMaxMs)
+	}
+	if x.Skipped != 0 || s.HasField("skipped") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("skipped")
+		s.WriteUint32(x.Skipped)
+	}
+	if x.Frames != 0 || s.HasField("frames") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frames")
+		s.WriteUint32(x.Frames)
+	}
+	if x.WasmMemoryBytes != 0 || s.HasField("wasmMemoryBytes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("wasmMemoryBytes")
+		s.WriteUint64(x.WasmMemoryBytes)
+	}
+	if x.EngineWorkP50Ms != 0 || s.HasField("engineWorkP50Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("engineWorkP50Ms")
+		s.WriteFloat32(x.EngineWorkP50Ms)
+	}
+	if x.EngineWorkP99Ms != 0 || s.HasField("engineWorkP99Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("engineWorkP99Ms")
+		s.WriteFloat32(x.EngineWorkP99Ms)
+	}
+	if x.EngineWorkMaxMs != 0 || s.HasField("engineWorkMaxMs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("engineWorkMaxMs")
+		s.WriteFloat32(x.EngineWorkMaxMs)
+	}
+	if x.HostStealPct != 0 || s.HasField("hostStealPct") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hostStealPct")
+		s.WriteFloat32(x.HostStealPct)
+	}
+	if x.HostPressurePct != 0 || s.HasField("hostPressurePct") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hostPressurePct")
+		s.WriteFloat32(x.HostPressurePct)
+	}
+	if x.PerfLine != "" || s.HasField("perfLine") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("perfLine")
+		s.WriteString(x.PerfLine)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PerfMinute to JSON.
+func (x *PerfMinute) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PerfMinute message from JSON.
+func (x *PerfMinute) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "at_unix_millis", "atUnixMillis":
+			s.AddField("at_unix_millis")
+			x.AtUnixMillis = s.ReadInt64()
+		case "mod":
+			s.AddField("mod")
+			x.Mod = s.ReadString()
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "runtime":
+			s.AddField("runtime")
+			x.Runtime = s.ReadString()
+		case "lobby_id", "lobbyId":
+			s.AddField("lobby_id")
+			x.LobbyId = s.ReadString()
+		case "player_count", "playerCount":
+			s.AddField("player_count")
+			x.PlayerCount = s.ReadUint32()
+		case "region":
+			s.AddField("region")
+			x.Region = s.ReadString()
+		case "host_class", "hostClass":
+			s.AddField("host_class")
+			x.HostClass = s.ReadString()
+		case "frame_p50_ms", "frameP50Ms":
+			s.AddField("frame_p50_ms")
+			x.FrameP50Ms = s.ReadFloat32()
+		case "frame_p99_ms", "frameP99Ms":
+			s.AddField("frame_p99_ms")
+			x.FrameP99Ms = s.ReadFloat32()
+		case "frame_max_ms", "frameMaxMs":
+			s.AddField("frame_max_ms")
+			x.FrameMaxMs = s.ReadFloat32()
+		case "skipped":
+			s.AddField("skipped")
+			x.Skipped = s.ReadUint32()
+		case "frames":
+			s.AddField("frames")
+			x.Frames = s.ReadUint32()
+		case "wasm_memory_bytes", "wasmMemoryBytes":
+			s.AddField("wasm_memory_bytes")
+			x.WasmMemoryBytes = s.ReadUint64()
+		case "engine_work_p50_ms", "engineWorkP50Ms":
+			s.AddField("engine_work_p50_ms")
+			x.EngineWorkP50Ms = s.ReadFloat32()
+		case "engine_work_p99_ms", "engineWorkP99Ms":
+			s.AddField("engine_work_p99_ms")
+			x.EngineWorkP99Ms = s.ReadFloat32()
+		case "engine_work_max_ms", "engineWorkMaxMs":
+			s.AddField("engine_work_max_ms")
+			x.EngineWorkMaxMs = s.ReadFloat32()
+		case "host_steal_pct", "hostStealPct":
+			s.AddField("host_steal_pct")
+			x.HostStealPct = s.ReadFloat32()
+		case "host_pressure_pct", "hostPressurePct":
+			s.AddField("host_pressure_pct")
+			x.HostPressurePct = s.ReadFloat32()
+		case "perf_line", "perfLine":
+			s.AddField("perf_line")
+			x.PerfLine = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PerfMinute from JSON.
+func (x *PerfMinute) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PerfBandSummary message to JSON.
+func (x *PerfBandSummary) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Band != "" || s.HasField("band") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("band")
+		s.WriteString(x.Band)
+	}
+	if x.Minutes != 0 || s.HasField("minutes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("minutes")
+		s.WriteUint32(x.Minutes)
+	}
+	if x.AvgFrameP50Ms != 0 || s.HasField("avgFrameP50Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("avgFrameP50Ms")
+		s.WriteFloat32(x.AvgFrameP50Ms)
+	}
+	if x.AvgFrameP99Ms != 0 || s.HasField("avgFrameP99Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("avgFrameP99Ms")
+		s.WriteFloat32(x.AvgFrameP99Ms)
+	}
+	if x.SkipRatePct != 0 || s.HasField("skipRatePct") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("skipRatePct")
+		s.WriteFloat32(x.SkipRatePct)
+	}
+	if x.PeakWasmMemoryBytes != 0 || s.HasField("peakWasmMemoryBytes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("peakWasmMemoryBytes")
+		s.WriteUint64(x.PeakWasmMemoryBytes)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PerfBandSummary to JSON.
+func (x *PerfBandSummary) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PerfBandSummary message from JSON.
+func (x *PerfBandSummary) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "band":
+			s.AddField("band")
+			x.Band = s.ReadString()
+		case "minutes":
+			s.AddField("minutes")
+			x.Minutes = s.ReadUint32()
+		case "avg_frame_p50_ms", "avgFrameP50Ms":
+			s.AddField("avg_frame_p50_ms")
+			x.AvgFrameP50Ms = s.ReadFloat32()
+		case "avg_frame_p99_ms", "avgFrameP99Ms":
+			s.AddField("avg_frame_p99_ms")
+			x.AvgFrameP99Ms = s.ReadFloat32()
+		case "skip_rate_pct", "skipRatePct":
+			s.AddField("skip_rate_pct")
+			x.SkipRatePct = s.ReadFloat32()
+		case "peak_wasm_memory_bytes", "peakWasmMemoryBytes":
+			s.AddField("peak_wasm_memory_bytes")
+			x.PeakWasmMemoryBytes = s.ReadUint64()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PerfBandSummary from JSON.
+func (x *PerfBandSummary) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PerfCallEntry message to JSON.
+func (x *PerfCallEntry) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Method != "" || s.HasField("method") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("method")
+		s.WriteString(x.Method)
+	}
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Calls != 0 || s.HasField("calls") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("calls")
+		s.WriteUint64(x.Calls)
+	}
+	if x.Failed != 0 || s.HasField("failed") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("failed")
+		s.WriteUint64(x.Failed)
+	}
+	if x.Refused != 0 || s.HasField("refused") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("refused")
+		s.WriteUint64(x.Refused)
+	}
+	if x.Reports != 0 || s.HasField("reports") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reports")
+		s.WriteUint64(x.Reports)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PerfCallEntry to JSON.
+func (x *PerfCallEntry) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PerfCallEntry message from JSON.
+func (x *PerfCallEntry) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "method":
+			s.AddField("method")
+			x.Method = s.ReadString()
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "calls":
+			s.AddField("calls")
+			x.Calls = s.ReadUint64()
+		case "failed":
+			s.AddField("failed")
+			x.Failed = s.ReadUint64()
+		case "refused":
+			s.AddField("refused")
+			x.Refused = s.ReadUint64()
+		case "reports":
+			s.AddField("reports")
+			x.Reports = s.ReadUint64()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PerfCallEntry from JSON.
+func (x *PerfCallEntry) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PerfResponse message to JSON.
+func (x *PerfResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Minutes) > 0 || s.HasField("minutes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("minutes")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Minutes {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("minutes"))
+		}
+		s.WriteArrayEnd()
+	}
+	if len(x.Compare) > 0 || s.HasField("compare") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("compare")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Compare {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("compare"))
+		}
+		s.WriteArrayEnd()
+	}
+	if len(x.Calls) > 0 || s.HasField("calls") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("calls")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Calls {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("calls"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PerfResponse to JSON.
+func (x *PerfResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PerfResponse message from JSON.
+func (x *PerfResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "minutes":
+			s.AddField("minutes")
+			if s.ReadNil() {
+				x.Minutes = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Minutes = append(x.Minutes, nil)
+					return
+				}
+				v := &PerfMinute{}
+				v.UnmarshalProtoJSON(s.WithField("minutes", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Minutes = append(x.Minutes, v)
+			})
+		case "compare":
+			s.AddField("compare")
+			if s.ReadNil() {
+				x.Compare = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Compare = append(x.Compare, nil)
+					return
+				}
+				v := &PerfBandSummary{}
+				v.UnmarshalProtoJSON(s.WithField("compare", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Compare = append(x.Compare, v)
+			})
+		case "calls":
+			s.AddField("calls")
+			if s.ReadNil() {
+				x.Calls = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Calls = append(x.Calls, nil)
+					return
+				}
+				v := &PerfCallEntry{}
+				v.UnmarshalProtoJSON(s.WithField("calls", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Calls = append(x.Calls, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PerfResponse from JSON.
+func (x *PerfResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LiveLobby message to JSON.
+func (x *LiveLobby) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.LobbyId != "" || s.HasField("lobbyId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyId")
+		s.WriteString(x.LobbyId)
+	}
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Runtime != "" || s.HasField("runtime") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("runtime")
+		s.WriteString(x.Runtime)
+	}
+	if x.PlayerCount != 0 || s.HasField("playerCount") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("playerCount")
+		s.WriteUint32(x.PlayerCount)
+	}
+	if x.Region != "" || s.HasField("region") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("region")
+		s.WriteString(x.Region)
+	}
+	if x.HostClass != "" || s.HasField("hostClass") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hostClass")
+		s.WriteString(x.HostClass)
+	}
+	if x.FrameP99Ms != 0 || s.HasField("frameP99Ms") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frameP99Ms")
+		s.WriteFloat32(x.FrameP99Ms)
+	}
+	if x.SkipRatePct != 0 || s.HasField("skipRatePct") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("skipRatePct")
+		s.WriteFloat32(x.SkipRatePct)
+	}
+	if x.LastSeenUnixMillis != 0 || s.HasField("lastSeenUnixMillis") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lastSeenUnixMillis")
+		s.WriteInt64(x.LastSeenUnixMillis)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LiveLobby to JSON.
+func (x *LiveLobby) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LiveLobby message from JSON.
+func (x *LiveLobby) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "lobby_id", "lobbyId":
+			s.AddField("lobby_id")
+			x.LobbyId = s.ReadString()
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "runtime":
+			s.AddField("runtime")
+			x.Runtime = s.ReadString()
+		case "player_count", "playerCount":
+			s.AddField("player_count")
+			x.PlayerCount = s.ReadUint32()
+		case "region":
+			s.AddField("region")
+			x.Region = s.ReadString()
+		case "host_class", "hostClass":
+			s.AddField("host_class")
+			x.HostClass = s.ReadString()
+		case "frame_p99_ms", "frameP99Ms":
+			s.AddField("frame_p99_ms")
+			x.FrameP99Ms = s.ReadFloat32()
+		case "skip_rate_pct", "skipRatePct":
+			s.AddField("skip_rate_pct")
+			x.SkipRatePct = s.ReadFloat32()
+		case "last_seen_unix_millis", "lastSeenUnixMillis":
+			s.AddField("last_seen_unix_millis")
+			x.LastSeenUnixMillis = s.ReadInt64()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LiveLobby from JSON.
+func (x *LiveLobby) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LobbiesResponse message to JSON.
+func (x *LobbiesResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Lobbies) > 0 || s.HasField("lobbies") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbies")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Lobbies {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("lobbies"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LobbiesResponse to JSON.
+func (x *LobbiesResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LobbiesResponse message from JSON.
+func (x *LobbiesResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "lobbies":
+			s.AddField("lobbies")
+			if s.ReadNil() {
+				x.Lobbies = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Lobbies = append(x.Lobbies, nil)
+					return
+				}
+				v := &LiveLobby{}
+				v.UnmarshalProtoJSON(s.WithField("lobbies", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Lobbies = append(x.Lobbies, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LobbiesResponse from JSON.
+func (x *LobbiesResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LogEntry message to JSON.
+func (x *LogEntry) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.AtUnixMillis != 0 || s.HasField("atUnixMillis") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("atUnixMillis")
+		s.WriteInt64(x.AtUnixMillis)
+	}
+	if x.LobbyId != "" || s.HasField("lobbyId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyId")
+		s.WriteString(x.LobbyId)
+	}
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Line != "" || s.HasField("line") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("line")
+		s.WriteString(x.Line)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LogEntry to JSON.
+func (x *LogEntry) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LogEntry message from JSON.
+func (x *LogEntry) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "at_unix_millis", "atUnixMillis":
+			s.AddField("at_unix_millis")
+			x.AtUnixMillis = s.ReadInt64()
+		case "lobby_id", "lobbyId":
+			s.AddField("lobby_id")
+			x.LobbyId = s.ReadString()
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "line":
+			s.AddField("line")
+			x.Line = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LogEntry from JSON.
+func (x *LogEntry) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LogsResponse message to JSON.
+func (x *LogsResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Entries) > 0 || s.HasField("entries") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entries")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Entries {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("entries"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LogsResponse to JSON.
+func (x *LogsResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LogsResponse message from JSON.
+func (x *LogsResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entries":
+			s.AddField("entries")
+			if s.ReadNil() {
+				x.Entries = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Entries = append(x.Entries, nil)
+					return
+				}
+				v := &LogEntry{}
+				v.UnmarshalProtoJSON(s.WithField("entries", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Entries = append(x.Entries, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LogsResponse from JSON.
+func (x *LogsResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 func (m *SignInExchange) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -2880,6 +5667,919 @@ func (m *ServiceAnswer) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *Timestamp) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Timestamp) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Timestamp) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Nanos != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Nanos))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Seconds != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Seconds))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StackFrame) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StackFrame) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StackFrame) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Column != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Column))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.Line != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Line))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.File) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.File)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Function) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Function)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *HotStack) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *HotStack) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HotStack) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Samples != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Samples))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Frames) > 0 {
+		for iNdEx := len(m.Frames) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Frames[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *StackSamples) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StackSamples) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StackSamples) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Stacks) > 0 {
+		for iNdEx := len(m.Stacks) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Stacks[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if m.Total != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Total))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Problem) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Problem) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Problem) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.LastSamples != nil {
+		size, err := m.LastSamples.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x6a
+	}
+	if len(m.LastLog) > 0 {
+		for iNdEx := len(m.LastLog) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.LastLog[iNdEx])
+			i--
+			dAtA[i] = 0x62
+		}
+	}
+	if m.WorstMs != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.WorstMs))
+		i--
+		dAtA[i] = 0x58
+	}
+	if m.Slow {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Slow)
+		i--
+		dAtA[i] = 0x50
+	}
+	if len(m.LobbyIds) > 0 {
+		for iNdEx := len(m.LobbyIds) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyIds[iNdEx])
+			i--
+			dAtA[i] = 0x4a
+		}
+	}
+	if len(m.LastError) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LastError)
+		i--
+		dAtA[i] = 0x42
+	}
+	if m.LastAt != nil {
+		size, err := m.LastAt.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3a
+	}
+	if m.FirstAt != nil {
+		size, err := m.FirstAt.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x32
+	}
+	if m.Count != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Count))
+		i--
+		dAtA[i] = 0x28
+	}
+	if len(m.Message) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Message)
+		i--
+		dAtA[i] = 0x22
+	}
+	if m.Source != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Source))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Mod) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Mod)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *DiagnosticsResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *DiagnosticsResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DiagnosticsResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Problems) > 0 {
+		for iNdEx := len(m.Problems) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Problems[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PerfMinute) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PerfMinute) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PerfMinute) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.PerfLine) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.PerfLine)
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0xa2
+	}
+	if m.HostPressurePct != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.HostPressurePct))))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x9d
+	}
+	if m.HostStealPct != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.HostStealPct))))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x95
+	}
+	if m.EngineWorkMaxMs != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.EngineWorkMaxMs))))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x8d
+	}
+	if m.EngineWorkP99Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.EngineWorkP99Ms))))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x85
+	}
+	if m.EngineWorkP50Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.EngineWorkP50Ms))))
+		i--
+		dAtA[i] = 0x7d
+	}
+	if m.WasmMemoryBytes != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.WasmMemoryBytes))
+		i--
+		dAtA[i] = 0x70
+	}
+	if m.Frames != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Frames))
+		i--
+		dAtA[i] = 0x68
+	}
+	if m.Skipped != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Skipped))
+		i--
+		dAtA[i] = 0x60
+	}
+	if m.FrameMaxMs != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FrameMaxMs))))
+		i--
+		dAtA[i] = 0x5d
+	}
+	if m.FrameP99Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FrameP99Ms))))
+		i--
+		dAtA[i] = 0x55
+	}
+	if m.FrameP50Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FrameP50Ms))))
+		i--
+		dAtA[i] = 0x4d
+	}
+	if len(m.HostClass) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.HostClass)
+		i--
+		dAtA[i] = 0x42
+	}
+	if len(m.Region) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Region)
+		i--
+		dAtA[i] = 0x3a
+	}
+	if m.PlayerCount != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.PlayerCount))
+		i--
+		dAtA[i] = 0x30
+	}
+	if len(m.LobbyId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyId)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if len(m.Runtime) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Runtime)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Mod) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Mod)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.AtUnixMillis != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.AtUnixMillis))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PerfBandSummary) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PerfBandSummary) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PerfBandSummary) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.PeakWasmMemoryBytes != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.PeakWasmMemoryBytes))
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.SkipRatePct != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.SkipRatePct))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if m.AvgFrameP99Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.AvgFrameP99Ms))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.AvgFrameP50Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.AvgFrameP50Ms))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Minutes != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Minutes))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Band) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Band)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PerfCallEntry) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PerfCallEntry) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PerfCallEntry) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Reports != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Reports))
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.Refused != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Refused))
+		i--
+		dAtA[i] = 0x30
+	}
+	if m.Failed != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Failed))
+		i--
+		dAtA[i] = 0x28
+	}
+	if m.Calls != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Calls))
+		i--
+		dAtA[i] = 0x20
+	}
+	if len(m.Key) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Key)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Method) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Method)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PerfResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PerfResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PerfResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Calls) > 0 {
+		for iNdEx := len(m.Calls) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Calls[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if len(m.Compare) > 0 {
+		for iNdEx := len(m.Compare) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Compare[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if len(m.Minutes) > 0 {
+		for iNdEx := len(m.Minutes) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Minutes[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LiveLobby) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LiveLobby) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LiveLobby) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.LastSeenUnixMillis != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.LastSeenUnixMillis))
+		i--
+		dAtA[i] = 0x48
+	}
+	if m.SkipRatePct != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.SkipRatePct))))
+		i--
+		dAtA[i] = 0x45
+	}
+	if m.FrameP99Ms != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FrameP99Ms))))
+		i--
+		dAtA[i] = 0x3d
+	}
+	if len(m.HostClass) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.HostClass)
+		i--
+		dAtA[i] = 0x32
+	}
+	if len(m.Region) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Region)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.PlayerCount != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.PlayerCount))
+		i--
+		dAtA[i] = 0x20
+	}
+	if len(m.Runtime) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Runtime)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.LobbyId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyId)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LobbiesResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LobbiesResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LobbiesResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Lobbies) > 0 {
+		for iNdEx := len(m.Lobbies) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Lobbies[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LogEntry) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LogEntry) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LogEntry) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Line) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Line)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.LobbyId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyId)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.AtUnixMillis != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.AtUnixMillis))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LogsResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LogsResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LogsResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Entries) > 0 {
+		for iNdEx := len(m.Entries) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Entries[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *SignInExchange) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -3094,6 +6794,255 @@ func (m *ServiceAnswer) SizeVT() (n int) {
 	var l int
 	_ = l
 	n += protobuf_go_lite.SizeBytesNonEmpty(1, m.Payload)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Timestamp) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Seconds)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Nanos)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StackFrame) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Function)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.File)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Line)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Column)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *HotStack) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Frames {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Samples)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *StackSamples) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Total)
+	for _, e := range m.Stacks {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Problem) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Mod)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Source)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Message)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Count)
+	if m.FirstAt != nil {
+		l = m.FirstAt.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.LastAt != nil {
+		l = m.LastAt.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LastError)
+	n += protobuf_go_lite.SizeStringSlice(1, m.LobbyIds)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Slow)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.WorstMs)
+	n += protobuf_go_lite.SizeStringSlice(1, m.LastLog)
+	if m.LastSamples != nil {
+		l = m.LastSamples.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *DiagnosticsResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Problems {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PerfMinute) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.AtUnixMillis)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Mod)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Runtime)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LobbyId)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.PlayerCount)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Region)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.HostClass)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FrameP50Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FrameP99Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FrameMaxMs)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Skipped)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Frames)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.WasmMemoryBytes)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.EngineWorkP50Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(2, m.EngineWorkP99Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(2, m.EngineWorkMaxMs)
+	n += protobuf_go_lite.SizeFixed32NonZero(2, m.HostStealPct)
+	n += protobuf_go_lite.SizeFixed32NonZero(2, m.HostPressurePct)
+	n += protobuf_go_lite.SizeStringNonEmpty(2, m.PerfLine)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PerfBandSummary) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Band)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Minutes)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.AvgFrameP50Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.AvgFrameP99Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.SkipRatePct)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.PeakWasmMemoryBytes)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PerfCallEntry) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Method)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Key)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Calls)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Failed)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Refused)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Reports)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PerfResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Minutes {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	for _, e := range m.Compare {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	for _, e := range m.Calls {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LiveLobby) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LobbyId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Runtime)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.PlayerCount)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Region)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.HostClass)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FrameP99Ms)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.SkipRatePct)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.LastSeenUnixMillis)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LobbiesResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Lobbies {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LogEntry) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.AtUnixMillis)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LobbyId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Line)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LogsResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Entries {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -3415,6 +7364,522 @@ func (x *ServiceAnswer) MarshalProtoText() string {
 }
 
 func (x *ServiceAnswer) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Timestamp) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Timestamp")
+	if x.Seconds != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "seconds")
+		protobuf_go_lite.TextWriteInt(&sb, x.Seconds)
+	}
+	if x.Nanos != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "nanos")
+		protobuf_go_lite.TextWriteInt(&sb, x.Nanos)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Timestamp) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StackFrame) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StackFrame")
+	if x.Function != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "function")
+		protobuf_go_lite.TextWriteString(&sb, x.Function)
+	}
+	if x.File != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "file")
+		protobuf_go_lite.TextWriteString(&sb, x.File)
+	}
+	if x.Line != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "line")
+		protobuf_go_lite.TextWriteUint(&sb, x.Line)
+	}
+	if x.Column != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "column")
+		protobuf_go_lite.TextWriteUint(&sb, x.Column)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StackFrame) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *HotStack) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "HotStack")
+	if len(x.Frames) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "frames")
+		for i, v := range x.Frames {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &StackFrame{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Samples != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "samples")
+		protobuf_go_lite.TextWriteUint(&sb, x.Samples)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *HotStack) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StackSamples) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StackSamples")
+	if x.Total != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "total")
+		protobuf_go_lite.TextWriteUint(&sb, x.Total)
+	}
+	if len(x.Stacks) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "stacks")
+		for i, v := range x.Stacks {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &HotStack{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StackSamples) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Problem) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Problem")
+	if x.Mod != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod")
+		protobuf_go_lite.TextWriteString(&sb, x.Mod)
+	}
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Source != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "source")
+		protobuf_go_lite.TextWriteInt(&sb, x.Source)
+	}
+	if x.Message != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "message")
+		protobuf_go_lite.TextWriteString(&sb, x.Message)
+	}
+	if x.Count != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "count")
+		protobuf_go_lite.TextWriteUint(&sb, x.Count)
+	}
+	if x.FirstAt != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "first_at")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.FirstAt)
+	}
+	if x.LastAt != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "last_at")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.LastAt)
+	}
+	if x.LastError != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "last_error")
+		protobuf_go_lite.TextWriteString(&sb, x.LastError)
+	}
+	if len(x.LobbyIds) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "lobby_ids")
+		for i, v := range x.LobbyIds {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Slow != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "slow")
+		protobuf_go_lite.TextWriteBool(&sb, x.Slow)
+	}
+	if x.WorstMs != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "worst_ms")
+		protobuf_go_lite.TextWriteUint(&sb, x.WorstMs)
+	}
+	if len(x.LastLog) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "last_log")
+		for i, v := range x.LastLog {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.LastSamples != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "last_samples")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.LastSamples)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Problem) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *DiagnosticsResponse) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "DiagnosticsResponse")
+	if len(x.Problems) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "problems")
+		for i, v := range x.Problems {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Problem{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *DiagnosticsResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PerfMinute) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PerfMinute")
+	if x.AtUnixMillis != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "at_unix_millis")
+		protobuf_go_lite.TextWriteInt(&sb, x.AtUnixMillis)
+	}
+	if x.Mod != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod")
+		protobuf_go_lite.TextWriteString(&sb, x.Mod)
+	}
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Runtime != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "runtime")
+		protobuf_go_lite.TextWriteString(&sb, x.Runtime)
+	}
+	if x.LobbyId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby_id")
+		protobuf_go_lite.TextWriteString(&sb, x.LobbyId)
+	}
+	if x.PlayerCount != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player_count")
+		protobuf_go_lite.TextWriteUint(&sb, x.PlayerCount)
+	}
+	if x.Region != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "region")
+		protobuf_go_lite.TextWriteString(&sb, x.Region)
+	}
+	if x.HostClass != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "host_class")
+		protobuf_go_lite.TextWriteString(&sb, x.HostClass)
+	}
+	if x.FrameP50Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frame_p50_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FrameP50Ms)
+	}
+	if x.FrameP99Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frame_p99_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FrameP99Ms)
+	}
+	if x.FrameMaxMs != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frame_max_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FrameMaxMs)
+	}
+	if x.Skipped != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "skipped")
+		protobuf_go_lite.TextWriteUint(&sb, x.Skipped)
+	}
+	if x.Frames != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frames")
+		protobuf_go_lite.TextWriteUint(&sb, x.Frames)
+	}
+	if x.WasmMemoryBytes != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "wasm_memory_bytes")
+		protobuf_go_lite.TextWriteUint(&sb, x.WasmMemoryBytes)
+	}
+	if x.EngineWorkP50Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "engine_work_p50_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.EngineWorkP50Ms)
+	}
+	if x.EngineWorkP99Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "engine_work_p99_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.EngineWorkP99Ms)
+	}
+	if x.EngineWorkMaxMs != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "engine_work_max_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.EngineWorkMaxMs)
+	}
+	if x.HostStealPct != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "host_steal_pct")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.HostStealPct)
+	}
+	if x.HostPressurePct != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "host_pressure_pct")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.HostPressurePct)
+	}
+	if x.PerfLine != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "perf_line")
+		protobuf_go_lite.TextWriteString(&sb, x.PerfLine)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PerfMinute) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PerfBandSummary) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PerfBandSummary")
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Band != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "band")
+		protobuf_go_lite.TextWriteString(&sb, x.Band)
+	}
+	if x.Minutes != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "minutes")
+		protobuf_go_lite.TextWriteUint(&sb, x.Minutes)
+	}
+	if x.AvgFrameP50Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "avg_frame_p50_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.AvgFrameP50Ms)
+	}
+	if x.AvgFrameP99Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "avg_frame_p99_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.AvgFrameP99Ms)
+	}
+	if x.SkipRatePct != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "skip_rate_pct")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.SkipRatePct)
+	}
+	if x.PeakWasmMemoryBytes != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "peak_wasm_memory_bytes")
+		protobuf_go_lite.TextWriteUint(&sb, x.PeakWasmMemoryBytes)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PerfBandSummary) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PerfCallEntry) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PerfCallEntry")
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Method != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "method")
+		protobuf_go_lite.TextWriteString(&sb, x.Method)
+	}
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if x.Calls != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "calls")
+		protobuf_go_lite.TextWriteUint(&sb, x.Calls)
+	}
+	if x.Failed != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "failed")
+		protobuf_go_lite.TextWriteUint(&sb, x.Failed)
+	}
+	if x.Refused != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "refused")
+		protobuf_go_lite.TextWriteUint(&sb, x.Refused)
+	}
+	if x.Reports != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reports")
+		protobuf_go_lite.TextWriteUint(&sb, x.Reports)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PerfCallEntry) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PerfResponse) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PerfResponse")
+	if len(x.Minutes) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "minutes")
+		for i, v := range x.Minutes {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &PerfMinute{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Compare) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "compare")
+		for i, v := range x.Compare {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &PerfBandSummary{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Calls) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "calls")
+		for i, v := range x.Calls {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &PerfCallEntry{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PerfResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LiveLobby) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LiveLobby")
+	if x.LobbyId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby_id")
+		protobuf_go_lite.TextWriteString(&sb, x.LobbyId)
+	}
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Runtime != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "runtime")
+		protobuf_go_lite.TextWriteString(&sb, x.Runtime)
+	}
+	if x.PlayerCount != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player_count")
+		protobuf_go_lite.TextWriteUint(&sb, x.PlayerCount)
+	}
+	if x.Region != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "region")
+		protobuf_go_lite.TextWriteString(&sb, x.Region)
+	}
+	if x.HostClass != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "host_class")
+		protobuf_go_lite.TextWriteString(&sb, x.HostClass)
+	}
+	if x.FrameP99Ms != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frame_p99_ms")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FrameP99Ms)
+	}
+	if x.SkipRatePct != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "skip_rate_pct")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.SkipRatePct)
+	}
+	if x.LastSeenUnixMillis != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "last_seen_unix_millis")
+		protobuf_go_lite.TextWriteInt(&sb, x.LastSeenUnixMillis)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LiveLobby) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LobbiesResponse) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LobbiesResponse")
+	if len(x.Lobbies) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "lobbies")
+		for i, v := range x.Lobbies {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &LiveLobby{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LobbiesResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LogEntry) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LogEntry")
+	if x.AtUnixMillis != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "at_unix_millis")
+		protobuf_go_lite.TextWriteInt(&sb, x.AtUnixMillis)
+	}
+	if x.LobbyId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby_id")
+		protobuf_go_lite.TextWriteString(&sb, x.LobbyId)
+	}
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	if x.Line != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "line")
+		protobuf_go_lite.TextWriteString(&sb, x.Line)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LogEntry) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LogsResponse) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LogsResponse")
+	if len(x.Entries) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entries")
+		for i, v := range x.Entries {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &LogEntry{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LogsResponse) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -4414,6 +8879,1410 @@ func (m *ServiceAnswer) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Timestamp) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Timestamp: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Timestamp: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Seconds", wireType)
+			}
+			m.Seconds = 0
+			m.Seconds, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Nanos", wireType)
+			}
+			m.Nanos = 0
+			m.Nanos, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StackFrame) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StackFrame: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StackFrame: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Function", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Function = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field File", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.File = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Line", wireType)
+			}
+			m.Line = 0
+			m.Line, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Column", wireType)
+			}
+			m.Column = 0
+			m.Column, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *HotStack) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: HotStack: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: HotStack: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Frames", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Frames = append(m.Frames, &StackFrame{})
+			if err := m.Frames[len(m.Frames)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Samples", wireType)
+			}
+			m.Samples = 0
+			m.Samples, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StackSamples) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StackSamples: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StackSamples: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Total", wireType)
+			}
+			m.Total = 0
+			m.Total, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Stacks", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Stacks = append(m.Stacks, &HotStack{})
+			if err := m.Stacks[len(m.Stacks)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Problem) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Problem: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Problem: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mod", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Mod = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Source", wireType)
+			}
+			m.Source = 0
+			m.Source, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Message", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Message = v
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Count", wireType)
+			}
+			m.Count = 0
+			m.Count, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FirstAt", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.FirstAt == nil {
+				m.FirstAt = &Timestamp{}
+			}
+			if err := m.FirstAt.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LastAt", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.LastAt == nil {
+				m.LastAt = &Timestamp{}
+			}
+			if err := m.LastAt.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LastError", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LastError = v
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyIds", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyIds = append(m.LobbyIds, v)
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Slow", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Slow = bool(v)
+		case 11:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WorstMs", wireType)
+			}
+			m.WorstMs = 0
+			m.WorstMs, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 12:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LastLog", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LastLog = append(m.LastLog, v)
+		case 13:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LastSamples", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.LastSamples == nil {
+				m.LastSamples = &StackSamples{}
+			}
+			if err := m.LastSamples.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *DiagnosticsResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: DiagnosticsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: DiagnosticsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Problems", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Problems = append(m.Problems, &Problem{})
+			if err := m.Problems[len(m.Problems)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PerfMinute) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PerfMinute: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PerfMinute: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AtUnixMillis", wireType)
+			}
+			m.AtUnixMillis = 0
+			m.AtUnixMillis, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mod", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Mod = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Runtime", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Runtime = v
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyId = v
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PlayerCount", wireType)
+			}
+			m.PlayerCount = 0
+			m.PlayerCount, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Region", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Region = v
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HostClass", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.HostClass = v
+		case 9:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FrameP50Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FrameP50Ms = float32(math.Float32frombits(v))
+		case 10:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FrameP99Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FrameP99Ms = float32(math.Float32frombits(v))
+		case 11:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FrameMaxMs", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FrameMaxMs = float32(math.Float32frombits(v))
+		case 12:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Skipped", wireType)
+			}
+			m.Skipped = 0
+			m.Skipped, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 13:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Frames", wireType)
+			}
+			m.Frames = 0
+			m.Frames, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 14:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field WasmMemoryBytes", wireType)
+			}
+			m.WasmMemoryBytes = 0
+			m.WasmMemoryBytes, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 15:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EngineWorkP50Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.EngineWorkP50Ms = float32(math.Float32frombits(v))
+		case 16:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EngineWorkP99Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.EngineWorkP99Ms = float32(math.Float32frombits(v))
+		case 17:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EngineWorkMaxMs", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.EngineWorkMaxMs = float32(math.Float32frombits(v))
+		case 18:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HostStealPct", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.HostStealPct = float32(math.Float32frombits(v))
+		case 19:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HostPressurePct", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.HostPressurePct = float32(math.Float32frombits(v))
+		case 20:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PerfLine", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.PerfLine = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PerfBandSummary) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PerfBandSummary: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PerfBandSummary: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Band", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Band = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Minutes", wireType)
+			}
+			m.Minutes = 0
+			m.Minutes, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AvgFrameP50Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.AvgFrameP50Ms = float32(math.Float32frombits(v))
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AvgFrameP99Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.AvgFrameP99Ms = float32(math.Float32frombits(v))
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SkipRatePct", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.SkipRatePct = float32(math.Float32frombits(v))
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PeakWasmMemoryBytes", wireType)
+			}
+			m.PeakWasmMemoryBytes = 0
+			m.PeakWasmMemoryBytes, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PerfCallEntry) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PerfCallEntry: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PerfCallEntry: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Method", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Method = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Key", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Key = v
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Calls", wireType)
+			}
+			m.Calls = 0
+			m.Calls, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Failed", wireType)
+			}
+			m.Failed = 0
+			m.Failed, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Refused", wireType)
+			}
+			m.Refused = 0
+			m.Refused, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reports", wireType)
+			}
+			m.Reports = 0
+			m.Reports, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PerfResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PerfResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PerfResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Minutes", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Minutes = append(m.Minutes, &PerfMinute{})
+			if err := m.Minutes[len(m.Minutes)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Compare", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Compare = append(m.Compare, &PerfBandSummary{})
+			if err := m.Compare[len(m.Compare)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Calls", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Calls = append(m.Calls, &PerfCallEntry{})
+			if err := m.Calls[len(m.Calls)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LiveLobby) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LiveLobby: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LiveLobby: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyId = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Runtime", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Runtime = v
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PlayerCount", wireType)
+			}
+			m.PlayerCount = 0
+			m.PlayerCount, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Region", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Region = v
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HostClass", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.HostClass = v
+		case 7:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FrameP99Ms", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FrameP99Ms = float32(math.Float32frombits(v))
+		case 8:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SkipRatePct", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.SkipRatePct = float32(math.Float32frombits(v))
+		case 9:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LastSeenUnixMillis", wireType)
+			}
+			m.LastSeenUnixMillis = 0
+			m.LastSeenUnixMillis, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LobbiesResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LobbiesResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LobbiesResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Lobbies", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Lobbies = append(m.Lobbies, &LiveLobby{})
+			if err := m.Lobbies[len(m.Lobbies)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LogEntry) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LogEntry: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LogEntry: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AtUnixMillis", wireType)
+			}
+			m.AtUnixMillis = 0
+			m.AtUnixMillis, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyId = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Line", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Line = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LogsResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LogsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LogsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entries", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Entries = append(m.Entries, &LogEntry{})
+			if err := m.Entries[len(m.Entries)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

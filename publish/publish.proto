@@ -200,3 +200,135 @@ message ServiceAnswer {
   // Payload is the reply's bytes.
   bytes payload = 1;
 }
+
+// Timestamp mirrors google.protobuf.Timestamp on the wire.
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// StackFrame mirrors ModStackFrame.
+message StackFrame {
+  string function = 1;
+  string file = 2;
+  uint32 line = 3;
+  uint32 column = 4;
+}
+
+// HotStack mirrors ModHotStack.
+message HotStack {
+  repeated StackFrame frames = 1;
+  uint32 samples = 2;
+}
+
+// StackSamples mirrors ModStackSamples.
+message StackSamples {
+  uint32 total = 1;
+  repeated HotStack stacks = 2;
+}
+
+// Problem mirrors ModProblem.
+message Problem {
+  string mod = 1;
+  string version = 2;
+  int32 source = 3;
+  string message = 4;
+  uint64 count = 5;
+  Timestamp first_at = 6;
+  Timestamp last_at = 7;
+  string last_error = 8;
+  repeated string lobby_ids = 9;
+  bool slow = 10;
+  uint32 worst_ms = 11;
+  repeated string last_log = 12;
+  StackSamples last_samples = 13;
+}
+
+// DiagnosticsResponse mirrors ModDiagnosticsResponse.
+message DiagnosticsResponse {
+  repeated Problem problems = 1;
+}
+
+// PerfMinute mirrors ModPerfMinute.
+message PerfMinute {
+  int64 at_unix_millis = 1;
+  string mod = 2;
+  string version = 3;
+  string runtime = 4;
+  string lobby_id = 5;
+  uint32 player_count = 6;
+  string region = 7;
+  string host_class = 8;
+  float frame_p50_ms = 9;
+  float frame_p99_ms = 10;
+  float frame_max_ms = 11;
+  uint32 skipped = 12;
+  uint32 frames = 13;
+  uint64 wasm_memory_bytes = 14;
+  float engine_work_p50_ms = 15;
+  float engine_work_p99_ms = 16;
+  float engine_work_max_ms = 17;
+  float host_steal_pct = 18;
+  float host_pressure_pct = 19;
+  string perf_line = 20;
+}
+
+// PerfBandSummary mirrors ModPerfBandSummary.
+message PerfBandSummary {
+  string version = 1;
+  string band = 2;
+  uint32 minutes = 3;
+  float avg_frame_p50_ms = 4;
+  float avg_frame_p99_ms = 5;
+  float skip_rate_pct = 6;
+  uint64 peak_wasm_memory_bytes = 7;
+}
+
+// PerfCallEntry mirrors ModPerfCallEntry.
+message PerfCallEntry {
+  string version = 1;
+  string method = 2;
+  string key = 3;
+  uint64 calls = 4;
+  uint64 failed = 5;
+  uint64 refused = 6;
+  uint64 reports = 7;
+}
+
+// PerfResponse mirrors ModPerfResponse.
+message PerfResponse {
+  repeated PerfMinute minutes = 1;
+  repeated PerfBandSummary compare = 2;
+  repeated PerfCallEntry calls = 3;
+}
+
+// LiveLobby mirrors ModLiveLobby.
+message LiveLobby {
+  string lobby_id = 1;
+  string version = 2;
+  string runtime = 3;
+  uint32 player_count = 4;
+  string region = 5;
+  string host_class = 6;
+  float frame_p99_ms = 7;
+  float skip_rate_pct = 8;
+  int64 last_seen_unix_millis = 9;
+}
+
+// LobbiesResponse mirrors ModLobbiesResponse.
+message LobbiesResponse {
+  repeated LiveLobby lobbies = 1;
+}
+
+// LogEntry mirrors ModLogEntry.
+message LogEntry {
+  int64 at_unix_millis = 1;
+  string lobby_id = 2;
+  string version = 3;
+  string line = 4;
+}
+
+// LogsResponse mirrors ModLogsResponse.
+message LogsResponse {
+  repeated LogEntry entries = 1;
+}

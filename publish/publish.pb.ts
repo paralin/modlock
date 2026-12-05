@@ -978,3 +978,1123 @@ export const ServiceAnswer: MessageType<ServiceAnswer> =
       },
     },
   )
+
+/**
+ * Timestamp mirrors google.protobuf.Timestamp on the wire.
+ *
+ * @generated from message modlock.publish.Timestamp
+ */
+export interface Timestamp {
+  seconds?: bigint
+  nanos?: number
+}
+
+export const Timestamp: MessageType<Timestamp> =
+  /* @__PURE__ */ createMessageType<Timestamp>(
+    'modlock.publish.Timestamp',
+    () => [
+      [1, 'seconds', 3],
+      [2, 'nanos', 5],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Timestamp): Timestamp => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.seconds = r.int64()
+              break
+            case 2:
+              m.nanos = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Timestamp, w: Writer): void => {
+        {
+          const v = m.seconds
+          if (v) w.uint32(8).int64(v)
+        }
+        {
+          const v = m.nanos
+          if (v) w.uint32(16).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * StackFrame mirrors ModStackFrame.
+ *
+ * @generated from message modlock.publish.StackFrame
+ */
+export interface StackFrame {
+  function?: string
+  file?: string
+  line?: number
+  column?: number
+}
+
+export const StackFrame: MessageType<StackFrame> =
+  /* @__PURE__ */ createMessageType<StackFrame>(
+    'modlock.publish.StackFrame',
+    () => [
+      [1, 'function', 9],
+      [2, 'file', 9],
+      [3, 'line', 13],
+      [4, 'column', 13],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: StackFrame): StackFrame => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.function = r.string()
+              break
+            case 2:
+              m.file = r.string()
+              break
+            case 3:
+              m.line = r.uint32()
+              break
+            case 4:
+              m.column = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StackFrame, w: Writer): void => {
+        {
+          const v = m.function
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.file
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.line
+          if (v) w.uint32(24).uint32(v)
+        }
+        {
+          const v = m.column
+          if (v) w.uint32(32).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * HotStack mirrors ModHotStack.
+ *
+ * @generated from message modlock.publish.HotStack
+ */
+export interface HotStack {
+  frames?: StackFrame[]
+  samples?: number
+}
+
+export const HotStack: MessageType<HotStack> =
+  /* @__PURE__ */ createMessageType<HotStack>(
+    'modlock.publish.HotStack',
+    () => [
+      [1, 'frames', 11, 1, StackFrame.codec],
+      [2, 'samples', 13],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: HotStack): HotStack => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.frames ??= []).push(StackFrame.decode(r, r.delimited(), {}))
+              break
+            case 2:
+              m.samples = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: HotStack, w: Writer): void => {
+        {
+          const a = m.frames
+          if (a != null) for (const e of a) StackFrame.writeField(w, 1, e)
+        }
+        {
+          const v = m.samples
+          if (v) w.uint32(16).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * StackSamples mirrors ModStackSamples.
+ *
+ * @generated from message modlock.publish.StackSamples
+ */
+export interface StackSamples {
+  total?: number
+  stacks?: HotStack[]
+}
+
+export const StackSamples: MessageType<StackSamples> =
+  /* @__PURE__ */ createMessageType<StackSamples>(
+    'modlock.publish.StackSamples',
+    () => [
+      [1, 'total', 13],
+      [2, 'stacks', 11, 1, HotStack.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: StackSamples): StackSamples => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.total = r.uint32()
+              break
+            case 2:
+              ;(m.stacks ??= []).push(HotStack.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StackSamples, w: Writer): void => {
+        {
+          const v = m.total
+          if (v) w.uint32(8).uint32(v)
+        }
+        {
+          const a = m.stacks
+          if (a != null) for (const e of a) HotStack.writeField(w, 2, e)
+        }
+      },
+    },
+  )
+
+/**
+ * Problem mirrors ModProblem.
+ *
+ * @generated from message modlock.publish.Problem
+ */
+export interface Problem {
+  mod?: string
+  version?: string
+  source?: number
+  message?: string
+  count?: bigint
+  firstAt?: Timestamp
+  lastAt?: Timestamp
+  lastError?: string
+  lobbyIds?: string[]
+  slow?: boolean
+  worstMs?: number
+  lastLog?: string[]
+  lastSamples?: StackSamples
+}
+
+export const Problem: MessageType<Problem> =
+  /* @__PURE__ */ createMessageType<Problem>(
+    'modlock.publish.Problem',
+    () => [
+      [1, 'mod', 9],
+      [2, 'version', 9],
+      [3, 'source', 5],
+      [4, 'message', 9],
+      [5, 'count', 4],
+      [6, 'first_at', 11, 0, Timestamp.codec],
+      [7, 'last_at', 11, 0, Timestamp.codec],
+      [8, 'last_error', 9],
+      [9, 'lobby_ids', 9, 1],
+      [10, 'slow', 8],
+      [11, 'worst_ms', 13],
+      [12, 'last_log', 9, 1],
+      [13, 'last_samples', 11, 0, StackSamples.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Problem): Problem => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.mod = r.string()
+              break
+            case 2:
+              m.version = r.string()
+              break
+            case 3:
+              m.source = r.int32()
+              break
+            case 4:
+              m.message = r.string()
+              break
+            case 5:
+              m.count = r.uint64()
+              break
+            case 6:
+              m.firstAt = Timestamp.decode(r, r.delimited(), m.firstAt ?? {})
+              break
+            case 7:
+              m.lastAt = Timestamp.decode(r, r.delimited(), m.lastAt ?? {})
+              break
+            case 8:
+              m.lastError = r.string()
+              break
+            case 9:
+              ;(m.lobbyIds ??= []).push(r.string())
+              break
+            case 10:
+              m.slow = r.bool()
+              break
+            case 11:
+              m.worstMs = r.uint32()
+              break
+            case 12:
+              ;(m.lastLog ??= []).push(r.string())
+              break
+            case 13:
+              m.lastSamples = StackSamples.decode(
+                r,
+                r.delimited(),
+                m.lastSamples ?? {},
+              )
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Problem, w: Writer): void => {
+        {
+          const v = m.mod
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.version
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.source
+          if (v) w.uint32(24).int32(v)
+        }
+        {
+          const v = m.message
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.count
+          if (v) w.uint32(40).uint64(v)
+        }
+        {
+          const v = m.firstAt
+          if (v != null) Timestamp.writeField(w, 6, v)
+        }
+        {
+          const v = m.lastAt
+          if (v != null) Timestamp.writeField(w, 7, v)
+        }
+        {
+          const v = m.lastError
+          if (v) w.uint32(66).string(v)
+        }
+        {
+          const a = m.lobbyIds
+          if (a != null) for (const e of a) w.uint32(74).string(e)
+        }
+        {
+          const v = m.slow
+          if (v) w.uint32(80).bool(v)
+        }
+        {
+          const v = m.worstMs
+          if (v) w.uint32(88).uint32(v)
+        }
+        {
+          const a = m.lastLog
+          if (a != null) for (const e of a) w.uint32(98).string(e)
+        }
+        {
+          const v = m.lastSamples
+          if (v != null) StackSamples.writeField(w, 13, v)
+        }
+      },
+    },
+  )
+
+/**
+ * DiagnosticsResponse mirrors ModDiagnosticsResponse.
+ *
+ * @generated from message modlock.publish.DiagnosticsResponse
+ */
+export interface DiagnosticsResponse {
+  problems?: Problem[]
+}
+
+export const DiagnosticsResponse: MessageType<DiagnosticsResponse> =
+  /* @__PURE__ */ createMessageType<DiagnosticsResponse>(
+    'modlock.publish.DiagnosticsResponse',
+    () => [[1, 'problems', 11, 1, Problem.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: DiagnosticsResponse,
+      ): DiagnosticsResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.problems ??= []).push(Problem.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: DiagnosticsResponse, w: Writer): void => {
+        {
+          const a = m.problems
+          if (a != null) for (const e of a) Problem.writeField(w, 1, e)
+        }
+      },
+    },
+  )
+
+/**
+ * PerfMinute mirrors ModPerfMinute.
+ *
+ * @generated from message modlock.publish.PerfMinute
+ */
+export interface PerfMinute {
+  atUnixMillis?: bigint
+  mod?: string
+  version?: string
+  runtime?: string
+  lobbyId?: string
+  playerCount?: number
+  region?: string
+  hostClass?: string
+  frameP50Ms?: number
+  frameP99Ms?: number
+  frameMaxMs?: number
+  skipped?: number
+  frames?: number
+  wasmMemoryBytes?: bigint
+  engineWorkP50Ms?: number
+  engineWorkP99Ms?: number
+  engineWorkMaxMs?: number
+  hostStealPct?: number
+  hostPressurePct?: number
+  perfLine?: string
+}
+
+export const PerfMinute: MessageType<PerfMinute> =
+  /* @__PURE__ */ createMessageType<PerfMinute>(
+    'modlock.publish.PerfMinute',
+    () => [
+      [1, 'at_unix_millis', 3],
+      [2, 'mod', 9],
+      [3, 'version', 9],
+      [4, 'runtime', 9],
+      [5, 'lobby_id', 9],
+      [6, 'player_count', 13],
+      [7, 'region', 9],
+      [8, 'host_class', 9],
+      [9, 'frame_p50_ms', 2],
+      [10, 'frame_p99_ms', 2],
+      [11, 'frame_max_ms', 2],
+      [12, 'skipped', 13],
+      [13, 'frames', 13],
+      [14, 'wasm_memory_bytes', 4],
+      [15, 'engine_work_p50_ms', 2],
+      [16, 'engine_work_p99_ms', 2],
+      [17, 'engine_work_max_ms', 2],
+      [18, 'host_steal_pct', 2],
+      [19, 'host_pressure_pct', 2],
+      [20, 'perf_line', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PerfMinute): PerfMinute => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.atUnixMillis = r.int64()
+              break
+            case 2:
+              m.mod = r.string()
+              break
+            case 3:
+              m.version = r.string()
+              break
+            case 4:
+              m.runtime = r.string()
+              break
+            case 5:
+              m.lobbyId = r.string()
+              break
+            case 6:
+              m.playerCount = r.uint32()
+              break
+            case 7:
+              m.region = r.string()
+              break
+            case 8:
+              m.hostClass = r.string()
+              break
+            case 9:
+              m.frameP50Ms = r.float()
+              break
+            case 10:
+              m.frameP99Ms = r.float()
+              break
+            case 11:
+              m.frameMaxMs = r.float()
+              break
+            case 12:
+              m.skipped = r.uint32()
+              break
+            case 13:
+              m.frames = r.uint32()
+              break
+            case 14:
+              m.wasmMemoryBytes = r.uint64()
+              break
+            case 15:
+              m.engineWorkP50Ms = r.float()
+              break
+            case 16:
+              m.engineWorkP99Ms = r.float()
+              break
+            case 17:
+              m.engineWorkMaxMs = r.float()
+              break
+            case 18:
+              m.hostStealPct = r.float()
+              break
+            case 19:
+              m.hostPressurePct = r.float()
+              break
+            case 20:
+              m.perfLine = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PerfMinute, w: Writer): void => {
+        {
+          const v = m.atUnixMillis
+          if (v) w.uint32(8).int64(v)
+        }
+        {
+          const v = m.mod
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.version
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.runtime
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.lobbyId
+          if (v) w.uint32(42).string(v)
+        }
+        {
+          const v = m.playerCount
+          if (v) w.uint32(48).uint32(v)
+        }
+        {
+          const v = m.region
+          if (v) w.uint32(58).string(v)
+        }
+        {
+          const v = m.hostClass
+          if (v) w.uint32(66).string(v)
+        }
+        {
+          const v = m.frameP50Ms
+          if (v != null && v !== 0) w.uint32(77).float(v)
+        }
+        {
+          const v = m.frameP99Ms
+          if (v != null && v !== 0) w.uint32(85).float(v)
+        }
+        {
+          const v = m.frameMaxMs
+          if (v != null && v !== 0) w.uint32(93).float(v)
+        }
+        {
+          const v = m.skipped
+          if (v) w.uint32(96).uint32(v)
+        }
+        {
+          const v = m.frames
+          if (v) w.uint32(104).uint32(v)
+        }
+        {
+          const v = m.wasmMemoryBytes
+          if (v) w.uint32(112).uint64(v)
+        }
+        {
+          const v = m.engineWorkP50Ms
+          if (v != null && v !== 0) w.uint32(125).float(v)
+        }
+        {
+          const v = m.engineWorkP99Ms
+          if (v != null && v !== 0) w.uint32(133).float(v)
+        }
+        {
+          const v = m.engineWorkMaxMs
+          if (v != null && v !== 0) w.uint32(141).float(v)
+        }
+        {
+          const v = m.hostStealPct
+          if (v != null && v !== 0) w.uint32(149).float(v)
+        }
+        {
+          const v = m.hostPressurePct
+          if (v != null && v !== 0) w.uint32(157).float(v)
+        }
+        {
+          const v = m.perfLine
+          if (v) w.uint32(162).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PerfBandSummary mirrors ModPerfBandSummary.
+ *
+ * @generated from message modlock.publish.PerfBandSummary
+ */
+export interface PerfBandSummary {
+  version?: string
+  band?: string
+  minutes?: number
+  avgFrameP50Ms?: number
+  avgFrameP99Ms?: number
+  skipRatePct?: number
+  peakWasmMemoryBytes?: bigint
+}
+
+export const PerfBandSummary: MessageType<PerfBandSummary> =
+  /* @__PURE__ */ createMessageType<PerfBandSummary>(
+    'modlock.publish.PerfBandSummary',
+    () => [
+      [1, 'version', 9],
+      [2, 'band', 9],
+      [3, 'minutes', 13],
+      [4, 'avg_frame_p50_ms', 2],
+      [5, 'avg_frame_p99_ms', 2],
+      [6, 'skip_rate_pct', 2],
+      [7, 'peak_wasm_memory_bytes', 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PerfBandSummary,
+      ): PerfBandSummary => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.version = r.string()
+              break
+            case 2:
+              m.band = r.string()
+              break
+            case 3:
+              m.minutes = r.uint32()
+              break
+            case 4:
+              m.avgFrameP50Ms = r.float()
+              break
+            case 5:
+              m.avgFrameP99Ms = r.float()
+              break
+            case 6:
+              m.skipRatePct = r.float()
+              break
+            case 7:
+              m.peakWasmMemoryBytes = r.uint64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PerfBandSummary, w: Writer): void => {
+        {
+          const v = m.version
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.band
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.minutes
+          if (v) w.uint32(24).uint32(v)
+        }
+        {
+          const v = m.avgFrameP50Ms
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.avgFrameP99Ms
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.skipRatePct
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.peakWasmMemoryBytes
+          if (v) w.uint32(56).uint64(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PerfCallEntry mirrors ModPerfCallEntry.
+ *
+ * @generated from message modlock.publish.PerfCallEntry
+ */
+export interface PerfCallEntry {
+  version?: string
+  method?: string
+  key?: string
+  calls?: bigint
+  failed?: bigint
+  refused?: bigint
+  reports?: bigint
+}
+
+export const PerfCallEntry: MessageType<PerfCallEntry> =
+  /* @__PURE__ */ createMessageType<PerfCallEntry>(
+    'modlock.publish.PerfCallEntry',
+    () => [
+      [1, 'version', 9],
+      [2, 'method', 9],
+      [3, 'key', 9],
+      [4, 'calls', 4],
+      [5, 'failed', 4],
+      [6, 'refused', 4],
+      [7, 'reports', 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PerfCallEntry,
+      ): PerfCallEntry => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.version = r.string()
+              break
+            case 2:
+              m.method = r.string()
+              break
+            case 3:
+              m.key = r.string()
+              break
+            case 4:
+              m.calls = r.uint64()
+              break
+            case 5:
+              m.failed = r.uint64()
+              break
+            case 6:
+              m.refused = r.uint64()
+              break
+            case 7:
+              m.reports = r.uint64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PerfCallEntry, w: Writer): void => {
+        {
+          const v = m.version
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.method
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.key
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.calls
+          if (v) w.uint32(32).uint64(v)
+        }
+        {
+          const v = m.failed
+          if (v) w.uint32(40).uint64(v)
+        }
+        {
+          const v = m.refused
+          if (v) w.uint32(48).uint64(v)
+        }
+        {
+          const v = m.reports
+          if (v) w.uint32(56).uint64(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PerfResponse mirrors ModPerfResponse.
+ *
+ * @generated from message modlock.publish.PerfResponse
+ */
+export interface PerfResponse {
+  minutes?: PerfMinute[]
+  compare?: PerfBandSummary[]
+  calls?: PerfCallEntry[]
+}
+
+export const PerfResponse: MessageType<PerfResponse> =
+  /* @__PURE__ */ createMessageType<PerfResponse>(
+    'modlock.publish.PerfResponse',
+    () => [
+      [1, 'minutes', 11, 1, PerfMinute.codec],
+      [2, 'compare', 11, 1, PerfBandSummary.codec],
+      [3, 'calls', 11, 1, PerfCallEntry.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PerfResponse): PerfResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.minutes ??= []).push(PerfMinute.decode(r, r.delimited(), {}))
+              break
+            case 2:
+              ;(m.compare ??= []).push(
+                PerfBandSummary.decode(r, r.delimited(), {}),
+              )
+              break
+            case 3:
+              ;(m.calls ??= []).push(PerfCallEntry.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PerfResponse, w: Writer): void => {
+        {
+          const a = m.minutes
+          if (a != null) for (const e of a) PerfMinute.writeField(w, 1, e)
+        }
+        {
+          const a = m.compare
+          if (a != null) for (const e of a) PerfBandSummary.writeField(w, 2, e)
+        }
+        {
+          const a = m.calls
+          if (a != null) for (const e of a) PerfCallEntry.writeField(w, 3, e)
+        }
+      },
+    },
+  )
+
+/**
+ * LiveLobby mirrors ModLiveLobby.
+ *
+ * @generated from message modlock.publish.LiveLobby
+ */
+export interface LiveLobby {
+  lobbyId?: string
+  version?: string
+  runtime?: string
+  playerCount?: number
+  region?: string
+  hostClass?: string
+  frameP99Ms?: number
+  skipRatePct?: number
+  lastSeenUnixMillis?: bigint
+}
+
+export const LiveLobby: MessageType<LiveLobby> =
+  /* @__PURE__ */ createMessageType<LiveLobby>(
+    'modlock.publish.LiveLobby',
+    () => [
+      [1, 'lobby_id', 9],
+      [2, 'version', 9],
+      [3, 'runtime', 9],
+      [4, 'player_count', 13],
+      [5, 'region', 9],
+      [6, 'host_class', 9],
+      [7, 'frame_p99_ms', 2],
+      [8, 'skip_rate_pct', 2],
+      [9, 'last_seen_unix_millis', 3],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: LiveLobby): LiveLobby => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.lobbyId = r.string()
+              break
+            case 2:
+              m.version = r.string()
+              break
+            case 3:
+              m.runtime = r.string()
+              break
+            case 4:
+              m.playerCount = r.uint32()
+              break
+            case 5:
+              m.region = r.string()
+              break
+            case 6:
+              m.hostClass = r.string()
+              break
+            case 7:
+              m.frameP99Ms = r.float()
+              break
+            case 8:
+              m.skipRatePct = r.float()
+              break
+            case 9:
+              m.lastSeenUnixMillis = r.int64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LiveLobby, w: Writer): void => {
+        {
+          const v = m.lobbyId
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.version
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.runtime
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.playerCount
+          if (v) w.uint32(32).uint32(v)
+        }
+        {
+          const v = m.region
+          if (v) w.uint32(42).string(v)
+        }
+        {
+          const v = m.hostClass
+          if (v) w.uint32(50).string(v)
+        }
+        {
+          const v = m.frameP99Ms
+          if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.skipRatePct
+          if (v != null && v !== 0) w.uint32(69).float(v)
+        }
+        {
+          const v = m.lastSeenUnixMillis
+          if (v) w.uint32(72).int64(v)
+        }
+      },
+    },
+  )
+
+/**
+ * LobbiesResponse mirrors ModLobbiesResponse.
+ *
+ * @generated from message modlock.publish.LobbiesResponse
+ */
+export interface LobbiesResponse {
+  lobbies?: LiveLobby[]
+}
+
+export const LobbiesResponse: MessageType<LobbiesResponse> =
+  /* @__PURE__ */ createMessageType<LobbiesResponse>(
+    'modlock.publish.LobbiesResponse',
+    () => [[1, 'lobbies', 11, 1, LiveLobby.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: LobbiesResponse,
+      ): LobbiesResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.lobbies ??= []).push(LiveLobby.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LobbiesResponse, w: Writer): void => {
+        {
+          const a = m.lobbies
+          if (a != null) for (const e of a) LiveLobby.writeField(w, 1, e)
+        }
+      },
+    },
+  )
+
+/**
+ * LogEntry mirrors ModLogEntry.
+ *
+ * @generated from message modlock.publish.LogEntry
+ */
+export interface LogEntry {
+  atUnixMillis?: bigint
+  lobbyId?: string
+  version?: string
+  line?: string
+}
+
+export const LogEntry: MessageType<LogEntry> =
+  /* @__PURE__ */ createMessageType<LogEntry>(
+    'modlock.publish.LogEntry',
+    () => [
+      [1, 'at_unix_millis', 3],
+      [2, 'lobby_id', 9],
+      [3, 'version', 9],
+      [4, 'line', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: LogEntry): LogEntry => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.atUnixMillis = r.int64()
+              break
+            case 2:
+              m.lobbyId = r.string()
+              break
+            case 3:
+              m.version = r.string()
+              break
+            case 4:
+              m.line = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LogEntry, w: Writer): void => {
+        {
+          const v = m.atUnixMillis
+          if (v) w.uint32(8).int64(v)
+        }
+        {
+          const v = m.lobbyId
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.version
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.line
+          if (v) w.uint32(34).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * LogsResponse mirrors ModLogsResponse.
+ *
+ * @generated from message modlock.publish.LogsResponse
+ */
+export interface LogsResponse {
+  entries?: LogEntry[]
+}
+
+export const LogsResponse: MessageType<LogsResponse> =
+  /* @__PURE__ */ createMessageType<LogsResponse>(
+    'modlock.publish.LogsResponse',
+    () => [[1, 'entries', 11, 1, LogEntry.codec]],
+    {
+      decode: (r: BinaryReader, end: number, m: LogsResponse): LogsResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.entries ??= []).push(LogEntry.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LogsResponse, w: Writer): void => {
+        {
+          const a = m.entries
+          if (a != null) for (const e of a) LogEntry.writeField(w, 1, e)
+        }
+      },
+    },
+  )
