@@ -44,6 +44,7 @@ message Metric {
   // underscores and dots, starting with a letter or an underscore.
   string name = 1;
 
+  // Kind selects whether the metric is a counter or a gauge.
   Kind kind = 2;
 
   // Labels are the values a call may label the metric with: letters,
@@ -53,12 +54,16 @@ message Metric {
 
 // MetricTotal is one player's total of one metric and label.
 message MetricTotal {
+  // Name is the metric name.
   string name = 1;
+  // Label is the metric label value.
   string label = 2;
+  // Value is the accumulated total.
   double value = 3;
 }
 
 // MetricTotals are one player's totals for one mod's session.
 message MetricTotals {
+  // Totals lists the player's metric totals.
   repeated MetricTotal totals = 1;
 }

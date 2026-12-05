@@ -206,7 +206,8 @@ func (x *ReadModifierFieldRequest) GetType() FieldType {
 // FieldResponse holds the value ReadField read.
 type FieldResponse struct {
 	unknownFields []byte
-	Value         *FieldValue `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	// Value is the read field value.
+	Value *FieldValue `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 }
 
 func (x *FieldResponse) Reset() {
@@ -222,10 +223,9 @@ func (x *FieldResponse) GetValue() *FieldValue {
 	return nil
 }
 
-// FieldValue is one field's value. The host accepts any numeric case for a
-// numeric type and answers with the case its type reads as: a boolean, a
-// number for a type of 32 bits or less and a handle, an integer for a 64-bit
-// type, a vector or text.
+// FieldValue holds a schema field value. For numeric fields, writes accept
+// any numeric variant; reads return boolean, number (for <=32-bit numbers
+// and entity handles), integer (for 64-bit integers), vector, or text.
 type FieldValue struct {
 	unknownFields []byte
 	// Types that are assignable to Value:
@@ -290,22 +290,27 @@ type isFieldValue_Value interface {
 }
 
 type FieldValue_Boolean struct {
+	// Boolean is a boolean field value.
 	Boolean bool `protobuf:"varint,1,opt,name=boolean,proto3,oneof"`
 }
 
 type FieldValue_Number struct {
+	// Number is a <=32-bit numeric value or entity handle.
 	Number float64 `protobuf:"fixed64,2,opt,name=number,proto3,oneof"`
 }
 
 type FieldValue_Integer struct {
+	// Integer is a 64-bit integer value.
 	Integer int64 `protobuf:"varint,3,opt,name=integer,proto3,oneof"`
 }
 
 type FieldValue_Text struct {
+	// Text is a string field value.
 	Text string `protobuf:"bytes,4,opt,name=text,proto3,oneof"`
 }
 
 type FieldValue_Vector struct {
+	// Vector is a 3D vector field value.
 	Vector *geometry.Vec3 `protobuf:"bytes,5,opt,name=vector,proto3,oneof"`
 }
 
@@ -322,7 +327,8 @@ func (*FieldValue_Vector) isFieldValue_Value() {}
 // FieldListResponse holds the elements ReadFieldList read.
 type FieldListResponse struct {
 	unknownFields []byte
-	Values        []*FieldValue `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	// Values lists the read elements.
+	Values []*FieldValue `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
 }
 
 func (x *FieldListResponse) Reset() {

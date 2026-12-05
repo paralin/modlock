@@ -74,25 +74,31 @@ message ReadModifierFieldRequest {
 
 // FieldResponse holds the value ReadField read.
 message FieldResponse {
+  // Value is the read field value.
   FieldValue value = 1;
 }
 
-// FieldValue is one field's value. The host accepts any numeric case for a
-// numeric type and answers with the case its type reads as: a boolean, a
-// number for a type of 32 bits or less and a handle, an integer for a 64-bit
-// type, a vector or text.
+// FieldValue holds a schema field value. For numeric fields, writes accept
+// any numeric variant; reads return boolean, number (for <=32-bit numbers
+// and entity handles), integer (for 64-bit integers), vector, or text.
 message FieldValue {
   oneof value {
+    // Boolean is a boolean field value.
     bool boolean = 1;
+    // Number is a <=32-bit numeric value or entity handle.
     double number = 2;
+    // Integer is a 64-bit integer value.
     int64 integer = 3;
+    // Text is a string field value.
     string text = 4;
+    // Vector is a 3D vector field value.
     modlock.geometry.Vec3 vector = 5;
   }
 }
 
 // FieldListResponse holds the elements ReadFieldList read.
 message FieldListResponse {
+  // Values lists the read elements.
   repeated FieldValue values = 1;
 }
 

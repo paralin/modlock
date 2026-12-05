@@ -53,22 +53,20 @@ const changeSeconds = 3
 /** noWant leaves a member's hero free. */
 const noWant: Want = {}
 
-/** CastOptions are a mode's answers to its players coming and going. */
+/** CastOptions configures how a Cast manages joining and leaving players. */
 export interface CastOptions<M> {
-  /** join makes the member for a human who finished joining. */
+  /** join creates a member state when a human player finishes connecting. */
   join(connection: Connection): M
-  /** leave ends a member whose connection left the slot. */
+  /** leave cleans up a member when its connection leaves the slot. */
   leave?(member: M, connection: Connection): void
   /**
-   * want is what every member wants, or a function that returns what one
-   * member wants now. Cast calls it once per member each frame, so it should
-   * return a want it keeps rather than make a new one.
+   * want specifies the desired state for all members, or a per-member callback.
+   * Called every frame per member, so prefer returning a cached Want object.
    */
   want?: Want | ((member: M) => Want)
   /**
-   * bots says what to do with a bot: skip leaves it out of the cast, join
-   * makes it a member as a human is, and kick asks the server to remove it,
-   * once per connection. Skip is the default.
+   * bots controls bot handling: 'skip' ignores bots (default), 'join' treats
+   * them as members, and 'kick' issues a server kick once per bot connection.
    */
   bots?: 'skip' | 'join' | 'kick'
 }
@@ -224,11 +222,10 @@ export class Cast<M> {
   }
 
   /**
-   * stranded returns 'any' for a human whose hero is free when the game has
-   * left them on a team without one for changeSeconds since they joined, and
-   * otherwise leaves the hero free. Such a pawn never gets a hero on its own,
-   * while a player still choosing one has no pawn and a spectator stands on
-   * team 1. A bot is left to the game, which seats it.
+   * stranded returns 'any' if a human player has been on team 2 or 3 without a
+   * hero for at least changeSeconds after joining; otherwise returns undefined.
+   * Players still in hero select have no pawn, spectators are on team 1, and
+   * bots are assigned heroes by the game.
    */
   private stranded(seat: Seat<M>, now: number): 'any' | undefined {
     const { pawn } = seat

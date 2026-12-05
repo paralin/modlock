@@ -159,9 +159,9 @@ class PluginCalls {
 // PlayersCalls are the Host calls the players part of the host answers.
 class PlayersCalls {
  public:
-  // Players lists the player slots with a seat, connected or away, in slot
-  // order. The libraries
-  // answer from the last PlayersChanged instead, once one arrived.
+  // Players lists all occupied player slots (connected or away) in slot order.
+  // Client libraries may serve this from the latest PlayersChanged event once
+  // received.
   virtual std::expected<players::PlayersResponse, std::string> Players() = 0;
 
   // Pawn returns the player's pawn this frame: the hero, or the game's
@@ -417,20 +417,15 @@ class FieldsCalls {
   virtual std::expected<fields::FieldResponse, std::string> ReadField(
       const fields::ReadFieldRequest& request) = 0;
 
-  // WriteField writes one schema field of a live entity and sends the change
-  // to the players. The value takes the form ReadField returns for the type.
-  // Text goes only to a symbol field (string_t, such as the m_DialogXMLName of
-  // a point_clientui_world_panel), with {addon} replaced by the mod's content
-  // addon as in an entity's key values; a CUtlString field owns its text and
-  // cannot be written. A write to the match's state sends all of it, so
-  // players already in the match see the change, and a write to a model part,
-  // as ReadField names them, sends the entity. A client builds a client UI
-  // entity's panel only when it creates the entity, so a write to
-  // m_DialogXMLName sends every client a full update on the next frame, which
-  // creates every entity again; the players' game stalls briefly, so write a
-  // layout when it changes, not every frame. It refuses the fields that
-  // name a console line or a script, such as m_iszPrivateVScripts, here and
-  // among the fields CreateEntity writes before spawn.
+  // WriteField updates a schema field on a live entity and networks the
+  // change (matching ReadField's types). String writes only support string_t
+  // symbol fields (with {addon} expanded, e.g.
+  // point_clientui_world_panel.m_DialogXMLName), not CUtlString fields.
+  // Writing match state re-sends full state to connected players; writing
+  // model-part fields re-sends the entity. Writing m_DialogXMLName forces a
+  // full-update entity recreate on all clients (causing a brief stall), so
+  // only write it when it actually changes. Console-command and script fields
+  // (such as m_iszPrivateVScripts) are rejected here and in CreateEntity.
   virtual std::expected<void, std::string> WriteField(const fields::WriteFieldRequest& request) = 0;
 
   // ReadFieldList reads a field that holds a list, such as the m_vecBannedHeroes
@@ -535,11 +530,10 @@ class ModifiersCalls {
 // HeroesCalls are the Host calls the heroes part of the host answers.
 class HeroesCalls {
  public:
-  // SelectHero gives the player a hero on a team, 2 or 3, and returns the
-  // hero's identifier as Pawn.hero reports it. The hero appears on a later
-  // frame. A hero the player picked through the game's Change Hero wins: the
-  // game removes the old hero before it spawns the pick, and a call in that
-  // gap, up to 5 seconds, fails and leaves the pick to land.
+  // SelectHero assigns a hero to the player on team 2 or 3 and returns its
+  // Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
+  // via the game's Change Hero UI, calls during the ~5-second transition fail
+  // so the player's pick takes precedence.
   virtual std::expected<players::HeroResponse, std::string> SelectHero(
       const players::SelectHeroRequest& request) = 0;
 
@@ -593,13 +587,11 @@ class HeroesCalls {
   // call fails, granting nothing, when the ability does not accept it.
   virtual std::expected<void, std::string> GiveItem(const abilities::GiveItemRequest& request) = 0;
 
-  // BuyItem buys an item for the hero as the shop does, under the shop's own
-  // rules and for the souls it charges, or fails and charges nothing when the
-  // shop refuses, as away from the shop or without the souls. With imbue, an
-  // imbuing item strengthens whatever ability the hero holds in that slot, 0
-  // to 3, including one ReplaceAbility put there, which the game's own
-  // buydependentitem refuses; the call fails, buying nothing, when the
-  // ability does not accept it.
+  // BuyItem purchases an item through the shop using the hero's souls,
+  // failing without cost if shop rules disallow it (e.g. out of shop range or
+  // insufficient souls). For imbuing items, imbue targets slot 0-3—including
+  // abilities placed by ReplaceAbility, which buydependentitem normally
+  // rejects—and fails without buying if the ability cannot be imbued.
   virtual std::expected<void, std::string> BuyItem(const abilities::BuyItemRequest& request) = 0;
 
   // TrainAbility trains or upgrades whatever ability the hero holds in a
@@ -620,17 +612,13 @@ class HeroesCalls {
   virtual std::expected<abilities::HeroBuildResponse, std::string> HeroBuild(
       const abilities::HeroBuildRequest& request) = 0;
 
-  // ReplaceAbility puts the ability named ability, untrained unless keep
-  // carries the old one's progress, in the hero's ability slot index, as
-  // Ability.slot, removing the ability there. The game trains and upgrades an
-  // ability in slots 0 to 3 by its slot, so a player holds the upgrade key and
-  // presses the slot's ability key to spend ability points on it, and training
-  // an untrained one costs an ability unlock. A hero change or ResetHero gives
-  // the hero its own abilities again, so a mod that keeps a swap replaces
-  // again then. An ability from another hero loads its models and particles
-  // only if Precache named that hero and those resources before the world
-  // loaded; otherwise its first effect stalls the game on a blocking load and
-  // the game reports an assertion.
+  // ReplaceAbility replaces the hero's ability in slot index (matching
+  // Ability.slot) with the named ability, untrained unless keep transfers the
+  // old ability's progress. Players train and upgrade swapped abilities in
+  // slots 0-3 normally using ability unlocks and points. Swaps are reset by
+  // hero changes or ResetHero. To avoid a blocking-load stall and engine
+  // assertion on first cast, precache the source hero and its resources via
+  // Precache before the world loads.
   virtual std::expected<void, std::string> ReplaceAbility(
       const abilities::ReplaceAbilityRequest& request) = 0;
 
@@ -880,24 +868,21 @@ class RestoresCalls {
 // SeatingCalls are the Host calls the seating part of the host answers.
 class SeatingCalls {
  public:
-  // SetFreeForAll turns free-for-all on or off for the running mod, over the
-  // Manifest's free_for_all default. While on, the host seats each new player
-  // on the smaller team with no team screen, holds friendly fire on every
-  // hero, makes teammates enemies to abilities, projectiles and target
-  // checks, and ignores changeteam commands. The stock hero picker does not
-  // open for a seated player, so the mod gives each seated player whose pawn
-  // has hero 0 a hero with SelectHero. Turning it off releases the friendly
-  // fire holds and restores stock team relations; players keep their teams.
-  // Clients still draw teammates as allies.
+  // SetFreeForAll toggles free-for-all mode at runtime, overriding
+  // Manifest.free_for_all. While enabled, new players are seated on the
+  // smaller team without a team screen (so the mod must assign a hero via
+  // SelectHero when Pawn.hero is 0), changeteam is ignored, friendly fire is
+  // enabled, and teammates are treated as enemies by abilities, projectiles,
+  // and targeting (though clients still draw teammates as allies). Disabling
+  // it restores normal team relations while keeping current teams.
   virtual std::expected<void, std::string> SetFreeForAll(const SetFreeForAllRequest& request) = 0;
 
-  // SetTeamSeating turns team seating on or off for the running mod. While
-  // on, the host seats each player who joins with no team on the smaller
-  // team with no team screen; friendly fire and changeteam stay as the game
-  // has them. The stock hero picker does not open for a seated player, so
-  // the mod gives each seated player whose pawn has hero 0 a hero with
-  // SelectHero. Free-for-all seats players this
-  // way whatever this says. Turning it off leaves players on their teams.
+  // SetTeamSeating toggles automatic team seating for unassigned players
+  // (overridden to on while free-for-all is active). When enabled, new players
+  // are seated on the smaller team without a team screen or hero picker
+  // (assign a hero via SelectHero when Pawn.hero is 0), while friendly fire
+  // and changeteam behave normally. Disabling it leaves existing players on
+  // their teams.
   virtual std::expected<void, std::string> SetTeamSeating(const SetTeamSeatingRequest& request) = 0;
 
  protected:
@@ -1035,8 +1020,8 @@ struct HostCalls {
   std::string_view absent;
 };
 
-// Dispatch runs call on the part that answers the method it names and
-// returns the reply: one lookup by name and one virtual call.
+// Dispatch routes call to the handler implementing the named method and returns
+// its reply (one map lookup plus one virtual call).
 inline Reply Dispatch(const HostCalls& calls, const Call& call) {
   using Handler = Reply (*)(const HostCalls&, const std::string&);
   static const std::unordered_map<std::string_view, Handler> handlers = {
@@ -2765,15 +2750,14 @@ class ModClient {
     return Send<void>("PlayerReturned", event);
   }
 
-  // PlayerLeft reports each joined player leaving the mod, once, when their
-  // seat ends: a bot removed, a human kicked or released by the program that
-  // runs the host, or a human away past the game's limit. A human whose
-  // client merely disconnects is away first. The leave arrives before the
-  // engine frees the slot, so the slot and hero still read, and before the
-  // PlayersChanged that drops them. Modlock then clears what the seat left:
-  // its hero is killed and kept down, and its controller leaves its team. A
-  // disconnect the mod causes during its own event, such as removing a bot,
-  // arrives after that event returns.
+  // PlayerLeft fires once when a joined player's seat ends (bot removed,
+  // human kicked/released by the host application, or away timeout expired;
+  // plain disconnects emit PlayerAway first). It fires before the engine frees
+  // the slot (so slot and hero are still readable) and before the
+  // PlayersChanged that removes them. Modlock then kills the hero, prevents
+  // respawn, and removes the controller from its team. A disconnect triggered
+  // by the mod during its own event (e.g. removing a bot) fires after that
+  // event returns.
   std::expected<void, std::string> PlayerLeft(const players::PlayerLeftEvent& event) {
     return Send<void>("PlayerLeft", event);
   }

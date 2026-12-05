@@ -1213,14 +1213,12 @@ type Node struct {
 	// "inventory.xml": one or more segments of letters, digits, '_', '-' and
 	// '.', none of them "..", ending in ".xml".
 	Layout string `protobuf:"bytes,7,opt,name=layout,proto3" json:"layout,omitempty"`
-	// Data is the JSON value a layout's script reads, or a route's value. The
-	// renderer sets a layout's data as the modlock_data attribute of its panel
-	// before loading the layout, and each route as the attribute
-	// modlock_route_<route> of every layout of the mod. After a draw that
-	// changes any of them it plays the sound event "modlock_data_changed",
-	// which no sound has, so a script that registers for the unhandled
-	// PlaySoundEffect event hears it and reads its attributes again. The
-	// Panorama library scripts/modlock/layout.js does both for a layout.
+	// Data is a JSON string passed to a layout's script or a route node. The
+	// renderer sets a layout's data on its panel's modlock_data attribute before
+	// loading, and sets each route on modlock_route_<route> across all of the
+	// mod's layouts. Whenever any value changes, it emits the silent sound event
+	// "modlock_data_changed" so scripts listening for PlaySoundEffect know to
+	// re-read attributes (handled automatically by scripts/modlock/layout.js).
 	Data string `protobuf:"bytes,8,opt,name=data,proto3" json:"data,omitempty"`
 	// HideHud lists the parts of the game's own HUD the renderer hides while
 	// the root holds them; only the root's list counts. A part shows again once
@@ -1316,35 +1314,29 @@ type Node struct {
 	// counts. Aiming returns once no mod's root frees the cursor, so a mod that
 	// stops, a reset and a player who leaves all give the mouse back.
 	FreeCursor bool `protobuf:"varint,31,opt,name=free_cursor,json=freeCursor,proto3" json:"freeCursor,omitempty"`
-	// FreeCursorAsks counts the mod's explicit asks for the cursor. The player
-	// can put the cursor away with the game's own keys, and that choice holds
-	// until the count rises: a rise shows the cursor again while the root frees
-	// it, and a screen that changes anything else leaves the player's choice be.
+	// FreeCursorAsks counts explicit requests to show the cursor. If the player
+	// dismisses the cursor manually, it stays hidden on subsequent redraws until
+	// this counter increments while free_cursor is true.
 	FreeCursorAsks uint32 `protobuf:"varint,33,opt,name=free_cursor_asks,json=freeCursorAsks,proto3" json:"freeCursorAsks,omitempty"`
-	// Cues are sounds the player's game plays for them alone, each once; only
-	// the root's list counts. The renderer plays each cue numbered above the
-	// newest it has played for the mod, notes the list it first sees without
-	// playing it, so a reloaded renderer plays nothing old, and plays a new UI
-	// lifetime's list from its start. The list keeps only the last few cues.
+	// Cues are one-shot client-side sounds (root node only). The renderer plays
+	// cues numbered higher than the last played cue, ignores any cues already
+	// present when it first attaches (so reloads do not replay old sounds), and
+	// plays from the start on a new UI lifetime. Keep only recent cues in the
+	// list.
 	Cues []*Cue `protobuf:"bytes,36,rep,name=cues,proto3" json:"cues,omitempty"`
 	// Timelines are the root's timed presentations, by id; only the root's
 	// list counts.
 	Timelines []*Timeline `protobuf:"bytes,56,rep,name=timelines,proto3" json:"timelines,omitempty"`
-	// AbilityBarPresses asks for clicks on the game's own ability bar: a click
-	// on the icon or the upgrade pips of the ability in slot N, 0 to 3, reaches
-	// the mod as a press of the node "ability:N", which no element's id can be.
-	// The renderer's stock guard sends one press per click while it may hold
-	// the game's HUD, so a handler left by an ended session sends nothing. Only
-	// the root's flag counts.
+	// AbilityBarPresses (root node only) forwards clicks on the game's ability
+	// bar icons or upgrade pips (slots 0-3) as UiPressEvent presses with node id
+	// "ability:N" (reserved, cannot be used by mod nodes). Guarded against stale
+	// session handlers so ended sessions emit nothing.
 	AbilityBarPresses bool `protobuf:"varint,37,opt,name=ability_bar_presses,json=abilityBarPresses,proto3" json:"abilityBarPresses,omitempty"`
-	// AbilityDisplay shows abilities in place of the ones the game shows for a
-	// player's hero: on that player's row of the game's Tab screen, and for the
-	// row marked own, on the player's own ability bar too. The game draws those
-	// from the hero's standard abilities by slot, so an ability the mod gave
-	// with replaceAbility shows as the one it replaced. The renderer's stock
-	// guard draws them in the game's own frame, ring and pips, opens the game's
-	// ability window for them, and gives the game's own back once the screen
-	// stops asking or it may no longer hold the HUD. Only the root's rows count.
+	// AbilityDisplay (root node only) overrides ability icons, frames, upgrade
+	// pips, and tooltips on the Tab scoreboard—and on the player's own ability
+	// bar for the row with own=true—allowing abilities swapped via
+	// ReplaceAbility to display properly. Reverts to the game's defaults when
+	// removed or when the session ends.
 	AbilityDisplay []*AbilityRow `protobuf:"bytes,38,rep,name=ability_display,json=abilityDisplay,proto3" json:"abilityDisplay,omitempty"`
 	// Clock runs a label's time in the player's game, so the tree stays the
 	// same while the time changes. The label shows the time in place of its
@@ -1356,13 +1348,10 @@ type Node struct {
 	// chat box's state in the player's game; a renderer that finds no chat box
 	// always shows the node.
 	HideInChat bool `protobuf:"varint,40,opt,name=hide_in_chat,json=hideInChat,proto3" json:"hideInChat,omitempty"`
-	// Speaking shows the node only while the player sees this player name
-	// speak on voice chat, and for a moment after, so a pause between words
-	// does not blink it. The renderer reads the voice marks the game keeps on
-	// the stock top bar's player panels, which stay while a mod hides the top
-	// bar, and knows each player by the name the top bar shows; a renderer
-	// that finds no top bar hides the node. A mod marks who is talking this
-	// way without drawing the tree again as voices start and stop.
+	// Speaking shows the node only while the named player is speaking in voice
+	// chat (with a short hold to avoid flickering between words), tracked via
+	// the game's top-bar player panels even if the top bar is hidden. Hidden if
+	// no top bar is found.
 	Speaking string `protobuf:"bytes,41,opt,name=speaking,proto3" json:"speaking,omitempty"`
 	// Menu configures the local lifetime of a menu's children.
 	Menu *Menu `protobuf:"bytes,42,opt,name=menu,proto3" json:"menu,omitempty"`
@@ -1826,22 +1815,27 @@ type isNode_Input interface {
 }
 
 type Node_TextEntry struct {
+	// TextEntry configures a text input field.
 	TextEntry *TextEntry `protobuf:"bytes,19,opt,name=text_entry,json=textEntry,proto3,oneof"`
 }
 
 type Node_Slider struct {
+	// Slider configures a numeric slider.
 	Slider *Slider `protobuf:"bytes,20,opt,name=slider,proto3,oneof"`
 }
 
 type Node_Toggle struct {
+	// Toggle configures a boolean toggle switch.
 	Toggle *Toggle `protobuf:"bytes,21,opt,name=toggle,proto3,oneof"`
 }
 
 type Node_Dropdown struct {
+	// Dropdown configures a selection dropdown.
 	Dropdown *Dropdown `protobuf:"bytes,22,opt,name=dropdown,proto3,oneof"`
 }
 
 type Node_Range struct {
+	// Range configures a multi-handle range slider.
 	Range *Range `protobuf:"bytes,53,opt,name=range,proto3,oneof"`
 }
 
@@ -1855,21 +1849,16 @@ func (*Node_Dropdown) isNode_Input() {}
 
 func (*Node_Range) isNode_Input() {}
 
-// List is a scrolling list of keyed rows, which may hold far more rows than a
-// tree holds nodes. The mod keeps every row in order and sends here only the
-// window of rows the player's renderer asked for with a UiWindowEvent, with
-// the list's total, so the screen carries only the rows near the visible box
-// and the renderer builds a panel only for those. Showing a list, or scrolling
-// it, costs the window and not the list. The list scrolls with the mouse wheel
-// over it.
+// List is a virtualized scrolling list of keyed rows. The mod maintains the
+// full ordered list and sends only the visible window requested by
+// UiWindowEvent along with total, so network and panel costs scale with
+// window size rather than total rows.
 //
-// The list takes the keyboard and controller as one panel and holds which
-// row has the focus by key, so the focus stays on its row as rows arrive,
-// leave or move, and passes to the next row, or the one before the last,
-// when its own row leaves. The player chooses the focused row with Enter or
-// the controller's confirm, or any row by clicking it, and the mod hears its
-// key as the list's input. The mod's selected names the row it draws as
-// chosen.
+// Keyboard and controller navigation treat the list as a single focusable
+// panel, tracking focus by row key across insertions, removals, and reorders
+// (falling back to the next row, or previous if last, when the focused row
+// is removed). Activating a row via click, Enter, or controller confirm
+// emits a UiInputEvent with that row's key; selected marks the chosen row.
 type List struct {
 	unknownFields []byte
 	// Row is the template each row draws: its nodes, at most 16, with the node
@@ -1883,14 +1872,18 @@ type List struct {
 	RowHeight float32 `protobuf:"fixed32,2,opt,name=row_height,json=rowHeight,proto3" json:"rowHeight,omitempty"`
 	// First is the place of rows[0] in the whole list, and Total the number of
 	// rows the list holds, at most 20,000.
+	// First is the zero-based index of the first row in rows.
 	First uint32 `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	// Total is the total number of rows in the list (at most 20,000).
 	Total uint32 `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
 	// Rows holds the rows in the window the renderer asked for, in order: at
 	// most 256, each key distinct.
 	Rows []*Row `protobuf:"bytes,5,rep,name=rows,proto3" json:"rows,omitempty"`
 	// FocusStyle is laid over the focused row's own style, and SelectedStyle
 	// over the selected row's.
-	FocusStyle    *Style `protobuf:"bytes,6,opt,name=focus_style,json=focusStyle,proto3" json:"focusStyle,omitempty"`
+	// FocusStyle is the style applied to the focused row (takes precedence over selected_style).
+	FocusStyle *Style `protobuf:"bytes,6,opt,name=focus_style,json=focusStyle,proto3" json:"focusStyle,omitempty"`
+	// SelectedStyle is the style applied to the selected row.
 	SelectedStyle *Style `protobuf:"bytes,7,opt,name=selected_style,json=selectedStyle,proto3" json:"selectedStyle,omitempty"`
 	// Selected is the key of the row the mod draws as chosen, or empty when
 	// the list holds no such row.
@@ -2020,7 +2013,9 @@ type UiWindowEvent struct {
 	Node string `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
 	// First is the place of the first row, and count the number of rows, at
 	// most 256.
+	// First is the zero-based index of the first requested row.
 	First uint32 `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	// Count is the number of rows requested (at most 256).
 	Count uint32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
 	// Focus is the key of the row that has the focus, or empty for none.
 	Focus string `protobuf:"bytes,5,opt,name=focus,proto3" json:"focus,omitempty"`
@@ -2067,13 +2062,11 @@ func (x *UiWindowEvent) GetFocus() string {
 	return ""
 }
 
-// Binding sets parts of one panel of a layout. A property the binding leaves
-// unset keeps the author's value, and one it stops setting returns to it. The
-// renderer looks the panel up only within the layout's own panel, so a
-// binding reaches no other mod's panels and none of the game's. A panel the
-// layout lacks leaves that binding undrawn, which the renderer logs once, and
-// the rest drawn. When the game builds the layout again, the renderer finds
-// the panels again and applies every binding.
+// Binding overrides properties on a named panel inside a layout. Unset or
+// cleared properties keep or revert to the layout's authored values. Lookups
+// are scoped to this layout's subtree; missing panels are logged once and
+// skipped without affecting other bindings, and bindings reapply
+// automatically if the layout reloads.
 type Binding struct {
 	unknownFields []byte
 	// Panel is the panel's id in the layout: one to 64 letters, digits, '_',
@@ -2083,11 +2076,10 @@ type Binding struct {
 	Text *string `protobuf:"bytes,2,opt,name=text,proto3,oneof" json:"text,omitempty"`
 	// Visible shows or hides the panel.
 	Visible *bool `protobuf:"varint,3,opt,name=visible,proto3,oneof" json:"visible,omitempty"`
-	// Press makes the panel's press reach the mod as a press of the layout
-	// node, as a layout's script sends one, with the panel's id as its action
-	// and no payload. A layout that holds any binding takes presses only from
-	// the bindings that press, so a press of a panel the mod no longer binds is
-	// refused, and so is one its script sends.
+	// Press forwards clicks on the bound panel as UiPressEvent on the layout
+	// node, using the panel id as action and an empty payload. When a layout has
+	// any bindings, only panels with press=true can emit presses (script-sent
+	// presses and unbound panels are rejected).
 	Press bool `protobuf:"varint,4,opt,name=press,proto3" json:"press,omitempty"`
 	// Token is localized text, as a label's token is: '#' then letters, digits,
 	// '_', '-' and '.', shown in the player's language in place of text.
@@ -2442,11 +2434,14 @@ type TimelineStep struct {
 	// earlier step gave them. A style change eases by the node's transition. As with
 	// hover, the style sets only the properties that a node's own style sets
 	// or that have a resting value to return to when the look ends.
+	// Classes lists the CSS classes applied during this timeline step.
 	Classes []string `protobuf:"bytes,3,rep,name=classes,proto3" json:"classes,omitempty"`
-	Style   *Style   `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
+	// Style holds the style overrides applied during this timeline step.
+	Style *Style `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
 	// Sound is a game sound event to play at the step, named as Node's sound
 	// is, cut after seconds unless seconds is zero.
-	Sound   string  `protobuf:"bytes,5,opt,name=sound,proto3" json:"sound,omitempty"`
+	Sound string `protobuf:"bytes,5,opt,name=sound,proto3" json:"sound,omitempty"`
+	// Seconds is the step duration in seconds (0 means indefinite).
 	Seconds float32 `protobuf:"fixed32,6,opt,name=seconds,proto3" json:"seconds,omitempty"`
 }
 
@@ -2635,8 +2630,9 @@ type Slider struct {
 	unknownFields []byte
 	// Value is the number the slider holds.
 	Value float32 `protobuf:"fixed32,1,opt,name=value,proto3" json:"value,omitempty"`
-	// Min and Max bound the value; a max no greater than min means 0 to 1.
+	// Min is the minimum slider value (if max <= min, defaults to 0..1).
 	Min float32 `protobuf:"fixed32,2,opt,name=min,proto3" json:"min,omitempty"`
+	// Max is the maximum slider value (if max <= min, defaults to 0..1).
 	Max float32 `protobuf:"fixed32,3,opt,name=max,proto3" json:"max,omitempty"`
 	// Step is the distance between the values the slider stops at; zero lets
 	// it stop anywhere.
@@ -2764,20 +2760,19 @@ func (x *Dropdown) GetSelected() uint32 {
 	return 0
 }
 
-// Range is a track with several handles the player drags along it, such as
-// a minimum, a favored value and a maximum. The handles share the track's
-// bounds and step and keep their order: a handle stops at its neighbors.
-// While the player holds a handle the renderer moves it, and a redraw leaves
-// it alone; the mod hears the handles move as they go and where every handle
-// ended up when the player lets go, and a cancelled hold puts the handles
-// back.
+// Range is a multi-handle slider track (e.g. min, target, max). Handles
+// share min, max, and step and cannot cross each other. While a handle is
+// dragged, redraws do not overwrite its position; the mod receives live move
+// events and final release values, or the handles revert if the drag is
+// cancelled.
 type Range struct {
 	unknownFields []byte
 	// Handles are the track's handles in order along it, one to eight, each
 	// at least the one before.
 	Handles []*RangeHandle `protobuf:"bytes,1,rep,name=handles,proto3" json:"handles,omitempty"`
-	// Min and Max bound every handle; a max no greater than min means 0 to 1.
+	// Min is the minimum range value (if max <= min, defaults to 0..1).
 	Min float32 `protobuf:"fixed32,2,opt,name=min,proto3" json:"min,omitempty"`
+	// Max is the maximum range value (if max <= min, defaults to 0..1).
 	Max float32 `protobuf:"fixed32,3,opt,name=max,proto3" json:"max,omitempty"`
 	// Step is the distance between the values a handle stops at; zero lets it
 	// stop anywhere.
@@ -2978,19 +2973,26 @@ type Style struct {
 	BorderColor uint32 `protobuf:"fixed32,20,opt,name=border_color,json=borderColor,proto3" json:"borderColor,omitempty"`
 	// X and Y place the node at an offset from its parent's top left corner,
 	// in pixels or a percent of the parent, outside the parent's flow.
+	// X is the horizontal position in pixels or percent of parent.
 	X *Length `protobuf:"bytes,21,opt,name=x,proto3" json:"x,omitempty"`
+	// Y is the vertical position in pixels or percent of parent.
 	Y *Length `protobuf:"bytes,22,opt,name=y,proto3" json:"y,omitempty"`
-	// MinWidth, MaxWidth, MinHeight and MaxHeight bound the node's size.
-	MinWidth  *Length `protobuf:"bytes,23,opt,name=min_width,json=minWidth,proto3" json:"minWidth,omitempty"`
-	MaxWidth  *Length `protobuf:"bytes,24,opt,name=max_width,json=maxWidth,proto3" json:"maxWidth,omitempty"`
+	// MinWidth is the minimum width of the node.
+	MinWidth *Length `protobuf:"bytes,23,opt,name=min_width,json=minWidth,proto3" json:"minWidth,omitempty"`
+	// MaxWidth is the maximum width of the node.
+	MaxWidth *Length `protobuf:"bytes,24,opt,name=max_width,json=maxWidth,proto3" json:"maxWidth,omitempty"`
+	// MinHeight is the minimum height of the node.
 	MinHeight *Length `protobuf:"bytes,25,opt,name=min_height,json=minHeight,proto3" json:"minHeight,omitempty"`
+	// MaxHeight is the maximum height of the node.
 	MaxHeight *Length `protobuf:"bytes,26,opt,name=max_height,json=maxHeight,proto3" json:"maxHeight,omitempty"`
 	// ZIndex draws the node above its siblings with a lower index; zero keeps
 	// the drawing order.
 	ZIndex int32 `protobuf:"varint,27,opt,name=z_index,json=zIndex,proto3" json:"zIndex,omitempty"`
 	// OverflowX and OverflowY decide what happens to children that do not fit
 	// across and down.
+	// OverflowX controls horizontal overflow behavior.
 	OverflowX Overflow `protobuf:"varint,28,opt,name=overflow_x,json=overflowX,proto3" json:"overflowX,omitempty"`
+	// OverflowY controls vertical overflow behavior.
 	OverflowY Overflow `protobuf:"varint,29,opt,name=overflow_y,json=overflowY,proto3" json:"overflowY,omitempty"`
 	// Gradient fills the node with a gradient in place of its background.
 	Gradient *Gradient `protobuf:"bytes,30,opt,name=gradient,proto3" json:"gradient,omitempty"`
@@ -3433,10 +3435,14 @@ func (*Clip_Radial) isClip_Shape() {}
 // from its top or left edge.
 type ClipRect struct {
 	unknownFields []byte
-	Top           float32 `protobuf:"fixed32,1,opt,name=top,proto3" json:"top,omitempty"`
-	Right         float32 `protobuf:"fixed32,2,opt,name=right,proto3" json:"right,omitempty"`
-	Bottom        float32 `protobuf:"fixed32,3,opt,name=bottom,proto3" json:"bottom,omitempty"`
-	Left          float32 `protobuf:"fixed32,4,opt,name=left,proto3" json:"left,omitempty"`
+	// Top is the top edge offset.
+	Top float32 `protobuf:"fixed32,1,opt,name=top,proto3" json:"top,omitempty"`
+	// Right is the right edge offset.
+	Right float32 `protobuf:"fixed32,2,opt,name=right,proto3" json:"right,omitempty"`
+	// Bottom is the bottom edge offset.
+	Bottom float32 `protobuf:"fixed32,3,opt,name=bottom,proto3" json:"bottom,omitempty"`
+	// Left is the left edge offset.
+	Left float32 `protobuf:"fixed32,4,opt,name=left,proto3" json:"left,omitempty"`
 }
 
 func (x *ClipRect) Reset() {
@@ -3583,8 +3589,9 @@ func (x *GradientStop) GetColor() uint32 {
 // Shadow is a soft shadow under text or around a box.
 type Shadow struct {
 	unknownFields []byte
-	// X and Y offset the shadow, in pixels.
+	// X is the horizontal shadow offset in pixels.
 	X float32 `protobuf:"fixed32,1,opt,name=x,proto3" json:"x,omitempty"`
+	// Y is the vertical shadow offset in pixels.
 	Y float32 `protobuf:"fixed32,2,opt,name=y,proto3" json:"y,omitempty"`
 	// Blur softens the shadow's edge, in pixels.
 	Blur float32 `protobuf:"fixed32,3,opt,name=blur,proto3" json:"blur,omitempty"`
@@ -3647,8 +3654,9 @@ func (x *Shadow) GetInset() bool {
 // Transform moves, scales and rotates a node as drawn.
 type Transform struct {
 	unknownFields []byte
-	// TranslateX and TranslateY move the node, in pixels.
+	// TranslateX is the horizontal translation in pixels.
 	TranslateX float32 `protobuf:"fixed32,1,opt,name=translate_x,json=translateX,proto3" json:"translateX,omitempty"`
+	// TranslateY is the vertical translation in pixels.
 	TranslateY float32 `protobuf:"fixed32,2,opt,name=translate_y,json=translateY,proto3" json:"translateY,omitempty"`
 	// ScaleX and ScaleY scale the node; unset is 1.
 	ScaleX *float32 `protobuf:"fixed32,3,opt,name=scale_x,json=scaleX,proto3,oneof" json:"scaleX,omitempty"`
@@ -3769,10 +3777,14 @@ func (x *Transition) GetCurve() *Curve {
 // to 1; a y outside 0 to 1 overshoots.
 type Curve struct {
 	unknownFields []byte
-	X1            float32 `protobuf:"fixed32,1,opt,name=x1,proto3" json:"x1,omitempty"`
-	Y1            float32 `protobuf:"fixed32,2,opt,name=y1,proto3" json:"y1,omitempty"`
-	X2            float32 `protobuf:"fixed32,3,opt,name=x2,proto3" json:"x2,omitempty"`
-	Y2            float32 `protobuf:"fixed32,4,opt,name=y2,proto3" json:"y2,omitempty"`
+	// X1 is the first control point's X coordinate (0 to 1).
+	X1 float32 `protobuf:"fixed32,1,opt,name=x1,proto3" json:"x1,omitempty"`
+	// Y1 is the first control point's Y coordinate.
+	Y1 float32 `protobuf:"fixed32,2,opt,name=y1,proto3" json:"y1,omitempty"`
+	// X2 is the second control point's X coordinate (0 to 1).
+	X2 float32 `protobuf:"fixed32,3,opt,name=x2,proto3" json:"x2,omitempty"`
+	// Y2 is the second control point's Y coordinate.
+	Y2 float32 `protobuf:"fixed32,4,opt,name=y2,proto3" json:"y2,omitempty"`
 }
 
 func (x *Curve) Reset() {
@@ -4653,7 +4665,8 @@ func (x *Measured) GetBounds() *Bounds {
 // UiRequest changes the interface the mod shows one player.
 type UiRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Change updates the player's tree.
 	Change *Change `protobuf:"bytes,2,opt,name=change,proto3" json:"change,omitempty"`
 }

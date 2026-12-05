@@ -9,7 +9,7 @@ option go_package = "github.com/paralin/modlock/src/gameinterop/engine;engine";
 
 // SoundStart matches native CMsgSosStartSoundEvent, game event 208.
 message SoundStart {
-  // Guid names this playing sound to later SoundParams and SoundStop messages.
+  // Guid identifies this sound instance for subsequent SoundParams and SoundStop messages.
   optional int32 soundevent_guid = 1;
 
   // Hash is the sound event name's MurmurHash2, as SoundEventHash computes it.

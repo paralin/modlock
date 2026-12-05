@@ -109,9 +109,9 @@ export const Lane_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
- * MovementSample is one watched hero's movement on one tick, as the game keeps
- * it. A hero whose position, velocity or ground the game does not provide has
- * no sample; another field the game did not provide is absent or zero.
+ * MovementSample captures a watched hero's movement state on a single tick.
+ * No sample is emitted if position, velocity, or grounded state is
+ * unavailable; other unavailable fields are omitted or zero.
  *
  * @generated from message modlock.wasm.movement.MovementSample
  */
@@ -133,25 +133,40 @@ export interface MovementSample {
    */
   velocity?: Vec3
   /**
-   * Grounded is true while the hero stands on something. Sliding, Mantling,
-   * Climbing and Dashing are the game's movement states.
+   * Grounded is true when the hero is standing on ground.
    */
   grounded?: boolean
+  /**
+   * Sliding is true when the hero is sliding.
+   */
   sliding?: boolean
+  /**
+   * Mantling is true when the hero is mantling.
+   */
   mantling?: boolean
+  /**
+   * Climbing is true when the hero is climbing.
+   */
   climbing?: boolean
+  /**
+   * Dashing is true when the hero is dashing.
+   */
   dashing?: boolean
   /**
-   * JumpAbility is the hero's jump ability, and WallJumps the game's count of
-   * consecutive wall jumps on it.
+   * JumpAbility is the jump ability entity handle.
    */
   jumpAbility?: number
+  /**
+   * WallJumps is the number of consecutive wall jumps performed.
+   */
   wallJumps?: number
   /**
-   * MantleAbility is the hero's mantle ability, and MantleStart the game time
-   * its latest mantle began.
+   * MantleAbility is the mantle ability entity handle.
    */
   mantleAbility?: number
+  /**
+   * MantleStart is the match time when the latest mantle began.
+   */
   mantleStart?: number
   /**
    * WallContact is where the hero was when the jump ability last found a wall
@@ -191,9 +206,9 @@ export interface MovementSample {
    */
   command?: MovementCommand
   /**
-   * Interactions are the map objects the hero collected or broke since the
-   * last tick, as the game's own completion named the hero. A hero who stood
-   * by, or only benefited from another's pickup, has none.
+   * Interactions lists map objects collected or broken by this hero since the
+   * last tick (excluding bystanders or teammates who only received shared
+   * pickup benefits).
    */
   interactions?: Interaction[]
 }
@@ -426,6 +441,9 @@ export const MovementSample: MessageType<MovementSample> =
  * @generated from message modlock.wasm.movement.Interaction
  */
 export interface Interaction {
+  /**
+   * Kind identifies the type of map object interaction.
+   */
   kind?: InteractionKind
   /**
    * Entity is the object's entity handle, which names it within this world
@@ -436,8 +454,12 @@ export interface Interaction {
    * DesignerName is the object's entity class, such as citadel_pickup_health,
    * and SubclassId the hash of its subclass, such as the healing bat's
    * citadel_pickup_health_float_in_world.
+   * DesignerName is the object's Hammer designer name.
    */
   designerName?: string
+  /**
+   * SubclassId is the object's game-data subclass ID.
+   */
   subclassId?: number
   /**
    * Origin is where the object stood before the interaction moved it: a
@@ -536,10 +558,11 @@ export const Interaction: MessageType<Interaction> =
   )
 
 /**
- * MovementCommand is the movement a player commanded over one tick. The
- * server runs a player's commands as they arrive, so a tick may run several
- * or none: every press among them is kept once, and a tick that ran none
- * holds the last buttons without pressing them again.
+ * MovementCommand summarizes a player's input over one tick. Because the
+ * server processes commands as they arrive, a tick may execute zero or more
+ * commands: edge presses are deduplicated across commands in the tick, and
+ * ticks with no commands retain the last held buttons without re-triggering
+ * presses.
  *
  * @generated from message modlock.wasm.movement.MovementCommand
  */
@@ -548,15 +571,28 @@ export interface MovementCommand {
    * Held, Changed and Scroll are the game's InButtonState masks as Buttons
    * bits: the buttons down, the buttons that went down or up, and the
    * presses of scroll-wheel buttons.
+   * Held is the bitmask of buttons held at the end of the tick.
    */
   held?: bigint
+  /**
+   * Changed is the bitmask of buttons pressed during the tick.
+   */
   changed?: bigint
+  /**
+   * Scroll is the bitmask of scroll-wheel button presses during the tick.
+   */
   scroll?: bigint
   /**
-   * Forward, Left and Up are the movement axes, from -1 to 1.
+   * Forward is the forward/backward movement axis (-1 to 1).
    */
   forward?: number
+  /**
+   * Left is the strafe left/right movement axis (-1 to 1).
+   */
   left?: number
+  /**
+   * Up is the vertical movement axis (-1 to 1).
+   */
   up?: number
   /**
    * Grounded is true when the hero stood on something as the tick began.
@@ -718,6 +754,9 @@ export const LandedEvent: MessageType<LandedEvent> =
  * @generated from message modlock.wasm.movement.TeleportRequest
  */
 export interface TeleportRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Position is the hero's new origin.
@@ -797,6 +836,9 @@ export const TeleportRequest: MessageType<TeleportRequest> =
  * @generated from message modlock.wasm.movement.ZiplineRequest
  */
 export interface ZiplineRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Lane is the lane whose zipline the hero rides.
@@ -852,6 +894,9 @@ export const ZiplineRequest: MessageType<ZiplineRequest> =
  * @generated from message modlock.wasm.movement.MovePlayerRequest
  */
 export interface MovePlayerRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Position is the hero's new origin.
@@ -932,7 +977,13 @@ export const MovePlayerRequest: MessageType<MovePlayerRequest> =
  * @generated from message modlock.wasm.movement.SteerRequest
  */
 export interface SteerRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
+  /**
+   * Steering is the movement command and pose to apply, or unset to release.
+   */
   steering?: Steering
 }
 
@@ -980,13 +1031,23 @@ export const SteerRequest: MessageType<SteerRequest> =
  * @generated from message modlock.wasm.movement.Steering
  */
 export interface Steering {
+  /**
+   * Command is the recorded movement command to execute.
+   */
   command?: MovementCommand
   /**
    * Position, Velocity and Grounded are the pose the next step ends on; the
    * steps after it move on from there.
+   * Position is the resulting world position after the step.
    */
   position?: Vec3
+  /**
+   * Velocity is the resulting velocity after the step.
+   */
   velocity?: Vec3
+  /**
+   * Grounded is whether the hero is grounded after the step.
+   */
   grounded?: boolean
   /**
    * Facing is where the command looks, which aims the hero and its animation.
@@ -1066,7 +1127,13 @@ export const Steering: MessageType<Steering> =
  * @generated from message modlock.wasm.movement.DriveRequest
  */
 export interface DriveRequest {
+  /**
+   * Player is the target bot player slot.
+   */
   player?: number
+  /**
+   * Command is the drive command to apply, or unset to release the bot.
+   */
   command?: DriveCommand
 }
 
@@ -1122,8 +1189,12 @@ export interface DriveCommand {
   /**
    * Forward and Left are the movement axes, from -1 to 1, relative to the
    * facing's yaw.
+   * Forward is the forward/backward input (-1 to 1).
    */
   forward?: number
+  /**
+   * Left is the strafe left/right input (-1 to 1).
+   */
   left?: number
   /**
    * Held holds down these buttons on every tick.
@@ -1203,6 +1274,9 @@ export const DriveCommand: MessageType<DriveCommand> =
  * @generated from message modlock.wasm.movement.SetVelocityRequest
  */
 export interface SetVelocityRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Velocity is the hero's new motion in units per second.
@@ -1258,7 +1332,13 @@ export const SetVelocityRequest: MessageType<SetVelocityRequest> =
  * @generated from message modlock.wasm.movement.WatchMovementRequest
  */
 export interface WatchMovementRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
+  /**
+   * Watch enables or disables movement sample events for this player.
+   */
   watch?: boolean
 }
 
@@ -1311,6 +1391,9 @@ export const WatchMovementRequest: MessageType<WatchMovementRequest> =
  * @generated from message modlock.wasm.movement.StepMovementRequest
  */
 export interface StepMovementRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * State is the state block the hero's next command steps from, at most 256
@@ -1369,6 +1452,9 @@ export const StepMovementRequest: MessageType<StepMovementRequest> =
  * @generated from message modlock.wasm.movement.StepStateResponse
  */
 export interface StepStateResponse {
+  /**
+   * State is the hero's current step-movement state.
+   */
   state?: StepState
 }
 
@@ -1405,7 +1491,8 @@ export const StepStateResponse: MessageType<StepStateResponse> =
   )
 
 /**
- * StepState is where a hero the step module took stands.
+ * StepState reports the current state of a hero controlled by the step
+ * module.
  *
  * @generated from message modlock.wasm.movement.StepState
  */
@@ -1530,7 +1617,7 @@ export const StepRunning: MessageType<StepRunning> =
   )
 
 /**
- * StepFailed is a hero the step module failed for.
+ * StepFailed describes why the step module failed for a hero.
  *
  * @generated from message modlock.wasm.movement.StepFailed
  */

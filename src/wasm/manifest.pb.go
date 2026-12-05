@@ -130,11 +130,10 @@ const (
 	// Quake collision, maps/<map>.bsp, a version 29 BSP. Heroes are solid
 	// boxes to each other, and a landing raises a Landed event.
 	Movement_MODEL_QUAKEWORLD Movement_Model = 1
-	// MODEL_STEP moves each hero the mod hands to StepMovement with the step
-	// module named by step, one command at a time, and every other hero by
-	// the game's own movement. A step is a pure function of the command, the
-	// hero's motion and the hero's state block, so a player's game that runs
-	// the same module can predict it exactly.
+	// MODEL_STEP runs the WASM module specified by step for heroes assigned via
+	// StepMovement (one user command at a time), leaving other heroes on native
+	// movement. Each step is a pure function of the command, hero motion, and
+	// hero state block, allowing exact client-side prediction.
 	Movement_MODEL_STEP Movement_Model = 2
 )
 
@@ -251,10 +250,10 @@ type Manifest struct {
 	// Metrics are the measures the mod keeps for each player, which the mod
 	// adds to with AddMetric.
 	Metrics []*metrics.Metric `protobuf:"bytes,11,rep,name=metrics,proto3" json:"metrics,omitempty"`
-	// FreeForAll starts the mod in free-for-all: the game shows no team screen,
-	// the host seats each new player on the smaller team, where the mod gives
-	// them a hero with SelectHero, and every hero can damage every other. The mod can change it
-	// while it runs with SetFreeForAll. Meant for dedicated servers.
+	// FreeForAll starts the mod in free-for-all mode (intended for dedicated
+	// servers): skips the team screen, auto-assigns players to the smaller team
+	// (where the mod must assign a hero via SelectHero), and enables damage
+	// between all heroes. Can be toggled at runtime with SetFreeForAll.
 	FreeForAll bool `protobuf:"varint,12,opt,name=free_for_all,json=freeForAll,proto3" json:"freeForAll,omitempty"`
 	// ContentAddon names the content addon the built mod ships: its slug and
 	// the first eight hex digits of a digest of its content sources, as
@@ -265,10 +264,10 @@ type Manifest struct {
 	// Boards are the rankings the mod reports scores to through the host's
 	// scores service.
 	Boards []*scores.Board `protobuf:"bytes,14,rep,name=boards,proto3" json:"boards,omitempty"`
-	// Services are the services the mod calls with CallService, by name only;
-	// the host learns no methods. A host refuses to start a mod when a service
-	// it needs has no provider, and starts it without an optional one, whose
-	// calls then fail.
+	// Services declares external services the mod calls via CallService (by
+	// service name only; individual methods are not declared). The host refuses
+	// to start if a required service has no provider, while missing optional
+	// services allow startup and fail at call time.
 	Services []*Service `protobuf:"bytes,15,rep,name=services,proto3" json:"services,omitempty"`
 	// Persist are the record types the mod keeps for each player through the
 	// host's persist service, such as stats or unlocks, up to 8.
@@ -426,7 +425,8 @@ func (x *Service) GetOptional() bool {
 // Movement selects the movement model heroes walk and jump with.
 type Movement struct {
 	unknownFields []byte
-	Model         Movement_Model `protobuf:"varint,1,opt,name=model,proto3" json:"model,omitempty"`
+	// Model selects the movement model used by the mod.
+	Model Movement_Model `protobuf:"varint,1,opt,name=model,proto3" json:"model,omitempty"`
 	// Scale is game units per Quake unit; zero means 1.
 	Scale float32 `protobuf:"fixed32,2,opt,name=scale,proto3" json:"scale,omitempty"`
 	// Step is the step module MODEL_STEP runs: a path inside the build, such as
@@ -462,8 +462,8 @@ func (x *Movement) GetStep() string {
 	return ""
 }
 
-// Definition changes one entry of a game definition file where the game keeps
-// it parsed.
+// Definition patches an entry in a parsed game definition (.vdata) file at
+// runtime.
 type Definition struct {
 	unknownFields []byte
 	// File is the definition file that holds the entry.
@@ -474,18 +474,17 @@ type Definition struct {
 	// Properties replaces the values of an ability's named properties, such as
 	// AbilityCooldown. Only abilities have properties.
 	Properties map[string]float32 `protobuf:"bytes,3,rep,name=properties,proto3" json:"properties,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"fixed32,2,opt,name=value,proto3"`
-	// Fields writes float schema fields, including CModifierLevelFloat,
-	// CSkillFloat and CRangeFloat, named as a path of Class.field steps from the
-	// entry's data, such as
-	// CitadelAbilityVData.m_projectileInfo/ProjectileInfo_t.m_flSpeed. A step on
-	// a map may select one value by its key, an enum value or a name, and the
-	// next step reads inside it, such as
+	// Fields overrides float schema fields (including CModifierLevelFloat,
+	// CSkillFloat, and CRangeFloat) using a slash-separated path of Class.field
+	// steps from the entry's root (e.g.
+	// CitadelAbilityVData.m_projectileInfo/ProjectileInfo_t.m_flSpeed). Map
+	// steps can key by enum or name (e.g.
 	// CitadelHeroData_t.m_mapStartingStats[EStatsType.EMaxHealth] or
-	// CitadelAbilityVData.m_mapWeaponInfos[primary]/CCitadelWeaponInfo.m_flBulletSpeed.
-	// A last step may select one modifier script value, such as
-	// CModifierVData.m_vecScriptValues[EModifierValue.MODIFIER_VALUE_MODEL_SCALE].
-	// One value fills every level of a level float or script value and both
-	// bounds of a range.
+	// CitadelAbilityVData.m_mapWeaponInfos[primary]/CCitadelWeaponInfo.m_flBulletSpeed),
+	// and a final step can target a modifier script value (e.g.
+	// CModifierVData.m_vecScriptValues[EModifierValue.MODIFIER_VALUE_MODEL_SCALE]).
+	// A single float fills all levels of a level/script float and both bounds
+	// of a range.
 	Fields map[string]float32 `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"fixed32,2,opt,name=value,proto3"`
 	// CopyFields copies the field at each value's path over the field at its
 	// key's path; both must be the same size.

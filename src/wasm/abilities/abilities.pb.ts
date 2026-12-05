@@ -60,6 +60,9 @@ export const HoldReloadRequest: MessageType<HoldReloadRequest> =
  * @generated from message modlock.wasm.abilities.RefreshAbilityRequest
  */
 export interface RefreshAbilityRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Ability is the ability's name.
@@ -115,6 +118,9 @@ export const RefreshAbilityRequest: MessageType<RefreshAbilityRequest> =
  * @generated from message modlock.wasm.abilities.AbilitiesResponse
  */
 export interface AbilitiesResponse {
+  /**
+   * Abilities lists the hero's abilities.
+   */
   abilities?: Ability[]
 }
 
@@ -333,6 +339,9 @@ export const Ability: MessageType<Ability> =
  * @generated from message modlock.wasm.abilities.AbilityOptions
  */
 export interface AbilityOptions {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Ability is the ability's name.
@@ -356,22 +365,19 @@ export interface AbilityOptions {
    */
   rechargeEnd?: number
   /**
-   * MaxCharges replaces the most charges the ability can hold, from 1 to 100;
-   * 0 returns it to the game's own. The server applies it, so the hero's
-   * screen can still show the game's maximum. Charges above the new maximum
-   * are not removed; set them with charges.
+   * MaxCharges sets the maximum charges the ability can hold (1 to 100; 0
+   * restores the default). Applied server-side only, so the client HUD may
+   * still show the default maximum. Existing charges above the new maximum
+   * are kept unless updated with charges.
    */
   maxCharges?: number
   /**
-   * Cooldown makes every cooldown the ability starts from now on last this
-   * many seconds, in place of the game's own length. An ability that holds
-   * charges waits this long between casts. 0 leaves the ability always
-   * ready, and a negative value returns it to the game's own. The game asks
-   * for the length as it starts each cooldown and applies the hero's cooldown
-   * reduction to it, so it holds for every later cast and the hero's screen
-   * shows it; a cooldown already running keeps its end, which cooldown_end
-   * moves. It holds for this ability of this hero until the mod stops, so
-   * set it again after a hero change or a replaced ability.
+   * Cooldown overrides the ability's cooldown duration in seconds for future
+   * casts (or time between casts for charged abilities). Set 0 for no
+   * cooldown, or a negative value to restore the default. Cooldown reduction
+   * still applies and the HUD reflects the new duration; any active cooldown
+   * keeps its end time (adjust with cooldown_end). Persists on this hero's
+   * ability until the mod stops, the hero changes, or the ability is replaced.
    */
   cooldown?: number
 }
@@ -472,15 +478,17 @@ export const AbilityOptions: MessageType<AbilityOptions> =
  * @generated from message modlock.wasm.abilities.GiveItemRequest
  */
 export interface GiveItemRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Item is the item's name, such as upgrade_fleetfoot_boots.
    */
   item?: string
   /**
-   * Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-   * strengthens, as the shop asks when one is bought. An imbuing item needs
-   * one, and the ability must accept it; other items take none.
+   * Imbue is the target ability slot (0 to 3) for imbuing items. Required for
+   * imbuing items and must target an eligible ability; omit for other items.
    */
   imbue?: number
 }
@@ -541,19 +549,21 @@ export const GiveItemRequest: MessageType<GiveItemRequest> =
  * @generated from message modlock.wasm.abilities.BuyItemRequest
  */
 export interface BuyItemRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Item is the item's name, such as upgrade_fleetfoot_boots.
    */
   item?: string
   /**
-   * Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-   * strengthens, as the shop asks when one is bought.
+   * Imbue is the target ability slot (0 to 3) for imbuing items.
    */
   imbue?: number
   /**
-   * Source is where in the shop the purchase was made, from 0 to 21, as the
-   * game's buyitem and buydependentitem commands carry it; 0 when omitted.
+   * Source is the shop purchase source index (0 to 21, matching buyitem and
+   * buydependentitem); defaults to 0.
    */
   source?: number
 }
@@ -622,6 +632,9 @@ export const BuyItemRequest: MessageType<BuyItemRequest> =
  * @generated from message modlock.wasm.abilities.TrainAbilityRequest
  */
 export interface TrainAbilityRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Slot is the ability slot, 0 to 3, as Ability.slot.
@@ -677,6 +690,9 @@ export const TrainAbilityRequest: MessageType<TrainAbilityRequest> =
  * @generated from message modlock.wasm.abilities.ReplaceAbilityRequest
  */
 export interface ReplaceAbilityRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Index is the ability slot, as Ability.slot.
@@ -687,10 +703,9 @@ export interface ReplaceAbilityRequest {
    */
   ability?: string
   /**
-   * Keep carries the replaced ability's progress to the new one: trained or
-   * not, its bought upgrades, its cooldown, and its charges when both
-   * abilities hold charges. The ability points and unlocks the player spent
-   * stay spent, and the game upgrades the new ability from there.
+   * Keep transfers the old ability's trained state, upgrades, cooldown, and
+   * (if both use charges) charges to the new ability. Already-spent ability
+   * points and unlocks remain spent.
    */
   keep?: boolean
 }
@@ -759,6 +774,9 @@ export const ReplaceAbilityRequest: MessageType<ReplaceAbilityRequest> =
  * @generated from message modlock.wasm.abilities.HoldModifierRequest
  */
 export interface HoldModifierRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Modifier names the modifier as GiveModifierRequest.modifier does, such
@@ -827,11 +845,14 @@ export const HoldModifierRequest: MessageType<HoldModifierRequest> =
  * @generated from message modlock.wasm.abilities.GiveModifierRequest
  */
 export interface GiveModifierRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
-   * Modifier names an ability's modifier as "<ability>/<modifier>", such as
-   * ability_smoke_bomb/smokebomb_modifier_invis, or a modifier of its own by
-   * its name, such as modifier_street_brawl_round_start_zipline_boost.
+   * Modifier is an ability modifier formatted as "<ability>/<modifier>" (e.g.
+   * ability_smoke_bomb/smokebomb_modifier_invis) or a standalone modifier name
+   * (e.g. modifier_street_brawl_round_start_zipline_boost).
    */
   modifier?: string
   /**
@@ -954,6 +975,9 @@ export const ModifierStateRequest: MessageType<ModifierStateRequest> =
  * @generated from message modlock.wasm.abilities.ActiveResponse
  */
 export interface ActiveResponse {
+  /**
+   * Active is whether the queried state is active.
+   */
   active?: boolean
 }
 
@@ -995,6 +1019,9 @@ export const ActiveResponse: MessageType<ActiveResponse> =
  * @generated from message modlock.wasm.abilities.ModifiersResponse
  */
 export interface ModifiersResponse {
+  /**
+   * Modifiers lists the active modifiers on the entity.
+   */
   modifiers?: Modifier[]
 }
 
@@ -1037,9 +1064,9 @@ export const ModifiersResponse: MessageType<ModifiersResponse> =
  */
 export interface Modifier {
   /**
-   * Name is the modifier's name, such as modifier_citadel_knockdown, as
-   * GiveModifier and ReadModifierField name it. It is empty when the game
-   * keeps no readable name.
+   * Name is the modifier's name (e.g. modifier_citadel_knockdown), matching
+   * GiveModifier and ReadModifierField, or empty if the game has no readable
+   * name for it.
    */
   name?: string
   /**
@@ -1062,14 +1089,17 @@ export interface Modifier {
    */
   age?: number
   /**
-   * Remaining is how many seconds it has left since it was last applied. It
-   * is absent for a modifier that lasts until something removes it.
+   * Remaining is the seconds left until expiry, or absent for permanent
+   * modifiers.
    */
   remaining?: number
   /**
-   * Stacks and MaxStacks count its stacks, for a modifier that stacks.
+   * Stacks is the current stack count for stacking modifiers.
    */
   stacks?: number
+  /**
+   * MaxStacks is the maximum stack count for stacking modifiers.
+   */
   maxStacks?: number
   /**
    * Team is the team number it belongs to.
@@ -1614,9 +1644,8 @@ export const GiveEntityModifierRequest: MessageType<GiveEntityModifierRequest> =
   )
 
 /**
- * AbilityCastEvent reports one ability the game executed: the moment the
- * cast takes effect, after any cast time, for a hero's abilities and the
- * items a player activates.
+ * AbilityCastEvent is emitted when a hero's ability or activated item takes
+ * effect (after any cast time).
  *
  * @generated from message modlock.wasm.abilities.AbilityCastEvent
  */

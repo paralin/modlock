@@ -372,8 +372,8 @@ func writeFixtures(out *printer, mods []string, path, forward string, records *l
 	return path, nil
 }
 
-// forwarder returns what answers the forwarded calls: the service at origin,
-// called with the saved modlock login, read at each call; nil without origin.
+// forwarder returns a handler that forwards service calls to origin using the
+// saved modlock login (re-read per call), or nil if origin is empty.
 func forwarder(origin string) (func(context.Context, *control.ServiceCall) ([]byte, error), error) {
 	// Forward only when asked, to a service that keeps the session private.
 	if origin == "" {
@@ -413,9 +413,9 @@ func readRenderer(ctx context.Context) (*session.Renderer, error) {
 	return &session.Renderer{Script: script, Layout: layout}, nil
 }
 
-// configPath returns name in Modlock's configuration directory, which keeps
-// players' settings and the files mods write across sessions, or empty when
-// this computer names no configuration directory.
+// configPath returns the path to name inside Modlock's config directory (used
+// for persistent player settings and mod files), or "" if the OS has no user
+// config directory.
 func configPath(name string) string {
 	config, err := os.UserConfigDir()
 	if err != nil {
@@ -424,9 +424,8 @@ func configPath(name string) string {
 	return filepath.Join(config, "modlock", name)
 }
 
-// consoleService is the service a library serves to run a line of code in
-// its mod, with the method "run": the code as text in, what a console shows
-// for it as text out.
+// consoleService is the mod-hosted service whose "run" method evaluates a
+// console snippet and returns its formatted output.
 const consoleService = "console"
 
 // waitSession waits for the session to end, or ends it on Ctrl-C. Each line

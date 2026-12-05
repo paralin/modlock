@@ -108,16 +108,28 @@ export interface SpotObject {
    */
   model?: number
   /**
-   * X, Y and Z are the model's origin.
+   * X is the model's origin X coordinate.
    */
   x?: number
+  /**
+   * Y is the model's origin Y coordinate.
+   */
   y?: number
+  /**
+   * Z is the model's origin Z coordinate.
+   */
   z?: number
   /**
-   * Pitch, yaw and roll are the model's rotation, in degrees.
+   * Pitch is the model's pitch rotation in degrees.
    */
   pitch?: number
+  /**
+   * Yaw is the model's yaw rotation in degrees.
+   */
   yaw?: number
+  /**
+   * Roll is the model's roll rotation in degrees.
+   */
   roll?: number
   /**
    * Scale multiplies the model's size; zero means 1.

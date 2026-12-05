@@ -167,16 +167,15 @@ type ControlRequest_Answer struct {
 }
 
 type ControlRequest_Controllers struct {
-	// Controllers carries the frames of one player's controller stream, which
-	// the controller has bound to that player's own client.
+	// Controllers carries controller frames from a player's client, bound to
+	// that player by the controller.
 	Controllers *controllers.ControllerFrames `protobuf:"bytes,6,opt,name=controllers,proto3,oneof"`
 }
 
 type ControlRequest_Command struct {
-	// Command delivers a console command, such as a line from the preview
-	// page, to the running mods as if the first connected human sent it from
-	// their game. A command the host cannot deliver comes back as a
-	// CommandFailed event.
+	// Command dispatches a console command (for example, from the preview page)
+	// to running mods as if sent by the first connected human player. If
+	// delivery fails, the host emits a CommandFailed event.
 	Command string `protobuf:"bytes,7,opt,name=command,proto3,oneof"`
 }
 
@@ -224,16 +223,16 @@ func (x *CommandFailed) GetReason() string {
 	return ""
 }
 
-// ModCall calls one method of a service a running mod serves, on the game's
-// thread between frames. Only the controller can send it; no player can.
+// ModCall invokes a method on a service exposed by a running mod, executing
+// on the game thread between frames. Only the controller can issue ModCalls.
 type ModCall struct {
 	unknownFields []byte
 	// Mod is the running mod's slug.
 	Mod string `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
-	// Service and Method select the call, such as the library's "console"
-	// service and its "run" method.
+	// Service names the target service (e.g. "console").
 	Service string `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
-	Method  string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	// Method names the target method on the service (e.g. "run").
+	Method string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
 	// Payload is the call's encoded request, opaque to the host.
 	Payload []byte `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
 	// Id identifies this call in its result, opaque to the host.
@@ -561,15 +560,14 @@ type HostEvent_Chat struct {
 }
 
 type HostEvent_Calls struct {
-	// Calls counts the host calls a mod made since its last report, about
-	// once a minute while it calls and when its build stops.
+	// Calls reports host-call counts for a mod since the previous report,
+	// emitted roughly once per minute while active and when the mod stops.
 	Calls *ModCalls `protobuf:"bytes,10,opt,name=calls,proto3,oneof"`
 }
 
 type HostEvent_SlowFrame struct {
-	// SlowFrame reports the slowest frame a mod ran since its last report and
-	// the functions it spent the time in, about once a minute while the mod
-	// runs slow.
+	// SlowFrame reports a mod's slowest frame and its hot functions since the
+	// previous report, emitted roughly once per minute when frames run slow.
 	SlowFrame *ModSlowFrame `protobuf:"bytes,11,opt,name=slow_frame,json=slowFrame,proto3,oneof"`
 }
 
@@ -584,8 +582,9 @@ type HostEvent_Called struct {
 }
 
 type HostEvent_ServiceCall struct {
-	// ServiceCall asks the controller to answer a mod's started call to a
-	// service the fixtures forward; an Answer with its id ends it.
+	// ServiceCall forwards a mod's call to a configured service to the
+	// controller; the controller completes it with a ServiceAnswer matching its
+	// id.
 	ServiceCall *ServiceCall `protobuf:"bytes,14,opt,name=service_call,json=serviceCall,proto3,oneof"`
 }
 
@@ -596,8 +595,8 @@ type HostEvent_ControllersWanted struct {
 }
 
 type HostEvent_Paused struct {
-	// Paused reports each time the game pauses or resumes, from the first
-	// world on. Until the first, the game is not paused.
+	// Paused reports game pause/resume transitions starting from the first
+	// loaded world (assumed unpaused beforehand).
 	Paused *GamePaused `protobuf:"bytes,17,opt,name=paused,proto3,oneof"`
 }
 
@@ -834,13 +833,13 @@ type PlayerJoined struct {
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// SteamId is the player's Steam ID, zero for a bot.
 	SteamId uint64 `protobuf:"fixed64,3,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
-	// Generation is the slot's connection generation, as mods see it in a
-	// Connection; zero from a host that does not report it. A controller that
-	// answers calls naming a generation refuses them all when it is zero.
+	// Generation is the slot's connection generation as exposed to mods in
+	// Connection (0 if the host does not report it, in which case controllers
+	// checking generations reject all calls).
 	Generation uint32 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
-	// Address is the ip:port the player's packets come from, such as
-	// 127.0.0.1:27006, which tells a controller which of its forwarded links
-	// carries the player; empty from a host that does not report it.
+	// Address is the player's source ip:port (e.g., 127.0.0.1:27006), used by
+	// the controller to identify which forwarded link carries the player, or
+	// empty if unsupported by the host.
 	Address string `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
 }
 
@@ -1020,8 +1019,8 @@ func (x *UiChanged) GetChange() *ui.Change {
 	return nil
 }
 
-// GamePaused is whether the game is paused, by the pause a mod sets or by the
-// game's own, which holds the match clock.
+// GamePaused reports whether the game is paused, either by a mod or by the
+// game's own pause.
 type GamePaused struct {
 	unknownFields []byte
 	// Paused is true while the game is paused.
@@ -1048,9 +1047,10 @@ type ServiceReply struct {
 	unknownFields []byte
 	// Mod is the running mod's slug.
 	Mod string `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
-	// Service and Method select the extension call this answer serves.
+	// Service names the extension service this reply serves.
 	Service string `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
-	Method  string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	// Method names the extension method this reply serves.
+	Method string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
 	// Payload is the service's encoded answer, opaque to Modlock.
 	Payload []byte `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
 	// Path is the local build to reload after installing the answer.
@@ -1136,15 +1136,16 @@ func (x *ServiceResult) GetError() string {
 	return ""
 }
 
-// Fixture is one method's reply from a mod project's service fixture, which
-// the controller hands the host at start so the mod's first frame can call it.
+// Fixture is a canned service method reply from a mod's fixture file,
+// passed to the host at startup so it is available on the mod's first frame.
 type Fixture struct {
 	unknownFields []byte
 	// Mod is the slug of the mod the reply answers.
 	Mod string `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
-	// Service and Method select the call this reply answers.
+	// Service names the service this fixture answers.
 	Service string `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
-	Method  string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	// Method names the method this fixture answers.
+	Method string `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
 	// Payload is the reply's bytes, opaque to Modlock.
 	Payload []byte `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
 	// Source names the fixture file, for the host's log.
@@ -1192,8 +1193,8 @@ func (x *Fixture) GetSource() string {
 	return ""
 }
 
-// Forward hands one mod's started calls of a service to the controller over
-// the control link, in place of a fixture.
+// Forward routes a mod's calls to a service over the control link to the
+// controller instead of using a fixture.
 type Forward struct {
 	unknownFields []byte
 	// Mod is the slug of the mod whose calls go to the controller.
@@ -1231,12 +1232,14 @@ func (x *Forward) GetTarget() string {
 	return ""
 }
 
-// Fixtures is the file --fixtures names: every fixture reply of the mods the
-// host loads, and the services the controller answers instead.
+// Fixtures is the schema for the --fixtures file, listing canned fixture
+// replies and services forwarded to the controller.
 type Fixtures struct {
 	unknownFields []byte
-	Fixtures      []*Fixture `protobuf:"bytes,1,rep,name=fixtures,proto3" json:"fixtures,omitempty"`
-	Forwards      []*Forward `protobuf:"bytes,2,rep,name=forwards,proto3" json:"forwards,omitempty"`
+	// Fixtures lists canned service method replies loaded at startup.
+	Fixtures []*Fixture `protobuf:"bytes,1,rep,name=fixtures,proto3" json:"fixtures,omitempty"`
+	// Forwards lists services whose calls are forwarded to the controller.
+	Forwards []*Forward `protobuf:"bytes,2,rep,name=forwards,proto3" json:"forwards,omitempty"`
 }
 
 func (x *Fixtures) Reset() {
@@ -1267,9 +1270,10 @@ type ServiceCall struct {
 	Id uint64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Mod is the slug of the calling mod.
 	Mod string `protobuf:"bytes,2,opt,name=mod,proto3" json:"mod,omitempty"`
-	// Service and Method select the call.
+	// Service names the called service.
 	Service string `protobuf:"bytes,3,opt,name=service,proto3" json:"service,omitempty"`
-	Method  string `protobuf:"bytes,4,opt,name=method,proto3" json:"method,omitempty"`
+	// Method names the called method.
+	Method string `protobuf:"bytes,4,opt,name=method,proto3" json:"method,omitempty"`
 	// Payload is the call's bytes, opaque to Modlock.
 	Payload []byte `protobuf:"bytes,5,opt,name=payload,proto3" json:"payload,omitempty"`
 }

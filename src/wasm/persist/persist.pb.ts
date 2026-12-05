@@ -23,15 +23,15 @@ export enum Writers {
   UNKNOWN = 0,
 
   /**
-   * WRITERS_SERVERS takes changes only from a game server the host trusts
-   * to run the mod, for a player in its game, so the values carry that
-   * server's trust, such as a level or rounds won.
+   * WRITERS_SERVERS allows writes only from trusted game servers for players
+   * in their active match (use for authoritative state like level or rounds
+   * won).
    */
   SERVERS = 1,
 
   /**
-   * WRITERS_PLAYERS holds the player's own choices, such as settings: the
-   * host also takes changes made for the player by the player's own PC.
+   * WRITERS_PLAYERS allows writes from the player's own client as well as
+   * servers (use for player-controlled data such as settings).
    */
   PLAYERS = 2,
 }
@@ -135,6 +135,9 @@ export const RecordType: MessageType<RecordType> =
  * @generated from message modlock.wasm.persist.Field
  */
 export interface Field {
+  /**
+   * Kind selects the field's value type.
+   */
   kind?: Field_Kind
   /**
    * MaxBytes bounds a KIND_STRING field's text, up to 256; zero is 64.
@@ -349,6 +352,9 @@ export const Tags: MessageType<Tags> = /* @__PURE__ */ createMessageType<Tags>(
  * @generated from message modlock.wasm.persist.Record
  */
 export interface Record {
+  /**
+   * Fields maps field names to their stored values.
+   */
   fields?: { [key: string]: Value }
 }
 
@@ -525,11 +531,9 @@ export interface GetRequest {
    */
   key?: string
   /**
-   * Generation is the connection generation of the Player the request was
-   * made for, as Connection.generation carries it. The host refuses the
-   * request unless the slot's connection still has that generation, so a
-   * Player kept after its player left never reads or changes the record of
-   * the next player in the slot. Zero is never a connection's generation.
+   * Generation must match the slot's current Connection.generation (never 0),
+   * preventing stale Player handles from reading or writing records
+   * belonging to a new occupant of the same slot.
    */
   generation?: number
 }
@@ -762,6 +766,9 @@ export interface PlayerRecord {
    * Player is the player's server slot.
    */
   player?: number
+  /**
+   * Record holds the player's current persistent record.
+   */
   record?: Record
 }
 
@@ -804,10 +811,9 @@ export const PlayerRecord: MessageType<PlayerRecord> =
   )
 
 /**
- * UpdateRequest changes one player's record by field operations, the
- * request of the Update method. The host applies every op or none, so two
- * servers that update one record at once both land; a set is the one op
- * whose later write wins.
+ * UpdateRequest applies atomic field operations to a player's record (all
+ * succeed or none do). Concurrent updates from multiple servers merge
+ * cleanly except for set operations, where the later write wins.
  *
  * @generated from message modlock.wasm.persist.UpdateRequest
  */
@@ -976,6 +982,9 @@ export const UpdateReply: MessageType<UpdateReply> =
  * @generated from message modlock.wasm.persist.StoredRecord
  */
 export interface StoredRecord {
+  /**
+   * Record holds the stored field values.
+   */
   record?: Record
   /**
    * RecentKeys are the update keys of the record's last 64 keyed updates,
@@ -1072,6 +1081,9 @@ export interface PlayerFile {
    * SteamId is the player's SteamID64.
    */
   steamId?: bigint
+  /**
+   * Records maps mod slugs to their stored player records.
+   */
   records?: { [key: string]: StoredRecord }
 }
 

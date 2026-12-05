@@ -23,12 +23,12 @@ const (
 	// WRITERS_UNKNOWN is an unset or unsupported value; a manifest must set
 	// one of the others.
 	Writers_WRITERS_UNKNOWN Writers = 0
-	// WRITERS_SERVERS takes changes only from a game server the host trusts
-	// to run the mod, for a player in its game, so the values carry that
-	// server's trust, such as a level or rounds won.
+	// WRITERS_SERVERS allows writes only from trusted game servers for players
+	// in their active match (use for authoritative state like level or rounds
+	// won).
 	Writers_WRITERS_SERVERS Writers = 1
-	// WRITERS_PLAYERS holds the player's own choices, such as settings: the
-	// host also takes changes made for the player by the player's own PC.
+	// WRITERS_PLAYERS allows writes from the player's own client as well as
+	// servers (use for player-controlled data such as settings).
 	Writers_WRITERS_PLAYERS Writers = 2
 )
 
@@ -159,7 +159,8 @@ func (x *RecordType) GetFields() map[string]*Field {
 // Field is one declared field of a record type.
 type Field struct {
 	unknownFields []byte
-	Kind          Field_Kind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Kind selects the field's value type.
+	Kind Field_Kind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// MaxBytes bounds a KIND_STRING field's text, up to 256; zero is 64.
 	MaxBytes uint32 `protobuf:"varint,2,opt,name=max_bytes,json=maxBytes,proto3" json:"maxBytes,omitempty"`
 }
@@ -277,7 +278,8 @@ func (x *Tags) GetMembers() []string {
 // is absent and reads as zero, empty text or no tags.
 type Record struct {
 	unknownFields []byte
-	Fields        map[string]*Value `protobuf:"bytes,1,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	// Fields maps field names to their stored values.
+	Fields map[string]*Value `protobuf:"bytes,1,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 }
 
 func (x *Record) Reset() {
@@ -429,11 +431,9 @@ type GetRequest struct {
 	// Key selects one of the player's records of the type. Empty is the one
 	// record each player has; hosts refuse any other key for now.
 	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
-	// Generation is the connection generation of the Player the request was
-	// made for, as Connection.generation carries it. The host refuses the
-	// request unless the slot's connection still has that generation, so a
-	// Player kept after its player left never reads or changes the record of
-	// the next player in the slot. Zero is never a connection's generation.
+	// Generation must match the slot's current Connection.generation (never 0),
+	// preventing stale Player handles from reading or writing records
+	// belonging to a new occupant of the same slot.
 	Generation uint32 `protobuf:"varint,16,opt,name=generation,proto3" json:"generation,omitempty"`
 }
 
@@ -555,7 +555,8 @@ func (x *GetManyReply) GetRecords() []*PlayerRecord {
 type PlayerRecord struct {
 	unknownFields []byte
 	// Player is the player's server slot.
-	Player int32   `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Record holds the player's current persistent record.
 	Record *Record `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
 }
 
@@ -579,10 +580,9 @@ func (x *PlayerRecord) GetRecord() *Record {
 	return nil
 }
 
-// UpdateRequest changes one player's record by field operations, the
-// request of the Update method. The host applies every op or none, so two
-// servers that update one record at once both land; a set is the one op
-// whose later write wins.
+// UpdateRequest applies atomic field operations to a player's record (all
+// succeed or none do). Concurrent updates from multiple servers merge
+// cleanly except for set operations, where the later write wins.
 type UpdateRequest struct {
 	unknownFields []byte
 	// Player is the player's server slot.
@@ -683,7 +683,8 @@ func (x *UpdateReply) GetRepeated() bool {
 // its most recent updates.
 type StoredRecord struct {
 	unknownFields []byte
-	Record        *Record `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	// Record holds the stored field values.
+	Record *Record `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
 	// RecentKeys are the update keys of the record's last 64 keyed updates,
 	// oldest first.
 	RecentKeys []string `protobuf:"bytes,2,rep,name=recent_keys,json=recentKeys,proto3" json:"recentKeys,omitempty"`
@@ -733,7 +734,8 @@ func (x *StoredRecord) GetKinds() map[string]Field_Kind {
 type PlayerFile struct {
 	unknownFields []byte
 	// SteamId is the player's SteamID64.
-	SteamId uint64                   `protobuf:"varint,1,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	SteamId uint64 `protobuf:"varint,1,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	// Records maps mod slugs to their stored player records.
 	Records map[string]*StoredRecord `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 }
 

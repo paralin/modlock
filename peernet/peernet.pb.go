@@ -29,7 +29,7 @@ const (
 	// ADMISSION_STATE_CONNECTING means the peer is opening its admission
 	// socket, or waits to retry after it dropped.
 	AdmissionState_ADMISSION_STATE_CONNECTING AdmissionState = 1
-	// ADMISSION_STATE_ADMITTED means the service signals for the peer.
+	// ADMISSION_STATE_ADMITTED means the peer is connected and the signaling service is relaying for it.
 	AdmissionState_ADMISSION_STATE_ADMITTED AdmissionState = 2
 	// ADMISSION_STATE_REFUSED means the service refused the saved sign-in,
 	// which has expired or was signed out.
@@ -220,9 +220,8 @@ type HostInput_Start struct {
 }
 
 type HostInput_Server struct {
-	// server is a change to the server's players or interfaces: a join, a
-	// leave or an interface change. The first ones after start bring the
-	// daemon to the server's state.
+	// server reports a player join/leave or UI update; initial events after
+	// start synchronize the daemon with the server's current state.
 	Server *control.HostEvent `protobuf:"bytes,2,opt,name=server,proto3,oneof"`
 }
 
@@ -235,8 +234,8 @@ type HostRequest struct {
 	unknownFields []byte
 	// port is the server's UDP game port on loopback.
 	Port uint32 `protobuf:"varint,1,opt,name=port,proto3" json:"port,omitempty"`
-	// lobby asks the signaling service for a dev lobby running the session's
-	// mod, which the creator's friends join; unset hosts by join code alone.
+	// lobby requests a dev lobby on the signaling service for friends to join;
+	// if unset, the session is reachable by join code only.
 	Lobby *LobbyRequest `protobuf:"bytes,2,opt,name=lobby,proto3" json:"lobby,omitempty"`
 	// mods are the directories of the built mods the server runs, on this PC,
 	// whose content addons the daemon serves to guests.
@@ -299,7 +298,7 @@ func (x *LobbyRequest) GetVersion() string {
 	return ""
 }
 
-// LobbyState is where a hosted session's dev lobby stands.
+// LobbyState is the current state of a hosted session's dev lobby.
 type LobbyState struct {
 	unknownFields []byte
 	// Types that are assignable to State:
@@ -356,8 +355,8 @@ type isLobbyState_State interface {
 }
 
 type LobbyState_Url struct {
-	// url is the open lobby's page. A url that differs from the one before
-	// is a new lobby, after the service closed the earlier one.
+	// url is the open lobby's URL; a changed URL indicates a new lobby was
+	// created after the previous one closed.
 	Url string `protobuf:"bytes,1,opt,name=url,proto3,oneof"`
 }
 
@@ -475,8 +474,8 @@ type HostEvent_Left struct {
 }
 
 type HostEvent_Lobby struct {
-	// lobby is where the dev lobby stands, after join_code and on each
-	// change, when start asked for one.
+	// lobby reports dev lobby state changes after join_code, if a lobby was
+	// requested in start.
 	Lobby *LobbyState `protobuf:"bytes,4,opt,name=lobby,proto3,oneof"`
 }
 
@@ -486,8 +485,8 @@ type HostEvent_Setup struct {
 }
 
 type HostEvent_Controllers struct {
-	// controllers carries frames from a guest's controllers, bound to that
-	// guest's slot, which the caller passes to the server's control link.
+	// controllers carries a guest's controller frames bound to their player
+	// slot, to be forwarded over the server's control link.
 	Controllers *controllers.ControllerFrames `protobuf:"bytes,6,opt,name=controllers,proto3,oneof"`
 }
 
@@ -508,8 +507,8 @@ type JoinRequest struct {
 	unknownFields []byte
 	// code is the host's join code.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	// steam_id is the guest's Steam ID, whose screen the guest is sent; zero
-	// sends no screen.
+	// steam_id is the guest's Steam ID used to filter UI updates; 0 disables
+	// screen streaming.
 	SteamId uint64 `protobuf:"fixed64,2,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
 }
 
@@ -620,8 +619,8 @@ type JoinEvent_Chat struct {
 }
 
 type JoinEvent_Content struct {
-	// content is part of the hosted mods' content, all of it sent before
-	// address so the game mounts it before it starts.
+	// content delivers chunks of the hosted mods' content addons, sent before
+	// address so the game can mount them before connecting.
 	Content *ContentPart `protobuf:"bytes,5,opt,name=content,proto3,oneof"`
 }
 
@@ -813,11 +812,10 @@ type SessionEvent_Chat struct {
 }
 
 type SessionEvent_Present struct {
-	// present reports whether the guest has signed on to the server, which
-	// the host sees when the server puts them in the game. Each watch sends
-	// it first, before its first screen, then each time it changes, so a
-	// watch whose first event is a screen comes from a host that does not
-	// report it.
+	// present reports whether the guest is currently in the game server. Sent
+	// as the initial event before the first screen and on each change; if a
+	// Watch stream begins directly with a screen event, the host does not
+	// support presence reporting.
 	Present bool `protobuf:"varint,3,opt,name=present,proto3,oneof"`
 }
 

@@ -673,9 +673,8 @@ type Entities struct {
 	Build string `protobuf:"bytes,1,opt,name=build,proto3" json:"build,omitempty"`
 	// Classes are sorted by designer name.
 	Classes []*EntityClass `protobuf:"bytes,2,rep,name=classes,proto3" json:"classes,omitempty"`
-	// DataMaps are sorted by name and include every base and embedded map the
-	// classes reach, and every server schema class's map, so the maps of the
-	// components an entity holds are here too.
+	// DataMaps are sorted by name and include all base, embedded, and server
+	// schema class data maps (covering entity components as well).
 	DataMaps []*DataMap `protobuf:"bytes,3,rep,name=data_maps,json=dataMaps,proto3" json:"dataMaps,omitempty"`
 	// Inputs are sorted by entity, then name.
 	Inputs []*Input `protobuf:"bytes,4,rep,name=inputs,proto3" json:"inputs,omitempty"`
@@ -881,8 +880,8 @@ func (x *KeyValue) GetCount() uint32 {
 // Input is one input an entity accepts.
 type Input struct {
 	unknownFields []byte
-	// Entity is the designer name of the entity class that accepts the input,
-	// and the classes derived from it accept it too. Empty means every entity.
+	// Entity is the designer name of the base entity class that accepts this
+	// input (inherited by derived classes), or empty for all entities.
 	Entity string `protobuf:"bytes,1,opt,name=entity,proto3" json:"entity,omitempty"`
 	// Name is the input's name, such as Kill.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
@@ -939,8 +938,8 @@ func (x *Input) GetReturns() []*Parameter {
 // Output is one output an entity fires.
 type Output struct {
 	unknownFields []byte
-	// Entity is the designer name of the entity class that fires the output,
-	// and the classes derived from it fire it too. Empty means every entity.
+	// Entity is the designer name of the base entity class that fires this
+	// output (inherited by derived classes), or empty for all entities.
 	Entity string `protobuf:"bytes,1,opt,name=entity,proto3" json:"entity,omitempty"`
 	// Name is the output's name, such as OnDeath.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
@@ -1043,9 +1042,9 @@ func (x *EmbeddedMap) GetDataMap() string {
 	return ""
 }
 
-// Survey records what creating each designer name at a position, with no key
-// values, did on a running server: alone, and again with a game data subclass
-// when the game's data has one for it.
+// Survey records the outcome of spawning each entity designer name on a
+// running server with no keyvalues, both bare and with a game-data subclass
+// when available.
 type Survey struct {
 	unknownFields []byte
 	// Build is the game's ClientVersion from steam.inf.
@@ -1074,8 +1073,8 @@ func (x *Survey) GetConstructions() []*Construction {
 	return nil
 }
 
-// Construction is what creating one designer name, with one subclass or none,
-// did.
+// Construction is the outcome of spawning a single entity designer name
+// (with an optional subclass).
 type Construction struct {
 	unknownFields []byte
 	// DesignerName is the designer name created.

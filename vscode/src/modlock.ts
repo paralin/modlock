@@ -29,18 +29,15 @@ const architectures: Partial<Record<string, string>> = {
 /** release names a version directory in the extension's storage. */
 const release = /^\d+\.\d+\.\d+$/
 
-/** commandLineKey keeps the release of the managed command line, once newer than the extension's. */
+/** globalState key storing the managed CLI version when newer than the extension's bundled version. */
 const commandLineKey = 'modlock.commandLine'
 
 /**
- * Modlock manages the modlock command line the extension runs. The
- * modlock.path setting names a creator's own; otherwise the extension
- * runs the command line of the Modlock release it belongs to, or of a newer
- * release update moved it to, since a newer command line still speaks the
- * extension's events. It keeps that copy in its storage under the release's
- * version, downloads it once, removes the copies of other releases, and puts
- * it first on PATH in VS Code's terminals, so modlock there is the same
- * command line.
+ * Modlock manages the `modlock` CLI binary used by the extension. If
+ * `modlock.path` is set, that binary is used; otherwise the extension downloads
+ * and caches the matching release binary (or a newer updated version) under
+ * globalStorage, prunes older versions, and prepends it to PATH in VS Code
+ * terminals.
  */
 export class Modlock {
   /** version is this extension's release, such as 0.1.10, or 0.0.0 in development. */

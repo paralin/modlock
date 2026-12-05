@@ -90,10 +90,9 @@ type ControllerStream = controllerspb.ControllerStream
 
 // The values of ControllerStream.
 const (
-	// ControllerStreamNone means no client streams the player's controllers
-	// yet: none is linked, the link dropped, or the client has not answered
-	// the watch. A mod sees no controllers, and the player needs the client
-	// running.
+	// ControllerStreamNone means no client is streaming the player's
+	// controllers (not linked, disconnected, or awaiting response to the watch).
+	// No controllers are visible until the player's client connects.
 	ControllerStreamNone = controllerspb.ControllerStream_CONTROLLER_STREAM_NONE
 	// ControllerStreamLive means frames arrive and the game has focus.
 	ControllerStreamLive = controllerspb.ControllerStream_CONTROLLER_STREAM_LIVE
@@ -105,9 +104,9 @@ const (
 	// within its deadline. The controllers keep their last state, so a short
 	// gap does not cut a held throttle; the mod decides what a long one means.
 	ControllerStreamStale = controllerspb.ControllerStream_CONTROLLER_STREAM_STALE
-	// ControllerStreamOpening means the client answered and is starting its
-	// reader. Starting can wait on a system prompt that controls access to
-	// input devices, so an opening that lasts is the player's cue to allow it.
+	// ControllerStreamOpening means the client is initializing its input
+	// reader. If it stays in this state, the player may need to approve an OS
+	// input-access prompt.
 	ControllerStreamOpening = controllerspb.ControllerStream_CONTROLLER_STREAM_OPENING
 	// ControllerStreamUnavailable means the client answered but cannot read
 	// controllers on this PC, for the reason PlayerControllers gives, such as
@@ -420,7 +419,7 @@ const (
 	DisconnectReasonKickedInsecureclient                 = playerspb.DisconnectReason_DISCONNECT_REASON_KICKED_INSECURECLIENT
 )
 
-// ModRole is what a player is to the running mods.
+// ModRole identifies a player's role for running mods.
 type ModRole = playerspb.ModRole
 
 // The values of ModRole.
@@ -571,9 +570,8 @@ type BuildCategory = abilitiespb.BuildCategory
 // BuildItem is one item of a build.
 type BuildItem = abilitiespb.BuildItem
 
-// AbilityCastEvent reports one ability the game executed: the moment the
-// cast takes effect, after any cast time, for a hero's abilities and the
-// items a player activates.
+// AbilityCastEvent is emitted when a hero's ability or activated item takes
+// effect (after any cast time).
 type AbilityCastEvent = abilitiespb.AbilityCastEvent
 
 // DamageEvent is one hit before the game applies it. Handles are zero when
@@ -612,15 +610,14 @@ type TraceOptions = combatpb.TraceOptions
 // TraceHit is where a traced line first hit something.
 type TraceHit = combatpb.TraceHit
 
-// ModifierFiredEvent reports one of the game's modifier events the mod
-// watches, with the entities the game fired it with. Which of them an event
-// fills depends on the event.
+// ModifierFiredEvent reports a watched modifier event and its associated
+// entities; populated fields depend on the event.
 type ModifierFiredEvent = combatpb.ModifierFiredEvent
 
-// HealEvent reports health an ability, item or lifesteal restored at once to
-// a hero or unit. Regeneration reports none, including what abilities such as
-// Siphon Life restore as regeneration, and neither do Modlock's own heal and
-// a heal at full health.
+// HealEvent reports instant health restored to a hero or unit by an
+// ability, item, or lifesteal. It does not fire for health regeneration
+// (including regeneration-based abilities like Siphon Life), Modlock's Heal
+// call, or heals at full health.
 type HealEvent = combatpb.HealEvent
 
 // LevelEvent reports a hero reaching a new level.
@@ -639,10 +636,10 @@ type SoundOptions = effectspb.SoundOptions
 // ScreenTiming is a screen effect's timing in seconds.
 type ScreenTiming = effectspb.ScreenTiming
 
-// CueRule keeps one particle or sound the server starts from chosen players.
-// The event that caused the cue still resolves; only who sees or hears it
-// changes. A cue a player's own client predicts, such as their own parry,
-// never comes from the server, so no rule reaches it.
+// CueRule hides a server-started particle or sound from selected players
+// without affecting gameplay resolution. Client-predicted cues (such as a
+// player's own parry) never come from the server and cannot be hidden by a
+// rule.
 type CueRule = effectspb.CueRule
 
 // FieldWrite writes one schema field of an entity the host creates.
@@ -700,12 +697,11 @@ type HatPosition = controllerspb.HatPosition
 // ignored.
 type ButtonBinding = controllerspb.ButtonBinding
 
-// CommandBinding maps one device's inputs to the fields of the player's user
-// commands. The player's client applies it to each state it reads and hands
-// the result to its host application, which may carry it in the commands the
-// game sends, so the server receives the device's input with each command
-// instead of a round trip later. Modlock itself writes nothing into the
-// game.
+// CommandBinding maps a device's inputs to player user-command fields. The
+// client applies the binding to each controller state and passes the result
+// to the host application so it can be sent alongside game commands
+// (avoiding an extra round trip). Modlock itself does not inject input into
+// the game.
 type CommandBinding = controllerspb.CommandBinding
 
 // Controller is one device as a mod reads it.
@@ -714,18 +710,19 @@ type Controller = controllerspb.Controller
 // PlayerControllers is one watched player's controllers in a frame.
 type PlayerControllers = controllerspb.PlayerControllers
 
-// MovementSample is one watched hero's movement on one tick, as the game keeps
-// it. A hero whose position, velocity or ground the game does not provide has
-// no sample; another field the game did not provide is absent or zero.
+// MovementSample captures a watched hero's movement state on a single tick.
+// No sample is emitted if position, velocity, or grounded state is
+// unavailable; other unavailable fields are omitted or zero.
 type MovementSample = movementpb.MovementSample
 
 // Interaction is one completed interaction with a map object.
 type Interaction = movementpb.Interaction
 
-// MovementCommand is the movement a player commanded over one tick. The
-// server runs a player's commands as they arrive, so a tick may run several
-// or none: every press among them is kept once, and a tick that ran none
-// holds the last buttons without pressing them again.
+// MovementCommand summarizes a player's input over one tick. Because the
+// server processes commands as they arrive, a tick may execute zero or more
+// commands: edge presses are deduplicated across commands in the tick, and
+// ticks with no commands retain the last held buttons without re-triggering
+// presses.
 type MovementCommand = movementpb.MovementCommand
 
 // LandedEvent is one hero landing.
@@ -740,7 +737,7 @@ type DriveCommand = movementpb.DriveCommand
 // StepRunning is a hero the step module moves.
 type StepRunning = movementpb.StepRunning
 
-// StepFailed is a hero the step module failed for.
+// StepFailed describes why the step module failed for a hero.
 type StepFailed = movementpb.StepFailed
 
 // NpcsRestoredEvent reports how a RestoreNpcs ended.
@@ -1270,11 +1267,10 @@ func (p Player) HandedOff() (string, error) {
 	return response.GetText(), nil
 }
 
-// SelectHero gives the player a hero on a team, 2 or 3, and returns the
-// hero's identifier as Pawn.hero reports it. The hero appears on a later
-// frame. A hero the player picked through the game's Change Hero wins: the
-// game removes the old hero before it spawns the pick, and a call in that
-// gap, up to 5 seconds, fails and leaves the pick to land.
+// SelectHero assigns a hero to the player on team 2 or 3 and returns its
+// Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
+// via the game's Change Hero UI, calls during the ~5-second transition fail
+// so the player's pick takes precedence.
 func (p Player) SelectHero(hero any, team int32) (uint32, error) {
 	request := &playerspb.SelectHeroRequest{Player: p.Slot(), Team: team}
 	switch hero := hero.(type) {
@@ -1440,13 +1436,11 @@ func (p Player) GiveItem(item string, imbue *uint32) error {
 	return invoke("GiveItem", &abilitiespb.GiveItemRequest{Player: p.Slot(), Item: item, Imbue: imbue}, nil)
 }
 
-// BuyItem buys an item for the hero as the shop does, under the shop's own
-// rules and for the souls it charges, or fails and charges nothing when the
-// shop refuses, as away from the shop or without the souls. With imbue, an
-// imbuing item strengthens whatever ability the hero holds in that slot, 0
-// to 3, including one ReplaceAbility put there, which the game's own
-// buydependentitem refuses; the call fails, buying nothing, when the
-// ability does not accept it.
+// BuyItem purchases an item through the shop using the hero's souls,
+// failing without cost if shop rules disallow it (e.g. out of shop range or
+// insufficient souls). For imbuing items, imbue targets slot 0-3—including
+// abilities placed by ReplaceAbility, which buydependentitem normally
+// rejects—and fails without buying if the ability cannot be imbued.
 func (p Player) BuyItem(item string, imbue, source *uint32) error {
 	return invoke("BuyItem", &abilitiespb.BuyItemRequest{Player: p.Slot(), Item: item, Imbue: imbue, Source: source}, nil)
 }
@@ -1476,17 +1470,13 @@ func HeroBuild(hero string) ([]*BuildCategory, error) {
 	return response.GetCategories(), nil
 }
 
-// ReplaceAbility puts the ability named ability, untrained unless keep
-// carries the old one's progress, in the hero's ability slot index, as
-// Ability.slot, removing the ability there. The game trains and upgrades an
-// ability in slots 0 to 3 by its slot, so a player holds the upgrade key and
-// presses the slot's ability key to spend ability points on it, and training
-// an untrained one costs an ability unlock. A hero change or ResetHero gives
-// the hero its own abilities again, so a mod that keeps a swap replaces
-// again then. An ability from another hero loads its models and particles
-// only if Precache named that hero and those resources before the world
-// loaded; otherwise its first effect stalls the game on a blocking load and
-// the game reports an assertion.
+// ReplaceAbility replaces the hero's ability in slot index (matching
+// Ability.slot) with the named ability, untrained unless keep transfers the
+// old ability's progress. Players train and upgrade swapped abilities in
+// slots 0-3 normally using ability unlocks and points. Swaps are reset by
+// hero changes or ResetHero. To avoid a blocking-load stall and engine
+// assertion on first cast, precache the source hero and its resources via
+// Precache before the world loads.
 func (p Player) ReplaceAbility(index uint32, ability string, keep *bool) error {
 	return invoke("ReplaceAbility", &abilitiespb.ReplaceAbilityRequest{Player: p.Slot(), Index: index, Ability: ability, Keep: keep}, nil)
 }
@@ -1674,20 +1664,15 @@ func ReadModifierField(entity uint32, modifier, className, field string, kind Fi
 	return fromFieldValue(response.GetValue()), nil
 }
 
-// WriteField writes one schema field of a live entity and sends the change
-// to the players. The value takes the form ReadField returns for the type.
-// Text goes only to a symbol field (string_t, such as the m_DialogXMLName of
-// a point_clientui_world_panel), with {addon} replaced by the mod's content
-// addon as in an entity's key values; a CUtlString field owns its text and
-// cannot be written. A write to the match's state sends all of it, so
-// players already in the match see the change, and a write to a model part,
-// as ReadField names them, sends the entity. A client builds a client UI
-// entity's panel only when it creates the entity, so a write to
-// m_DialogXMLName sends every client a full update on the next frame, which
-// creates every entity again; the players' game stalls briefly, so write a
-// layout when it changes, not every frame. It refuses the fields that
-// name a console line or a script, such as m_iszPrivateVScripts, here and
-// among the fields CreateEntity writes before spawn.
+// WriteField updates a schema field on a live entity and networks the
+// change (matching ReadField's types). String writes only support string_t
+// symbol fields (with {addon} expanded, e.g.
+// point_clientui_world_panel.m_DialogXMLName), not CUtlString fields.
+// Writing match state re-sends full state to connected players; writing
+// model-part fields re-sends the entity. Writing m_DialogXMLName forces a
+// full-update entity recreate on all clients (causing a brief stall), so
+// only write it when it actually changes. Console-command and script fields
+// (such as m_iszPrivateVScripts) are rejected here and in CreateEntity.
 func WriteField(entity uint32, className, field string, kind FieldType, value any) error {
 	request := &fieldspb.WriteFieldRequest{Entity: entity, ClassName: className, Field: field, Type: kind}
 	encoded, err := toFieldValue(value)
@@ -1794,26 +1779,23 @@ func HoldModifierState(entity uint32, state string, active *bool) error {
 	return invoke("HoldModifierState", &abilitiespb.HoldModifierStateRequest{Entity: entity, State: state, Active: active}, nil)
 }
 
-// SetFreeForAll turns free-for-all on or off for the running mod, over the
-// Manifest's free_for_all default. While on, the host seats each new player
-// on the smaller team with no team screen, holds friendly fire on every
-// hero, makes teammates enemies to abilities, projectiles and target
-// checks, and ignores changeteam commands. The stock hero picker does not
-// open for a seated player, so the mod gives each seated player whose pawn
-// has hero 0 a hero with SelectHero. Turning it off releases the friendly
-// fire holds and restores stock team relations; players keep their teams.
-// Clients still draw teammates as allies.
+// SetFreeForAll toggles free-for-all mode at runtime, overriding
+// Manifest.free_for_all. While enabled, new players are seated on the
+// smaller team without a team screen (so the mod must assign a hero via
+// SelectHero when Pawn.hero is 0), changeteam is ignored, friendly fire is
+// enabled, and teammates are treated as enemies by abilities, projectiles,
+// and targeting (though clients still draw teammates as allies). Disabling
+// it restores normal team relations while keeping current teams.
 func SetFreeForAll(enabled bool) error {
 	return invoke("SetFreeForAll", &wasmpb.SetFreeForAllRequest{Enabled: enabled}, nil)
 }
 
-// SetTeamSeating turns team seating on or off for the running mod. While
-// on, the host seats each player who joins with no team on the smaller
-// team with no team screen; friendly fire and changeteam stay as the game
-// has them. The stock hero picker does not open for a seated player, so
-// the mod gives each seated player whose pawn has hero 0 a hero with
-// SelectHero. Free-for-all seats players this
-// way whatever this says. Turning it off leaves players on their teams.
+// SetTeamSeating toggles automatic team seating for unassigned players
+// (overridden to on while free-for-all is active). When enabled, new players
+// are seated on the smaller team without a team screen or hero picker
+// (assign a hero via SelectHero when Pawn.hero is 0), while friendly fire
+// and changeteam behave normally. Disabling it leaves existing players on
+// their teams.
 func SetTeamSeating(enabled bool) error {
 	return invoke("SetTeamSeating", &wasmpb.SetTeamSeatingRequest{Enabled: enabled}, nil)
 }
@@ -2503,15 +2485,14 @@ type modHandlers interface {
 	// finished joining again. It follows the PlayersChanged that lists them
 	// ready.
 	PlayerReturned(event *PlayerReturnedEvent) error
-	// PlayerLeft reports each joined player leaving the mod, once, when their
-	// seat ends: a bot removed, a human kicked or released by the program that
-	// runs the host, or a human away past the game's limit. A human whose
-	// client merely disconnects is away first. The leave arrives before the
-	// engine frees the slot, so the slot and hero still read, and before the
-	// PlayersChanged that drops them. Modlock then clears what the seat left:
-	// its hero is killed and kept down, and its controller leaves its team. A
-	// disconnect the mod causes during its own event, such as removing a bot,
-	// arrives after that event returns.
+	// PlayerLeft fires once when a joined player's seat ends (bot removed,
+	// human kicked/released by the host application, or away timeout expired;
+	// plain disconnects emit PlayerAway first). It fires before the engine frees
+	// the slot (so slot and hero are still readable) and before the
+	// PlayersChanged that removes them. Modlock then kills the hero, prevents
+	// respawn, and removes the controller from its team. A disconnect triggered
+	// by the mod during its own event (e.g. removing a bot) fires after that
+	// event returns.
 	PlayerLeft(event *PlayerLeftEvent) error
 	// PlayersChanged reports the player slots with a seat, connected or away,
 	// before the first event after Start, and again before the next event

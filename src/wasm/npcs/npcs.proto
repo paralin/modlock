@@ -39,8 +39,8 @@ message NpcOptions {
   // MaxHealth is the unit's maximum health; the default is health.
   optional int32 max_health = 7;
 
-  // Lane is the lane the unit walks. A unit whose class walks none, unlike a
-  // trooper, refuses it.
+  // Lane is the lane the unit follows; rejected for unit classes that do not
+  // use lanes (unlike troopers).
   optional uint32 lane = 8;
 
   // Fields are schema fields the host writes after it creates the unit and
@@ -51,6 +51,7 @@ message NpcOptions {
 
 // NpcResponse holds the unit SpawnNpc added.
 message NpcResponse {
+  // Npc is the spawned NPC's entity handle.
   uint32 npc = 1;
 }
 
@@ -62,6 +63,7 @@ message NpcRequest {
 
 // NpcStateResponse holds a live unit's state, absent once it is gone.
 message NpcStateResponse {
+  // State is the NPC's current state, or unset if no longer alive.
   NpcState state = 1;
 }
 
@@ -85,6 +87,7 @@ message NpcState {
 
 // MoveNpcRequest places one unit.
 message MoveNpcRequest {
+  // Npc is the target NPC entity handle.
   uint32 npc = 1;
 
   // Position is the unit's new origin.
@@ -100,6 +103,7 @@ message MoveNpcRequest {
 
 // SetNpcHealthRequest sets one unit's health.
 message SetNpcHealthRequest {
+  // Npc is the target NPC entity handle.
   uint32 npc = 1;
 
   // Health is the unit's new health.
@@ -111,6 +115,7 @@ message SetNpcHealthRequest {
 
 // RestoreNpcsRequest lists the units the map should hold.
 message RestoreNpcsRequest {
+  // Npcs is the desired list of NPCs to maintain on the map.
   repeated NpcTarget npcs = 1;
 }
 
@@ -138,8 +143,9 @@ message NpcTarget {
   // Velocity is the unit's motion in units per second.
   optional modlock.geometry.Vec3 velocity = 6;
 
-  // Health and MaxHealth are the unit's health.
+  // Health is the unit's current health.
   int32 health = 7;
+  // MaxHealth is the unit's maximum health.
   int32 max_health = 8;
 
   // Lane is the lane a trooper walks; troopers need one.

@@ -4,12 +4,11 @@ package modlock.host_app.dump;
 
 option go_package = "github.com/paralin/modlock/src/host_app/dump;dump";
 
-// A game dump describes one Deadlock build's server as the running game
-// describes it to itself: its schema classes and enums, its entity classes
-// with their key values, inputs and outputs, and its console variables and
-// commands. modlock-host --dump writes each document as JSON, sorted by name,
-// so two builds' dumps diff cleanly. A survey adds what creating each entity
-// class did.
+// A game dump captures a Deadlock build's server reflection data: schema
+// classes and enums, entity classes (with keyvalues, inputs, and outputs),
+// and console variables and commands. `modlock-host --dump` writes each as
+// name-sorted JSON for clean diffs between builds. A Survey records the
+// outcome of instantiating each entity class.
 
 // Schemas lists the schema classes and enums of every loaded game module.
 message Schemas {
@@ -93,9 +92,8 @@ message Entities {
   string build = 1;
   // Classes are sorted by designer name.
   repeated EntityClass classes = 2;
-  // DataMaps are sorted by name and include every base and embedded map the
-  // classes reach, and every server schema class's map, so the maps of the
-  // components an entity holds are here too.
+  // DataMaps are sorted by name and include all base, embedded, and server
+  // schema class data maps (covering entity components as well).
   repeated DataMap data_maps = 3;
   // Inputs are sorted by entity, then name.
   repeated Input inputs = 4;
@@ -147,8 +145,8 @@ message KeyValue {
 
 // Input is one input an entity accepts.
 message Input {
-  // Entity is the designer name of the entity class that accepts the input,
-  // and the classes derived from it accept it too. Empty means every entity.
+  // Entity is the designer name of the base entity class that accepts this
+  // input (inherited by derived classes), or empty for all entities.
   string entity = 1;
   // Name is the input's name, such as Kill.
   string name = 2;
@@ -163,8 +161,8 @@ message Input {
 
 // Output is one output an entity fires.
 message Output {
-  // Entity is the designer name of the entity class that fires the output,
-  // and the classes derived from it fire it too. Empty means every entity.
+  // Entity is the designer name of the base entity class that fires this
+  // output (inherited by derived classes), or empty for all entities.
   string entity = 1;
   // Name is the output's name, such as OnDeath.
   string name = 2;
@@ -284,9 +282,9 @@ enum KeyType {
   KEY_TYPE_NETWORK_ORIGIN_CELL_QUANTIZED_VECTORWS = 43;
 }
 
-// Survey records what creating each designer name at a position, with no key
-// values, did on a running server: alone, and again with a game data subclass
-// when the game's data has one for it.
+// Survey records the outcome of spawning each entity designer name on a
+// running server with no keyvalues, both bare and with a game-data subclass
+// when available.
 message Survey {
   // Build is the game's ClientVersion from steam.inf.
   string build = 1;
@@ -294,8 +292,8 @@ message Survey {
   repeated Construction constructions = 2;
 }
 
-// Construction is what creating one designer name, with one subclass or none,
-// did.
+// Construction is the outcome of spawning a single entity designer name
+// (with an optional subclass).
 message Construction {
   // DesignerName is the designer name created.
   string designer_name = 1;

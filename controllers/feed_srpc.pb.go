@@ -15,11 +15,12 @@ type SRPCControllerFeedClient interface {
 	// SRPCClient returns the underlying SRPC client.
 	SRPCClient() srpc.Client
 
-	// Feed carries the client's controllers to the player whose game connection
-	// the same peer link carries; the frames name no player, so a client feeds
-	// only its own. The server sends that player's want each time it changes,
-	// with epoch zero while no mod watches or the client has no slot, and the
-	// client reads its devices only while the latest epoch is nonzero.
+	// Feed streams controller frames from a client to the server over the
+	// player's peer link; frames omit the player ID so a client can only feed
+	// its own slot. The server replies with ControllerWant updates whenever the
+	// player's subscription changes (epoch 0 when no mod is watching or the
+	// client has no slot); the client only reads its devices while the latest
+	// epoch is nonzero.
 	Feed(ctx context.Context) (SRPCControllerFeed_FeedClient, error)
 }
 
@@ -81,11 +82,12 @@ func (x *srpcControllerFeed_FeedClient) RecvTo(m *controllers2.ControllerWant) e
 }
 
 type SRPCControllerFeedServer interface {
-	// Feed carries the client's controllers to the player whose game connection
-	// the same peer link carries; the frames name no player, so a client feeds
-	// only its own. The server sends that player's want each time it changes,
-	// with epoch zero while no mod watches or the client has no slot, and the
-	// client reads its devices only while the latest epoch is nonzero.
+	// Feed streams controller frames from a client to the server over the
+	// player's peer link; frames omit the player ID so a client can only feed
+	// its own slot. The server replies with ControllerWant updates whenever the
+	// player's subscription changes (epoch 0 when no mod is watching or the
+	// client has no slot); the client only reads its devices while the latest
+	// epoch is nonzero.
 	Feed(SRPCControllerFeed_FeedStream) error
 }
 

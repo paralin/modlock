@@ -166,9 +166,9 @@ func (x Lane) String() string {
 	return strconv.Itoa(int(x))
 }
 
-// MovementSample is one watched hero's movement on one tick, as the game keeps
-// it. A hero whose position, velocity or ground the game does not provide has
-// no sample; another field the game did not provide is absent or zero.
+// MovementSample captures a watched hero's movement state on a single tick.
+// No sample is emitted if position, velocity, or grounded state is
+// unavailable; other unavailable fields are omitted or zero.
 type MovementSample struct {
 	unknownFields []byte
 	// Player is the hero's player slot.
@@ -179,21 +179,24 @@ type MovementSample struct {
 	Position *geometry.Vec3 `protobuf:"bytes,3,opt,name=position,proto3" json:"position,omitempty"`
 	// Velocity is the hero's motion in units per second.
 	Velocity *geometry.Vec3 `protobuf:"bytes,4,opt,name=velocity,proto3" json:"velocity,omitempty"`
-	// Grounded is true while the hero stands on something. Sliding, Mantling,
-	// Climbing and Dashing are the game's movement states.
+	// Grounded is true when the hero is standing on ground.
 	Grounded bool `protobuf:"varint,6,opt,name=grounded,proto3" json:"grounded,omitempty"`
-	Sliding  bool `protobuf:"varint,7,opt,name=sliding,proto3" json:"sliding,omitempty"`
+	// Sliding is true when the hero is sliding.
+	Sliding bool `protobuf:"varint,7,opt,name=sliding,proto3" json:"sliding,omitempty"`
+	// Mantling is true when the hero is mantling.
 	Mantling bool `protobuf:"varint,8,opt,name=mantling,proto3" json:"mantling,omitempty"`
+	// Climbing is true when the hero is climbing.
 	Climbing bool `protobuf:"varint,9,opt,name=climbing,proto3" json:"climbing,omitempty"`
-	Dashing  bool `protobuf:"varint,10,opt,name=dashing,proto3" json:"dashing,omitempty"`
-	// JumpAbility is the hero's jump ability, and WallJumps the game's count of
-	// consecutive wall jumps on it.
+	// Dashing is true when the hero is dashing.
+	Dashing bool `protobuf:"varint,10,opt,name=dashing,proto3" json:"dashing,omitempty"`
+	// JumpAbility is the jump ability entity handle.
 	JumpAbility uint32 `protobuf:"varint,11,opt,name=jump_ability,json=jumpAbility,proto3" json:"jumpAbility,omitempty"`
-	WallJumps   int32  `protobuf:"varint,12,opt,name=wall_jumps,json=wallJumps,proto3" json:"wallJumps,omitempty"`
-	// MantleAbility is the hero's mantle ability, and MantleStart the game time
-	// its latest mantle began.
-	MantleAbility uint32  `protobuf:"varint,13,opt,name=mantle_ability,json=mantleAbility,proto3" json:"mantleAbility,omitempty"`
-	MantleStart   float32 `protobuf:"fixed32,14,opt,name=mantle_start,json=mantleStart,proto3" json:"mantleStart,omitempty"`
+	// WallJumps is the number of consecutive wall jumps performed.
+	WallJumps int32 `protobuf:"varint,12,opt,name=wall_jumps,json=wallJumps,proto3" json:"wallJumps,omitempty"`
+	// MantleAbility is the mantle ability entity handle.
+	MantleAbility uint32 `protobuf:"varint,13,opt,name=mantle_ability,json=mantleAbility,proto3" json:"mantleAbility,omitempty"`
+	// MantleStart is the match time when the latest mantle began.
+	MantleStart float32 `protobuf:"fixed32,14,opt,name=mantle_start,json=mantleStart,proto3" json:"mantleStart,omitempty"`
 	// WallContact is where the hero was when the jump ability last found a wall
 	// to jump off; it holds still once no wall qualifies.
 	WallContact *geometry.Vec3 `protobuf:"bytes,15,opt,name=wall_contact,json=wallContact,proto3" json:"wallContact,omitempty"`
@@ -215,9 +218,9 @@ type MovementSample struct {
 	// Command is the movement the hero's player commanded since the last
 	// sample, absent before the game ran any of it.
 	Command *MovementCommand `protobuf:"bytes,22,opt,name=command,proto3,oneof" json:"command,omitempty"`
-	// Interactions are the map objects the hero collected or broke since the
-	// last tick, as the game's own completion named the hero. A hero who stood
-	// by, or only benefited from another's pickup, has none.
+	// Interactions lists map objects collected or broken by this hero since the
+	// last tick (excluding bystanders or teammates who only received shared
+	// pickup benefits).
 	Interactions []*Interaction `protobuf:"bytes,23,rep,name=interactions,proto3" json:"interactions,omitempty"`
 }
 
@@ -384,15 +387,18 @@ func (x *MovementSample) GetInteractions() []*Interaction {
 // Interaction is one completed interaction with a map object.
 type Interaction struct {
 	unknownFields []byte
-	Kind          InteractionKind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Kind identifies the type of map object interaction.
+	Kind InteractionKind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Entity is the object's entity handle, which names it within this world
 	// only; Origin and the names identify it across sessions.
 	Entity uint32 `protobuf:"varint,2,opt,name=entity,proto3" json:"entity,omitempty"`
 	// DesignerName is the object's entity class, such as citadel_pickup_health,
 	// and SubclassId the hash of its subclass, such as the healing bat's
 	// citadel_pickup_health_float_in_world.
+	// DesignerName is the object's Hammer designer name.
 	DesignerName string `protobuf:"bytes,3,opt,name=designer_name,json=designerName,proto3" json:"designerName,omitempty"`
-	SubclassId   uint32 `protobuf:"varint,4,opt,name=subclass_id,json=subclassId,proto3" json:"subclassId,omitempty"`
+	// SubclassId is the object's game-data subclass ID.
+	SubclassId uint32 `protobuf:"varint,4,opt,name=subclass_id,json=subclassId,proto3" json:"subclassId,omitempty"`
 	// Origin is where the object stood before the interaction moved it: a
 	// vacuumed pickup's position as its vacuum began, otherwise its origin.
 	Origin *geometry.Vec3 `protobuf:"bytes,5,opt,name=origin,proto3" json:"origin,omitempty"`
@@ -460,22 +466,28 @@ func (x *Interaction) GetInflictor() uint32 {
 	return 0
 }
 
-// MovementCommand is the movement a player commanded over one tick. The
-// server runs a player's commands as they arrive, so a tick may run several
-// or none: every press among them is kept once, and a tick that ran none
-// holds the last buttons without pressing them again.
+// MovementCommand summarizes a player's input over one tick. Because the
+// server processes commands as they arrive, a tick may execute zero or more
+// commands: edge presses are deduplicated across commands in the tick, and
+// ticks with no commands retain the last held buttons without re-triggering
+// presses.
 type MovementCommand struct {
 	unknownFields []byte
 	// Held, Changed and Scroll are the game's InButtonState masks as Buttons
 	// bits: the buttons down, the buttons that went down or up, and the
 	// presses of scroll-wheel buttons.
-	Held    uint64 `protobuf:"varint,1,opt,name=held,proto3" json:"held,omitempty"`
+	// Held is the bitmask of buttons held at the end of the tick.
+	Held uint64 `protobuf:"varint,1,opt,name=held,proto3" json:"held,omitempty"`
+	// Changed is the bitmask of buttons pressed during the tick.
 	Changed uint64 `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
-	Scroll  uint64 `protobuf:"varint,3,opt,name=scroll,proto3" json:"scroll,omitempty"`
-	// Forward, Left and Up are the movement axes, from -1 to 1.
+	// Scroll is the bitmask of scroll-wheel button presses during the tick.
+	Scroll uint64 `protobuf:"varint,3,opt,name=scroll,proto3" json:"scroll,omitempty"`
+	// Forward is the forward/backward movement axis (-1 to 1).
 	Forward float32 `protobuf:"fixed32,4,opt,name=forward,proto3" json:"forward,omitempty"`
-	Left    float32 `protobuf:"fixed32,5,opt,name=left,proto3" json:"left,omitempty"`
-	Up      float32 `protobuf:"fixed32,6,opt,name=up,proto3" json:"up,omitempty"`
+	// Left is the strafe left/right movement axis (-1 to 1).
+	Left float32 `protobuf:"fixed32,5,opt,name=left,proto3" json:"left,omitempty"`
+	// Up is the vertical movement axis (-1 to 1).
+	Up float32 `protobuf:"fixed32,6,opt,name=up,proto3" json:"up,omitempty"`
 	// Grounded is true when the hero stood on something as the tick began.
 	Grounded bool `protobuf:"varint,7,opt,name=grounded,proto3" json:"grounded,omitempty"`
 }
@@ -576,7 +588,8 @@ func (x *LandedEvent) GetSpeed() float32 {
 // TeleportRequest places one player's hero.
 type TeleportRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Position is the hero's new origin.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is where the hero and camera face afterwards.
@@ -622,7 +635,8 @@ func (x *TeleportRequest) GetVelocity() *geometry.Vec3 {
 // ZiplineRequest puts one player's hero on a lane's zipline.
 type ZiplineRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Lane is the lane whose zipline the hero rides.
 	Lane Lane `protobuf:"varint,2,opt,name=lane,proto3" json:"lane,omitempty"`
 }
@@ -650,7 +664,8 @@ func (x *ZiplineRequest) GetLane() Lane {
 // MovePlayerRequest moves one player's hero a step.
 type MovePlayerRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Position is the hero's new origin.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is where the hero aims; the body turns only by its yaw.
@@ -697,8 +712,10 @@ func (x *MovePlayerRequest) GetVelocity() *geometry.Vec3 {
 // the hero without one.
 type SteerRequest struct {
 	unknownFields []byte
-	Player        int32     `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	Steering      *Steering `protobuf:"bytes,2,opt,name=steering,proto3,oneof" json:"steering,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Steering is the movement command and pose to apply, or unset to release.
+	Steering *Steering `protobuf:"bytes,2,opt,name=steering,proto3,oneof" json:"steering,omitempty"`
 }
 
 func (x *SteerRequest) Reset() {
@@ -724,12 +741,16 @@ func (x *SteerRequest) GetSteering() *Steering {
 // Steering is one recorded movement command and the pose its step ends on.
 type Steering struct {
 	unknownFields []byte
-	Command       *MovementCommand `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
+	// Command is the recorded movement command to execute.
+	Command *MovementCommand `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
 	// Position, Velocity and Grounded are the pose the next step ends on; the
 	// steps after it move on from there.
+	// Position is the resulting world position after the step.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
+	// Velocity is the resulting velocity after the step.
 	Velocity *geometry.Vec3 `protobuf:"bytes,3,opt,name=velocity,proto3" json:"velocity,omitempty"`
-	Grounded bool           `protobuf:"varint,4,opt,name=grounded,proto3" json:"grounded,omitempty"`
+	// Grounded is whether the hero is grounded after the step.
+	Grounded bool `protobuf:"varint,4,opt,name=grounded,proto3" json:"grounded,omitempty"`
 	// Facing is where the command looks, which aims the hero and its animation.
 	Facing *geometry.EulerAngles `protobuf:"bytes,5,opt,name=facing,proto3" json:"facing,omitempty"`
 }
@@ -778,8 +799,10 @@ func (x *Steering) GetFacing() *geometry.EulerAngles {
 // DriveRequest drives one bot, or releases it without a command.
 type DriveRequest struct {
 	unknownFields []byte
-	Player        int32         `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	Command       *DriveCommand `protobuf:"bytes,2,opt,name=command,proto3,oneof" json:"command,omitempty"`
+	// Player is the target bot player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Command is the drive command to apply, or unset to release the bot.
+	Command *DriveCommand `protobuf:"bytes,2,opt,name=command,proto3,oneof" json:"command,omitempty"`
 }
 
 func (x *DriveRequest) Reset() {
@@ -810,8 +833,10 @@ type DriveCommand struct {
 	Facing *geometry.EulerAngles `protobuf:"bytes,1,opt,name=facing,proto3" json:"facing,omitempty"`
 	// Forward and Left are the movement axes, from -1 to 1, relative to the
 	// facing's yaw.
+	// Forward is the forward/backward input (-1 to 1).
 	Forward float32 `protobuf:"fixed32,2,opt,name=forward,proto3" json:"forward,omitempty"`
-	Left    float32 `protobuf:"fixed32,3,opt,name=left,proto3" json:"left,omitempty"`
+	// Left is the strafe left/right input (-1 to 1).
+	Left float32 `protobuf:"fixed32,3,opt,name=left,proto3" json:"left,omitempty"`
 	// Held holds down these buttons on every tick.
 	Held uint64 `protobuf:"varint,4,opt,name=held,proto3" json:"held,omitempty"`
 	// Pressed presses these buttons on the next tick only, as a tap.
@@ -862,7 +887,8 @@ func (x *DriveCommand) GetPressed() uint64 {
 // SetVelocityRequest replaces one hero's motion.
 type SetVelocityRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Velocity is the hero's new motion in units per second.
 	Velocity *geometry.Vec3 `protobuf:"bytes,2,opt,name=velocity,proto3" json:"velocity,omitempty"`
 }
@@ -890,8 +916,10 @@ func (x *SetVelocityRequest) GetVelocity() *geometry.Vec3 {
 // WatchMovementRequest starts or stops one player's movement samples.
 type WatchMovementRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	Watch         bool  `protobuf:"varint,2,opt,name=watch,proto3" json:"watch,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Watch enables or disables movement sample events for this player.
+	Watch bool `protobuf:"varint,2,opt,name=watch,proto3" json:"watch,omitempty"`
 }
 
 func (x *WatchMovementRequest) Reset() {
@@ -918,7 +946,8 @@ func (x *WatchMovementRequest) GetWatch() bool {
 // or returns it to the game's own movement.
 type StepMovementRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// State is the state block the hero's next command steps from, at most 256
 	// bytes; empty is the module's starting state. Absent, the game's own
 	// movement moves the hero again.
@@ -949,7 +978,8 @@ func (x *StepMovementRequest) GetState() []byte {
 // movement moves the hero.
 type StepStateResponse struct {
 	unknownFields []byte
-	State         *StepState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	// State is the hero's current step-movement state.
+	State *StepState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
 }
 
 func (x *StepStateResponse) Reset() {
@@ -965,7 +995,8 @@ func (x *StepStateResponse) GetState() *StepState {
 	return nil
 }
 
-// StepState is where a hero the step module took stands.
+// StepState reports the current state of a hero controlled by the step
+// module.
 type StepState struct {
 	unknownFields []byte
 	// Types that are assignable to Stepping:
@@ -1011,8 +1042,8 @@ type StepState_Running struct {
 }
 
 type StepState_Failed struct {
-	// Failed is a hero the step module failed for. The game's own movement
-	// moves it until the next StepMovement.
+	// Failed indicates the step module errored for this hero; native movement
+	// takes over until the next StepMovement call.
 	Failed *StepFailed `protobuf:"bytes,2,opt,name=failed,proto3,oneof"`
 }
 
@@ -1051,7 +1082,7 @@ func (x *StepRunning) GetState() []byte {
 	return nil
 }
 
-// StepFailed is a hero the step module failed for.
+// StepFailed describes why the step module failed for a hero.
 type StepFailed struct {
 	unknownFields []byte
 	// Error says why: the module trapped, ran past its fuel, or returned a

@@ -7,8 +7,8 @@ package modlock.gameinterop.engine;
 
 option go_package = "github.com/paralin/modlock/src/gameinterop/engine;engine";
 
-// PingCommonData matches the part of the game's PingCommonData every ping
-// message carries as its field 1.
+// PingCommonData mirrors the common PingCommonData subset carried in field
+// 1 of all ping messages.
 message PingCommonData {
   // SenderPlayerSlot is the zero-based client slot of the player who pinged.
   optional int32 sender_player_slot = 4 [default = -1];

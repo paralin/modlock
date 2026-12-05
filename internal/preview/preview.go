@@ -38,13 +38,10 @@ const frameGap = 50 * time.Millisecond
 // the creator when no mod received it, or empty.
 type Input func(ctx context.Context, in *cli.Input) string
 
-// Page follows the command line's events and serves the preview page from a
-// directory of its files at /. The page opens a websocket at /socket, which
-// carries its state down as JSON cli.Preview messages and the player's input
-// up as JSON cli.Input messages. GET /layout/<mod>/<path> answers with the
-// source of the mod's built layout at path, and GET /fonts/fonts.css the
-// faces the page draws text with. It serves loopback hosts and its own pages
-// only.
+// Page tracks CLI events and serves the UI preview app at /. A WebSocket at
+// /socket streams cli.Preview state to the browser and receives cli.Input
+// messages. GET /layout/<mod>/<path> serves built layout sources, and
+// GET /fonts/fonts.css serves font definitions. Restricted to loopback requests.
 type Page struct {
 	// files serves the page's files.
 	files http.Handler
@@ -88,8 +85,8 @@ func New(dir, built string, watch bool, input Input) *Page {
 	}
 }
 
-// Observe follows one of the command line's events: a build that starts or
-// ends, a mod that starts or stops, or a change to a player's screen.
+// Observe handles a CLI event (build lifecycle, mod lifecycle, or player screen
+// update).
 func (p *Page) Observe(event *cli.Event) {
 	// Keep the player's screen.
 	host := event.GetHost()

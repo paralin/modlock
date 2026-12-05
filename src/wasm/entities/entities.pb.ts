@@ -241,6 +241,9 @@ export const EntityRequest: MessageType<EntityRequest> =
  * @generated from message modlock.wasm.entities.EntityClassResponse
  */
 export interface EntityClassResponse {
+  /**
+   * Name is the entity's class name.
+   */
   name?: EntityClassName
 }
 
@@ -340,6 +343,9 @@ export const EntityClassName: MessageType<EntityClassName> =
  * @generated from message modlock.wasm.entities.EntityPositionResponse
  */
 export interface EntityPositionResponse {
+  /**
+   * Placement is the entity's world position and orientation.
+   */
   placement?: EntityPlacement
 }
 
@@ -456,6 +462,9 @@ export const EntityPlacement: MessageType<EntityPlacement> =
  * @generated from message modlock.wasm.entities.EntityResponse
  */
 export interface EntityResponse {
+  /**
+   * Entity is the entity handle.
+   */
   entity?: number
 }
 
@@ -502,11 +511,10 @@ export interface EntityOptions {
    */
   designerName?: string
   /**
-   * Subclass names the entity's game data entry, such as npc_boss_tier1 for
-   * the lane Guardian, for an entity that reads one while spawning. Without
-   * one, the entity uses the entry named for its class when the game has one,
-   * and a class whose entries all have other names, such as npc_trooper, is
-   * refused.
+   * Subclass names the entity's game data entry (e.g. npc_boss_tier1 for the
+   * lane Guardian). If omitted, the game uses the entry matching the entity's
+   * class name if one exists; classes without a matching default entry (such
+   * as npc_trooper) are rejected.
    */
   subclass?: string
   /**
@@ -532,9 +540,9 @@ export interface EntityOptions {
    */
   fields?: FieldWrite[]
   /**
-   * TransmitAlways sends the entity to every client, past the game's own
-   * rule, which never sends one without a model, such as a
-   * point_clientui_dialog.
+   * TransmitAlways forces the entity to be networked to all clients, bypassing
+   * the engine's default rule that skips modelless entities (such as
+   * point_clientui_dialog).
    */
   transmitAlways?: boolean
 }
@@ -684,10 +692,9 @@ export const KeyValue: MessageType<KeyValue> =
   )
 
 /**
- * EntityValue is a value a map gives an entity: a spawn key value or an
- * input's parameter. An input reads its parameter as the type it takes, such
- * as an integer for Skin or a color, as 0xRRGGBBAA, for Color, and does not
- * convert text.
+ * EntityValue is a typed spawn key value or entity input parameter. Inputs
+ * require the exact expected type (e.g. integer for Skin, 0xRRGGBBAA color
+ * for Color) and do not coerce strings.
  *
  * @generated from message modlock.wasm.entities.EntityValue
  */
@@ -941,6 +948,9 @@ export const FireInputRequest: MessageType<FireInputRequest> =
  * @generated from message modlock.wasm.entities.AliveResponse
  */
 export interface AliveResponse {
+  /**
+   * Alive is whether the entity is still present in the world.
+   */
   alive?: boolean
 }
 
@@ -1040,6 +1050,9 @@ export const CreatePickupRequest: MessageType<CreatePickupRequest> =
  * @generated from message modlock.wasm.entities.PickupResponse
  */
 export interface PickupResponse {
+  /**
+   * Pickup is the spawned pickup's entity handle.
+   */
   pickup?: number
 }
 
@@ -1352,6 +1365,9 @@ export const EntitiesResponse: MessageType<EntitiesResponse> =
  * @generated from message modlock.wasm.entities.CountResponse
  */
 export interface CountResponse {
+  /**
+   * Count is the number of entities modified.
+   */
   count?: number
 }
 

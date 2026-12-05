@@ -44,6 +44,7 @@ message EntityRequest {
 
 // EntityClassResponse names a live entity's class.
 message EntityClassResponse {
+  // Name is the entity's class name.
   EntityClassName name = 1;
 }
 
@@ -58,6 +59,7 @@ message EntityClassName {
 
 // EntityPositionResponse is where one live entity stands.
 message EntityPositionResponse {
+  // Placement is the entity's world position and orientation.
   EntityPlacement placement = 1;
 }
 
@@ -76,6 +78,7 @@ message EntityPlacement {
 
 // EntityResponse holds one entity handle.
 message EntityResponse {
+  // Entity is the entity handle.
   uint32 entity = 1;
 }
 
@@ -84,11 +87,10 @@ message EntityOptions {
   // DesignerName is the entity's designer name, such as npc_trooper_boss.
   string designer_name = 1;
 
-  // Subclass names the entity's game data entry, such as npc_boss_tier1 for
-  // the lane Guardian, for an entity that reads one while spawning. Without
-  // one, the entity uses the entry named for its class when the game has one,
-  // and a class whose entries all have other names, such as npc_trooper, is
-  // refused.
+  // Subclass names the entity's game data entry (e.g. npc_boss_tier1 for the
+  // lane Guardian). If omitted, the game uses the entry matching the entity's
+  // class name if one exists; classes without a matching default entry (such
+  // as npc_trooper) are rejected.
   string subclass = 2;
 
   // Team is the entity's team number; 4 is neutral.
@@ -108,9 +110,9 @@ message EntityOptions {
   // before the entity spawns. A write that fails cancels the creation.
   repeated modlock.wasm.fields.FieldWrite fields = 7;
 
-  // TransmitAlways sends the entity to every client, past the game's own
-  // rule, which never sends one without a model, such as a
-  // point_clientui_dialog.
+  // TransmitAlways forces the entity to be networked to all clients, bypassing
+  // the engine's default rule that skips modelless entities (such as
+  // point_clientui_dialog).
   optional bool transmit_always = 8;
 }
 
@@ -123,17 +125,22 @@ message KeyValue {
   EntityValue value = 2;
 }
 
-// EntityValue is a value a map gives an entity: a spawn key value or an
-// input's parameter. An input reads its parameter as the type it takes, such
-// as an integer for Skin or a color, as 0xRRGGBBAA, for Color, and does not
-// convert text.
+// EntityValue is a typed spawn key value or entity input parameter. Inputs
+// require the exact expected type (e.g. integer for Skin, 0xRRGGBBAA color
+// for Color) and do not coerce strings.
 message EntityValue {
   oneof value {
+    // Boolean is a boolean value.
     bool boolean = 1;
+    // Integer is an integer value.
     int32 integer = 2;
+    // Number is a floating-point value.
     float number = 3;
+    // Text is a string value.
     string text = 4;
+    // Vector is a 3D vector value.
     modlock.geometry.Vec3 vector = 5;
+    // Color is a packed 0xRRGGBBAA color value.
     fixed32 color = 6;
   }
 }
@@ -166,6 +173,7 @@ message FireInputRequest {
 
 // AliveResponse reports whether a unit or pickup was still in the world.
 message AliveResponse {
+  // Alive is whether the entity is still present in the world.
   bool alive = 1;
 }
 
@@ -189,6 +197,7 @@ message CreatePickupRequest {
 
 // PickupResponse holds the pickup CreatePickup placed.
 message PickupResponse {
+  // Pickup is the spawned pickup's entity handle.
   uint32 pickup = 1;
 }
 
@@ -232,5 +241,6 @@ message EntitiesResponse {
 
 // CountResponse holds how many entities a call changed.
 message CountResponse {
+  // Count is the number of entities modified.
   int32 count = 1;
 }

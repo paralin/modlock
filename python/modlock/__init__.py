@@ -729,7 +729,7 @@ _DisconnectReason: dict[Any, Any] = {
 }
 
 
-# ModRole is what a player is to the running mods.
+# ModRole identifies a player's role for running mods.
 type ModRole = Literal["unspecified", "developer", "tester", "leader"]
 _ModRole: dict[Any, Any] = {
     0: "unspecified",
@@ -1218,20 +1218,17 @@ class AbilityOptions:
     cooldown_end: float | None = None
     # recharge_end replaces the game time its next charge returns.
     recharge_end: float | None = None
-    # max_charges replaces the most charges the ability can hold, from 1 to 100;
-    # 0 returns it to the game's own. The server applies it, so the hero's
-    # screen can still show the game's maximum. charges above the new maximum
-    # are not removed; set them with charges.
+    # max_charges sets the maximum charges the ability can hold (1 to 100; 0
+    # restores the default). Applied server-side only, so the client HUD may
+    # still show the default maximum. Existing charges above the new maximum
+    # are kept unless updated with charges.
     max_charges: int | None = None
-    # cooldown makes every cooldown the ability starts from now on last this
-    # many seconds, in place of the game's own length. An ability that holds
-    # charges waits this long between casts. 0 leaves the ability always
-    # ready, and a negative value returns it to the game's own. The game asks
-    # for the length as it starts each cooldown and applies the hero's cooldown
-    # reduction to it, so it holds for every later cast and the hero's screen
-    # shows it; a cooldown already running keeps its end, which cooldown_end
-    # moves. It holds for this ability of this hero until the mod stops, so
-    # set it again after a hero change or a replaced ability.
+    # cooldown overrides the ability's cooldown duration in seconds for future
+    # casts (or time between casts for charged abilities). Set 0 for no
+    # cooldown, or a negative value to restore the default. cooldown reduction
+    # still applies and the HUD reflects the new duration; any active cooldown
+    # keeps its end time (adjust with cooldown_end). Persists on this hero's
+    # ability until the mod stops, the hero changes, or the ability is replaced.
     cooldown: float | None = None
 
 
@@ -1239,9 +1236,9 @@ class AbilityOptions:
 class Modifier:
     """Modifier is one modifier an entity holds, as the game keeps it."""
 
-    # name is the modifier's name, such as modifier_citadel_knockdown, as
-    # GiveModifier and ReadModifierField name it. It is empty when the game
-    # keeps no readable name.
+    # name is the modifier's name (e.g. modifier_citadel_knockdown), matching
+    # GiveModifier and ReadModifierField, or empty if the game has no readable
+    # name for it.
     name: str = ""
     # class_name is the modifier's server class, such as
     # CCitadel_Modifier_Knockdown, which ReadModifierField takes. Several
@@ -1254,11 +1251,12 @@ class Modifier:
     ability: int = 0
     # age is how many seconds ago the game created it.
     age: float = 0.0
-    # remaining is how many seconds it has left since it was last applied. It
-    # is absent for a modifier that lasts until something removes it.
+    # remaining is the seconds left until expiry, or absent for permanent
+    # modifiers.
     remaining: float | None = None
-    # stacks and max_stacks count its stacks, for a modifier that stacks.
+    # stacks is the current stack count for stacking modifiers.
     stacks: int = 0
+    # max_stacks is the maximum stack count for stacking modifiers.
     max_stacks: int = 0
     # team is the team number it belongs to.
     team: int = 0
@@ -1312,9 +1310,8 @@ class BuildItem:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class AbilityCastEvent:
-    """AbilityCastEvent reports one ability the game executed: the moment the
-    cast takes effect, after any cast time, for a hero's abilities and the
-    items a player activates.
+    """AbilityCastEvent is emitted when a hero's ability or activated item takes
+    effect (after any cast time).
     """
 
     # caster is the entity that cast it, a hero for a player's cast.
@@ -1470,7 +1467,9 @@ class ImpactEvent:
     player: Player
     # start and end are the projectile's movement this frame, which ended in
     # the strike.
+    # start is the trace origin position.
     start: Vector
+    # end is the trace end position.
     end: Vector
     # position is where it struck.
     position: Vector
@@ -1491,9 +1490,9 @@ class ProjectileOptions:
 
     # names lists designer names, such as rocket_launcher_rocket_projectile.
     names: list[str] = dataclasses.field(default_factory=lambda: list[str]())
-    # keep_momentum gives each live hero back the motion it had before a
-    # watched projectile's explosion, so the mod's Impact handler sets the
-    # push.
+    # keep_momentum restores each live hero's pre-explosion velocity after a
+    # watched projectile explodes, letting the mod's Impact handler apply its
+    # own knockback.
     keep_momentum: bool | None = None
 
 
@@ -1579,9 +1578,8 @@ class TraceHit:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class ModifierFiredEvent:
-    """ModifierFiredEvent reports one of the game's modifier events the mod
-    watches, with the entities the game fired it with. Which of them an event
-    fills depends on the event.
+    """ModifierFiredEvent reports a watched modifier event and its associated
+    entities; populated fields depend on the event.
     """
 
     # name is the event as the mod named it in StartResult.modifier_events.
@@ -1608,10 +1606,10 @@ class ModifierFiredEvent:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class HealEvent:
-    """HealEvent reports health an ability, item or lifesteal restored at once to
-    a hero or unit. Regeneration reports none, including what abilities such as
-    Siphon Life restore as regeneration, and neither do Modlock's own heal and
-    a heal at full health.
+    """HealEvent reports instant health restored to a hero or unit by an
+    ability, item, or lifesteal. It does not fire for health regeneration
+    (including regeneration-based abilities like Siphon Life), Modlock's Heal
+    call, or heals at full health.
     """
 
     # target is the entity healed.
@@ -1732,10 +1730,10 @@ class ScreenTiming:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class CueRule:
-    """CueRule keeps one particle or sound the server starts from chosen players.
-    The event that caused the cue still resolves; only who sees or hears it
-    changes. A cue a player's own client predicts, such as their own parry,
-    never comes from the server, so no rule reaches it.
+    """CueRule hides a server-started particle or sound from selected players
+    without affecting gameplay resolution. Client-predicted cues (such as a
+    player's own parry) never come from the server and cannot be hidden by a
+    rule.
     """
 
     # sound is a game sound event's name, such as player.melee.parry.shared.
@@ -1751,10 +1749,9 @@ class CueRule:
     viewers: list[int] = dataclasses.field(default_factory=lambda: list[int]())
 
 
-# FieldValue is one field's value. The host accepts any numeric case for a
-# numeric type and answers with the case its type reads as: a boolean, a
-# number for a type of 32 bits or less and a handle, an integer for a 64-bit
-# type, a vector or text.
+# FieldValue holds a schema field value. For numeric fields, writes accept
+# any numeric variant; reads return boolean, number (for <=32-bit numbers
+# and entity handles), integer (for 64-bit integers), vector, or text.
 type FieldValue = bool | float | int | str | Vector
 
 
@@ -1816,11 +1813,10 @@ class EntityOptions:
 
     # designer_name is the entity's designer name, such as npc_trooper_boss.
     designer_name: str = ""
-    # subclass names the entity's game data entry, such as npc_boss_tier1 for
-    # the lane Guardian, for an entity that reads one while spawning. Without
-    # one, the entity uses the entry named for its class when the game has one,
-    # and a class whose entries all have other names, such as npc_trooper, is
-    # refused.
+    # subclass names the entity's game data entry (e.g. npc_boss_tier1 for the
+    # lane Guardian). If omitted, the game uses the entry matching the entity's
+    # class name if one exists; classes without a matching default entry (such
+    # as npc_trooper) are rejected.
     subclass: str = ""
     # team is the entity's team number; 4 is neutral.
     team: int = 0
@@ -1834,9 +1830,9 @@ class EntityOptions:
     # fields are schema fields the host writes after it creates the entity and
     # before the entity spawns. A write that fails cancels the creation.
     fields: list[FieldWrite] = dataclasses.field(default_factory=lambda: list[FieldWrite]())
-    # transmit_always sends the entity to every client, past the game's own
-    # rule, which never sends one without a model, such as a
-    # point_clientui_dialog.
+    # transmit_always forces the entity to be networked to all clients, bypassing
+    # the engine's default rule that skips modelless entities (such as
+    # point_clientui_dialog).
     transmit_always: bool | None = None
 
 
@@ -1852,17 +1848,22 @@ class KeyValue:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class EntityValue:
-    """EntityValue is a value a map gives an entity: a spawn key value or an
-    input's parameter. An input reads its parameter as the type it takes, such
-    as an integer for Skin or a color, as 0xRRGGBBAA, for Color, and does not
-    convert text.
+    """EntityValue is a typed spawn key value or entity input parameter. Inputs
+    require the exact expected type (e.g. integer for Skin, 0xRRGGBBAA color
+    for Color) and do not coerce strings.
     """
 
+    # boolean is a boolean value.
     boolean: bool | None = None
+    # integer is an integer value.
     integer: int | None = None
+    # number is a floating-point value.
     number: float | None = None
+    # text is a string value.
     text: str | None = None
+    # vector is a 3D vector value.
     vector: Vector | None = None
+    # color is a packed 0xRRGGBBAA color value.
     color: int | None = None
 
 
@@ -1893,11 +1894,15 @@ class RiftState:
 
     # scoring_team is the team holding the Rift, or zero.
     scoring_team: int = 0
+    # scoring_time is the elapsed time the holding team has scored.
     scoring_time: float = 0.0
+    # cash_in_started is the match time when the cash-in started.
     cash_in_started: float = 0.0
+    # give_up_time is the match time when the Rift will reset if uncontested.
     give_up_time: float = 0.0
     # next_spawn is when the Rift next opens.
     next_spawn: float = 0.0
+    # spawn_window is the duration of the Rift spawn window.
     spawn_window: float = 0.0
 
     @classmethod
@@ -1920,14 +1925,15 @@ class ControllerInfo:
     # guid is SDL's joystick GUID in hexadecimal, which identifies the model
     # and the way it is attached.
     guid: str = ""
-    # vendor and product are the USB vendor and product IDs, or zero when the
-    # device does not report them.
+    # vendor is the USB vendor ID, or 0 if not reported.
     vendor: int = 0
+    # product is the USB product ID, or 0 if not reported.
     product: int = 0
-    # axes, buttons and hats count the device's raw inputs, which State's
-    # lists follow.
+    # axes is the number of axes reported by the device.
     axes: int = 0
+    # buttons is the number of buttons reported by the device.
     buttons: int = 0
+    # hats is the number of hat switches reported by the device.
     hats: int = 0
     # gamepad is true when SDL knows the device's gamepad layout, so State
     # carries the gamepad layer.
@@ -1949,19 +1955,26 @@ class Gamepad:
 
     # left_x, left_y, right_x and right_y are the sticks, from -1 to 1, with x
     # positive to the right and y positive down, as SDL reports them.
+    # left_x is the left stick horizontal axis (-1 to 1, positive right).
     left_x: float = 0.0
+    # left_y is the left stick vertical axis (-1 to 1, positive down).
     left_y: float = 0.0
+    # right_x is the right stick horizontal axis (-1 to 1, positive right).
     right_x: float = 0.0
+    # right_y is the right stick vertical axis (-1 to 1, positive down).
     right_y: float = 0.0
-    # left_trigger and right_trigger run from 0 at rest to 1 fully pulled.
+    # left_trigger runs from 0 at rest to 1 fully pulled.
     left_trigger: float = 0.0
+    # right_trigger runs from 0 at rest to 1 fully pulled.
     right_trigger: float = 0.0
     # held lists the buttons held now.
     held: list[GamepadButton] = dataclasses.field(default_factory=lambda: list[GamepadButton]())
     # pressed and released list the buttons pressed and released since the
     # previous state, once for each press, so a tap shorter than a server frame
     # is listed in both.
+    # pressed lists buttons pressed since the previous state.
     pressed: list[GamepadButton] = dataclasses.field(default_factory=lambda: list[GamepadButton]())
+    # released lists buttons released since the previous state.
     released: list[GamepadButton] = dataclasses.field(default_factory=lambda: list[GamepadButton]())
 
     @classmethod
@@ -1990,7 +2003,9 @@ class ControllerState:
     hats: list[int] = dataclasses.field(default_factory=lambda: list[int]())
     # pressed and released list the raw buttons, by index, pressed and
     # released since the previous state, once for each press.
+    # pressed lists button indices pressed since the previous state.
     pressed: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # released lists button indices released since the previous state.
     released: list[int] = dataclasses.field(default_factory=lambda: list[int]())
     # gamepad is the gamepad layer, when the device has one.
     gamepad: Gamepad
@@ -2079,12 +2094,11 @@ class ButtonBinding:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class CommandBinding:
-    """CommandBinding maps one device's inputs to the fields of the player's user
-    commands. The player's client applies it to each state it reads and hands
-    the result to its host application, which may carry it in the commands the
-    game sends, so the server receives the device's input with each command
-    instead of a round trip later. Modlock itself writes nothing into the
-    game.
+    """CommandBinding maps a device's inputs to player user-command fields. The
+    client applies the binding to each controller state and passes the result
+    to the host application so it can be sent alongside game commands
+    (avoiding an extra round trip). Modlock itself does not inject input into
+    the game.
     """
 
     # guid picks the device by its ControllerInfo guid. Empty picks the
@@ -2144,9 +2158,9 @@ class PlayerControllers:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class MovementSample:
-    """MovementSample is one watched hero's movement on one tick, as the game keeps
-    it. A hero whose position, velocity or ground the game does not provide has
-    no sample; another field the game did not provide is absent or zero.
+    """MovementSample captures a watched hero's movement state on a single tick.
+    No sample is emitted if position, velocity, or grounded state is
+    unavailable; other unavailable fields are omitted or zero.
     """
 
     # player is the hero's player slot.
@@ -2157,20 +2171,23 @@ class MovementSample:
     position: Vector
     # velocity is the hero's motion in units per second.
     velocity: Vector
-    # grounded is true while the hero stands on something. sliding, mantling,
-    # climbing and dashing are the game's movement states.
+    # grounded is true when the hero is standing on ground.
     grounded: bool = False
+    # sliding is true when the hero is sliding.
     sliding: bool = False
+    # mantling is true when the hero is mantling.
     mantling: bool = False
+    # climbing is true when the hero is climbing.
     climbing: bool = False
+    # dashing is true when the hero is dashing.
     dashing: bool = False
-    # jump_ability is the hero's jump ability, and wall_jumps the game's count of
-    # consecutive wall jumps on it.
+    # jump_ability is the jump ability entity handle.
     jump_ability: int = 0
+    # wall_jumps is the number of consecutive wall jumps performed.
     wall_jumps: int = 0
-    # mantle_ability is the hero's mantle ability, and mantle_start the game time
-    # its latest mantle began.
+    # mantle_ability is the mantle ability entity handle.
     mantle_ability: int = 0
+    # mantle_start is the match time when the latest mantle began.
     mantle_start: float = 0.0
     # wall_contact is where the hero was when the jump ability last found a wall
     # to jump off; it holds still once no wall qualifies.
@@ -2193,9 +2210,9 @@ class MovementSample:
     # command is the movement the hero's player commanded since the last
     # sample, absent before the game ran any of it.
     command: MovementCommand | None = None
-    # interactions are the map objects the hero collected or broke since the
-    # last tick, as the game's own completion named the hero. A hero who stood
-    # by, or only benefited from another's pickup, has none.
+    # interactions lists map objects collected or broken by this hero since the
+    # last tick (excluding bystanders or teammates who only received shared
+    # pickup benefits).
     interactions: list[Interaction] = dataclasses.field(default_factory=lambda: list[Interaction]())
 
     @classmethod
@@ -2210,6 +2227,7 @@ class MovementSample:
 class Interaction:
     """Interaction is one completed interaction with a map object."""
 
+    # kind identifies the type of map object interaction.
     kind: InteractionKind | None = None
     # entity is the object's entity handle, which names it within this world
     # only; origin and the names identify it across sessions.
@@ -2217,7 +2235,9 @@ class Interaction:
     # designer_name is the object's entity class, such as citadel_pickup_health,
     # and subclass_id the hash of its subclass, such as the healing bat's
     # citadel_pickup_health_float_in_world.
+    # designer_name is the object's Hammer designer name.
     designer_name: str = ""
+    # subclass_id is the object's game-data subclass ID.
     subclass_id: int = 0
     # origin is where the object stood before the interaction moved it: a
     # vacuumed pickup's position as its vacuum began, otherwise its origin.
@@ -2240,21 +2260,27 @@ class Interaction:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class MovementCommand:
-    """MovementCommand is the movement a player commanded over one tick. The
-    server runs a player's commands as they arrive, so a tick may run several
-    or none: every press among them is kept once, and a tick that ran none
-    holds the last buttons without pressing them again.
+    """MovementCommand summarizes a player's input over one tick. Because the
+    server processes commands as they arrive, a tick may execute zero or more
+    commands: edge presses are deduplicated across commands in the tick, and
+    ticks with no commands retain the last held buttons without re-triggering
+    presses.
     """
 
     # held, changed and scroll are the game's InButtonState masks as Buttons
     # bits: the buttons down, the buttons that went down or up, and the
     # presses of scroll-wheel buttons.
+    # held is the bitmask of buttons held at the end of the tick.
     held: int = 0
+    # changed is the bitmask of buttons pressed during the tick.
     changed: int = 0
+    # scroll is the bitmask of scroll-wheel button presses during the tick.
     scroll: int = 0
-    # forward, left and up are the movement axes, from -1 to 1.
+    # forward is the forward/backward movement axis (-1 to 1).
     forward: float = 0.0
+    # left is the strafe left/right movement axis (-1 to 1).
     left: float = 0.0
+    # up is the vertical movement axis (-1 to 1).
     up: float = 0.0
     # grounded is true when the hero stood on something as the tick began.
     grounded: bool = False
@@ -2290,11 +2316,15 @@ class LandedEvent:
 class Steering:
     """Steering is one recorded movement command and the pose its step ends on."""
 
+    # command is the recorded movement command to execute.
     command: MovementCommand
     # position, velocity and grounded are the pose the next step ends on; the
     # steps after it move on from there.
+    # position is the resulting world position after the step.
     position: Vector
+    # velocity is the resulting velocity after the step.
     velocity: Vector
+    # grounded is whether the hero is grounded after the step.
     grounded: bool = False
     # facing is where the command looks, which aims the hero and its animation.
     facing: Angles
@@ -2309,7 +2339,9 @@ class DriveCommand:
     facing: Angles
     # forward and left are the movement axes, from -1 to 1, relative to the
     # facing's yaw.
+    # forward is the forward/backward input (-1 to 1).
     forward: float = 0.0
+    # left is the strafe left/right input (-1 to 1).
     left: float = 0.0
     # held holds down these buttons on every tick.
     held: int = 0
@@ -2319,12 +2351,14 @@ class DriveCommand:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class StepState:
-    """StepState is where a hero the step module took stands."""
+    """StepState reports the current state of a hero controlled by the step
+    module.
+    """
 
     # running is a hero the step module moves.
     running: StepRunning | None = None
-    # failed is a hero the step module failed for. The game's own movement
-    # moves it until the next StepMovement.
+    # failed indicates the step module errored for this hero; native movement
+    # takes over until the next StepMovement call.
     failed: StepFailed | None = None
 
     @classmethod
@@ -2356,7 +2390,7 @@ class StepRunning:
 
 @dataclasses.dataclass(slots=True, kw_only=True)
 class StepFailed:
-    """StepFailed is a hero the step module failed for."""
+    """StepFailed describes why the step module failed for a hero."""
 
     # error says why: the module trapped, ran past its fuel, or returned a
     # motion or state block the host refused.
@@ -2406,8 +2440,8 @@ class NpcOptions:
     health: int | None = None
     # max_health is the unit's maximum health; the default is health.
     max_health: int | None = None
-    # lane is the lane the unit walks. A unit whose class walks none, unlike a
-    # trooper, refuses it.
+    # lane is the lane the unit follows; rejected for unit classes that do not
+    # use lanes (unlike troopers).
     lane: int | None = None
     # fields are schema fields the host writes after it creates the unit and
     # before the unit spawns, such as m_iInitialTeamNum, which the game reads
@@ -2459,8 +2493,9 @@ class NpcTarget:
     facing: Angles
     # velocity is the unit's motion in units per second.
     velocity: Vector | None = None
-    # health and max_health are the unit's health.
+    # health is the unit's current health.
     health: int = 0
+    # max_health is the unit's maximum health.
     max_health: int = 0
     # lane is the lane a trooper walks; troopers need one.
     lane: int | None = None
@@ -2632,6 +2667,7 @@ class PlayersChangedEvent:
     away, as Players lists them.
     """
 
+    # players lists all currently occupied player slots.
     players: list[Connection] = dataclasses.field(default_factory=lambda: list[Connection]())
 
     @classmethod
@@ -2738,10 +2774,9 @@ class Connection:
     # generation identifies the seat: it changes when a new player or bot takes
     # the slot, and stays the same when an away player returns.
     generation: int = 0
-    # roles are what the player is to the running mods, as the program that
-    # runs the host grants them. A role decides what a mod shows, such as an
-    # unfinished feature for its testers; the platform that keeps a mod's
-    # shared data checks its own writers.
+    # roles are the permissions granted to the player by the host application.
+    # Mods use roles to gate features (such as showing unfinished features to
+    # testers); shared persistence services enforce their own writer checks.
     roles: list[ModRole] = dataclasses.field(default_factory=lambda: list[ModRole]())
     # away is true while the player's client is disconnected and the server
     # holds their seat for them to return.
@@ -2760,7 +2795,9 @@ class PlayerPawn:
     """PlayerPawn is one player's pawn."""
 
     # player is the player's server slot.
+    # player is the player's server slot.
     player: Player
+    # pawn is the player's current pawn.
     pawn: Pawn
 
     @classmethod
@@ -2841,8 +2878,11 @@ class PlayerScore:
     the game counts them.
     """
 
+    # kills is the player's kill count.
     kills: int = 0
+    # deaths is the player's death count.
     deaths: int = 0
+    # assists is the player's assist count.
     assists: int = 0
     # last_hits counts enemy troopers and neutrals the player finished.
     last_hits: int = 0
@@ -3000,13 +3040,12 @@ class HeroTarget:
     # of health, max health, upgrade bonuses and timers. A bot's ability
     # upgrades may grow while the restore runs.
     fresh: bool | None = None
-    # level sets the hero's level, and its souls to what that level needs. The
-    # game raises a level once the hero's souls pass the next one and never
-    # lowers one, so a level held with other souls would change within a
-    # second. A hero with more souls than the level's band loses them, from its
-    # wallet first; one with fewer gains wallet souls. A hero whose souls
-    # already fit the level keeps them, and the restore fails if they cannot be
-    # moved there.
+    # level sets the hero's level and adjusts its souls into that level's
+    # threshold band (because the game derives level from total souls and never
+    # lowers level on its own). Excess souls are removed from the wallet first;
+    # missing souls are added to the wallet. If souls already fall within the
+    # level's band they are kept; if they cannot be adjusted into range, the
+    # restore fails.
     level: int | None = None
     # health and max_health set the hero's health and its base maximum. Both
     # are required unless the target is fresh.
@@ -3106,7 +3145,9 @@ class UiWindowEvent:
     node: str = ""
     # first is the place of the first row, and count the number of rows, at
     # most 256.
+    # first is the zero-based index of the first requested row.
     first: int = 0
+    # count is the number of rows requested (at most 256).
     count: int = 0
     # focus is the key of the row that has the focus, or empty for none.
     focus: str = ""
@@ -3724,11 +3765,10 @@ class Player:
         return response["text"]
 
     def select_hero(self, hero: str | int, team: int) -> int | None:
-        """select_hero gives the player a hero on a team, 2 or 3, and returns the
-        hero's identifier as Pawn.hero reports it. The hero appears on a later
-        frame. A hero the player picked through the game's Change Hero wins: the
-        game removes the old hero before it spawns the pick, and a call in that
-        gap, up to 5 seconds, fails and leaves the pick to land.
+        """select_hero assigns a hero to the player on team 2 or 3 and returns its
+        Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
+        via the game's Change Hero UI, calls during the ~5-second transition fail
+        so the player's pick takes precedence.
         """
         response = _call("SelectHero", "SelectHeroRequest", {"player": self, "hero": hero, "team": team}, "HeroResponse")
         if response is None:
@@ -3868,13 +3908,11 @@ class Player:
         return _call("GiveItem", "GiveItemRequest", {"player": self, "item": item, "imbue": imbue}) is not None
 
     def buy_item(self, item: str, imbue: int | None = None, source: int | None = None) -> bool:
-        """buy_item buys an item for the hero as the shop does, under the shop's own
-        rules and for the souls it charges, or fails and charges nothing when the
-        shop refuses, as away from the shop or without the souls. With imbue, an
-        imbuing item strengthens whatever ability the hero holds in that slot, 0
-        to 3, including one ReplaceAbility put there, which the game's own
-        buydependentitem refuses; the call fails, buying nothing, when the
-        ability does not accept it.
+        """buy_item purchases an item through the shop using the hero's souls,
+        failing without cost if shop rules disallow it (e.g. out of shop range or
+        insufficient souls). For imbuing items, imbue targets slot 0-3—including
+        abilities placed by ReplaceAbility, which buydependentitem normally
+        rejects—and fails without buying if the ability cannot be imbued.
         """
         return _call("BuyItem", "BuyItemRequest", {"player": self, "item": item, "imbue": imbue, "source": source}) is not None
 
@@ -3890,17 +3928,13 @@ class Player:
         return _call("TrainAbility", "TrainAbilityRequest", {"player": self, "slot": slot}) is not None
 
     def replace_ability(self, index: int, ability: str, keep: bool | None = None) -> bool:
-        """replace_ability puts the ability named ability, untrained unless keep
-        carries the old one's progress, in the hero's ability slot index, as
-        Ability.slot, removing the ability there. The game trains and upgrades an
-        ability in slots 0 to 3 by its slot, so a player holds the upgrade key and
-        presses the slot's ability key to spend ability points on it, and training
-        an untrained one costs an ability unlock. A hero change or ResetHero gives
-        the hero its own abilities again, so a mod that keeps a swap replaces
-        again then. An ability from another hero loads its models and particles
-        only if Precache named that hero and those resources before the world
-        loaded; otherwise its first effect stalls the game on a blocking load and
-        the game reports an assertion.
+        """replace_ability replaces the hero's ability in slot index (matching
+        Ability.slot) with the named ability, untrained unless keep transfers the
+        old ability's progress. Players train and upgrade swapped abilities in
+        slots 0-3 normally using ability unlocks and points. Swaps are reset by
+        hero changes or ResetHero. To avoid a blocking-load stall and engine
+        assertion on first cast, precache the source hero and its resources via
+        Precache before the world loads.
         """
         return _call("ReplaceAbility", "ReplaceAbilityRequest", {"player": self, "index": index, "ability": ability, "keep": keep}) is not None
 
@@ -6990,20 +7024,15 @@ def read_modifier_field(entity: int, modifier: str, class_name: str, field: str,
 
 
 def write_field(entity: int, class_name: str, field: str, type: FieldType, value: FieldValue) -> bool:
-    """write_field writes one schema field of a live entity and sends the change
-    to the players. The value takes the form ReadField returns for the type.
-    Text goes only to a symbol field (string_t, such as the m_DialogXMLName of
-    a point_clientui_world_panel), with {addon} replaced by the mod's content
-    addon as in an entity's key values; a CUtlString field owns its text and
-    cannot be written. A write to the match's state sends all of it, so
-    players already in the match see the change, and a write to a model part,
-    as ReadField names them, sends the entity. A client builds a client UI
-    entity's panel only when it creates the entity, so a write to
-    m_DialogXMLName sends every client a full update on the next frame, which
-    creates every entity again; the players' game stalls briefly, so write a
-    layout when it changes, not every frame. It refuses the fields that
-    name a console line or a script, such as m_iszPrivateVScripts, here and
-    among the fields CreateEntity writes before spawn.
+    """write_field updates a schema field on a live entity and networks the
+    change (matching ReadField's types). String writes only support string_t
+    symbol fields (with {addon} expanded, e.g.
+    point_clientui_world_panel.m_DialogXMLName), not CUtlString fields.
+    Writing match state re-sends full state to connected players; writing
+    model-part fields re-sends the entity. Writing m_DialogXMLName forces a
+    full-update entity recreate on all clients (causing a brief stall), so
+    only write it when it actually changes. Console-command and script fields
+    (such as m_iszPrivateVScripts) are rejected here and in CreateEntity.
     """
     return _call("WriteField", "WriteFieldRequest", {"entity": entity, "class_name": class_name, "field": field, "type": type, "value": value}) is not None
 
@@ -7089,27 +7118,24 @@ def hold_modifier_state(entity: int, state: str, active: bool | None = None) -> 
 
 
 def set_free_for_all(enabled: bool) -> bool:
-    """set_free_for_all turns free-for-all on or off for the running mod, over the
-    Manifest's free_for_all default. While on, the host seats each new player
-    on the smaller team with no team screen, holds friendly fire on every
-    hero, makes teammates enemies to abilities, projectiles and target
-    checks, and ignores changeteam commands. The stock hero picker does not
-    open for a seated player, so the mod gives each seated player whose pawn
-    has hero 0 a hero with SelectHero. Turning it off releases the friendly
-    fire holds and restores stock team relations; players keep their teams.
-    Clients still draw teammates as allies.
+    """set_free_for_all toggles free-for-all mode at runtime, overriding
+    Manifest.free_for_all. While enabled, new players are seated on the
+    smaller team without a team screen (so the mod must assign a hero via
+    SelectHero when Pawn.hero is 0), changeteam is ignored, friendly fire is
+    enabled, and teammates are treated as enemies by abilities, projectiles,
+    and targeting (though clients still draw teammates as allies). Disabling
+    it restores normal team relations while keeping current teams.
     """
     return _call("SetFreeForAll", "SetFreeForAllRequest", {"enabled": enabled}) is not None
 
 
 def set_team_seating(enabled: bool) -> bool:
-    """set_team_seating turns team seating on or off for the running mod. While
-    on, the host seats each player who joins with no team on the smaller
-    team with no team screen; friendly fire and changeteam stay as the game
-    has them. The stock hero picker does not open for a seated player, so
-    the mod gives each seated player whose pawn has hero 0 a hero with
-    SelectHero. Free-for-all seats players this
-    way whatever this says. Turning it off leaves players on their teams.
+    """set_team_seating toggles automatic team seating for unassigned players
+    (overridden to on while free-for-all is active). When enabled, new players
+    are seated on the smaller team without a team screen or hero picker
+    (assign a hero via SelectHero when Pawn.hero is 0), while friendly fire
+    and changeteam behave normally. Disabling it leaves existing players on
+    their teams.
     """
     return _call("SetTeamSeating", "SetTeamSeatingRequest", {"enabled": enabled}) is not None
 

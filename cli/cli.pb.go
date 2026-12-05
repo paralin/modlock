@@ -16,7 +16,7 @@ import (
 	ui "github.com/paralin/modlock/src/wasm/ui"
 )
 
-// Event is one thing the command line did or saw.
+// Event is an event reported by the modlock CLI.
 type Event struct {
 	unknownFields []byte
 	// Body selects the event.
@@ -138,13 +138,13 @@ type Event_Sandbox struct {
 }
 
 type Event_Update struct {
-	// Update reports a newer release of the command line.
+	// Update reports a newer release of the modlock CLI.
 	Update *Update `protobuf:"bytes,7,opt,name=update,proto3,oneof"`
 }
 
 type Event_Hosting struct {
-	// Hosting reports how players on other PCs join the hosted session, each
-	// time it changes.
+	// Hosting reports how remote players can join the hosted session, emitted on
+	// each change.
 	Hosting *Hosting `protobuf:"bytes,8,opt,name=hosting,proto3,oneof"`
 }
 
@@ -321,11 +321,11 @@ func (x *Sandbox) GetReason() string {
 	return ""
 }
 
-// Update reports that a newer release of the command line is out; modlock
-// update installs it.
+// Update reports that a newer release of the modlock CLI is available;
+// `modlock update` installs it.
 type Update struct {
 	unknownFields []byte
-	// Current is the running command line's release, such as v0.1.9.
+	// Current is the running CLI's version, such as v0.1.9.
 	Current string `protobuf:"bytes,1,opt,name=current,proto3" json:"current,omitempty"`
 	// Latest is the newest release.
 	Latest string `protobuf:"bytes,2,opt,name=latest,proto3" json:"latest,omitempty"`
@@ -351,14 +351,14 @@ func (x *Update) GetLatest() string {
 	return ""
 }
 
-// Hosting is how players on other PCs join a session modlock host serves.
-// Without a lobby state the session's dev lobby on hyperline.gg is still
+// Hosting describes how remote players can join a `modlock host` session.
+// When lobby is unset, the session's dev lobby on hyperline.gg is still
 // opening.
 type Hosting struct {
 	unknownFields []byte
 	// JoinCode is what modlock join takes on another PC.
 	JoinCode string `protobuf:"bytes,1,opt,name=join_code,json=joinCode,proto3" json:"joinCode,omitempty"`
-	// Lobby is where the session's dev lobby stands.
+	// Lobby is the current state of the session's dev lobby.
 	//
 	// Types that are assignable to Lobby:
 	//	*Hosting_LobbyUrl
@@ -435,20 +435,20 @@ func (*Hosting_Reconnecting) isHosting_Lobby() {}
 
 func (*Hosting_Unlisted) isHosting_Lobby() {}
 
-// Config is the command line's settings, kept as protobuf JSON in
-// modlock/config.json in the user configuration directory. modlock config
-// lists and changes them.
+// Config holds the CLI settings, stored as protobuf JSON in
+// modlock/config.json in the user configuration directory and managed by
+// `modlock config`.
 type Config struct {
 	unknownFields []byte
 	// SkipUpdateCheck stops commands from looking for a newer release.
 	SkipUpdateCheck bool `protobuf:"varint,1,opt,name=skip_update_check,json=skipUpdateCheck,proto3" json:"skipUpdateCheck,omitempty"`
-	// EditorOffered records that modlock dev or play offered, once, to install
-	// the Modlock extension into the editor whose terminal it ran in, so it
-	// never asks again. Setting it before any offer turns the offer off.
+	// EditorOffered records that `modlock dev` or `modlock play` has already
+	// offered to install the Modlock editor extension, preventing repeat prompts.
+	// Set this beforehand to suppress the prompt.
 	EditorOffered bool `protobuf:"varint,2,opt,name=editor_offered,json=editorOffered,proto3" json:"editorOffered,omitempty"`
-	// Channel names the builds modlock update installs and the update check
-	// looks for: "stable" for releases, which empty also means, or "master" for
-	// the build of the master branch's newest commit.
+	// Channel selects the update track for `modlock update` and update checks:
+	// "stable" (the default when empty) for releases, or "master" for the
+	// latest commit on master.
 	Channel string `protobuf:"bytes,3,opt,name=channel,proto3" json:"channel,omitempty"`
 }
 
@@ -479,8 +479,8 @@ func (x *Config) GetChannel() string {
 	return ""
 }
 
-// Input is one line a program sends a session: something the stand-in player
-// does in the sandbox, or a line for a mod's console in any session.
+// Input is a single stdin message sent to a session: a stand-in player
+// action in the sandbox, or a mod console command in any session.
 type Input struct {
 	unknownFields []byte
 	// Body selects the input.
@@ -581,9 +581,9 @@ func (*Input_Console) isInput_Body() {}
 
 func (*Input_Window) isInput_Body() {}
 
-// ConsoleLine is a line of code for a running mod to run, as typed at its
-// language's console. The answer is the host's called event with the same
-// id: what the console shows for the line, or why the line did not run.
+// ConsoleLine evaluates a line of code in a running mod's language console.
+// The host responds with a `called` event carrying the same id, containing
+// the console output or an error.
 type ConsoleLine struct {
 	unknownFields []byte
 	// Mod is the mod's name. Empty is the mod that started or reloaded last.
@@ -650,7 +650,7 @@ func (x *Change) GetEvent() *ui.UiInputEvent {
 	return nil
 }
 
-// Window is the run of a list's rows a player's renderer asks a mod for.
+// Window requests a visible range of rows for a list from a mod.
 type Window struct {
 	unknownFields []byte
 	// Mod is the mod's name.
@@ -679,8 +679,8 @@ func (x *Window) GetEvent() *ui.UiWindowEvent {
 	return nil
 }
 
-// Press identifies a button in the interface a mod shows a player, or a
-// press a layout's script sent from its node.
+// Press identifies a button press in a mod's UI or a press event sent by a
+// layout script.
 type Press struct {
 	unknownFields []byte
 	// Mod is the mod's name.
@@ -775,10 +775,9 @@ func (x *Published) GetLocation() string {
 	return ""
 }
 
-// Preview is what the preview page of modlock dev draws, one per message on
-// its websocket: what the build and the mods are doing, and the stand-in
-// player's screen. The page sends each of the player's inputs back as an
-// Input on the same socket.
+// Preview is the state sent over the `modlock dev` preview WebSocket,
+// reporting build and mod status along with the stand-in player's screen.
+// The page sends player actions back as Input messages on the same socket.
 type Preview struct {
 	unknownFields []byte
 	// State is what the build and the mods are doing.
@@ -794,8 +793,8 @@ type Preview struct {
 	Screen *ui.Screen `protobuf:"bytes,5,opt,name=screen,proto3" json:"screen,omitempty"`
 	// Watch is true when modlock dev rebuilds the mod on each save.
 	Watch bool `protobuf:"varint,6,opt,name=watch,proto3" json:"watch,omitempty"`
-	// Note answers this page's last input when no mod received it, such as a
-	// command no mod handled; it is empty otherwise.
+	// Note explains why the previous input was not delivered (for example, an
+	// unhandled command), or is empty if a mod handled it.
 	Note string `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 }
 

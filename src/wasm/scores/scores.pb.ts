@@ -48,8 +48,8 @@ export const Window_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
- * Tier is how far a host trusts the server a score came from, from least to
- * most trusted.
+ * Tier is the trust level of the server that submitted a score, from lowest
+ * to highest.
  *
  * @generated from enum modlock.wasm.scores.Tier
  */
@@ -129,8 +129,17 @@ export interface Board {
    * Label is the board's title on screen, such as "Fastest clear".
    */
   label?: string
+  /**
+   * Unit specifies how scores are formatted and displayed.
+   */
   unit?: Board_Unit
+  /**
+   * Order specifies whether higher or lower scores rank better.
+   */
   order?: Board_Order
+  /**
+   * Keep specifies how scores are aggregated or retained.
+   */
   keep?: Board_Keep
   /**
    * Rating is how a KEEP_RATING board rates; other boards leave it unset.
@@ -172,10 +181,10 @@ export interface Board {
    */
   hud?: Hud
   /**
-   * TeamSize ranks teams of this many players, two to four, in place of
-   * single players: each score names the scoring player's teammates, the
-   * same players in any order are one team, and a standing names its team's
-   * players. Zero or one ranks single players. A team board keeps no rating.
+   * TeamSize ranks fixed-size teams of 2 to 4 players instead of individuals
+   * (0 or 1 ranks individuals; not supported with KEEP_RATING). Scores must
+   * include teammates, team identity is order-independent, and standings list
+   * all team members.
    */
   teamSize?: number
 }
@@ -415,8 +424,8 @@ export enum Board_Keep {
   LATEST = 4,
 
   /**
-   * KEEP_RATING keeps a rating moved by each match the board's rating
-   * rates; the board takes matches, not scores.
+   * KEEP_RATING maintains a skill rating updated by Match reports rather than
+   * individual Score reports.
    */
   RATING = 5,
 }
@@ -522,9 +531,9 @@ export const Partition: MessageType<Partition> =
   )
 
 /**
- * ScoreConnection names a human connection to the mod's game. The scores
- * service's synchronous Bind method checks the live connection and returns
- * this message with proof the mod can keep to report the result after a leave.
+ * ScoreConnection identifies a human player's game connection. Returned by
+ * the synchronous Bind method with a proof token that lets the mod report
+ * scores even after the player disconnects.
  *
  * @generated from message modlock.wasm.scores.ScoreConnection
  */
@@ -606,8 +615,8 @@ export const ScoreConnection: MessageType<ScoreConnection> =
   )
 
 /**
- * Teammate is one more player a team's score or a team's read names, with
- * the connection that shows the player is in the game.
+ * Teammate identifies an additional team member and their connection proof
+ * for team score reports and reads.
  *
  * @generated from message modlock.wasm.scores.Teammate
  */

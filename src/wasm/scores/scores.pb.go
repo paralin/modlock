@@ -59,8 +59,8 @@ func (x Window) String() string {
 	return strconv.Itoa(int(x))
 }
 
-// Tier is how far a host trusts the server a score came from, from least to
-// most trusted.
+// Tier is the trust level of the server that submitted a score, from lowest
+// to highest.
 type Tier int32
 
 const (
@@ -236,8 +236,8 @@ const (
 	Board_KEEP_COUNT Board_Keep = 3
 	// KEEP_LATEST keeps the value of the latest score.
 	Board_KEEP_LATEST Board_Keep = 4
-	// KEEP_RATING keeps a rating moved by each match the board's rating
-	// rates; the board takes matches, not scores.
+	// KEEP_RATING maintains a skill rating updated by Match reports rather than
+	// individual Score reports.
 	Board_KEEP_RATING Board_Keep = 5
 )
 
@@ -325,10 +325,13 @@ type Board struct {
 	// underscores and dots, starting with a letter or an underscore.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// Label is the board's title on screen, such as "Fastest clear".
-	Label string      `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Unit  Board_Unit  `protobuf:"varint,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// Unit specifies how scores are formatted and displayed.
+	Unit Board_Unit `protobuf:"varint,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	// Order specifies whether higher or lower scores rank better.
 	Order Board_Order `protobuf:"varint,4,opt,name=order,proto3" json:"order,omitempty"`
-	Keep  Board_Keep  `protobuf:"varint,5,opt,name=keep,proto3" json:"keep,omitempty"`
+	// Keep specifies how scores are aggregated or retained.
+	Keep Board_Keep `protobuf:"varint,5,opt,name=keep,proto3" json:"keep,omitempty"`
 	// Rating is how a KEEP_RATING board rates; other boards leave it unset.
 	Rating Board_Rating `protobuf:"varint,6,opt,name=rating,proto3" json:"rating,omitempty"`
 	// Partitions split the board into separate rankings, such as one per
@@ -352,10 +355,10 @@ type Board struct {
 	Version uint32 `protobuf:"varint,12,opt,name=version,proto3" json:"version,omitempty"`
 	// Hud asks the host to draw the board on the player's HUD.
 	Hud Hud `protobuf:"varint,13,opt,name=hud,proto3" json:"hud,omitempty"`
-	// TeamSize ranks teams of this many players, two to four, in place of
-	// single players: each score names the scoring player's teammates, the
-	// same players in any order are one team, and a standing names its team's
-	// players. Zero or one ranks single players. A team board keeps no rating.
+	// TeamSize ranks fixed-size teams of 2 to 4 players instead of individuals
+	// (0 or 1 ranks individuals; not supported with KEEP_RATING). Scores must
+	// include teammates, team identity is order-independent, and standings list
+	// all team members.
 	TeamSize uint32 `protobuf:"varint,14,opt,name=team_size,json=teamSize,proto3" json:"teamSize,omitempty"`
 }
 
@@ -494,9 +497,9 @@ func (x *Partition) GetValues() []string {
 	return nil
 }
 
-// ScoreConnection names a human connection to the mod's game. The scores
-// service's synchronous Bind method checks the live connection and returns
-// this message with proof the mod can keep to report the result after a leave.
+// ScoreConnection identifies a human player's game connection. Returned by
+// the synchronous Bind method with a proof token that lets the mod report
+// scores even after the player disconnects.
 type ScoreConnection struct {
 	unknownFields []byte
 	// Slot is the player's server slot.
@@ -543,8 +546,8 @@ func (x *ScoreConnection) GetProof() string {
 	return ""
 }
 
-// Teammate is one more player a team's score or a team's read names, with
-// the connection that shows the player is in the game.
+// Teammate identifies an additional team member and their connection proof
+// for team score reports and reads.
 type Teammate struct {
 	unknownFields []byte
 	// Player is the teammate's server slot.

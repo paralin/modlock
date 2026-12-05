@@ -90,9 +90,9 @@ class MODLOCK_API WasmHostObserver {
   // belong to the build that made them.
   virtual void Called(std::string_view /*mod*/, const wasm::profile::CallProfile& /*calls*/) {}
 
-  // ControllersWanted lists every player whose controllers some mod watches,
-  // each time the list changes, for the program that relays it to each
-  // player's own client.
+  // ControllersWanted notifies the controller whenever the set of players with
+  // watched controllers changes, so it can relay subscriptions to those
+  // clients.
   virtual void ControllersWanted(const wasm::controllers::ControllerWants& /*wants*/) {}
 };
 

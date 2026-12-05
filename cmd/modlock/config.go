@@ -13,8 +13,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-// setting is one entry of the command line's configuration, as modlock config
-// names and shows it.
+// setting is a CLI configuration entry exposed by `modlock config`.
 type setting struct {
 	// name is the setting's name on the command line.
 	name string
@@ -62,7 +61,7 @@ var settings = []setting{{
 	},
 }}
 
-// configCommand lists and changes the command line's settings.
+// configCommand lists and updates CLI settings.
 func configCommand(out *printer) *cli.Command {
 	return &cli.Command{
 		Name:  "config",
@@ -74,7 +73,7 @@ func configCommand(out *printer) *cli.Command {
 				return err
 			}
 
-			// List each one with its value, then the file that keeps them,
+			// Print each setting and its value, followed by the config file path,
 			// in aligned columns.
 			width := len("file")
 			for _, entry := range settings {
@@ -119,7 +118,7 @@ func configCommand(out *printer) *cli.Command {
 	}
 }
 
-// configFile returns the file that keeps the settings.
+// configFile returns the CLI config file path.
 func configFile() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -128,8 +127,8 @@ func configFile() (string, error) {
 	return filepath.Join(dir, "modlock", "config.json"), nil
 }
 
-// readConfig returns the settings and the file that keeps them. A missing file
-// holds the defaults.
+// readConfig loads the CLI config and its file path, returning defaults if the
+// file does not exist.
 func readConfig() (*modcli.Config, string, error) {
 	// Find and read the file.
 	path, err := configFile()

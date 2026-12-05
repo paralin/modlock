@@ -37,8 +37,7 @@ message FixtureEntity {
   // Angles are the entity's pitch, yaw and roll.
   modlock.geometry.EulerAngles angles = 4;
 
-  // Keyvalues are the entity's other keyvalues as text, as Hammer writes
-  // them, which ReadField parses to the type the mod asks for: "200",
-  // "0 90 0" or "1".
+  // Keyvalues holds additional Hammer keyvalues as raw strings (e.g., "200",
+  // "0 90 0", "1"), parsed by ReadField into the requested type.
   map<string, string> keyvalues = 5;
 }

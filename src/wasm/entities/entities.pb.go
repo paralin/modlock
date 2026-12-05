@@ -163,7 +163,8 @@ func (x *EntityRequest) GetEntity() uint32 {
 // EntityClassResponse names a live entity's class.
 type EntityClassResponse struct {
 	unknownFields []byte
-	Name          *EntityClassName `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Name is the entity's class name.
+	Name *EntityClassName `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 }
 
 func (x *EntityClassResponse) Reset() {
@@ -211,7 +212,8 @@ func (x *EntityClassName) GetDesignerName() string {
 // EntityPositionResponse is where one live entity stands.
 type EntityPositionResponse struct {
 	unknownFields []byte
-	Placement     *EntityPlacement `protobuf:"bytes,1,opt,name=placement,proto3" json:"placement,omitempty"`
+	// Placement is the entity's world position and orientation.
+	Placement *EntityPlacement `protobuf:"bytes,1,opt,name=placement,proto3" json:"placement,omitempty"`
 }
 
 func (x *EntityPositionResponse) Reset() {
@@ -269,7 +271,8 @@ func (x *EntityPlacement) GetVelocity() *geometry.Vec3 {
 // EntityResponse holds one entity handle.
 type EntityResponse struct {
 	unknownFields []byte
-	Entity        uint32 `protobuf:"varint,1,opt,name=entity,proto3" json:"entity,omitempty"`
+	// Entity is the entity handle.
+	Entity uint32 `protobuf:"varint,1,opt,name=entity,proto3" json:"entity,omitempty"`
 }
 
 func (x *EntityResponse) Reset() {
@@ -290,11 +293,10 @@ type EntityOptions struct {
 	unknownFields []byte
 	// DesignerName is the entity's designer name, such as npc_trooper_boss.
 	DesignerName string `protobuf:"bytes,1,opt,name=designer_name,json=designerName,proto3" json:"designerName,omitempty"`
-	// Subclass names the entity's game data entry, such as npc_boss_tier1 for
-	// the lane Guardian, for an entity that reads one while spawning. Without
-	// one, the entity uses the entry named for its class when the game has one,
-	// and a class whose entries all have other names, such as npc_trooper, is
-	// refused.
+	// Subclass names the entity's game data entry (e.g. npc_boss_tier1 for the
+	// lane Guardian). If omitted, the game uses the entry matching the entity's
+	// class name if one exists; classes without a matching default entry (such
+	// as npc_trooper) are rejected.
 	Subclass string `protobuf:"bytes,2,opt,name=subclass,proto3" json:"subclass,omitempty"`
 	// Team is the entity's team number; 4 is neutral.
 	Team int32 `protobuf:"varint,3,opt,name=team,proto3" json:"team,omitempty"`
@@ -308,9 +310,9 @@ type EntityOptions struct {
 	// Fields are schema fields the host writes after it creates the entity and
 	// before the entity spawns. A write that fails cancels the creation.
 	Fields []*fields.FieldWrite `protobuf:"bytes,7,rep,name=fields,proto3" json:"fields,omitempty"`
-	// TransmitAlways sends the entity to every client, past the game's own
-	// rule, which never sends one without a model, such as a
-	// point_clientui_dialog.
+	// TransmitAlways forces the entity to be networked to all clients, bypassing
+	// the engine's default rule that skips modelless entities (such as
+	// point_clientui_dialog).
 	TransmitAlways *bool `protobuf:"varint,8,opt,name=transmit_always,json=transmitAlways,proto3,oneof" json:"transmitAlways,omitempty"`
 }
 
@@ -405,10 +407,9 @@ func (x *KeyValue) GetValue() *EntityValue {
 	return nil
 }
 
-// EntityValue is a value a map gives an entity: a spawn key value or an
-// input's parameter. An input reads its parameter as the type it takes, such
-// as an integer for Skin or a color, as 0xRRGGBBAA, for Color, and does not
-// convert text.
+// EntityValue is a typed spawn key value or entity input parameter. Inputs
+// require the exact expected type (e.g. integer for Skin, 0xRRGGBBAA color
+// for Color) and do not coerce strings.
 type EntityValue struct {
 	unknownFields []byte
 	// Types that are assignable to Value:
@@ -481,26 +482,32 @@ type isEntityValue_Value interface {
 }
 
 type EntityValue_Boolean struct {
+	// Boolean is a boolean value.
 	Boolean bool `protobuf:"varint,1,opt,name=boolean,proto3,oneof"`
 }
 
 type EntityValue_Integer struct {
+	// Integer is an integer value.
 	Integer int32 `protobuf:"varint,2,opt,name=integer,proto3,oneof"`
 }
 
 type EntityValue_Number struct {
+	// Number is a floating-point value.
 	Number float32 `protobuf:"fixed32,3,opt,name=number,proto3,oneof"`
 }
 
 type EntityValue_Text struct {
+	// Text is a string value.
 	Text string `protobuf:"bytes,4,opt,name=text,proto3,oneof"`
 }
 
 type EntityValue_Vector struct {
+	// Vector is a 3D vector value.
 	Vector *geometry.Vec3 `protobuf:"bytes,5,opt,name=vector,proto3,oneof"`
 }
 
 type EntityValue_Color struct {
+	// Color is a packed 0xRRGGBBAA color value.
 	Color uint32 `protobuf:"fixed32,6,opt,name=color,proto3,oneof"`
 }
 
@@ -597,7 +604,8 @@ func (x *FireInputRequest) GetActivator() uint32 {
 // AliveResponse reports whether a unit or pickup was still in the world.
 type AliveResponse struct {
 	unknownFields []byte
-	Alive         bool `protobuf:"varint,1,opt,name=alive,proto3" json:"alive,omitempty"`
+	// Alive is whether the entity is still present in the world.
+	Alive bool `protobuf:"varint,1,opt,name=alive,proto3" json:"alive,omitempty"`
 }
 
 func (x *AliveResponse) Reset() {
@@ -645,7 +653,8 @@ func (x *CreatePickupRequest) GetPosition() *geometry.Vec3 {
 // PickupResponse holds the pickup CreatePickup placed.
 type PickupResponse struct {
 	unknownFields []byte
-	Pickup        uint32 `protobuf:"varint,1,opt,name=pickup,proto3" json:"pickup,omitempty"`
+	// Pickup is the spawned pickup's entity handle.
+	Pickup uint32 `protobuf:"varint,1,opt,name=pickup,proto3" json:"pickup,omitempty"`
 }
 
 func (x *PickupResponse) Reset() {
@@ -786,7 +795,8 @@ func (x *EntitiesResponse) GetEntities() []uint32 {
 // CountResponse holds how many entities a call changed.
 type CountResponse struct {
 	unknownFields []byte
-	Count         int32 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	// Count is the number of entities modified.
+	Count int32 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
 }
 
 func (x *CountResponse) Reset() {

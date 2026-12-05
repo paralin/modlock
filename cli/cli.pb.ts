@@ -13,7 +13,7 @@ import { Screen, UiInputEvent, UiWindowEvent } from '../src/wasm/ui/ui.pb.js'
 import { Release } from '../publish/publish.pb.js'
 
 /**
- * Event is one thing the command line did or saw.
+ * Event is an event reported by the modlock CLI.
  *
  * @generated from message modlock.cli.Event
  */
@@ -446,14 +446,14 @@ export const Sandbox: MessageType<Sandbox> =
   )
 
 /**
- * Update reports that a newer release of the command line is out; modlock
- * update installs it.
+ * Update reports that a newer release of the modlock CLI is available;
+ * `modlock update` installs it.
  *
  * @generated from message modlock.cli.Update
  */
 export interface Update {
   /**
-   * Current is the running command line's release, such as v0.1.9.
+   * Current is the running CLI's version, such as v0.1.9.
    */
   current?: string
   /**
@@ -501,8 +501,8 @@ export const Update: MessageType<Update> =
   )
 
 /**
- * Hosting is how players on other PCs join a session modlock host serves.
- * Without a lobby state the session's dev lobby on hyperline.gg is still
+ * Hosting describes how remote players can join a `modlock host` session.
+ * When lobby is unset, the session's dev lobby on hyperline.gg is still
  * opening.
  *
  * @generated from message modlock.cli.Hosting
@@ -513,7 +513,7 @@ export interface Hosting {
    */
   joinCode?: string
   /**
-   * Lobby is where the session's dev lobby stands.
+   * Lobby is the current state of the session's dev lobby.
    *
    * @generated from oneof modlock.cli.Hosting.lobby
    */
@@ -582,9 +582,9 @@ export const Hosting: MessageType<Hosting> =
   )
 
 /**
- * Config is the command line's settings, kept as protobuf JSON in
- * modlock/config.json in the user configuration directory. modlock config
- * lists and changes them.
+ * Config holds the CLI settings, stored as protobuf JSON in
+ * modlock/config.json in the user configuration directory and managed by
+ * `modlock config`.
  *
  * @generated from message modlock.cli.Config
  */
@@ -594,15 +594,15 @@ export interface Config {
    */
   skipUpdateCheck?: boolean
   /**
-   * EditorOffered records that modlock dev or play offered, once, to install
-   * the Modlock extension into the editor whose terminal it ran in, so it
-   * never asks again. Setting it before any offer turns the offer off.
+   * EditorOffered records that `modlock dev` or `modlock play` has already
+   * offered to install the Modlock editor extension, preventing repeat prompts.
+   * Set this beforehand to suppress the prompt.
    */
   editorOffered?: boolean
   /**
-   * Channel names the builds modlock update installs and the update check
-   * looks for: "stable" for releases, which empty also means, or "master" for
-   * the build of the master branch's newest commit.
+   * Channel selects the update track for `modlock update` and update checks:
+   * "stable" (the default when empty) for releases, or "master" for the
+   * latest commit on master.
    */
   channel?: string
 }
@@ -654,8 +654,8 @@ export const Config: MessageType<Config> =
   )
 
 /**
- * Input is one line a program sends a session: something the stand-in player
- * does in the sandbox, or a line for a mod's console in any session.
+ * Input is a single stdin message sent to a session: a stand-in player
+ * action in the sandbox, or a mod console command in any session.
  *
  * @generated from message modlock.cli.Input
  */
@@ -770,9 +770,9 @@ export const Input: MessageType<Input> =
   )
 
 /**
- * ConsoleLine is a line of code for a running mod to run, as typed at its
- * language's console. The answer is the host's called event with the same
- * id: what the console shows for the line, or why the line did not run.
+ * ConsoleLine evaluates a line of code in a running mod's language console.
+ * The host responds with a `called` event carrying the same id, containing
+ * the console output or an error.
  *
  * @generated from message modlock.cli.ConsoleLine
  */
@@ -892,7 +892,7 @@ export const Change: MessageType<Change> =
   )
 
 /**
- * Window is the run of a list's rows a player's renderer asks a mod for.
+ * Window requests a visible range of rows for a list from a mod.
  *
  * @generated from message modlock.cli.Window
  */
@@ -946,8 +946,8 @@ export const Window: MessageType<Window> =
   )
 
 /**
- * Press identifies a button in the interface a mod shows a player, or a
- * press a layout's script sent from its node.
+ * Press identifies a button press in a mod's UI or a press event sent by a
+ * layout script.
  *
  * @generated from message modlock.cli.Press
  */
@@ -1104,10 +1104,9 @@ export const Published: MessageType<Published> =
   )
 
 /**
- * Preview is what the preview page of modlock dev draws, one per message on
- * its websocket: what the build and the mods are doing, and the stand-in
- * player's screen. The page sends each of the player's inputs back as an
- * Input on the same socket.
+ * Preview is the state sent over the `modlock dev` preview WebSocket,
+ * reporting build and mod status along with the stand-in player's screen.
+ * The page sends player actions back as Input messages on the same socket.
  *
  * @generated from message modlock.cli.Preview
  */
@@ -1122,8 +1121,8 @@ export interface Preview {
    */
   watch?: boolean
   /**
-   * Note answers this page's last input when no mod received it, such as a
-   * command no mod handled; it is empty otherwise.
+   * Note explains why the previous input was not delivered (for example, an
+   * unhandled command), or is empty if a mod handled it.
    */
   note?: string
   /**

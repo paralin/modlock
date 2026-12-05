@@ -38,7 +38,8 @@ func (x *HoldReloadRequest) GetHeld() bool {
 // RefreshAbilityRequest names one ability of a player's hero.
 type RefreshAbilityRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Ability is the ability's name.
 	Ability string `protobuf:"bytes,2,opt,name=ability,proto3" json:"ability,omitempty"`
 }
@@ -66,7 +67,8 @@ func (x *RefreshAbilityRequest) GetAbility() string {
 // AbilitiesResponse lists a hero's abilities in the hero's order.
 type AbilitiesResponse struct {
 	unknownFields []byte
-	Abilities     []*Ability `protobuf:"bytes,1,rep,name=abilities,proto3" json:"abilities,omitempty"`
+	// Abilities lists the hero's abilities.
+	Abilities []*Ability `protobuf:"bytes,1,rep,name=abilities,proto3" json:"abilities,omitempty"`
 }
 
 func (x *AbilitiesResponse) Reset() {
@@ -207,7 +209,8 @@ func (x *Ability) GetImbues() []string {
 // AbilityOptions changes one ability of a player's hero.
 type AbilityOptions struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Ability is the ability's name.
 	Ability string `protobuf:"bytes,2,opt,name=ability,proto3" json:"ability,omitempty"`
 	// Upgrades replaces the bought tiers, as Ability.upgrades: 0b1111 unlocks
@@ -219,20 +222,17 @@ type AbilityOptions struct {
 	CooldownEnd *float32 `protobuf:"fixed32,5,opt,name=cooldown_end,json=cooldownEnd,proto3,oneof" json:"cooldownEnd,omitempty"`
 	// RechargeEnd replaces the game time its next charge returns.
 	RechargeEnd *float32 `protobuf:"fixed32,6,opt,name=recharge_end,json=rechargeEnd,proto3,oneof" json:"rechargeEnd,omitempty"`
-	// MaxCharges replaces the most charges the ability can hold, from 1 to 100;
-	// 0 returns it to the game's own. The server applies it, so the hero's
-	// screen can still show the game's maximum. Charges above the new maximum
-	// are not removed; set them with charges.
+	// MaxCharges sets the maximum charges the ability can hold (1 to 100; 0
+	// restores the default). Applied server-side only, so the client HUD may
+	// still show the default maximum. Existing charges above the new maximum
+	// are kept unless updated with charges.
 	MaxCharges *int32 `protobuf:"varint,7,opt,name=max_charges,json=maxCharges,proto3,oneof" json:"maxCharges,omitempty"`
-	// Cooldown makes every cooldown the ability starts from now on last this
-	// many seconds, in place of the game's own length. An ability that holds
-	// charges waits this long between casts. 0 leaves the ability always
-	// ready, and a negative value returns it to the game's own. The game asks
-	// for the length as it starts each cooldown and applies the hero's cooldown
-	// reduction to it, so it holds for every later cast and the hero's screen
-	// shows it; a cooldown already running keeps its end, which cooldown_end
-	// moves. It holds for this ability of this hero until the mod stops, so
-	// set it again after a hero change or a replaced ability.
+	// Cooldown overrides the ability's cooldown duration in seconds for future
+	// casts (or time between casts for charged abilities). Set 0 for no
+	// cooldown, or a negative value to restore the default. Cooldown reduction
+	// still applies and the HUD reflects the new duration; any active cooldown
+	// keeps its end time (adjust with cooldown_end). Persists on this hero's
+	// ability until the mod stops, the hero changes, or the ability is replaced.
 	Cooldown *float32 `protobuf:"fixed32,8,opt,name=cooldown,proto3,oneof" json:"cooldown,omitempty"`
 }
 
@@ -301,12 +301,12 @@ func (x *AbilityOptions) GetCooldown() float32 {
 // GiveItemRequest gives one player's hero an item.
 type GiveItemRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Item is the item's name, such as upgrade_fleetfoot_boots.
 	Item string `protobuf:"bytes,2,opt,name=item,proto3" json:"item,omitempty"`
-	// Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-	// strengthens, as the shop asks when one is bought. An imbuing item needs
-	// one, and the ability must accept it; other items take none.
+	// Imbue is the target ability slot (0 to 3) for imbuing items. Required for
+	// imbuing items and must target an eligible ability; omit for other items.
 	Imbue *uint32 `protobuf:"varint,3,opt,name=imbue,proto3,oneof" json:"imbue,omitempty"`
 }
 
@@ -340,14 +340,14 @@ func (x *GiveItemRequest) GetImbue() uint32 {
 // BuyItemRequest buys an item from the shop for one player's hero.
 type BuyItemRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Item is the item's name, such as upgrade_fleetfoot_boots.
 	Item string `protobuf:"bytes,2,opt,name=item,proto3" json:"item,omitempty"`
-	// Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-	// strengthens, as the shop asks when one is bought.
+	// Imbue is the target ability slot (0 to 3) for imbuing items.
 	Imbue *uint32 `protobuf:"varint,3,opt,name=imbue,proto3,oneof" json:"imbue,omitempty"`
-	// Source is where in the shop the purchase was made, from 0 to 21, as the
-	// game's buyitem and buydependentitem commands carry it; 0 when omitted.
+	// Source is the shop purchase source index (0 to 21, matching buyitem and
+	// buydependentitem); defaults to 0.
 	Source *uint32 `protobuf:"varint,4,opt,name=source,proto3,oneof" json:"source,omitempty"`
 }
 
@@ -388,7 +388,8 @@ func (x *BuyItemRequest) GetSource() uint32 {
 // TrainAbilityRequest trains or upgrades one of a player's abilities.
 type TrainAbilityRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Slot is the ability slot, 0 to 3, as Ability.slot.
 	Slot uint32 `protobuf:"varint,2,opt,name=slot,proto3" json:"slot,omitempty"`
 }
@@ -416,15 +417,15 @@ func (x *TrainAbilityRequest) GetSlot() uint32 {
 // ReplaceAbilityRequest puts an ability in one of a player's ability slots.
 type ReplaceAbilityRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Index is the ability slot, as Ability.slot.
 	Index uint32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
 	// Ability is the new ability's name, such as ability_viper_slide.
 	Ability string `protobuf:"bytes,3,opt,name=ability,proto3" json:"ability,omitempty"`
-	// Keep carries the replaced ability's progress to the new one: trained or
-	// not, its bought upgrades, its cooldown, and its charges when both
-	// abilities hold charges. The ability points and unlocks the player spent
-	// stay spent, and the game upgrades the new ability from there.
+	// Keep transfers the old ability's trained state, upgrades, cooldown, and
+	// (if both use charges) charges to the new ability. Already-spent ability
+	// points and unlocks remain spent.
 	Keep *bool `protobuf:"varint,4,opt,name=keep,proto3,oneof" json:"keep,omitempty"`
 }
 
@@ -465,7 +466,8 @@ func (x *ReplaceAbilityRequest) GetKeep() bool {
 // HoldModifierRequest holds or releases a modifier on one player's hero.
 type HoldModifierRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Modifier names the modifier as GiveModifierRequest.modifier does, such
 	// as upgrade_fleetfoot_boots/modifier_fleetfoot_boots.
 	Modifier string `protobuf:"bytes,2,opt,name=modifier,proto3" json:"modifier,omitempty"`
@@ -503,10 +505,11 @@ func (x *HoldModifierRequest) GetActive() bool {
 // GiveModifierRequest gives one player's living hero a modifier.
 type GiveModifierRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	// Modifier names an ability's modifier as "<ability>/<modifier>", such as
-	// ability_smoke_bomb/smokebomb_modifier_invis, or a modifier of its own by
-	// its name, such as modifier_street_brawl_round_start_zipline_boost.
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Modifier is an ability modifier formatted as "<ability>/<modifier>" (e.g.
+	// ability_smoke_bomb/smokebomb_modifier_invis) or a standalone modifier name
+	// (e.g. modifier_street_brawl_round_start_zipline_boost).
 	Modifier string `protobuf:"bytes,2,opt,name=modifier,proto3" json:"modifier,omitempty"`
 	// Seconds is how long the modifier lasts.
 	Seconds float32 `protobuf:"fixed32,3,opt,name=seconds,proto3" json:"seconds,omitempty"`
@@ -571,7 +574,8 @@ func (x *ModifierStateRequest) GetState() string {
 // ActiveResponse reports whether a state is active.
 type ActiveResponse struct {
 	unknownFields []byte
-	Active        bool `protobuf:"varint,1,opt,name=active,proto3" json:"active,omitempty"`
+	// Active is whether the queried state is active.
+	Active bool `protobuf:"varint,1,opt,name=active,proto3" json:"active,omitempty"`
 }
 
 func (x *ActiveResponse) Reset() {
@@ -590,7 +594,8 @@ func (x *ActiveResponse) GetActive() bool {
 // ModifiersResponse lists the modifiers an entity holds, in the game's order.
 type ModifiersResponse struct {
 	unknownFields []byte
-	Modifiers     []*Modifier `protobuf:"bytes,1,rep,name=modifiers,proto3" json:"modifiers,omitempty"`
+	// Modifiers lists the active modifiers on the entity.
+	Modifiers []*Modifier `protobuf:"bytes,1,rep,name=modifiers,proto3" json:"modifiers,omitempty"`
 }
 
 func (x *ModifiersResponse) Reset() {
@@ -609,9 +614,9 @@ func (x *ModifiersResponse) GetModifiers() []*Modifier {
 // Modifier is one modifier an entity holds, as the game keeps it.
 type Modifier struct {
 	unknownFields []byte
-	// Name is the modifier's name, such as modifier_citadel_knockdown, as
-	// GiveModifier and ReadModifierField name it. It is empty when the game
-	// keeps no readable name.
+	// Name is the modifier's name (e.g. modifier_citadel_knockdown), matching
+	// GiveModifier and ReadModifierField, or empty if the game has no readable
+	// name for it.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// ClassName is the modifier's server class, such as
 	// CCitadel_Modifier_Knockdown, which ReadModifierField takes. Several
@@ -624,11 +629,12 @@ type Modifier struct {
 	Ability uint32 `protobuf:"varint,4,opt,name=ability,proto3" json:"ability,omitempty"`
 	// Age is how many seconds ago the game created it.
 	Age float32 `protobuf:"fixed32,5,opt,name=age,proto3" json:"age,omitempty"`
-	// Remaining is how many seconds it has left since it was last applied. It
-	// is absent for a modifier that lasts until something removes it.
+	// Remaining is the seconds left until expiry, or absent for permanent
+	// modifiers.
 	Remaining *float32 `protobuf:"fixed32,6,opt,name=remaining,proto3,oneof" json:"remaining,omitempty"`
-	// Stacks and MaxStacks count its stacks, for a modifier that stacks.
-	Stacks    int32 `protobuf:"varint,7,opt,name=stacks,proto3" json:"stacks,omitempty"`
+	// Stacks is the current stack count for stacking modifiers.
+	Stacks int32 `protobuf:"varint,7,opt,name=stacks,proto3" json:"stacks,omitempty"`
+	// MaxStacks is the maximum stack count for stacking modifiers.
 	MaxStacks int32 `protobuf:"varint,8,opt,name=max_stacks,json=maxStacks,proto3" json:"maxStacks,omitempty"`
 	// Team is the team number it belongs to.
 	Team uint32 `protobuf:"varint,9,opt,name=team,proto3" json:"team,omitempty"`
@@ -939,9 +945,8 @@ func (x *GiveEntityModifierRequest) GetSeconds() float32 {
 	return 0
 }
 
-// AbilityCastEvent reports one ability the game executed: the moment the
-// cast takes effect, after any cast time, for a hero's abilities and the
-// items a player activates.
+// AbilityCastEvent is emitted when a hero's ability or activated item takes
+// effect (after any cast time).
 type AbilityCastEvent struct {
 	unknownFields []byte
 	// Caster is the entity that cast it, a hero for a player's cast.

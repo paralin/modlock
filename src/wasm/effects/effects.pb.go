@@ -66,7 +66,8 @@ func (x ScreenEffect) String() string {
 // ChatRequest addresses server chat to one player.
 type ChatRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot, or negative for all players.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Text is the chat line.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 }
@@ -94,7 +95,8 @@ func (x *ChatRequest) GetText() string {
 // CenterTextRequest replaces one player's center text.
 type CenterTextRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot, or negative for all players.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Text is the text to show; empty text clears it.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 }
@@ -122,7 +124,8 @@ func (x *CenterTextRequest) GetText() string {
 // AnnounceRequest addresses a game announcement to one player.
 type AnnounceRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot, or negative for all players.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Title is the announcement's heading.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// Text is the announcement's body.
@@ -199,7 +202,8 @@ func (x *SoundOptions) GetListeners() []int32 {
 // SoundRequest plays one sound on a player's hero.
 type SoundRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Sound is the game sound event's name, such as Player.ClaimOrb.
 	Sound string `protobuf:"bytes,2,opt,name=sound,proto3" json:"sound,omitempty"`
 	// Options set the sound's volume and pitch and who hears it; without
@@ -354,7 +358,8 @@ func (x *StopSoundRequest) GetId() uint32 {
 // ScreenEffectRequest plays a screen effect on one player's view.
 type ScreenEffectRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Effect is the effect to play.
 	Effect ScreenEffect `protobuf:"varint,2,opt,name=effect,proto3" json:"effect,omitempty"`
 	// Timing is the effect's timing; omitted, the effect's own.
@@ -438,7 +443,8 @@ func (x *ScreenTiming) GetFadeOut() float32 {
 // ClearScreenEffectRequest ends a screen effect on one player's view.
 type ClearScreenEffectRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Effect is the effect to end.
 	Effect ScreenEffect `protobuf:"varint,2,opt,name=effect,proto3" json:"effect,omitempty"`
 }
@@ -485,10 +491,10 @@ func (x *SilenceVoiceRequest) GetConcepts() []string {
 	return nil
 }
 
-// CueRule keeps one particle or sound the server starts from chosen players.
-// The event that caused the cue still resolves; only who sees or hears it
-// changes. A cue a player's own client predicts, such as their own parry,
-// never comes from the server, so no rule reaches it.
+// CueRule hides a server-started particle or sound from selected players
+// without affecting gameplay resolution. Client-predicted cues (such as a
+// player's own parry) never come from the server and cannot be hidden by a
+// rule.
 type CueRule struct {
 	unknownFields []byte
 	// Sound is a game sound event's name, such as player.melee.parry.shared.
@@ -541,7 +547,8 @@ func (x *CueRule) GetViewers() []int32 {
 // HideCuesRequest is a mod's whole set of cue rules.
 type HideCuesRequest struct {
 	unknownFields []byte
-	Rules         []*CueRule `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	// Rules is the list of cue-hiding rules to apply.
+	Rules []*CueRule `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
 }
 
 func (x *HideCuesRequest) Reset() {
@@ -561,7 +568,8 @@ func (x *HideCuesRequest) GetRules() []*CueRule {
 // silent.
 type SilencePlayerVoiceRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Concepts name CitadelConcept_t values; none lets the hero speak again.
 	Concepts []string `protobuf:"bytes,2,rep,name=concepts,proto3" json:"concepts,omitempty"`
 }

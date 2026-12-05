@@ -9,12 +9,11 @@
 
 namespace modlock::gameinterop {
 
-// BotHeroGuard makes the stock bot brain honor citadel_allow_duplicate_heroes.
-// In a solo bot match the brain checks its hero about once a second and clears
-// it when a human plays the same one, whatever that setting says, so a bot
-// could not mirror a human's hero in a mode whose bots fight. With the guard
-// installed and the setting on, the check finds no human and the bot keeps
-// its hero; with the setting off the brain behaves as stock. Install on the
+// BotHeroGuard patches the stock bot AI to honor citadel_allow_duplicate_heroes.
+// Normally in solo bot matches, the AI clears a bot's hero every ~1s if a human
+// uses the same hero, ignoring that convar. When installed and the convar is
+// enabled, the guard hides human heroes from that check so bots keep duplicate
+// heroes; when disabled, stock behavior applies. Install on the
 // engine thread before play and retain until the engine stops; only one guard
 // may be installed.
 class MODLOCK_API BotHeroGuard {

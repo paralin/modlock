@@ -495,7 +495,8 @@ func (x *FogOptions) GetColor() uint32 {
 // ObjectResponse holds the object a Create call placed.
 type ObjectResponse struct {
 	unknownFields []byte
-	Object        uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
+	// Object is the created object's entity handle.
+	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 }
 
 func (x *ObjectResponse) Reset() {
@@ -534,7 +535,8 @@ func (x *ObjectRequest) GetObject() uint32 {
 // MoveObjectRequest moves one object the mod created.
 type MoveObjectRequest struct {
 	unknownFields []byte
-	Object        uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
+	// Object is the target object entity handle.
+	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 	// Position is the object's new origin.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is the object's new rotation, kept when omitted.
@@ -571,7 +573,8 @@ func (x *MoveObjectRequest) GetFacing() *geometry.EulerAngles {
 // SetTextRequest replaces a text object's words.
 type SetTextRequest struct {
 	unknownFields []byte
-	Object        uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
+	// Object is the target text object entity handle.
+	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 	// Text is the new words.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 }
@@ -599,7 +602,8 @@ func (x *SetTextRequest) GetText() string {
 // SetObjectHiddenRequest hides one object from one player or shows it again.
 type SetObjectHiddenRequest struct {
 	unknownFields []byte
-	Object        uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
+	// Object is the target object entity handle.
+	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 	// Player is the server slot of the player who stops or resumes seeing it.
 	Player int32 `protobuf:"varint,2,opt,name=player,proto3" json:"player,omitempty"`
 	// Hidden is true to hide the object and false to show it.
@@ -636,7 +640,8 @@ func (x *SetObjectHiddenRequest) GetHidden() bool {
 // ShowObjectOnlyToRequest names the only players who receive an object.
 type ShowObjectOnlyToRequest struct {
 	unknownFields []byte
-	Object        uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
+	// Object is the target object entity handle.
+	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 	// Players are the server slots of the players who see the object.
 	Players []int32 `protobuf:"varint,2,rep,packed,name=players,proto3" json:"players,omitempty"`
 }

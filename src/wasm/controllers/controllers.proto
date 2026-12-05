@@ -4,11 +4,11 @@ package modlock.wasm.controllers;
 
 option go_package = "github.com/paralin/modlock/src/wasm/controllers;controllers";
 
-// A player's controllers reach a mod through the player's own client, such as
-// the modlock daemon, which reads the devices beside the game and streams them
-// to the game's host. The game client is not involved, so a mod's camera does
-// not turn the input off, and devices the game cannot read, such as a radio
-// transmitter in joystick mode, work too. Controllers.tla checks the stream.
+// Player controllers are read by the player's local client (e.g. the modlock
+// daemon) and streamed directly to the host, bypassing the game client.
+// Because the game client is not involved, mod cameras do not suppress input
+// and unsupported devices (such as RC transmitters in joystick mode) still
+// work. Stream state is verified by Controllers.tla.
 
 // ControllerStream is the state of the stream that brings one player's
 // controllers to the host, as a mod reads it.
@@ -16,10 +16,9 @@ enum ControllerStream {
   // CONTROLLER_STREAM_UNKNOWN is never sent.
   CONTROLLER_STREAM_UNKNOWN = 0;
 
-  // CONTROLLER_STREAM_NONE means no client streams the player's controllers
-  // yet: none is linked, the link dropped, or the client has not answered
-  // the watch. A mod sees no controllers, and the player needs the client
-  // running.
+  // CONTROLLER_STREAM_NONE means no client is streaming the player's
+  // controllers (not linked, disconnected, or awaiting response to the watch).
+  // No controllers are visible until the player's client connects.
   CONTROLLER_STREAM_NONE = 1;
 
   // CONTROLLER_STREAM_LIVE means frames arrive and the game has focus.
@@ -35,9 +34,9 @@ enum ControllerStream {
   // gap does not cut a held throttle; the mod decides what a long one means.
   CONTROLLER_STREAM_STALE = 4;
 
-  // CONTROLLER_STREAM_OPENING means the client answered and is starting its
-  // reader. Starting can wait on a system prompt that controls access to
-  // input devices, so an opening that lasts is the player's cue to allow it.
+  // CONTROLLER_STREAM_OPENING means the client is initializing its input
+  // reader. If it stays in this state, the player may need to approve an OS
+  // input-access prompt.
   CONTROLLER_STREAM_OPENING = 5;
 
   // CONTROLLER_STREAM_UNAVAILABLE means the client answered but cannot read
@@ -48,9 +47,9 @@ enum ControllerStream {
 
 // ControllerReader is the state of a client's reader, which a frame reports.
 enum ControllerReader {
-  // CONTROLLER_READER_READING means the reader has the devices open and the
-  // frame lists them. Every frame after the first of a reading client
-  // carries it, so it is the zero value.
+  // CONTROLLER_READER_READING means the reader is active and the frame lists
+  // open devices. Used as the zero value because all subsequent frames from
+  // a reading client carry it.
   CONTROLLER_READER_READING = 0;
 
   // CONTROLLER_READER_OPENING means the reader is loading or starting SDL.
@@ -133,15 +132,16 @@ message ControllerInfo {
   // and the way it is attached.
   string guid = 3;
 
-  // Vendor and Product are the USB vendor and product IDs, or zero when the
-  // device does not report them.
+  // Vendor is the USB vendor ID, or 0 if not reported.
   uint32 vendor = 4;
+  // Product is the USB product ID, or 0 if not reported.
   uint32 product = 5;
 
-  // Axes, Buttons and Hats count the device's raw inputs, which State's
-  // lists follow.
+  // Axes is the number of axes reported by the device.
   uint32 axes = 6;
+  // Buttons is the number of buttons reported by the device.
   uint32 buttons = 7;
+  // Hats is the number of hat switches reported by the device.
   uint32 hats = 8;
 
   // Gamepad is true when SDL knows the device's gamepad layout, so State
@@ -154,13 +154,18 @@ message ControllerInfo {
 message Gamepad {
   // LeftX, LeftY, RightX and RightY are the sticks, from -1 to 1, with x
   // positive to the right and y positive down, as SDL reports them.
+  // LeftX is the left stick horizontal axis (-1 to 1, positive right).
   float left_x = 1;
+  // LeftY is the left stick vertical axis (-1 to 1, positive down).
   float left_y = 2;
+  // RightX is the right stick horizontal axis (-1 to 1, positive right).
   float right_x = 3;
+  // RightY is the right stick vertical axis (-1 to 1, positive down).
   float right_y = 4;
 
-  // LeftTrigger and RightTrigger run from 0 at rest to 1 fully pulled.
+  // LeftTrigger runs from 0 at rest to 1 fully pulled.
   float left_trigger = 5;
+  // RightTrigger runs from 0 at rest to 1 fully pulled.
   float right_trigger = 6;
 
   // Held lists the buttons held now.
@@ -169,7 +174,9 @@ message Gamepad {
   // Pressed and Released list the buttons pressed and released since the
   // previous state, once for each press, so a tap shorter than a server frame
   // is listed in both.
+  // Pressed lists buttons pressed since the previous state.
   repeated GamepadButton pressed = 8;
+  // Released lists buttons released since the previous state.
   repeated GamepadButton released = 9;
 }
 
@@ -192,7 +199,9 @@ message ControllerState {
 
   // Pressed and Released list the raw buttons, by index, pressed and
   // released since the previous state, once for each press.
+  // Pressed lists button indices pressed since the previous state.
   repeated uint32 pressed = 5;
+  // Released lists button indices released since the previous state.
   repeated uint32 released = 6;
 
   // Gamepad is the gamepad layer, when the device has one.
@@ -225,10 +234,9 @@ message ControllerFrame {
   // Removed lists the ids of the devices detached since the previous frame.
   repeated uint32 removed = 6;
 
-  // Reader is the state of the client's reader. A client answers each want
-  // epoch at once, so while its reader is opening or unavailable it sends a
-  // full frame with that state and no devices, and it sends the devices'
-  // full set once the reader reads.
+  // Reader is the client reader's state. The client responds to each new want
+  // epoch immediately; while opening or unavailable it sends a full frame with
+  // no devices, then sends a full frame with all devices once reading begins.
   ControllerReader reader = 7;
 
   // Reason says why the reader is unavailable, such as SDL3's load error.
@@ -240,10 +248,10 @@ message ControllerWant {
   // Player is the player's slot.
   int32 player = 1;
 
-  // Epoch counts the watches of this player's slot: it grows each time a mod
-  // starts watching after none did, and never repeats while the host runs.
-  // The client answers each new epoch with a full frame, so a watch that ends
-  // and starts again before the client hears either still gets a full frame.
+  // Epoch increments each time a watch begins on this slot from an unwatched
+  // state, and never repeats while the host is running. The client answers
+  // every new epoch with a full frame, ensuring a full state even if a watch
+  // stops and restarts before the client processes the change.
   uint32 epoch = 2;
 
   // Binding is the command binding the watching mods set, which the client
@@ -371,12 +379,11 @@ message ButtonBinding {
   optional HatPosition hat = 5;
 }
 
-// CommandBinding maps one device's inputs to the fields of the player's user
-// commands. The player's client applies it to each state it reads and hands
-// the result to its host application, which may carry it in the commands the
-// game sends, so the server receives the device's input with each command
-// instead of a round trip later. Modlock itself writes nothing into the
-// game.
+// CommandBinding maps a device's inputs to player user-command fields. The
+// client applies the binding to each controller state and passes the result
+// to the host application so it can be sent alongside game commands
+// (avoiding an extra round trip). Modlock itself does not inject input into
+// the game.
 message CommandBinding {
   // Guid picks the device by its ControllerInfo guid. Empty picks the
   // attached device with the lowest id that has every input the binding
@@ -395,8 +402,9 @@ message CommandBinding {
   optional uint64 marker = 4;
 }
 
-// ControllerWants is every player whose controllers some mod watches. A
-// player missing from it is not wanted, and their client closes its devices.
+// ControllerWants lists all players whose controllers are currently watched
+// by a mod. Any omitted player is unwatched and their client closes its
+// devices.
 message ControllerWants {
   // Wants holds one entry per watched player.
   repeated ControllerWant wants = 1;
@@ -453,9 +461,8 @@ message WatchControllersRequest {
   // Watch is true to start watching and false to stop.
   bool watch = 2;
 
-  // Binding sets this mod's command binding for the player while it
-  // watches, replacing the one it set before; a watch without one clears
-  // it. The client applies the binding most recently set by a mod that
-  // still watches.
+  // Binding sets or replaces this mod's command binding for the player while
+  // watching; omitting it clears this mod's binding. The client applies the
+  // most recently set binding among active watching mods.
   optional CommandBinding binding = 3;
 }

@@ -271,6 +271,9 @@ export const ReadModifierFieldRequest: MessageType<ReadModifierFieldRequest> =
  * @generated from message modlock.wasm.fields.FieldResponse
  */
 export interface FieldResponse {
+  /**
+   * Value is the read field value.
+   */
   value?: FieldValue
 }
 
@@ -307,10 +310,9 @@ export const FieldResponse: MessageType<FieldResponse> =
   )
 
 /**
- * FieldValue is one field's value. The host accepts any numeric case for a
- * numeric type and answers with the case its type reads as: a boolean, a
- * number for a type of 32 bits or less and a handle, an integer for a 64-bit
- * type, a vector or text.
+ * FieldValue holds a schema field value. For numeric fields, writes accept
+ * any numeric variant; reads return boolean, number (for <=32-bit numbers
+ * and entity handles), integer (for 64-bit integers), vector, or text.
  *
  * @generated from message modlock.wasm.fields.FieldValue
  */
@@ -407,6 +409,9 @@ export const FieldValue: MessageType<FieldValue> =
  * @generated from message modlock.wasm.fields.FieldListResponse
  */
 export interface FieldListResponse {
+  /**
+   * Values lists the read elements.
+   */
   values?: FieldValue[]
 }
 

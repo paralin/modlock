@@ -30,14 +30,18 @@ message SpotObject {
   // Model indexes the spot's models.
   uint32 model = 1;
 
-  // X, Y and Z are the model's origin.
+  // X is the model's origin X coordinate.
   float x = 2;
+  // Y is the model's origin Y coordinate.
   float y = 3;
+  // Z is the model's origin Z coordinate.
   float z = 4;
 
-  // Pitch, yaw and roll are the model's rotation, in degrees.
+  // Pitch is the model's pitch rotation in degrees.
   float pitch = 5;
+  // Yaw is the model's yaw rotation in degrees.
   float yaw = 6;
+  // Roll is the model's roll rotation in degrees.
   float roll = 7;
 
   // Scale multiplies the model's size; zero means 1.

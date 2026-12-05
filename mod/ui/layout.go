@@ -40,7 +40,7 @@ func (l *layout) window(id string) listWindow {
 	return defaultWindow
 }
 
-// finish returns the completed screen; the caller takes its lifetime.
+// finish returns the completed screen, transferring ownership to the caller.
 func (l *layout) finish() *screen {
 	return l.screen
 }

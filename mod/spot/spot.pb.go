@@ -72,14 +72,18 @@ type SpotObject struct {
 	unknownFields []byte
 	// Model indexes the spot's models.
 	Model uint32 `protobuf:"varint,1,opt,name=model,proto3" json:"model,omitempty"`
-	// X, Y and Z are the model's origin.
+	// X is the model's origin X coordinate.
 	X float32 `protobuf:"fixed32,2,opt,name=x,proto3" json:"x,omitempty"`
+	// Y is the model's origin Y coordinate.
 	Y float32 `protobuf:"fixed32,3,opt,name=y,proto3" json:"y,omitempty"`
+	// Z is the model's origin Z coordinate.
 	Z float32 `protobuf:"fixed32,4,opt,name=z,proto3" json:"z,omitempty"`
-	// Pitch, yaw and roll are the model's rotation, in degrees.
+	// Pitch is the model's pitch rotation in degrees.
 	Pitch float32 `protobuf:"fixed32,5,opt,name=pitch,proto3" json:"pitch,omitempty"`
-	Yaw   float32 `protobuf:"fixed32,6,opt,name=yaw,proto3" json:"yaw,omitempty"`
-	Roll  float32 `protobuf:"fixed32,7,opt,name=roll,proto3" json:"roll,omitempty"`
+	// Yaw is the model's yaw rotation in degrees.
+	Yaw float32 `protobuf:"fixed32,6,opt,name=yaw,proto3" json:"yaw,omitempty"`
+	// Roll is the model's roll rotation in degrees.
+	Roll float32 `protobuf:"fixed32,7,opt,name=roll,proto3" json:"roll,omitempty"`
 	// Scale multiplies the model's size; zero means 1.
 	Scale float32 `protobuf:"fixed32,8,opt,name=scale,proto3" json:"scale,omitempty"`
 	// Bounce launches a hero who lands on the object upward at this speed, in

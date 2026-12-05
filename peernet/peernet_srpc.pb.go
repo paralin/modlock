@@ -18,9 +18,9 @@ type SRPCPeerNetClient interface {
 	GetPeer(ctx context.Context, in *GetPeerRequest) (*GetPeerResponse, error)
 	// Probe opens a stream to another peer and measures its round trip.
 	Probe(ctx context.Context, in *ProbeRequest) (*ProbeResponse, error)
-	// Host serves the local game server to guests holding the join code it
-	// sends first, for as long as the call stays open. The caller sends the
-	// server first, then the server's players and interfaces.
+	// Host exposes the local game server to guests using the join code emitted
+	// in the first response, for the lifetime of the stream. The caller must
+	// send HostRequest first, followed by HostEvent updates for players and UI.
 	Host(ctx context.Context) (SRPCPeerNet_HostClient, error)
 	// Join links to a hosted game server and serves it to the local game on a
 	// loopback port until the game leaves or the call ends.
@@ -140,9 +140,9 @@ type SRPCPeerNetServer interface {
 	GetPeer(context.Context, *GetPeerRequest) (*GetPeerResponse, error)
 	// Probe opens a stream to another peer and measures its round trip.
 	Probe(context.Context, *ProbeRequest) (*ProbeResponse, error)
-	// Host serves the local game server to guests holding the join code it
-	// sends first, for as long as the call stays open. The caller sends the
-	// server first, then the server's players and interfaces.
+	// Host exposes the local game server to guests using the join code emitted
+	// in the first response, for the lifetime of the stream. The caller must
+	// send HostRequest first, followed by HostEvent updates for players and UI.
 	Host(SRPCPeerNet_HostStream) error
 	// Join links to a hosted game server and serves it to the local game on a
 	// loopback port until the game leaves or the call ends.
@@ -322,13 +322,12 @@ type SRPCSessionClient interface {
 	// SRPCClient returns the underlying SRPC client.
 	SRPCClient() srpc.Client
 
-	// Watch streams what the guest sees: whether they are in the server, what
-	// the mods show them, the whole screen first and then only what changed,
-	// and each chat line said from the call on.
+	// Watch streams the guest's session view: server presence, UI updates (an
+	// initial full screen followed by deltas), and chat messages sent after the
+	// stream opens.
 	Watch(ctx context.Context, in *WatchRequest) (SRPCSession_WatchClient, error)
-	// Content streams the content addons of the hosted mods, which the guest
-	// mounts before its game starts so it draws the mods' models, materials,
-	// particles and layouts.
+	// Content streams the hosted mods' content addons so the guest can mount
+	// their models, materials, particles, and layouts before launching the game.
 	Content(ctx context.Context, in *ContentRequest) (SRPCSession_ContentClient, error)
 }
 
@@ -417,13 +416,12 @@ func (x *srpcSession_ContentClient) RecvTo(m *ContentPart) error {
 }
 
 type SRPCSessionServer interface {
-	// Watch streams what the guest sees: whether they are in the server, what
-	// the mods show them, the whole screen first and then only what changed,
-	// and each chat line said from the call on.
+	// Watch streams the guest's session view: server presence, UI updates (an
+	// initial full screen followed by deltas), and chat messages sent after the
+	// stream opens.
 	Watch(*WatchRequest, SRPCSession_WatchStream) error
-	// Content streams the content addons of the hosted mods, which the guest
-	// mounts before its game starts so it draws the mods' models, materials,
-	// particles and layouts.
+	// Content streams the hosted mods' content addons so the guest can mount
+	// their models, materials, particles, and layouts before launching the game.
 	Content(*ContentRequest, SRPCSession_ContentStream) error
 }
 

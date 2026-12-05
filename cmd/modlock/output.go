@@ -29,7 +29,7 @@ type printer struct {
 	// color and errColor are true when standard output and standard error
 	// show color.
 	color, errColor bool
-	// current is the running command line's release.
+	// current is the running CLI version.
 	current string
 	// watchers also receive every event the printer reports. Add them with
 	// tap before the first report.
@@ -58,8 +58,7 @@ func (p *printer) configure(json bool, command string) {
 	p.brief = command == "join" || command == "login" || command == "logout"
 }
 
-// header opens a session's output with the command line's release, the
-// command and what it runs, and the update notice once one is known.
+// header prints the session banner (CLI version, subcommand, target, and any pending update notice).
 func (p *printer) header(command, name string) {
 	// A program reads the events instead.
 	if p.json {

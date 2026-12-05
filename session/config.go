@@ -9,8 +9,8 @@ import (
 
 // Config describes a play session.
 type Config struct {
-	// Version is the command line's release, whose host the session runs
-	// unless MODLOCK_HOST names one.
+	// Version is the CLI release version whose host binary the session runs,
+	// unless overridden by MODLOCK_HOST.
 	Version string
 	// Mods lists the built mods to load.
 	Mods []string
@@ -20,11 +20,11 @@ type Config struct {
 	Map string
 	// Args are passed to each mod's start handlers.
 	Args []string
-	// Settings is the file that keeps players' settings, or empty to keep
-	// them for the session only.
+	// Settings is the file path for persistent player settings, or empty for
+	// session-only settings.
 	Settings string
-	// Files is the directory that keeps the files mods write, or empty to
-	// refuse their writes.
+	// Files is the directory for persistent mod file writes, or empty to
+	// disallow writes.
 	Files string
 	// Fixtures is the file of service fixtures the host answers from, a
 	// control.Fixtures message, or empty for none.

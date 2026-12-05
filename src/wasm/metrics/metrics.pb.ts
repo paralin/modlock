@@ -107,6 +107,9 @@ export interface Metric {
    * underscores and dots, starting with a letter or an underscore.
    */
   name?: string
+  /**
+   * Kind selects whether the metric is a counter or a gauge.
+   */
   kind?: Metric_Kind
   /**
    * Labels are the values a call may label the metric with: letters,
@@ -204,8 +207,17 @@ export const Metric_Kind_Enum = /* @__PURE__ */ createEnumType(
  * @generated from message modlock.wasm.metrics.MetricTotal
  */
 export interface MetricTotal {
+  /**
+   * Name is the metric name.
+   */
   name?: string
+  /**
+   * Label is the metric label value.
+   */
   label?: string
+  /**
+   * Value is the accumulated total.
+   */
   value?: number
 }
 
@@ -261,6 +273,9 @@ export const MetricTotal: MessageType<MetricTotal> =
  * @generated from message modlock.wasm.metrics.MetricTotals
  */
 export interface MetricTotals {
+  /**
+   * Totals lists the player's metric totals.
+   */
   totals?: MetricTotal[]
 }
 

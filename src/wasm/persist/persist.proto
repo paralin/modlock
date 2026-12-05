@@ -26,13 +26,13 @@ enum Writers {
   // one of the others.
   WRITERS_UNKNOWN = 0;
 
-  // WRITERS_SERVERS takes changes only from a game server the host trusts
-  // to run the mod, for a player in its game, so the values carry that
-  // server's trust, such as a level or rounds won.
+  // WRITERS_SERVERS allows writes only from trusted game servers for players
+  // in their active match (use for authoritative state like level or rounds
+  // won).
   WRITERS_SERVERS = 1;
 
-  // WRITERS_PLAYERS holds the player's own choices, such as settings: the
-  // host also takes changes made for the player by the player's own PC.
+  // WRITERS_PLAYERS allows writes from the player's own client as well as
+  // servers (use for player-controlled data such as settings).
   WRITERS_PLAYERS = 2;
 }
 
@@ -61,6 +61,7 @@ message Field {
     KIND_TAGS = 5;
   }
 
+  // Kind selects the field's value type.
   Kind kind = 1;
 
   // MaxBytes bounds a KIND_STRING field's text, up to 256; zero is 64.
@@ -90,6 +91,7 @@ message Tags {
 // Record is one player's values of one record type. A field never changed
 // is absent and reads as zero, empty text or no tags.
 message Record {
+  // Fields maps field names to their stored values.
   map<string, Value> fields = 1;
 }
 
@@ -134,11 +136,9 @@ message GetRequest {
   // record each player has; hosts refuse any other key for now.
   string key = 3;
 
-  // Generation is the connection generation of the Player the request was
-  // made for, as Connection.generation carries it. The host refuses the
-  // request unless the slot's connection still has that generation, so a
-  // Player kept after its player left never reads or changes the record of
-  // the next player in the slot. Zero is never a connection's generation.
+  // Generation must match the slot's current Connection.generation (never 0),
+  // preventing stale Player handles from reading or writing records
+  // belonging to a new occupant of the same slot.
   uint32 generation = 16;
 }
 
@@ -173,13 +173,13 @@ message PlayerRecord {
   // Player is the player's server slot.
   int32 player = 1;
 
+  // Record holds the player's current persistent record.
   Record record = 2;
 }
 
-// UpdateRequest changes one player's record by field operations, the
-// request of the Update method. The host applies every op or none, so two
-// servers that update one record at once both land; a set is the one op
-// whose later write wins.
+// UpdateRequest applies atomic field operations to a player's record (all
+// succeed or none do). Concurrent updates from multiple servers merge
+// cleanly except for set operations, where the later write wins.
 message UpdateRequest {
   // Player is the player's server slot.
   int32 player = 1;
@@ -215,6 +215,7 @@ message UpdateReply {
 // StoredRecord is a record as a host keeps it: its values and the keys of
 // its most recent updates.
 message StoredRecord {
+  // Record holds the stored field values.
   Record record = 1;
 
   // RecentKeys are the update keys of the record's last 64 keyed updates,
@@ -235,5 +236,6 @@ message PlayerFile {
   // SteamId is the player's SteamID64.
   uint64 steam_id = 1;
 
+  // Records maps mod slugs to their stored player records.
   map<string, StoredRecord> records = 2;
 }

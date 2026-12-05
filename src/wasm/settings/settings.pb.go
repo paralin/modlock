@@ -194,13 +194,16 @@ type Setting struct {
 	// underscores, not starting with a digit.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// Label names the setting to players.
-	Label string       `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Kind  Setting_Kind `protobuf:"varint,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// Kind selects the setting's value type (boolean, number, or choice).
+	Kind Setting_Kind `protobuf:"varint,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Choices are a choice setting's values, in the order players see them.
 	Choices []*SettingChoice `protobuf:"bytes,4,rep,name=choices,proto3" json:"choices,omitempty"`
-	// Min, max and step bound a number setting.
-	Min  float64 `protobuf:"fixed64,5,opt,name=min,proto3" json:"min,omitempty"`
-	Max  float64 `protobuf:"fixed64,6,opt,name=max,proto3" json:"max,omitempty"`
+	// Min is the minimum value for a number setting.
+	Min float64 `protobuf:"fixed64,5,opt,name=min,proto3" json:"min,omitempty"`
+	// Max is the maximum value for a number setting.
+	Max float64 `protobuf:"fixed64,6,opt,name=max,proto3" json:"max,omitempty"`
+	// Step is the increment step for a number setting.
 	Step float64 `protobuf:"fixed64,7,opt,name=step,proto3" json:"step,omitempty"`
 	// Default is the value a player starts with. Empty means the first choice,
 	// off, or min.
@@ -303,7 +306,8 @@ func (x *SettingChoice) GetLabel() string {
 // players' settings in.
 type StoredSettings struct {
 	unknownFields []byte
-	Values        []*StoredSetting `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	// Values lists all stored player settings.
+	Values []*StoredSetting `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
 }
 
 func (x *StoredSettings) Reset() {
@@ -322,10 +326,14 @@ func (x *StoredSettings) GetValues() []*StoredSetting {
 // StoredSetting is one player's value of one mod's setting.
 type StoredSetting struct {
 	unknownFields []byte
-	Mod           string `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
-	SteamId       uint64 `protobuf:"varint,2,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
-	Key           string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
-	Value         string `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
+	// Mod is the mod slug.
+	Mod string `protobuf:"bytes,1,opt,name=mod,proto3" json:"mod,omitempty"`
+	// SteamId is the player's Steam ID.
+	SteamId uint64 `protobuf:"varint,2,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	// Key is the setting key.
+	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// Value is the stored setting value.
+	Value string `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
 }
 
 func (x *StoredSetting) Reset() {

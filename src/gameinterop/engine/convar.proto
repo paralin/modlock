@@ -23,9 +23,8 @@ message RespondCvarValue {
   // Cookie is the query's cookie.
   optional int32 cookie = 1;
 
-  // StatusCode is the native EQueryCvarValueStatus: 0 the value is intact, 1
-  // no such console variable, 2 the name is a command, 3 the variable is
-  // protected from queries.
+  // StatusCode is the native EQueryCvarValueStatus: 0 = valid, 1 = not found,
+  // 2 = name is a command, 3 = protected cvar.
   optional int32 status_code = 2;
 
   // Name is the console variable's name.

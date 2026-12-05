@@ -129,7 +129,7 @@ func (x *File) GetSize() uint64 {
 // level of detail, and the materials its draw calls name.
 type Model struct {
 	unknownFields []byte
-	// Meshes are the model's meshes in the order the buffer route numbers them.
+	// Meshes are the model's meshes, ordered to match the buffer endpoint's indices.
 	Meshes []*Mesh `protobuf:"bytes,1,rep,name=meshes,proto3" json:"meshes,omitempty"`
 	// Groups names the model's mesh groups, by bit of Mesh.group_mask.
 	Groups []string `protobuf:"bytes,2,rep,name=groups,proto3" json:"groups,omitempty"`
@@ -140,7 +140,7 @@ type Model struct {
 	Lods uint32 `protobuf:"varint,4,opt,name=lods,proto3" json:"lods,omitempty"`
 	// Materials holds each material the draw calls name, by its name.
 	Materials map[string]*Material `protobuf:"bytes,5,rep,name=materials,proto3" json:"materials,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	// Collision is the model's collision shapes, empty for a model without.
+	// Collision holds the model's collision shapes, or is unset if the model has none.
 	Collision *Collision `protobuf:"bytes,6,opt,name=collision,proto3" json:"collision,omitempty"`
 }
 
@@ -298,8 +298,8 @@ func (x *Mesh) GetGroupMask() uint64 {
 	return 0
 }
 
-// Buffer describes one vertex or index buffer. The buffer route answers its
-// bytes, meshopt-encoded when meshopt is set.
+// Buffer describes a vertex or index buffer; the buffer endpoint serves its
+// raw bytes (meshopt-encoded when meshopt is true).
 type Buffer struct {
 	unknownFields []byte
 	// Count is the number of vertices or indices.
@@ -351,7 +351,7 @@ type Field struct {
 	unknownFields []byte
 	// Semantic is the attribute's semantic in upper case, such as "POSITION".
 	Semantic string `protobuf:"bytes,1,opt,name=semantic,proto3" json:"semantic,omitempty"`
-	// Index tells apart attributes of one semantic, such as two TEXCOORDs.
+	// Index distinguishes multiple attributes with the same semantic (e.g., TEXCOORD0 and TEXCOORD1).
 	Index uint32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
 	// Format is the attribute's DXGI format.
 	Format uint32 `protobuf:"varint,3,opt,name=format,proto3" json:"format,omitempty"`
@@ -399,8 +399,8 @@ type DrawCall struct {
 	unknownFields []byte
 	// Material is the material's resource name, without the _c suffix.
 	Material string `protobuf:"bytes,1,opt,name=material,proto3" json:"material,omitempty"`
-	// VertexBuffers are the indexes in Mesh.vertex_buffers of the streams the
-	// call reads its vertices from; each stream holds some of the attributes.
+	// VertexBuffers lists indices into Mesh.vertex_buffers for the vertex
+	// streams this draw call reads from.
 	VertexBuffers []uint32 `protobuf:"varint,2,rep,packed,name=vertex_buffers,json=vertexBuffers,proto3" json:"vertexBuffers,omitempty"`
 	// IndexBuffer is the index buffer's index in Mesh.index_buffers.
 	IndexBuffer uint32 `protobuf:"varint,3,opt,name=index_buffer,json=indexBuffer,proto3" json:"indexBuffer,omitempty"`
@@ -523,10 +523,14 @@ func (x *Material) GetVectors() map[string]*Vector {
 // Vector is a four component material parameter.
 type Vector struct {
 	unknownFields []byte
-	X             float32 `protobuf:"fixed32,1,opt,name=x,proto3" json:"x,omitempty"`
-	Y             float32 `protobuf:"fixed32,2,opt,name=y,proto3" json:"y,omitempty"`
-	Z             float32 `protobuf:"fixed32,3,opt,name=z,proto3" json:"z,omitempty"`
-	W             float32 `protobuf:"fixed32,4,opt,name=w,proto3" json:"w,omitempty"`
+	// X is the first component.
+	X float32 `protobuf:"fixed32,1,opt,name=x,proto3" json:"x,omitempty"`
+	// Y is the second component.
+	Y float32 `protobuf:"fixed32,2,opt,name=y,proto3" json:"y,omitempty"`
+	// Z is the third component.
+	Z float32 `protobuf:"fixed32,3,opt,name=z,proto3" json:"z,omitempty"`
+	// W is the fourth component.
+	W float32 `protobuf:"fixed32,4,opt,name=w,proto3" json:"w,omitempty"`
 }
 
 func (x *Vector) Reset() {
@@ -676,19 +680,19 @@ func (x *Resource) GetJson() string {
 	return ""
 }
 
-// World is a compiled map's static geometry: every model its world nodes
-// place, and where. Entities, such as doors and moving props, are not part
-// of it.
+// World describes a compiled map's static geometry (the models placed by
+// world nodes and their transforms), excluding dynamic entities such as
+// doors and moving props.
 type World struct {
 	unknownFields []byte
 	// Models are the archive paths of the models the placements draw.
 	Models []string `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
 	// Placements are the world's scene objects and aggregates.
 	Placements []*Placement `protobuf:"bytes,2,rep,name=placements,proto3" json:"placements,omitempty"`
-	// Materials holds each material a placement puts in place of a model's
-	// own, by its name.
+	// Materials maps override material names used by placements to their
+	// Material definitions.
 	Materials map[string]*Material `protobuf:"bytes,3,rep,name=materials,proto3" json:"materials,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	// Lighting is the map's baked light, absent for a map built without it.
+	// Lighting holds the map's baked lighting, or is unset if the map was compiled without it.
 	Lighting *Lighting `protobuf:"bytes,4,opt,name=lighting,proto3" json:"lighting,omitempty"`
 }
 
@@ -726,11 +730,10 @@ func (x *World) GetLighting() *Lighting {
 	return nil
 }
 
-// Lighting is a map's baked light. Its lightmaps cover the world meshes,
-// which sample them at their lightmap coordinates scaled by uv_scale. The
-// irradiance and direction maps hold the light that bounces and the lights
-// baked whole; the stationary lights are drawn at runtime over it, each
-// masked by one channel of the shadow map.
+// Lighting holds a map's baked lighting. World meshes sample the lightmaps
+// using their lightmap UVs scaled by uv_scale. The irradiance and direction
+// maps store indirect and fully baked light, while stationary lights are
+// rendered at runtime on top, masked by individual channels of the shadow map.
 type Lighting struct {
 	unknownFields []byte
 	// Irradiance is the archive path of the irradiance's constant term, linear
@@ -792,7 +795,8 @@ func (x *Lighting) GetLights() []*Light {
 // Light is one stationary light, in the world's coordinates.
 type Light struct {
 	unknownFields []byte
-	Kind          Light_Kind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Kind selects how the light emits (sun, point, or spot).
+	Kind Light_Kind `protobuf:"varint,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Origin is where a point or spot light sits.
 	Origin []float32 `protobuf:"fixed32,2,rep,packed,name=origin,proto3" json:"origin,omitempty"`
 	// Direction is the unit vector a sun or spot light shines along.
@@ -803,10 +807,9 @@ type Light struct {
 	Range float32 `protobuf:"fixed32,5,opt,name=range,proto3" json:"range,omitempty"`
 	// Shadow is the light's channel in Lighting.shadows.
 	Shadow uint32 `protobuf:"varint,6,opt,name=shadow,proto3" json:"shadow,omitempty"`
-	// Inner and outer are the half angles, in degrees, of a point light's
-	// cone around direction: full brightness inside inner, fading to none at
-	// outer. An outer of 180 shines every way.
+	// Inner is the inner cone half-angle in degrees (full brightness inside).
 	Inner float32 `protobuf:"fixed32,7,opt,name=inner,proto3" json:"inner,omitempty"`
+	// Outer is the outer cone half-angle in degrees (fades to zero; 180 shines in all directions).
 	Outer float32 `protobuf:"fixed32,8,opt,name=outer,proto3" json:"outer,omitempty"`
 }
 
@@ -882,12 +885,12 @@ type Placement struct {
 	Transform []float32 `protobuf:"fixed32,2,rep,packed,name=transform,proto3" json:"transform,omitempty"`
 	// Tint is the placement's sRGB color and alpha tint; empty means white.
 	Tint []float32 `protobuf:"fixed32,3,rep,packed,name=tint,proto3" json:"tint,omitempty"`
-	// Fragments are an aggregate's draws, each one draw call of the model's
-	// finest level of detail. A placement without fragments draws the whole
-	// model at its finest level of detail.
+	// Fragments are individual draw calls of an aggregate at the model's
+	// highest LOD. If empty, the placement draws the entire model at its
+	// highest LOD.
 	Fragments []*Fragment `protobuf:"bytes,4,rep,name=fragments,proto3" json:"fragments,omitempty"`
-	// Materials replaces the material of a draw call, by its index across the
-	// model's meshes, with one of World.materials.
+	// Materials maps draw-call indices (across the model's meshes) to override
+	// material names in World.materials.
 	Materials map[uint32]string `protobuf:"bytes,5,rep,name=materials,proto3" json:"materials,omitempty" protobuf_key:"varint,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 }
 
@@ -1027,8 +1030,8 @@ func (x *Sound) GetUnavailable() string {
 	return ""
 }
 
-// RenderJob is a list of pictures for the page to draw and send back, one
-// model alone on a transparent ground in each.
+// RenderJob is a list of renders for the web UI to produce and return, each
+// showing a single model on a transparent background.
 type RenderJob struct {
 	unknownFields []byte
 	// Shots are the pictures to draw, in order.
@@ -1048,9 +1051,8 @@ func (x *RenderJob) GetShots() []*Shot {
 	return nil
 }
 
-// Shot is one picture of a model: its default meshes, lit by a fixed rig
-// that turns with the camera, so every shot of a set is lit from the same
-// side.
+// Shot specifies a single model render using its default mesh groups and a
+// camera-locked light rig so every shot is lit from the same relative angle.
 type Shot struct {
 	unknownFields []byte
 	// Model is the archive path of the model, such as
@@ -1135,7 +1137,7 @@ type ShotResult struct {
 	Png []byte `protobuf:"bytes,1,opt,name=png,proto3" json:"png,omitempty"`
 	// Error says why the shot failed, or is empty.
 	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	// Missing lists each texture the shot drew without, with why.
+	// Missing lists any textures that failed to load during the render and the reason each was unavailable.
 	Missing []string `protobuf:"bytes,3,rep,name=missing,proto3" json:"missing,omitempty"`
 }
 

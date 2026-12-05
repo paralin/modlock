@@ -54,7 +54,8 @@ func (x *InputEvent) GetReleased() uint64 {
 // ButtonsResponse holds the buttons a player holds.
 type ButtonsResponse struct {
 	unknownFields []byte
-	Buttons       uint64 `protobuf:"varint,1,opt,name=buttons,proto3" json:"buttons,omitempty"`
+	// Buttons is the bitmask of currently held input buttons.
+	Buttons uint64 `protobuf:"varint,1,opt,name=buttons,proto3" json:"buttons,omitempty"`
 }
 
 func (x *ButtonsResponse) Reset() {
@@ -94,7 +95,8 @@ func (x *InputRequest) GetButtons() uint64 {
 // PlayerInputRequest names buttons for one player.
 type PlayerInputRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Buttons holds one bit per button.
 	Buttons uint64 `protobuf:"varint,2,opt,name=buttons,proto3" json:"buttons,omitempty"`
 }

@@ -93,8 +93,8 @@ export interface NpcOptions {
    */
   maxHealth?: number
   /**
-   * Lane is the lane the unit walks. A unit whose class walks none, unlike a
-   * trooper, refuses it.
+   * Lane is the lane the unit follows; rejected for unit classes that do not
+   * use lanes (unlike troopers).
    */
   lane?: number
   /**
@@ -205,6 +205,9 @@ export const NpcOptions: MessageType<NpcOptions> =
  * @generated from message modlock.wasm.npcs.NpcResponse
  */
 export interface NpcResponse {
+  /**
+   * Npc is the spawned NPC's entity handle.
+   */
   npc?: number
 }
 
@@ -282,6 +285,9 @@ export const NpcRequest: MessageType<NpcRequest> =
  * @generated from message modlock.wasm.npcs.NpcStateResponse
  */
 export interface NpcStateResponse {
+  /**
+   * State is the NPC's current state, or unset if no longer alive.
+   */
   state?: NpcState
 }
 
@@ -413,6 +419,9 @@ export const NpcState: MessageType<NpcState> =
  * @generated from message modlock.wasm.npcs.MoveNpcRequest
  */
 export interface MoveNpcRequest {
+  /**
+   * Npc is the target NPC entity handle.
+   */
   npc?: number
   /**
    * Position is the unit's new origin.
@@ -493,6 +502,9 @@ export const MoveNpcRequest: MessageType<MoveNpcRequest> =
  * @generated from message modlock.wasm.npcs.SetNpcHealthRequest
  */
 export interface SetNpcHealthRequest {
+  /**
+   * Npc is the target NPC entity handle.
+   */
   npc?: number
   /**
    * Health is the unit's new health.
@@ -560,6 +572,9 @@ export const SetNpcHealthRequest: MessageType<SetNpcHealthRequest> =
  * @generated from message modlock.wasm.npcs.RestoreNpcsRequest
  */
 export interface RestoreNpcsRequest {
+  /**
+   * Npcs is the desired list of NPCs to maintain on the map.
+   */
   npcs?: NpcTarget[]
 }
 
@@ -630,9 +645,12 @@ export interface NpcTarget {
    */
   velocity?: Vec3
   /**
-   * Health and MaxHealth are the unit's health.
+   * Health is the unit's current health.
    */
   health?: number
+  /**
+   * MaxHealth is the unit's maximum health.
+   */
   maxHealth?: number
   /**
    * Lane is the lane a trooper walks; troopers need one.

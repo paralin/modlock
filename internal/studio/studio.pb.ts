@@ -139,7 +139,7 @@ export const File: MessageType<File> = /* @__PURE__ */ createMessageType<File>(
  */
 export interface Model {
   /**
-   * Meshes are the model's meshes in the order the buffer route numbers them.
+   * Meshes are the model's meshes, ordered to match the buffer endpoint's indices.
    */
   meshes?: Mesh[]
   /**
@@ -160,7 +160,7 @@ export interface Model {
    */
   materials?: { [key: string]: Material }
   /**
-   * Collision is the model's collision shapes, empty for a model without.
+   * Collision holds the model's collision shapes, or is unset if the model has none.
    */
   collision?: Collision
 }
@@ -424,8 +424,8 @@ export const Mesh: MessageType<Mesh> = /* @__PURE__ */ createMessageType<Mesh>(
 )
 
 /**
- * Buffer describes one vertex or index buffer. The buffer route answers its
- * bytes, meshopt-encoded when meshopt is set.
+ * Buffer describes a vertex or index buffer; the buffer endpoint serves its
+ * raw bytes (meshopt-encoded when meshopt is true).
  *
  * @generated from message modlock.studio.Buffer
  */
@@ -513,7 +513,7 @@ export interface Field {
    */
   semantic?: string
   /**
-   * Index tells apart attributes of one semantic, such as two TEXCOORDs.
+   * Index distinguishes multiple attributes with the same semantic (e.g., TEXCOORD0 and TEXCOORD1).
    */
   index?: number
   /**
@@ -592,8 +592,8 @@ export interface DrawCall {
    */
   material?: string
   /**
-   * VertexBuffers are the indexes in Mesh.vertex_buffers of the streams the
-   * call reads its vertices from; each stream holds some of the attributes.
+   * VertexBuffers lists indices into Mesh.vertex_buffers for the vertex
+   * streams this draw call reads from.
    */
   vertexBuffers?: number[]
   /**
@@ -845,9 +845,21 @@ export const Material: MessageType<Material> =
  * @generated from message modlock.studio.Vector
  */
 export interface Vector {
+  /**
+   * X is the first component.
+   */
   x?: number
+  /**
+   * Y is the second component.
+   */
   y?: number
+  /**
+   * Z is the third component.
+   */
   z?: number
+  /**
+   * W is the fourth component.
+   */
   w?: number
 }
 
@@ -1092,9 +1104,9 @@ export const Resource: MessageType<Resource> =
   )
 
 /**
- * World is a compiled map's static geometry: every model its world nodes
- * place, and where. Entities, such as doors and moving props, are not part
- * of it.
+ * World describes a compiled map's static geometry (the models placed by
+ * world nodes and their transforms), excluding dynamic entities such as
+ * doors and moving props.
  *
  * @generated from message modlock.studio.World
  */
@@ -1108,12 +1120,12 @@ export interface World {
    */
   placements?: Placement[]
   /**
-   * Materials holds each material a placement puts in place of a model's
-   * own, by its name.
+   * Materials maps override material names used by placements to their
+   * Material definitions.
    */
   materials?: { [key: string]: Material }
   /**
-   * Lighting is the map's baked light, absent for a map built without it.
+   * Lighting holds the map's baked lighting, or is unset if the map was compiled without it.
    */
   lighting?: Lighting
 }
@@ -1189,11 +1201,10 @@ export const World: MessageType<World> =
   )
 
 /**
- * Lighting is a map's baked light. Its lightmaps cover the world meshes,
- * which sample them at their lightmap coordinates scaled by uv_scale. The
- * irradiance and direction maps hold the light that bounces and the lights
- * baked whole; the stationary lights are drawn at runtime over it, each
- * masked by one channel of the shadow map.
+ * Lighting holds a map's baked lighting. World meshes sample the lightmaps
+ * using their lightmap UVs scaled by uv_scale. The irradiance and direction
+ * maps store indirect and fully baked light, while stationary lights are
+ * rendered at runtime on top, masked by individual channels of the shadow map.
  *
  * @generated from message modlock.studio.Lighting
  */
@@ -1296,6 +1307,9 @@ export const Lighting: MessageType<Lighting> =
  * @generated from message modlock.studio.Light
  */
 export interface Light {
+  /**
+   * Kind selects how the light emits (sun, point, or spot).
+   */
   kind?: Light_Kind
   /**
    * Origin is where a point or spot light sits.
@@ -1318,11 +1332,12 @@ export interface Light {
    */
   shadow?: number
   /**
-   * Inner and outer are the half angles, in degrees, of a point light's
-   * cone around direction: full brightness inside inner, fading to none at
-   * outer. An outer of 180 shines every way.
+   * Inner is the inner cone half-angle in degrees (full brightness inside).
    */
   inner?: number
+  /**
+   * Outer is the outer cone half-angle in degrees (fades to zero; 180 shines in all directions).
+   */
   outer?: number
 }
 
@@ -1478,14 +1493,14 @@ export interface Placement {
    */
   tint?: number[]
   /**
-   * Fragments are an aggregate's draws, each one draw call of the model's
-   * finest level of detail. A placement without fragments draws the whole
-   * model at its finest level of detail.
+   * Fragments are individual draw calls of an aggregate at the model's
+   * highest LOD. If empty, the placement draws the entire model at its
+   * highest LOD.
    */
   fragments?: Fragment[]
   /**
-   * Materials replaces the material of a draw call, by its index across the
-   * model's meshes, with one of World.materials.
+   * Materials maps draw-call indices (across the model's meshes) to override
+   * material names in World.materials.
    */
   materials?: { [key: number]: string }
 }
@@ -1744,8 +1759,8 @@ export const Sound: MessageType<Sound> =
   )
 
 /**
- * RenderJob is a list of pictures for the page to draw and send back, one
- * model alone on a transparent ground in each.
+ * RenderJob is a list of renders for the web UI to produce and return, each
+ * showing a single model on a transparent background.
  *
  * @generated from message modlock.studio.RenderJob
  */
@@ -1785,9 +1800,8 @@ export const RenderJob: MessageType<RenderJob> =
   )
 
 /**
- * Shot is one picture of a model: its default meshes, lit by a fixed rig
- * that turns with the camera, so every shot of a set is lit from the same
- * side.
+ * Shot specifies a single model render using its default mesh groups and a
+ * camera-locked light rig so every shot is lit from the same relative angle.
  *
  * @generated from message modlock.studio.Shot
  */
@@ -1923,7 +1937,7 @@ export interface ShotResult {
    */
   error?: string
   /**
-   * Missing lists each texture the shot drew without, with why.
+   * Missing lists any textures that failed to load during the render and the reason each was unavailable.
    */
   missing?: string[]
 }

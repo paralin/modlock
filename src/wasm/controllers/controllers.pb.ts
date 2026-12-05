@@ -23,10 +23,9 @@ export enum ControllerStream {
   UNKNOWN = 0,
 
   /**
-   * CONTROLLER_STREAM_NONE means no client streams the player's controllers
-   * yet: none is linked, the link dropped, or the client has not answered
-   * the watch. A mod sees no controllers, and the player needs the client
-   * running.
+   * CONTROLLER_STREAM_NONE means no client is streaming the player's
+   * controllers (not linked, disconnected, or awaiting response to the watch).
+   * No controllers are visible until the player's client connects.
    */
   NONE = 1,
 
@@ -50,9 +49,9 @@ export enum ControllerStream {
   STALE = 4,
 
   /**
-   * CONTROLLER_STREAM_OPENING means the client answered and is starting its
-   * reader. Starting can wait on a system prompt that controls access to
-   * input devices, so an opening that lasts is the player's cue to allow it.
+   * CONTROLLER_STREAM_OPENING means the client is initializing its input
+   * reader. If it stays in this state, the player may need to approve an OS
+   * input-access prompt.
    */
   OPENING = 5,
 
@@ -84,9 +83,9 @@ export const ControllerStream_Enum = /* @__PURE__ */ createEnumType(
  */
 export enum ControllerReader {
   /**
-   * CONTROLLER_READER_READING means the reader has the devices open and the
-   * frame lists them. Every frame after the first of a reading client
-   * carries it, so it is the zero value.
+   * CONTROLLER_READER_READING means the reader is active and the frame lists
+   * open devices. Used as the zero value because all subsequent frames from
+   * a reading client carry it.
    */
   READING = 0,
 
@@ -366,17 +365,24 @@ export interface ControllerInfo {
    */
   guid?: string
   /**
-   * Vendor and Product are the USB vendor and product IDs, or zero when the
-   * device does not report them.
+   * Vendor is the USB vendor ID, or 0 if not reported.
    */
   vendor?: number
+  /**
+   * Product is the USB product ID, or 0 if not reported.
+   */
   product?: number
   /**
-   * Axes, Buttons and Hats count the device's raw inputs, which State's
-   * lists follow.
+   * Axes is the number of axes reported by the device.
    */
   axes?: number
+  /**
+   * Buttons is the number of buttons reported by the device.
+   */
   buttons?: number
+  /**
+   * Hats is the number of hat switches reported by the device.
+   */
   hats?: number
   /**
    * Gamepad is true when SDL knows the device's gamepad layout, so State
@@ -493,15 +499,28 @@ export interface Gamepad {
   /**
    * LeftX, LeftY, RightX and RightY are the sticks, from -1 to 1, with x
    * positive to the right and y positive down, as SDL reports them.
+   * LeftX is the left stick horizontal axis (-1 to 1, positive right).
    */
   leftX?: number
+  /**
+   * LeftY is the left stick vertical axis (-1 to 1, positive down).
+   */
   leftY?: number
+  /**
+   * RightX is the right stick horizontal axis (-1 to 1, positive right).
+   */
   rightX?: number
+  /**
+   * RightY is the right stick vertical axis (-1 to 1, positive down).
+   */
   rightY?: number
   /**
-   * LeftTrigger and RightTrigger run from 0 at rest to 1 fully pulled.
+   * LeftTrigger runs from 0 at rest to 1 fully pulled.
    */
   leftTrigger?: number
+  /**
+   * RightTrigger runs from 0 at rest to 1 fully pulled.
+   */
   rightTrigger?: number
   /**
    * Held lists the buttons held now.
@@ -511,8 +530,12 @@ export interface Gamepad {
    * Pressed and Released list the buttons pressed and released since the
    * previous state, once for each press, so a tap shorter than a server frame
    * is listed in both.
+   * Pressed lists buttons pressed since the previous state.
    */
   pressed?: GamepadButton[]
+  /**
+   * Released lists buttons released since the previous state.
+   */
   released?: GamepadButton[]
 }
 
@@ -653,8 +676,12 @@ export interface ControllerState {
   /**
    * Pressed and Released list the raw buttons, by index, pressed and
    * released since the previous state, once for each press.
+   * Pressed lists button indices pressed since the previous state.
    */
   pressed?: number[]
+  /**
+   * Released lists button indices released since the previous state.
+   */
   released?: number[]
   /**
    * Gamepad is the gamepad layer, when the device has one.
@@ -806,10 +833,9 @@ export interface ControllerFrame {
    */
   removed?: number[]
   /**
-   * Reader is the state of the client's reader. A client answers each want
-   * epoch at once, so while its reader is opening or unavailable it sends a
-   * full frame with that state and no devices, and it sends the devices'
-   * full set once the reader reads.
+   * Reader is the client reader's state. The client responds to each new want
+   * epoch immediately; while opening or unavailable it sends a full frame with
+   * no devices, then sends a full frame with all devices once reading begins.
    */
   reader?: ControllerReader
   /**
@@ -928,10 +954,10 @@ export interface ControllerWant {
    */
   player?: number
   /**
-   * Epoch counts the watches of this player's slot: it grows each time a mod
-   * starts watching after none did, and never repeats while the host runs.
-   * The client answers each new epoch with a full frame, so a watch that ends
-   * and starts again before the client hears either still gets a full frame.
+   * Epoch increments each time a watch begins on this slot from an unwatched
+   * state, and never repeats while the host is running. The client answers
+   * every new epoch with a full frame, ensuring a full state even if a watch
+   * stops and restarts before the client processes the change.
    */
   epoch?: number
   /**
@@ -1333,12 +1359,11 @@ export const ButtonBinding: MessageType<ButtonBinding> =
   )
 
 /**
- * CommandBinding maps one device's inputs to the fields of the player's user
- * commands. The player's client applies it to each state it reads and hands
- * the result to its host application, which may carry it in the commands the
- * game sends, so the server receives the device's input with each command
- * instead of a round trip later. Modlock itself writes nothing into the
- * game.
+ * CommandBinding maps a device's inputs to player user-command fields. The
+ * client applies the binding to each controller state and passes the result
+ * to the host application so it can be sent alongside game commands
+ * (avoiding an extra round trip). Modlock itself does not inject input into
+ * the game.
  *
  * @generated from message modlock.wasm.controllers.CommandBinding
  */
@@ -1426,8 +1451,9 @@ export const CommandBinding: MessageType<CommandBinding> =
   )
 
 /**
- * ControllerWants is every player whose controllers some mod watches. A
- * player missing from it is not wanted, and their client closes its devices.
+ * ControllerWants lists all players whose controllers are currently watched
+ * by a mod. Any omitted player is unwatched and their client closes its
+ * devices.
  *
  * @generated from message modlock.wasm.controllers.ControllerWants
  */
@@ -1704,10 +1730,9 @@ export interface WatchControllersRequest {
    */
   watch?: boolean
   /**
-   * Binding sets this mod's command binding for the player while it
-   * watches, replacing the one it set before; a watch without one clears
-   * it. The client applies the binding most recently set by a mod that
-   * still watches.
+   * Binding sets or replaces this mod's command binding for the player while
+   * watching; omitting it clears this mod's binding. The client applies the
+   * most recently set binding among active watching mods.
    */
   binding?: CommandBinding
 }

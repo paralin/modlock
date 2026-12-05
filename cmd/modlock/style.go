@@ -11,7 +11,7 @@ import (
 // tone is the terminal style a piece of text shows in, as its SGR code.
 type tone string
 
-// The tones the command line's text uses.
+// ANSI SGR color and style codes used by CLI output.
 const (
 	bold   tone = "1"
 	dim    tone = "2"

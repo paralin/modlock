@@ -6,6 +6,7 @@ option go_package = "github.com/paralin/modlock/src/wasm/effects;effects";
 
 // ChatRequest addresses server chat to one player.
 message ChatRequest {
+  // Player is the target player slot, or negative for all players.
   int32 player = 1;
 
   // Text is the chat line.
@@ -14,6 +15,7 @@ message ChatRequest {
 
 // CenterTextRequest replaces one player's center text.
 message CenterTextRequest {
+  // Player is the target player slot, or negative for all players.
   int32 player = 1;
 
   // Text is the text to show; empty text clears it.
@@ -22,6 +24,7 @@ message CenterTextRequest {
 
 // AnnounceRequest addresses a game announcement to one player.
 message AnnounceRequest {
+  // Player is the target player slot, or negative for all players.
   int32 player = 1;
 
   // Title is the announcement's heading.
@@ -47,6 +50,7 @@ message SoundOptions {
 
 // SoundRequest plays one sound on a player's hero.
 message SoundRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Sound is the game sound event's name, such as Player.ClaimOrb.
@@ -114,6 +118,7 @@ enum ScreenEffect {
 
 // ScreenEffectRequest plays a screen effect on one player's view.
 message ScreenEffectRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Effect is the effect to play.
@@ -140,6 +145,7 @@ message ScreenTiming {
 
 // ClearScreenEffectRequest ends a screen effect on one player's view.
 message ClearScreenEffectRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Effect is the effect to end.
@@ -154,10 +160,10 @@ message SilenceVoiceRequest {
   repeated string concepts = 1;
 }
 
-// CueRule keeps one particle or sound the server starts from chosen players.
-// The event that caused the cue still resolves; only who sees or hears it
-// changes. A cue a player's own client predicts, such as their own parry,
-// never comes from the server, so no rule reaches it.
+// CueRule hides a server-started particle or sound from selected players
+// without affecting gameplay resolution. Client-predicted cues (such as a
+// player's own parry) never come from the server and cannot be hidden by a
+// rule.
 message CueRule {
   // Sound is a game sound event's name, such as player.melee.parry.shared.
   // A rule names a sound or a particle, never both.
@@ -177,12 +183,14 @@ message CueRule {
 
 // HideCuesRequest is a mod's whole set of cue rules.
 message HideCuesRequest {
+  // Rules is the list of cue-hiding rules to apply.
   repeated CueRule rules = 1;
 }
 
 // SilencePlayerVoiceRequest names the voice concepts one player's hero keeps
 // silent.
 message SilencePlayerVoiceRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Concepts name CitadelConcept_t values; none lets the hero speak again.

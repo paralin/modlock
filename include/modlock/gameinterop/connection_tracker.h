@@ -30,9 +30,8 @@ enum class ClientType : int {
   kSourceTV = 2,
 };
 
-// kAwaySeconds is how long a seat stays away before Modlock releases it: the
-// game's own citadel_max_disconnected_time, after which a disconnected player
-// has abandoned the match.
+// kAwaySeconds is the disconnect timeout before Modlock releases a player's
+// seat, matching the game's citadel_max_disconnected_time abandon threshold.
 inline constexpr int kAwaySeconds = 300;
 
 // ConnectionEventSink receives client lifecycle events on the engine thread.

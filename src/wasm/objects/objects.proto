@@ -170,6 +170,7 @@ message FogOptions {
 
 // ObjectResponse holds the object a Create call placed.
 message ObjectResponse {
+  // Object is the created object's entity handle.
   uint32 object = 1;
 }
 
@@ -181,6 +182,7 @@ message ObjectRequest {
 
 // MoveObjectRequest moves one object the mod created.
 message MoveObjectRequest {
+  // Object is the target object entity handle.
   uint32 object = 1;
 
   // Position is the object's new origin.
@@ -192,6 +194,7 @@ message MoveObjectRequest {
 
 // SetTextRequest replaces a text object's words.
 message SetTextRequest {
+  // Object is the target text object entity handle.
   uint32 object = 1;
 
   // Text is the new words.
@@ -200,6 +203,7 @@ message SetTextRequest {
 
 // SetObjectHiddenRequest hides one object from one player or shows it again.
 message SetObjectHiddenRequest {
+  // Object is the target object entity handle.
   uint32 object = 1;
 
   // Player is the server slot of the player who stops or resumes seeing it.
@@ -211,6 +215,7 @@ message SetObjectHiddenRequest {
 
 // ShowObjectOnlyToRequest names the only players who receive an object.
 message ShowObjectOnlyToRequest {
+  // Object is the target object entity handle.
   uint32 object = 1;
 
   // Players are the server slots of the players who see the object.

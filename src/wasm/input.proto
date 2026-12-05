@@ -18,6 +18,7 @@ message InputEvent {
 
 // ButtonsResponse holds the buttons a player holds.
 message ButtonsResponse {
+  // Buttons is the bitmask of currently held input buttons.
   uint64 buttons = 1;
 }
 
@@ -30,6 +31,7 @@ message InputRequest {
 
 // PlayerInputRequest names buttons for one player.
 message PlayerInputRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Buttons holds one bit per button.

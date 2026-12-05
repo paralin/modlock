@@ -461,7 +461,7 @@ func (x DisconnectReason) String() string {
 	return strconv.Itoa(int(x))
 }
 
-// ModRole is what a player is to the running mods.
+// ModRole identifies a player's role for running mods.
 type ModRole int32
 
 const (
@@ -635,7 +635,8 @@ func (x *ConvarAnsweredEvent) GetMiss() ConvarMiss {
 // away, as Players lists them.
 type PlayersChangedEvent struct {
 	unknownFields []byte
-	Players       []*Connection `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
+	// Players lists all currently occupied player slots.
+	Players []*Connection `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
 }
 
 func (x *PlayersChangedEvent) Reset() {
@@ -782,7 +783,8 @@ func (x *PlayerRequest) GetPlayer() int32 {
 // PlayersResponse lists the occupied player slots in slot order.
 type PlayersResponse struct {
 	unknownFields []byte
-	Players       []*Connection `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
+	// Players lists all currently occupied player slots.
+	Players []*Connection `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
 }
 
 func (x *PlayersResponse) Reset() {
@@ -815,10 +817,9 @@ type Connection struct {
 	// Generation identifies the seat: it changes when a new player or bot takes
 	// the slot, and stays the same when an away player returns.
 	Generation uint32 `protobuf:"varint,6,opt,name=generation,proto3" json:"generation,omitempty"`
-	// Roles are what the player is to the running mods, as the program that
-	// runs the host grants them. A role decides what a mod shows, such as an
-	// unfinished feature for its testers; the platform that keeps a mod's
-	// shared data checks its own writers.
+	// Roles are the permissions granted to the player by the host application.
+	// Mods use roles to gate features (such as showing unfinished features to
+	// testers); shared persistence services enforce their own writer checks.
 	Roles []ModRole `protobuf:"varint,7,rep,packed,name=roles,proto3" json:"roles,omitempty"`
 	// Away is true while the player's client is disconnected and the server
 	// holds their seat for them to return.
@@ -970,7 +971,8 @@ func (x *ConnectionRoles) GetRoles() []ModRole {
 // game has made one.
 type PawnResponse struct {
 	unknownFields []byte
-	Pawn          *Pawn `protobuf:"bytes,1,opt,name=pawn,proto3" json:"pawn,omitempty"`
+	// Pawn is the player's current pawn, or unset if none exists.
+	Pawn *Pawn `protobuf:"bytes,1,opt,name=pawn,proto3" json:"pawn,omitempty"`
 }
 
 func (x *PawnResponse) Reset() {
@@ -989,7 +991,8 @@ func (x *PawnResponse) GetPawn() *Pawn {
 // PawnsResponse answers Pawns.
 type PawnsResponse struct {
 	unknownFields []byte
-	Pawns         []*PlayerPawn `protobuf:"bytes,1,rep,name=pawns,proto3" json:"pawns,omitempty"`
+	// Pawns lists each player's pawn.
+	Pawns []*PlayerPawn `protobuf:"bytes,1,rep,name=pawns,proto3" json:"pawns,omitempty"`
 }
 
 func (x *PawnsResponse) Reset() {
@@ -1009,8 +1012,10 @@ func (x *PawnsResponse) GetPawns() []*PlayerPawn {
 type PlayerPawn struct {
 	unknownFields []byte
 	// Player is the player's server slot.
+	// Player is the player's server slot.
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	Pawn   *Pawn `protobuf:"bytes,2,opt,name=pawn,proto3" json:"pawn,omitempty"`
+	// Pawn is the player's current pawn.
+	Pawn *Pawn `protobuf:"bytes,2,opt,name=pawn,proto3" json:"pawn,omitempty"`
 }
 
 func (x *PlayerPawn) Reset() {
@@ -1238,9 +1243,12 @@ func (x *Pawn) GetAbilityUnlocks() int32 {
 // the game counts them.
 type PlayerScore struct {
 	unknownFields []byte
-	Kills         int32 `protobuf:"varint,1,opt,name=kills,proto3" json:"kills,omitempty"`
-	Deaths        int32 `protobuf:"varint,2,opt,name=deaths,proto3" json:"deaths,omitempty"`
-	Assists       int32 `protobuf:"varint,3,opt,name=assists,proto3" json:"assists,omitempty"`
+	// Kills is the player's kill count.
+	Kills int32 `protobuf:"varint,1,opt,name=kills,proto3" json:"kills,omitempty"`
+	// Deaths is the player's death count.
+	Deaths int32 `protobuf:"varint,2,opt,name=deaths,proto3" json:"deaths,omitempty"`
+	// Assists is the player's assist count.
+	Assists int32 `protobuf:"varint,3,opt,name=assists,proto3" json:"assists,omitempty"`
 	// LastHits counts enemy troopers and neutrals the player finished.
 	LastHits int32 `protobuf:"varint,4,opt,name=last_hits,json=lastHits,proto3" json:"lastHits,omitempty"`
 	// Denies counts allied troopers the player finished before an enemy could.
@@ -1319,9 +1327,10 @@ func (x *PlayerScore) GetNetWorth() int32 {
 // gave it.
 type SelectHeroRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	// Hero names the hero, such as hero_wraith, or gives its identifier as
-	// Pawn.hero reports it.
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Hero selects the hero by name (e.g. "hero_wraith") or by numeric hero ID
+	// as reported by Pawn.hero.
 	//
 	// Types that are assignable to Hero:
 	//	*SelectHeroRequest_HeroName
@@ -1377,10 +1386,12 @@ type isSelectHeroRequest_Hero interface {
 }
 
 type SelectHeroRequest_HeroName struct {
+	// HeroName is the hero's display or internal name.
 	HeroName string `protobuf:"bytes,2,opt,name=hero_name,json=heroName,proto3,oneof"`
 }
 
 type SelectHeroRequest_HeroId struct {
+	// HeroId is the numeric hero ID.
 	HeroId uint32 `protobuf:"varint,3,opt,name=hero_id,json=heroId,proto3,oneof"`
 }
 
@@ -1391,7 +1402,8 @@ func (*SelectHeroRequest_HeroId) isSelectHeroRequest_Hero() {}
 // HeroResponse identifies the hero SelectHero gave.
 type HeroResponse struct {
 	unknownFields []byte
-	Hero          uint32 `protobuf:"varint,1,opt,name=hero,proto3" json:"hero,omitempty"`
+	// Hero is the assigned numeric hero ID.
+	Hero uint32 `protobuf:"varint,1,opt,name=hero,proto3" json:"hero,omitempty"`
 }
 
 func (x *HeroResponse) Reset() {
@@ -1450,7 +1462,8 @@ func (x *WatchRequest) GetChase() bool {
 // FreeCameraRequest names a player and where their free camera starts.
 type FreeCameraRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Position is where the camera starts.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is where the camera looks when it starts.
@@ -1487,7 +1500,8 @@ func (x *FreeCameraRequest) GetFacing() *geometry.EulerAngles {
 // EntityCameraRequest opens a camera entity for one player.
 type EntityCameraRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Position is where the camera sits.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is the camera's orientation, with full pitch and roll.
@@ -1574,7 +1588,8 @@ func (x *EntityCameraRequest) GetKeepControls() bool {
 // left out keeps its value.
 type MoveEntityCameraRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Position replaces where the camera sits when present.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3,oneof" json:"position,omitempty"`
 	// Facing replaces the camera's orientation, with full pitch and roll, when
@@ -1660,10 +1675,12 @@ type isCameraValue_Value interface {
 }
 
 type CameraValue_Number struct {
+	// Number is a scalar numeric value.
 	Number float32 `protobuf:"fixed32,1,opt,name=number,proto3,oneof"`
 }
 
 type CameraValue_Position struct {
+	// Position is a 3D world position.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3,oneof"`
 }
 
@@ -2017,7 +2034,8 @@ func (x *CameraLag) GetKeepTargetOnScreen() bool {
 // CameraOptions adds one operation to a player's camera.
 type CameraOptions struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Context names a group of operations, which ClearCamera removes together.
 	// Operations on one param in one context run in order, each after the one
 	// before it ends, so a mod sends a whole sequence at once.
@@ -2116,7 +2134,8 @@ func (x *CameraOptions) GetTarget() uint32 {
 // ClearCameraRequest removes operations from a player's camera.
 type ClearCameraRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Context names the operations to remove; omitted, every operation.
 	Context *string `protobuf:"bytes,2,opt,name=context,proto3,oneof" json:"context,omitempty"`
 }
@@ -2144,7 +2163,8 @@ func (x *ClearCameraRequest) GetContext() string {
 // ChangeTeamRequest moves one player's hero to another team.
 type ChangeTeamRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Team is the team number to move to: 2 or 3.
 	Team int32 `protobuf:"varint,2,opt,name=team,proto3" json:"team,omitempty"`
 }
@@ -2172,7 +2192,8 @@ func (x *ChangeTeamRequest) GetTeam() int32 {
 // FreezeRequest holds or releases one player's hero.
 type FreezeRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Frozen holds the hero when true or omitted; false releases it.
 	Frozen *bool `protobuf:"varint,2,opt,name=frozen,proto3,oneof" json:"frozen,omitempty"`
 }
@@ -2200,7 +2221,8 @@ func (x *FreezeRequest) GetFrozen() bool {
 // AdjustSoulsRequest changes one player's souls.
 type AdjustSoulsRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Delta adds souls, or spends them when negative.
 	Delta int32 `protobuf:"varint,2,opt,name=delta,proto3" json:"delta,omitempty"`
 	// Silent hides the game's souls notice.
@@ -2238,7 +2260,8 @@ func (x *AdjustSoulsRequest) GetSilent() bool {
 // ability unlocks.
 type AdjustAbilityPointsRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Points adds ability points, or spends them when negative. The game
 	// charges points for each upgrade and for training some abilities.
 	Points int32 `protobuf:"varint,2,opt,name=points,proto3" json:"points,omitempty"`
@@ -2277,7 +2300,8 @@ func (x *AdjustAbilityPointsRequest) GetUnlocks() int32 {
 // StartingSoulsRequest sets the souls one player's hero spawns with.
 type StartingSoulsRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Souls is the amount the player should hold at least.
 	Souls int32 `protobuf:"varint,2,opt,name=souls,proto3" json:"souls,omitempty"`
 }
@@ -2305,7 +2329,8 @@ func (x *StartingSoulsRequest) GetSouls() int32 {
 // ResetHeroRequest rebuilds one player's hero with a fresh build.
 type ResetHeroRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Souls is the amount the player holds after the reset.
 	Souls int32 `protobuf:"varint,2,opt,name=souls,proto3" json:"souls,omitempty"`
 }
@@ -2333,7 +2358,8 @@ func (x *ResetHeroRequest) GetSouls() int32 {
 // HealRequest restores health to a player's hero.
 type HealRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Amount is the health to add; the hero stops at its maximum.
 	Amount int32 `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
 }
@@ -2361,7 +2387,8 @@ func (x *HealRequest) GetAmount() int32 {
 // SetStaminaRequest sets one player's stamina.
 type SetStaminaRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Stamina is the hero's new stamina; the hero stops at zero and at its
 	// maximum.
 	Stamina float32 `protobuf:"fixed32,2,opt,name=stamina,proto3" json:"stamina,omitempty"`
@@ -2390,7 +2417,8 @@ func (x *SetStaminaRequest) GetStamina() float32 {
 // RestoreHeroRequest starts restoring a player's live hero to a target.
 type RestoreHeroRequest struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Target is the state to give the hero.
 	Target *HeroTarget `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
 }
@@ -2427,13 +2455,12 @@ type HeroTarget struct {
 	// of health, max health, upgrade bonuses and timers. A bot's ability
 	// upgrades may grow while the restore runs.
 	Fresh *bool `protobuf:"varint,3,opt,name=fresh,proto3,oneof" json:"fresh,omitempty"`
-	// Level sets the hero's level, and its souls to what that level needs. The
-	// game raises a level once the hero's souls pass the next one and never
-	// lowers one, so a level held with other souls would change within a
-	// second. A hero with more souls than the level's band loses them, from its
-	// wallet first; one with fewer gains wallet souls. A hero whose souls
-	// already fit the level keeps them, and the restore fails if they cannot be
-	// moved there.
+	// Level sets the hero's level and adjusts its souls into that level's
+	// threshold band (because the game derives level from total souls and never
+	// lowers level on its own). Excess souls are removed from the wallet first;
+	// missing souls are added to the wallet. If souls already fall within the
+	// level's band they are kept; if they cannot be adjusted into range, the
+	// restore fails.
 	Level *int32 `protobuf:"varint,4,opt,name=level,proto3,oneof" json:"level,omitempty"`
 	// Health and MaxHealth set the hero's health and its base maximum. Both
 	// are required unless the target is fresh.
@@ -2711,10 +2738,12 @@ type isBotOptions_Hero interface {
 }
 
 type BotOptions_HeroName struct {
+	// HeroName is the hero's display or internal name.
 	HeroName string `protobuf:"bytes,3,opt,name=hero_name,json=heroName,proto3,oneof"`
 }
 
 type BotOptions_HeroId struct {
+	// HeroId is the numeric hero ID.
 	HeroId uint32 `protobuf:"varint,4,opt,name=hero_id,json=heroId,proto3,oneof"`
 }
 
@@ -2725,7 +2754,8 @@ func (*BotOptions_HeroId) isBotOptions_Hero() {}
 // BotResponse holds the bot AddBot added.
 type BotResponse struct {
 	unknownFields []byte
-	Player        int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Player is the added bot's player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 }
 
 func (x *BotResponse) Reset() {

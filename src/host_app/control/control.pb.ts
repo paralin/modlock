@@ -261,8 +261,8 @@ export const CommandFailed: MessageType<CommandFailed> =
   )
 
 /**
- * ModCall calls one method of a service a running mod serves, on the game's
- * thread between frames. Only the controller can send it; no player can.
+ * ModCall invokes a method on a service exposed by a running mod, executing
+ * on the game thread between frames. Only the controller can issue ModCalls.
  *
  * @generated from message modlock.host_app.control.ModCall
  */
@@ -272,10 +272,12 @@ export interface ModCall {
    */
   mod?: string
   /**
-   * Service and Method select the call, such as the library's "console"
-   * service and its "run" method.
+   * Service names the target service (e.g. "console").
    */
   service?: string
+  /**
+   * Method names the target method on the service (e.g. "run").
+   */
   method?: string
   /**
    * Payload is the call's encoded request, opaque to the host.
@@ -1160,15 +1162,15 @@ export interface PlayerJoined {
    */
   steamId?: bigint
   /**
-   * Generation is the slot's connection generation, as mods see it in a
-   * Connection; zero from a host that does not report it. A controller that
-   * answers calls naming a generation refuses them all when it is zero.
+   * Generation is the slot's connection generation as exposed to mods in
+   * Connection (0 if the host does not report it, in which case controllers
+   * checking generations reject all calls).
    */
   generation?: number
   /**
-   * Address is the ip:port the player's packets come from, such as
-   * 127.0.0.1:27006, which tells a controller which of its forwarded links
-   * carries the player; empty from a host that does not report it.
+   * Address is the player's source ip:port (e.g., 127.0.0.1:27006), used by
+   * the controller to identify which forwarded link carries the player, or
+   * empty if unsupported by the host.
    */
   address?: string
 }
@@ -1477,8 +1479,8 @@ export const UiChanged: MessageType<UiChanged> =
   )
 
 /**
- * GamePaused is whether the game is paused, by the pause a mod sets or by the
- * game's own, which holds the match clock.
+ * GamePaused reports whether the game is paused, either by a mod or by the
+ * game's own pause.
  *
  * @generated from message modlock.host_app.control.GamePaused
  */
@@ -1530,9 +1532,12 @@ export interface ServiceReply {
    */
   mod?: string
   /**
-   * Service and Method select the extension call this answer serves.
+   * Service names the extension service this reply serves.
    */
   service?: string
+  /**
+   * Method names the extension method this reply serves.
+   */
   method?: string
   /**
    * Payload is the service's encoded answer, opaque to Modlock.
@@ -1677,8 +1682,8 @@ export const ServiceResult: MessageType<ServiceResult> =
   )
 
 /**
- * Fixture is one method's reply from a mod project's service fixture, which
- * the controller hands the host at start so the mod's first frame can call it.
+ * Fixture is a canned service method reply from a mod's fixture file,
+ * passed to the host at startup so it is available on the mod's first frame.
  *
  * @generated from message modlock.host_app.control.Fixture
  */
@@ -1688,9 +1693,12 @@ export interface Fixture {
    */
   mod?: string
   /**
-   * Service and Method select the call this reply answers.
+   * Service names the service this fixture answers.
    */
   service?: string
+  /**
+   * Method names the method this fixture answers.
+   */
   method?: string
   /**
    * Payload is the reply's bytes, opaque to Modlock.
@@ -1765,8 +1773,8 @@ export const Fixture: MessageType<Fixture> =
   )
 
 /**
- * Forward hands one mod's started calls of a service to the controller over
- * the control link, in place of a fixture.
+ * Forward routes a mod's calls to a service over the control link to the
+ * controller instead of using a fixture.
  *
  * @generated from message modlock.host_app.control.Forward
  */
@@ -1832,13 +1840,19 @@ export const Forward: MessageType<Forward> =
   )
 
 /**
- * Fixtures is the file --fixtures names: every fixture reply of the mods the
- * host loads, and the services the controller answers instead.
+ * Fixtures is the schema for the --fixtures file, listing canned fixture
+ * replies and services forwarded to the controller.
  *
  * @generated from message modlock.host_app.control.Fixtures
  */
 export interface Fixtures {
+  /**
+   * Fixtures lists canned service method replies loaded at startup.
+   */
   fixtures?: Fixture[]
+  /**
+   * Forwards lists services whose calls are forwarded to the controller.
+   */
   forwards?: Forward[]
 }
 
@@ -1896,9 +1910,12 @@ export interface ServiceCall {
    */
   mod?: string
   /**
-   * Service and Method select the call.
+   * Service names the called service.
    */
   service?: string
+  /**
+   * Method names the called method.
+   */
   method?: string
   /**
    * Payload is the call's bytes, opaque to Modlock.

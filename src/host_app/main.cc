@@ -280,9 +280,9 @@ int main(int argc, char** argv) {
     }
   }
 
-  // The control link reports the mods' progress to the program that started
-  // the host; a lost controller leaves the server running. A settings file
-  // outlives the mods that keep players' settings in it.
+  // The control link reports mod progress to the parent controller; if the
+  // controller disconnects, the server keeps running. FileSettings outlives
+  // mods that store player settings in it.
   std::optional<modlock::FileSettings> settings;
   modlock::WasmHost mods(directory);
   if (!options.settings_file.empty()) {

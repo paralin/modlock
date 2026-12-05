@@ -9,11 +9,11 @@ import "github.com/paralin/modlock/src/wasm/players/players.proto";
 import "github.com/paralin/modlock/src/wasm/profile/profile.proto";
 import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 
-// The control link connects modlock-host to the program that started it. The
-// host dials the address given with --control; then the controller sends
-// ControlRequest messages and the host sends HostEvent messages, each framed
-// by its length as a little-endian uint32. The link lasts for the host's
-// lifetime; the host keeps running when the controller disconnects.
+// The control link connects modlock-host to its launcher. The host dials
+// the --control address, after which the controller sends ControlRequest
+// messages and the host sends HostEvent messages, each prefixed with a
+// little-endian uint32 length. The link persists for the host's lifetime,
+// and the host continues running if the controller disconnects.
 
 // ControlRequest is one request from the controller.
 message ControlRequest {
@@ -35,14 +35,13 @@ message ControlRequest {
     // Answer ends one ServiceCall the host forwarded.
     ServiceAnswer answer = 5;
 
-    // Controllers carries the frames of one player's controller stream, which
-    // the controller has bound to that player's own client.
+    // Controllers carries controller frames from a player's client, bound to
+    // that player by the controller.
     modlock.wasm.controllers.ControllerFrames controllers = 6;
 
-    // Command delivers a console command, such as a line from the preview
-    // page, to the running mods as if the first connected human sent it from
-    // their game. A command the host cannot deliver comes back as a
-    // CommandFailed event.
+    // Command dispatches a console command (for example, from the preview page)
+    // to running mods as if sent by the first connected human player. If
+    // delivery fails, the host emits a CommandFailed event.
     string command = 7;
   }
 }
@@ -57,14 +56,14 @@ message CommandFailed {
   string reason = 2;
 }
 
-// ModCall calls one method of a service a running mod serves, on the game's
-// thread between frames. Only the controller can send it; no player can.
+// ModCall invokes a method on a service exposed by a running mod, executing
+// on the game thread between frames. Only the controller can issue ModCalls.
 message ModCall {
   // Mod is the running mod's slug.
   string mod = 1;
-  // Service and Method select the call, such as the library's "console"
-  // service and its "run" method.
+  // Service names the target service (e.g. "console").
   string service = 2;
+  // Method names the target method on the service (e.g. "run").
   string method = 3;
   // Payload is the call's encoded request, opaque to the host.
   bytes payload = 4;
@@ -128,13 +127,12 @@ message HostEvent {
     // Chat carries a line a player said in chat.
     PlayerChat chat = 9;
 
-    // Calls counts the host calls a mod made since its last report, about
-    // once a minute while it calls and when its build stops.
+    // Calls reports host-call counts for a mod since the previous report,
+    // emitted roughly once per minute while active and when the mod stops.
     ModCalls calls = 10;
 
-    // SlowFrame reports the slowest frame a mod ran since its last report and
-    // the functions it spent the time in, about once a minute while the mod
-    // runs slow.
+    // SlowFrame reports a mod's slowest frame and its hot functions since the
+    // previous report, emitted roughly once per minute when frames run slow.
     ModSlowFrame slow_frame = 11;
     // ServiceApplied confirms whether a controller configuration started.
     ServiceResult service_applied = 12;
@@ -142,8 +140,9 @@ message HostEvent {
     // Called answers a ModCall.
     ModCallResult called = 13;
 
-    // ServiceCall asks the controller to answer a mod's started call to a
-    // service the fixtures forward; an Answer with its id ends it.
+    // ServiceCall forwards a mod's call to a configured service to the
+    // controller; the controller completes it with a ServiceAnswer matching its
+    // id.
     ServiceCall service_call = 14;
 
     // ControllersWanted lists every player whose controllers some mod watches,
@@ -151,8 +150,8 @@ message HostEvent {
     modlock.wasm.controllers.ControllerWants controllers_wanted = 15;
 
 
-    // Paused reports each time the game pauses or resumes, from the first
-    // world on. Until the first, the game is not paused.
+    // Paused reports game pause/resume transitions starting from the first
+    // loaded world (assumed unpaused beforehand).
     GamePaused paused = 17;
 
     // CommandFailed reports a command the controller sent that no running
@@ -230,14 +229,14 @@ message PlayerJoined {
   // SteamId is the player's Steam ID, zero for a bot.
   fixed64 steam_id = 3;
 
-  // Generation is the slot's connection generation, as mods see it in a
-  // Connection; zero from a host that does not report it. A controller that
-  // answers calls naming a generation refuses them all when it is zero.
+  // Generation is the slot's connection generation as exposed to mods in
+  // Connection (0 if the host does not report it, in which case controllers
+  // checking generations reject all calls).
   uint32 generation = 4;
 
-  // Address is the ip:port the player's packets come from, such as
-  // 127.0.0.1:27006, which tells a controller which of its forwarded links
-  // carries the player; empty from a host that does not report it.
+  // Address is the player's source ip:port (e.g., 127.0.0.1:27006), used by
+  // the controller to identify which forwarded link carries the player, or
+  // empty if unsupported by the host.
   string address = 5;
 }
 
@@ -296,8 +295,8 @@ message UiChanged {
   modlock.wasm.ui.Change change = 3;
 }
 
-// GamePaused is whether the game is paused, by the pause a mod sets or by the
-// game's own, which holds the match clock.
+// GamePaused reports whether the game is paused, either by a mod or by the
+// game's own pause.
 message GamePaused {
   // Paused is true while the game is paused.
   bool paused = 1;
@@ -309,8 +308,9 @@ message GamePaused {
 message ServiceReply {
   // Mod is the running mod's slug.
   string mod = 1;
-  // Service and Method select the extension call this answer serves.
+  // Service names the extension service this reply serves.
   string service = 2;
+  // Method names the extension method this reply serves.
   string method = 3;
   // Payload is the service's encoded answer, opaque to Modlock.
   bytes payload = 4;
@@ -328,13 +328,14 @@ message ServiceResult {
   string error = 2;
 }
 
-// Fixture is one method's reply from a mod project's service fixture, which
-// the controller hands the host at start so the mod's first frame can call it.
+// Fixture is a canned service method reply from a mod's fixture file,
+// passed to the host at startup so it is available on the mod's first frame.
 message Fixture {
   // Mod is the slug of the mod the reply answers.
   string mod = 1;
-  // Service and Method select the call this reply answers.
+  // Service names the service this fixture answers.
   string service = 2;
+  // Method names the method this fixture answers.
   string method = 3;
   // Payload is the reply's bytes, opaque to Modlock.
   bytes payload = 4;
@@ -342,8 +343,8 @@ message Fixture {
   string source = 5;
 }
 
-// Forward hands one mod's started calls of a service to the controller over
-// the control link, in place of a fixture.
+// Forward routes a mod's calls to a service over the control link to the
+// controller instead of using a fixture.
 message Forward {
   // Mod is the slug of the mod whose calls go to the controller.
   string mod = 1;
@@ -353,10 +354,12 @@ message Forward {
   string target = 3;
 }
 
-// Fixtures is the file --fixtures names: every fixture reply of the mods the
-// host loads, and the services the controller answers instead.
+// Fixtures is the schema for the --fixtures file, listing canned fixture
+// replies and services forwarded to the controller.
 message Fixtures {
+  // Fixtures lists canned service method replies loaded at startup.
   repeated Fixture fixtures = 1;
+  // Forwards lists services whose calls are forwarded to the controller.
   repeated Forward forwards = 2;
 }
 
@@ -367,8 +370,9 @@ message ServiceCall {
   uint64 id = 1;
   // Mod is the slug of the calling mod.
   string mod = 2;
-  // Service and Method select the call.
+  // Service names the called service.
   string service = 3;
+  // Method names the called method.
   string method = 4;
   // Payload is the call's bytes, opaque to Modlock.
   bytes payload = 5;

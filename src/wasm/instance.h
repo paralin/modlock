@@ -63,9 +63,9 @@ struct Limits {
 // an exhausted budget or a boundary violation fails the instance permanently;
 // later deliveries return that failure.
 //
-// All methods run on one thread at a time, normally the engine thread. The
-// runtime's epoch ticker is the only other thread, apart from the one that
-// builds the next guest sampler.
+// Methods are single-threaded (normally on the engine thread); the only other
+// threads are the runtime epoch ticker and the background guest-sampler
+// builder.
 class Instance {
  public:
   // HostCall answers one call from the mod. It runs inside Deliver or Load on

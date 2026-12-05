@@ -4,10 +4,10 @@ package modlock.daemon;
 
 option go_package = "github.com/paralin/modlock/internal/daemon;daemon";
 
-// Daemon is the service a modlock daemon serves the modlock processes on its
-// PC over its local socket.
+// Daemon is the local IPC service that the modlock daemon exposes to local
+// modlock processes.
 service Daemon {
-  // GetStatus returns which daemon is running.
+  // GetStatus returns status for the running daemon.
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
 
   // Stop makes the daemon close its socket and exit, so a client of another

@@ -56,9 +56,9 @@ func OnChat(handler func(line *ChatEvent)) {
 	defaultRegistry.OnChat(handler)
 }
 
-// OnPlayerJoin calls handler once for each player the mod serves when they
-// are ready: a human who finished joining, a bot once added, and at start
-// each player already in the game.
+// OnPlayerJoin calls handler once per served player when ready: when a human
+// finishes connecting, when a bot is added, and at mod start for players
+// already in-game.
 func OnPlayerJoin(handler func(joined *PlayerJoinedEvent)) {
 	defaultRegistry.OnPlayerJoin(handler)
 }
@@ -78,14 +78,14 @@ func OnPlayerReturn(handler func(returned *PlayerReturnedEvent)) {
 	defaultRegistry.OnPlayerReturn(handler)
 }
 
-// OnPlayerLeave calls handler once for each joined player who leaves the mod,
-// with the reason the server dropped them when it gave one. A seat ends, and
-// its player leaves, when a bot is removed, a human is kicked or released by
-// the program that runs the host, or a human stays away past the game's
-// limit; a human who only disconnects is away first. The slot and hero still
-// read during the call, and afterwards Modlock kills the hero, keeps it down
-// and takes the controller off its team, so the mod need not clear them. A
-// player the mod stops serving leaves too, with Disconnected false.
+// OnPlayerLeave calls handler once when a joined player leaves the mod, passing
+// the server disconnect reason if any. A player's seat ends when a bot is
+// removed, a human is kicked or released by the host controller, or a
+// disconnected human exceeds the reconnect timeout (brief disconnects fire
+// OnPlayerAway instead). Slot and hero remain readable during the callback;
+// afterward Modlock kills the hero, prevents respawn, and removes the
+// controller from its team. Also fires (with Disconnected=false) if the mod
+// stops serving the player.
 func OnPlayerLeave(handler func(left *PlayerLeftEvent)) {
 	defaultRegistry.OnPlayerLeave(handler)
 }

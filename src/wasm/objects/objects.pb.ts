@@ -708,6 +708,9 @@ export const FogOptions: MessageType<FogOptions> =
  * @generated from message modlock.wasm.objects.ObjectResponse
  */
 export interface ObjectResponse {
+  /**
+   * Object is the created object's entity handle.
+   */
   object?: number
 }
 
@@ -793,6 +796,9 @@ export const ObjectRequest: MessageType<ObjectRequest> =
  * @generated from message modlock.wasm.objects.MoveObjectRequest
  */
 export interface MoveObjectRequest {
+  /**
+   * Object is the target object entity handle.
+   */
   object?: number
   /**
    * Position is the object's new origin.
@@ -860,6 +866,9 @@ export const MoveObjectRequest: MessageType<MoveObjectRequest> =
  * @generated from message modlock.wasm.objects.SetTextRequest
  */
 export interface SetTextRequest {
+  /**
+   * Object is the target text object entity handle.
+   */
   object?: number
   /**
    * Text is the new words.
@@ -915,6 +924,9 @@ export const SetTextRequest: MessageType<SetTextRequest> =
  * @generated from message modlock.wasm.objects.SetObjectHiddenRequest
  */
 export interface SetObjectHiddenRequest {
+  /**
+   * Object is the target object entity handle.
+   */
   object?: number
   /**
    * Player is the server slot of the player who stops or resumes seeing it.
@@ -982,6 +994,9 @@ export const SetObjectHiddenRequest: MessageType<SetObjectHiddenRequest> =
  * @generated from message modlock.wasm.objects.ShowObjectOnlyToRequest
  */
 export interface ShowObjectOnlyToRequest {
+  /**
+   * Object is the target object entity handle.
+   */
   object?: number
   /**
    * Players are the server slots of the players who see the object.

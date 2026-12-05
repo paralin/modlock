@@ -115,7 +115,8 @@ type Metric struct {
 	unknownFields []byte
 	// Name names the metric in the mod's code: up to 64 letters, digits,
 	// underscores and dots, starting with a letter or an underscore.
-	Name string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Kind selects whether the metric is a counter or a gauge.
 	Kind Metric_Kind `protobuf:"varint,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Labels are the values a call may label the metric with: letters,
 	// digits, dots, underscores and hyphens. Empty takes no label.
@@ -152,9 +153,12 @@ func (x *Metric) GetLabels() []string {
 // MetricTotal is one player's total of one metric and label.
 type MetricTotal struct {
 	unknownFields []byte
-	Name          string  `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Label         string  `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Value         float64 `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
+	// Name is the metric name.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Label is the metric label value.
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// Value is the accumulated total.
+	Value float64 `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
 }
 
 func (x *MetricTotal) Reset() {
@@ -187,7 +191,8 @@ func (x *MetricTotal) GetValue() float64 {
 // MetricTotals are one player's totals for one mod's session.
 type MetricTotals struct {
 	unknownFields []byte
-	Totals        []*MetricTotal `protobuf:"bytes,1,rep,name=totals,proto3" json:"totals,omitempty"`
+	// Totals lists the player's metric totals.
+	Totals []*MetricTotal `protobuf:"bytes,1,rep,name=totals,proto3" json:"totals,omitempty"`
 }
 
 func (x *MetricTotals) Reset() {

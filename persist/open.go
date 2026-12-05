@@ -32,10 +32,9 @@ type storeSet struct {
 // processStores keeps each directory locked through mod reloads until exit.
 var processStores = &storeSet{stores: make(map[string]*Store)}
 
-// Open returns the store of the records kept in dir, creating dir, and holds
-// dir's lock until this process exits. Within one process each directory has
-// one store. It refuses a directory another process holds, naming that
-// process, so two hosts never write one mod's records at once.
+// Open opens or creates the record store in dir and holds an exclusive process
+// lock until exit. Returns the existing store if already open in this process,
+// or an error naming the locking process if held by another process.
 func Open(dir string) (*Store, error) {
 	return processStores.open(dir)
 }
@@ -67,7 +66,7 @@ func (s *storeSet) open(dir string) (*Store, error) {
 		return nil, err
 	}
 
-	// Lock the directory, or name the process that holds it.
+	// Acquire the directory lock, or report the process currently holding it.
 	held, err := openFile(root, abs, LockFile, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		_ = root.Close()

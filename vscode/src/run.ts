@@ -28,9 +28,9 @@ export class Run {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
 
-    // Read an event from each line of standard output and pass everything else
-    // through as text. A newer command line's fields are skipped, so a creator's
-    // own modlock may be ahead of the extension.
+    // Parse each stdout line as a JSON Event and forward non-JSON lines as
+    // plain text. Unknown fields from newer CLI versions are ignored for
+    // forward compatibility.
     createInterface({ input: this.child.stdout! }).on('line', (line) => {
       let event: Event
       try {

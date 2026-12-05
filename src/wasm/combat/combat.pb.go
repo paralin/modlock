@@ -315,8 +315,10 @@ type ImpactEvent struct {
 	Player int32 `protobuf:"varint,4,opt,name=player,proto3" json:"player,omitempty"`
 	// Start and End are the projectile's movement this frame, which ended in
 	// the strike.
+	// Start is the trace origin position.
 	Start *geometry.Vec3 `protobuf:"bytes,5,opt,name=start,proto3" json:"start,omitempty"`
-	End   *geometry.Vec3 `protobuf:"bytes,6,opt,name=end,proto3" json:"end,omitempty"`
+	// End is the trace end position.
+	End *geometry.Vec3 `protobuf:"bytes,6,opt,name=end,proto3" json:"end,omitempty"`
 	// Position is where it struck.
 	Position *geometry.Vec3 `protobuf:"bytes,7,opt,name=position,proto3" json:"position,omitempty"`
 	// Hit is the entity struck, or zero for the world.
@@ -390,9 +392,9 @@ type ProjectileOptions struct {
 	unknownFields []byte
 	// Names lists designer names, such as rocket_launcher_rocket_projectile.
 	Names []string `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
-	// KeepMomentum gives each live hero back the motion it had before a
-	// watched projectile's explosion, so the mod's Impact handler sets the
-	// push.
+	// KeepMomentum restores each live hero's pre-explosion velocity after a
+	// watched projectile explodes, letting the mod's Impact handler apply its
+	// own knockback.
 	KeepMomentum *bool `protobuf:"varint,2,opt,name=keep_momentum,json=keepMomentum,proto3,oneof" json:"keepMomentum,omitempty"`
 }
 
@@ -597,7 +599,8 @@ func (x *TraceOptions) GetIgnore() []uint32 {
 // TraceResponse holds where a line hit, absent for a miss.
 type TraceResponse struct {
 	unknownFields []byte
-	Hit           *TraceHit `protobuf:"bytes,1,opt,name=hit,proto3" json:"hit,omitempty"`
+	// Hit is the trace hit details, or unset on a miss.
+	Hit *TraceHit `protobuf:"bytes,1,opt,name=hit,proto3" json:"hit,omitempty"`
 }
 
 func (x *TraceResponse) Reset() {
@@ -660,9 +663,8 @@ func (x *TraceHit) GetEntity() uint32 {
 	return 0
 }
 
-// ModifierFiredEvent reports one of the game's modifier events the mod
-// watches, with the entities the game fired it with. Which of them an event
-// fills depends on the event.
+// ModifierFiredEvent reports a watched modifier event and its associated
+// entities; populated fields depend on the event.
 type ModifierFiredEvent struct {
 	unknownFields []byte
 	// Name is the event as the mod named it in StartResult.modifier_events.
@@ -721,10 +723,10 @@ func (x *ModifierFiredEvent) GetAbility() uint32 {
 	return 0
 }
 
-// HealEvent reports health an ability, item or lifesteal restored at once to
-// a hero or unit. Regeneration reports none, including what abilities such as
-// Siphon Life restore as regeneration, and neither do Modlock's own heal and
-// a heal at full health.
+// HealEvent reports instant health restored to a hero or unit by an
+// ability, item, or lifesteal. It does not fire for health regeneration
+// (including regeneration-based abilities like Siphon Life), Modlock's Heal
+// call, or heals at full health.
 type HealEvent struct {
 	unknownFields []byte
 	// Target is the entity healed.

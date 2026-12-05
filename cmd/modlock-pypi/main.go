@@ -1,12 +1,12 @@
-// Command modlock-pypi assembles the Python wheels of a Modlock release: one
-// wheel per system, each holding that system's command line as a script, so
-// pip install modlock puts modlock on the PATH pip manages:
+// Command modlock-pypi packages a Modlock release into per-platform Python
+// wheels, each bundling the modlock CLI binary as a console script so
+// `pip install modlock` puts `modlock` on PATH:
 //
 //	modlock-pypi -version v0.2.0 -dist dist -out dist/pypi
 //
-// -dist holds the release's command lines, named modlock-<os>-<arch>. The
-// wheels go in -out, ready to upload. A wheel holds no Python module: a mod
-// imports the library the command line installs in its project.
+// -dist contains the release CLI binaries named modlock-<os>-<arch>. Output
+// wheels are written to -out. The wheels contain no Python modules; mods import
+// the library installed by the CLI.
 package main
 
 import (
@@ -21,9 +21,9 @@ import (
 	"strings"
 )
 
-// system is one system the release builds the command line for.
+// system describes a target platform for the CLI release binary.
 type system struct {
-	// release is the command line's file name in the release.
+	// release is the binary filename in the release archive.
 	release string
 	// script is its name once installed.
 	script string

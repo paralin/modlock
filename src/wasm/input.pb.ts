@@ -81,6 +81,9 @@ export const InputEvent: MessageType<InputEvent> =
  * @generated from message modlock.wasm.ButtonsResponse
  */
 export interface ButtonsResponse {
+  /**
+   * Buttons is the bitmask of currently held input buttons.
+   */
   buttons?: bigint
 }
 
@@ -163,6 +166,9 @@ export const InputRequest: MessageType<InputRequest> =
  * @generated from message modlock.wasm.PlayerInputRequest
  */
 export interface PlayerInputRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Buttons holds one bit per button.

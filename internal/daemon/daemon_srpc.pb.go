@@ -14,7 +14,7 @@ type SRPCDaemonClient interface {
 	// SRPCClient returns the underlying SRPC client.
 	SRPCClient() srpc.Client
 
-	// GetStatus returns which daemon is running.
+	// GetStatus returns status for the running daemon.
 	GetStatus(ctx context.Context, in *GetStatusRequest) (*GetStatusResponse, error)
 	// Stop makes the daemon close its socket and exit, so a client of another
 	// release can start its own.
@@ -58,7 +58,7 @@ func (c *srpcDaemonClient) Stop(ctx context.Context, in *StopRequest) (*StopResp
 }
 
 type SRPCDaemonServer interface {
-	// GetStatus returns which daemon is running.
+	// GetStatus returns status for the running daemon.
 	GetStatus(context.Context, *GetStatusRequest) (*GetStatusResponse, error)
 	// Stop makes the daemon close its socket and exit, so a client of another
 	// release can start its own.

@@ -22,12 +22,11 @@
 
 namespace modlock::host_app {
 
-// ControlLink connects modlock-host to the program that started it, such as
-// modlock dev, with the framing control.proto describes. The host dials the
-// controller's loopback address, streams mod starts, logs, failures, server
-// readiness, player joins and leaves, mod interfaces and the game's pause, and
-// takes reloads, the players' roles and the answers to the service calls it
-// forwards.
+// ControlLink connects modlock-host to its controller process (e.g., `modlock
+// dev`) over loopback using control.proto framing. The host streams mod
+// lifecycle events, logs, errors, server readiness, player events, UI updates,
+// and pause state, and receives reload commands, player roles, and forwarded
+// service-call replies.
 // Requests run on the engine thread through RunRequests. When the controller
 // disconnects, events are dropped and the host keeps running.
 class ControlLink final : public WasmHostObserver, public gameinterop::ConnectionEventSink {

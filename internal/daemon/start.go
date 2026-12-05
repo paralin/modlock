@@ -65,8 +65,8 @@ func Start(ctx context.Context, exe string, args []string, logPath string) error
 	}
 }
 
-// Ready tells the process that started this daemon that it listens, and
-// stops writing to the standard output that process reads.
+// Ready signals to the parent process that the daemon is listening and closes
+// stdout.
 func Ready() {
 	_, _ = os.Stdout.WriteString(readyLine)
 	_ = os.Stdout.Close()

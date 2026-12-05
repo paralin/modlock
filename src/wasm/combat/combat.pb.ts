@@ -492,8 +492,12 @@ export interface ImpactEvent {
   /**
    * Start and End are the projectile's movement this frame, which ended in
    * the strike.
+   * Start is the trace origin position.
    */
   start?: Vec3
+  /**
+   * End is the trace end position.
+   */
   end?: Vec3
   /**
    * Position is where it struck.
@@ -602,9 +606,9 @@ export interface ProjectileOptions {
    */
   names?: string[]
   /**
-   * KeepMomentum gives each live hero back the motion it had before a
-   * watched projectile's explosion, so the mod's Impact handler sets the
-   * push.
+   * KeepMomentum restores each live hero's pre-explosion velocity after a
+   * watched projectile explodes, letting the mod's Impact handler apply its
+   * own knockback.
    */
   keepMomentum?: boolean
 }
@@ -942,6 +946,9 @@ export const TraceOptions: MessageType<TraceOptions> =
  * @generated from message modlock.wasm.combat.TraceResponse
  */
 export interface TraceResponse {
+  /**
+   * Hit is the trace hit details, or unset on a miss.
+   */
   hit?: TraceHit
 }
 
@@ -1056,9 +1063,8 @@ export const TraceHit: MessageType<TraceHit> =
   )
 
 /**
- * ModifierFiredEvent reports one of the game's modifier events the mod
- * watches, with the entities the game fired it with. Which of them an event
- * fills depends on the event.
+ * ModifierFiredEvent reports a watched modifier event and its associated
+ * entities; populated fields depend on the event.
  *
  * @generated from message modlock.wasm.combat.ModifierFiredEvent
  */
@@ -1155,10 +1161,10 @@ export const ModifierFiredEvent: MessageType<ModifierFiredEvent> =
   )
 
 /**
- * HealEvent reports health an ability, item or lifesteal restored at once to
- * a hero or unit. Regeneration reports none, including what abilities such as
- * Siphon Life restore as regeneration, and neither do Modlock's own heal and
- * a heal at full health.
+ * HealEvent reports instant health restored to a hero or unit by an
+ * ability, item, or lifesteal. It does not fire for health regeneration
+ * (including regeneration-based abilities like Siphon Life), Modlock's Heal
+ * call, or heals at full health.
  *
  * @generated from message modlock.wasm.combat.HealEvent
  */

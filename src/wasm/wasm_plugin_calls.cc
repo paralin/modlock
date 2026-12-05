@@ -125,10 +125,10 @@ void WasmPlugin::ReportPlayers() {
   }
   scope_.Keep(*players->mutable_players());
 
-  // A mod that wants joins hears the players that left unseen before the
-  // report, and those that joined, went away or returned after it, so each
-  // leave precedes the report that drops the player and every other change
-  // follows the one that shows it.
+  // When join events are subscribed, emit PlayerLeft before PlayersChanged (so
+  // leaves precede the snapshot that removes the player), and emit joins,
+  // aways, and returns afterward (so they follow the snapshot that reflects
+  // them).
   Attendance::Changes changes;
   if (wants_.joins()) {
     changes = attendance_.Reconcile(players->players());

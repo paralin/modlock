@@ -112,10 +112,10 @@ export interface TeamAssignments {
    */
   assignments?: { [key: string]: number }
   /**
-   * TeamScreen leaves each player assigned to side 2 or 3 the game's own team
-   * screen: they join with no team, and a changeteam for either side goes to
-   * their assigned side, where the stock hero picker opens. Observers and
-   * free-for-all are seated directly.
+   * TeamScreen lets players assigned to team 2 or 3 go through the stock team
+   * screen: they join unassigned, and any changeteam command routes them to
+   * their assigned team and opens the hero picker. Observers and free-for-all
+   * players are still seated directly.
    */
   teamScreen?: boolean
 }
@@ -182,6 +182,9 @@ export const TeamAssignments: MessageType<TeamAssignments> =
  * @generated from message modlock.wasm.PauseRequest
  */
 export interface PauseRequest {
+  /**
+   * Paused is true to pause the game, false to resume.
+   */
   paused?: boolean
 }
 
@@ -219,6 +222,9 @@ export const PauseRequest: MessageType<PauseRequest> =
  * @generated from message modlock.wasm.MatchClockResponse
  */
 export interface MatchClockResponse {
+  /**
+   * Seconds is the current match clock in seconds.
+   */
   seconds?: number
 }
 
@@ -304,6 +310,9 @@ export const HoldMatchClockRequest: MessageType<HoldMatchClockRequest> =
  * @generated from message modlock.wasm.RiftResponse
  */
 export interface RiftResponse {
+  /**
+   * State is the current Rift objective state.
+   */
   state?: RiftState
 }
 
@@ -346,13 +355,25 @@ export interface RiftState {
    * ScoringTeam is the team holding the Rift, or zero.
    */
   scoringTeam?: number
+  /**
+   * ScoringTime is the elapsed time the holding team has scored.
+   */
   scoringTime?: number
+  /**
+   * CashInStarted is the match time when the cash-in started.
+   */
   cashInStarted?: number
+  /**
+   * GiveUpTime is the match time when the Rift will reset if uncontested.
+   */
   giveUpTime?: number
   /**
    * NextSpawn is when the Rift next opens.
    */
   nextSpawn?: number
+  /**
+   * SpawnWindow is the duration of the Rift spawn window.
+   */
   spawnWindow?: number
 }
 
@@ -432,6 +453,9 @@ export const RiftState: MessageType<RiftState> =
  * @generated from message modlock.wasm.StartRiftRequest
  */
 export interface StartRiftRequest {
+  /**
+   * Position is the world coordinates where the Rift starts.
+   */
   position?: Vec3
 }
 

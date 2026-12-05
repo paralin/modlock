@@ -70,14 +70,17 @@ message Setting {
   // Label names the setting to players.
   string label = 2;
 
+  // Kind selects the setting's value type (boolean, number, or choice).
   Kind kind = 3;
 
   // Choices are a choice setting's values, in the order players see them.
   repeated SettingChoice choices = 4;
 
-  // Min, max and step bound a number setting.
+  // Min is the minimum value for a number setting.
   double min = 5;
+  // Max is the maximum value for a number setting.
   double max = 6;
+  // Step is the increment step for a number setting.
   double step = 7;
 
   // Default is the value a player starts with. Empty means the first choice,
@@ -98,13 +101,18 @@ message SettingChoice {
 // StoredSettings is the file a host without a settings service keeps
 // players' settings in.
 message StoredSettings {
+  // Values lists all stored player settings.
   repeated StoredSetting values = 1;
 }
 
 // StoredSetting is one player's value of one mod's setting.
 message StoredSetting {
+  // Mod is the mod slug.
   string mod = 1;
+  // SteamId is the player's Steam ID.
   uint64 steam_id = 2;
+  // Key is the setting key.
   string key = 3;
+  // Value is the stored setting value.
   string value = 4;
 }

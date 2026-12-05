@@ -1147,14 +1147,12 @@ export interface Node {
    */
   layout?: string
   /**
-   * Data is the JSON value a layout's script reads, or a route's value. The
-   * renderer sets a layout's data as the modlock_data attribute of its panel
-   * before loading the layout, and each route as the attribute
-   * modlock_route_<route> of every layout of the mod. After a draw that
-   * changes any of them it plays the sound event "modlock_data_changed",
-   * which no sound has, so a script that registers for the unhandled
-   * PlaySoundEffect event hears it and reads its attributes again. The
-   * Panorama library scripts/modlock/layout.js does both for a layout.
+   * Data is a JSON string passed to a layout's script or a route node. The
+   * renderer sets a layout's data on its panel's modlock_data attribute before
+   * loading, and sets each route on modlock_route_<route> across all of the
+   * mod's layouts. Whenever any value changes, it emits the silent sound event
+   * "modlock_data_changed" so scripts listening for PlaySoundEffect know to
+   * re-read attributes (handled automatically by scripts/modlock/layout.js).
    */
   data?: string
   /**
@@ -1281,18 +1279,17 @@ export interface Node {
    */
   freeCursor?: boolean
   /**
-   * FreeCursorAsks counts the mod's explicit asks for the cursor. The player
-   * can put the cursor away with the game's own keys, and that choice holds
-   * until the count rises: a rise shows the cursor again while the root frees
-   * it, and a screen that changes anything else leaves the player's choice be.
+   * FreeCursorAsks counts explicit requests to show the cursor. If the player
+   * dismisses the cursor manually, it stays hidden on subsequent redraws until
+   * this counter increments while free_cursor is true.
    */
   freeCursorAsks?: number
   /**
-   * Cues are sounds the player's game plays for them alone, each once; only
-   * the root's list counts. The renderer plays each cue numbered above the
-   * newest it has played for the mod, notes the list it first sees without
-   * playing it, so a reloaded renderer plays nothing old, and plays a new UI
-   * lifetime's list from its start. The list keeps only the last few cues.
+   * Cues are one-shot client-side sounds (root node only). The renderer plays
+   * cues numbered higher than the last played cue, ignores any cues already
+   * present when it first attaches (so reloads do not replay old sounds), and
+   * plays from the start on a new UI lifetime. Keep only recent cues in the
+   * list.
    */
   cues?: Cue[]
   /**
@@ -1301,23 +1298,18 @@ export interface Node {
    */
   timelines?: Timeline[]
   /**
-   * AbilityBarPresses asks for clicks on the game's own ability bar: a click
-   * on the icon or the upgrade pips of the ability in slot N, 0 to 3, reaches
-   * the mod as a press of the node "ability:N", which no element's id can be.
-   * The renderer's stock guard sends one press per click while it may hold
-   * the game's HUD, so a handler left by an ended session sends nothing. Only
-   * the root's flag counts.
+   * AbilityBarPresses (root node only) forwards clicks on the game's ability
+   * bar icons or upgrade pips (slots 0-3) as UiPressEvent presses with node id
+   * "ability:N" (reserved, cannot be used by mod nodes). Guarded against stale
+   * session handlers so ended sessions emit nothing.
    */
   abilityBarPresses?: boolean
   /**
-   * AbilityDisplay shows abilities in place of the ones the game shows for a
-   * player's hero: on that player's row of the game's Tab screen, and for the
-   * row marked own, on the player's own ability bar too. The game draws those
-   * from the hero's standard abilities by slot, so an ability the mod gave
-   * with replaceAbility shows as the one it replaced. The renderer's stock
-   * guard draws them in the game's own frame, ring and pips, opens the game's
-   * ability window for them, and gives the game's own back once the screen
-   * stops asking or it may no longer hold the HUD. Only the root's rows count.
+   * AbilityDisplay (root node only) overrides ability icons, frames, upgrade
+   * pips, and tooltips on the Tab scoreboard—and on the player's own ability
+   * bar for the row with own=true—allowing abilities swapped via
+   * ReplaceAbility to display properly. Reverts to the game's defaults when
+   * removed or when the session ends.
    */
   abilityDisplay?: AbilityRow[]
   /**
@@ -1335,13 +1327,10 @@ export interface Node {
    */
   hideInChat?: boolean
   /**
-   * Speaking shows the node only while the player sees this player name
-   * speak on voice chat, and for a moment after, so a pause between words
-   * does not blink it. The renderer reads the voice marks the game keeps on
-   * the stock top bar's player panels, which stay while a mod hides the top
-   * bar, and knows each player by the name the top bar shows; a renderer
-   * that finds no top bar hides the node. A mod marks who is talking this
-   * way without drawing the tree again as voices start and stop.
+   * Speaking shows the node only while the named player is speaking in voice
+   * chat (with a short hold to avoid flickering between words), tracked via
+   * the game's top-bar player panels even if the top bar is hidden. Hidden if
+   * no top bar is found.
    */
   speaking?: string
   /**
@@ -1980,21 +1969,16 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
 )
 
 /**
- * List is a scrolling list of keyed rows, which may hold far more rows than a
- * tree holds nodes. The mod keeps every row in order and sends here only the
- * window of rows the player's renderer asked for with a UiWindowEvent, with
- * the list's total, so the screen carries only the rows near the visible box
- * and the renderer builds a panel only for those. Showing a list, or scrolling
- * it, costs the window and not the list. The list scrolls with the mouse wheel
- * over it.
+ * List is a virtualized scrolling list of keyed rows. The mod maintains the
+ * full ordered list and sends only the visible window requested by
+ * UiWindowEvent along with total, so network and panel costs scale with
+ * window size rather than total rows.
  *
- * The list takes the keyboard and controller as one panel and holds which
- * row has the focus by key, so the focus stays on its row as rows arrive,
- * leave or move, and passes to the next row, or the one before the last,
- * when its own row leaves. The player chooses the focused row with Enter or
- * the controller's confirm, or any row by clicking it, and the mod hears its
- * key as the list's input. The mod's selected names the row it draws as
- * chosen.
+ * Keyboard and controller navigation treat the list as a single focusable
+ * panel, tracking focus by row key across insertions, removals, and reorders
+ * (falling back to the next row, or previous if last, when the focused row
+ * is removed). Activating a row via click, Enter, or controller confirm
+ * emits a UiInputEvent with that row's key; selected marks the chosen row.
  *
  * @generated from message modlock.wasm.ui.List
  */
@@ -2015,8 +1999,12 @@ export interface List {
   /**
    * First is the place of rows[0] in the whole list, and Total the number of
    * rows the list holds, at most 20,000.
+   * First is the zero-based index of the first row in rows.
    */
   first?: number
+  /**
+   * Total is the total number of rows in the list (at most 20,000).
+   */
   total?: number
   /**
    * Rows holds the rows in the window the renderer asked for, in order: at
@@ -2026,8 +2014,12 @@ export interface List {
   /**
    * FocusStyle is laid over the focused row's own style, and SelectedStyle
    * over the selected row's.
+   * FocusStyle is the style applied to the focused row (takes precedence over selected_style).
    */
   focusStyle?: Style
+  /**
+   * SelectedStyle is the style applied to the selected row.
+   */
   selectedStyle?: Style
   /**
    * Selected is the key of the row the mod draws as chosen, or empty when
@@ -2236,8 +2228,12 @@ export interface UiWindowEvent {
   /**
    * First is the place of the first row, and count the number of rows, at
    * most 256.
+   * First is the zero-based index of the first requested row.
    */
   first?: number
+  /**
+   * Count is the number of rows requested (at most 256).
+   */
   count?: number
   /**
    * Focus is the key of the row that has the focus, or empty for none.
@@ -2312,13 +2308,11 @@ export const UiWindowEvent: MessageType<UiWindowEvent> =
   )
 
 /**
- * Binding sets parts of one panel of a layout. A property the binding leaves
- * unset keeps the author's value, and one it stops setting returns to it. The
- * renderer looks the panel up only within the layout's own panel, so a
- * binding reaches no other mod's panels and none of the game's. A panel the
- * layout lacks leaves that binding undrawn, which the renderer logs once, and
- * the rest drawn. When the game builds the layout again, the renderer finds
- * the panels again and applies every binding.
+ * Binding overrides properties on a named panel inside a layout. Unset or
+ * cleared properties keep or revert to the layout's authored values. Lookups
+ * are scoped to this layout's subtree; missing panels are logged once and
+ * skipped without affecting other bindings, and bindings reapply
+ * automatically if the layout reloads.
  *
  * @generated from message modlock.wasm.ui.Binding
  */
@@ -2337,11 +2331,10 @@ export interface Binding {
    */
   visible?: boolean
   /**
-   * Press makes the panel's press reach the mod as a press of the layout
-   * node, as a layout's script sends one, with the panel's id as its action
-   * and no payload. A layout that holds any binding takes presses only from
-   * the bindings that press, so a press of a panel the mod no longer binds is
-   * refused, and so is one its script sends.
+   * Press forwards clicks on the bound panel as UiPressEvent on the layout
+   * node, using the panel id as action and an empty payload. When a layout has
+   * any bindings, only panels with press=true can emit presses (script-sent
+   * presses and unbound panels are rejected).
    */
   press?: boolean
   /**
@@ -2910,14 +2903,21 @@ export interface TimelineStep {
    * earlier step gave them. A style change eases by the node's transition. As with
    * hover, the style sets only the properties that a node's own style sets
    * or that have a resting value to return to when the look ends.
+   * Classes lists the CSS classes applied during this timeline step.
    */
   classes?: string[]
+  /**
+   * Style holds the style overrides applied during this timeline step.
+   */
   style?: Style
   /**
    * Sound is a game sound event to play at the step, named as Node's sound
    * is, cut after seconds unless seconds is zero.
    */
   sound?: string
+  /**
+   * Seconds is the step duration in seconds (0 means indefinite).
+   */
   seconds?: number
 }
 
@@ -3224,9 +3224,12 @@ export interface Slider {
    */
   value?: number
   /**
-   * Min and Max bound the value; a max no greater than min means 0 to 1.
+   * Min is the minimum slider value (if max <= min, defaults to 0..1).
    */
   min?: number
+  /**
+   * Max is the maximum slider value (if max <= min, defaults to 0..1).
+   */
   max?: number
   /**
    * Step is the distance between the values the slider stops at; zero lets
@@ -3450,13 +3453,11 @@ export const Dropdown: MessageType<Dropdown> =
   )
 
 /**
- * Range is a track with several handles the player drags along it, such as
- * a minimum, a favored value and a maximum. The handles share the track's
- * bounds and step and keep their order: a handle stops at its neighbors.
- * While the player holds a handle the renderer moves it, and a redraw leaves
- * it alone; the mod hears the handles move as they go and where every handle
- * ended up when the player lets go, and a cancelled hold puts the handles
- * back.
+ * Range is a multi-handle slider track (e.g. min, target, max). Handles
+ * share min, max, and step and cannot cross each other. While a handle is
+ * dragged, redraws do not overwrite its position; the mod receives live move
+ * events and final release values, or the handles revert if the drag is
+ * cancelled.
  *
  * @generated from message modlock.wasm.ui.Range
  */
@@ -3467,9 +3468,12 @@ export interface Range {
    */
   handles?: RangeHandle[]
   /**
-   * Min and Max bound every handle; a max no greater than min means 0 to 1.
+   * Min is the minimum range value (if max <= min, defaults to 0..1).
    */
   min?: number
+  /**
+   * Max is the maximum range value (if max <= min, defaults to 0..1).
+   */
   max?: number
   /**
    * Step is the distance between the values a handle stops at; zero lets it
@@ -3822,15 +3826,28 @@ export interface Style {
   /**
    * X and Y place the node at an offset from its parent's top left corner,
    * in pixels or a percent of the parent, outside the parent's flow.
+   * X is the horizontal position in pixels or percent of parent.
    */
   x?: Length
+  /**
+   * Y is the vertical position in pixels or percent of parent.
+   */
   y?: Length
   /**
-   * MinWidth, MaxWidth, MinHeight and MaxHeight bound the node's size.
+   * MinWidth is the minimum width of the node.
    */
   minWidth?: Length
+  /**
+   * MaxWidth is the maximum width of the node.
+   */
   maxWidth?: Length
+  /**
+   * MinHeight is the minimum height of the node.
+   */
   minHeight?: Length
+  /**
+   * MaxHeight is the maximum height of the node.
+   */
   maxHeight?: Length
   /**
    * ZIndex draws the node above its siblings with a lower index; zero keeps
@@ -3840,8 +3857,12 @@ export interface Style {
   /**
    * OverflowX and OverflowY decide what happens to children that do not fit
    * across and down.
+   * OverflowX controls horizontal overflow behavior.
    */
   overflowX?: Overflow
+  /**
+   * OverflowY controls vertical overflow behavior.
+   */
   overflowY?: Overflow
   /**
    * Gradient fills the node with a gradient in place of its background.
@@ -4404,9 +4425,21 @@ export const Clip: MessageType<Clip> = /* @__PURE__ */ createMessageType<Clip>(
  * @generated from message modlock.wasm.ui.ClipRect
  */
 export interface ClipRect {
+  /**
+   * Top is the top edge offset.
+   */
   top?: number
+  /**
+   * Right is the right edge offset.
+   */
   right?: number
+  /**
+   * Bottom is the bottom edge offset.
+   */
   bottom?: number
+  /**
+   * Left is the left edge offset.
+   */
   left?: number
 }
 
@@ -4657,9 +4690,12 @@ export const GradientStop: MessageType<GradientStop> =
  */
 export interface Shadow {
   /**
-   * X and Y offset the shadow, in pixels.
+   * X is the horizontal shadow offset in pixels.
    */
   x?: number
+  /**
+   * Y is the vertical shadow offset in pixels.
+   */
   y?: number
   /**
    * Blur softens the shadow's edge, in pixels.
@@ -4756,9 +4792,12 @@ export const Shadow: MessageType<Shadow> =
  */
 export interface Transform {
   /**
-   * TranslateX and TranslateY move the node, in pixels.
+   * TranslateX is the horizontal translation in pixels.
    */
   translateX?: number
+  /**
+   * TranslateY is the vertical translation in pixels.
+   */
   translateY?: number
   /**
    * ScaleX and ScaleY scale the node; unset is 1.
@@ -4942,9 +4981,21 @@ export const Transition: MessageType<Transition> =
  * @generated from message modlock.wasm.ui.Curve
  */
 export interface Curve {
+  /**
+   * X1 is the first control point's X coordinate (0 to 1).
+   */
   x1?: number
+  /**
+   * Y1 is the first control point's Y coordinate.
+   */
   y1?: number
+  /**
+   * X2 is the second control point's X coordinate (0 to 1).
+   */
   x2?: number
+  /**
+   * Y2 is the second control point's Y coordinate.
+   */
   y2?: number
 }
 
@@ -6239,6 +6290,9 @@ export const Measured: MessageType<Measured> =
  * @generated from message modlock.wasm.ui.UiRequest
  */
 export interface UiRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Change updates the player's tree.

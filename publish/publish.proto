@@ -6,12 +6,13 @@ option go_package = "github.com/paralin/modlock/publish;publish";
 
 import "github.com/paralin/modlock/src/host_app/control/control.proto";
 
-// The messages of hyperline.gg's publishing API, which modlock publish uses by
-// default. Each request and response body is one binary message; the field
-// numbers are the service's. The command line also saves Session.
+// Messages for hyperline.gg's publishing API, used by `modlock publish`.
+// Each request and response body is a single binary protobuf message with
+// field numbers defined by the service. The CLI also persists Session
+// locally.
 
-// SignInExchange trades the one-use code the browser handed back, with the
-// verifier that proves this command line started the sign-in, for a session.
+// SignInExchange exchanges the browser's one-time authorization code and
+// the PKCE verifier from this CLI for a session.
 message SignInExchange {
   // Code is the one-use code from the browser.
   string code = 1;
@@ -58,8 +59,8 @@ message Release {
   // ReviewNote explains the decision.
   string review_note = 13;
 
-  // Prerelease is set when the service published it for the mod's testers
-  // only. A service that predates prereleases never sets it.
+  // Prerelease is true if the release is restricted to testers (always false
+  // on older servers).
   bool prerelease = 38;
 }
 
@@ -106,10 +107,10 @@ message Session {
   string name = 4;
 }
 
-// DevLobbyOpen asks for a dev lobby running the mod a modlock host session
-// serves, as the first message on the dev lobby socket. The socket's signing
-// key names the host's peer, and the lobby stays open while the socket does.
-// A socket from the same peer with the same secret resumes the lobby.
+// DevLobbyOpen is the initial message on the dev lobby WebSocket, requesting
+// a lobby for a `modlock host` session. The socket's signing key identifies
+// the host peer, and the lobby remains open for the lifetime of the socket;
+// reconnecting from the same peer with the same secret resumes it.
 message DevLobbyOpen {
   // ModName is the mod's display name.
   string mod_name = 1;
@@ -136,9 +137,9 @@ message DevLobbyState {
     Error refused = 2;
   }
 
-  // Relay is the TURN servers the host session may link through while its
-  // lobby is open, unset when the service has none. The service sends the
-  // state again with fresh credentials before these expire.
+  // Relay provides TURN servers the host session can use while the lobby is
+  // open (unset if unavailable). The service resends DevLobbyState with
+  // refreshed credentials before expiration.
   Relay relay = 3;
 }
 
@@ -163,8 +164,8 @@ message RelayServer {
   string credential = 3;
 }
 
-// DevLobbyJoin asks for the host session of a dev lobby the signed-in player
-// is a member of, so their modlock join reaches its game.
+// DevLobbyJoin requests the host session details for a dev lobby the
+// signed-in player belongs to, allowing `modlock join` to connect.
 message DevLobbyJoin {
   // Lobby is the lobby's ID, from its page's lobby parameter.
   string lobby = 1;
@@ -179,8 +180,8 @@ message DevLobbyHost {
   uint64 secret = 2;
 }
 
-// ServiceCall is one call a mod in a local session makes to a service its
-// mod.json names, which the signed-in developer forwards to the service.
+// ServiceCall is an RPC made by a mod in a local session to a service
+// declared in its mod.json, forwarded by the signed-in developer.
 message ServiceCall {
   // Mod is the calling mod's slug.
   string mod = 1;

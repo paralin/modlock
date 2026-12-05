@@ -59,6 +59,9 @@ export const ScreenEffect_Enum = /* @__PURE__ */ createEnumType(
  * @generated from message modlock.wasm.effects.ChatRequest
  */
 export interface ChatRequest {
+  /**
+   * Player is the target player slot, or negative for all players.
+   */
   player?: number
   /**
    * Text is the chat line.
@@ -110,6 +113,9 @@ export const ChatRequest: MessageType<ChatRequest> =
  * @generated from message modlock.wasm.effects.CenterTextRequest
  */
 export interface CenterTextRequest {
+  /**
+   * Player is the target player slot, or negative for all players.
+   */
   player?: number
   /**
    * Text is the text to show; empty text clears it.
@@ -165,6 +171,9 @@ export const CenterTextRequest: MessageType<CenterTextRequest> =
  * @generated from message modlock.wasm.effects.AnnounceRequest
  */
 export interface AnnounceRequest {
+  /**
+   * Player is the target player slot, or negative for all players.
+   */
   player?: number
   /**
    * Title is the announcement's heading.
@@ -305,6 +314,9 @@ export const SoundOptions: MessageType<SoundOptions> =
  * @generated from message modlock.wasm.effects.SoundRequest
  */
 export interface SoundRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Sound is the game sound event's name, such as Player.ClaimOrb.
@@ -598,6 +610,9 @@ export const StopSoundRequest: MessageType<StopSoundRequest> =
  * @generated from message modlock.wasm.effects.ScreenEffectRequest
  */
 export interface ScreenEffectRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Effect is the effect to play.
@@ -743,6 +758,9 @@ export const ScreenTiming: MessageType<ScreenTiming> =
  * @generated from message modlock.wasm.effects.ClearScreenEffectRequest
  */
 export interface ClearScreenEffectRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Effect is the effect to end.
@@ -839,10 +857,10 @@ export const SilenceVoiceRequest: MessageType<SilenceVoiceRequest> =
   )
 
 /**
- * CueRule keeps one particle or sound the server starts from chosen players.
- * The event that caused the cue still resolves; only who sees or hears it
- * changes. A cue a player's own client predicts, such as their own parry,
- * never comes from the server, so no rule reaches it.
+ * CueRule hides a server-started particle or sound from selected players
+ * without affecting gameplay resolution. Client-predicted cues (such as a
+ * player's own parry) never come from the server and cannot be hidden by a
+ * rule.
  *
  * @generated from message modlock.wasm.effects.CueRule
  */
@@ -933,6 +951,9 @@ export const CueRule: MessageType<CueRule> =
  * @generated from message modlock.wasm.effects.HideCuesRequest
  */
 export interface HideCuesRequest {
+  /**
+   * Rules is the list of cue-hiding rules to apply.
+   */
   rules?: CueRule[]
 }
 
@@ -975,6 +996,9 @@ export const HideCuesRequest: MessageType<HideCuesRequest> =
  * @generated from message modlock.wasm.effects.SilencePlayerVoiceRequest
  */
 export interface SilencePlayerVoiceRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Concepts name CitadelConcept_t values; none lets the hero speak again.

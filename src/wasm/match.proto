@@ -25,20 +25,22 @@ message TeamAssignments {
   // per connection, again when its team changes, and retries until ready.
   // An empty table leaves team choice to the mod and the game.
   map<uint64, int32> assignments = 1;
-  // TeamScreen leaves each player assigned to side 2 or 3 the game's own team
-  // screen: they join with no team, and a changeteam for either side goes to
-  // their assigned side, where the stock hero picker opens. Observers and
-  // free-for-all are seated directly.
+  // TeamScreen lets players assigned to team 2 or 3 go through the stock team
+  // screen: they join unassigned, and any changeteam command routes them to
+  // their assigned team and opens the hero picker. Observers and free-for-all
+  // players are still seated directly.
   bool team_screen = 2;
 }
 
 // PauseRequest pauses or resumes the game.
 message PauseRequest {
+  // Paused is true to pause the game, false to resume.
   bool paused = 1;
 }
 
 // MatchClockResponse holds the match time.
 message MatchClockResponse {
+  // Seconds is the current match clock in seconds.
   float seconds = 1;
 }
 
@@ -50,6 +52,7 @@ message HoldMatchClockRequest {
 
 // RiftResponse holds the Rift objective's state.
 message RiftResponse {
+  // State is the current Rift objective state.
   RiftState state = 1;
 }
 
@@ -58,16 +61,21 @@ message RiftResponse {
 message RiftState {
   // ScoringTeam is the team holding the Rift, or zero.
   int32 scoring_team = 1;
+  // ScoringTime is the elapsed time the holding team has scored.
   float scoring_time = 2;
+  // CashInStarted is the match time when the cash-in started.
   float cash_in_started = 3;
+  // GiveUpTime is the match time when the Rift will reset if uncontested.
   float give_up_time = 4;
 
   // NextSpawn is when the Rift next opens.
   float next_spawn = 5;
+  // SpawnWindow is the duration of the Rift spawn window.
   float spawn_window = 6;
 }
 
 // StartRiftRequest starts the Rift objective at an authored position.
 message StartRiftRequest {
+  // Position is the world coordinates where the Rift starts.
   modlock.geometry.Vec3 position = 1;
 }

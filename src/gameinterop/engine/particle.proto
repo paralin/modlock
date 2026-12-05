@@ -7,16 +7,16 @@ package modlock.gameinterop.engine;
 
 option go_package = "github.com/paralin/modlock/src/gameinterop/engine;engine";
 
-// ParticleManager matches native CUserMsg_ParticleManager, user message 145,
-// with only the fields that name a particle and what it plays on. Each message
-// acts on the particle at one index: a create makes it, and later messages
-// update, destroy or release it.
+// ParticleManager mirrors native CUserMsg_ParticleManager (user message 145),
+// keeping only the fields that identify a particle and its target entity.
+// Each message operates on a particle index: create initializes it, and
+// subsequent messages update, destroy, or release it.
 message ParticleManager {
   // Type is the native PARTICLE_MESSAGE: 0 creates the particle at index, 9
   // releases the index, and the rest change the particle there.
   optional int32 type = 1;
 
-  // Index names the particle to every later message about it.
+  // Index identifies the particle for subsequent messages.
   optional uint32 index = 2;
 
   // CreateParticle is the body of a create.

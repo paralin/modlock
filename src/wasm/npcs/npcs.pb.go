@@ -55,8 +55,8 @@ type NpcOptions struct {
 	Health *int32 `protobuf:"varint,6,opt,name=health,proto3,oneof" json:"health,omitempty"`
 	// MaxHealth is the unit's maximum health; the default is health.
 	MaxHealth *int32 `protobuf:"varint,7,opt,name=max_health,json=maxHealth,proto3,oneof" json:"maxHealth,omitempty"`
-	// Lane is the lane the unit walks. A unit whose class walks none, unlike a
-	// trooper, refuses it.
+	// Lane is the lane the unit follows; rejected for unit classes that do not
+	// use lanes (unlike troopers).
 	Lane *uint32 `protobuf:"varint,8,opt,name=lane,proto3,oneof" json:"lane,omitempty"`
 	// Fields are schema fields the host writes after it creates the unit and
 	// before the unit spawns, such as m_iInitialTeamNum, which the game reads
@@ -136,7 +136,8 @@ func (x *NpcOptions) GetFields() []*fields.FieldWrite {
 // NpcResponse holds the unit SpawnNpc added.
 type NpcResponse struct {
 	unknownFields []byte
-	Npc           uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
+	// Npc is the spawned NPC's entity handle.
+	Npc uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
 }
 
 func (x *NpcResponse) Reset() {
@@ -175,7 +176,8 @@ func (x *NpcRequest) GetNpc() uint32 {
 // NpcStateResponse holds a live unit's state, absent once it is gone.
 type NpcStateResponse struct {
 	unknownFields []byte
-	State         *NpcState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	// State is the NPC's current state, or unset if no longer alive.
+	State *NpcState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
 }
 
 func (x *NpcStateResponse) Reset() {
@@ -250,7 +252,8 @@ func (x *NpcState) GetTeam() int32 {
 // MoveNpcRequest places one unit.
 type MoveNpcRequest struct {
 	unknownFields []byte
-	Npc           uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
+	// Npc is the target NPC entity handle.
+	Npc uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
 	// Position is the unit's new origin.
 	Position *geometry.Vec3 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
 	// Facing is where the unit faces afterwards; unset keeps its facing.
@@ -297,7 +300,8 @@ func (x *MoveNpcRequest) GetVelocity() *geometry.Vec3 {
 // SetNpcHealthRequest sets one unit's health.
 type SetNpcHealthRequest struct {
 	unknownFields []byte
-	Npc           uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
+	// Npc is the target NPC entity handle.
+	Npc uint32 `protobuf:"varint,1,opt,name=npc,proto3" json:"npc,omitempty"`
 	// Health is the unit's new health.
 	Health int32 `protobuf:"varint,2,opt,name=health,proto3" json:"health,omitempty"`
 	// MaxHealth is the unit's new maximum health; the default is health.
@@ -334,7 +338,8 @@ func (x *SetNpcHealthRequest) GetMaxHealth() int32 {
 // RestoreNpcsRequest lists the units the map should hold.
 type RestoreNpcsRequest struct {
 	unknownFields []byte
-	Npcs          []*NpcTarget `protobuf:"bytes,1,rep,name=npcs,proto3" json:"npcs,omitempty"`
+	// Npcs is the desired list of NPCs to maintain on the map.
+	Npcs []*NpcTarget `protobuf:"bytes,1,rep,name=npcs,proto3" json:"npcs,omitempty"`
 }
 
 func (x *RestoreNpcsRequest) Reset() {
@@ -369,8 +374,9 @@ type NpcTarget struct {
 	Facing *geometry.EulerAngles `protobuf:"bytes,5,opt,name=facing,proto3" json:"facing,omitempty"`
 	// Velocity is the unit's motion in units per second.
 	Velocity *geometry.Vec3 `protobuf:"bytes,6,opt,name=velocity,proto3,oneof" json:"velocity,omitempty"`
-	// Health and MaxHealth are the unit's health.
-	Health    int32 `protobuf:"varint,7,opt,name=health,proto3" json:"health,omitempty"`
+	// Health is the unit's current health.
+	Health int32 `protobuf:"varint,7,opt,name=health,proto3" json:"health,omitempty"`
+	// MaxHealth is the unit's maximum health.
 	MaxHealth int32 `protobuf:"varint,8,opt,name=max_health,json=maxHealth,proto3" json:"maxHealth,omitempty"`
 	// Lane is the lane a trooper walks; troopers need one.
 	Lane *uint32 `protobuf:"varint,9,opt,name=lane,proto3,oneof" json:"lane,omitempty"`

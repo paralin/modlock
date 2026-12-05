@@ -57,9 +57,8 @@ type FixtureEntity struct {
 	Origin *geometry.Vec3 `protobuf:"bytes,3,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Angles are the entity's pitch, yaw and roll.
 	Angles *geometry.EulerAngles `protobuf:"bytes,4,opt,name=angles,proto3" json:"angles,omitempty"`
-	// Keyvalues are the entity's other keyvalues as text, as Hammer writes
-	// them, which ReadField parses to the type the mod asks for: "200",
-	// "0 90 0" or "1".
+	// Keyvalues holds additional Hammer keyvalues as raw strings (e.g., "200",
+	// "0 90 0", "1"), parsed by ReadField into the requested type.
 	Keyvalues map[string]string `protobuf:"bytes,5,rep,name=keyvalues,proto3" json:"keyvalues,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 }
 

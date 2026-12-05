@@ -49,9 +49,8 @@ func HideHud(p mod.Player, parts ...HudPart) bool {
 // block the fire buttons with p.BlockInput, and release them when the screen
 // hides. Blocking cannot stop the camera turning or the hero walking, because
 // the game reads those from the mouse and movement axes, not from the buttons.
-// The player can also put the cursor away with the game's own keys. It then
-// stays away when the mod draws a new screen, until the next call with true
-// shows it again.
+// If the player dismisses the cursor using game keybinds, it remains hidden
+// across subsequent screen draws until FreeCursor(p, true) is called again.
 func FreeCursor(p mod.Player, free bool) bool {
 	v := lib.viewOf(p)
 	v.cursor = free

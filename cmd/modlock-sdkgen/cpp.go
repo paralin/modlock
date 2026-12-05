@@ -100,8 +100,8 @@ struct HostCalls {
 	out.WriteString("  std::string_view absent;\n};\n\n")
 
 	// Emit dispatch entries in the validated Host-part order.
-	out.WriteString("// Dispatch runs call on the part that answers the method it names and\n")
-	out.WriteString("// returns the reply: one lookup by name and one virtual call.\n")
+	out.WriteString("// Dispatch routes call to the handler implementing the named method and returns\n")
+	out.WriteString("// its reply (one map lookup plus one virtual call).\n")
 	out.WriteString("inline Reply Dispatch(const HostCalls& calls, const Call& call) {\n")
 	out.WriteString("  using Handler = Reply (*)(const HostCalls&, const std::string&);\n")
 	out.WriteString("  static const std::unordered_map<std::string_view, Handler> handlers = {\n")

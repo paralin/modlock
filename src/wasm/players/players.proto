@@ -53,6 +53,7 @@ enum ConvarMiss {
 // PlayersChangedEvent holds every player slot with a seat, connected or
 // away, as Players lists them.
 message PlayersChangedEvent {
+  // Players lists all currently occupied player slots.
   repeated Connection players = 1;
 }
 
@@ -230,6 +231,7 @@ message PlayerRequest {
 
 // PlayersResponse lists the occupied player slots in slot order.
 message PlayersResponse {
+  // Players lists all currently occupied player slots.
   repeated Connection players = 1;
 }
 
@@ -255,10 +257,9 @@ message Connection {
   // the slot, and stays the same when an away player returns.
   uint32 generation = 6;
 
-  // Roles are what the player is to the running mods, as the program that
-  // runs the host grants them. A role decides what a mod shows, such as an
-  // unfinished feature for its testers; the platform that keeps a mod's
-  // shared data checks its own writers.
+  // Roles are the permissions granted to the player by the host application.
+  // Mods use roles to gate features (such as showing unfinished features to
+  // testers); shared persistence services enforce their own writer checks.
   repeated ModRole roles = 7;
 
   // Away is true while the player's client is disconnected and the server
@@ -266,7 +267,7 @@ message Connection {
   bool away = 8;
 }
 
-// ModRole is what a player is to the running mods.
+// ModRole identifies a player's role for running mods.
 enum ModRole {
   // MOD_ROLE_UNSPECIFIED is no role.
   MOD_ROLE_UNSPECIFIED = 0;
@@ -311,19 +312,23 @@ message ConnectionRoles {
 // PawnResponse holds the player's pawn, absent for a spectator or before the
 // game has made one.
 message PawnResponse {
+  // Pawn is the player's current pawn, or unset if none exists.
   Pawn pawn = 1;
 }
 
 // PawnsResponse answers Pawns.
 message PawnsResponse {
+  // Pawns lists each player's pawn.
   repeated PlayerPawn pawns = 1;
 }
 
 // PlayerPawn is one player's pawn.
 message PlayerPawn {
   // Player is the player's server slot.
+  // Player is the player's server slot.
   int32 player = 1;
 
+  // Pawn is the player's current pawn.
   Pawn pawn = 2;
 }
 
@@ -403,8 +408,11 @@ message Pawn {
 // PlayerScore is one player's scoreboard counters since the match began, as
 // the game counts them.
 message PlayerScore {
+  // Kills is the player's kill count.
   int32 kills = 1;
+  // Deaths is the player's death count.
   int32 deaths = 2;
+  // Assists is the player's assist count.
   int32 assists = 3;
 
   // LastHits counts enemy troopers and neutrals the player finished.
@@ -426,12 +434,15 @@ message PlayerScore {
 // SelectHeroRequest gives a human player a hero; a bot keeps the hero AddBot
 // gave it.
 message SelectHeroRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
-  // Hero names the hero, such as hero_wraith, or gives its identifier as
-  // Pawn.hero reports it.
+  // Hero selects the hero by name (e.g. "hero_wraith") or by numeric hero ID
+  // as reported by Pawn.hero.
   oneof hero {
+    // HeroName is the hero's display or internal name.
     string hero_name = 2;
+    // HeroId is the numeric hero ID.
     uint32 hero_id = 3;
   }
 
@@ -441,6 +452,7 @@ message SelectHeroRequest {
 
 // HeroResponse identifies the hero SelectHero gave.
 message HeroResponse {
+  // Hero is the assigned numeric hero ID.
   uint32 hero = 1;
 }
 
@@ -460,6 +472,7 @@ message WatchRequest {
 
 // FreeCameraRequest names a player and where their free camera starts.
 message FreeCameraRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Position is where the camera starts.
@@ -471,6 +484,7 @@ message FreeCameraRequest {
 
 // EntityCameraRequest opens a camera entity for one player.
 message EntityCameraRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Position is where the camera sits.
@@ -501,6 +515,7 @@ message EntityCameraRequest {
 // MoveEntityCameraRequest changes a player's open entity camera; each field
 // left out keeps its value.
 message MoveEntityCameraRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Position replaces where the camera sits when present.
@@ -537,7 +552,9 @@ enum CameraParam {
 // the target, which takes a position.
 message CameraValue {
   oneof value {
+    // Number is a scalar numeric value.
     float number = 1;
+    // Position is a 3D world position.
     modlock.geometry.Vec3 position = 2;
   }
 }
@@ -641,6 +658,7 @@ message CameraLag {
 
 // CameraOptions adds one operation to a player's camera.
 message CameraOptions {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Context names a group of operations, which ClearCamera removes together.
@@ -678,6 +696,7 @@ message CameraOptions {
 
 // ClearCameraRequest removes operations from a player's camera.
 message ClearCameraRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Context names the operations to remove; omitted, every operation.
@@ -686,6 +705,7 @@ message ClearCameraRequest {
 
 // ChangeTeamRequest moves one player's hero to another team.
 message ChangeTeamRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Team is the team number to move to: 2 or 3.
@@ -694,6 +714,7 @@ message ChangeTeamRequest {
 
 // FreezeRequest holds or releases one player's hero.
 message FreezeRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Frozen holds the hero when true or omitted; false releases it.
@@ -702,6 +723,7 @@ message FreezeRequest {
 
 // AdjustSoulsRequest changes one player's souls.
 message AdjustSoulsRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Delta adds souls, or spends them when negative.
@@ -714,6 +736,7 @@ message AdjustSoulsRequest {
 // AdjustAbilityPointsRequest changes one player's unspent ability points and
 // ability unlocks.
 message AdjustAbilityPointsRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Points adds ability points, or spends them when negative. The game
@@ -727,6 +750,7 @@ message AdjustAbilityPointsRequest {
 
 // StartingSoulsRequest sets the souls one player's hero spawns with.
 message StartingSoulsRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Souls is the amount the player should hold at least.
@@ -735,6 +759,7 @@ message StartingSoulsRequest {
 
 // ResetHeroRequest rebuilds one player's hero with a fresh build.
 message ResetHeroRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Souls is the amount the player holds after the reset.
@@ -743,6 +768,7 @@ message ResetHeroRequest {
 
 // HealRequest restores health to a player's hero.
 message HealRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Amount is the health to add; the hero stops at its maximum.
@@ -751,6 +777,7 @@ message HealRequest {
 
 // SetStaminaRequest sets one player's stamina.
 message SetStaminaRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Stamina is the hero's new stamina; the hero stops at zero and at its
@@ -760,6 +787,7 @@ message SetStaminaRequest {
 
 // RestoreHeroRequest starts restoring a player's live hero to a target.
 message RestoreHeroRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Target is the state to give the hero.
@@ -780,13 +808,12 @@ message HeroTarget {
   // upgrades may grow while the restore runs.
   optional bool fresh = 3;
 
-  // Level sets the hero's level, and its souls to what that level needs. The
-  // game raises a level once the hero's souls pass the next one and never
-  // lowers one, so a level held with other souls would change within a
-  // second. A hero with more souls than the level's band loses them, from its
-  // wallet first; one with fewer gains wallet souls. A hero whose souls
-  // already fit the level keeps them, and the restore fails if they cannot be
-  // moved there.
+  // Level sets the hero's level and adjusts its souls into that level's
+  // threshold band (because the game derives level from total souls and never
+  // lowers level on its own). Excess souls are removed from the wallet first;
+  // missing souls are added to the wallet. If souls already fall within the
+  // level's band they are kept; if they cannot be adjusted into range, the
+  // restore fails.
   optional int32 level = 4;
 
   // Health and MaxHealth set the hero's health and its base maximum. Both
@@ -855,7 +882,9 @@ message BotOptions {
   // Hero names the bot's hero, such as hero_wraith, or gives its identifier
   // as Pawn.hero reports it.
   oneof hero {
+    // HeroName is the hero's display or internal name.
     string hero_name = 3;
+    // HeroId is the numeric hero ID.
     uint32 hero_id = 4;
   }
 
@@ -865,6 +894,7 @@ message BotOptions {
 
 // BotResponse holds the bot AddBot added.
 message BotResponse {
+  // Player is the added bot's player slot.
   int32 player = 1;
 }
 

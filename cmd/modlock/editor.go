@@ -22,15 +22,15 @@ const marketplace = "https://marketplace.visualstudio.com/items?itemName=" + pro
 
 // editor is one editor built on VS Code that takes the Modlock extension.
 type editor struct {
-	// name is the editor as a person reads it.
+	// name is the editor's display name.
 	name string
-	// command is the editor's command line on PATH.
+	// command is the editor's CLI binary name on PATH.
 	command string
-	// home is the directory under the home directory that keeps the
-	// editor's extensions, in its extensions directory.
+	// home is the editor's config directory under the user's home directory
+	// (containing extensions/).
 	home string
-	// marker is lowercase text that the paths of the editor's own install
-	// contain, which tells its built-in terminal apart from the others'.
+	// marker is a lowercase substring in the editor's install path used to
+	// identify its built-in terminal.
 	marker string
 }
 
@@ -45,11 +45,10 @@ var editors = []editor{
 	{name: "VSCodium", command: "codium", home: ".vscode-oss", marker: "codium"},
 }
 
-// localEditor is an editor on this computer with the program that runs its
-// command line.
+// localEditor is an installed editor paired with its CLI executable path.
 type localEditor struct {
 	editor
-	// program is the path of the editor's command line.
+	// program is the path to the editor's CLI binary.
 	program string
 }
 

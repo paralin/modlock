@@ -269,16 +269,25 @@ export interface Setting {
    * Label names the setting to players.
    */
   label?: string
+  /**
+   * Kind selects the setting's value type (boolean, number, or choice).
+   */
   kind?: Setting_Kind
   /**
    * Choices are a choice setting's values, in the order players see them.
    */
   choices?: SettingChoice[]
   /**
-   * Min, max and step bound a number setting.
+   * Min is the minimum value for a number setting.
    */
   min?: number
+  /**
+   * Max is the maximum value for a number setting.
+   */
   max?: number
+  /**
+   * Step is the increment step for a number setting.
+   */
   step?: number
   /**
    * Default is the value a player starts with. Empty means the first choice,
@@ -479,6 +488,9 @@ export const SettingChoice: MessageType<SettingChoice> =
  * @generated from message modlock.wasm.settings.StoredSettings
  */
 export interface StoredSettings {
+  /**
+   * Values lists all stored player settings.
+   */
   values?: StoredSetting[]
 }
 
@@ -522,9 +534,21 @@ export const StoredSettings: MessageType<StoredSettings> =
  * @generated from message modlock.wasm.settings.StoredSetting
  */
 export interface StoredSetting {
+  /**
+   * Mod is the mod slug.
+   */
   mod?: string
+  /**
+   * SteamId is the player's Steam ID.
+   */
   steamId?: bigint
+  /**
+   * Key is the setting key.
+   */
   key?: string
+  /**
+   * Value is the stored setting value.
+   */
   value?: string
 }
 

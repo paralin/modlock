@@ -23,9 +23,9 @@ type CallProfile struct {
 	Methods []*MethodCalls `protobuf:"bytes,1,rep,name=methods,proto3" json:"methods,omitempty"`
 	// Keys holds the calls under each key the mod's calls named.
 	Keys []*KeyCalls `protobuf:"bytes,2,rep,name=keys,proto3" json:"keys,omitempty"`
-	// Overflow counts the keys the host did not keep, one for each call that
-	// named a new key after the mod had named as many distinct keys as the
-	// host keeps. A mod that names many distinct keys is itself worth reading.
+	// Overflow counts calls with new keys that were dropped after exceeding the
+	// host's distinct-key limit. A nonzero value indicates the mod is generating
+	// excessive distinct keys.
 	Overflow uint64 `protobuf:"varint,3,opt,name=overflow,proto3" json:"overflow,omitempty"`
 }
 
@@ -145,18 +145,17 @@ func (x *MethodCalls) GetCounts() *Counts {
 	return nil
 }
 
-// KeyCalls is the calls of one method that named one key: what the call
-// reaches, such as the class and field "CCitadelPlayerPawn.m_iHealth" a
-// ReadField call reads, or the command "citadel_active_lane" a ServerCommand
-// line runs.
+// KeyCalls tracks calls to a method for a specific target key (such as
+// "CCitadelPlayerPawn.m_iHealth" for ReadField or "citadel_active_lane"
+// for ServerCommand).
 type KeyCalls struct {
 	unknownFields []byte
 	// Method names the method, or is empty for a name the host has no method
 	// for.
 	Method string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
-	// Key is what the calls reach, or the name an unknown method was called
-	// by. A host may shorten a long key, and replaces one that is not UTF-8
-	// with "(not UTF-8)".
+	// Key is the target resource or command (or the requested name for an
+	// unknown method). Long keys may be truncated, and non-UTF-8 keys are
+	// replaced with "(not UTF-8)".
 	Key string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	// Counts are the key's calls. A call that names several keys counts under
 	// each, and is refused under the key the host refused.
@@ -199,9 +198,8 @@ type StackFrame struct {
 	// mod's bundle for a script mod. Empty for a compiled mod, whose
 	// functions carry no file.
 	File string `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
-	// Line is the line in the file the call was at, from 1, or 0 when the
-	// runtime could not say. The innermost frame of a script is often at 0,
-	// since the runtime only knows a line once the function calls out.
+	// Line is the 1-based line number, or 0 if unknown (common for the
+	// innermost frame of a script before it calls out).
 	Line uint32 `protobuf:"varint,3,opt,name=line,proto3" json:"line,omitempty"`
 	// Column is the column on that line, from 1, or 0 when unknown.
 	Column uint32 `protobuf:"varint,4,opt,name=column,proto3" json:"column,omitempty"`

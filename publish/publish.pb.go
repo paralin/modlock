@@ -65,8 +65,8 @@ func (x ReviewState) String() string {
 	return strconv.Itoa(int(x))
 }
 
-// SignInExchange trades the one-use code the browser handed back, with the
-// verifier that proves this command line started the sign-in, for a session.
+// SignInExchange exchanges the browser's one-time authorization code and
+// the PKCE verifier from this CLI for a session.
 type SignInExchange struct {
 	unknownFields []byte
 	// Code is the one-use code from the browser.
@@ -175,8 +175,8 @@ type Release struct {
 	ReviewState ReviewState `protobuf:"varint,10,opt,name=review_state,json=reviewState,proto3" json:"reviewState,omitempty"`
 	// ReviewNote explains the decision.
 	ReviewNote string `protobuf:"bytes,13,opt,name=review_note,json=reviewNote,proto3" json:"reviewNote,omitempty"`
-	// Prerelease is set when the service published it for the mod's testers
-	// only. A service that predates prereleases never sets it.
+	// Prerelease is true if the release is restricted to testers (always false
+	// on older servers).
 	Prerelease bool `protobuf:"varint,38,opt,name=prerelease,proto3" json:"prerelease,omitempty"`
 }
 
@@ -304,10 +304,10 @@ func (x *Session) GetName() string {
 	return ""
 }
 
-// DevLobbyOpen asks for a dev lobby running the mod a modlock host session
-// serves, as the first message on the dev lobby socket. The socket's signing
-// key names the host's peer, and the lobby stays open while the socket does.
-// A socket from the same peer with the same secret resumes the lobby.
+// DevLobbyOpen is the initial message on the dev lobby WebSocket, requesting
+// a lobby for a `modlock host` session. The socket's signing key identifies
+// the host peer, and the lobby remains open for the lifetime of the socket;
+// reconnecting from the same peer with the same secret resumes it.
 type DevLobbyOpen struct {
 	unknownFields []byte
 	// ModName is the mod's display name.
@@ -363,9 +363,9 @@ type DevLobbyState struct {
 	//	*DevLobbyState_Url
 	//	*DevLobbyState_Refused
 	State isDevLobbyState_State `protobuf_oneof:"state"`
-	// Relay is the TURN servers the host session may link through while its
-	// lobby is open, unset when the service has none. The service sends the
-	// state again with fresh credentials before these expire.
+	// Relay provides TURN servers the host session can use while the lobby is
+	// open (unset if unavailable). The service resends DevLobbyState with
+	// refreshed credentials before expiration.
 	Relay *Relay `protobuf:"bytes,3,opt,name=relay,proto3" json:"relay,omitempty"`
 }
 
@@ -495,8 +495,8 @@ func (x *RelayServer) GetCredential() string {
 	return ""
 }
 
-// DevLobbyJoin asks for the host session of a dev lobby the signed-in player
-// is a member of, so their modlock join reaches its game.
+// DevLobbyJoin requests the host session details for a dev lobby the
+// signed-in player belongs to, allowing `modlock join` to connect.
 type DevLobbyJoin struct {
 	unknownFields []byte
 	// Lobby is the lobby's ID, from its page's lobby parameter.
@@ -545,8 +545,8 @@ func (x *DevLobbyHost) GetSecret() uint64 {
 	return 0
 }
 
-// ServiceCall is one call a mod in a local session makes to a service its
-// mod.json names, which the signed-in developer forwards to the service.
+// ServiceCall is an RPC made by a mod in a local session to a service
+// declared in its mod.json, forwarded by the signed-in developer.
 type ServiceCall struct {
 	unknownFields []byte
 	// Mod is the calling mod's slug.

@@ -22,10 +22,9 @@ type ControllerStream int32
 const (
 	// CONTROLLER_STREAM_UNKNOWN is never sent.
 	ControllerStream_CONTROLLER_STREAM_UNKNOWN ControllerStream = 0
-	// CONTROLLER_STREAM_NONE means no client streams the player's controllers
-	// yet: none is linked, the link dropped, or the client has not answered
-	// the watch. A mod sees no controllers, and the player needs the client
-	// running.
+	// CONTROLLER_STREAM_NONE means no client is streaming the player's
+	// controllers (not linked, disconnected, or awaiting response to the watch).
+	// No controllers are visible until the player's client connects.
 	ControllerStream_CONTROLLER_STREAM_NONE ControllerStream = 1
 	// CONTROLLER_STREAM_LIVE means frames arrive and the game has focus.
 	ControllerStream_CONTROLLER_STREAM_LIVE ControllerStream = 2
@@ -37,9 +36,9 @@ const (
 	// within its deadline. The controllers keep their last state, so a short
 	// gap does not cut a held throttle; the mod decides what a long one means.
 	ControllerStream_CONTROLLER_STREAM_STALE ControllerStream = 4
-	// CONTROLLER_STREAM_OPENING means the client answered and is starting its
-	// reader. Starting can wait on a system prompt that controls access to
-	// input devices, so an opening that lasts is the player's cue to allow it.
+	// CONTROLLER_STREAM_OPENING means the client is initializing its input
+	// reader. If it stays in this state, the player may need to approve an OS
+	// input-access prompt.
 	ControllerStream_CONTROLLER_STREAM_OPENING ControllerStream = 5
 	// CONTROLLER_STREAM_UNAVAILABLE means the client answered but cannot read
 	// controllers on this PC, for the reason PlayerControllers gives, such as
@@ -87,9 +86,9 @@ func (x ControllerStream) String() string {
 type ControllerReader int32
 
 const (
-	// CONTROLLER_READER_READING means the reader has the devices open and the
-	// frame lists them. Every frame after the first of a reading client
-	// carries it, so it is the zero value.
+	// CONTROLLER_READER_READING means the reader is active and the frame lists
+	// open devices. Used as the zero value because all subsequent frames from
+	// a reading client carry it.
 	ControllerReader_CONTROLLER_READER_READING ControllerReader = 0
 	// CONTROLLER_READER_OPENING means the reader is loading or starting SDL.
 	ControllerReader_CONTROLLER_READER_OPENING ControllerReader = 1
@@ -380,15 +379,16 @@ type ControllerInfo struct {
 	// Guid is SDL's joystick GUID in hexadecimal, which identifies the model
 	// and the way it is attached.
 	Guid string `protobuf:"bytes,3,opt,name=guid,proto3" json:"guid,omitempty"`
-	// Vendor and Product are the USB vendor and product IDs, or zero when the
-	// device does not report them.
-	Vendor  uint32 `protobuf:"varint,4,opt,name=vendor,proto3" json:"vendor,omitempty"`
+	// Vendor is the USB vendor ID, or 0 if not reported.
+	Vendor uint32 `protobuf:"varint,4,opt,name=vendor,proto3" json:"vendor,omitempty"`
+	// Product is the USB product ID, or 0 if not reported.
 	Product uint32 `protobuf:"varint,5,opt,name=product,proto3" json:"product,omitempty"`
-	// Axes, Buttons and Hats count the device's raw inputs, which State's
-	// lists follow.
-	Axes    uint32 `protobuf:"varint,6,opt,name=axes,proto3" json:"axes,omitempty"`
+	// Axes is the number of axes reported by the device.
+	Axes uint32 `protobuf:"varint,6,opt,name=axes,proto3" json:"axes,omitempty"`
+	// Buttons is the number of buttons reported by the device.
 	Buttons uint32 `protobuf:"varint,7,opt,name=buttons,proto3" json:"buttons,omitempty"`
-	Hats    uint32 `protobuf:"varint,8,opt,name=hats,proto3" json:"hats,omitempty"`
+	// Hats is the number of hat switches reported by the device.
+	Hats uint32 `protobuf:"varint,8,opt,name=hats,proto3" json:"hats,omitempty"`
 	// Gamepad is true when SDL knows the device's gamepad layout, so State
 	// carries the gamepad layer.
 	Gamepad bool `protobuf:"varint,9,opt,name=gamepad,proto3" json:"gamepad,omitempty"`
@@ -469,19 +469,26 @@ type Gamepad struct {
 	unknownFields []byte
 	// LeftX, LeftY, RightX and RightY are the sticks, from -1 to 1, with x
 	// positive to the right and y positive down, as SDL reports them.
-	LeftX  float32 `protobuf:"fixed32,1,opt,name=left_x,json=leftX,proto3" json:"leftX,omitempty"`
-	LeftY  float32 `protobuf:"fixed32,2,opt,name=left_y,json=leftY,proto3" json:"leftY,omitempty"`
+	// LeftX is the left stick horizontal axis (-1 to 1, positive right).
+	LeftX float32 `protobuf:"fixed32,1,opt,name=left_x,json=leftX,proto3" json:"leftX,omitempty"`
+	// LeftY is the left stick vertical axis (-1 to 1, positive down).
+	LeftY float32 `protobuf:"fixed32,2,opt,name=left_y,json=leftY,proto3" json:"leftY,omitempty"`
+	// RightX is the right stick horizontal axis (-1 to 1, positive right).
 	RightX float32 `protobuf:"fixed32,3,opt,name=right_x,json=rightX,proto3" json:"rightX,omitempty"`
+	// RightY is the right stick vertical axis (-1 to 1, positive down).
 	RightY float32 `protobuf:"fixed32,4,opt,name=right_y,json=rightY,proto3" json:"rightY,omitempty"`
-	// LeftTrigger and RightTrigger run from 0 at rest to 1 fully pulled.
-	LeftTrigger  float32 `protobuf:"fixed32,5,opt,name=left_trigger,json=leftTrigger,proto3" json:"leftTrigger,omitempty"`
+	// LeftTrigger runs from 0 at rest to 1 fully pulled.
+	LeftTrigger float32 `protobuf:"fixed32,5,opt,name=left_trigger,json=leftTrigger,proto3" json:"leftTrigger,omitempty"`
+	// RightTrigger runs from 0 at rest to 1 fully pulled.
 	RightTrigger float32 `protobuf:"fixed32,6,opt,name=right_trigger,json=rightTrigger,proto3" json:"rightTrigger,omitempty"`
 	// Held lists the buttons held now.
 	Held []GamepadButton `protobuf:"varint,7,rep,packed,name=held,proto3" json:"held,omitempty"`
 	// Pressed and Released list the buttons pressed and released since the
 	// previous state, once for each press, so a tap shorter than a server frame
 	// is listed in both.
-	Pressed  []GamepadButton `protobuf:"varint,8,rep,packed,name=pressed,proto3" json:"pressed,omitempty"`
+	// Pressed lists buttons pressed since the previous state.
+	Pressed []GamepadButton `protobuf:"varint,8,rep,packed,name=pressed,proto3" json:"pressed,omitempty"`
+	// Released lists buttons released since the previous state.
 	Released []GamepadButton `protobuf:"varint,9,rep,packed,name=released,proto3" json:"released,omitempty"`
 }
 
@@ -570,7 +577,9 @@ type ControllerState struct {
 	Hats []uint32 `protobuf:"varint,4,rep,packed,name=hats,proto3" json:"hats,omitempty"`
 	// Pressed and Released list the raw buttons, by index, pressed and
 	// released since the previous state, once for each press.
-	Pressed  []uint32 `protobuf:"varint,5,rep,packed,name=pressed,proto3" json:"pressed,omitempty"`
+	// Pressed lists button indices pressed since the previous state.
+	Pressed []uint32 `protobuf:"varint,5,rep,packed,name=pressed,proto3" json:"pressed,omitempty"`
+	// Released lists button indices released since the previous state.
 	Released []uint32 `protobuf:"varint,6,rep,packed,name=released,proto3" json:"released,omitempty"`
 	// Gamepad is the gamepad layer, when the device has one.
 	Gamepad *Gamepad `protobuf:"bytes,7,opt,name=gamepad,proto3" json:"gamepad,omitempty"`
@@ -652,10 +661,9 @@ type ControllerFrame struct {
 	Changed []*ControllerState `protobuf:"bytes,5,rep,name=changed,proto3" json:"changed,omitempty"`
 	// Removed lists the ids of the devices detached since the previous frame.
 	Removed []uint32 `protobuf:"varint,6,rep,packed,name=removed,proto3" json:"removed,omitempty"`
-	// Reader is the state of the client's reader. A client answers each want
-	// epoch at once, so while its reader is opening or unavailable it sends a
-	// full frame with that state and no devices, and it sends the devices'
-	// full set once the reader reads.
+	// Reader is the client reader's state. The client responds to each new want
+	// epoch immediately; while opening or unavailable it sends a full frame with
+	// no devices, then sends a full frame with all devices once reading begins.
 	Reader ControllerReader `protobuf:"varint,7,opt,name=reader,proto3" json:"reader,omitempty"`
 	// Reason says why the reader is unavailable, such as SDL3's load error.
 	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -728,10 +736,10 @@ type ControllerWant struct {
 	unknownFields []byte
 	// Player is the player's slot.
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
-	// Epoch counts the watches of this player's slot: it grows each time a mod
-	// starts watching after none did, and never repeats while the host runs.
-	// The client answers each new epoch with a full frame, so a watch that ends
-	// and starts again before the client hears either still gets a full frame.
+	// Epoch increments each time a watch begins on this slot from an unwatched
+	// state, and never repeats while the host is running. The client answers
+	// every new epoch with a full frame, ensuring a full state even if a watch
+	// stops and restarts before the client processes the change.
 	Epoch uint32 `protobuf:"varint,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	// Binding is the command binding the watching mods set, which the client
 	// applies to its devices for the host application, or empty when none is
@@ -968,12 +976,11 @@ func (x *ButtonBinding) GetHat() *HatPosition {
 	return nil
 }
 
-// CommandBinding maps one device's inputs to the fields of the player's user
-// commands. The player's client applies it to each state it reads and hands
-// the result to its host application, which may carry it in the commands the
-// game sends, so the server receives the device's input with each command
-// instead of a round trip later. Modlock itself writes nothing into the
-// game.
+// CommandBinding maps a device's inputs to player user-command fields. The
+// client applies the binding to each controller state and passes the result
+// to the host application so it can be sent alongside game commands
+// (avoiding an extra round trip). Modlock itself does not inject input into
+// the game.
 type CommandBinding struct {
 	unknownFields []byte
 	// Guid picks the device by its ControllerInfo guid. Empty picks the
@@ -1024,8 +1031,9 @@ func (x *CommandBinding) GetMarker() uint64 {
 	return 0
 }
 
-// ControllerWants is every player whose controllers some mod watches. A
-// player missing from it is not wanted, and their client closes its devices.
+// ControllerWants lists all players whose controllers are currently watched
+// by a mod. Any omitted player is unwatched and their client closes its
+// devices.
 type ControllerWants struct {
 	unknownFields []byte
 	// Wants holds one entry per watched player.
@@ -1173,10 +1181,9 @@ type WatchControllersRequest struct {
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Watch is true to start watching and false to stop.
 	Watch bool `protobuf:"varint,2,opt,name=watch,proto3" json:"watch,omitempty"`
-	// Binding sets this mod's command binding for the player while it
-	// watches, replacing the one it set before; a watch without one clears
-	// it. The client applies the binding most recently set by a mod that
-	// still watches.
+	// Binding sets or replaces this mod's command binding for the player while
+	// watching; omitting it clears this mod's binding. The client applies the
+	// most recently set binding among active watching mods.
 	Binding *CommandBinding `protobuf:"bytes,3,opt,name=binding,proto3,oneof" json:"binding,omitempty"`
 }
 

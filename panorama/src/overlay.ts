@@ -1,7 +1,6 @@
-// A stock overlay, such as chat, the shop or the escape menu, takes the
-// player's input from the HUD. OverlayReader names the one that holds it now,
-// for the menus and game actions that yield to it, and OverlayFollow reports
-// each change to the mods whose roots follow overlays.
+// Stock overlays (chat, shop, escape menu) capture HUD input. OverlayReader
+// reports the active overlay for menus/actions that yield to it, and
+// OverlayFollow notifies mods whose UI roots track overlay state.
 
 import { Overlay } from '../../src/wasm/ui/ui.pb.js'
 import { CHAT_OPEN } from './draw.js'

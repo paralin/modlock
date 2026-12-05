@@ -45,7 +45,7 @@ func (c Channel) News(latest, current string) bool {
 	return Newer(latest, current)
 }
 
-// cache names the file that keeps the channel's newest version.
+// cache returns the path to the file caching the channel's latest version.
 func (c Channel) cache() (string, error) {
 	if c == Master {
 		return fetch.Cache("latest-master")

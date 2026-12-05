@@ -8,8 +8,8 @@ import "github.com/paralin/modlock/src/host_app/control/control.proto";
 import "github.com/paralin/modlock/src/wasm/controllers/controllers.proto";
 import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 
-// PeerNet is the service a modlock daemon serves for its peer: the PC's
-// identity on the peer network and the links it can open to other PCs.
+// PeerNet is the daemon's peer-networking service, managing the host's peer
+// identity and connections to other peers.
 service PeerNet {
   // GetPeer returns the daemon's peer and its admission to signaling.
   rpc GetPeer(GetPeerRequest) returns (GetPeerResponse);
@@ -17,9 +17,9 @@ service PeerNet {
   // Probe opens a stream to another peer and measures its round trip.
   rpc Probe(ProbeRequest) returns (ProbeResponse);
 
-  // Host serves the local game server to guests holding the join code it
-  // sends first, for as long as the call stays open. The caller sends the
-  // server first, then the server's players and interfaces.
+  // Host exposes the local game server to guests using the join code emitted
+  // in the first response, for the lifetime of the stream. The caller must
+  // send HostRequest first, followed by HostEvent updates for players and UI.
   rpc Host(stream HostInput) returns (stream HostEvent);
 
   // Join links to a hosted game server and serves it to the local game on a
@@ -30,14 +30,13 @@ service PeerNet {
 // Session is the service a hosting PC's daemon serves to its guests' daemons
 // over their peer link, on SessionProtocolID.
 service Session {
-  // Watch streams what the guest sees: whether they are in the server, what
-  // the mods show them, the whole screen first and then only what changed,
-  // and each chat line said from the call on.
+  // Watch streams the guest's session view: server presence, UI updates (an
+  // initial full screen followed by deltas), and chat messages sent after the
+  // stream opens.
   rpc Watch(WatchRequest) returns (stream SessionEvent);
 
-  // Content streams the content addons of the hosted mods, which the guest
-  // mounts before its game starts so it draws the mods' models, materials,
-  // particles and layouts.
+  // Content streams the hosted mods' content addons so the guest can mount
+  // their models, materials, particles, and layouts before launching the game.
   rpc Content(ContentRequest) returns (stream ContentPart);
 }
 
@@ -50,7 +49,7 @@ enum AdmissionState {
   // ADMISSION_STATE_CONNECTING means the peer is opening its admission
   // socket, or waits to retry after it dropped.
   ADMISSION_STATE_CONNECTING = 1;
-  // ADMISSION_STATE_ADMITTED means the service signals for the peer.
+  // ADMISSION_STATE_ADMITTED means the peer is connected and the signaling service is relaying for it.
   ADMISSION_STATE_ADMITTED = 2;
   // ADMISSION_STATE_REFUSED means the service refused the saved sign-in,
   // which has expired or was signed out.
@@ -92,9 +91,8 @@ message HostInput {
   oneof body {
     // start names the server, and comes first.
     HostRequest start = 1;
-    // server is a change to the server's players or interfaces: a join, a
-    // leave or an interface change. The first ones after start bring the
-    // daemon to the server's state.
+    // server reports a player join/leave or UI update; initial events after
+    // start synchronize the daemon with the server's current state.
     modlock.host_app.control.HostEvent server = 2;
   }
 }
@@ -103,8 +101,8 @@ message HostInput {
 message HostRequest {
   // port is the server's UDP game port on loopback.
   uint32 port = 1;
-  // lobby asks the signaling service for a dev lobby running the session's
-  // mod, which the creator's friends join; unset hosts by join code alone.
+  // lobby requests a dev lobby on the signaling service for friends to join;
+  // if unset, the session is reachable by join code only.
   LobbyRequest lobby = 2;
   // mods are the directories of the built mods the server runs, on this PC,
   // whose content addons the daemon serves to guests.
@@ -119,11 +117,11 @@ message LobbyRequest {
   string version = 2;
 }
 
-// LobbyState is where a hosted session's dev lobby stands.
+// LobbyState is the current state of a hosted session's dev lobby.
 message LobbyState {
   oneof state {
-    // url is the open lobby's page. A url that differs from the one before
-    // is a new lobby, after the service closed the earlier one.
+    // url is the open lobby's URL; a changed URL indicates a new lobby was
+    // created after the previous one closed.
     string url = 1;
     // refused says why the service opened no lobby; the session runs
     // without one.
@@ -146,13 +144,13 @@ message HostEvent {
     string joined = 2;
     // left is the peer of a guest whose game stream ended.
     string left = 3;
-    // lobby is where the dev lobby stands, after join_code and on each
-    // change, when start asked for one.
+    // lobby reports dev lobby state changes after join_code, if a lobby was
+    // requested in start.
     LobbyState lobby = 4;
     // setup is a changed applied configuration from the lobby.
     modlock.host_app.control.ServiceReply setup = 5;
-    // controllers carries frames from a guest's controllers, bound to that
-    // guest's slot, which the caller passes to the server's control link.
+    // controllers carries a guest's controller frames bound to their player
+    // slot, to be forwarded over the server's control link.
     modlock.wasm.controllers.ControllerFrames controllers = 6;
   }
 }
@@ -161,8 +159,8 @@ message HostEvent {
 message JoinRequest {
   // code is the host's join code.
   string code = 1;
-  // steam_id is the guest's Steam ID, whose screen the guest is sent; zero
-  // sends no screen.
+  // steam_id is the guest's Steam ID used to filter UI updates; 0 disables
+  // screen streaming.
   fixed64 steam_id = 2;
 }
 
@@ -179,8 +177,8 @@ message JoinEvent {
     ScreenFrame screen = 3;
     // chat is a line a player said in the game.
     modlock.host_app.control.PlayerChat chat = 4;
-    // content is part of the hosted mods' content, all of it sent before
-    // address so the game mounts it before it starts.
+    // content delivers chunks of the hosted mods' content addons, sent before
+    // address so the game can mount them before connecting.
     ContentPart content = 5;
   }
 }
@@ -227,11 +225,10 @@ message SessionEvent {
     ScreenFrame screen = 1;
     // chat is a line a player said in the game.
     modlock.host_app.control.PlayerChat chat = 2;
-    // present reports whether the guest has signed on to the server, which
-    // the host sees when the server puts them in the game. Each watch sends
-    // it first, before its first screen, then each time it changes, so a
-    // watch whose first event is a screen comes from a host that does not
-    // report it.
+    // present reports whether the guest is currently in the game server. Sent
+    // as the initial event before the first screen and on each change; if a
+    // Watch stream begins directly with a screen event, the host does not
+    // support presence reporting.
     bool present = 3;
   }
 }

@@ -13,6 +13,7 @@ message HoldReloadRequest {
 
 // RefreshAbilityRequest names one ability of a player's hero.
 message RefreshAbilityRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Ability is the ability's name.
@@ -21,6 +22,7 @@ message RefreshAbilityRequest {
 
 // AbilitiesResponse lists a hero's abilities in the hero's order.
 message AbilitiesResponse {
+  // Abilities lists the hero's abilities.
   repeated Ability abilities = 1;
 }
 
@@ -68,6 +70,7 @@ message Ability {
 
 // AbilityOptions changes one ability of a player's hero.
 message AbilityOptions {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Ability is the ability's name.
@@ -86,55 +89,53 @@ message AbilityOptions {
   // RechargeEnd replaces the game time its next charge returns.
   optional float recharge_end = 6;
 
-  // MaxCharges replaces the most charges the ability can hold, from 1 to 100;
-  // 0 returns it to the game's own. The server applies it, so the hero's
-  // screen can still show the game's maximum. Charges above the new maximum
-  // are not removed; set them with charges.
+  // MaxCharges sets the maximum charges the ability can hold (1 to 100; 0
+  // restores the default). Applied server-side only, so the client HUD may
+  // still show the default maximum. Existing charges above the new maximum
+  // are kept unless updated with charges.
   optional int32 max_charges = 7;
 
-  // Cooldown makes every cooldown the ability starts from now on last this
-  // many seconds, in place of the game's own length. An ability that holds
-  // charges waits this long between casts. 0 leaves the ability always
-  // ready, and a negative value returns it to the game's own. The game asks
-  // for the length as it starts each cooldown and applies the hero's cooldown
-  // reduction to it, so it holds for every later cast and the hero's screen
-  // shows it; a cooldown already running keeps its end, which cooldown_end
-  // moves. It holds for this ability of this hero until the mod stops, so
-  // set it again after a hero change or a replaced ability.
+  // Cooldown overrides the ability's cooldown duration in seconds for future
+  // casts (or time between casts for charged abilities). Set 0 for no
+  // cooldown, or a negative value to restore the default. Cooldown reduction
+  // still applies and the HUD reflects the new duration; any active cooldown
+  // keeps its end time (adjust with cooldown_end). Persists on this hero's
+  // ability until the mod stops, the hero changes, or the ability is replaced.
   optional float cooldown = 8;
 }
 
 // GiveItemRequest gives one player's hero an item.
 message GiveItemRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Item is the item's name, such as upgrade_fleetfoot_boots.
   string item = 2;
 
-  // Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-  // strengthens, as the shop asks when one is bought. An imbuing item needs
-  // one, and the ability must accept it; other items take none.
+  // Imbue is the target ability slot (0 to 3) for imbuing items. Required for
+  // imbuing items and must target an eligible ability; omit for other items.
   optional uint32 imbue = 3;
 }
 
 // BuyItemRequest buys an item from the shop for one player's hero.
 message BuyItemRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Item is the item's name, such as upgrade_fleetfoot_boots.
   string item = 2;
 
-  // Imbue is the ability slot, 0 to 3, whose ability an imbuing item
-  // strengthens, as the shop asks when one is bought.
+  // Imbue is the target ability slot (0 to 3) for imbuing items.
   optional uint32 imbue = 3;
 
-  // Source is where in the shop the purchase was made, from 0 to 21, as the
-  // game's buyitem and buydependentitem commands carry it; 0 when omitted.
+  // Source is the shop purchase source index (0 to 21, matching buyitem and
+  // buydependentitem); defaults to 0.
   optional uint32 source = 4;
 }
 
 // TrainAbilityRequest trains or upgrades one of a player's abilities.
 message TrainAbilityRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Slot is the ability slot, 0 to 3, as Ability.slot.
@@ -143,6 +144,7 @@ message TrainAbilityRequest {
 
 // ReplaceAbilityRequest puts an ability in one of a player's ability slots.
 message ReplaceAbilityRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Index is the ability slot, as Ability.slot.
@@ -151,15 +153,15 @@ message ReplaceAbilityRequest {
   // Ability is the new ability's name, such as ability_viper_slide.
   string ability = 3;
 
-  // Keep carries the replaced ability's progress to the new one: trained or
-  // not, its bought upgrades, its cooldown, and its charges when both
-  // abilities hold charges. The ability points and unlocks the player spent
-  // stay spent, and the game upgrades the new ability from there.
+  // Keep transfers the old ability's trained state, upgrades, cooldown, and
+  // (if both use charges) charges to the new ability. Already-spent ability
+  // points and unlocks remain spent.
   optional bool keep = 4;
 }
 
 // HoldModifierRequest holds or releases a modifier on one player's hero.
 message HoldModifierRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
   // Modifier names the modifier as GiveModifierRequest.modifier does, such
@@ -172,11 +174,12 @@ message HoldModifierRequest {
 
 // GiveModifierRequest gives one player's living hero a modifier.
 message GiveModifierRequest {
+  // Player is the target player slot.
   int32 player = 1;
 
-  // Modifier names an ability's modifier as "<ability>/<modifier>", such as
-  // ability_smoke_bomb/smokebomb_modifier_invis, or a modifier of its own by
-  // its name, such as modifier_street_brawl_round_start_zipline_boost.
+  // Modifier is an ability modifier formatted as "<ability>/<modifier>" (e.g.
+  // ability_smoke_bomb/smokebomb_modifier_invis) or a standalone modifier name
+  // (e.g. modifier_street_brawl_round_start_zipline_boost).
   string modifier = 2;
 
   // Seconds is how long the modifier lasts.
@@ -194,19 +197,21 @@ message ModifierStateRequest {
 
 // ActiveResponse reports whether a state is active.
 message ActiveResponse {
+  // Active is whether the queried state is active.
   bool active = 1;
 }
 
 // ModifiersResponse lists the modifiers an entity holds, in the game's order.
 message ModifiersResponse {
+  // Modifiers lists the active modifiers on the entity.
   repeated Modifier modifiers = 1;
 }
 
 // Modifier is one modifier an entity holds, as the game keeps it.
 message Modifier {
-  // Name is the modifier's name, such as modifier_citadel_knockdown, as
-  // GiveModifier and ReadModifierField name it. It is empty when the game
-  // keeps no readable name.
+  // Name is the modifier's name (e.g. modifier_citadel_knockdown), matching
+  // GiveModifier and ReadModifierField, or empty if the game has no readable
+  // name for it.
   string name = 1;
 
   // ClassName is the modifier's server class, such as
@@ -224,12 +229,13 @@ message Modifier {
   // Age is how many seconds ago the game created it.
   float age = 5;
 
-  // Remaining is how many seconds it has left since it was last applied. It
-  // is absent for a modifier that lasts until something removes it.
+  // Remaining is the seconds left until expiry, or absent for permanent
+  // modifiers.
   optional float remaining = 6;
 
-  // Stacks and MaxStacks count its stacks, for a modifier that stacks.
+  // Stacks is the current stack count for stacking modifiers.
   int32 stacks = 7;
+  // MaxStacks is the maximum stack count for stacking modifiers.
   int32 max_stacks = 8;
 
   // Team is the team number it belongs to.
@@ -314,9 +320,8 @@ message GiveEntityModifierRequest {
   float seconds = 3;
 }
 
-// AbilityCastEvent reports one ability the game executed: the moment the
-// cast takes effect, after any cast time, for a hero's abilities and the
-// items a player activates.
+// AbilityCastEvent is emitted when a hero's ability or activated item takes
+// effect (after any cast time).
 message AbilityCastEvent {
   // Caster is the entity that cast it, a hero for a player's cast.
   uint32 caster = 1;

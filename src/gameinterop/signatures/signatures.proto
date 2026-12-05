@@ -21,10 +21,9 @@ enum GameModule {
   GAME_MODULE_ENGINE = 3;
 }
 
-// GameSignatureFile is the game data file modlock-host reads at start: every
-// byte pattern modlock scans for in the game binaries and every virtual
-// function it calls through a dispatch table, keyed by the ids callers
-// resolve.
+// GameSignatureFile is the signature data loaded by modlock-host at
+// startup, mapping caller IDs to binary byte patterns and virtual dispatch
+// table slots.
 message GameSignatureFile {
   // Signatures holds one entry per id, sorted by id.
   repeated GameSignature signatures = 1;
@@ -63,10 +62,9 @@ message GameSignature {
   string shape = 6;
 }
 
-// VirtualSlot is one virtual function modlock calls or hooks through its
-// class's dispatch table. The function is the one table entry whose entry
-// bytes match the pattern, so a game update that inserts a virtual ahead of it
-// moves the index without breaking the slot.
+// VirtualSlot identifies a virtual function that modlock calls or hooks via
+// its class vtable. Matching the function's entry bytes within the vtable
+// allows modlock to locate it even if a game update shifts its slot index.
 message VirtualSlot {
   // Id is the stable name callers resolve, such as "engine-server.globals".
   string id = 1;

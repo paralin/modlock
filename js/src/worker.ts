@@ -1,11 +1,9 @@
-// The entry of a script a worker runs, which mods import as modlock/worker.
-// A worker is a second interpreter of the mod's own, on a thread of the host's
-// beside the server's tick, with no game to talk to: it may log and read the
-// mod's files, and the host refuses every other call. It answers one request
-// at a time, in the order the mod made them, and keeps its state between
-// them, so a table it decoded once can answer many small questions. A request
-// that runs out of time or memory loses that state, and the next request
-// starts the script again.
+// Entrypoint for worker scripts (imported as `modlock/worker`). A worker runs
+// in an isolated interpreter on a host background thread with no game access
+// (only logging and reading mod files are permitted). Requests execute
+// sequentially in FIFO order and share in-memory state across calls; if a
+// request exceeds its time or memory budget, the interpreter resets and
+// restarts on the next request.
 //
 //   import { serve } from 'modlock/worker'
 //   import { answer } from './table.js'

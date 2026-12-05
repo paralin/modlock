@@ -317,7 +317,7 @@ export const DisconnectReason_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
- * ModRole is what a player is to the running mods.
+ * ModRole identifies a player's role for running mods.
  *
  * @generated from enum modlock.wasm.players.ModRole
  */
@@ -545,6 +545,9 @@ export const ConvarAnsweredEvent: MessageType<ConvarAnsweredEvent> =
  * @generated from message modlock.wasm.players.PlayersChangedEvent
  */
 export interface PlayersChangedEvent {
+  /**
+   * Players lists all currently occupied player slots.
+   */
   players?: Connection[]
 }
 
@@ -858,6 +861,9 @@ export const PlayerRequest: MessageType<PlayerRequest> =
  * @generated from message modlock.wasm.players.PlayersResponse
  */
 export interface PlayersResponse {
+  /**
+   * Players lists all currently occupied player slots.
+   */
   players?: Connection[]
 }
 
@@ -926,10 +932,9 @@ export interface Connection {
    */
   generation?: number
   /**
-   * Roles are what the player is to the running mods, as the program that
-   * runs the host grants them. A role decides what a mod shows, such as an
-   * unfinished feature for its testers; the platform that keeps a mod's
-   * shared data checks its own writers.
+   * Roles are the permissions granted to the player by the host application.
+   * Mods use roles to gate features (such as showing unfinished features to
+   * testers); shared persistence services enforce their own writer checks.
    */
   roles?: ModRole[]
   /**
@@ -1188,6 +1193,9 @@ export const ConnectionRoles: MessageType<ConnectionRoles> =
  * @generated from message modlock.wasm.players.PawnResponse
  */
 export interface PawnResponse {
+  /**
+   * Pawn is the player's current pawn, or unset if none exists.
+   */
   pawn?: Pawn
 }
 
@@ -1225,6 +1233,9 @@ export const PawnResponse: MessageType<PawnResponse> =
  * @generated from message modlock.wasm.players.PawnsResponse
  */
 export interface PawnsResponse {
+  /**
+   * Pawns lists each player's pawn.
+   */
   pawns?: PlayerPawn[]
 }
 
@@ -1268,8 +1279,12 @@ export const PawnsResponse: MessageType<PawnsResponse> =
 export interface PlayerPawn {
   /**
    * Player is the player's server slot.
+   * Player is the player's server slot.
    */
   player?: number
+  /**
+   * Pawn is the player's current pawn.
+   */
   pawn?: Pawn
 }
 
@@ -1609,8 +1624,17 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
  * @generated from message modlock.wasm.players.PlayerScore
  */
 export interface PlayerScore {
+  /**
+   * Kills is the player's kill count.
+   */
   kills?: number
+  /**
+   * Deaths is the player's death count.
+   */
   deaths?: number
+  /**
+   * Assists is the player's assist count.
+   */
   assists?: number
   /**
    * LastHits counts enemy troopers and neutrals the player finished.
@@ -1727,14 +1751,17 @@ export const PlayerScore: MessageType<PlayerScore> =
  * @generated from message modlock.wasm.players.SelectHeroRequest
  */
 export interface SelectHeroRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Team is the team number to join: 2 or 3.
    */
   team?: number
   /**
-   * Hero names the hero, such as hero_wraith, or gives its identifier as
-   * Pawn.hero reports it.
+   * Hero selects the hero by name (e.g. "hero_wraith") or by numeric hero ID
+   * as reported by Pawn.hero.
    *
    * @generated from oneof modlock.wasm.players.SelectHeroRequest.hero
    */
@@ -1810,6 +1837,9 @@ export const SelectHeroRequest: MessageType<SelectHeroRequest> =
  * @generated from message modlock.wasm.players.HeroResponse
  */
 export interface HeroResponse {
+  /**
+   * Hero is the assigned numeric hero ID.
+   */
   hero?: number
 }
 
@@ -1915,6 +1945,9 @@ export const WatchRequest: MessageType<WatchRequest> =
  * @generated from message modlock.wasm.players.FreeCameraRequest
  */
 export interface FreeCameraRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Position is where the camera starts.
@@ -1982,6 +2015,9 @@ export const FreeCameraRequest: MessageType<FreeCameraRequest> =
  * @generated from message modlock.wasm.players.EntityCameraRequest
  */
 export interface EntityCameraRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Position is where the camera sits.
@@ -2112,6 +2148,9 @@ export const EntityCameraRequest: MessageType<EntityCameraRequest> =
  * @generated from message modlock.wasm.players.MoveEntityCameraRequest
  */
 export interface MoveEntityCameraRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Position replaces where the camera sits when present.
@@ -2777,6 +2816,9 @@ export const CameraLag: MessageType<CameraLag> =
  * @generated from message modlock.wasm.players.CameraOptions
  */
 export interface CameraOptions {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Context names a group of operations, which ClearCamera removes together.
@@ -2924,6 +2966,9 @@ export const CameraOptions: MessageType<CameraOptions> =
  * @generated from message modlock.wasm.players.ClearCameraRequest
  */
 export interface ClearCameraRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Context names the operations to remove; omitted, every operation.
@@ -2979,6 +3024,9 @@ export const ClearCameraRequest: MessageType<ClearCameraRequest> =
  * @generated from message modlock.wasm.players.ChangeTeamRequest
  */
 export interface ChangeTeamRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Team is the team number to move to: 2 or 3.
@@ -3034,6 +3082,9 @@ export const ChangeTeamRequest: MessageType<ChangeTeamRequest> =
  * @generated from message modlock.wasm.players.FreezeRequest
  */
 export interface FreezeRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Frozen holds the hero when true or omitted; false releases it.
@@ -3089,6 +3140,9 @@ export const FreezeRequest: MessageType<FreezeRequest> =
  * @generated from message modlock.wasm.players.AdjustSoulsRequest
  */
 export interface AdjustSoulsRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Delta adds souls, or spends them when negative.
@@ -3157,6 +3211,9 @@ export const AdjustSoulsRequest: MessageType<AdjustSoulsRequest> =
  * @generated from message modlock.wasm.players.AdjustAbilityPointsRequest
  */
 export interface AdjustAbilityPointsRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Points adds ability points, or spends them when negative. The game
@@ -3226,6 +3283,9 @@ export const AdjustAbilityPointsRequest: MessageType<AdjustAbilityPointsRequest>
  * @generated from message modlock.wasm.players.StartingSoulsRequest
  */
 export interface StartingSoulsRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Souls is the amount the player should hold at least.
@@ -3281,6 +3341,9 @@ export const StartingSoulsRequest: MessageType<StartingSoulsRequest> =
  * @generated from message modlock.wasm.players.ResetHeroRequest
  */
 export interface ResetHeroRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Souls is the amount the player holds after the reset.
@@ -3336,6 +3399,9 @@ export const ResetHeroRequest: MessageType<ResetHeroRequest> =
  * @generated from message modlock.wasm.players.HealRequest
  */
 export interface HealRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Amount is the health to add; the hero stops at its maximum.
@@ -3387,6 +3453,9 @@ export const HealRequest: MessageType<HealRequest> =
  * @generated from message modlock.wasm.players.SetStaminaRequest
  */
 export interface SetStaminaRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Stamina is the hero's new stamina; the hero stops at zero and at its
@@ -3443,6 +3512,9 @@ export const SetStaminaRequest: MessageType<SetStaminaRequest> =
  * @generated from message modlock.wasm.players.RestoreHeroRequest
  */
 export interface RestoreHeroRequest {
+  /**
+   * Player is the target player slot.
+   */
   player?: number
   /**
    * Target is the state to give the hero.
@@ -3514,13 +3586,12 @@ export interface HeroTarget {
    */
   fresh?: boolean
   /**
-   * Level sets the hero's level, and its souls to what that level needs. The
-   * game raises a level once the hero's souls pass the next one and never
-   * lowers one, so a level held with other souls would change within a
-   * second. A hero with more souls than the level's band loses them, from its
-   * wallet first; one with fewer gains wallet souls. A hero whose souls
-   * already fit the level keeps them, and the restore fails if they cannot be
-   * moved there.
+   * Level sets the hero's level and adjusts its souls into that level's
+   * threshold band (because the game derives level from total souls and never
+   * lowers level on its own). Excess souls are removed from the wallet first;
+   * missing souls are added to the wallet. If souls already fall within the
+   * level's band they are kept; if they cannot be adjusted into range, the
+   * restore fails.
    */
   level?: number
   /**
@@ -3944,6 +4015,9 @@ export const BotOptions: MessageType<BotOptions> =
  * @generated from message modlock.wasm.players.BotResponse
  */
 export interface BotResponse {
+  /**
+   * Player is the added bot's player slot.
+   */
   player?: number
 }
 

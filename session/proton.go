@@ -19,10 +19,10 @@ var requireTool = regexp.MustCompile(`"require_tool_appid"\s+"(\d+)"`)
 // installDir matches an app's installation directory in its appmanifest.
 var installDir = regexp.MustCompile(`"installdir"\s+"([^"\\/]+)"`)
 
-// Proton is one Steam Proton installation with the prefix modlock-host runs
-// in. The prefix is the command line's own: the host must not share the
-// game's prefix, because Steam runs the client under its own Proton, whose
-// wineserver would wait for this one to exit.
+// Proton is a Steam Proton installation paired with modlock-host's dedicated
+// Wine prefix. The CLI uses its own prefix rather than sharing the game's,
+// because Steam runs the client under its own Proton whose wineserver would
+// block waiting for the host to exit.
 type Proton struct {
 	// Dir is the Proton installation directory.
 	Dir string

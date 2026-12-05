@@ -27,9 +27,9 @@ export interface CallProfile {
    */
   keys?: KeyCalls[]
   /**
-   * Overflow counts the keys the host did not keep, one for each call that
-   * named a new key after the mod had named as many distinct keys as the
-   * host keeps. A mod that names many distinct keys is itself worth reading.
+   * Overflow counts calls with new keys that were dropped after exceeding the
+   * host's distinct-key limit. A nonzero value indicates the mod is generating
+   * excessive distinct keys.
    */
   overflow?: bigint
 }
@@ -229,10 +229,9 @@ export const MethodCalls: MessageType<MethodCalls> =
   )
 
 /**
- * KeyCalls is the calls of one method that named one key: what the call
- * reaches, such as the class and field "CCitadelPlayerPawn.m_iHealth" a
- * ReadField call reads, or the command "citadel_active_lane" a ServerCommand
- * line runs.
+ * KeyCalls tracks calls to a method for a specific target key (such as
+ * "CCitadelPlayerPawn.m_iHealth" for ReadField or "citadel_active_lane"
+ * for ServerCommand).
  *
  * @generated from message modlock.wasm.profile.KeyCalls
  */
@@ -243,9 +242,9 @@ export interface KeyCalls {
    */
   method?: string
   /**
-   * Key is what the calls reach, or the name an unknown method was called
-   * by. A host may shorten a long key, and replaces one that is not UTF-8
-   * with "(not UTF-8)".
+   * Key is the target resource or command (or the requested name for an
+   * unknown method). Long keys may be truncated, and non-UTF-8 keys are
+   * replaced with "(not UTF-8)".
    */
   key?: string
   /**
@@ -318,9 +317,8 @@ export interface StackFrame {
    */
   file?: string
   /**
-   * Line is the line in the file the call was at, from 1, or 0 when the
-   * runtime could not say. The innermost frame of a script is often at 0,
-   * since the runtime only knows a line once the function calls out.
+   * Line is the 1-based line number, or 0 if unknown (common for the
+   * innermost frame of a script before it calls out).
    */
   line?: number
   /**

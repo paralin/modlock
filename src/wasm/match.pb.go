@@ -64,10 +64,10 @@ type TeamAssignments struct {
 	// per connection, again when its team changes, and retries until ready.
 	// An empty table leaves team choice to the mod and the game.
 	Assignments map[uint64]int32 `protobuf:"bytes,1,rep,name=assignments,proto3" json:"assignments,omitempty" protobuf_key:"varint,1,opt,name=key,proto3" protobuf_val:"varint,2,opt,name=value,proto3"`
-	// TeamScreen leaves each player assigned to side 2 or 3 the game's own team
-	// screen: they join with no team, and a changeteam for either side goes to
-	// their assigned side, where the stock hero picker opens. Observers and
-	// free-for-all are seated directly.
+	// TeamScreen lets players assigned to team 2 or 3 go through the stock team
+	// screen: they join unassigned, and any changeteam command routes them to
+	// their assigned team and opens the hero picker. Observers and free-for-all
+	// players are still seated directly.
 	TeamScreen bool `protobuf:"varint,2,opt,name=team_screen,json=teamScreen,proto3" json:"teamScreen,omitempty"`
 }
 
@@ -94,7 +94,8 @@ func (x *TeamAssignments) GetTeamScreen() bool {
 // PauseRequest pauses or resumes the game.
 type PauseRequest struct {
 	unknownFields []byte
-	Paused        bool `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+	// Paused is true to pause the game, false to resume.
+	Paused bool `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
 }
 
 func (x *PauseRequest) Reset() {
@@ -113,7 +114,8 @@ func (x *PauseRequest) GetPaused() bool {
 // MatchClockResponse holds the match time.
 type MatchClockResponse struct {
 	unknownFields []byte
-	Seconds       float32 `protobuf:"fixed32,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	// Seconds is the current match clock in seconds.
+	Seconds float32 `protobuf:"fixed32,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
 }
 
 func (x *MatchClockResponse) Reset() {
@@ -152,7 +154,8 @@ func (x *HoldMatchClockRequest) GetSeconds() float32 {
 // RiftResponse holds the Rift objective's state.
 type RiftResponse struct {
 	unknownFields []byte
-	State         *RiftState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	// State is the current Rift objective state.
+	State *RiftState `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
 }
 
 func (x *RiftResponse) Reset() {
@@ -173,12 +176,16 @@ func (x *RiftResponse) GetState() *RiftState {
 type RiftState struct {
 	unknownFields []byte
 	// ScoringTeam is the team holding the Rift, or zero.
-	ScoringTeam   int32   `protobuf:"varint,1,opt,name=scoring_team,json=scoringTeam,proto3" json:"scoringTeam,omitempty"`
-	ScoringTime   float32 `protobuf:"fixed32,2,opt,name=scoring_time,json=scoringTime,proto3" json:"scoringTime,omitempty"`
+	ScoringTeam int32 `protobuf:"varint,1,opt,name=scoring_team,json=scoringTeam,proto3" json:"scoringTeam,omitempty"`
+	// ScoringTime is the elapsed time the holding team has scored.
+	ScoringTime float32 `protobuf:"fixed32,2,opt,name=scoring_time,json=scoringTime,proto3" json:"scoringTime,omitempty"`
+	// CashInStarted is the match time when the cash-in started.
 	CashInStarted float32 `protobuf:"fixed32,3,opt,name=cash_in_started,json=cashInStarted,proto3" json:"cashInStarted,omitempty"`
-	GiveUpTime    float32 `protobuf:"fixed32,4,opt,name=give_up_time,json=giveUpTime,proto3" json:"giveUpTime,omitempty"`
+	// GiveUpTime is the match time when the Rift will reset if uncontested.
+	GiveUpTime float32 `protobuf:"fixed32,4,opt,name=give_up_time,json=giveUpTime,proto3" json:"giveUpTime,omitempty"`
 	// NextSpawn is when the Rift next opens.
-	NextSpawn   float32 `protobuf:"fixed32,5,opt,name=next_spawn,json=nextSpawn,proto3" json:"nextSpawn,omitempty"`
+	NextSpawn float32 `protobuf:"fixed32,5,opt,name=next_spawn,json=nextSpawn,proto3" json:"nextSpawn,omitempty"`
+	// SpawnWindow is the duration of the Rift spawn window.
 	SpawnWindow float32 `protobuf:"fixed32,6,opt,name=spawn_window,json=spawnWindow,proto3" json:"spawnWindow,omitempty"`
 }
 
@@ -233,7 +240,8 @@ func (x *RiftState) GetSpawnWindow() float32 {
 // StartRiftRequest starts the Rift objective at an authored position.
 type StartRiftRequest struct {
 	unknownFields []byte
-	Position      *geometry.Vec3 `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
+	// Position is the world coordinates where the Rift starts.
+	Position *geometry.Vec3 `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
 }
 
 func (x *StartRiftRequest) Reset() {
