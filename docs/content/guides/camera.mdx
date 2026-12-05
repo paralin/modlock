@@ -67,15 +67,15 @@ another:
 | `curve.through(points, { speed, ease?, smooth? })`                   | Through points at a speed, each move as long as its distance.                                                            |
 | `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Around a point, for the `target` param; a spiral when rising.                                                            |
 | `curve.wave({ amplitude, frequency, duration, decay? })`             | Swings either side of zero, shrinking with `decay`.                                                                      |
-| `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Curves played one after another, a curve repeated, a curve played backward, or a curve played forward and then backward. |
+| `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Chains, repeats, reverses, or ping-pongs (forward then backward) curves.                                                 |
 | `curve.durationOf(c)`, `curve.valueAt(c, seconds)`                   | How long a curve plays, and its value at a time.                                                                         |
 | `cameraPulse`                                                        | Moves a param out, holds it and brings it back, for example to pull the camera back while an ability charges.            |
 | `cameraShake`                                                        | Shakes one param.                                                                                                        |
 
 | Ease                                                                    | Plays as                                                                                                                                                               |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linear`, `ease.bias(b)`, `ease.gain(g)` (Valve's, linear at 0.5)       | One lerp the game draws itself.                                                                                                                                        |
-| `in`, `out`, `inOut`, `sine`, `back`, `elastic`, `bounce`, `shaped(fn)` | The host samples the ease into `rate` lerps a second. The client plays at most one queued lerp a frame, so on a slower client the span plays slower than its duration. |
+| `linear`, `ease.bias(b)`, `ease.gain(g)` (Valve's, linear at 0.5)       | One native engine lerp.                                                                                                                                                       |
+| `in`, `out`, `inOut`, `sine`, `back`, `elastic`, `bounce`, `shaped(fn)` | The host samples the ease into `rate` lerps per second. The client plays at most one queued lerp per frame, so on a low-framerate client the span can outlast its duration.   |
 
 `curve.shaped(fn)` makes any function from 0 to 1 an ease.
 

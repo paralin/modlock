@@ -33,11 +33,10 @@ as Python inside the running mod, as the
 ## Without the game
 
 A test can call your handlers and game rules directly, with events it builds
-itself. Build each event with its type's `of`, which fills every field you
-leave out with the value the host sends when the field is empty: zero, an
-empty string or an empty list. A test built that way keeps compiling when a
-new Modlock release adds a field to the event, while your handlers still read
-every field without checking for a missing one.
+itself. Build each event with its type's `of()` helper, which defaults omitted fields to
+zero, empty strings, or empty lists—just as the host does. Tests written this
+way keep compiling when new Modlock releases add event fields, and handlers can
+read every field without null checks.
 
 <Samples>
 

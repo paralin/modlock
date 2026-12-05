@@ -14,7 +14,7 @@ and Go capitalizes them.
 | `replaceAbility(index, name, keep?)`   | Puts an ability in a main slot, 0 to 3, including an ultimate placed on another key. The new ability starts untrained, unless you pass `keep` to give it the training, upgrades, cooldown and charges of the ability it replaces. |
 | `trainAbility(slot)`                   | Trains or upgrades whatever ability the hero has in a main slot, through the game's path. It charges the unlock or the points, and returns false, spending nothing, when the game refuses.                                        |
 | `buyItem(item, imbue?, source?)`       | Buys through the game's shop, which applies its rules and charges the hero's souls. Returns false when the shop refuses.                                                                                                          |
-| `giveItem(item, imbue?)`               | Gives the hero an item, enabled and free. If the hero already owns the item, the call does not add a second copy, so the hero keeps its one copy.                                                                                 |
+| `giveItem(item, imbue?)`               | Gives the hero an item, enabled and free. Does nothing if the hero already owns it.                                                                                                                                               |
 | `adjustAbilityPoints(points, unlocks)` | Gives or takes ability points and unlocks. The hero's `abilityPoints` and `abilityUnlocks` then show the new totals.                                                                                                              |
 | `abilityBarPresses(player, handler)`   | Reports each click on a slot's icon or pips as `(player, slot)`.                                                                                                                                                                  |
 | `abilityDisplay(viewer, rows)`         | Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.                                                                                                                  |
@@ -58,9 +58,9 @@ Go's `Cooldown` is a `*float32`, so an option you do not set stays nil.
 
 ## Game commands a mod claims
 
-The game's own commands look up the hero's original ability for a slot, so they
-miss a swapped one. A mod that swaps abilities intercepts those commands and
-answers each one with the call in this table:
+The game's built-in commands look up the hero's original ability for a slot, so
+they miss swapped abilities. A mod that swaps abilities intercepts those
+commands and handles each with the corresponding call:
 
 | Game command                               | Answer with    |
 | ------------------------------------------ | -------------- |

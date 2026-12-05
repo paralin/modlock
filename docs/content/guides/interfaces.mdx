@@ -149,13 +149,13 @@ from the buttons. To hold the hero in place while the screen is open, call
 `player.freeze(true)`, which also keeps the hero from taking damage, and
 `player.freeze(false)` when the screen closes.
 
-The player can also put the cursor away with the game's own keys. It then stays
-away, even when your mod draws a new screen, until your mod calls
-`freeCursor(player, true)` again. `cursorFree(player)` tells you whether the
-cursor is up now, whether your mod or the player put it there. It does not
-return a value while the player does not have a hero, because the game stores
-the cursor's state on the hero. To bring the cursor back, check `cursorFree` on
-a press or a timer, and call `freeCursor(player, true)` when it returns false.
+The player can also dismiss the cursor with the game's own keys. Once dismissed,
+it stays hidden—even across redraws—until your mod calls
+`freeCursor(player, true)` again. `cursorFree(player)` reports whether the
+cursor is currently visible (returning `undefined` when the player has no hero,
+since the game stores cursor state on the hero). To restore it, check
+`cursorFree` on a press or timer and call `freeCursor(player, true)` if it
+returns `false`.
 
 ## Follow a game action
 
@@ -166,8 +166,8 @@ its own. Each press reaches the handler twice: once as `'pressed'`, and once
 more as `'released'` when the player lets go. If chat, the shop, a popup or the
 escape menu takes the player's input before they let go, the second call is
 `'cancelled'` instead. A press made while one of those overlays is open does not
-reach the handler at all. The game still does what the action does, so the
-scoreboard still shows.
+reach the handler at all. The game still performs the underlying action, so the
+scoreboard still opens.
 
 ```ts
 followAction(player, 'scoreboard', (player, phase) => {
@@ -176,11 +176,9 @@ followAction(player, 'scoreboard', (player, phase) => {
 })
 ```
 
-The actions are `'scoreboard'` and `'extraInfo'`, the key that shows the HUD's
-detail view. The game reports Extra Info only by marking its HUD panels. So
-while your mod follows the action, the game's screen reads that mark twenty
-times a second, and a press can reach your handler up to a twentieth of a second
-late.
+The actions are `'scoreboard'` and `'extraInfo'` (the HUD detail view key).
+Because the game only exposes Extra Info through a HUD panel flag, the client
+polls it at 20 Hz, so presses can arrive up to 50 ms late.
 
 ## Follow the stock overlays
 
@@ -243,8 +241,8 @@ followPlacement(player, (player, { screen, hud, measured }) => {
 
 The game's top bar shows each player's portrait. Under the portrait it shows
 the player's chat line for a few seconds, and it shows a mark while their voice
-plays. A mode that hides the top bar to draw its own score would lose those
-chat lines and voice marks, and it can draw them again with two calls.
+plays. A mode that hides the top bar to draw its own scoreboard would lose those
+chat lines and voice indicators; these two calls restore them.
 `showSpeakers` shows who is talking, and `showChatLines` shows the chat lines as
 subtitles. Each subtitle sits low in the middle of the screen, a little above
 the ability bar, and shows the speaker's small portrait, their name in their
@@ -293,8 +291,8 @@ whatever interface your mod shows each player, in the same way it draws toasts.
 So a line arriving or leaving redraws only the lines, and your mod does not
 redraw anything for it.
 
-A player's own `hideHud` list adds to the parts that `hideHudForAll` hides from
-everyone, and `hide` leaves all of those parts hidden.
+Per-player `hideHud` calls add to `hideHudForAll`, and `hide(player)` does not
+unhide any HUD parts.
 
 ## Style it
 
@@ -344,16 +342,14 @@ Each input passes every change to its `onChange(player, value)`:
 | `<toggle>`   | `on`, label as children             | On or off.                               |
 | `<dropdown>` | `options`, `selected`               | The chosen option's index.               |
 
-The host drops a change to a disabled input, and a change to an input the
-player no longer sees. The player's edit stays on their screen until your mod
-draws a new value. So store each value your handler receives, and draw it back
-into the input.
+The host drops changes from disabled or unmounted inputs. Because the client
+keeps the player's edit on screen until the mod redraws, store each value in
+your `onChange` handler and pass it back to the input.
 
-An entry or a slider waits until the player has stopped editing for a tenth of
-a second, then sends their run of edits as one change. It sends at once when it
-loses the keyboard, or when the player presses a button in the same interface.
-So when the player presses a Save or Apply button, its `onPress` runs after the
-`onChange` of every value the player sees.
+An `<entry>` or `<slider>` debounces edits for 100 ms before sending a single
+`onChange`, or flushes immediately when it loses focus or when the player
+presses a button in the same interface. This guarantees that a Save or Apply
+button's `onPress` runs after every pending `onChange`.
 
 A range is a track with one to eight named handles, such as a minimum, a
 favored value and a maximum:
@@ -383,8 +379,8 @@ the handle.
 
 The drag is cancelled when a stock overlay opens, when the menu
 closes or when your mod disables the range, and the handles go back to where
-your mod last drew them. A mod that shows the moves shows its own values again
-on the cancellation. While the player holds a handle, a redraw leaves the
+your mod last drew them. If your mod previews live drags, reset the preview when `onHold` reports
+cancellation. While the player holds a handle, a redraw leaves the
 handles where the player has them. If you change the handles' names, the
 player sees a new range.
 
@@ -427,10 +423,9 @@ row's fields as `{field}`:
 The list sorts its rows by `rank`, then by `sort`, then by `key`, and the `key`
 is each row's identity, so the list can tell the rows apart as they change. When
 two rows have the same key, the list keeps the last one. The library in your mod
-stores every row. The list's node contains only the window of rows near the part
-of the list that shows, and as the player scrolls with the mouse wheel, their
-game asks your mod for a new window. So a list of ten thousand rows costs your
-mod's draw and the player's game what a list of a hundred rows does.
+stores every row. The list renders only a virtualized window of visible rows and requests new
+windows as the player scrolls, so a 10,000-row list has the same draw and
+client cost as a 100-row list.
 
 The library sorts an array of rows once, and when the rows are already in order,
 the sort takes one pass over them. A draw that passes the same `rows` array
@@ -500,10 +495,8 @@ menus with a higher priority is open, and otherwise it replaces the open menu.
 So an alert at priority 2 can interrupt a warning at priority 1, and the warning
 waits behind the alert. A request always waits while another mod's menu is
 open, and the game's own interface always comes first. Put a `<menuClose>`
-inside a menu to give it a button that closes it. The menu also closes on the
-player's screen without asking the mod when the player presses Escape, when one
-of the game's overlays takes the focus, or when the menu's surface goes away. A
-menu that closes never calls the mod.
+inside a menu to give it a button that closes it. The menu also closes client-side—without notifying the mod—when the player
+presses Escape, a stock overlay takes focus, or its parent panel is removed.
 
 `<documentOutput text={text} />` shows plain text that the player can select and
 copy with the game's usual controls, such as an export. `<documentInput>` gives

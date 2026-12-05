@@ -17,7 +17,7 @@ target_compile_features(my_plugin PRIVATE cxx_std_23)
 
 A plugin implements `modlock::Plugin`, and the `MODLOCK_PLUGIN` macro exports it
 to the host. The sample below overrides `Start` and `Stop`. `Load`, `Tick` and
-`Stop` are optional, and Lifecycle under Plugin contract says when the host
+`Stop` are optional, and [Lifecycle](#plugin-contract) documents when the host
 calls each one:
 
 ```cpp
@@ -60,9 +60,9 @@ class Greeter final : public modlock::Plugin {
 MODLOCK_PLUGIN(Greeter)
 ```
 
-The rules under Plugin contract below explain the sample. Dispatch says why the
-callback returns `false` or `true`, and Engine access describes the
-`Subscription` that the plugin stores in `command_` and resets in `Stop`.
+See [Plugin contract](#plugin-contract) below for details on callback dispatch
+(`false` vs. `true`) and the `Subscription` stored in `command_` and reset in
+`Stop`.
 
 [`examples/hello`](https://github.com/paralin/modlock/tree/master/examples/hello)
 is a complete plugin. It creates a world text entity, runs a console command,

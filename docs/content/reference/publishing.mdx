@@ -22,8 +22,8 @@ access in the [Hyperline Discord](https://discord.gg/DCErWrCFvh). To publish to
 another service that offers the same API as hyperline.gg, pass that service's
 address with `--origin`.
 
-The `github` destination publishes with the [`gh`](https://cli.github.com)
-command line, signed in as `gh` is.
+The `github` destination publishes using the [`gh`](https://cli.github.com)
+CLI with your existing `gh` authentication.
 
 The build copies every field that Modlock itself does not read, such as a
 description for a store, into the built `mod.json`, and the destination reads

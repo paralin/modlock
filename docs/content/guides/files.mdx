@@ -153,11 +153,10 @@ command('savearea', (player) => {
 
 ## Binary files
 
-`readFileBytes` returns a file as a `Uint8Array`, without decoding it as text.
-So you can build a table offline, put it in `data/`, and have your mod view it
-in place with typed arrays instead of parsing text when the mod loads. The host
-reads the whole file during the call, so the frame that makes the call waits for
-the read.
+`readFileBytes` returns a file as a `Uint8Array` without decoding it as text,
+so you can build a binary table offline, place it in `data/`, and view it with
+typed arrays instead of parsing text at startup. `readFileBytes` is synchronous
+and blocks the current frame while reading the file.
 
 A view such as a `Float64Array` needs its offset to be a multiple of its
 element size. The array that `readFileBytes` returns may start at any offset,

@@ -86,10 +86,9 @@ mod.OnFrame(func(frame *mod.FrameEvent) {
 </Samples>
 
 In each sample, the `pad` command calls `watchControllers(true)` on the player
-who runs it. The frame handler then picks the first device whose
-`info.gamepad` is true, for the reason given under Devices, and reads its right
-stick only while the entry's `stream` is `live`, for the reason given under
-Stream.
+who runs it. The frame handler picks the first device with `info.gamepad` set
+(see [Devices](#devices)) and reads its right stick only while `stream` is
+`live` (see [Stream](#stream)).
 
 The client opens the devices only while the mod watches them. It closes them
 when the mod calls `watchControllers(false)` or the player leaves. When a
@@ -135,19 +134,17 @@ stale input.
 | `none`        | No client streams the player's devices yet: none is linked, the link dropped, or it has not answered. |
 
 The client answers each watch at once, so a mod reads `opening` or
-`unavailable` within a frame rather than waiting on `none`. A client whose
-controllers are unavailable tries again when it is next asked: when the
-player's client links again, or when a mod watches the player after every
-earlier watch of them has ended.
+`unavailable` within a frame rather than waiting on `none`. A client with unavailable controllers retries on its next link or when a new
+watch starts after all prior watches on that player have ended.
 
 In a flight or driving mod, treat any stream other than `live` as the pilot
 letting go: hold the craft's attitude and cut the throttle, as Modlock's
 `fpv-drone` example does.
 
-The client reads the devices through SDL3. It loads a copy beside its own
-executable first. Otherwise, on Windows it downloads SDL's own `SDL3.dll`, on
-Linux it uses the system's library or the one the Steam client ships, and on
-macOS it uses the system's library, such as Homebrew's `sdl3`.
+The client reads controllers through SDL3, preferring a copy beside the client
+binary. Otherwise, it downloads `SDL3.dll` on Windows, uses the system or
+Steam-bundled library on Linux, or uses the system library (such as Homebrew's
+`sdl3`) on macOS.
 
 ## Trying it without a device
 

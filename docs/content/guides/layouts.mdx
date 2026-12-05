@@ -10,14 +10,15 @@ draws every other element from the typed tree in
 and when the player presses one, the press comes back to the element's
 `onPress`. The host clears an interface when the player leaves or the mod stops.
 
-- A layout without content to load draws an empty panel and logs one line in
-  the game's console.
+- A layout whose content is not mounted draws an empty panel and logs a warning
+  to the game console.
 - The `modlock dev` preview page draws the layout from the mod's latest build,
   with its panels, inline styles and style sheets, and runs its scripts,
   snippets, tooltips and drags. Its sheets see the game's base `@define`
   names from `citadel_base_styles.css`, such as `sans` and `goldColor`. The
-  page serves each layout at `/layout/<mod>/<path>`, where `<mod>` is the
-  mod's slug or its whole addon name, as a game path to the layout names it.
+  preview server serves each layout at `/layout/<mod>/<path>`, where `<mod>`
+  is the mod's slug or full addon name and `<path>` matches the layout's game
+  path.
 - A host with its own interface script loads layouts by passing `Layouts` to
   the `Drawing` in `panorama/src/draw.ts`. `AddonLayouts`, for example, loads
   each layout from the `addon` that the screen's tree names. Modlock's own
@@ -41,8 +42,8 @@ the game logs one line.
 
 ## Hand values to a layout
 
-Your mod hands values to a layout in two ways, through the `data` of the
-layout's own element and through routes. `route(player, 'scores', scores)`
+Your mod passes values to a layout either via the `<layout>` element's `data`
+prop or via routes. `route(player, 'scores', scores)`
 hands its value to every layout your mod shows that player, so several layouts
 share one value without a parent passing it down. A value travels as JSON, and
 the layout sees a change only when your mod sends a different value.
@@ -108,10 +109,9 @@ the payload must be at most 180 bytes of UTF-8. Each player gets a burst of 8
 presses, which refills at 4 a second. Once the mod stops, the server accepts no
 presses.
 
-`press` returns false and logs a line when it will not send a press. That
-happens for an action the server would refuse, a payload over 180 bytes, or a
-layout the renderer did not name. When the server refuses a press, it writes
-the press to its log. A layout may still run its own console commands.
+`press` returns `false` and logs an error if the action is invalid, the payload
+exceeds 180 bytes, or the renderer did not register the layout. When the server
+rejects a press, it logs it. A layout can still run its own console commands.
 
 `modlock dev` and `modlock play` in the sandbox draw a layout's panels but run
 none of its scripts, so a press happens only in the game.
@@ -164,11 +164,10 @@ panels anew, the renderer finds them all again and applies every binding. An
 `id` that does not match a panel in the layout logs one line in the game's
 console, and the other bindings still apply.
 
-A press on a bound panel reaches the mod as a press of the layout, with the
-panel's `id` as the action and without a payload. Once a layout has any binding,
-the server accepts presses only from its bindings that have `onPress`, so it
-refuses a press that the layout's script sends with `Modlock.press` and a press
-from a panel your mod stopped binding. A layout has at most 64 bindings. Each
+Pressing a bound panel triggers the layout's action with the panel's `id` and no
+payload. When a layout has any `bindings`, the server accepts presses only from
+bound panels with `onPress`, rejecting `Modlock.press` calls from scripts and
+presses from unbound panels. A layout has at most 64 bindings. Each
 one binds a different panel, chosen by an `id` of up to 64 letters, digits, `_`,
 `-` and `.`. A binding's text, token, classes and image are held to the same
 limits as an element's.
@@ -180,10 +179,9 @@ The game draws interfaces with the renderer in
 
 - The renderer is the layout `panorama/layout/modlock/ui.xml` and its script,
   which a client content package installs as `scripts/modlock/ui.js`, beside
-  the layout library `scripts/modlock/layout.js`. The `modlock` command line in a release
-  has the library built in. `go run ./cmd/modlock-library` builds the library
-  from source into `js/built`, and the next build of the command line embeds
-  it.
+  the layout library `scripts/modlock/layout.js`. Release builds of the
+  `modlock` CLI embed the library. To rebuild it from source into `js/built`,
+  run `go run ./cmd/modlock-library` before building the CLI.
 - The game keeps a client content package, and the layout in it, loaded from
   one match to the next. The renderer draws over the HUD.
 - `modlock dev` and `modlock play` serve the local player's interfaces on

@@ -11,10 +11,10 @@ keeps to 64 frames a second and players do not time out.
 
 ## Frames over the allowance
 
-The host keeps a debt for each mod. Each frame handler adds the wall time it
-took, including the game calls it makes, and each moment that passes pays off
-half of its length. While the mod owes 8 ms or more, the host skips its frame
-handler. A slow handler still runs to its end.
+The host tracks a time debt for each mod. Each frame handler adds its wall time
+(including host calls), and the debt decays at half the rate of elapsed wall
+time. While the debt is 8 ms or more, the host skips the mod's frame handler,
+though an already-running slow handler finishes normally.
 
 So a mod skips frames in proportion to how far it runs past half of the
 server's time:
@@ -40,7 +40,7 @@ At most once a minute, while the mod is skipping, the host logs a line such as:
 
 | Part                                | Means                                                                                              |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `skipped 2862 of 3906 frames`       | The frames the mod missed since the last line, of those due since then. A minute has 3,840 frames. |
+| `skipped 2862 of 3906 frames`       | Skipped frames out of those scheduled since the last log line (one minute is 3,840 frames).      |
 | `the slowest took 258 ms`           | The wall time of the slowest frame since the last line.                                            |
 | `Frame took 230 ms`                 | The processor time of that frame. Time the server spent waiting, as on a page fault, is not in it. |
 | `59 ms of it in host calls`         | The part spent in game calls, such as `giveModifier` or `findEntities`.                            |

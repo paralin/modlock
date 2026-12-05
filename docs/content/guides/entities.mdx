@@ -293,11 +293,10 @@ if err == nil {
 
 </Samples>
 
-The sample passes `subclass` because `npc_trooper_boss` reads a game data entry
-while it spawns, and `subclass` is that entry's name. Without a subclass, the
-host looks for an entry named after the class. There is no entry named
-`npc_trooper_boss`, and spawning without an entry crashes the server, so the
-host rejects the call and suggests a valid subclass.
+The sample passes `subclass` because `npc_trooper_boss` requires a game data
+entry on spawn. Without it, the host looks up `npc_trooper_boss` by default,
+which does not exist and would crash the server, so the host rejects the call
+and suggests a valid subclass.
 
 Each value you pass to `fireInput` must already have the type its input takes,
 because an input does not convert text. `Alpha` takes an integer, and `Color`
@@ -311,10 +310,9 @@ inputs. `fireInput` returns false for an input the entity does not have. For
 either failure, the host logs why, and in Go both calls return an error. Only
 that call fails, and the rest of your mod keeps running.
 
-Before it creates anything, the host looks up which class the designer name
-creates. Only a hero can own an ability, item or weapon, and a standalone one
-would crash the server on its first think or removal. So the host refuses to
-spawn one standalone and directs you to `giveItem` and `replaceAbility`.
+Before creating an entity, the host checks its class. Abilities, items, and
+weapons require a hero owner and would crash the server if spawned standalone,
+so the host refuses them and directs you to `giveItem` and `replaceAbility`.
 `spawnNpc` and `createPickup` build on the same call: `spawnNpc` accepts any
 unit class the server knows and rejects `lane` for classes without `m_iLane`.
 

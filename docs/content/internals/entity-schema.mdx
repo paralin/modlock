@@ -58,10 +58,9 @@ the dump of build 6839, with the survey from build 6774:
 | `survey.json`   | What creating each designer name did on a dedicated server  | 1,236 constructions of 1,191 names (build 6774)                               |
 
 The first three files come from the game's own registries: the schema system,
-the entity factories with their data descriptions, and the console. Nothing in
-them is written by hand, so after a game update you take a new dump in place of
-editing them. `survey.json` comes from a separate run, described under The
-survey.
+the entity factories with their data descriptions, and the console. Nothing in them is handwritten; regenerate the dump after a game update rather
+than editing them. `survey.json` comes from a separate run, described under
+[The survey](#the-survey).
 
 - **Schema classes.** `schemas.json` lists each class under its module, and the
   `server` module contains the entity classes. A field has its name, its type as

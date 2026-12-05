@@ -43,9 +43,9 @@ four required fields:
 "map": "hl_parry_ball"
 ```
 
-`modlock dev` and `modlock play` start the server on the first map in the mod's
-list that is in the game's `citadel/maps`. When the mod leaves `map` out, the
-server starts on `dl_midtown`, both on your PC and on hyperline.gg.
+`modlock dev` and `modlock play` start the server on the mod's configured map
+if it exists in `citadel/maps`. If `map` is omitted, the server defaults to
+`dl_midtown` both locally and on hyperline.gg.
 
 A mod plays on the stock Deadlock map, `dl_midtown`, or on a custom map. To use
 a custom map, name it `hl_<name>` and place the compiled map in
@@ -71,20 +71,17 @@ each player's game still moves its hero by Deadlock's stock movement rules. So a
 player's game predicts its own movement the stock way, and the server corrects
 it.
 
-A mod's movement model moves only the heroes of the players the mod serves.
-When a host runs several mods side by side, each for some of the server's
-players, each mod's model moves its own players, and the players of a mod
-without one keep the game's own movement. A player who moves to another mod
-takes that mod's movement on the next tick. When the host nests one mod's
-players inside another's, as a room around the games seated in it, the
-innermost mod with a movement model moves each player, and a mod that takes
-over the same players from another moves them from the next tick.
+A movement model applies only to the players served by that mod. When multiple
+mods run side by side on the same host, each mod's model controls its own
+players, while mods without a movement model keep default game movement. If a
+player switches mods, the new mod's movement takes effect on the next tick. When
+mods are nested (such as a lobby mod around individual game mods), the innermost
+mod with a movement model controls the player.
 
-Two configurations are not supported. A second mod whose movement model serves
-every player fails to start its movement while another such mod runs. Two mods
-whose players overlap without one mod's players holding the other's still move
-every player, but which of them moves a shared player is arbitrary, and the
-host logs a warning naming both.
+Two configurations are unsupported: a second global movement mod fails to start
+while one is already running, and two partially overlapping mods (neither a
+subset of the other) log a warning and apply whichever model happens to win for
+shared players.
 
 ### Step modules
 
@@ -124,13 +121,11 @@ The region holds, little-endian:
 | 344    | Camera origin (3 x f32), written by `view`                 |
 | 356    | Camera pitch, yaw and roll in degrees (3 x f32), by `view` |
 
-The input axes are the player's command as their game sent it. The game's own
-movement keeps the forward axis only while forward or back is held, the left
-axis only while left or right is held, and treats a value of 10 or more, or one
-that is not finite, as 0. A step module gets the values before any of that, so
-a game that sets the axes without the movement buttons, such as one driven by a
-gamepad's sticks, reaches the module, and the module decides what a value out
-of range means.
+The input axes contain the raw values sent by the client. Default movement zeros
+the forward and left axes unless their movement buttons are held, and clamps
+values ≥ 10 or non-finite values to 0. A step module receives the raw values
+before this filtering, so analog inputs (such as gamepad sticks) arrive intact
+and the module handles out-of-range values itself.
 
 Each command steps in a fresh instance, so nothing but the block carries over
 between commands, and a step is a pure function of its input: the same module
@@ -138,22 +133,20 @@ gives the same bytes on every machine. A step that traps, runs past its fuel of
 about a million instructions, returns a position that is not finite or a block
 over 256 bytes hands that hero back to the game's own movement and logs once.
 
-A player's game that runs the same module can predict its hero with it. It
-reports the module it holds with the console command `modlock_step_module`
-followed by the module's SHA-256 in hex. To a player whose report matches the
-build's module, the server sends the hero's block as the user message
-`CUserMsg_CustomGameEvent` named `modlock_step_state`: after each command it
-steps, and as a released block when the hero returns to the game's own movement.
-The message's data is a command number (i32), the command a running block
-follows or the first one a released block hands back, then the kind, 1 for
-running and 0 for released (u8), and the block's bytes.
-`modlock/step/step_channel.h` encodes and decodes both.
+A client running the same step module can enable client-side prediction by
+sending `modlock_step_module <sha256-hex>`. When the hash matches the server's
+module, the server streams the hero's state block via the
+`CUserMsg_CustomGameEvent` user message `modlock_step_state` after each stepped
+command (and once with a released marker when returning to default movement).
+The payload is: command number (`i32`, the command the block follows or the
+first command handed back), kind (`u8`: `1` for running, `0` for released), and
+the block bytes. `modlock/step/step_channel.h` encodes and decodes this format.
 
-A predicting game that finds the player's entity camera open places that camera
-at the pose `view` writes for its newest predicted command, every frame, so a
-camera that follows the module's own state, such as a drone's attitude, moves
-without waiting for the server. The server still places the camera itself, so a
-mod that uses `view` places it at the same pose.
+When client-side prediction is active and the entity camera is open, the client
+positions the camera every frame using the pose written by `view` for the latest
+predicted command, eliminating server round-trip lag for custom camera states
+(such as a drone's attitude). The server also positions the camera from `view`,
+so both sides stay in sync.
 
 Each time a hero lands, the mod's `onLanded` handler gets
 the player and anyone they landed on.
@@ -395,14 +388,12 @@ logs which provider answers each declared service, a fixture or nobody. In the
 game, it writes the fixtures to a file and passes the file's path to the host
 with `--fixtures`. Each fixture answers only its own mod.
 
-`modlock play --forward-services <origin>` answers the mod's declared services
-from the server at that origin, in place of fixtures, in the game only. Each
-call the mod starts goes from the host over `--control` to `modlock play`.
-`modlock play` posts the call to `<origin>/api/mods/services/call` with the
-session that `modlock login` saved. It reads that session again for each call,
-and hands the answer back to the host. `modlock play` never signs in itself.
-Without a saved session for that origin, the call fails, and its error mentions
-`modlock login`.
+`modlock play --forward-services <origin>` routes service calls to `<origin>`
+instead of local fixtures (in-game only). The host forwards each call over
+`--control` to `modlock play`, which POSTs it to
+`<origin>/api/mods/services/call` using the session saved by `modlock login`
+and returns the response to the host. If no session is saved for that origin,
+the call fails and prompts you to run `modlock login`.
 
 The origin must be https, or http on 127.0.0.1. A forwarded service answers only
 the calls started with `callServiceLater`, and at most 8 calls wait on the

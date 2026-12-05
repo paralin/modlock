@@ -167,12 +167,10 @@ or the server does.
 Start the recording from a setting players choose, so a lobby records only when
 its leader asks.
 
-The recording is saved as `citadel/<name>.dem` on the PC or server that runs
-the game. When a lobby plays on its leader's PC, the leader has the file. Every
-game of a `dedicatedOnly` [placement](/reference/manifest#placement) runs on one
-of Hyperline's game servers. When the game runs on one of Hyperline's game
-servers, the file is saved on that server, which players cannot access, so ask
-for the file in the
+The recording is saved as `citadel/<name>.dem` on the host running the match.
+For a lobby hosted on the leader's PC, the leader has the file. For a
+`dedicatedOnly` [placement](/reference/manifest#placement) running on Hyperline's
+servers, players cannot access the file directly, so ask for it in the
 [Hyperline Discord](https://discord.gg/DCErWrCFvh) after the session.
 
 ## Limits

@@ -108,9 +108,9 @@ You can also find a connection from a Steam ID, and make a Player from a slot:
 | Python     | `modlock.connection(steam_id)`, a number above 65535 | `modlock.Player(slot)`     |
 | Go         | `mod.ConnectionOfSteamID(steamID)`                   | `mod.PlayerOf(slot)`       |
 
-Each of these gives the connection or Player for whoever holds the slot now. In
-Go, the zero `mod.Player` does not stand for any player. The same `connection`
-call also takes a player or a slot.
+Each lookup returns the current holder of that slot. In Go, the zero
+`mod.Player` represents no player. `connection()` also accepts a `Player` or
+slot.
 
 ### Roles
 
@@ -197,13 +197,12 @@ func init() {
 
 </Samples>
 
-The leave handler keys by `connection.player`, because a connection does not
-work as a key. Python cannot hash a connection, and in the other languages the
-same player's connection can be a new value in each list. A person who takes
-the slot someone else left is a new Player, so they never inherit the old
-player's entry. The leave arrives before the player list drops the player who
-left, so `connection.player` still finds their entry. Deleting that entry keeps
-the map from growing to an entry for everyone who ever played.
+Key by `connection.player` rather than `connection`, because `Connection`
+objects are not hashable in Python and may be recreated on each `players()` call
+in other languages. A new player taking a vacated slot gets a new `Player`
+value, so they never collide with the previous occupant's entry. Delete entries
+in `onPlayerLeave` (which fires before the player is removed from `players()`)
+to prevent the map from leaking.
 
 ## Read the hero
 
@@ -294,17 +293,15 @@ _ = p.Heal(250)
 
 ## Start on the player's own hero
 
-The game's own hero picker starts each player on the hero they last chose in
-their hideout. A mod that seats players itself can do the same with
-`preferredHero`. It asks the client, then gives back the hero's identifier,
-which `selectHero` takes. It gives nothing when the client gives no hero
-within 10 seconds, or when the player left while it waited, so leave the
-player to choose their hero then. The player may also pick a hero while the
-client answers, so select only for a player who still has none. A player who
-reconnects comes back through `onPlayerReturn` rather than `onPlayerJoin`, so
-run the same selection from both; the check for a hero skips a returning
-player who kept theirs. In the samples, `team` is the side the mod seats the
-player on.
+The game's hero picker defaults each player to the hero they last selected in
+the hideout. A mod that seats players directly can do the same with
+`preferredHero`, which queries the client and returns a hero ID for
+`selectHero`. It returns nothing if the client does not respond within 10
+seconds or if the player disconnects; in that case, let the player pick
+manually. Because a player may pick a hero before the query resolves—or already
+have one when reconnecting via `onPlayerReturn`—call `selectHero` only when
+`player.pawn()` is still empty, and run the helper from both `onPlayerJoin` and
+`onPlayerReturn`. In the samples below, `team` is the target team.
 
 <Samples>
 

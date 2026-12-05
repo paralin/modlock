@@ -50,10 +50,9 @@ which delivers the mod's `Serve` event to the handler. Each service defines its
 methods and the encoding of their payloads. A mod cannot be called while it is
 calling the host.
 
-An interpreted mod's built `mod.json` lists a runtime, such as
-`RUNTIME_QUICKJS`, in place of a module. The host runs the interpreter module
-that comes beside `modlock-host`, and passes the mod's source to it in the start
-event.
+An interpreted mod's built `mod.json` lists a runtime (such as `RUNTIME_QUICKJS`)
+instead of a `.wasm` module. The host loads the interpreter module installed
+beside `modlock-host` and passes the mod's source in the start event.
 
 ## Message packages
 

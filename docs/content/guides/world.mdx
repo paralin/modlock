@@ -237,7 +237,7 @@ A spot is a base map plus the solid objects players placed on it. The example
 mod in
 [`examples/dropper`](https://github.com/paralin/modlock/tree/master/examples/dropper)
 lets players build a spot on Midtown. `/build` opens the catalog of objects, and
-every player drops into the same spot. The document at
+every player drops into the same spot. The protobuf schema in
 [`mod/spot/spot.proto`](https://github.com/paralin/modlock/blob/master/mod/spot/spot.proto)
-stores a spot with each model path and builder written once, so a few hundred
-objects fit in a few kilobytes.
+deduplicates model paths and builder IDs, so a few hundred objects fit in a few
+kilobytes.

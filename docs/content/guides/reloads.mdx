@@ -43,8 +43,8 @@ repay it. See
 
 ## Restart a running mod
 
-A program that hosts mods can restart one in place with
-`WasmHost::Restart(mod)`, without restarting the server. It might do this when a
+A host can restart a mod in place with `WasmHost::Restart(mod)` without
+restarting the server. It might do this when a
 mod's frames have grown slow over a long game. The restart runs on the mod's
 next frame. A new instance of the running build starts, and all in-memory state
 from the previous instance is discarded. The new instance receives `onWorld` and

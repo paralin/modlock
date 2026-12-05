@@ -223,12 +223,11 @@ show(
 
 ## Heroes left behind
 
-Swapping a player's hero, or moving them to the spectators and back, can leave
-the old hero without a player controlling it. The game still revives that hero
-on its own timer. A hero belongs to a player while the player's controller
-points to it, so a player who joins or spectates keeps their hero. A hero that
-belongs to nobody is a stray. Once a stray has belonged to nobody for
-`strayGraceSeconds`, `Strays` kills it once and blocks its respawn permanently.
+Swapping a player's hero or moving them to spectators and back can leave the old
+hero unowned, and the game will still respawn it on its own timer. A hero
+remains owned as long as a player's controller points to it (even while
+spectating). Any unowned hero is a stray; once it remains unowned for
+`strayGraceSeconds`, `Strays` kills it and permanently blocks its respawn.
 The sweep checks once a second, with one entity listing and two field reads for
 each hero. Keep one `Strays` and call `sweep(now)` each frame:
 

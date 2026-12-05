@@ -1,6 +1,6 @@
 ---
 title: Building Modlock
-description: Build the command line, the host and the libraries from source.
+description: Build the CLI, the host, and the libraries from source.
 ---
 
 To build Modlock, you need Go, CMake 3.24+ and a C++23 compiler. CMake downloads
@@ -17,9 +17,8 @@ ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PWD/build/sdk"
 ```
 
-Protobuf and abseil take a long time to build, so the `jobs` line sets the build
-to use half the cores. Using half the cores keeps the machine usable while the
-build runs.
+Protobuf and abseil take a long time to build, so `jobs` limits the build to
+half the cores to keep the machine usable.
 
 The native tests build into two binaries: `modlock_tests` (requires only the
 SDK) and `modlock_mod_tests` (runs built example mods, requiring Go and the
@@ -79,19 +78,17 @@ cd modlock
 go build -o "$(go env GOPATH)/bin/modlock" ./cmd/modlock
 ```
 
-Build without `-trimpath`, because the command finds the checkout through the
-paths compiled into it. The command then builds the TypeScript library in
-[`js/`](https://github.com/paralin/modlock/tree/master/js), the renderer and the
-preview page from the checkout, so your mods use the checkout's library. A
-command built from Modlock source in the Go module cache, as `go install` builds
-it, does the same from that source, and caches the result. A release build has
-the library built in, and copies it into your user cache the first time it needs
-it. After a `git pull`, build the command again.
+Build without `-trimpath` so the CLI can locate the checkout from its compiled
+paths. It will then build the TypeScript library in
+[`js/`](https://github.com/paralin/modlock/tree/master/js), the renderer, and the
+preview page directly from your checkout. A CLI built via `go install` does the
+same using the Go module cache and caches the result, whereas a release binary
+bundles the library and extracts it to your user cache on first use. Rebuild the
+CLI after each `git pull`.
 
-A command built from source cannot download the host from a release, so set
-`MODLOCK_HOST` to a `modlock-host.exe`. The sandbox needs it too, because it
-runs the interpreters that come beside the host. For a checkout of a release, or
-one close to a release, unpack that release's host:
+A CLI built from source cannot download a release host, so set `MODLOCK_HOST` to
+a `modlock-host.exe` binary (the sandbox also needs the interpreters beside it).
+For a checkout near a release, unpack that release's host:
 
 ```sh
 curl -LO https://github.com/paralin/modlock/releases/latest/download/modlock-host-windows-x64.zip
@@ -102,9 +99,8 @@ cd my-mod
 modlock dev
 ```
 
-On Windows, build `modlock.exe` the same way, and set `$env:MODLOCK_HOST`. Build
-the host from the same checkout when you change the host itself, which is the
-C++ under `src/`. `scripts/win-build.ps1` installs it in `build-win/sdk/bin`,
-and `scripts/proton-build.sh` installs it in `build-proton/sdk/bin`. Build the
-host from the checkout too when the checkout's library is newer than a release,
-because a release's host may not have every call that a newer library makes.
+On Windows, build `modlock.exe` the same way and set `$env:MODLOCK_HOST`. Rebuild
+the host (the C++ code under `src/`) from the same checkout whenever you modify
+it or when the checkout's library adds host calls missing from the latest
+release. `scripts/win-build.ps1` installs the host to `build-win/sdk/bin`, and
+`scripts/proton-build.sh` installs it to `build-proton/sdk/bin`.

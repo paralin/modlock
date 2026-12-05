@@ -35,10 +35,9 @@ Every build bundles your mod for QuickJS, an interpreter that runs any
 JavaScript with fast build times. Set `"runtime": "RUNTIME_WASM"` in `mod.json`
 if your mod's frame handlers are too slow. With that field set, `modlock
 publish` compiles the mod ahead of time to WebAssembly with
-[scriptc](https://scriptc.dev), which `modlock` downloads the first time it
-needs it. The compiled mod that this produces is the WebAssembly build. The
-compiled mod runs about 2.5 times faster than the QuickJS bundle, but
-compilation takes around a minute and a few gigabytes of memory. Run `modlock
+[scriptc](https://scriptc.dev), which `modlock` downloads on first use. The
+resulting WebAssembly build runs about 2.5× faster than the QuickJS bundle,
+though compilation takes around a minute and a few gigabytes of memory. Run `modlock
 build --release` to test the WebAssembly build before publishing.
 
 In the WebAssembly build, a file with `.wasm` before its extension overrides the

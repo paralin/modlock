@@ -87,16 +87,14 @@ const ball = create('citadel_hideout_ball', { position })
 ball?.inputSetScale(9)
 ```
 
-The sample sends the input in place of passing the spawn keys `scale` or
-`ModelScale`. Those keys set the same scale before the entity spawns. But an
-entity whose game data sets its own model scale replaces them while it spawns.
+The sample sends `SetScale` instead of passing the `scale` or `ModelScale` spawn
+keys, because an entity whose game data defines a model scale overrides those
+keys during spawn.
 
-The hideout ball shows both the keys being replaced and the input holding. Its
-model spans ±7 units, and its game data sets a model scale of 3, which gives it
-a radius of 21. With either key, its collision stayed at 21 units. After
-`inputSetScale(9)`, a trace meets it at 63 units, and for every scale from 0.5
-to 9, a trace meets it at 7 times the scale. So use the input for a scale that
-must hold.
+For example, `citadel_hideout_ball` has a ±7-unit model and a game-data scale
+of 3 (radius 21). Spawn keys leave its collision radius at 21, whereas
+`inputSetScale(9)` scales the trace radius to 63 (7× the scale for any value
+from 0.5 to 9). Use `inputSetScale` whenever a scale change must stick.
 
 ## Fields
 
@@ -159,9 +157,9 @@ The host checks the requested type against the type the schema declares for the
 field, and refuses a mismatch with a message that gives both types. A call
 that requests a type reads fields of these schema types:
 
-- Any number type, a boolean or a handle reads a field that holds a number,
-  boolean, enum, handle or boxed number such as `GameTime_t`. The value is cut
-  to the requested type's size.
+- Any number type, boolean, or handle reads a field that holds a number,
+  boolean, enum, handle, or boxed number such as `GameTime_t`. The value is
+  truncated to the requested type's size.
 - `vector` reads a `Vector`, `VectorWS` or `QAngle`.
 - `string` reads a `CUtlString` or `CUtlSymbolLarge` field, and never writes
   one.

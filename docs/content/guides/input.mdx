@@ -113,7 +113,6 @@ mod.After(5*time.Second, func() { _ = mod.BlockInput(0) })
 
 </Samples>
 
-Each blocking call replaces the whole set of blocked buttons, so pass every
-button you still want blocked. A call without buttons, such as the sample's
-second call, which passes `0n`, `0` or `modlock.Buttons(0)` depending on the
-language, unblocks every blocked button.
+Each `blockInput` call replaces the entire set of blocked buttons, so include
+every button you want to keep blocked. Passing `0` (`0n` in TypeScript,
+`modlock.Buttons(0)` in Python) unblocks all buttons.

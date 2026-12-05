@@ -235,9 +235,8 @@ mod.OnFrame(func(frame *mod.FrameEvent) { cast.Frame(frame.GetTimeSeconds()) })
 On each frame, `Cast` reads each member's hero once. At most once per second, it
 retries applying any desired hero, team, or respawn delay that has not taken
 effect yet. `Cast` tracks joins and leaves from host player events, so on frames
-with no membership changes it does not scan the player list. Read each
-member's hero from `Cast`, which has already read it this frame, instead of
-querying the game again:
+with no membership changes it does not scan the player list. Read each member's hero from `Cast` instead of querying the game again, since
+`Cast` already caches it for the frame:
 
 | TypeScript and Luau | Python      | Go        | Returns                                   |
 | ------------------- | ----------- | --------- | ----------------------------------------- |
@@ -287,9 +286,9 @@ deadline.
 A player who disconnects does not need the sweep, because a disconnect fires
 [`onPlayerLeave`](/guides/events#joins-and-leaves) with `disconnected` true and
 drops the player from the player list. So remove the player from your own teams
-and rounds in that handler. The sweep sees only slots that the server put a
-player in. A connection attempt that never got that far, which the `status`
-command shows with id 65535, does not have a slot a mod can kick.
+and rounds in that handler. `Stragglers` sees only occupied player slots; pending connections that have not
+been assigned a slot (shown as id `65535` in `status`) cannot be kicked by a
+mod.
 
 ## Vectors and HUD text
 

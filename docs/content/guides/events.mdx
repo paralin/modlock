@@ -116,11 +116,11 @@ slot -1 means a non-player unit.
 | `onChat(handler)`                                   | On the frame after each chat line, with `all` for all chat.                                |
 | `onPing(handler)`                                   | Before each ping reaches anyone, to block it or mute its voice; see [Pings](#pings).       |
 | `onStart(handler)`                                  | When the server starts the mod, with the words after `--` on the command line.             |
-| `onWorld(handler)`                                  | As each world loads, with its map, and at start if one already loaded.                     |
+| `onWorld(handler)`                                  | As each world loads, with its map name, and at start if a world is already loaded.         |
 | `onFrame(handler)`                                  | Once per server frame.                                                                     |
 | `onPlayerJoin(handler)`                             | As each player finishes joining, and at start for each player already joined.              |
 | `onSpawn(handler)`                                  | When a player's first hero enters play and on each respawn, with the hero.                 |
-| `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a joined player's connection drops while the game holds their seat; when they return. |
+| `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a player disconnects while the game holds their seat; when they reconnect.            |
 | `onPlayerLeave(handler)`                            | Once per joined player whose seat ends, while their hero can still be read.                |
 | `onDamage(handler)`, `onDamaged(handler)`           | Before each hit lands, to block or change it; after it lands.                              |
 | `onKill(handler)`                                   | After each hit that kills a hero or a unit; see [Damage](/guides/damage#react-to-a-kill).  |
@@ -341,9 +341,8 @@ depends on the event:
 - `target` is the other entity, such as the victim of a kill.
 - `ability` is the entity that the event gives as its source.
 
-An entity field the game does not fill is 0. The events below have been seen in
-a running game. When one of them has a typed call for the same moment, use the
-call, which gives each field its own name:
+Unfilled entity fields default to `0`. The events below have been observed in a
+running game; prefer the typed handler when one exists:
 
 | Event                | Fills                                           | Typed call      |
 | -------------------- | ----------------------------------------------- | --------------- |
@@ -420,8 +419,7 @@ for heals that a mod applies with `heal()`, or for a heal on a target already at
 full health. Subscribe to the `PRE_UNIT_HEALED`
 [modifier event](#casts-and-modifier-events) to see regeneration ticks. It fires
 before every heal and every regeneration tick, but does not give the amount.
-All four events, for heals, levels, melee swings and parries, are delivered
-before the next frame.
+Heal, level, melee, and parry events are delivered before the next frame.
 
 | Field            | On           | Holds                                                                             |
 | ---------------- | ------------ | --------------------------------------------------------------------------------- |
@@ -515,10 +513,10 @@ mod.OnPing(func(ping *mod.PingEvent) *mod.PingResult {
 
 </Samples>
 
-A handler can instead mute the ping's voice line for some players, and leave
-them its marker and sound. `muteVoice` lists those players by slot. The game
-puts the voice line's name in the ping, and each player's game client speaks the
-line. So a muted player hears nothing of it, while the others hear it as usual.
+Instead of blocking a ping, a handler can mute its voice line for specific
+player slots via `muteVoice` while keeping its marker and sound. Because each
+client plays the voice line locally, muted players hear nothing while others
+hear it normally.
 This mod lets each player type `/mutepings <name>` to mute the ping voice lines
 of another player:
 
@@ -599,11 +597,10 @@ mod.OnPing(func(ping *mod.PingEvent) *mod.PingResult {
 
 </Samples>
 
-The handler runs inside the server's handling of the ping, so it must answer
-at once. Put other work, such as a message to the player, in a timer. When
-several handlers answer, the first one that blocks the ping decides. When none
-blocks it, each player that any handler mutes gets the ping without its
-voice.
+The handler runs synchronously during ping processing, so it must return
+immediately; defer other work, such as sending a chat message, with a timer. If
+any handler blocks the ping, the ping is blocked. Otherwise, `muteVoice` lists
+from all handlers are combined.
 
 | Field     | Meaning                                                                     |
 | --------- | --------------------------------------------------------------------------- |
