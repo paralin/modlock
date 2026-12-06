@@ -143,12 +143,22 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 			}
 		}
 		now := time.Now()
-		if frame := s.frame(r.epoch.Load(), now); frame != nil {
+		epoch := r.epoch.Load()
+		binding := r.binding.Load()
+		sentFrame := false
+		if frame := s.frame(epoch, now); frame != nil {
 			if err := send(frame); err != nil {
 				return err
 			}
-			if commands != nil {
-				commands(s.command(r.binding.Load(), now))
+			sentFrame = true
+		}
+		if commands != nil && epoch != 0 && (sentFrame || s.cmdDirty || binding != s.cmdBinding) {
+			s.cmdDirty = false
+			s.cmdBinding = binding
+			if sentFrame {
+				commands(s.command(binding, now))
+			} else {
+				commands(s.commandLive(binding, now))
 			}
 		}
 		wait := s.wait(time.Now())
@@ -178,11 +188,14 @@ type stream struct {
 	removed []uint32
 
 	// epoch and focused are what the last frame carried, last when it went,
-	// and dirty whether an input changed since.
-	epoch   uint32
-	focused bool
-	last    time.Time
-	dirty   bool
+	// dirty whether an input changed since the last network frame, and
+	// cmdDirty whether an input changed since the last local command write.
+	epoch      uint32
+	focused    bool
+	last       time.Time
+	dirty      bool
+	cmdDirty   bool
+	cmdBinding *pb.CommandBinding
 
 	// binder applies the current command binding, and keeps its threshold
 	// latches until the binding or its device changes.
@@ -207,6 +220,7 @@ func (s *stream) attach(id uint32) {
 	}
 	s.devices[id] = d
 	s.dirty = true
+	s.cmdDirty = true
 }
 
 // detach closes joystick id and tells the host if it knew the device.
@@ -224,6 +238,7 @@ func (s *stream) detach(id uint32) {
 		s.removed = append(s.removed, id)
 	}
 	s.dirty = true
+	s.cmdDirty = true
 }
 
 // closeAll closes every device.
@@ -250,9 +265,11 @@ func (s *stream) event(ev *sdlEvent) {
 			d.edge(ev.button(), down, pad)
 		}
 		s.dirty = true
+		s.cmdDirty = true
 	default:
 		if kind >= 0x600 && kind < 0x700 {
 			s.dirty = true
+			s.cmdDirty = true
 		}
 	}
 }
@@ -308,6 +325,16 @@ func (s *stream) frame(epoch uint32, now time.Time) *pb.ControllerFrame {
 // second device plugged in does not take over, and a new binding or device
 // starts with every threshold released.
 func (s *stream) command(binding *pb.CommandBinding, at time.Time) *Command {
+	return s.applyCommand(binding, at, true)
+}
+
+// commandLive applies binding to a live SDL read between network frames so the
+// local command sink receives stick updates without waiting for MinInterval.
+func (s *stream) commandLive(binding *pb.CommandBinding, at time.Time) *Command {
+	return s.applyCommand(binding, at, false)
+}
+
+func (s *stream) applyCommand(binding *pb.CommandBinding, at time.Time, fromFrame bool) *Command {
 	// Start a binder for a new binding.
 	if binding == nil {
 		s.binder, s.bound = nil, 0
@@ -329,8 +356,19 @@ func (s *stream) command(binding *pb.CommandBinding, at time.Time) *Command {
 			}
 		}
 	}
-	if d == nil || d.sent == nil || !s.focused {
+	if d == nil {
 		return nil
 	}
-	return s.binder.command(d.sent, at)
+	focused := s.focused
+	if !fromFrame {
+		focused = s.focus.Focused()
+	}
+	if !focused {
+		return nil
+	}
+	st := d.sent
+	if !fromFrame || st == nil {
+		st = d.read(s.lib, true)
+	}
+	return s.binder.command(st, at)
 }
