@@ -861,13 +861,15 @@ slots {
 
 # INetChannelInfo declares GetTimeSinceLastReceived twenty-first (sourcesdk
 # public/inetchannelinfo.h). CNetChan returns the net time less the time of
-# the last packet it received, at least zero.
+# the last packet it received, at least zero. Slot 4 has the same body with
+# a field 16 bytes higher, so only the field offset tells the two apart, and
+# the pattern keeps it: a CNetChan layout change needs a new pattern.
 slots {
   id: "net-channel.time-since-last-received"
   module: "networksystem.dll"
   class_name: "CNetChan"
   index: 20
-  pattern: "F2 0F 10 05 ?? ?? ?? ?? 0F 57 C9 F2 0F 5C 81 D0 8E 00 00 66 0F 5A C0 F3 0F 5F C1 C3"
+  pattern: "F2 0F 10 05 ?? ?? ?? ?? 0F 57 C9 F2 0F 5C 81 E0 8E 00 00 66 0F 5A C0 F3 0F 5F C1 C3"
   shape: "float INetChannelInfo::GetTimeSinceLastReceived()"
 }
 # Since game build 6711 a message serializer is a plain record, and
@@ -896,7 +898,7 @@ slots {
   module: "networksystem.dll"
   class_name: "CNetworkMessages"
   index: 3
-  pattern: "48 8B C4 53 48 81 EC 90 00 00 00"
+  pattern: "48 8B C4 53 48 81 EC ?? ?? ?? ?? 48 89 68 08"
   shape: "bool INetworkMessages::UnserializeAbstract(bf_read&, INetworkMessageInternal*, CNetMessage*)"
 }
 
