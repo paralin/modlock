@@ -4,6 +4,7 @@
 package metrics
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strconv"
@@ -41,25 +42,32 @@ func Find(manifest *wasm.Manifest, name string) *metricspb.Metric {
 // Labeled reports whether a call may label metric with label: one of its
 // labels, or empty for a metric without labels.
 func Labeled(metric *metricspb.Metric, label string) bool {
-	if len(metric.GetLabels()) == 0 {
+	labels := metric.GetLabels()
+	if len(labels) == 0 {
 		return label == ""
 	}
-	return slices.Contains(metric.GetLabels(), label)
+	return slices.Contains(labels, label)
 }
 
 // Validate checks the metrics manifest declares.
 func Validate(manifest *wasm.Manifest) error {
+	// Bound the number of declarations.
 	metrics := manifest.GetMetrics()
 	if len(metrics) > limit {
 		return errors.Errorf("mod.json declares more than %d metrics", limit)
 	}
-	for i, metric := range metrics {
+
+	// Check each declaration and reject repeated names.
+	seen := make(map[string]struct{}, len(metrics))
+	for _, metric := range metrics {
 		if err := validate(metric); err != nil {
 			return err
 		}
-		if slices.ContainsFunc(metrics[:i], func(m *metricspb.Metric) bool { return m.GetName() == metric.GetName() }) {
-			return errors.Errorf("mod.json declares metric %q twice", metric.GetName())
+		name := metric.GetName()
+		if _, dup := seen[name]; dup {
+			return errors.Errorf("mod.json declares metric %q twice", name)
 		}
+		seen[name] = struct{}{}
 	}
 	return nil
 }
@@ -82,13 +90,15 @@ func validate(metric *metricspb.Metric) error {
 	if len(labels) > labelLimit {
 		return errors.Errorf("metric %q lists more than %d labels", name, labelLimit)
 	}
-	for i, label := range labels {
+	seen := make(map[string]struct{}, len(labels))
+	for _, label := range labels {
 		if !labelPattern.MatchString(label) {
 			return errors.Errorf("metric %q label %q must be a short word", name, label)
 		}
-		if slices.Contains(labels[:i], label) {
+		if _, dup := seen[label]; dup {
 			return errors.Errorf("metric %q lists label %q twice", name, label)
 		}
+		seen[label] = struct{}{}
 	}
 	return nil
 }
@@ -105,12 +115,14 @@ type key struct {
 
 // Add adds value to metric's total under label.
 func (t *Tally) Add(metric *metricspb.Metric, label string, value float64) {
-	// Combine value with the total by the metric's kind.
+	// Look up the running total, creating the map on first use.
 	if t.totals == nil {
 		t.totals = map[key]float64{}
 	}
 	k := key{metric.GetName(), label}
 	total, found := t.totals[k]
+
+	// Combine value with the total by the metric's kind.
 	switch metric.GetKind() {
 	case metricspb.Metric_KIND_COUNT:
 		total++
@@ -133,8 +145,10 @@ func (t *Tally) Totals() *metricspb.MetricTotals {
 		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(a, b key) int {
-		return strings.Compare(a.name+"\x00"+a.label, b.name+"\x00"+b.label)
+		return cmp.Or(strings.Compare(a.name, b.name), strings.Compare(a.label, b.label))
 	})
+
+	// Copy each total into the message.
 	totals := &metricspb.MetricTotals{}
 	for _, k := range keys {
 		totals.Totals = append(totals.Totals, &metricspb.MetricTotal{Name: k.name, Label: k.label, Value: t.totals[k]})
@@ -144,13 +158,16 @@ func (t *Tally) Totals() *metricspb.MetricTotals {
 
 // Text describes the totals in one line, such as "hud.opened[compact] 3".
 func (t *Tally) Text() string {
-	var parts []string
-	for _, total := range t.Totals().GetTotals() {
-		part := total.GetName()
-		if total.GetLabel() != "" {
-			part += "[" + total.GetLabel() + "]"
+	var text strings.Builder
+	for i, total := range t.Totals().GetTotals() {
+		if i > 0 {
+			text.WriteString(", ")
 		}
-		parts = append(parts, part+" "+strconv.FormatFloat(total.GetValue(), 'g', -1, 64))
+		text.WriteString(total.GetName())
+		if label := total.GetLabel(); label != "" {
+			text.WriteString("[" + label + "]")
+		}
+		text.WriteString(" " + strconv.FormatFloat(total.GetValue(), 'g', -1, 64))
 	}
-	return strings.Join(parts, ", ")
+	return text.String()
 }
