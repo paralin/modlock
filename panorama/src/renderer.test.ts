@@ -2441,6 +2441,25 @@ test('hides the whole HUD but the interfaces and menus that stay', () => {
     expect(panel.visible).toBe(true)
 })
 
+test('live whole HUD hide does not descend into deep hidden subtrees', () => {
+  // Build a deep subtree under a stock panel and count GetChildCount calls on
+  // its deep container during a live hide.
+  const hud = gameHud()
+  const branch = hud.add(hud.souls, 'DeepBranch')
+  const leaf = hud.add(branch, 'DeepLeaf')
+  let deepReads = 0
+  const count = branch.GetChildCount.bind(branch)
+  branch.GetChildCount = () => (deepReads++, count())
+
+  // Hiding the whole HUD collapses the top-level panel without walking deep
+  // descendants in JavaScript.
+  const parts = new HudParts(hud.game, () => 0)
+  parts.hide(HudPart.ALL)
+  expect(hud.souls.visible).toBe(false)
+  expect(leaf.IsValid()).toBe(true)
+  expect(deepReads).toBe(0)
+})
+
 test('a reloaded guard finds every mark the whole HUD walk passes', () => {
   // A guard that hid the whole HUD marks it; a marked panel no finder names
   // any more, deep in the HUD, comes back, and the HUD's mark goes.

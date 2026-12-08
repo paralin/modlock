@@ -65,23 +65,82 @@ export const TICK_SECONDS = 0.1
 export const WALK_SECONDS = 1
 
 /**
- * KEPT_ID names the panels HUD_PART_ALL leaves: the mods' interfaces under
- * Modlock's and Hyperline's panels; the game's chat, the history and text
- * box Enter opens (Chat) and the top bar's bubbles (Team1Chat, Team2Chat);
- * and the menus the player opens with the layers that draw them, as hud.xml
- * lays them out: the escape menu with the party beside it, the hero shop,
- * popups, context menus, tooltips and the cover the game fades in from. A
- * menu the guard hid would still open and take the keys, unseen, so Esc and
- * Enter would seem to do nothing.
+ * KEPT_EXACT_IDS are the exact panel ids HUD_PART_ALL leaves: the game's chat,
+ * the history and text box Enter opens (Chat) and the top bar's bubbles
+ * (Team1Chat, Team2Chat); and the menus the player opens with the layers that
+ * draw them, as hud.xml lays them out: the escape menu with the party beside
+ * it, the hero shop, popups, context menus, tooltips and the cover the game
+ * fades in from. A menu the guard hid would still open and take the keys,
+ * unseen, so Esc and Enter would seem to do nothing.
  */
+const KEPT_EXACT_IDS = [
+  'Chat',
+  'Team1Chat',
+  'Team2Chat',
+  'EscapeMenu',
+  'CitadelPartyContainer',
+  'CitadelHudHeroShop',
+  'PopupManager',
+  'ContextMenuManager',
+  'TooltipManager',
+  'LoadInFadeCover',
+] as const
+
+/** KEPT_PREFIX matches Modlock's and Hyperline's own interface panels. */
+const KEPT_PREFIX = /^(Modlock|Hyperline)/
+
+/** KEPT_ID matches any panel id HUD_PART_ALL leaves. */
 const KEPT_ID =
   /^(Modlock|Hyperline|(Chat|Team[12]Chat|EscapeMenu|CitadelPartyContainer|CitadelHudHeroShop|PopupManager|ContextMenuManager|TooltipManager|LoadInFadeCover)$)/
+
+/**
+ * KEPT_PREFIX_DEPTH is how many levels below hud a live walk scans for
+ * Modlock* or Hyperline* panels without walking the whole HUD tree.
+ */
+const KEPT_PREFIX_DEPTH = 2
 
 /**
  * KEPT_CLASS names the panel HUD_PART_ALL leaves that hud.xml gives no id:
  * the ping and chat wheels, which open while their key is held.
  */
 const KEPT_CLASS = 'RadialsRoot'
+
+/**
+ * NAMED_PART_IDS are the ids of the named HUD parts under hud whose panels the
+ * game draws by its style sheets, checked in O(1) during a live whole-HUD walk
+ * instead of re-running every named finder.
+ */
+const NAMED_PART_IDS: ReadonlySet<string> = new Set([
+  'HudShieldsContainer',
+  'hud_health_bars',
+  'HealthRegenAndTotal',
+  'out_of_ammo_label',
+  'low_ammo_label',
+  'clip_status',
+  'ammo_panel',
+  'gold_and_ap_container',
+  'minimap_persp',
+  'AbilitiesContainer',
+  'hudPlayerStats',
+  'join_team',
+  'ModsContainer',
+  'CitadelHudQuickbuy',
+  'crosshair',
+  'cast_failed_box',
+  'HudEventIndicatorsPanel',
+  'DataFeed',
+  'objectives_health_friendly',
+  'objectives_health_enemy',
+  'friendly_final_objective_container',
+  'enemy_final_objective_container',
+  'hintsPanel',
+  'damage_indicator_offscreen_enemy',
+  'damage_impact',
+  'CitadelHudDamageReport',
+  'hud_hero_testing',
+  'HudExperimentsContainer',
+  'unit_indicators_v2',
+])
 
 /** WALK_LIMIT bounds the panels a walk of the whole HUD looks at. */
 const WALK_LIMIT = 20000
@@ -258,27 +317,66 @@ export const finders: Partial<Record<HudPart, Finder>> = {
 }
 
 /**
+ * isNamedPart reports whether panel is one of the named HUD parts under hud
+ * that the game draws by its style sheets.
+ */
+function isNamedPart(panel: GuardPanel): boolean {
+  if (NAMED_PART_IDS.has(panel.id)) return true
+  return panel.GetParent()?.id === 'TopBar' && !panel.BHasClass('ChatContainer')
+}
+
+/**
+ * findKept finds the panels under hud that stay when hiding HUD_PART_ALL
+ * without walking the whole HUD tree: exact kept ids and KEPT_CLASS use
+ * native lookups, and Modlock* / Hyperline* panels are scanned to
+ * KEPT_PREFIX_DEPTH levels below hud.
+ */
+function findKept(hud: GuardPanel, kept: readonly GuardPanel[]): GuardPanel[] {
+  // Collect the caller's kept panels, exact kept ids, and the radial class.
+  const found = [...kept]
+  for (const id of KEPT_EXACT_IDS) {
+    const panel = hud.FindChildTraverse(id)
+    if (panel) found.push(panel)
+  }
+  found.push(...hud.FindChildrenWithClassTraverse(KEPT_CLASS))
+
+  // Scan shallow levels for Modlock* and Hyperline* panels without descending
+  // into deep game subtrees.
+  const scan = (parent: GuardPanel, depth: number) => {
+    for (const child of children(parent)) {
+      if (KEPT_PREFIX.test(child.id)) found.push(child)
+      else if (depth > 1 && !KEPT_ID.test(child.id)) scan(child, depth - 1)
+    }
+  }
+  scan(hud, KEPT_PREFIX_DEPTH)
+  return found
+}
+
+/**
  * everything returns the game's HUD panels beside the way down to the
  * panels that stay: those KEPT_ID names and kept. Hiding them hides the
- * whole HUD but those. A restore also takes each marked panel the walk
- * passes, so a panel now on the way, or one an earlier guard hid, comes
- * back too.
+ * whole HUD but those. A restore also walks the whole HUD to take each marked
+ * panel it passes, so a panel now on the way, or one an earlier guard hid,
+ * comes back too.
  */
 function everything(hud: GuardPanel, { kept, restoring }: Scope): GuardPanel[] {
-  // Find the panels that stay, level by level, not looking inside them.
+  // Find the panels that stay: a live hide avoids walking the whole HUD tree,
+  // while a restore walks level by level to lift every mark left anywhere.
   const stays = (panel: GuardPanel) =>
     KEPT_ID.test(panel.id) ||
     panel.BHasClass(KEPT_CLASS) ||
     kept.includes(panel)
-  const found = [...kept]
+  const found = restoring ? [...kept] : findKept(hud, kept)
   const marked: GuardPanel[] = []
-  const queue = [hud]
-  for (let next = 0; next < queue.length && next < WALK_LIMIT; next++) {
-    for (const child of children(queue[next]!)) {
-      if (stays(child)) found.push(child)
-      else queue.push(child)
-      if (restoring && child.GetAttributeString(HIDDEN_MARK, '') !== '') {
-        marked.push(child)
+  if (restoring) {
+    const queue = [hud]
+    for (let next = 0; next < queue.length && next < WALK_LIMIT; next++) {
+      for (const child of children(queue[next]!)) {
+        if (stays(child)) found.push(child)
+        else queue.push(child)
+        if (child.GetAttributeString(HIDDEN_MARK, '') !== '') {
+          marked.push(child)
+        }
       }
     }
   }
@@ -439,12 +537,10 @@ export const ALL_MARK = 'modlock_hidden_all'
  */
 export class HudParts {
   /**
-   * walked holds the whole HUD's panels from the last walk, those a named
-   * part claims among them, and when.
+   * walked holds the whole HUD's panels from the last walk, and when.
    */
   private walked: {
     panels: GuardPanel[]
-    named: Set<GuardPanel>
     at: number
   } | null = null
 
@@ -470,8 +566,8 @@ export class HudParts {
     // The whole HUD's go back to their sheets where a named part claims them.
     if (this.hud.GetAttributeString(ALL_MARK, '') === '')
       this.hud.SetAttributeString(ALL_MARK, '1')
-    const { panels, named } = this.walk()
-    for (const panel of panels) hidePanel(panel, named.has(panel))
+    const { panels } = this.walk()
+    for (const panel of panels) hidePanel(panel, isNamedPart(panel))
   }
 
   /**
@@ -524,7 +620,7 @@ export class HudParts {
    * finds a panel the last one did, which now holds a panel that stays,
    * gives it back.
    */
-  private walk(): { panels: GuardPanel[]; named: Set<GuardPanel> } {
+  private walk(): { panels: GuardPanel[] } {
     // Keep the last walk while it is new and whole.
     const now = this.now()
     const last = this.walked
@@ -538,16 +634,12 @@ export class HudParts {
 
     // Walk again, giving back what the walk no longer hides.
     const panels = everything(this.hud, this.scope(false))
-    const named = this.named(false)
     const found = new Set(panels)
     for (const panel of last?.panels ?? []) {
       if (!found.has(panel) && panel.IsValid())
-        restorePanel(
-          panel,
-          named.has(panel) || (last?.named.has(panel) ?? false),
-        )
+        restorePanel(panel, isNamedPart(panel))
     }
-    this.walked = { panels, named, at: now }
+    this.walked = { panels, at: this.now() }
     return this.walked
   }
 }
