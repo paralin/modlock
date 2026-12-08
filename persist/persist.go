@@ -48,6 +48,15 @@ const (
 // namePattern matches a record type or field name.
 var namePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,31}$`)
 
+// Shorter names for the field kinds the rules below switch on.
+const (
+	kindCount  = persistpb.Field_KIND_COUNT
+	kindNumber = persistpb.Field_KIND_NUMBER
+	kindMax    = persistpb.Field_KIND_MAX
+	kindString = persistpb.Field_KIND_STRING
+	kindTags   = persistpb.Field_KIND_TAGS
+)
+
 // Refusal is the error of a call a host refuses: the call broke a rule of
 // its record type or a bound, and the record is unchanged. Its text tells
 // the mod's author which.
@@ -82,22 +91,21 @@ func Validate(manifest *wasm.Manifest) error {
 		return errors.New("mod.json names the persist service but declares no persist record types")
 	case !named && len(types) != 0:
 		return errors.New(`mod.json declares persist record types, so it also names {"name": "persist"} in services`)
-	}
-
-	// Check each type.
-	if len(types) > TypeLimit {
+	case len(types) > TypeLimit:
 		return errors.Errorf("mod.json declares more than %d persist record types", TypeLimit)
 	}
-	seen := make(map[string]struct{}, len(types))
+
+	// Check each type, and that no name is declared twice.
+	seen := make(map[string]bool, len(types))
 	for _, recordType := range types {
 		if err := validate(recordType); err != nil {
 			return err
 		}
 		name := recordType.GetName()
-		if _, duplicate := seen[name]; duplicate {
+		if seen[name] {
 			return errors.Errorf("mod.json declares persist record type %q twice", name)
 		}
-		seen[name] = struct{}{}
+		seen[name] = true
 	}
 	return nil
 }
@@ -128,7 +136,7 @@ func validate(recordType *persistpb.RecordType) error {
 		if _, ok := persistpb.Field_Kind_name[int32(kind)]; !ok || kind == persistpb.Field_KIND_UNKNOWN {
 			return errors.Errorf("persist record type %q field %q kind must be KIND_COUNT, KIND_NUMBER, KIND_MAX, KIND_STRING or KIND_TAGS", name, field)
 		}
-		if declared.GetMaxBytes() != 0 && (kind != persistpb.Field_KIND_STRING || declared.GetMaxBytes() > StringLimit) {
+		if maxBytes := declared.GetMaxBytes(); maxBytes != 0 && (kind != kindString || maxBytes > StringLimit) {
 			return errors.Errorf("persist record type %q field %q maxBytes is for a KIND_STRING field, up to %d", name, field, StringLimit)
 		}
 	}
@@ -162,7 +170,7 @@ func Apply(recordType *persistpb.RecordType, stored *persistpb.StoredRecord, ops
 		return nil, false, refuse("a persist update that adds needs an update key, so a resend counts once")
 	}
 
-	// Repeated keys preserve the previously stored record without applying operations.
+	// A repeated key returns the stored record without applying its ops.
 	next := stored.CloneVT()
 	if next == nil {
 		next = &persistpb.StoredRecord{}
@@ -182,19 +190,20 @@ func Apply(recordType *persistpb.RecordType, stored *persistpb.StoredRecord, ops
 
 	// Apply each op to its field.
 	for _, op := range ops {
-		declared := recordType.GetFields()[op.GetField()]
+		field := op.GetField()
+		declared := recordType.GetFields()[field]
 		if declared == nil {
-			return nil, false, refuse("persist record type %s declares no field %q", recordType.GetName(), op.GetField())
+			return nil, false, refuse("persist record type %s declares no field %q", recordType.GetName(), field)
 		}
-		value, err := applyOp(declared, next.Kinds[op.GetField()], next.Record.Fields[op.GetField()], op)
+		value, err := applyOp(declared, next.Kinds[field], next.Record.Fields[field], op)
 		if err != nil {
 			return nil, false, err
 		}
-		next.Record.Fields[op.GetField()] = value
-		next.Kinds[op.GetField()] = declared.GetKind()
+		next.Record.Fields[field] = value
+		next.Kinds[field] = declared.GetKind()
 	}
 
-	// Check the result's size, and remember the key.
+	// Check the result's size, and remember the key among the latest ones.
 	if size := next.Record.SizeVT(); size > RecordBytes {
 		return nil, false, refuse("a persist record is up to %d bytes; this update makes it %d", RecordBytes, size)
 	}
@@ -211,12 +220,10 @@ func Apply(recordType *persistpb.RecordType, stored *persistpb.StoredRecord, ops
 // hasAdd reports whether any of ops adds to a field. Every other op leaves
 // the same record when applied twice.
 func hasAdd(ops []*persistpb.Op) bool {
-	for _, op := range ops {
-		if _, ok := op.GetOp().(*persistpb.Op_Add); ok {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(ops, func(op *persistpb.Op) bool {
+		_, ok := op.GetOp().(*persistpb.Op_Add)
+		return ok
+	})
 }
 
 // holds reports whether value, as stored by a field of kind wrote, may be
@@ -229,13 +236,23 @@ func holds(kind, wrote persistpb.Field_Kind, value *persistpb.Value) bool {
 	}
 	switch value.GetValue().(type) {
 	case *persistpb.Value_Number:
-		return kind == persistpb.Field_KIND_COUNT || kind == persistpb.Field_KIND_NUMBER || kind == persistpb.Field_KIND_MAX
+		return kind == kindCount || kind == kindNumber || kind == kindMax
 	case *persistpb.Value_Text:
-		return kind == persistpb.Field_KIND_STRING
+		return kind == kindString
 	case *persistpb.Value_Tags:
-		return kind == persistpb.Field_KIND_TAGS
+		return kind == kindTags
 	}
 	return false
+}
+
+// isWhole reports whether v is a whole number from zero up, as a count holds.
+func isWhole(v float64) bool {
+	return v >= 0 && v == math.Trunc(v)
+}
+
+// tagsValue wraps members as a tags value.
+func tagsValue(members []string) *persistpb.Value {
+	return &persistpb.Value{Value: &persistpb.Value_Tags{Tags: &persistpb.Tags{Members: members}}}
 }
 
 // applyOp returns value, a field's current value or nil, changed by op. wrote
@@ -245,51 +262,59 @@ func holds(kind, wrote persistpb.Field_Kind, value *persistpb.Value) bool {
 // new kind.
 func applyOp(field *persistpb.Field, wrote persistpb.Field_Kind, value *persistpb.Value, op *persistpb.Op) (*persistpb.Value, error) {
 	// Keep the earlier value's declared kind before choosing an operation.
-	name := op.GetField()
-	if value.GetValue() != nil && !holds(field.GetKind(), wrote, value) {
-		return nil, refuse("persist field %s holds a value of another kind than this release's %s, kept by an earlier release; the record is unchanged", name, kindName(field.GetKind()))
+	name, kind := op.GetField(), field.GetKind()
+	isSet := value.GetValue() != nil
+	if isSet && !holds(kind, wrote, value) {
+		return nil, refuse("persist field %s holds a value of another kind than this release's %s, kept by an earlier release; the record is unchanged",
+			name, kindName(kind))
 	}
+
+	// number checks a new numeric value against the field's kind.
 	number := func(v float64) (*persistpb.Value, error) {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
 			return nil, refuse("persist field %s takes a finite number", name)
 		}
-		if field.GetKind() == persistpb.Field_KIND_COUNT && (v < 0 || v != math.Trunc(v)) {
+		if kind == kindCount && !isWhole(v) {
 			return nil, refuse("persist field %s counts whole numbers from zero up", name)
 		}
 		return &persistpb.Value{Value: &persistpb.Value_Number{Number: v}}, nil
 	}
+
+	// keepBest returns candidate when the field is unset or it beats the
+	// current value, and the current value otherwise.
+	keepBest := func(candidate float64, beats bool) (*persistpb.Value, error) {
+		if !isSet || beats {
+			return number(candidate)
+		}
+		return value, nil
+	}
+
+	// Apply the operation the field's kind allows to the current number.
 	current := value.GetNumber()
-	kind := field.GetKind()
 	switch o := op.GetOp().(type) {
 	case *persistpb.Op_Add:
-		if kind == persistpb.Field_KIND_COUNT || kind == persistpb.Field_KIND_NUMBER {
-			if kind == persistpb.Field_KIND_COUNT && (o.Add < 0 || o.Add != math.Trunc(o.Add)) {
+		if kind == kindCount || kind == kindNumber {
+			if kind == kindCount && !isWhole(o.Add) {
 				return nil, refuse("persist field %s adds whole numbers from zero up", name)
 			}
 			return number(current + o.Add)
 		}
 	case *persistpb.Op_Max:
-		if kind == persistpb.Field_KIND_NUMBER || kind == persistpb.Field_KIND_MAX {
-			if value.GetValue() == nil || o.Max > current {
-				return number(o.Max)
-			}
-			return value, nil
+		if kind == kindNumber || kind == kindMax {
+			return keepBest(o.Max, o.Max > current)
 		}
 	case *persistpb.Op_Min:
-		if kind == persistpb.Field_KIND_NUMBER {
-			if value.GetValue() == nil || o.Min < current {
-				return number(o.Min)
-			}
-			return value, nil
+		if kind == kindNumber {
+			return keepBest(o.Min, o.Min < current)
 		}
 	case *persistpb.Op_Set:
 		switch set := o.Set.GetValue().(type) {
 		case *persistpb.Value_Number:
-			if kind == persistpb.Field_KIND_COUNT || kind == persistpb.Field_KIND_NUMBER {
+			if kind == kindCount || kind == kindNumber {
 				return number(set.Number)
 			}
 		case *persistpb.Value_Text:
-			if kind == persistpb.Field_KIND_STRING {
+			if kind == kindString {
 				limit := int(field.GetMaxBytes())
 				if limit == 0 {
 					limit = StringBytes
@@ -301,27 +326,28 @@ func applyOp(field *persistpb.Field, wrote persistpb.Field_Kind, value *persistp
 			}
 		}
 	case *persistpb.Op_Insert:
-		if kind == persistpb.Field_KIND_TAGS {
+		if kind == kindTags {
 			if len(o.Insert) == 0 || len(o.Insert) > TagBytes {
 				return nil, refuse("persist field %s takes tags of 1 to %d bytes", name, TagBytes)
 			}
-			members := slices.Clone(value.GetTags().GetMembers())
+			members := value.GetTags().GetMembers()
 			at, found := slices.BinarySearch(members, o.Insert)
-			if !found {
-				if len(members) >= TagLimit {
-					return nil, refuse("persist field %s holds up to %d tags", name, TagLimit)
-				}
-				members = slices.Insert(members, at, o.Insert)
+			if found {
+				return tagsValue(slices.Clone(members)), nil
 			}
-			return &persistpb.Value{Value: &persistpb.Value_Tags{Tags: &persistpb.Tags{Members: members}}}, nil
+			if len(members) >= TagLimit {
+				return nil, refuse("persist field %s holds up to %d tags", name, TagLimit)
+			}
+			// slices.Insert on a clipped slice reallocates, leaving the stored members as they were.
+			return tagsValue(slices.Insert(slices.Clip(members), at, o.Insert)), nil
 		}
 	case *persistpb.Op_Remove:
-		if kind == persistpb.Field_KIND_TAGS {
+		if kind == kindTags {
 			members := slices.Clone(value.GetTags().GetMembers())
 			if at, found := slices.BinarySearch(members, o.Remove); found {
 				members = slices.Delete(members, at, at+1)
 			}
-			return &persistpb.Value{Value: &persistpb.Value_Tags{Tags: &persistpb.Tags{Members: members}}}, nil
+			return tagsValue(members), nil
 		}
 	default:
 		return nil, refuse("persist field %s: the change names no operation", name)

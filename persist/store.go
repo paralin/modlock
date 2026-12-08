@@ -22,6 +22,9 @@ const Dir = ".modlock/persist"
 // when strings and keys contain control characters.
 const FileBytes = 6 * (TypeLimit*(RecordBytes+RecentKeys*(UpdateKeyBytes+2)) + 16<<10)
 
+// tempAttempts bounds the names tried for an update's new file.
+const tempAttempts = 100
+
 // Store keeps one mod's records in a directory, one file per player, so
 // they survive a restart of the host. Each update reads the player's file,
 // applies its ops and replaces the file whole, one update at a time, so two
@@ -32,6 +35,8 @@ type Store struct {
 	// root is dir, opened once; every file is opened through it, never by a
 	// path that a link could redirect.
 	root *os.Root
+	// lock is the directory's exclusive process lock, held while the store is.
+	lock *os.File
 	// mu orders the updates, so each reads the file the last one wrote.
 	mu sync.Mutex
 }
@@ -50,8 +55,9 @@ func playerFile(steamID uint64) string {
 // file past FileBytes is refused rather than read.
 func (s *Store) read(steamID uint64) (*persistpb.PlayerFile, error) {
 	// Open the player's file through the store's directory, never a link.
-	path := filepath.Join(s.dir, playerFile(steamID))
-	f, err := openFile(s.root, s.dir, playerFile(steamID), os.O_RDONLY, 0)
+	name := playerFile(steamID)
+	path := filepath.Join(s.dir, name)
+	f, err := openFile(s.root, s.dir, name, os.O_RDONLY, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return &persistpb.PlayerFile{SteamId: steamID}, nil
 	}
@@ -60,7 +66,7 @@ func (s *Store) read(steamID uint64) (*persistpb.PlayerFile, error) {
 	}
 	defer f.Close()
 
-	// Read it within its bound.
+	// Read it within its bound and parse it as the store wrote it.
 	data, err := io.ReadAll(io.LimitReader(f, FileBytes+1))
 	if err != nil {
 		return nil, err
@@ -68,8 +74,6 @@ func (s *Store) read(steamID uint64) (*persistpb.PlayerFile, error) {
 	if len(data) > FileBytes {
 		return nil, errors.Errorf("%s is past the %d bytes a player's records may take", path, FileBytes)
 	}
-
-	// Parse it as the store wrote it.
 	file := &persistpb.PlayerFile{}
 	if err := file.UnmarshalJSON(data); err != nil {
 		return nil, errors.Wrapf(err, "parse %s", path)
@@ -134,21 +138,17 @@ func (s *Store) write(target string, data []byte) error {
 		return refuse("a player's encoded persist records are up to %d bytes", FileBytes)
 	}
 
-	// Replace in the same directory so readers see the old or new whole file.
+	// Write and sync a new file in the same directory, so readers see the
+	// old or the new file whole.
 	temp, tempName, err := s.createTemp()
 	if err != nil {
 		return err
 	}
 	defer s.root.Remove(tempName)
-	if _, err := temp.Write(data); err != nil {
-		_ = temp.Close()
-		return err
+	if _, err = temp.Write(data); err == nil {
+		err = temp.Sync()
 	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
+	if err := closeKeepingError(temp, err); err != nil {
 		return err
 	}
 
@@ -162,13 +162,12 @@ func (s *Store) write(target string, data []byte) error {
 // name is new each time it is created exclusively, so nothing already in the
 // directory, a link included, is opened or followed.
 func (s *Store) createTemp() (*os.File, string, error) {
-	for range 100 {
+	for range tempAttempts {
 		tempName := ".update-" + strconv.FormatUint(rand.Uint64(), 36)
-		f, err := s.root.OpenFile(tempName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-		if errors.Is(err, os.ErrExist) {
-			continue
+		f, err := s.root.OpenFile(tempName, os.O_RDWR|os.O_CREATE|os.O_EXCL, privateMode)
+		if !errors.Is(err, os.ErrExist) {
+			return f, tempName, err
 		}
-		return f, tempName, err
 	}
 	return nil, "", errors.Errorf("persist: no new update file could be made in %s", s.dir)
 }
@@ -188,6 +187,20 @@ func recordOf(stored *persistpb.StoredRecord) *persistpb.Record {
 // for a player who left would reach the next one.
 type Players func(slot int32) (steamID uint64, generation uint32, ok bool)
 
+// request is a persist call's decoded payload.
+type request interface {
+	// UnmarshalVT parses the payload's protobuf bytes into the request.
+	UnmarshalVT([]byte) error
+}
+
+// decode parses payload into req, refusing a malformed call of method.
+func decode(method string, payload []byte, req request) error {
+	if req.UnmarshalVT(payload) != nil {
+		return refuse("the persist %s request is malformed", method)
+	}
+	return nil
+}
+
 // Answer answers one call of the persist service from the mod manifest
 // describes: its record types, its players and the store of its records. It
 // returns the reply's bytes, or a Refusal for a call that breaks a rule or a
@@ -195,10 +208,11 @@ type Players func(slot int32) (steamID uint64, generation uint32, ok bool)
 // of the connection in the slot, so a Player a mod kept after its player left
 // cannot reach the next player in the slot.
 func Answer(store *Store, manifest *wasm.Manifest, players Players, method string, payload []byte) ([]byte, error) {
-	// Find the record type and player a call reaches.
+	// reach finds the record type and player a call reaches: only the
+	// declared record of the human who holds the slot, on the connection the
+	// call was made for.
 	reach := func(typeName, key string, slot int32, generation uint32) (*persistpb.RecordType, uint64, error) {
-		// A slot reaches only the declared record of the human who holds it,
-		// on the connection the call was made for.
+		// Find the declared record type and check the key.
 		recordType := Find(manifest, typeName)
 		if recordType == nil {
 			return nil, 0, refuse("mod.json declares no persist record type %q", typeName)
@@ -219,39 +233,41 @@ func Answer(store *Store, manifest *wasm.Manifest, players Players, method strin
 		return recordType, steamID, nil
 	}
 
-	switch method {
-	case "Get":
-		request := &persistpb.GetRequest{}
-		if err := request.UnmarshalVT(payload); err != nil {
-			return nil, refuse("the persist Get request is malformed")
-		}
-		recordType, steamID, err := reach(request.GetType(), request.GetKey(), request.GetPlayer(), request.GetGeneration())
+	// get reads the record a call reaches.
+	get := func(typeName, key string, slot int32, generation uint32) (*persistpb.Record, error) {
+		recordType, steamID, err := reach(typeName, key, slot, generation)
 		if err != nil {
 			return nil, err
 		}
-		record, err := store.Get(steamID, recordType)
+		return store.Get(steamID, recordType)
+	}
+
+	switch method {
+	case "Get":
+		req := &persistpb.GetRequest{}
+		if err := decode(method, payload, req); err != nil {
+			return nil, err
+		}
+		record, err := get(req.GetType(), req.GetKey(), req.GetPlayer(), req.GetGeneration())
 		if err != nil {
 			return nil, err
 		}
 		return (&persistpb.GetReply{Record: record}).MarshalVT()
 	case "GetMany":
-		request := &persistpb.GetManyRequest{}
-		if err := request.UnmarshalVT(payload); err != nil {
-			return nil, refuse("the persist GetMany request is malformed")
+		req := &persistpb.GetManyRequest{}
+		if err := decode(method, payload, req); err != nil {
+			return nil, err
 		}
-		if len(request.GetPlayers()) > ManyLimit {
+		slots, generations := req.GetPlayers(), req.GetGenerations()
+		if len(slots) > ManyLimit {
 			return nil, refuse("a persist GetMany reads up to %d players", ManyLimit)
 		}
-		if len(request.GetGenerations()) != len(request.GetPlayers()) {
+		if len(generations) != len(slots) {
 			return nil, refuse("a persist GetMany names one connection generation for each player")
 		}
-		reply := &persistpb.GetManyReply{}
-		for i, slot := range request.GetPlayers() {
-			recordType, steamID, err := reach(request.GetType(), "", slot, request.GetGenerations()[i])
-			if err != nil {
-				return nil, err
-			}
-			record, err := store.Get(steamID, recordType)
+		reply := &persistpb.GetManyReply{Records: make([]*persistpb.PlayerRecord, 0, len(slots))}
+		for i, slot := range slots {
+			record, err := get(req.GetType(), "", slot, generations[i])
 			if err != nil {
 				return nil, err
 			}
@@ -259,15 +275,15 @@ func Answer(store *Store, manifest *wasm.Manifest, players Players, method strin
 		}
 		return reply.MarshalVT()
 	case "Update":
-		request := &persistpb.UpdateRequest{}
-		if err := request.UnmarshalVT(payload); err != nil {
-			return nil, refuse("the persist Update request is malformed")
+		req := &persistpb.UpdateRequest{}
+		if err := decode(method, payload, req); err != nil {
+			return nil, err
 		}
-		recordType, steamID, err := reach(request.GetType(), request.GetKey(), request.GetPlayer(), request.GetGeneration())
+		recordType, steamID, err := reach(req.GetType(), req.GetKey(), req.GetPlayer(), req.GetGeneration())
 		if err != nil {
 			return nil, err
 		}
-		record, repeated, err := store.Update(steamID, recordType, request.GetOps(), request.GetUpdateKey())
+		record, repeated, err := store.Update(steamID, recordType, req.GetOps(), req.GetUpdateKey())
 		if err != nil {
 			return nil, err
 		}
