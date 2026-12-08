@@ -319,25 +319,56 @@ std::expected<std::optional<uint32_t>, std::string> Camera::Hold(int32_t slot, u
 std::expected<void, std::string> Camera::Place(EntityView& view, const geometry::Vec3* position,
                                                const geometry::EulerAngles* facing,
                                                std::optional<float> fov) {
-  // Move the camera, and the lead camera with it through the opening.
+  // Move the camera, and the lead camera with it through the opening. Prefer
+  // continuous motion setters (SetAbsOrigin/SetAbsAngles) over TeleportEntity
+  // so moving an open camera every tick does not reset client-side
+  // interpolation.
   if (position || facing) {
-    entities::MoveEntityRequest move;
-    if (position) {
-      *move.mutable_position() = *position;
-    }
-    if (facing) {
-      *move.mutable_facing() = *facing;
-    }
-    move.set_entity(view.camera);
-    if (auto moved = world_.MoveEntity(move); !moved) {
-      return moved;
-    }
-    if (position) {
-      view.origin = Floats(*position);
-    }
-    if (view.lead) {
-      move.set_entity(*view.lead);
-      static_cast<void>(world_.MoveEntity(move));
+    if (auto motion = services_.Motion();
+        motion && (*motion)->set_origin && (*motion)->set_angles) {
+      const auto pos = position ? std::optional(Floats(*position)) : std::nullopt;
+      const auto ang = facing ? std::optional(Floats(*facing)) : std::nullopt;
+      auto move_smooth = [&](uint32_t handle) -> std::expected<void, std::string> {
+        auto entity = LiveEntity(handle);
+        if (!entity) {
+          return std::unexpected(entity.error());
+        }
+        if (ang) {
+          (*motion)->set_angles(*entity, ang->data());
+        }
+        if (pos) {
+          (*motion)->set_origin(*entity, pos->data());
+        }
+        return {};
+      };
+      if (auto moved = move_smooth(view.camera); !moved) {
+        return moved;
+      }
+      if (pos) {
+        view.origin = *pos;
+      }
+      if (view.lead) {
+        static_cast<void>(move_smooth(*view.lead));
+      }
+    } else {
+      entities::MoveEntityRequest move;
+      if (position) {
+        *move.mutable_position() = *position;
+      }
+      if (facing) {
+        *move.mutable_facing() = *facing;
+      }
+      move.set_entity(view.camera);
+      if (auto moved = world_.MoveEntity(move); !moved) {
+        return moved;
+      }
+      if (position) {
+        view.origin = Floats(*position);
+      }
+      if (view.lead) {
+        move.set_entity(*view.lead);
+        static_cast<void>(world_.MoveEntity(move));
+      }
     }
   }
   if (!fov) {
