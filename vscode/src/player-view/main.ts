@@ -37,8 +37,7 @@ const away = element('away')
 // presses and edits while the player is the sandbox's stand-in.
 let shown: Shown | undefined
 const root = new DomPanel('Panel', 'ModInterfaces')
-root.style.width = '100%'
-root.style.height = '100%'
+root.applyStyle({ width: '100%', height: '100%' })
 stage.prepend(root.element)
 const drawing = new Drawing(
   domPanorama,
