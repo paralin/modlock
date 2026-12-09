@@ -6,8 +6,10 @@
 \* of D ticks without progress ends the wait with the cause of the step it
 \* ended in; only a step higher than any before restarts it, so a host that
 \* comes and goes cannot hold the join open. A sign-out or refused sign-in
-\* ends the wait at once, and the caller may cancel it. The environment admits,
-\* drops, signs out, signs in and moves the host freely while the join waits.
+\* ends the wait at once, and names the sign-in as the cause even when the
+\* deadline passes before the admission acts on it. The caller may cancel.
+\* The environment admits, drops, signs out, signs in and moves the host
+\* freely while the join waits.
 EXTENDS Naturals
 CONSTANT D
 VARIABLES admitted, usable, present, phase, shown, best, left, cause
@@ -40,7 +42,7 @@ Report == /\ Waiting /\ shown # Step
 Tick == /\ Waiting /\ best > 0 /\ left > 0 /\ left' = left - 1
         /\ UNCHANGED <<env, phase, shown, best, cause>>
 Expire == /\ Waiting /\ best > 0 /\ left = 0
-          /\ phase' = "failed" /\ cause' = CauseOf(Step)
+          /\ phase' = "failed" /\ cause' = IF usable THEN CauseOf(Step) ELSE "signin"
           /\ UNCHANGED <<env, shown, best, left>>
 SignedOut == /\ Waiting /\ ~usable /\ ~admitted
              /\ phase' = "failed" /\ cause' = "signin"
@@ -59,6 +61,8 @@ TypeOK == /\ phase \in {"waiting", "linked", "failed", "cancelled"}
 \* A failed join names a cause, and a deadline names the step it ended in.
 FailureNamesCause == phase = "failed" => cause # "none"
 CauseIsCurrent == phase = "failed" /\ cause # "signin" => cause = CauseOf(Step)
+\* A join that ends without a usable sign-in names the sign-in.
+SignOutNamed == phase = "failed" /\ ~usable => cause = "signin"
 \* A link opens only while this PC is admitted and the host is present.
 LinkNeedsBoth == phase = "linked" => admitted /\ present
 \* The deadline restarts at most once per step, so progress is monotone.

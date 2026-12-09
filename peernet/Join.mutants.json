@@ -10,10 +10,20 @@
     "name": "The deadline names the highest step reached instead of the current one",
     "replace": [
       [
-        "phase' = \"failed\" /\\ cause' = CauseOf(Step)",
-        "phase' = \"failed\" /\\ cause' = CauseOf(best)"
+        "cause' = IF usable THEN CauseOf(Step) ELSE",
+        "cause' = IF usable THEN CauseOf(best) ELSE"
       ]
     ],
     "expect": "CauseIsCurrent"
+  },
+  {
+    "name": "A deadline that passes before the admission acts on a sign-out names the step instead of the sign-in",
+    "replace": [
+      [
+        "cause' = IF usable THEN CauseOf(Step) ELSE \"signin\"",
+        "cause' = CauseOf(Step)"
+      ]
+    ],
+    "expect": "SignOutNamed"
   }
 ]

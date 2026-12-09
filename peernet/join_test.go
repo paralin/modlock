@@ -49,6 +49,7 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 		{name: "no direct route", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, present: true, steps: []JoinStep{JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: deadline},
 		{name: "host answers late", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, arrive: 200 * time.Millisecond, steps: []JoinStep{JoinStep_JOIN_STEP_FINDING_HOST, JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: 200*time.Millisecond + deadline},
 		{name: "signed out", state: AdmissionState_ADMISSION_STATE_SIGNED_OUT, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT},
+		{name: "signed out before the admission saw it", state: AdmissionState_ADMISSION_STATE_ADMITTED, steps: []JoinStep{JoinStep_JOIN_STEP_FINDING_HOST}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, least: deadline},
 		{name: "links", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, present: true, links: 50 * time.Millisecond, steps: []JoinStep{JoinStep_JOIN_STEP_CONNECTING, JoinStep_JOIN_STEP_LINKED}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

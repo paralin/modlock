@@ -126,8 +126,9 @@ func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
 // opens, then reports JOIN_STEP_LINKED and returns the link. It ends the join
 // with a JoinFailure, reported and returned as the error, as soon as the
 // admission stops for want of a sign-in, or once deadline passes without a
-// step higher than any before; only before the link opens. Join.tla models
-// this wait.
+// step higher than any before; only before the link opens. A deadline that
+// passes while the saved sign-in is unusable names the sign-in as the cause.
+// Join.tla models this wait.
 func awaitLink(
 	ctx context.Context,
 	admission *Admission,
@@ -195,6 +196,11 @@ func awaitLink(
 			}
 			return done.client, nil
 		case <-timer.C:
+			// A sign-out the admission has not acted on yet is still the
+			// cause, rather than the step it left behind.
+			if err := admission.Usable(); err != nil {
+				return fail(&JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, Message: err.Error()})
+			}
 			state, _, lastErr := admission.Snapshot()
 			present, _ := host.get()
 			return fail(joinTimeout(joinStep(state, present), admission.origin, lastErr))
