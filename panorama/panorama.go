@@ -1,6 +1,6 @@
 // Package panorama holds the renderer that draws mods' interfaces in the
 // player's game. A host whose own interface script receives the screens may
-// compile Drawing from src/draw.ts into that script, hiddenParts from
+// compile Drawing from src/draw.ts into that script, readScreenHud from
 // src/hud.ts to read the parts of the game's HUD the screens list, and the
 // StockGuard or its finders, hidePanel and restorePanel from src/guard.ts to
 // hide them and give them back, with src/ability-hud.ts, whose AbilityHud

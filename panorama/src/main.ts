@@ -11,15 +11,7 @@ import { Bridge } from './bridge.js'
 import { AddonLayouts, pressCommand } from './draw.js'
 import { StockGuard } from './guard.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
-import {
-  abilityBarMods,
-  abilityRows,
-  Cursor,
-  cursorAsks,
-  cursorFreed,
-  gameActionMods,
-  hiddenParts,
-} from './hud.js'
+import { Cursor, readScreenHud } from './hud.js'
 import { Interfaces } from './interfaces.js'
 import type { MenuHost } from './menu.js'
 import { OverlayReader, stockOf } from './overlay.js'
@@ -151,19 +143,19 @@ new Bridge(
   // The session's boot script names the page for its relay and port.
   context.GetAttributeString('modlock_bridge', defaultBridge),
   (screen) => {
-    // The game actions follow the roots that ask for them.
-    const followed = gameActionMods(screen)
-    actions.follow(followed)
-    extraInfo.follow(followed)
+    // Read every root's HUD, cursor, and action settings once per screen.
+    const hud = readScreenHud(screen)
+    actions.follow(hud.gameActionMods)
+    extraInfo.follow(hud.gameActionMods)
 
     // Each other part of the renderer follows what the new screen asks of it.
     layouts.follow(screen)
     stock.screen(
-      screen ? hiddenParts(screen) : null,
-      abilityBarMods(screen),
-      abilityRows(screen),
+      screen ? hud.hiddenParts : null,
+      hud.abilityBarMods,
+      hud.abilityRows,
     )
-    cursor.set(cursorFreed(screen), cursorAsks(screen))
+    cursor.set(hud.cursorFreed, hud.cursorAsks)
     interfaces.draw(screen)
   },
   () => stock.alive(),

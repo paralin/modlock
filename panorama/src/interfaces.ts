@@ -16,7 +16,7 @@ import {
   pressCommand,
   windowCommand,
 } from './draw.js'
-import { overlayMods, placementMods } from './hud.js'
+import { readScreenHud } from './hud.js'
 import type { MenuHost } from './menu.js'
 import { overlayCommand, OverlayFollow } from './overlay.js'
 import { PlacementFollow } from './placement.js'
@@ -100,9 +100,10 @@ export class Interfaces {
    * its roots ask. Placement is read after the draw, which made the boxes.
    */
   draw(screen: Screen | null): void {
-    this.overlays.follow(overlayMods(screen))
+    const hud = readScreenHud(screen)
+    this.overlays.follow(hud.overlayMods)
     this.drawing.draw(screen)
-    this.placing.follow(placementMods(screen))
+    this.placing.follow(hud.placementMods)
   }
 
   /** scoreboard tells the menus the scoreboard key is held or let go. */

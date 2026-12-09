@@ -37,16 +37,7 @@ import {
 import { DISPLAY_COVER, DISPLAY_IMAGE, DRAWN_MARK } from './abilities.js'
 import { Interfaces } from './interfaces.js'
 import { mountInterfaceLayer } from './mount.js'
-import {
-  abilityBarMods,
-  abilityRows,
-  Cursor,
-  cursorAsks,
-  cursorFreed,
-  gameActionMods,
-  hiddenParts,
-  overlayMods,
-} from './hud.js'
+import { Cursor, readScreenHud } from './hud.js'
 import {
   overlayCommand,
   OverlayFollow,
@@ -1642,12 +1633,14 @@ test('eases panels in, cycles them and eases them out', () => {
 })
 
 test('frees the cursor a root asks for and hands the keyboard back when it captures it', () => {
-  expect(cursorFreed(null)).toBe(false)
-  expect(cursorAsks(null)).toBe(0)
-  const asking = screen({ id: '', freeCursor: true, freeCursorAsks: 2 })
-  expect(cursorFreed(asking)).toBe(true)
-  expect(cursorAsks(asking)).toBe(2)
-  expect(cursorAsks(screen({ id: '' }))).toBe(0)
+  expect(readScreenHud(null).cursorFreed).toBe(false)
+  expect(readScreenHud(null).cursorAsks).toBe(0)
+  const asking = readScreenHud(
+    screen({ id: '', freeCursor: true, freeCursorAsks: 2 }),
+  )
+  expect(asking.cursorFreed).toBe(true)
+  expect(asking.cursorAsks).toBe(2)
+  expect(readScreenHud(screen({ id: '' })).cursorAsks).toBe(0)
 
   // The cursor starts captured, so a screen that frees nothing sends nothing.
   const sent: unknown[][] = []
@@ -1876,7 +1869,7 @@ const heroNames: Record<string, string> = {
 
 /** parts reads the parts a screen whose one root hides names claims. */
 function parts(...names: string[]) {
-  return hiddenParts(screen({ id: '', hideHud: names }))
+  return readScreenHud(screen({ id: '', hideHud: names })).hiddenParts
 }
 
 test("hides the game's HUD parts while a live screen claims them", () => {
@@ -2060,7 +2053,7 @@ test('sends a click on the ability bar as a press only while allowed', () => {
   // reaches both, is one press of the slot's node.
   stock.screen(
     parts(),
-    abilityBarMods(screen({ id: '', abilityBarPresses: true })),
+    readScreenHud(screen({ id: '', abilityBarPresses: true })).abilityBarMods,
   )
   expect(host.listeners.size).toBe(8)
   host.click(bar.icons[1]!)
@@ -3159,7 +3152,7 @@ function tabRows(hud: ReturnType<typeof gameHud>) {
 
 /** displayed is a screen whose root shows rows. */
 function displayed(...rows: JsonObject[]) {
-  return abilityRows(screen({ id: '', abilityDisplay: rows }))
+  return readScreenHud(screen({ id: '', abilityDisplay: rows })).abilityRows
 }
 
 test("dresses Tab's rows as the display names them, and gives them back", () => {
@@ -3456,7 +3449,7 @@ test('finds pips the game makes apart from the icons by where they sit', () => {
   const stock = new StockGuard(hud.game, host)
   stock.screen(
     parts(),
-    abilityBarMods(screen({ id: '', abilityBarPresses: true })),
+    readScreenHud(screen({ id: '', abilityBarPresses: true })).abilityBarMods,
     displayed({
       player: 2,
       name: 'Ada',
@@ -3532,7 +3525,7 @@ function menuScreen(mode: string, openRequest = 0, control = '41'): Screen {
 
 test('game actions report each press once, as released or cancelled', () => {
   // Only the root's list counts, and the command names the enum numbers.
-  const following = gameActionMods(
+  const following = readScreenHud(
     Screen.fromJson({
       trees: [
         {
@@ -3545,7 +3538,7 @@ test('game actions report each press once, as released or cancelled', () => {
         },
       ],
     }),
-  )
+  ).gameActionMods
   expect([...(following.get(GameAction.SCOREBOARD) ?? [])]).toEqual(['arena'])
   expect(
     gameActionCommand('arena', GameAction.SCOREBOARD, ActionPhase.CANCELLED),
@@ -3694,14 +3687,14 @@ test('a host of Interfaces hears every report through its one command sink', () 
 test('overlay followers hear the current overlay, then each change', () => {
   // Only the root's flag counts, and the command names the enum number.
   expect([
-    ...overlayMods(
+    ...readScreenHud(
       Screen.fromJson({
         trees: [
           { mod: 'arena', nodes: [{ id: '', followsOverlay: true }] },
           { mod: 'brawl', nodes: [{ id: 'x', followsOverlay: true }] },
         ],
       }),
-    ),
+    ).overlayMods,
   ]).toEqual(['arena'])
   expect(overlayCommand('arena', Overlay.ESCAPE_MENU)).toBe(
     'modlockoverlay arena 6',

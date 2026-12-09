@@ -71,95 +71,77 @@ export class Cursor {
   }
 }
 
-/** hiddenParts lists the parts of the game's HUD that screen's roots hide. */
-export function hiddenParts(screen: Screen | null): HudPart[] {
-  const parts: HudPart[] = []
-  for (const tree of screen?.trees ?? []) {
-    const root = tree.nodes?.find((node) => (node.id ?? '') === '')
-    parts.push(...(root?.hideHud ?? []))
-  }
-  return parts
-}
-
-/** cursorFreed reports whether any of screen's roots frees the mouse cursor. */
-export function cursorFreed(screen: Screen | null): boolean {
-  return (screen?.trees ?? []).some(
-    (tree) => tree.nodes?.find((node) => (node.id ?? '') === '')?.freeCursor,
-  )
+/** ScreenHud holds the HUD, cursor, and host-report settings requested by a screen's roots. */
+export interface ScreenHud {
+  /** hiddenParts lists the parts of the game's HUD that screen's roots hide. */
+  hiddenParts: HudPart[]
+  /** cursorFreed reports whether any of screen's roots frees the mouse cursor. */
+  cursorFreed: boolean
+  /**
+   * cursorAsks counts the times the mods behind screen's roots asked for the
+   * cursor; it rises when a mod asks again after the player put the cursor away.
+   */
+  cursorAsks: number
+  /** gameActionMods lists, by action, the mods whose roots in screen follow it. */
+  gameActionMods: Map<GameAction, Set<string>>
+  /** overlayMods lists the mods whose roots in screen follow the stock overlays. */
+  overlayMods: Set<string>
+  /**
+   * placementMods maps each mod whose root in screen follows placement to its
+   * tree's generation.
+   */
+  placementMods: Map<string, bigint>
+  /** abilityBarMods lists the mods whose roots in screen ask for clicks on the ability bar. */
+  abilityBarMods: string[]
+  /**
+   * abilityRows lists the rows screen's roots show on Tab and the ability bar,
+   * in the order of their trees.
+   */
+  abilityRows: AbilityRow[]
 }
 
 /**
- * cursorAsks counts the times the mods behind screen's roots asked for the
- * cursor; it rises when a mod asks again after the player put the cursor away.
+ * readScreenHud collects the HUD hiding, cursor, and host-report settings from
+ * every tree's root node in screen in a single pass.
  */
-export function cursorAsks(screen: Screen | null): number {
-  return (screen?.trees ?? []).reduce(
-    (total, tree) =>
-      total +
-      (tree.nodes?.find((node) => (node.id ?? '') === '')?.freeCursorAsks ?? 0),
-    0,
-  )
-}
+export function readScreenHud(screen: Screen | null): ScreenHud {
+  // Start with empty collections so a null screen clears every HUD request.
+  const hud: ScreenHud = {
+    hiddenParts: [],
+    cursorFreed: false,
+    cursorAsks: 0,
+    gameActionMods: new Map(),
+    overlayMods: new Set(),
+    placementMods: new Map(),
+    abilityBarMods: [],
+    abilityRows: [],
+  }
 
-/** gameActionMods lists, by action, the mods whose roots in screen follow it. */
-export function gameActionMods(
-  screen: Screen | null,
-): Map<GameAction, Set<string>> {
-  const following = new Map<GameAction, Set<string>>()
+  // Gather each tree's root settings into the combined screen HUD state.
   for (const tree of screen?.trees ?? []) {
     const root = tree.nodes?.find((node) => (node.id ?? '') === '')
-    for (const action of root?.gameActions ?? []) {
-      if (!following.has(action)) following.set(action, new Set())
-      following.get(action)!.add(tree.mod ?? '')
+    if (!root) continue
+    const mod = tree.mod ?? ''
+
+    // Collect hidden HUD parts, cursor requests, and ability bar settings.
+    hud.hiddenParts.push(...(root.hideHud ?? []))
+    if (root.freeCursor) hud.cursorFreed = true
+    hud.cursorAsks += root.freeCursorAsks ?? 0
+    if (root.abilityBarPresses) hud.abilityBarMods.push(mod)
+    hud.abilityRows.push(...(root.abilityDisplay ?? []))
+
+    // Record which mods follow game actions, stock overlays, and placement.
+    for (const action of root.gameActions ?? []) {
+      let mods = hud.gameActionMods.get(action)
+      if (!mods) {
+        mods = new Set()
+        hud.gameActionMods.set(action, mods)
+      }
+      mods.add(mod)
     }
+    if (root.followsOverlay) hud.overlayMods.add(mod)
+    if (root.followsPlacement) hud.placementMods.set(mod, tree.generation ?? 0n)
   }
-  return following
-}
 
-/** overlayMods lists the mods whose roots in screen follow the stock overlays. */
-export function overlayMods(screen: Screen | null): Set<string> {
-  return new Set(
-    (screen?.trees ?? [])
-      .filter(
-        (tree) =>
-          tree.nodes?.find((node) => (node.id ?? '') === '')?.followsOverlay,
-      )
-      .map((tree) => tree.mod ?? ''),
-  )
-}
-
-/**
- * placementMods maps each mod whose root in screen follows placement to its
- * tree's generation.
- */
-export function placementMods(screen: Screen | null): Map<string, bigint> {
-  return new Map(
-    (screen?.trees ?? [])
-      .filter(
-        (tree) =>
-          tree.nodes?.find((node) => (node.id ?? '') === '')?.followsPlacement,
-      )
-      .map((tree) => [tree.mod ?? '', tree.generation ?? 0n]),
-  )
-}
-
-/** abilityBarMods lists the mods whose roots in screen ask for clicks on the ability bar. */
-export function abilityBarMods(screen: Screen | null): string[] {
-  return (screen?.trees ?? [])
-    .filter(
-      (tree) =>
-        tree.nodes?.find((node) => (node.id ?? '') === '')?.abilityBarPresses,
-    )
-    .map((tree) => tree.mod ?? '')
-}
-
-/**
- * abilityRows lists the rows screen's roots show on Tab and the ability bar,
- * in the order of their trees.
- */
-export function abilityRows(screen: Screen | null): AbilityRow[] {
-  return (screen?.trees ?? []).flatMap(
-    (tree) =>
-      tree.nodes?.find((node) => (node.id ?? '') === '')?.abilityDisplay ?? [],
-  )
+  return hud
 }
