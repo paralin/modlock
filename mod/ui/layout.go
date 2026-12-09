@@ -47,7 +47,7 @@ func (l *layout) finish() *screen {
 
 // render lays root out as nodes, keeping the ids of elements that stayed in
 // place, beside a node for each route.
-func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow) *screen {
+func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sheets []string) *screen {
 	// The root is the full-screen panel the elements hang from, and it lists
 	// the parts of the game's HUD to hide, whether the cursor is free, the
 	// mod's sheets and its last sounds.
@@ -59,7 +59,7 @@ func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow) *s
 		HideHud:           slices.Clone(v.hud),
 		FreeCursor:        v.cursor,
 		FreeCursorAsks:    v.asks,
-		Sheets:            slices.Clone(lib.sheets),
+		Sheets:            slices.Clone(sheets),
 		Cues:              slices.Clone(v.cues),
 		Timelines:         slices.Clone(v.timelines),
 		AbilityBarPresses: v.bar != nil,
@@ -136,11 +136,8 @@ func (l *layout) template(row Node) []*uipb.Node {
 		return nil
 	}
 
-	// Preserve child-first order while replacing only the root id.
-	for _, n := range l.screen.order {
-		if n.Id == ids[0] {
-			n.Id = ""
-		}
-	}
-	return l.screen.order
+	// The root is laid out after its children, so it is the last node.
+	order := l.screen.order
+	order[len(order)-1].Id = ""
+	return order
 }

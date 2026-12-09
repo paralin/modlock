@@ -15,16 +15,3 @@ type Transition struct {
 	// share of the time from 0 to 1, and a y outside 0 to 1 overshoots.
 	Curve []float32
 }
-
-// Clipping draws only part of an element and its children. Rect is a box,
-// [top, right, bottom, left], each side a percent of the element's size from
-// its top or left edge. Without Rect, the clip is a slice of a circle about
-// Center, [x, y] percents of the element's size and its middle unless set,
-// through Sweep degrees from Start, as the game draws a cooldown ring. A
-// transition does not ease a clip; draw it again to fill a ring over time.
-type Clipping struct {
-	Rect   []float32
-	Center []float32
-	Start  float32
-	Sweep  float32
-}

@@ -19,8 +19,14 @@ type element interface {
 type shared struct {
 	// class names the element's classes, separated by spaces.
 	class string
-	// style, hover, enter and exit are the element's styles.
-	style, hover, enter, exit *Style
+	// style is the element's own style.
+	style *Style
+	// hover is drawn over style while the pointer is over the element.
+	hover *Style
+	// enter is the style the element starts from when it first shows.
+	enter *Style
+	// exit is the style the element eases to as it leaves.
+	exit *Style
 	// tooltip is the text the game's tooltip shows over the element.
 	tooltip string
 	// item names an item whose shop card shows over the element.

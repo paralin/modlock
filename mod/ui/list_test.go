@@ -36,7 +36,7 @@ func TestListSendsTheWindowOfItsRows(t *testing.T) {
 	}
 
 	// The first draw sends the template and the default window.
-	s := render(nil, v, v.root, nil)
+	s := render(nil, v, v.root, nil, nil)
 	node := listNode(s)
 	list := node.GetList()
 	if node.GetKind() != uipb.Kind_KIND_LIST || len(list.GetRow()) != 3 || list.GetRow()[2].GetId() != "" {
@@ -48,14 +48,14 @@ func TestListSendsTheWindowOfItsRows(t *testing.T) {
 
 	// A window past the end moves back, and the focus it names gets its place.
 	v.windows = map[string]listWindow{node.GetId(): {first: 90, count: 20, focus: "r00095"}}
-	list = listNode(render(s, v, v.root, nil)).GetList()
+	list = listNode(render(s, v, v.root, nil, nil)).GetList()
 	if list.GetFirst() != 80 || len(list.GetRows()) != 20 || list.GetRows()[0].GetKey() != "r00080" || list.GetFocus() != "r00095" || list.GetFocusAt() != 95 {
 		t.Fatalf("window = first %d rows %d focus %q at %d", list.GetFirst(), len(list.GetRows()), list.GetFocus(), list.GetFocusAt())
 	}
 
 	// A focus the list lacks is echoed with no place.
 	v.windows[node.GetId()] = listWindow{count: 10, focus: "gone"}
-	if list = listNode(render(s, v, v.root, nil)).GetList(); list.GetFocus() != "gone" || list.FocusAt != nil {
+	if list = listNode(render(s, v, v.root, nil, nil)).GetList(); list.GetFocus() != "gone" || list.FocusAt != nil {
 		t.Fatalf("missing focus = %q at %v", list.GetFocus(), list.FocusAt)
 	}
 }
@@ -88,7 +88,7 @@ func TestShowingAListCostsItsWindow(t *testing.T) {
 		rows := numbered(n)
 		return testing.AllocsPerRun(20, func() {
 			v.root = List{RowHeight: 20, Row: Label{Text: "{name}"}, Rows: rows}
-			render(nil, v, v.root, nil)
+			render(nil, v, v.root, nil, nil)
 		})
 	}
 	small, large := cost(1000), cost(10000)
@@ -105,7 +105,7 @@ func TestListDrawsTheWindowTheScreenAsks(t *testing.T) {
 	v := lib.viewOf(p)
 	t.Cleanup(func() { delete(lib.views, 2); lib.retained.invalidate(2) })
 	v.root = List{RowHeight: 20, Row: Label{Text: "{name}"}, Rows: numbered(1000)}
-	s := render(nil, v, v.root, nil)
+	s := render(nil, v, v.root, nil, nil)
 	lib.retained.screens[2] = s
 	id := listNode(s).GetId()
 
@@ -129,7 +129,7 @@ func TestListDrawsTheWindowTheScreenAsks(t *testing.T) {
 
 	// A screen without the list drops its window.
 	v.root = Text("empty")
-	forgetWindows(v, render(s, v, v.root, nil))
+	forgetWindows(v, render(s, v, v.root, nil, nil))
 	if len(v.windows) != 0 {
 		t.Fatalf("windows after the list left = %v", v.windows)
 	}
@@ -148,7 +148,7 @@ func TestListHearsTheChosenRow(t *testing.T) {
 		SelectedStyle: &Style{Bold: true},
 		OnChange:      func(_ mod.Player, key string) { chosen = key },
 	}
-	s := render(nil, v, v.root, nil)
+	s := render(nil, v, v.root, nil, nil)
 	node := listNode(s)
 	if list := node.GetList(); list.GetSelected() != "a" || !list.GetSelectedStyle().GetBold() || list.GetFocusStyle() != nil {
 		t.Fatalf("list = %v", list)
@@ -168,10 +168,10 @@ func TestRetainedCallbacksFollowAnUnchangedScreen(t *testing.T) {
 	v := lib.viewOf(p)
 	chosen := 0
 	v.root = Nodes{Button{Key: "keep", Children: Text("Choose"), OnPress: func(mod.Player) { chosen = 1 }}}
-	previous := render(nil, v, Nodes{v.root, nil}, nil)
+	previous := render(nil, v, Nodes{v.root, nil}, nil, nil)
 	lib.retained.screens[9] = previous
 	v.root = Nodes{Button{Key: "keep", Children: Text("Choose"), OnPress: func(mod.Player) { chosen = 2 }}}
-	next := render(previous, v, Nodes{v.root, nil}, nil)
+	next := render(previous, v, Nodes{v.root, nil}, nil, nil)
 	if diff(previous, next) != nil {
 		t.Fatal("a callback change altered the encoding")
 	}

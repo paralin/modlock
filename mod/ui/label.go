@@ -44,19 +44,6 @@ type Label struct {
 	Clock *Clock
 }
 
-// Clock counts a label's time in the player's game, so the mod draws it once
-// and not every second. It starts at Seconds as the player first sees it and
-// counts down to zero, or up when Up is set, unless Paused. A change to any of
-// its fields starts the count again from Seconds; change Run to restart the
-// same clock, such as at each round.
-type Clock struct {
-	Seconds float64
-	Up      bool
-	Paused  bool
-	Format  ClockFormat
-	Run     uint32
-}
-
 // Render returns the label itself.
 func (e Label) Render() Node {
 	return e

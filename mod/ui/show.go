@@ -12,9 +12,7 @@ import (
 // Show replaces the interface the mod shows player with root. A player who
 // left and a mod that restarted show nothing until the next call.
 func Show(p mod.Player, root Node) bool {
-	v := lib.viewOf(p)
-	v.root = root
-	return lib.draw(v)
+	return lib.update(p, func(v *view) { v.root = root })
 }
 
 // Hide removes the interface, the routes and the notices the mod shows player.
@@ -32,12 +30,12 @@ func (l *library) hide(p mod.Player) bool {
 // HideHud hides parts of the game's own HUD from player until the next call;
 // no parts shows them all again.
 func HideHud(p mod.Player, parts ...HudPart) bool {
-	v := lib.viewOf(p)
-	v.hud = v.hud[:0]
-	for _, part := range parts {
-		v.hud = append(v.hud, hudPart(part))
-	}
-	return lib.draw(v)
+	return lib.update(p, func(v *view) {
+		v.hud = v.hud[:0]
+		for _, part := range parts {
+			v.hud = append(v.hud, hudPart(part))
+		}
+	})
 }
 
 // FreeCursor shows player's mouse cursor while free is true, so they can click
@@ -52,12 +50,12 @@ func HideHud(p mod.Player, parts ...HudPart) bool {
 // If the player dismisses the cursor using game keybinds, it remains hidden
 // across subsequent screen draws until FreeCursor(p, true) is called again.
 func FreeCursor(p mod.Player, free bool) bool {
-	v := lib.viewOf(p)
-	v.cursor = free
-	if free {
-		v.asks++
-	}
-	return lib.draw(v)
+	return lib.update(p, func(v *view) {
+		v.cursor = free
+		if free {
+			v.asks++
+		}
+	})
 }
 
 // CursorFree reports whether player's mouse cursor is up now, whether the mod
@@ -83,9 +81,7 @@ func CursorFree(p mod.Player) (free, ok bool) {
 // replaces abilities answers here. Clicks reach the mod only while its screen
 // holds the player's HUD.
 func AbilityBarPresses(p mod.Player, onPress func(p mod.Player, slot int)) bool {
-	v := lib.viewOf(p)
-	v.bar = onPress
-	return lib.draw(v)
+	return lib.update(p, func(v *view) { v.bar = onPress })
 }
 
 // FollowAction calls onPhase with each phase of action, a game action such
@@ -97,16 +93,16 @@ func AbilityBarPresses(p mod.Player, onPress func(p mod.Player, slot int)) bool 
 // stops following. Actions reach the mod only while its screen holds the
 // player's HUD.
 func FollowAction(p mod.Player, action mod.GameAction, onPhase func(p mod.Player, phase mod.ActionPhase)) bool {
-	v := lib.viewOf(p)
-	if onPhase == nil {
-		delete(v.actions, action)
-	} else {
-		if v.actions == nil {
-			v.actions = map[mod.GameAction]func(mod.Player, mod.ActionPhase){}
+	return lib.update(p, func(v *view) {
+		switch {
+		case onPhase == nil:
+			delete(v.actions, action)
+		case v.actions == nil:
+			v.actions = map[mod.GameAction]func(mod.Player, mod.ActionPhase){action: onPhase}
+		default:
+			v.actions[action] = onPhase
 		}
-		v.actions[action] = onPhase
-	}
-	return lib.draw(v)
+	})
 }
 
 // FollowOverlay calls onChange with the stock overlay, such as
@@ -116,9 +112,7 @@ func FollowAction(p mod.Player, action mod.GameAction, onPhase func(p mod.Player
 // open it names the first of chat, the shop, the build editor, the item
 // draft, a popup and the escape menu. A nil onChange stops following.
 func FollowOverlay(p mod.Player, onChange func(p mod.Player, overlay mod.Overlay)) bool {
-	v := lib.viewOf(p)
-	v.overlay = onChange
-	return lib.draw(v)
+	return lib.update(p, func(v *view) { v.overlay = onChange })
 }
 
 // Placement is where a player's screen places the interface, in layout
@@ -140,9 +134,7 @@ type Placement struct {
 // settles. Elements that share a Measure report one box. A nil onPlace stops
 // following.
 func FollowPlacement(p mod.Player, onPlace func(p mod.Player, placement Placement)) bool {
-	v := lib.viewOf(p)
-	v.placement = onPlace
-	return lib.draw(v)
+	return lib.update(p, func(v *view) { v.placement = onPlace })
 }
 
 // InHudFrame draws player's interface inside the HUD's frame instead of the
@@ -150,9 +142,7 @@ func FollowPlacement(p mod.Player, onPlace func(p mod.Player, placement Placemen
 // than 16:9 where the player keeps the HUD in its middle 16:9, so an
 // interface aligned to the frame's edges lines up with the game's HUD.
 func InHudFrame(p mod.Player, on bool) bool {
-	v := lib.viewOf(p)
-	v.hudFrame = on
-	return lib.draw(v)
+	return lib.update(p, func(v *view) { v.hudFrame = on })
 }
 
 // AbilityDisplay shows viewer each row's abilities in place of the ones the
@@ -163,9 +153,7 @@ func InHudFrame(p mod.Player, on bool) bool {
 // ends. Rows match the Tab screen's by the player's name and else by the
 // hero's, so each row's player should have a hero.
 func AbilityDisplay(viewer mod.Player, rows ...AbilityRow) bool {
-	v := lib.viewOf(viewer)
-	v.display = slices.Clone(rows[:min(len(rows), maxDisplay)])
-	return lib.draw(v)
+	return lib.update(viewer, func(v *view) { v.display = slices.Clone(rows[:min(len(rows), maxDisplay)]) })
 }
 
 // Sheet adds the style sheet at path in the mod's content styles directory,
@@ -242,8 +230,11 @@ func plainName(name string) bool {
 // Toast shows player text in a notice at the lower left for four seconds.
 // Notices stack, newest last, slide in, and fade as they expire.
 func Toast(p mod.Player, text string) bool {
-	return ToastFor(p, text, 4)
+	return ToastFor(p, text, toastSeconds)
 }
+
+// toastSeconds is how long Toast shows a notice.
+const toastSeconds = 4
 
 // ToastFor shows player text in a notice for seconds, as Toast does.
 func ToastFor(p mod.Player, text string, seconds float64) bool {

@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/paralin/modlock/mod"
 	uipb "github.com/paralin/modlock/src/wasm/ui"
@@ -138,9 +139,16 @@ func (l *library) viewOf(p mod.Player) *view {
 	return v
 }
 
+// update applies change to what the mod shows player, then redraws it.
+func (l *library) update(p mod.Player, change func(v *view)) bool {
+	v := l.viewOf(p)
+	change(v)
+	return l.draw(v)
+}
+
 // draw sends a view through the default retained-screen component.
 func (l *library) draw(v *view) bool {
-	return l.retained.draw(v)
+	return l.retained.draw(v, l.sheets)
 }
 
 // send asks the host to apply change to the player.
@@ -190,34 +198,42 @@ func notices(stack []notice) Node {
 	}
 }
 
+// maxNameRunes is the longest player name a row carries: a Steam name is at
+// most 32 characters, within the host's 128 bytes.
+const maxNameRunes = 32
+
+// maxAbilitySlots is how many ability slots a row shows.
+const maxAbilitySlots = 4
+
 // displayRows puts rows on the wire for viewer, with each player's name and
 // hero as the Tab screen shows them now.
 func displayRows(viewer mod.Player, rows []AbilityRow) []*uipb.AbilityRow {
-	// Read the names once, and each hero's class from its id.
+	// Index the players' names by slot once.
 	if len(rows) == 0 {
 		return nil
 	}
 	players, _ := mod.Players()
+	names := make(map[int32]string, len(players))
+	for _, c := range players {
+		names[c.GetPlayer()] = c.GetName()
+	}
+
+	// Encode each row's player and the name of their hero.
 	wire := make([]*uipb.AbilityRow, len(rows))
 	for i, row := range rows {
-		w := &uipb.AbilityRow{Player: uint32(row.Player.Slot()), Own: row.Player.Slot() == viewer.Slot()}
-		for _, c := range players {
-			if c.GetPlayer() == row.Player.Slot() {
-				// A Steam name is at most 32 characters, within the host's
-				// 128 bytes.
-				w.Name = string([]rune(c.GetName())[:min(32, len([]rune(c.GetName())))])
-			}
-		}
+		slot := row.Player.Slot()
+		w := &uipb.AbilityRow{Player: uint32(slot), Own: slot == viewer.Slot(), Name: truncateRunes(names[slot], maxNameRunes)}
 		if pawn, err := row.Player.Pawn(); err == nil && pawn != nil {
 			for _, hero := range mod.Heroes {
 				if hero.ID == pawn.GetHero() {
 					w.Hero = hero.Name
+					break
 				}
 			}
 		}
 
-		// Each of the four slots shows its ability, or the game's own.
-		for _, shown := range row.Abilities[:min(4, len(row.Abilities))] {
+		// Each of the slots shows its ability, or the game's own.
+		for _, shown := range row.Abilities[:min(maxAbilitySlots, len(row.Abilities))] {
 			a := &uipb.ShownAbility{}
 			if shown != nil {
 				if shown.Name != "" {
@@ -230,6 +246,12 @@ func displayRows(viewer mod.Player, rows []AbilityRow) []*uipb.AbilityRow {
 		wire[i] = w
 	}
 	return wire
+}
+
+// truncateRunes returns text cut to at most limit characters.
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	return string(runes[:min(limit, len(runes))])
 }
 
 // press runs the handler of the button or bound panel the player pressed.
@@ -295,10 +317,11 @@ func frame(hud bool) uipb.Frame {
 
 // abilitySlot returns the slot a click on the game's ability bar names.
 func abilitySlot(node string) (int, bool) {
-	if len(node) == len("ability:0") && node[:len("ability:")] == "ability:" && node[8] >= '0' && node[8] <= '3' {
-		return int(node[8] - '0'), true
+	digit, ok := strings.CutPrefix(node, "ability:")
+	if !ok || len(digit) != 1 || digit[0] < '0' || digit[0] >= '0'+maxAbilitySlots {
+		return 0, false
 	}
-	return 0, false
+	return int(digit[0] - '0'), true
 }
 
 // change runs the handler of the input the player changed, with its value as

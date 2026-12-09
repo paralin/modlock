@@ -49,8 +49,12 @@ type List struct {
 // listWindow is the rows of a list one player's screen shows: the place of
 // the first, how many, and the key of the row with the focus.
 type listWindow struct {
-	first, count int
-	focus        string
+	// first is the place of the first row shown.
+	first int
+	// count is how many rows are shown.
+	count int
+	// focus is the key of the row with the focus, or "" for none.
+	focus string
 }
 
 // defaultWindow is what a list shows before the screen asks for a window.

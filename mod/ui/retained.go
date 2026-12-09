@@ -31,7 +31,7 @@ func (r *retained) hasList(slot int32, id string) bool {
 }
 
 // draw sends what changed in the player's interface and notices.
-func (r *retained) draw(v *view) bool {
+func (r *retained) draw(v *view, sheets []string) bool {
 	// Render the player's view and any notices against the last screen sent.
 	root := Nodes{v.root, nil}
 	if len(v.notices) != 0 {
@@ -40,20 +40,16 @@ func (r *retained) draw(v *view) bool {
 	slot := v.player.Slot()
 	previous := r.screens[slot]
 	display := displayRows(v.player, v.display)
-	next := render(previous, v, root, display)
-	change := diff(previous, next)
+	next := render(previous, v, root, display, sheets)
 
 	// Send the change; a failed send means the player may have left, so send
-	// the screen whole.
-	if change != nil && !send(v.player, change) {
-		whole := render(nil, v, root, display)
-		if !send(v.player, diff(nil, whole)) {
+	// the screen whole, and forget the screen when that fails too.
+	if change := diff(previous, next); change != nil && !send(v.player, change) {
+		next = render(nil, v, root, display, sheets)
+		if !send(v.player, diff(nil, next)) {
 			delete(r.screens, slot)
 			return false
 		}
-		r.screens[slot] = whole
-		forgetWindows(v, whole)
-		return true
 	}
 
 	// Keep the screen the player now holds.

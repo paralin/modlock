@@ -1,21 +1,27 @@
 package ui
 
-import uipb "github.com/paralin/modlock/src/wasm/ui"
+import (
+	"strconv"
+	"strings"
+
+	uipb "github.com/paralin/modlock/src/wasm/ui"
+)
 
 // emptyStyle is the encoding of a style with nothing set.
 var emptyStyle = &uipb.Style{}
 
 // wireStyle encodes style, or returns nil when it sets nothing.
 func wireStyle(style *Style) *uipb.Style {
-	// Encode every field, then drop a style that sets none.
+	// No style encodes as none.
 	if style == nil {
 		return nil
 	}
-	overflowX, overflowY := pick(style.OverflowX, style.Overflow), pick(style.OverflowY, style.Overflow)
+
+	// Encode every field, the overflow of each axis falling back to Overflow.
 	w := &uipb.Style{
 		Width:           length(style.Width),
 		Height:          length(style.Height),
-		Flow:            flow(style.Flow),
+		Flow:            lookup(flows, style.Flow, uipb.Flow_FLOW_NONE),
 		HorizontalAlign: align(style.HorizontalAlign),
 		VerticalAlign:   align(style.VerticalAlign),
 		Margin:          edges(style.Margin),
@@ -27,7 +33,7 @@ func wireStyle(style *Style) *uipb.Style {
 		TextAlign:       align(style.TextAlign),
 		BorderRadius:    style.BorderRadius,
 		Opacity:         copied(style.Opacity),
-		Face:            face(style.Face),
+		Face:            lookup(faces, style.Face, uipb.Face_FACE_DEFAULT),
 		Uppercase:       style.Uppercase,
 		LetterSpacing:   style.LetterSpacing,
 		Shadow:          style.Shadow,
@@ -40,8 +46,8 @@ func wireStyle(style *Style) *uipb.Style {
 		MinHeight:       length(style.MinHeight),
 		MaxHeight:       length(style.MaxHeight),
 		ZIndex:          style.ZIndex,
-		OverflowX:       overflow(overflowX),
-		OverflowY:       overflow(overflowY),
+		OverflowX:       overflow(pick(style.OverflowX, style.Overflow)),
+		OverflowY:       overflow(pick(style.OverflowY, style.Overflow)),
 		Gradient:        gradient(style.Gradient),
 		BoxShadow:       shadow(style.BoxShadow),
 		TextShadow:      shadow(style.TextShadow),
@@ -51,16 +57,18 @@ func wireStyle(style *Style) *uipb.Style {
 		Contrast:        copied(style.Contrast),
 		Blur:            style.Blur,
 		Italic:          style.Italic,
-		Weight:          weight(style.Weight),
+		Weight:          lookup(weights, style.Weight, uipb.Weight_WEIGHT_DEFAULT),
 		LineHeight:      style.LineHeight,
 		NoWrap:          style.NoWrap,
-		TextOverflow:    textOverflow(style.TextOverflow),
-		Decoration:      decoration(style.Decoration),
+		TextOverflow:    lookup(textOverflows, style.TextOverflow, uipb.TextOverflow_TEXT_OVERFLOW_DEFAULT),
+		Decoration:      lookup(decorations, style.Decoration, uipb.Decoration_DECORATION_NONE),
 		Transform:       transform(style),
 		Turn:            style.Turn,
 		Clip:            clip(style.Clip),
 		Transition:      transition(style.Transition),
 	}
+
+	// Drop a style that sets nothing.
 	if w.EqualVT(emptyStyle) {
 		return nil
 	}
@@ -107,43 +115,33 @@ func edges(value Edges) *uipb.Edges {
 	return &uipb.Edges{Top: value[0], Right: value[1], Bottom: value[2], Left: value[3]}
 }
 
+const (
+	// rgbDigits is the length of a color's hex digits without alpha.
+	rgbDigits = 6
+	// rgbaDigits is the length of a color's hex digits with alpha.
+	rgbaDigits = 8
+	// opaqueAlpha is the alpha byte of a color written without one.
+	opaqueAlpha = 0xff
+)
+
 // color encodes "#rrggbb" or "#rrggbbaa" as 0xRRGGBBAA, or 0 when it is not a
 // color.
 func color(value string) uint32 {
 	// Read the hex digits after an optional "#".
-	if len(value) != 0 && value[0] == '#' {
-		value = value[1:]
-	}
-	if len(value) != 6 && len(value) != 8 {
+	value = strings.TrimPrefix(value, "#")
+	if len(value) != rgbDigits && len(value) != rgbaDigits {
 		return 0
 	}
-	var rgba uint32
-	for i := 0; i < len(value); i++ {
-		digit, ok := hexDigit(value[i])
-		if !ok {
-			return 0
-		}
-		rgba = rgba<<4 | digit
+	rgba, err := strconv.ParseUint(value, 16, 32)
+	if err != nil {
+		return 0
 	}
 
 	// A color without alpha is opaque.
-	if len(value) == 6 {
-		return rgba<<8 | 0xff
+	if len(value) == rgbDigits {
+		return uint32(rgba)<<8 | opaqueAlpha
 	}
-	return rgba
-}
-
-// hexDigit returns the value of one hex digit.
-func hexDigit(c byte) (uint32, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return uint32(c - '0'), true
-	case c >= 'a' && c <= 'f':
-		return uint32(c-'a') + 10, true
-	case c >= 'A' && c <= 'F':
-		return uint32(c-'A') + 10, true
-	}
-	return 0, false
+	return uint32(rgba)
 }
 
 // gradient encodes a gradient, spacing colors without places evenly.
@@ -163,7 +161,7 @@ func gradient(value *Gradient) *uipb.Gradient {
 		}
 		stops[i] = &uipb.GradientStop{At: at, Color: color(each)}
 	}
-	return &uipb.Gradient{Shape: shape(value.Shape), Stops: stops}
+	return &uipb.Gradient{Shape: lookup(shapes, value.Shape, uipb.GradientShape_GRADIENT_SHAPE_DOWN), Stops: stops}
 }
 
 // shadow encodes a shadow.
@@ -226,6 +224,7 @@ func transition(value *Transition) *uipb.Transition {
 
 // clip encodes a clip: a box when Rect is set, otherwise a slice.
 func clip(value *Clipping) *uipb.Clip {
+	// No clip encodes as none, and a full Rect as a box.
 	if value == nil {
 		return nil
 	}
@@ -234,6 +233,8 @@ func clip(value *Clipping) *uipb.Clip {
 			Top: value.Rect[0], Right: value.Rect[1], Bottom: value.Rect[2], Left: value.Rect[3],
 		}}}
 	}
+
+	// Otherwise the clip is a slice about its center.
 	slice := &uipb.ClipRadial{Start: value.Start, Sweep: value.Sweep}
 	if len(value.Center) == 2 {
 		slice.CenterX, slice.CenterY = new(value.Center[0]), new(value.Center[1])
@@ -256,21 +257,6 @@ func clock(value *Clock) *uipb.Clock {
 	return c
 }
 
-// flow encodes a flow.
-func flow(value Flow) uipb.Flow {
-	switch value {
-	case Down:
-		return uipb.Flow_FLOW_DOWN
-	case Right:
-		return uipb.Flow_FLOW_RIGHT
-	case DownWrap:
-		return uipb.Flow_FLOW_DOWN_WRAP
-	case RightWrap:
-		return uipb.Flow_FLOW_RIGHT_WRAP
-	}
-	return uipb.Flow_FLOW_NONE
-}
-
 // align encodes an alignment: left and top start, right and bottom end.
 func align(value Align) uipb.Align {
 	switch value {
@@ -284,93 +270,10 @@ func align(value Align) uipb.Align {
 
 // overflow encodes an overflow.
 func overflow(value Overflow) uipb.Overflow {
-	switch value {
-	case Squish:
-		return uipb.Overflow_OVERFLOW_SQUISH
-	case Clip:
-		return uipb.Overflow_OVERFLOW_CLIP
-	case Scroll:
-		return uipb.Overflow_OVERFLOW_SCROLL
-	case Visible:
-		return uipb.Overflow_OVERFLOW_SHOW
-	}
-	return uipb.Overflow_OVERFLOW_DEFAULT
+	return lookup(overflows, value, uipb.Overflow_OVERFLOW_DEFAULT)
 }
 
-// face encodes a typeface.
-func face(value Face) uipb.Face {
-	switch value {
-	case Body:
-		return uipb.Face_FACE_BODY
-	case Block:
-		return uipb.Face_FACE_BLOCK
-	case Serif:
-		return uipb.Face_FACE_SERIF
-	}
-	return uipb.Face_FACE_DEFAULT
-}
-
-// weight encodes a text weight.
-func weight(value Weight) uipb.Weight {
-	switch value {
-	case Thin:
-		return uipb.Weight_WEIGHT_THIN
-	case Light:
-		return uipb.Weight_WEIGHT_LIGHT
-	case Normal:
-		return uipb.Weight_WEIGHT_NORMAL
-	case Medium:
-		return uipb.Weight_WEIGHT_MEDIUM
-	case SemiBold:
-		return uipb.Weight_WEIGHT_SEMI_BOLD
-	case Bold:
-		return uipb.Weight_WEIGHT_BOLD
-	case Black:
-		return uipb.Weight_WEIGHT_BLACK
-	}
-	return uipb.Weight_WEIGHT_DEFAULT
-}
-
-// textOverflow encodes a text overflow.
-func textOverflow(value TextOverflow) uipb.TextOverflow {
-	switch value {
-	case Ellipsis:
-		return uipb.TextOverflow_TEXT_OVERFLOW_ELLIPSIS
-	case Shrink:
-		return uipb.TextOverflow_TEXT_OVERFLOW_SHRINK
-	case Clip:
-		return uipb.TextOverflow_TEXT_OVERFLOW_CLIP
-	}
-	return uipb.TextOverflow_TEXT_OVERFLOW_DEFAULT
-}
-
-// decoration encodes a text decoration.
-func decoration(value Decoration) uipb.Decoration {
-	switch value {
-	case Underline:
-		return uipb.Decoration_DECORATION_UNDERLINE
-	case Strike:
-		return uipb.Decoration_DECORATION_STRIKE
-	}
-	return uipb.Decoration_DECORATION_NONE
-}
-
-// shape encodes a gradient's shape.
-func shape(value Shape) uipb.GradientShape {
-	switch value {
-	case Right:
-		return uipb.GradientShape_GRADIENT_SHAPE_RIGHT
-	case Up:
-		return uipb.GradientShape_GRADIENT_SHAPE_UP
-	case Left:
-		return uipb.GradientShape_GRADIENT_SHAPE_LEFT
-	case Radial:
-		return uipb.GradientShape_GRADIENT_SHAPE_RADIAL
-	}
-	return uipb.GradientShape_GRADIENT_SHAPE_DOWN
-}
-
-// easing encodes an easing.
+// easing encodes an easing, which is EaseOut unless set.
 func easing(value Easing) uipb.Easing {
 	switch value {
 	case EaseIn:
@@ -385,105 +288,74 @@ func easing(value Easing) uipb.Easing {
 
 // scaling encodes a way to fit a picture.
 func scaling(value Scaling) uipb.Scaling {
-	switch value {
-	case Fit:
-		return uipb.Scaling_SCALING_FIT
-	case Cover:
-		return uipb.Scaling_SCALING_COVER
-	case Stretch:
-		return uipb.Scaling_SCALING_STRETCH
-	case FitWidth:
-		return uipb.Scaling_SCALING_FIT_WIDTH
-	case FitHeight:
-		return uipb.Scaling_SCALING_FIT_HEIGHT
-	case None:
-		return uipb.Scaling_SCALING_NONE
-	}
-	return uipb.Scaling_SCALING_DEFAULT
+	return lookup(scalings, value, uipb.Scaling_SCALING_DEFAULT)
 }
 
 // heroLook encodes a picture of a hero.
 func heroLook(value HeroLook) uipb.HeroLook {
-	switch value {
-	case Card:
-		return uipb.HeroLook_HERO_LOOK_CARD
-	case Icon:
-		return uipb.HeroLook_HERO_LOOK_ICON
-	case Vertical:
-		return uipb.HeroLook_HERO_LOOK_VERTICAL
-	case TopBar:
-		return uipb.HeroLook_HERO_LOOK_TOP_BAR
-	case Minimap:
-		return uipb.HeroLook_HERO_LOOK_MINIMAP
-	}
-	return uipb.HeroLook_HERO_LOOK_SMALL
+	return lookup(heroLooks, value, uipb.HeroLook_HERO_LOOK_SMALL)
 }
 
 // hudPart encodes a part of the game's HUD.
 func hudPart(value HudPart) uipb.HudPart {
-	switch value {
-	case LevelUp:
-		return uipb.HudPart_HUD_PART_LEVEL_UP
-	case OwnHealth:
-		return uipb.HudPart_HUD_PART_OWN_HEALTH
-	case TopBar:
-		return uipb.HudPart_HUD_PART_TOP_BAR
-	case Ammo:
-		return uipb.HudPart_HUD_PART_AMMO
-	case Souls:
-		return uipb.HudPart_HUD_PART_SOULS
-	case Minimap:
-		return uipb.HudPart_HUD_PART_MINIMAP
-	case Abilities:
-		return uipb.HudPart_HUD_PART_ABILITIES
-	case Status:
-		return uipb.HudPart_HUD_PART_STATUS
-	case Stats:
-		return uipb.HudPart_HUD_PART_STATS
-	case HeroPicker:
-		return uipb.HudPart_HUD_PART_HERO_PICKER
-	case BrokerCountdown:
-		return uipb.HudPart_HUD_PART_BROKER_COUNTDOWN
-	case MinimapPlayers:
-		return uipb.HudPart_HUD_PART_MINIMAP_PLAYERS
-	case Inventory:
-		return uipb.HudPart_HUD_PART_INVENTORY
-	case Crosshair:
-		return uipb.HudPart_HUD_PART_CROSSHAIR
-	case CastFailed:
-		return uipb.HudPart_HUD_PART_CAST_FAILED
-	case EventIndicators:
-		return uipb.HudPart_HUD_PART_EVENT_INDICATORS
-	case StatusIndicators:
-		return uipb.HudPart_HUD_PART_STATUS_INDICATORS
-	case KillFeed:
-		return uipb.HudPart_HUD_PART_KILL_FEED
-	case Objectives:
-		return uipb.HudPart_HUD_PART_OBJECTIVES
-	case Hints:
-		return uipb.HudPart_HUD_PART_HINTS
-	case OffscreenAttackers:
-		return uipb.HudPart_HUD_PART_OFFSCREEN_ATTACKERS
-	case DamagedTarget:
-		return uipb.HudPart_HUD_PART_DAMAGED_TARGET
-	case DamageReport:
-		return uipb.HudPart_HUD_PART_DAMAGE_REPORT
-	case TestingTools:
-		return uipb.HudPart_HUD_PART_TESTING_TOOLS
-	case PlaytestNotice:
-		return uipb.HudPart_HUD_PART_PLAYTEST_NOTICE
-	case ShopPrompt:
-		return uipb.HudPart_HUD_PART_SHOP_PROMPT
-	case UnitMarkers:
-		return uipb.HudPart_HUD_PART_UNIT_MARKERS
-	case FlexSlotNotice:
-		return uipb.HudPart_HUD_PART_FLEX_SLOT_NOTICE
-	case AbilityReminders:
-		return uipb.HudPart_HUD_PART_ABILITY_REMINDERS
-	case Quickbuy:
-		return uipb.HudPart_HUD_PART_QUICKBUY
-	case All:
-		return uipb.HudPart_HUD_PART_ALL
+	return lookup(hudParts, value, uipb.HudPart_HUD_PART_UNKNOWN)
+}
+
+// The wire value of each option, by the option's name. Every option name is
+// its wire name after the enum's prefix, in lower camel case: SemiBold is
+// "semiBold" and encodes as WEIGHT_SEMI_BOLD.
+var (
+	// flows encodes each Flow.
+	flows = optionNames[uipb.Flow](uipb.Flow_value, "FLOW_")
+	// overflows encodes each Overflow.
+	overflows = optionNames[uipb.Overflow](uipb.Overflow_value, "OVERFLOW_")
+	// faces encodes each Face.
+	faces = optionNames[uipb.Face](uipb.Face_value, "FACE_")
+	// weights encodes each Weight.
+	weights = optionNames[uipb.Weight](uipb.Weight_value, "WEIGHT_")
+	// textOverflows encodes each TextOverflow.
+	textOverflows = optionNames[uipb.TextOverflow](uipb.TextOverflow_value, "TEXT_OVERFLOW_")
+	// decorations encodes each Decoration.
+	decorations = optionNames[uipb.Decoration](uipb.Decoration_value, "DECORATION_")
+	// shapes encodes each gradient Shape.
+	shapes = optionNames[uipb.GradientShape](uipb.GradientShape_value, "GRADIENT_SHAPE_")
+	// scalings encodes each Scaling.
+	scalings = optionNames[uipb.Scaling](uipb.Scaling_value, "SCALING_")
+	// heroLooks encodes each HeroLook.
+	heroLooks = optionNames[uipb.HeroLook](uipb.HeroLook_value, "HERO_LOOK_")
+	// hudParts encodes each HudPart.
+	hudParts = optionNames[uipb.HudPart](uipb.HudPart_value, "HUD_PART_")
+)
+
+// optionNames maps the option name of each generated wire value named with
+// prefix to that value: "HUD_PART_LEVEL_UP" becomes "levelUp".
+func optionNames[T ~int32](wire map[string]int32, prefix string) map[string]T {
+	names := make(map[string]T, len(wire))
+	for wireName, value := range wire {
+		// Skip a value outside the enum's prefix.
+		rest, ok := strings.CutPrefix(wireName, prefix)
+		if !ok {
+			continue
+		}
+
+		// Join the words in lower camel case.
+		var name strings.Builder
+		for i, word := range strings.Split(strings.ToLower(rest), "_") {
+			if i > 0 && word != "" {
+				word = strings.ToUpper(word[:1]) + word[1:]
+			}
+			name.WriteString(word)
+		}
+		names[name.String()] = T(value)
 	}
-	return uipb.HudPart_HUD_PART_UNKNOWN
+	return names
+}
+
+// lookup returns the wire value of option name, or fallback when names lacks
+// it.
+func lookup[N ~string, T any](names map[string]T, name N, fallback T) T {
+	if value, ok := names[string(name)]; ok {
+		return value
+	}
+	return fallback
 }
