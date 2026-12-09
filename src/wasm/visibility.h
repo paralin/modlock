@@ -46,8 +46,9 @@ class Visibility {
   void ShowEntityToAll(uint32_t entity) { audiences_.erase(entity); }
 
   // RemoveObject forgets a removed object. When some players must not see it,
-  // its entity stays withheld from everyone until Prune finds it gone, since
-  // the engine can retire the entity frames after the removal.
+  // its entity keeps that same audience until Prune finds it gone, so players
+  // who could not see it still do not receive it while retiring and players
+  // who already hold it are not withheld.
   void RemoveObject(uint32_t object, std::optional<uint32_t> entity);
 
   // Leave forgets the player in slot, so whoever takes the slot next starts

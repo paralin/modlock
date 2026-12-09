@@ -639,6 +639,7 @@ if(BUILD_TESTING)
     src/wasm/npc_restore.cc
     src/wasm/settings.cc
     src/wasm/ui.cc
+    src/wasm/visibility.cc
     ${modlock_quake_sources})
   target_include_directories(modlock_tests PRIVATE src)
   target_compile_definitions(modlock_tests PRIVATE

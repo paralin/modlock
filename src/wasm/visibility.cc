@@ -30,18 +30,33 @@ void Visibility::Unhide(int32_t slot, uint32_t object) {
 }
 
 void Visibility::RemoveObject(uint32_t object, std::optional<uint32_t> entity) {
-  // Withhold the entity of an object some players must not see.
-  const bool restricted =
-      object_audiences_.erase(object) != 0 || std::ranges::any_of(hidden_, [&](const auto& entry) {
-        return entry.second.contains(object);
-      });
-  if (restricted && entity) {
-    audiences_[*entity] = 0;
+  // Keep each retiring entity hidden from the same players who could not see
+  // the object, without withholding it from clients that already hold it.
+  bool restricted = false;
+  uint64_t allowed = ~uint64_t{0};
+  if (const auto audience = object_audiences_.find(object); audience != object_audiences_.end()) {
+    restricted = true;
+    allowed &= audience->second;
+    object_audiences_.erase(audience);
   }
-
-  // Drop it from every hidden set.
-  for (auto& [slot, objects] : hidden_) {
-    objects.erase(object);
+  for (auto it = hidden_.begin(); it != hidden_.end();) {
+    if (it->second.erase(object) != 0) {
+      restricted = true;
+      if (gameinterop::IsPlayerSlot(it->first)) {
+        allowed &= ~(uint64_t{1} << it->first);
+      }
+    }
+    if (it->second.empty()) {
+      it = hidden_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (restricted && entity) {
+    const auto [entry, added] = audiences_.try_emplace(*entity, allowed);
+    if (!added) {
+      entry->second &= allowed;
+    }
   }
 }
 
