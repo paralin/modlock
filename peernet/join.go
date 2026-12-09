@@ -116,9 +116,17 @@ func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
 		}
 		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_SERVICE, Message: message + "; check this PC's internet connection, then join again"}
 	case JoinStep_JOIN_STEP_FINDING_HOST:
-		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT, Message: "the host's PC did not answer at " + origin + "; check that it still runs modlock play --host or --lobby and is signed in with modlock login, then join again"}
+		return &JoinFailure{
+			Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT,
+			Message: "the host's PC did not answer at " + origin + "; check that it still runs " +
+				"modlock play --host or --lobby and is signed in with modlock login, then join again",
+		}
 	default:
-		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or firewall blocks it; a lobby link from modlock play --lobby can relay the connection where a join code cannot"}
+		return &JoinFailure{
+			Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE,
+			Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or " +
+				"firewall blocks it; a lobby link from modlock play --lobby can relay the connection where a join code cannot",
+		}
 	}
 }
 
