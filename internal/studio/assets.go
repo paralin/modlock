@@ -87,6 +87,14 @@ func (a *Assets) Err() error {
 	return a.err
 }
 
+// Reason returns why the archive could not be opened, or empty when available.
+func (a *Assets) Reason() string {
+	if a.err == nil {
+		return ""
+	}
+	return a.err.Error()
+}
+
 // routes adds the asset routes to mux.
 func (a *Assets) routes(mux *http.ServeMux) {
 	// Keep every asset request readable when the install is unavailable.
@@ -665,7 +673,7 @@ func (a *Assets) texture(w http.ResponseWriter, r *http.Request) {
 		Mips:         uint32(t.Mips),
 		Cube:         t.Flags&texture.FlagCube != 0,
 		Served:       served,
-		AverageColor: t.AverageColor[:],
+		AverageColor: t.Reflectivity(),
 	})
 }
 

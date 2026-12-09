@@ -130,3 +130,9 @@ func (t *Texture) Stored(from int) ([]byte, error) {
 	}
 	return t.Pixels[:size], nil
 }
+
+// Reflectivity returns the stored linear RGB reflectivity as a three-element
+// slice, suitable for serialization without aliasing AverageColor.
+func (t *Texture) Reflectivity() []float32 {
+	return []float32{t.AverageColor[0], t.AverageColor[1], t.AverageColor[2]}
+}

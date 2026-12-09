@@ -62,13 +62,14 @@ func openStudio(ctx context.Context, out *printer) (string, *studio.Assets, erro
 
 	// Open the game's archive.
 	dir, err := deadlockDir()
-	assets := studio.Unavailable(err)
-	if err == nil {
-		assets = studio.OpenAssets(filepath.Join(dir, "game", "citadel"))
-		err = assets.Err()
-	}
+	var assets *studio.Assets
 	if err != nil {
-		out.mark("!", yellow, "no game assets: "+err.Error())
+		assets = studio.Unavailable(err)
+	} else {
+		assets = studio.OpenAssets(filepath.Join(dir, "game", "citadel"))
+	}
+	if reason := assets.Reason(); reason != "" {
+		out.mark("!", yellow, "no game assets: "+reason)
 	} else {
 		out.field("game", dir)
 	}
