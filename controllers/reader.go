@@ -11,10 +11,8 @@ package controllers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"maps"
-	"runtime"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -100,65 +98,54 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 // run is Run, calling ready once SDL has started and the devices are open,
 // before the first frame. An error before ready means SDL could not start.
 func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, commands CommandSink, ready func()) error {
-	// SDL reads devices on the thread that started it.
 	lib := r.lib
-	lib.running.Lock()
-	defer lib.running.Unlock()
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	// Start SDL's joystick and gamepad layers, and wake them when ctx ends.
-	if !lib.InitSubSystem(sdlInitReader) {
-		return errors.New("controllers: start SDL: " + lib.GetError())
-	}
-	defer lib.QuitSubSystem(sdlInitReader)
-	defer context.AfterFunc(ctx, lib.wake)()
-
-	// Open the devices attached now; later ones arrive as events.
-	s := &stream{lib: lib, log: r.log, devices: make(map[uint32]*device)}
-	defer s.closeAll()
-	if commands != nil {
-		defer commands(nil)
-	}
-	for _, id := range lib.joysticks() {
-		s.attach(id)
-	}
-
-	// Attach the virtual devices VirtualEnv asks for; they arrive as events.
-	var virtual *virtualDevices
-	if wantVirtual() {
-		var err error
-		if virtual, err = openVirtual(lib); err != nil {
-			return err
+	return lib.withSession(ctx, func() error {
+		// Open the devices attached now; later ones arrive as events.
+		s := &stream{lib: lib, log: r.log, devices: make(map[uint32]*device)}
+		defer s.closeAll()
+		if commands != nil {
+			defer commands(nil)
 		}
-		defer virtual.detach()
-	}
-
-	// Send each frame that is due, then wait for an event or the next one.
-	ready()
-	var ev sdlEvent
-	for ctx.Err() == nil {
-		// Move the virtual inputs, and apply them before the frame reads.
-		if virtual != nil {
-			virtual.set(time.Now())
-			lib.UpdateJoysticks()
-			lib.drain(&ev, s.event)
+		for _, id := range lib.joysticks() {
+			s.attach(id)
 		}
 
-		// Answer the want, then sleep until an event or the next frame.
-		if err := s.step(r.epoch.Load(), r.binding.Load(), send, commands); err != nil {
-			return err
+		// Attach the virtual devices VirtualEnv asks for; they arrive as events.
+		var virtual *virtualDevices
+		if wantVirtual() {
+			var err error
+			if virtual, err = openVirtual(lib); err != nil {
+				return err
+			}
+			defer virtual.detach()
 		}
-		wait := s.wait(time.Now())
-		if virtual != nil {
-			wait = min(wait, virtualWait)
+
+		// Send each frame that is due, then wait for an event or the next one.
+		ready()
+		var ev sdlEvent
+		for ctx.Err() == nil {
+			// Move the virtual inputs, and apply them before the frame reads.
+			if virtual != nil {
+				virtual.set(time.Now())
+				lib.UpdateJoysticks()
+				lib.drain(&ev, s.event)
+			}
+
+			// Answer the want, then sleep until an event or the next frame.
+			if err := s.step(r.epoch.Load(), r.binding.Load(), send, commands); err != nil {
+				return err
+			}
+			wait := s.wait(time.Now())
+			if virtual != nil {
+				wait = min(wait, virtualWait)
+			}
+			if lib.WaitEventTimeout(&ev, wait) {
+				s.event(&ev)
+				lib.drain(&ev, s.event)
+			}
 		}
-		if lib.WaitEventTimeout(&ev, wait) {
-			s.event(&ev)
-			lib.drain(&ev, s.event)
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // stream holds the open devices and what the host has received of them.

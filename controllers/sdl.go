@@ -2,10 +2,12 @@ package controllers
 
 import (
 	"cmp"
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"reflect"
+	"runtime"
 	"sync"
 	"unsafe"
 
@@ -256,6 +258,25 @@ func (lib *sdlLib) joysticks() []uint32 {
 
 	// Copy it out of SDL's memory.
 	return append([]uint32(nil), unsafe.Slice((*uint32)(ids), count)...)
+}
+
+// withSession runs fn on one locked OS thread with the reader's SDL subsystems
+// initialized, serialized against any other session in the process, and wakes
+// SDL's event loop when ctx ends.
+func (lib *sdlLib) withSession(ctx context.Context, fn func() error) error {
+	// SDL reads devices on the thread that started it.
+	lib.running.Lock()
+	defer lib.running.Unlock()
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	// Start SDL's joystick and gamepad layers, and wake them when ctx ends.
+	if !lib.InitSubSystem(sdlInitReader) {
+		return errors.New("controllers: start SDL: " + lib.GetError())
+	}
+	defer lib.QuitSubSystem(sdlInitReader)
+	defer context.AfterFunc(ctx, lib.wake)()
+	return fn()
 }
 
 // wake pushes a user event, which ends a wait on the thread reading events.
