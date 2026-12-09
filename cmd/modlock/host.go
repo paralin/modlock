@@ -136,6 +136,14 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 		}
 		return
 	}
+	if paused, ok := event.GetBody().(*peernet.HostEvent_Paused); ok {
+		if paused.Paused != "" {
+			o.out.mark("!", yellow, "hosting paused: "+paused.Paused)
+		} else {
+			o.out.mark("●", green, "hosting resumed")
+		}
+		return
+	}
 	lobby := event.GetLobby()
 	if lobby == nil {
 		return
@@ -176,6 +184,9 @@ func (o *hostOutput) report(event *peernet.HostEvent) {
 	// Take the code or the lobby's new state.
 	if code := event.GetJoinCode(); code != "" {
 		o.hosting.JoinCode = code
+	}
+	if paused, ok := event.GetBody().(*peernet.HostEvent_Paused); ok {
+		o.hosting.Paused = paused.Paused
 	}
 	switch state := event.GetLobby().GetState().(type) {
 	case *peernet.LobbyState_Url:

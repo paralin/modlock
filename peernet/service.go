@@ -19,8 +19,8 @@ type Service struct {
 	origin string
 	// keyPath is the peer's key file.
 	keyPath string
-	// signIn reads the saved sign-in.
-	signIn func() SignIn
+	// signIn reads and watches the saved sign-in.
+	signIn SignInSource
 
 	// started closes once Run loaded the key and set local and admission.
 	started chan struct{}
@@ -42,8 +42,8 @@ type Service struct {
 }
 
 // NewService constructs the peer whose key lives at keyPath, signaling at
-// origin.
-func NewService(origin, keyPath string, signIn func() SignIn) *Service {
+// origin with the sign-in signIn holds.
+func NewService(origin, keyPath string, signIn SignInSource) *Service {
 	return &Service{
 		origin:  origin,
 		keyPath: keyPath,
@@ -109,13 +109,11 @@ func await(ctx context.Context, ch <-chan struct{}) error {
 	}
 }
 
-// GetPeer returns the peer and its admission. A call also asks the admission
-// to read the sign-in again, since a client may have just signed in.
+// GetPeer returns the peer and its admission.
 func (s *Service) GetPeer(ctx context.Context, _ *GetPeerRequest) (*GetPeerResponse, error) {
 	if err := await(ctx, s.started); err != nil {
 		return nil, err
 	}
-	s.admission.Wake()
 	state, account, failure := s.admission.Snapshot()
 	return &GetPeerResponse{
 		PeerId:    s.local.String(),
@@ -124,13 +122,6 @@ func (s *Service) GetPeer(ctx context.Context, _ *GetPeerRequest) (*GetPeerRespo
 		Account:   account,
 		Error:     failure,
 	}, nil
-}
-
-// signedIn reports why the peer cannot link to another PC through signaling,
-// and asks the admission to read a sign-in saved since it last looked.
-func (s *Service) signedIn() error {
-	s.admission.Wake()
-	return s.admission.Usable()
 }
 
 // Probe measures the link to another peer once the local peer is ready.
@@ -143,7 +134,7 @@ func (s *Service) Probe(ctx context.Context, req *ProbeRequest) (*ProbeResponse,
 	if err := await(ctx, s.ready); err != nil {
 		return nil, err
 	}
-	if err := s.signedIn(); err != nil {
+	if err := s.admission.Usable(); err != nil {
 		return nil, err
 	}
 	return Probe(ctx, s.node.GetBus(), s.local, remote)

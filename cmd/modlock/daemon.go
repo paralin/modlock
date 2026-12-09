@@ -167,16 +167,13 @@ func connectDaemon(ctx context.Context) (*daemon.Client, error) {
 }
 
 // newPeer constructs the daemon's peer in dir, signaling at origin with the
-// sign-in modlock login saves.
+// sign-in modlock login saves, which the peer watches.
 func newPeer(dir, origin string) (*peernet.Service, error) {
 	sessionFile, err := hyperlineSessionFile()
 	if err != nil {
 		return nil, err
 	}
-	return peernet.NewService(origin, filepath.Join(dir, "peer.pem"), func() peernet.SignIn {
-		saved := publish.SavedSession(sessionFile, origin)
-		return peernet.SignIn{Token: saved.GetToken(), Account: saved.GetName()}
-	}), nil
+	return peernet.NewService(origin, filepath.Join(dir, "peer.pem"), peernet.SavedSignIn{Path: sessionFile, Origin: origin}), nil
 }
 
 // runPeer runs peer until ctx ends, logging why it stopped early. The daemon

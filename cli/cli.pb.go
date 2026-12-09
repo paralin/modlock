@@ -365,6 +365,9 @@ type Hosting struct {
 	//	*Hosting_Reconnecting
 	//	*Hosting_Unlisted
 	Lobby isHosting_Lobby `protobuf_oneof:"lobby"`
+	// Paused says why no new player can reach the session, such as a
+	// sign-out, and what fixes it; empty while players can.
+	Paused string `protobuf:"bytes,5,opt,name=paused,proto3" json:"paused,omitempty"`
 }
 
 func (x *Hosting) Reset() {
@@ -404,6 +407,13 @@ func (x *Hosting) GetReconnecting() bool {
 func (x *Hosting) GetUnlisted() string {
 	if x, ok := x.GetLobby().(*Hosting_Unlisted); ok {
 		return x.Unlisted
+	}
+	return ""
+}
+
+func (x *Hosting) GetPaused() string {
+	if x != nil {
+		return x.Paused
 	}
 	return ""
 }
@@ -1151,6 +1161,7 @@ func (m *Hosting) CloneVT() *Hosting {
 	}
 	r := new(Hosting)
 	r.JoinCode = m.JoinCode
+	r.Paused = m.Paused
 	if m.Lobby != nil {
 		r.Lobby = m.Lobby.(interface{ CloneOneofVT() isHosting_Lobby }).CloneOneofVT()
 	}
@@ -1806,6 +1817,9 @@ func (this *Hosting) EqualVT(that *Hosting) bool {
 		}
 	}
 	if this.JoinCode != that.JoinCode {
+		return false
+	}
+	if this.Paused != that.Paused {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -2752,6 +2766,11 @@ func (x *Hosting) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteString(ov.Unlisted)
 		}
 	}
+	if x.Paused != "" || s.HasField("paused") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("paused")
+		s.WriteString(x.Paused)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2787,6 +2806,9 @@ func (x *Hosting) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			ov := &Hosting_Unlisted{}
 			x.Lobby = ov
 			ov.Unlisted = s.ReadString()
+		case "paused":
+			s.AddField("paused")
+			x.Paused = s.ReadString()
 		}
 	})
 }
@@ -3958,6 +3980,11 @@ func (m *Hosting) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i -= size
 	}
+	if len(m.Paused) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Paused)
+		i--
+		dAtA[i] = 0x2a
+	}
 	if len(m.JoinCode) > 0 {
 		i = protobuf_go_lite.EncodeString(dAtA, i, m.JoinCode)
 		i--
@@ -4895,6 +4922,7 @@ func (m *Hosting) SizeVT() (n int) {
 	if vtmsg, ok := m.Lobby.(interface{ SizeVT() int }); ok {
 		n += vtmsg.SizeVT()
 	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Paused)
 	n += len(m.unknownFields)
 	return n
 }
@@ -5398,6 +5426,10 @@ func (x *Hosting) MarshalProtoText() string {
 	case *Hosting_Unlisted:
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "unlisted")
 		protobuf_go_lite.TextWriteString(&sb, body.Unlisted)
+	}
+	if x.Paused != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "paused")
+		protobuf_go_lite.TextWriteString(&sb, x.Paused)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -6275,6 +6307,16 @@ func (m *Hosting) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Lobby = &Hosting_Unlisted{Unlisted: v}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Paused", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Paused = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

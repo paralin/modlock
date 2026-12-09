@@ -22,8 +22,9 @@ const lobbyAnswerTimeout = 30 * time.Second
 
 // holdLobby keeps a dev lobby for the hosted session secret open at the
 // service until ctx ends, reporting each change. It opens the socket again
-// after it drops, which resumes the lobby, and stops once the service refuses
-// or there is no sign-in. Ending ctx closes the socket normally, which ends
+// after it drops, which resumes the lobby. Without a usable sign-in it waits
+// for a new one and then opens the lobby again; it stops once the service
+// refuses the lobby itself. Ending ctx closes the socket normally, which ends
 // the lobby. The peer's new links use the lobby's relay until it returns.
 func (s *Service) holdLobby(
 	ctx context.Context,
@@ -44,10 +45,14 @@ func (s *Service) holdLobby(
 	for {
 		// Hold the lobby with the current sign-in, reporting only changes,
 		// since a refresh of the relay repeats the lobby's state.
-		token := s.signIn().Token
+		token := s.signIn.Read().Token
 		if token == "" {
-			report(&LobbyState{State: &LobbyState_SignedOut{SignedOut: true}})
-			return
+			last = &LobbyState{State: &LobbyState_SignedOut{SignedOut: true}}
+			report(last)
+			if !s.admission.AwaitSignIn(ctx, token) {
+				return
+			}
+			continue
 		}
 		if len(mods) != 0 {
 			if manifest, err := os.ReadFile(filepath.Join(mods[0], "mod.json")); err == nil {
@@ -71,8 +76,12 @@ func (s *Service) holdLobby(
 		case errors.Is(err, errLobbyBuildChanged):
 			continue
 		case errors.Is(err, errRefused):
-			report(&LobbyState{State: &LobbyState_Refused{Refused: "no lobby: " + s.origin + " refused the saved sign-in; modlock login signs in again"}})
-			return
+			last = &LobbyState{State: &LobbyState_Refused{Refused: "no lobby: " + s.origin + " refused the saved sign-in; modlock login signs in again"}}
+			report(last)
+			if !s.admission.AwaitSignIn(ctx, token) {
+				return
+			}
+			continue
 		case errors.Is(err, errLobbyRefused):
 			return
 		}

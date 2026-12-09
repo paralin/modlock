@@ -395,6 +395,7 @@ type HostEvent struct {
 	//	*HostEvent_Lobby
 	//	*HostEvent_Setup
 	//	*HostEvent_Controllers
+	//	*HostEvent_Paused
 	Body isHostEvent_Body `protobuf_oneof:"body"`
 }
 
@@ -453,6 +454,13 @@ func (x *HostEvent) GetControllers() *controllers.ControllerFrames {
 	return nil
 }
 
+func (x *HostEvent) GetPaused() string {
+	if x, ok := x.GetBody().(*HostEvent_Paused); ok {
+		return x.Paused
+	}
+	return ""
+}
+
 type isHostEvent_Body interface {
 	isHostEvent_Body()
 }
@@ -490,6 +498,13 @@ type HostEvent_Controllers struct {
 	Controllers *controllers.ControllerFrames `protobuf:"bytes,6,opt,name=controllers,proto3,oneof"`
 }
 
+type HostEvent_Paused struct {
+	// paused says why no new guest can reach the session, such as a sign-out,
+	// and what fixes it; empty once guests can again. It comes only on a
+	// change.
+	Paused string `protobuf:"bytes,7,opt,name=paused,proto3,oneof"`
+}
+
 func (*HostEvent_JoinCode) isHostEvent_Body() {}
 
 func (*HostEvent_Joined) isHostEvent_Body() {}
@@ -501,6 +516,8 @@ func (*HostEvent_Lobby) isHostEvent_Body() {}
 func (*HostEvent_Setup) isHostEvent_Body() {}
 
 func (*HostEvent_Controllers) isHostEvent_Body() {}
+
+func (*HostEvent_Paused) isHostEvent_Body() {}
 
 // JoinRequest names the session to join.
 type JoinRequest struct {
@@ -1163,6 +1180,19 @@ func (m *HostEvent_Controllers) CloneOneofVT() isHostEvent_Body {
 	return m.CloneVT()
 }
 
+func (m *HostEvent_Paused) CloneVT() *HostEvent_Paused {
+	if m == nil {
+		return (*HostEvent_Paused)(nil)
+	}
+	r := new(HostEvent_Paused)
+	r.Paused = m.Paused
+	return r
+}
+
+func (m *HostEvent_Paused) CloneOneofVT() isHostEvent_Body {
+	return m.CloneVT()
+}
+
 func (m *JoinRequest) CloneVT() *JoinRequest {
 	if m == nil {
 		return (*JoinRequest)(nil)
@@ -1806,6 +1836,23 @@ func (this *HostEvent_Controllers) EqualVT(thatIface isHostEvent_Body) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualVTImplicit(this.Controllers, that.Controllers, func() *controllers.ControllerFrames { return &controllers.ControllerFrames{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *HostEvent_Paused) EqualVT(thatIface isHostEvent_Body) bool {
+	that, ok := thatIface.(*HostEvent_Paused)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Paused != that.Paused {
 		return false
 	}
 	return true
@@ -2634,6 +2681,10 @@ func (x *HostEvent) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("controllers")
 			ov.Controllers.MarshalProtoJSON(s.WithField("controllers"))
+		case *HostEvent_Paused:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("paused")
+			s.WriteString(ov.Paused)
 		}
 	}
 	s.WriteObjectEnd()
@@ -2695,6 +2746,11 @@ func (x *HostEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.Controllers = &controllers.ControllerFrames{}
 			ov.Controllers.UnmarshalProtoJSON(s.WithField("controllers", true))
+		case "paused":
+			s.AddField("paused")
+			ov := &HostEvent_Paused{}
+			x.Body = ov
+			ov.Paused = s.ReadString()
 		}
 	})
 }
@@ -3786,6 +3842,19 @@ func (m *HostEvent_Controllers) MarshalToSizedBufferVT(dAtA []byte) (int, error)
 	return len(dAtA) - i, nil
 }
 
+func (m *HostEvent_Paused) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HostEvent_Paused) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeString(dAtA, i, m.Paused)
+	i--
+	dAtA[i] = 0x3a
+	return len(dAtA) - i, nil
+}
+
 func (m *JoinRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4511,6 +4580,16 @@ func (m *HostEvent_Controllers) SizeVT() (n int) {
 	return n
 }
 
+func (m *HostEvent_Paused) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringValue(1, m.Paused)
+	return n
+}
+
 func (m *JoinRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -4911,6 +4990,9 @@ func (x *HostEvent) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Controllers)
 		}
+	case *HostEvent_Paused:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "paused")
+		protobuf_go_lite.TextWriteString(&sb, body.Paused)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -5765,6 +5847,16 @@ func (m *HostEvent) UnmarshalVT(dAtA []byte) error {
 				m.Body = &HostEvent_Controllers{Controllers: v}
 			}
 			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Paused", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Body = &HostEvent_Paused{Paused: v}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -513,6 +513,11 @@ export interface Hosting {
    */
   joinCode?: string
   /**
+   * Paused says why no new player can reach the session, such as a
+   * sign-out, and what fixes it; empty while players can.
+   */
+  paused?: string
+  /**
    * Lobby is the current state of the session's dev lobby.
    *
    * @generated from oneof modlock.cli.Hosting.lobby
@@ -532,6 +537,7 @@ export const Hosting: MessageType<Hosting> =
       [2, 'lobby_url', 9, 0, 0, 'lobby'],
       [3, 'reconnecting', 8, 0, 0, 'lobby'],
       [4, 'unlisted', 9, 0, 0, 'lobby'],
+      [5, 'paused', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Hosting): Hosting => {
@@ -550,6 +556,9 @@ export const Hosting: MessageType<Hosting> =
               break
             case 4:
               m.lobby = { case: 'unlisted', value: r.string() }
+              break
+            case 5:
+              m.paused = r.string()
               break
             default:
               r.skip(t)
@@ -576,6 +585,10 @@ export const Hosting: MessageType<Hosting> =
           const o = m.lobby
           if (o?.case === 'unlisted' && o.value != null)
             w.uint32(34).string(o.value)
+        }
+        {
+          const v = m.paused
+          if (v) w.uint32(42).string(v)
         }
       },
     },

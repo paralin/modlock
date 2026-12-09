@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/src/host_app/control"
 	scorespb "github.com/paralin/modlock/src/wasm/scores"
 )
@@ -233,5 +234,36 @@ func TestCommandLine(t *testing.T) {
 		if got := commandLine(c.in); got != c.want {
 			t.Errorf("commandLine(%v) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+// TestHostingPausesAndResumes prints a paused hosted session's cause with its
+// fix and its resumption, and reports both to a program.
+func TestHostingPausesAndResumes(t *testing.T) {
+	// A person reads the pause and the resumption.
+	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "this PC is not signed in; modlock login signs in to https://hyperline.gg, which connects the PCs"}}
+	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
+	printed, _ := capture(t, func() (string, error) {
+		shown := &hostOutput{out: &printer{}}
+		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
+		shown.show(paused)
+		shown.show(resumed)
+		return "", nil
+	})
+	if !strings.Contains(printed, "hosting paused: this PC is not signed in; modlock login") || !strings.Contains(printed, "hosting resumed") {
+		t.Fatalf("printed %q", printed)
+	}
+
+	// A program reads where hosting stands after each.
+	printed, _ = capture(t, func() (string, error) {
+		shown := &hostOutput{out: &printer{json: true}}
+		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
+		shown.show(paused)
+		shown.show(resumed)
+		return "", nil
+	})
+	lines := strings.Split(strings.TrimSpace(printed), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[1], `"paused":"this PC is not signed in`) || strings.Contains(lines[2], "paused") {
+		t.Fatalf("reported %q", lines)
 	}
 }

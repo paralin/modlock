@@ -206,7 +206,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	if err := await(ctx, s.ready); err != nil {
 		return err
 	}
-	if err := s.signedIn(); err != nil {
+	if err := s.admission.Usable(); err != nil {
 		return err
 	}
 	if !s.hosting.CompareAndSwap(false, true) {
@@ -276,6 +276,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 		return err
 	}
 	go controllers.FeedLocal(ctx, hub, nil)
+	go s.reportPaused(ctx, queue)
 	release, err := s.node.GetBus().AddController(ctx, h, nil)
 	if err != nil {
 		return err
@@ -308,6 +309,29 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 			if err := strm.Send(event); err != nil {
 				return err
 			}
+		}
+	}
+}
+
+// reportPaused sends a paused event each time the admission stops or resumes
+// letting new guests reach the session, until ctx ends. Hosting continues
+// meanwhile: the admission opens again on its own once the creator signs in.
+func (s *Service) reportPaused(ctx context.Context, send func(*HostEvent)) {
+	paused := ""
+	for {
+		changed := s.admission.Changed()
+		next := ""
+		if err := s.admission.Paused(); err != nil {
+			next = err.Error()
+		}
+		if next != paused {
+			paused = next
+			send(&HostEvent{Body: &HostEvent_Paused{Paused: next}})
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return
 		}
 	}
 }
@@ -458,7 +482,7 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 	if err := await(ctx, s.ready); err != nil {
 		return err
 	}
-	if err := s.signedIn(); err != nil {
+	if err := s.admission.Usable(); err != nil {
 		return err
 	}
 

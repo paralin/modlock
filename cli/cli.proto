@@ -128,6 +128,10 @@ message Hosting {
     // sign-in; players join by the code.
     string unlisted = 4;
   }
+
+  // Paused says why no new player can reach the session, such as a
+  // sign-out, and what fixes it; empty while players can.
+  string paused = 5;
 }
 
 // Config holds the CLI settings, stored as protobuf JSON in

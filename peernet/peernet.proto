@@ -152,6 +152,10 @@ message HostEvent {
     // controllers carries a guest's controller frames bound to their player
     // slot, to be forwarded over the server's control link.
     modlock.wasm.controllers.ControllerFrames controllers = 6;
+    // paused says why no new guest can reach the session, such as a sign-out,
+    // and what fixes it; empty once guests can again. It comes only on a
+    // change.
+    string paused = 7;
   }
 }
 

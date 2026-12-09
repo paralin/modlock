@@ -23,7 +23,11 @@ to download the update.
 
 First sign in on both PCs with `modlock login`, or use the sign-in that
 `modlock publish` saved. Only a creator who may publish mods can open a lobby,
-and only that creator's friends can join it.
+and only that creator's friends can join it. A sign-in or sign-out takes effect
+at once, with nothing to restart. If your sign-in ends while you host, such as
+when it expires, `play` prints `hosting paused:` with what to do, and no new
+friend can join until you run `modlock login` again. Hosting then resumes on its
+own, and the lobby opens again.
 
 The PCs connect directly over WebRTC. When a router blocks the direct
 connection, the traffic goes through Hyperline's relay for as long as the lobby

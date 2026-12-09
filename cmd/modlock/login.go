@@ -1,11 +1,9 @@
 package main
 
 import (
-	"context"
 	"os"
 
 	"github.com/aperturerobotics/cli"
-	"github.com/paralin/modlock/peernet"
 	modpublish "github.com/paralin/modlock/publish"
 )
 
@@ -29,9 +27,9 @@ func loginCommand(out *printer) *cli.Command {
 				return err
 			}
 
-			// Have the daemon's peer link through the site with it.
+			// The daemon's peer watches the saved sign-in.
 			out.note("signed in as", session.GetName())
-			return wakePeer(c.Context)
+			return nil
 		},
 	}
 }
@@ -51,9 +49,9 @@ func logoutCommand(out *printer) *cli.Command {
 				return err
 			}
 
-			// Have the daemon's peer drop the old sign-in's link.
+			// The daemon's peer watches the saved sign-in.
 			out.note("signed out")
-			return wakePeer(c.Context)
+			return nil
 		},
 	}
 }
@@ -66,17 +64,4 @@ func hyperlineService(origin string) (*modpublish.Hyperline, error) {
 		return nil, err
 	}
 	return &modpublish.Hyperline{Origin: origin, SessionFile: sessionFile, Output: os.Stderr}, nil
-}
-
-// wakePeer has the daemon's peer read the saved sign-in again, so a running
-// daemon links with a new sign-in or drops a removed one at once.
-func wakePeer(ctx context.Context) error {
-	// Ask the daemon for its peer, which wakes the peer's admission.
-	client, err := connectDaemon(ctx)
-	if err != nil {
-		return err
-	}
-	defer client.Close()
-	_, err = peernet.NewSRPCPeerNetClient(client.RPC()).GetPeer(ctx, &peernet.GetPeerRequest{})
-	return err
 }

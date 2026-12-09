@@ -1,9 +1,11 @@
 ---- MODULE Admission ----
-\* admit.go Admission.Run, Wake, holdUntilChanged and hold. Service/Host
+\* admit.go Admission.Run, rouse, holdUntilChanged and hold. Service/Host
 \* owns one admission loop per peer. It rereads sign-in on each attempt,
 \* waits for a Wake after refusal, retries a dropped socket, and closes an
-\* older socket when a Wake observes different sign-in. The environment
-\* supplies Wake after sign-in changes; the buffered channel coalesces them.
+\* older socket when a Wake observes different sign-in. Wake is rouse: the
+\* session file watch (Admission.watch) and the expiry timer send it after
+\* every sign-in change, so SignIn and SignOut set wake; the buffered channel
+\* coalesces them.
 \* Token 1 is refused, token 2 is accepted; each new token appears once.
 \* Socket establishment eventually answers when connectivity recovers.
 \* Server-side signature/token verification and permanent network outages
