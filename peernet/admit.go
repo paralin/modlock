@@ -57,6 +57,9 @@ type Admission struct {
 	account string
 	// err says why the last attempt failed, while connecting.
 	err string
+	// refused is the saved sign-in the service refused, which Run does not
+	// try again.
+	refused string
 }
 
 // NewAdmission constructs the admission of key at origin.
@@ -79,6 +82,26 @@ func (a *Admission) Snapshot() (AdmissionState, string, string) {
 	return a.state, a.account, a.err
 }
 
+// Usable reports why the saved sign-in cannot admit the peer to signaling:
+// none is saved, or the service refused it. Signaling introduces two peers
+// only while both are admitted, so without a usable sign-in no link opens. It
+// reads the sign-in itself, so a sign-in saved since Run last looked counts.
+// Nil means the peer is admitted or on its way, since Run retries a dropped
+// socket.
+func (a *Admission) Usable() error {
+	in := a.signIn()
+	a.mtx.Lock()
+	refused := a.refused
+	a.mtx.Unlock()
+	switch {
+	case in.Token == "":
+		return errors.Errorf("this PC is not signed in; modlock login signs in to %s, which connects the PCs", a.origin)
+	case in.Token == refused:
+		return errors.Errorf("%s refused the saved sign-in; modlock login signs in again", a.origin)
+	}
+	return nil
+}
+
 // set records the admission's state.
 func (a *Admission) set(state AdmissionState, account, err string) {
 	a.mtx.Lock()
@@ -86,14 +109,20 @@ func (a *Admission) set(state AdmissionState, account, err string) {
 	a.state, a.account, a.err = state, account, err
 }
 
+// refusedToken returns the saved sign-in the service refused, if any.
+func (a *Admission) refusedToken() string {
+	a.mtx.Lock()
+	defer a.mtx.Unlock()
+	return a.refused
+}
+
 // Run holds the admission until ctx ends.
 func (a *Admission) Run(ctx context.Context) {
 	retry := time.Second
-	var refused string
 	for {
 		// Without a usable sign-in, wait for a new one.
 		in := a.signIn()
-		if in.Token == "" || in.Token == refused {
+		if in.Token == "" || in.Token == a.refusedToken() {
 			if in.Token == "" {
 				a.set(AdmissionState_ADMISSION_STATE_SIGNED_OUT, "", "")
 			}
@@ -118,8 +147,9 @@ func (a *Admission) Run(ctx context.Context) {
 			continue
 		}
 		if errors.Is(err, errRefused) {
-			refused = in.Token
-			a.set(AdmissionState_ADMISSION_STATE_REFUSED, in.Account, "")
+			a.mtx.Lock()
+			a.state, a.account, a.err, a.refused = AdmissionState_ADMISSION_STATE_REFUSED, in.Account, "", in.Token
+			a.mtx.Unlock()
 			continue
 		}
 

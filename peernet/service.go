@@ -126,6 +126,13 @@ func (s *Service) GetPeer(ctx context.Context, _ *GetPeerRequest) (*GetPeerRespo
 	}, nil
 }
 
+// signedIn reports why the peer cannot link to another PC through signaling,
+// and asks the admission to read a sign-in saved since it last looked.
+func (s *Service) signedIn() error {
+	s.admission.Wake()
+	return s.admission.Usable()
+}
+
 // Probe measures the link to another peer once the local peer is ready.
 func (s *Service) Probe(ctx context.Context, req *ProbeRequest) (*ProbeResponse, error) {
 	// Read the remote peer and wait for the local one.
@@ -134,6 +141,9 @@ func (s *Service) Probe(ctx context.Context, req *ProbeRequest) (*ProbeResponse,
 		return nil, errors.Wrap(err, "read the peer ID")
 	}
 	if err := await(ctx, s.ready); err != nil {
+		return nil, err
+	}
+	if err := s.signedIn(); err != nil {
 		return nil, err
 	}
 	return Probe(ctx, s.node.GetBus(), s.local, remote)

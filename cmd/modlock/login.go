@@ -40,7 +40,7 @@ func loginCommand(out *printer) *cli.Command {
 func logoutCommand(out *printer) *cli.Command {
 	return &cli.Command{
 		Name:  "logout",
-		Usage: "remove the saved hyperline.gg sign-in; host and join then link peers directly",
+		Usage: "remove the saved hyperline.gg sign-in; host and join need a sign-in again",
 		Action: func(c *cli.Context) error {
 			// Remove the session.
 			service, err := hyperlineService(modpublish.DefaultOrigin)

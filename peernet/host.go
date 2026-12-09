@@ -201,8 +201,12 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 		return errors.New("name the game server's port")
 	}
 
-	// Hold the daemon's one session once its peer is up.
+	// Hold the daemon's one session once its peer is up and signed in,
+	// since guests reach it only through signaling.
 	if err := await(ctx, s.ready); err != nil {
+		return err
+	}
+	if err := s.signedIn(); err != nil {
 		return err
 	}
 	if !s.hosting.CompareAndSwap(false, true) {
@@ -444,13 +448,17 @@ func waitFrame(ctx context.Context, changed, spoken <-chan struct{}) bool {
 // Join links to the session the code names and serves it to the local game
 // on a loopback port until the game leaves or the call ends.
 func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
-	// Read the code and wait for the local peer.
+	// Read the code and wait for the local peer, which links only while
+	// signed in.
 	ctx := strm.Context()
 	code, err := ParseJoinCode(req.GetCode())
 	if err != nil {
 		return err
 	}
 	if err := await(ctx, s.ready); err != nil {
+		return err
+	}
+	if err := s.signedIn(); err != nil {
 		return err
 	}
 
