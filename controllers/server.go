@@ -11,18 +11,21 @@ import (
 // server runs one reader for Serve while a want holds, and answers each want
 // epoch at once, as Controllers.tla's client does.
 type server struct {
-	ctx    context.Context
-	log    *slog.Logger
+	// ctx bounds the server and every reader it runs.
+	ctx context.Context
+	// log receives reader diagnostics.
+	log *slog.Logger
+	// answer answers each want epoch.
 	answer answer
 	// commands receives the reader's commands, or is nil.
 	commands CommandSink
 	// open loads SDL3 for each reader start: Open, or a stand-in in tests.
 	open func(*slog.Logger) (*Reader, error)
 
-	// cancel stops the running reader, which reports on done; nil while none
-	// runs.
+	// cancel stops the running reader; nil while none runs.
 	cancel context.CancelFunc
-	done   chan error
+	// done receives the running reader's result.
+	done chan error
 }
 
 // answer answers each want epoch with the reader's state. Until the reader
@@ -31,18 +34,20 @@ type server struct {
 // a time: the reader sends only after read hands it the epochs, and answer
 // sends only before that, under mu.
 type answer struct {
+	// send delivers each frame.
 	send func(*pb.ControllerFrame) error
 
 	// mu guards the fields below.
 	mu sync.Mutex
-	// epoch is the latest want epoch, 0 while none, and binding its command
-	// binding.
-	epoch   uint32
+	// epoch is the latest want epoch, 0 while none.
+	epoch uint32
+	// binding is the latest want's command binding.
 	binding *pb.CommandBinding
 	// reader answers the epochs once it reads, and is nil before.
 	reader *Reader
-	// state and reason are the reader's state while reader is nil.
-	state  pb.ControllerReader
+	// state is the reader's state while reader is nil.
+	state pb.ControllerReader
+	// reason explains an unavailable state.
 	reason string
 }
 
@@ -51,6 +56,7 @@ type answer struct {
 // returns false, sending nothing, once the reader has failed, so the caller
 // opens a new one for the want.
 func (a *answer) want(want *pb.ControllerWant) (bool, error) {
+	// Record the want, then answer it through the reader or the current state.
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.epoch, a.binding = want.GetEpoch(), want.GetBinding()
@@ -67,6 +73,7 @@ func (a *answer) want(want *pb.ControllerWant) (bool, error) {
 // open records a reader starting for want, and tells its epoch it is
 // opening.
 func (a *answer) open(want *pb.ControllerWant) error {
+	// Forget the old reader and tell the want's epoch it is opening.
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.epoch, a.binding, a.reader = want.GetEpoch(), want.GetBinding(), nil
@@ -77,6 +84,7 @@ func (a *answer) open(want *pb.ControllerWant) error {
 // fail records a reader that could not start, and tells the current epoch
 // why.
 func (a *answer) fail(reason string) error {
+	// Drop the reader and tell the current epoch why it is unavailable.
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.reader = nil

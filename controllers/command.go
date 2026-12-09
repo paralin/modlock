@@ -11,6 +11,9 @@ import (
 // CommandAxes counts the command axes a binding drives, CommandAxis 1 to 4.
 const CommandAxes = 4
 
+// hatDirections masks a hat's four direction bits.
+const hatDirections = 0xF
+
 // Command is a command binding applied to one state of its device: the
 // values and button bits a host application carries in the player's user
 // commands.
@@ -19,10 +22,11 @@ type Command struct {
 	Axes [CommandAxes]float32
 	// Bound has bit CommandAxis - 1 set for each axis the binding drives.
 	Bound uint8
-	// Buttons holds the button bits held now, and Mask every bit the
-	// binding's buttons drive, so a bit in Mask but not Buttons is released.
+	// Buttons holds the button bits held now.
 	Buttons uint64
-	Mask    uint64
+	// Mask holds every bit the binding's buttons drive, so a bit in Mask but
+	// not Buttons is released.
+	Mask uint64
 	// Marker is the binding's marker, the bits a command carries whenever
 	// the binding applies, apart from its buttons.
 	Marker uint64
@@ -38,6 +42,7 @@ type CommandSink func(*Command)
 
 // binder applies one binding, keeping the latch of each threshold button.
 type binder struct {
+	// binding is the binding applied.
 	binding *pb.CommandBinding
 	// held is each button entry's latch, used by threshold entries.
 	held []bool
@@ -124,7 +129,8 @@ func (b *binder) pressed(i int, button *pb.ButtonBinding, st *pb.ControllerState
 		hat := button.GetHat()
 		return int(hat.GetHat()) < len(hats) && hats[hat.GetHat()]&hat.GetMask() != 0
 	}
-	b.held[i] = latch(b.held[i], button.GetThreshold(), readAxis(st, button.GetThreshold().Raw, button.GetThreshold().Gamepad))
+	threshold := button.GetThreshold()
+	b.held[i] = latch(b.held[i], threshold, readAxis(st, threshold.Raw, threshold.Gamepad))
 	return b.held[i]
 }
 
@@ -162,6 +168,7 @@ func (b *binder) axes() []*pb.AxisBinding {
 // buttonValid reports whether a button entry has exactly one valid source
 // and some bits, as the host checks before it sends one.
 func buttonValid(button *pb.ButtonBinding) bool {
+	// Count the sources set; exactly one must be, with some bits.
 	sources := 0
 	for _, set := range []bool{button.Raw != nil, button.Gamepad != nil, button.Threshold != nil, button.Hat != nil} {
 		if set {
@@ -171,12 +178,14 @@ func buttonValid(button *pb.ButtonBinding) bool {
 	if sources != 1 || button.GetBits() == 0 {
 		return false
 	}
+
+	// Check the chosen source itself.
 	switch {
 	case button.Gamepad != nil:
 		_, named := pb.GamepadButton_name[int32(button.GetGamepad())]
 		return named && button.GetGamepad() != pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN
 	case button.Hat != nil:
-		return button.GetHat().GetMask()&15 != 0
+		return button.GetHat().GetMask()&hatDirections != 0
 	case button.Threshold != nil:
 		t := button.GetThreshold()
 		direction := t.GetDirection() == pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE ||
@@ -196,7 +205,8 @@ func axisSourceValid(raw *uint32, gamepad *pb.GamepadAxis) bool {
 	return raw == nil && *gamepad > pb.GamepadAxis_GAMEPAD_AXIS_UNKNOWN && *gamepad <= pb.GamepadAxis_GAMEPAD_AXIS_RIGHT_TRIGGER
 }
 
-// axisFits reports whether the device info has the axis.
+// axisFits reports whether the device info has the axis: raw, or gamepad
+// when raw is nil.
 func axisFits(info *pb.ControllerInfo, raw *uint32, gamepad *pb.GamepadAxis) bool {
 	if raw != nil {
 		return *raw < info.GetAxes()

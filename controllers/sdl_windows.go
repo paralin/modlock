@@ -17,37 +17,34 @@ import (
 // installTimeout bounds the download of SDL3.dll on a PC that lacks it.
 const installTimeout = time.Minute
 
+// sdlDLL is SDL3's library name on Windows.
+const sdlDLL = "SDL3.dll"
+
 // loadSDL loads SDL3.dll, from beside the executable, then the pinned release
 // in the user cache, downloading it there when missing, then the system's
 // search path. A failed download is returned with ErrUnavailable when nothing
 // else loads.
 func loadSDL() (*sdlLib, error) {
-	failures := []error{ErrUnavailable}
-
 	// Prefer the library the application ships beside its executable.
+	var lib *sdlLib
+	failures := []error{ErrUnavailable}
 	if exe, err := os.Executable(); err == nil {
-		if lib, err := openSDL(filepath.Join(filepath.Dir(exe), "SDL3.dll")); err == nil {
+		if lib, failures = openFirst(failures, filepath.Join(filepath.Dir(exe), sdlDLL)); lib != nil {
 			return lib, nil
-		} else {
-			failures = append(failures, err)
 		}
 	}
 
 	// Then the pinned release, downloaded once.
 	pinned, installErr := installPinned()
 	if installErr == nil {
-		if lib, err := openSDL(pinned); err == nil {
+		if lib, failures = openFirst(failures, pinned); lib != nil {
 			return lib, nil
-		} else {
-			failures = append(failures, err)
 		}
 	}
 
 	// Then whatever the search path finds.
-	if lib, err := openSDL("SDL3.dll"); err == nil {
+	if lib, failures = openFirst(failures, sdlDLL); lib != nil {
 		return lib, nil
-	} else {
-		failures = append(failures, err)
 	}
 	if installErr != nil {
 		failures = append(failures, installErr)
@@ -55,7 +52,8 @@ func loadSDL() (*sdlLib, error) {
 	return nil, errors.Join(failures...)
 }
 
-// openSDL loads the SDL3 library at name and resolves the reader's functions.
+// openSDL loads the SDL3 library at name and resolves the reader's functions,
+// releasing a library that lacks one.
 func openSDL(name string) (*sdlLib, error) {
 	// Open the library without publishing any of its functions yet.
 	handle, err := syscall.LoadLibrary(name)
@@ -63,26 +61,24 @@ func openSDL(name string) (*sdlLib, error) {
 		return nil, err
 	}
 
-	// Release an incomplete library before trying the next candidate.
-	lib := &sdlLib{}
-	if err := lib.register(func(name string) (uintptr, error) { return syscall.GetProcAddress(handle, name) }); err != nil {
+	// Resolve it, calling the GUID function with the Windows struct return.
+	lib, err := newSDL(func(symbol string) (uintptr, error) { return syscall.GetProcAddress(handle, symbol) }, syscallGUID)
+	if err != nil {
 		syscall.FreeLibrary(handle)
 		return nil, err
 	}
+	return lib, nil
+}
 
-	// Windows x64 returns a 16-byte struct through a pointer the caller
-	// passes first, which purego does not do there, so call it directly.
-	fn, err := syscall.GetProcAddress(handle, "SDL_GetJoystickGUID")
-	if err != nil {
-		syscall.FreeLibrary(handle)
-		return nil, errors.New("controllers: resolve SDL_GetJoystickGUID: " + err.Error())
-	}
-	lib.guid = func(js uintptr) sdlGUID {
+// syscallGUID calls SDL_GetJoystickGUID at addr directly: Windows x64 returns
+// a 16-byte struct through a pointer the caller passes first, which purego
+// does not do there.
+func syscallGUID(addr uintptr) func(js uintptr) sdlGUID {
+	return func(js uintptr) sdlGUID {
 		var guid sdlGUID
-		syscall.SyscallN(fn, uintptr(unsafe.Pointer(&guid)), js)
+		syscall.SyscallN(addr, uintptr(unsafe.Pointer(&guid)), js)
 		return guid
 	}
-	return lib, nil
 }
 
 // installPinned returns the path of the pinned SDL3.dll in the user cache,
@@ -97,5 +93,5 @@ func installPinned() (string, error) {
 	if err := InstallSDL(ctx, dir); err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "SDL3.dll"), nil
+	return filepath.Join(dir, sdlDLL), nil
 }

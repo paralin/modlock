@@ -11,10 +11,11 @@ import (
 // when none sits beside the executable.
 const SDLVersion = "3.4.20"
 
-// SDLArchive is SDL's published Windows x64 archive of SDLVersion, and
-// SDLArchiveSHA256 its pinned checksum, which every download must match.
+// SDL's published Windows x64 archive and its pinned checksum.
 const (
-	SDLArchive       = "https://github.com/libsdl-org/SDL/releases/download/release-" + SDLVersion + "/SDL3-" + SDLVersion + "-win32-x64.zip"
+	// SDLArchive is SDL's published Windows x64 archive of SDLVersion.
+	SDLArchive = "https://github.com/libsdl-org/SDL/releases/download/release-" + SDLVersion + "/SDL3-" + SDLVersion + "-win32-x64.zip"
+	// SDLArchiveSHA256 is SDLArchive's pinned checksum, which every download must match.
 	SDLArchiveSHA256 = "368bed8b24e44ad9ea372990814f2343fcfb9e468abb7f8f4a3bc146c7304752"
 )
 

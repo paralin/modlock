@@ -51,21 +51,18 @@ func sdlNames() []string {
 	return names
 }
 
-// loadSDL loads the first SDL3 library sdlNames finds.
+// loadSDL loads the first SDL3 library sdlNames finds, or joins every
+// candidate's failure.
 func loadSDL() (*sdlLib, error) {
-	// Keep each candidate's diagnostic while trying the remaining libraries.
-	failures := []error{ErrUnavailable}
-	for _, name := range sdlNames() {
-		lib, err := openSDL(name)
-		if err == nil {
-			return lib, nil
-		}
-		failures = append(failures, err)
+	lib, failures := openFirst([]error{ErrUnavailable}, sdlNames()...)
+	if lib != nil {
+		return lib, nil
 	}
 	return nil, errors.Join(failures...)
 }
 
-// openSDL loads the SDL3 library at name and resolves the reader's functions.
+// openSDL loads the SDL3 library at name and resolves the reader's functions,
+// releasing a library that lacks one.
 func openSDL(name string) (*sdlLib, error) {
 	// Open the library without publishing any of its functions yet.
 	handle, err := purego.Dlopen(name, purego.RTLD_NOW|purego.RTLD_LOCAL)
@@ -73,21 +70,19 @@ func openSDL(name string) (*sdlLib, error) {
 		return nil, err
 	}
 
-	// Release an incomplete library before trying the next candidate.
-	lib := &sdlLib{}
-	if err := lib.register(func(name string) (uintptr, error) { return purego.Dlsym(handle, name) }); err != nil {
+	// Resolve it, calling the GUID function with the Unix struct return.
+	lib, err := newSDL(func(symbol string) (uintptr, error) { return purego.Dlsym(handle, symbol) }, puregoGUID)
+	if err != nil {
 		purego.Dlclose(handle)
 		return nil, err
 	}
-
-	// Resolve the struct-returning function with the Unix calling convention.
-	var guid func(js uintptr) sdlGUID
-	addr, err := purego.Dlsym(handle, "SDL_GetJoystickGUID")
-	if err != nil {
-		purego.Dlclose(handle)
-		return nil, errors.New("controllers: resolve SDL_GetJoystickGUID: " + err.Error())
-	}
-	purego.RegisterFunc(&guid, addr)
-	lib.guid = guid
 	return lib, nil
+}
+
+// puregoGUID binds SDL_GetJoystickGUID at addr through purego, which returns
+// a 16-byte struct in registers on Unix.
+func puregoGUID(addr uintptr) func(js uintptr) sdlGUID {
+	var guid func(js uintptr) sdlGUID
+	purego.RegisterFunc(&guid, addr)
+	return guid
 }

@@ -3,9 +3,10 @@
 // as modlock.wasm.controllers describes.
 //
 // SDL3 is loaded at run time, so a client without it runs on and reports
-// the reader unavailable, with the load error, to the host. SDL opens a device without exclusive access, so Steam Input
-// and the game keep reading it, and the reader asks for no enhanced reports
-// or lights that would change what other programs see.
+// the reader unavailable, with the load error, to the host. SDL opens a
+// device without exclusive access, so Steam Input and the game keep reading
+// it, and the reader asks for no enhanced reports or lights that would change
+// what other programs see.
 package controllers
 
 import (
@@ -29,6 +30,10 @@ const Heartbeat = 50 * time.Millisecond
 // 64 Hz server tick. Presses and releases in between wait for the next one.
 const MinInterval = time.Second / 128
 
+// virtualWait is the longest wait, in milliseconds, while virtual devices
+// run, so their inputs move at the frame rate.
+const virtualWait = int32(MinInterval / time.Millisecond)
+
 // loaded caches SDL3 after the first successful load.
 var loaded sdlCache
 
@@ -40,12 +45,13 @@ func load() (*sdlLib, error) {
 // Reader streams the controllers attached to this PC. SDL's state is
 // process-wide, so one Run goes at a time.
 type Reader struct {
+	// lib is the loaded SDL3.
 	lib *sdlLib
+	// log receives device diagnostics.
 	log *slog.Logger
-
-	// epoch is the want epoch the next frame answers, 0 before any want,
-	// and binding the want's command binding, nil while it has none.
-	epoch   atomic.Uint32
+	// epoch is the want epoch the next frame answers, 0 before any want.
+	epoch atomic.Uint32
+	// binding is the want's command binding, nil while it has none.
 	binding atomic.Pointer[pb.CommandBinding]
 }
 
@@ -95,20 +101,18 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 // before the first frame. An error before ready means SDL could not start.
 func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, commands CommandSink, ready func()) error {
 	// SDL reads devices on the thread that started it.
-	r.lib.running.Lock()
-	defer r.lib.running.Unlock()
+	lib := r.lib
+	lib.running.Lock()
+	defer lib.running.Unlock()
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	lib := r.lib
-
 	// Start SDL's joystick and gamepad layers, and wake them when ctx ends.
-	if !lib.InitSubSystem(sdlInitJoystick | sdlInitGamepad) {
+	if !lib.InitSubSystem(sdlInitReader) {
 		return errors.New("controllers: start SDL: " + lib.GetError())
 	}
-	defer lib.QuitSubSystem(sdlInitJoystick | sdlInitGamepad)
-	stop := context.AfterFunc(ctx, lib.wake)
-	defer stop()
+	defer lib.QuitSubSystem(sdlInitReader)
+	defer context.AfterFunc(ctx, lib.wake)()
 
 	// Open the devices attached now; later ones arrive as events.
 	s := &stream{lib: lib, log: r.log, devices: make(map[uint32]*device)}
@@ -134,43 +138,24 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 	ready()
 	var ev sdlEvent
 	for ctx.Err() == nil {
+		// Move the virtual inputs, and apply them before the frame reads.
 		if virtual != nil {
-			// Move the virtual inputs, and apply them before the frame reads.
 			virtual.set(time.Now())
 			lib.UpdateJoysticks()
-			for lib.PollEvent(&ev) {
-				s.event(&ev)
-			}
+			lib.drain(&ev, s.event)
 		}
-		now := time.Now()
-		epoch := r.epoch.Load()
-		binding := r.binding.Load()
-		sentFrame := false
-		if frame := s.frame(epoch, now); frame != nil {
-			if err := send(frame); err != nil {
-				return err
-			}
-			sentFrame = true
-		}
-		if commands != nil && epoch != 0 && (sentFrame || s.cmdDirty || binding != s.cmdBinding) {
-			s.cmdDirty = false
-			s.cmdBinding = binding
-			if sentFrame {
-				commands(s.command(binding, now))
-			} else {
-				commands(s.commandLive(binding, now))
-			}
+
+		// Answer the want, then sleep until an event or the next frame.
+		if err := s.step(r.epoch.Load(), r.binding.Load(), send, commands); err != nil {
+			return err
 		}
 		wait := s.wait(time.Now())
 		if virtual != nil {
-			// Wake at the frame rate to move the virtual inputs.
-			wait = min(wait, int32(MinInterval/time.Millisecond))
+			wait = min(wait, virtualWait)
 		}
 		if lib.WaitEventTimeout(&ev, wait) {
 			s.event(&ev)
-			for lib.PollEvent(&ev) {
-				s.event(&ev)
-			}
+			lib.drain(&ev, s.event)
 		}
 	}
 	return nil
@@ -178,23 +163,29 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 
 // stream holds the open devices and what the host has received of them.
 type stream struct {
-	lib     *sdlLib
-	log     *slog.Logger
-	focus   focusWatch
+	// lib is the running SDL3.
+	lib *sdlLib
+	// log receives device diagnostics.
+	log *slog.Logger
+	// focus tracks whether the game has the foreground.
+	focus focusWatch
+	// devices maps each open joystick id to its device.
 	devices map[uint32]*device
-
 	// removed lists the ids of announced devices detached since the last
 	// frame.
 	removed []uint32
 
-	// epoch and focused are what the last frame carried, last when it went,
-	// dirty whether an input changed since the last network frame, and
-	// cmdDirty whether an input changed since the last local command write.
-	epoch      uint32
-	focused    bool
-	last       time.Time
-	dirty      bool
-	cmdDirty   bool
+	// epoch is the epoch the last frame carried.
+	epoch uint32
+	// focused is the focus the last frame carried.
+	focused bool
+	// last is when the last frame went.
+	last time.Time
+	// dirty is whether an input changed since the last frame.
+	dirty bool
+	// cmdDirty is whether an input changed since the last command.
+	cmdDirty bool
+	// cmdBinding is the binding the last command applied.
 	cmdBinding *pb.CommandBinding
 
 	// binder applies the current command binding, and keeps its threshold
@@ -202,6 +193,12 @@ type stream struct {
 	binder *binder
 	// bound is the device binder reads, 0 for none.
 	bound uint32
+}
+
+// changed records that an input or device changed, for the next frame and
+// command.
+func (s *stream) changed() {
+	s.dirty, s.cmdDirty = true, true
 }
 
 // attach opens joystick id unless it is open. A device that fails to open,
@@ -219,8 +216,7 @@ func (s *stream) attach(id uint32) {
 		return
 	}
 	s.devices[id] = d
-	s.dirty = true
-	s.cmdDirty = true
+	s.changed()
 }
 
 // detach closes joystick id and tells the host if it knew the device.
@@ -232,13 +228,11 @@ func (s *stream) detach(id uint32) {
 	}
 
 	// Close it, and list it as removed if a frame announced it.
-	announced := d.close(s.lib)
-	delete(s.devices, id)
-	if announced {
+	if d.close(s.lib) {
 		s.removed = append(s.removed, id)
 	}
-	s.dirty = true
-	s.cmdDirty = true
+	delete(s.devices, id)
+	s.changed()
 }
 
 // closeAll closes every device.
@@ -251,25 +245,21 @@ func (s *stream) closeAll() {
 
 // event applies one SDL event: hotplug, a button edge, or any input change.
 func (s *stream) event(ev *sdlEvent) {
-	kind := ev.kind()
-	switch kind {
+	switch kind := ev.kind(); kind {
 	case sdlEventJoystickAdded:
 		s.attach(ev.which())
 	case sdlEventJoystickRemoved:
 		s.detach(ev.which())
-	case sdlEventJoystickButtonDown, sdlEventJoystickButtonUp,
-		sdlEventGamepadButtonDown, sdlEventGamepadButtonUp:
+	case sdlEventJoystickButtonDown, sdlEventJoystickButtonUp, sdlEventGamepadButtonDown, sdlEventGamepadButtonUp:
 		if d := s.devices[ev.which()]; d != nil && s.focused {
 			pad := kind == sdlEventGamepadButtonDown || kind == sdlEventGamepadButtonUp
 			down := kind == sdlEventJoystickButtonDown || kind == sdlEventGamepadButtonDown
 			d.edge(ev.button(), down, pad)
 		}
-		s.dirty = true
-		s.cmdDirty = true
+		s.changed()
 	default:
-		if kind >= 0x600 && kind < 0x700 {
-			s.dirty = true
-			s.cmdDirty = true
+		if kind >= sdlEventInputFirst && kind < sdlEventInputEnd {
+			s.changed()
 		}
 	}
 }
@@ -285,6 +275,31 @@ func (s *stream) wait(now time.Time) int32 {
 	return int32(max(due.Sub(now)+time.Millisecond-1, 0) / time.Millisecond)
 }
 
+// step sends the frame due now for epoch, then passes commands the
+// binding's command when a frame went, an input changed, or the binding did.
+func (s *stream) step(epoch uint32, binding *pb.CommandBinding, send func(*pb.ControllerFrame) error, commands CommandSink) error {
+	// Send the frame that is due.
+	now := time.Now()
+	frame := s.frame(epoch, now)
+	if frame != nil {
+		if err := send(frame); err != nil {
+			return err
+		}
+	}
+
+	// Between frames, read live so sticks move without waiting a frame.
+	if commands == nil || epoch == 0 || (frame == nil && !s.cmdDirty && binding == s.cmdBinding) {
+		return nil
+	}
+	s.cmdDirty, s.cmdBinding = false, binding
+	if frame == nil {
+		commands(s.commandLive(binding, now))
+	} else {
+		commands(s.command(binding, now))
+	}
+	return nil
+}
+
 // frame returns the frame due at now for epoch, or nil when none is: the
 // whole set for a new epoch, and otherwise what changed, at most every
 // MinInterval, or an empty heartbeat after Heartbeat.
@@ -295,13 +310,9 @@ func (s *stream) frame(epoch uint32, now time.Time) *pb.ControllerFrame {
 	}
 	full := epoch != s.epoch
 	focused := s.focus.Focused()
-	if !full {
-		if now.Sub(s.last) < MinInterval {
-			return nil
-		}
-		if !s.dirty && focused == s.focused && now.Sub(s.last) < Heartbeat {
-			return nil
-		}
+	since := now.Sub(s.last)
+	if !full && (since < MinInterval || (!s.dirty && focused == s.focused && since < Heartbeat)) {
+		return nil
 	}
 
 	// A full frame lists every device; a change frame the removed ones.
@@ -320,35 +331,34 @@ func (s *stream) frame(epoch uint32, now time.Time) *pb.ControllerFrame {
 }
 
 // command applies binding to the states the last frame read, or returns nil
-// when there is none, no device matches it, or the game is unfocused. It
-// keeps reading the device it picked while that one stays attached, so a
-// second device plugged in does not take over, and a new binding or device
-// starts with every threshold released.
+// when there is none, no device matches it, or the game is unfocused.
 func (s *stream) command(binding *pb.CommandBinding, at time.Time) *Command {
-	return s.applyCommand(binding, at, true)
+	return s.applyCommand(binding, at, false)
 }
 
 // commandLive applies binding to a live SDL read between network frames so the
 // local command sink receives stick updates without waiting for MinInterval.
 func (s *stream) commandLive(binding *pb.CommandBinding, at time.Time) *Command {
-	return s.applyCommand(binding, at, false)
+	return s.applyCommand(binding, at, true)
 }
 
-func (s *stream) applyCommand(binding *pb.CommandBinding, at time.Time, fromFrame bool) *Command {
-	// Start a binder for a new binding.
+// applyCommand applies binding to its device's state, or returns nil when
+// there is no binding, no device matches it, or the game is unfocused. It
+// reads the state and focus the last frame carried, or live ones when live.
+// It keeps reading the device it picked while that one stays attached, so a
+// second device plugged in does not take over, and a new binding or device
+// starts with every threshold released.
+func (s *stream) applyCommand(binding *pb.CommandBinding, at time.Time, live bool) *Command {
+	// Drop the binder with the binding.
 	if binding == nil {
 		s.binder, s.bound = nil, 0
 		return nil
 	}
-	if s.binder == nil || s.binder.binding != binding {
-		s.binder, s.bound = newBinder(binding), 0
-	}
 
 	// Keep the device picked before, or pick the lowest id that matches.
 	d := s.devices[s.bound]
-	if d == nil {
-		s.binder = newBinder(binding)
-		s.bound = 0
+	if s.binder == nil || s.binder.binding != binding || d == nil {
+		s.binder, s.bound, d = newBinder(binding), 0, nil
 		for _, id := range slices.Sorted(maps.Keys(s.devices)) {
 			if s.binder.picks(s.devices[id].info) {
 				s.bound, d = id, s.devices[id]
@@ -359,15 +369,16 @@ func (s *stream) applyCommand(binding *pb.CommandBinding, at time.Time, fromFram
 	if d == nil {
 		return nil
 	}
-	focused := s.focused
-	if !fromFrame {
-		focused = s.focus.Focused()
+
+	// Apply the binding to a focused state.
+	focused, st := s.focused, d.sent
+	if live {
+		focused, st = s.focus.Focused(), nil
 	}
 	if !focused {
 		return nil
 	}
-	st := d.sent
-	if !fromFrame || st == nil {
+	if st == nil {
 		st = d.read(s.lib, true)
 	}
 	return s.binder.command(st, at)

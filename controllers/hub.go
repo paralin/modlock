@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"context"
 	"maps"
 	"net"
 	"slices"
@@ -55,19 +54,6 @@ type client struct {
 	steamID uint64
 }
 
-// Feed is one controller stream: a guest's, or the host player's own when
-// its guest is empty.
-type Feed struct {
-	// hub binds the feed.
-	hub *Hub
-	// guest identifies the guest's peer, or is empty for the host's own player.
-	guest string
-	// changed holds a token when the feed's want may have changed.
-	changed chan struct{}
-	// bound is the slot the feed's frames go to, or -1, guarded by the hub.
-	bound int32
-}
-
 // NewHub returns a hub that passes each bound player's frames, and the end
 // of each player's stream, to send. send runs under the hub's lock, so it
 // must not call the hub.
@@ -87,34 +73,28 @@ func NewHub(send func(*pb.ControllerFrames)) *Hub {
 // engine authenticated or zero. A bot, with neither, is forgotten, so no
 // stream may feed its slot.
 func (h *Hub) Joined(slot int32, address string, steamID uint64) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if address == "" && steamID == 0 {
-		delete(h.players, slot)
-	} else {
-		h.players[slot] = client{address: address, steamID: steamID}
-	}
-	h.rebind()
+	h.update(func() {
+		if address == "" && steamID == 0 {
+			delete(h.players, slot)
+		} else {
+			h.players[slot] = client{address: address, steamID: steamID}
+		}
+	})
 }
 
 // Left forgets the player in slot.
 func (h *Hub) Left(slot int32) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.players, slot)
-	h.rebind()
+	h.update(func() { delete(h.players, slot) })
 }
 
 // Wanted replaces the watched players with wants, the server's latest list.
 func (h *Hub) Wanted(wants *pb.ControllerWants) {
-	// Take the list, then tell each feed.
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	clear(h.wants)
-	for _, want := range wants.GetWants() {
-		h.wants[want.GetPlayer()] = want
-	}
-	h.rebind()
+	h.update(func() {
+		clear(h.wants)
+		for _, want := range wants.GetWants() {
+			h.wants[want.GetPlayer()] = want
+		}
+	})
 }
 
 // Follow passes hub the server events that bind controller streams: a join
@@ -141,16 +121,14 @@ func (h *Hub) Follow(event *control.HostEvent) {
 // to account. A member's stream feeds the slot signed in to its account, for
 // a game that connects without a forwarding socket.
 func (h *Hub) Members(members map[string]uint64) {
-	// Replace the accounts, then rebind each feed to its slot.
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	clear(h.members)
-	for guest, steamID := range members {
-		if steamID != 0 {
-			h.members[guest] = steamID
+	h.update(func() {
+		clear(h.members)
+		for guest, steamID := range members {
+			if steamID != 0 {
+				h.members[guest] = steamID
+			}
 		}
-	}
-	h.rebind()
+	})
 }
 
 // Forward records that a socket at local forwards guest's game stream, and
@@ -158,100 +136,45 @@ func (h *Hub) Members(members map[string]uint64) {
 func (h *Hub) Forward(guest string, local *net.UDPAddr) func() {
 	// Count the socket under its guest.
 	addr := local.String()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.forwards[guest] == nil {
-		h.forwards[guest] = make(map[string]int)
-	}
-	h.forwards[guest][addr]++
-	h.rebind()
+	h.update(func() {
+		if h.forwards[guest] == nil {
+			h.forwards[guest] = make(map[string]int)
+		}
+		h.forwards[guest][addr]++
+	})
 
-	// Forget it once its stream ends.
+	// Forget it once its stream ends: drop the socket's count, and the guest
+	// once it has none.
 	return func() {
-		// Drop the socket's count, and the guest once it has none.
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		if h.forwards[guest][addr]--; h.forwards[guest][addr] == 0 {
-			delete(h.forwards[guest], addr)
-		}
-		if len(h.forwards[guest]) == 0 {
-			delete(h.forwards, guest)
-		}
-		h.rebind()
+		h.update(func() {
+			if h.forwards[guest][addr]--; h.forwards[guest][addr] == 0 {
+				delete(h.forwards[guest], addr)
+			}
+			if len(h.forwards[guest]) == 0 {
+				delete(h.forwards, guest)
+			}
+		})
 	}
 }
 
 // Open starts a controller stream for guest, or for the host's own player
 // when guest is empty. The caller closes it when the stream ends.
 func (h *Hub) Open(guest string) *Feed {
-	// Add the feed, then bind it to its slot.
 	feed := &Feed{hub: h, guest: guest, changed: make(chan struct{}, 1), bound: -1}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.feeds[feed] = struct{}{}
-	h.rebind()
+	h.update(func() { h.feeds[feed] = struct{}{} })
 	return feed
 }
 
-// Close ends the feed's stream, ending its player's stream at the server.
-func (f *Feed) Close() {
-	// Drop the feed, then end its slot's stream.
-	h := f.hub
+// update applies change under mu, then rebinds every feed to its slot.
+func (h *Hub) update(change func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.feeds, f)
-	h.bind(f, -1)
+	change()
+	h.rebind()
 }
 
-// Want returns the feed's want: its slot, or -1, with the epoch the mods
-// watch it at, zero when they do not, and their command binding.
-func (f *Feed) Want() *pb.ControllerWant {
-	// Read the slot and its want together.
-	h := f.hub
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f.bound < 0 {
-		return &pb.ControllerWant{Player: -1}
-	}
-	want := h.wants[f.bound]
-	return &pb.ControllerWant{Player: f.bound, Epoch: want.GetEpoch(), Binding: want.GetBinding()}
-}
-
-// Frame passes a frame from the feed to its slot's player while the mods
-// watch them, and drops it otherwise.
-func (f *Feed) Frame(frame *pb.ControllerFrame) {
-	// Drop a frame for no slot or an unwatched one.
-	h := f.hub
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f.bound < 0 || h.wants[f.bound].GetEpoch() == 0 {
-		return
-	}
-
-	// Pass it to the slot's player.
-	h.send(&pb.ControllerFrames{Player: f.bound, Frames: []*pb.ControllerFrame{frame}})
-}
-
-// Serve sends the feed's want to want each time it changes, starting with
-// the current one, until ctx ends or want fails.
-func (f *Feed) Serve(ctx context.Context, want func(*pb.ControllerWant) error) error {
-	sent := &pb.ControllerWant{Player: -2}
-	for {
-		if next := f.Want(); !next.EqualVT(sent) {
-			sent = next
-			if err := want(sent); err != nil {
-				return err
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-f.changed:
-		}
-	}
-}
-
-// rebind binds every feed to its slot after a change. Callers hold mu.
+// rebind binds every feed to its slot after a change, and wakes each to send
+// its want. Callers hold mu.
 func (h *Hub) rebind() {
 	for feed := range h.feeds {
 		h.bind(feed, h.slotOf(feed))
@@ -282,13 +205,10 @@ func (h *Hub) slotOf(feed *Feed) int32 {
 	member := h.members[feed.guest]
 	for _, slot := range slices.Sorted(maps.Keys(h.players)) {
 		player := h.players[slot]
-		if feed.guest != "" {
-			if h.forwards[feed.guest][player.address] > 0 || (member != 0 && player.steamID == member) {
-				return slot
-			}
-			continue
-		}
-		if h.local(player.address) {
+		switch {
+		case feed.guest == "" && h.local(player.address):
+			return slot
+		case feed.guest != "" && (h.forwards[feed.guest][player.address] > 0 || (member != 0 && player.steamID == member)):
 			return slot
 		}
 	}

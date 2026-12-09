@@ -1,9 +1,11 @@
 package controllers
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"reflect"
 	"sync"
 	"unsafe"
 
@@ -18,6 +20,8 @@ var ErrUnavailable = errors.New("controllers: SDL3 is not installed")
 const (
 	sdlInitJoystick = 0x200
 	sdlInitGamepad  = 0x2000
+	// sdlInitReader is every subsystem the reader starts.
+	sdlInitReader = sdlInitJoystick | sdlInitGamepad
 )
 
 // SDL event types, from SDL_events.h.
@@ -29,6 +33,10 @@ const (
 	sdlEventGamepadButtonDown  = 0x651
 	sdlEventGamepadButtonUp    = 0x652
 	sdlEventUser               = 0x8000
+	// sdlEventInputFirst and sdlEventInputEnd bound the joystick and gamepad
+	// event types, every one of which may change an input.
+	sdlEventInputFirst = 0x600
+	sdlEventInputEnd   = 0x700
 )
 
 // sdlGamepadAxisCount is the number of SDL_GamepadAxis values: the two sticks'
@@ -37,6 +45,12 @@ const sdlGamepadAxisCount = 6
 
 // sdlGamepadButtonCount is the number of SDL_GamepadButton values.
 const sdlGamepadButtonCount = 26
+
+// sdlJoystickTypeGamepad is SDL_JOYSTICK_TYPE_GAMEPAD.
+const sdlJoystickTypeGamepad = 1
+
+// sdlGUIDSymbol is the struct-returning function each platform calls its own way.
+const sdlGUIDSymbol = "SDL_GetJoystickGUID"
 
 // sdlEvent is SDL_Event, a 128-byte union whose first field is its type. A
 // device or button event keeps the joystick id at byte 16, and a button
@@ -61,7 +75,10 @@ func (e *sdlEvent) button() uint8 {
 // sdlGUID is SDL_GUID, sixteen bytes returned by value. Two words keep it in
 // the two return registers purego reads on amd64 and arm64.
 type sdlGUID struct {
-	lo, hi uint64
+	// lo is the GUID's first eight bytes, little-endian.
+	lo uint64
+	// hi is the GUID's last eight bytes, little-endian.
+	hi uint64
 }
 
 // String formats the GUID as SDL_GUIDToString does, its bytes in hexadecimal.
@@ -73,100 +90,140 @@ func (g sdlGUID) String() string {
 }
 
 // sdlLib holds the SDL3 functions the reader calls, resolved from a loaded
-// library. Every pointer is an SDL handle owned by SDL.
+// library. Each exported function field binds the symbol "SDL_" and its name,
+// or the one its sdl tag names. Every pointer is an SDL handle owned by SDL.
 type sdlLib struct {
 	// running holds one reader's Run at a time in the process. SDL keeps one
 	// event queue per process, so a second reader pumping it would take the
 	// first one's hotplug and input events.
 	running sync.Mutex
-
-	SetHint          func(name, value string) bool
-	InitSubSystem    func(flags uint32) bool
-	QuitSubSystem    func(flags uint32)
-	GetError         func() string
-	Free             func(mem unsafe.Pointer)
-	WaitEventTimeout func(event *sdlEvent, ms int32) bool
-	PollEvent        func(event *sdlEvent) bool
-	PushEvent        func(event *sdlEvent) bool
-
-	GetJoysticks          func(count *int32) unsafe.Pointer
-	IsGamepad             func(id uint32) bool
-	OpenJoystick          func(id uint32) uintptr
-	CloseJoystick         func(js uintptr)
-	OpenGamepad           func(id uint32) uintptr
-	CloseGamepad          func(pad uintptr)
-	GetGamepadJoystick    func(pad uintptr) uintptr
-	GetJoystickName       func(js uintptr) string
-	GetJoystickVendor     func(js uintptr) uint16
-	GetJoystickProduct    func(js uintptr) uint16
-	GetNumJoystickAxes    func(js uintptr) int32
-	GetNumJoystickButtons func(js uintptr) int32
-	GetNumJoystickHats    func(js uintptr) int32
-	GetJoystickAxis       func(js uintptr, axis int32) int16
-	GetJoystickButton     func(js uintptr, button int32) bool
-	GetJoystickHat        func(js uintptr, hat int32) uint8
-	GetGamepadAxis        func(pad uintptr, axis int32) int16
-	GetGamepadButton      func(pad uintptr, button int32) bool
-
 	// guid returns SDL_GetJoystickGUID(js), whose struct return each
 	// platform's file calls in its own way.
 	guid func(js uintptr) sdlGUID
 
-	// Virtual devices, for tests and MODLOCK_VIRTUAL_CONTROLLERS.
-	AttachVirtualJoystick    func(desc *sdlVirtualJoystickDesc) uint32
-	DetachVirtualJoystick    func(id uint32) bool
-	SetJoystickVirtualAxis   func(js uintptr, axis int32, value int16) bool
+	// SetHint sets the SDL hint name to value before init.
+	SetHint func(name, value string) bool
+	// InitSubSystem initializes the SDL subsystems in flags.
+	InitSubSystem func(flags uint32) bool
+	// QuitSubSystem shuts down the SDL subsystems in flags.
+	QuitSubSystem func(flags uint32)
+	// GetError returns the calling thread's last SDL error message.
+	GetError func() string
+	// Free releases memory SDL allocated for the caller.
+	Free func(mem unsafe.Pointer) `sdl:"SDL_free"`
+	// WaitEventTimeout waits up to ms milliseconds for the next event.
+	WaitEventTimeout func(event *sdlEvent, ms int32) bool
+	// PollEvent takes the next queued event without waiting.
+	PollEvent func(event *sdlEvent) bool
+	// PushEvent queues event, waking a waiting reader.
+	PushEvent func(event *sdlEvent) bool
+
+	// GetJoysticks returns the connected joystick IDs and stores their count.
+	GetJoysticks func(count *int32) unsafe.Pointer
+	// IsGamepad reports whether joystick id has a gamepad mapping.
+	IsGamepad func(id uint32) bool
+	// OpenJoystick opens joystick id as a raw joystick.
+	OpenJoystick func(id uint32) uintptr
+	// CloseJoystick closes an opened joystick.
+	CloseJoystick func(js uintptr)
+	// OpenGamepad opens joystick id as a mapped gamepad.
+	OpenGamepad func(id uint32) uintptr
+	// CloseGamepad closes an opened gamepad.
+	CloseGamepad func(pad uintptr)
+	// GetGamepadJoystick returns the joystick underlying pad.
+	GetGamepadJoystick func(pad uintptr) uintptr
+	// GetJoystickName returns the device name of js.
+	GetJoystickName func(js uintptr) string
+	// GetJoystickVendor returns the USB vendor ID of js.
+	GetJoystickVendor func(js uintptr) uint16
+	// GetJoystickProduct returns the USB product ID of js.
+	GetJoystickProduct func(js uintptr) uint16
+	// GetNumJoystickAxes returns how many axes js has.
+	GetNumJoystickAxes func(js uintptr) int32
+	// GetNumJoystickButtons returns how many buttons js has.
+	GetNumJoystickButtons func(js uintptr) int32
+	// GetNumJoystickHats returns how many hats js has.
+	GetNumJoystickHats func(js uintptr) int32
+	// GetJoystickAxis returns the current value of a raw axis.
+	GetJoystickAxis func(js uintptr, axis int32) int16
+	// GetJoystickButton reports whether a raw button is pressed.
+	GetJoystickButton func(js uintptr, button int32) bool
+	// GetJoystickHat returns the current position of a hat.
+	GetJoystickHat func(js uintptr, hat int32) uint8
+	// GetGamepadAxis returns the current value of a mapped gamepad axis.
+	GetGamepadAxis func(pad uintptr, axis int32) int16
+	// GetGamepadButton reports whether a mapped gamepad button is pressed.
+	GetGamepadButton func(pad uintptr, button int32) bool
+
+	// AttachVirtualJoystick creates a virtual joystick from desc and returns its ID.
+	AttachVirtualJoystick func(desc *sdlVirtualJoystickDesc) uint32
+	// DetachVirtualJoystick removes virtual joystick id.
+	DetachVirtualJoystick func(id uint32) bool
+	// SetJoystickVirtualAxis sets a virtual joystick axis value.
+	SetJoystickVirtualAxis func(js uintptr, axis int32, value int16) bool
+	// SetJoystickVirtualButton sets a virtual joystick button state.
 	SetJoystickVirtualButton func(js uintptr, button int32, down bool) bool
-	SetJoystickVirtualHat    func(js uintptr, hat int32, value uint8) bool
-	UpdateJoysticks          func()
+	// SetJoystickVirtualHat sets a virtual joystick hat position.
+	SetJoystickVirtualHat func(js uintptr, hat int32, value uint8) bool
+	// UpdateJoysticks pumps joystick state so virtual changes become visible.
+	UpdateJoysticks func()
 }
 
-// register resolves every function in lib, returning the first missing symbol.
+// newSDL resolves the reader's functions through resolve, wrapping
+// SDL_GetJoystickGUID's address with guid, the platform's struct-return call.
+func newSDL(resolve func(string) (uintptr, error), guid func(addr uintptr) func(js uintptr) sdlGUID) (*sdlLib, error) {
+	// Bind every exported function field to its symbol.
+	lib := &sdlLib{}
+	if err := lib.register(resolve); err != nil {
+		return nil, err
+	}
+
+	// Bind the struct-returning GUID call the platform's way.
+	addr, err := resolveSymbol(resolve, sdlGUIDSymbol)
+	if err != nil {
+		return nil, err
+	}
+	lib.guid = guid(addr)
+	return lib, nil
+}
+
+// register resolves every exported function field in lib, returning the
+// first missing symbol.
 func (lib *sdlLib) register(resolve func(string) (uintptr, error)) error {
-	for _, fn := range []struct {
-		ptr  any
-		name string
-	}{
-		{&lib.SetHint, "SDL_SetHint"},
-		{&lib.InitSubSystem, "SDL_InitSubSystem"},
-		{&lib.QuitSubSystem, "SDL_QuitSubSystem"},
-		{&lib.GetError, "SDL_GetError"},
-		{&lib.Free, "SDL_free"},
-		{&lib.WaitEventTimeout, "SDL_WaitEventTimeout"},
-		{&lib.PollEvent, "SDL_PollEvent"},
-		{&lib.PushEvent, "SDL_PushEvent"},
-		{&lib.GetJoysticks, "SDL_GetJoysticks"},
-		{&lib.IsGamepad, "SDL_IsGamepad"},
-		{&lib.OpenJoystick, "SDL_OpenJoystick"},
-		{&lib.CloseJoystick, "SDL_CloseJoystick"},
-		{&lib.OpenGamepad, "SDL_OpenGamepad"},
-		{&lib.CloseGamepad, "SDL_CloseGamepad"},
-		{&lib.GetGamepadJoystick, "SDL_GetGamepadJoystick"},
-		{&lib.GetJoystickName, "SDL_GetJoystickName"},
-		{&lib.GetJoystickVendor, "SDL_GetJoystickVendor"},
-		{&lib.GetJoystickProduct, "SDL_GetJoystickProduct"},
-		{&lib.GetNumJoystickAxes, "SDL_GetNumJoystickAxes"},
-		{&lib.GetNumJoystickButtons, "SDL_GetNumJoystickButtons"},
-		{&lib.GetNumJoystickHats, "SDL_GetNumJoystickHats"},
-		{&lib.GetJoystickAxis, "SDL_GetJoystickAxis"},
-		{&lib.GetJoystickButton, "SDL_GetJoystickButton"},
-		{&lib.GetJoystickHat, "SDL_GetJoystickHat"},
-		{&lib.GetGamepadAxis, "SDL_GetGamepadAxis"},
-		{&lib.GetGamepadButton, "SDL_GetGamepadButton"},
-		{&lib.AttachVirtualJoystick, "SDL_AttachVirtualJoystick"},
-		{&lib.DetachVirtualJoystick, "SDL_DetachVirtualJoystick"},
-		{&lib.SetJoystickVirtualAxis, "SDL_SetJoystickVirtualAxis"},
-		{&lib.SetJoystickVirtualButton, "SDL_SetJoystickVirtualButton"},
-		{&lib.SetJoystickVirtualHat, "SDL_SetJoystickVirtualHat"},
-		{&lib.UpdateJoysticks, "SDL_UpdateJoysticks"},
-	} {
-		addr, err := resolve(fn.name)
-		if err != nil {
-			return errors.New("controllers: resolve " + fn.name + ": " + err.Error())
+	fields := reflect.ValueOf(lib).Elem()
+	for _, field := range reflect.VisibleFields(fields.Type()) {
+		if !field.IsExported() {
+			continue
 		}
-		purego.RegisterFunc(fn.ptr, addr)
+		addr, err := resolveSymbol(resolve, cmp.Or(field.Tag.Get("sdl"), "SDL_"+field.Name))
+		if err != nil {
+			return err
+		}
+		purego.RegisterFunc(fields.FieldByIndex(field.Index).Addr().Interface(), addr)
 	}
 	return nil
+}
+
+// resolveSymbol resolves name, naming it in the error when it is missing.
+func resolveSymbol(resolve func(string) (uintptr, error), name string) (uintptr, error) {
+	addr, err := resolve(name)
+	if err != nil {
+		return 0, errors.New("controllers: resolve " + name + ": " + err.Error())
+	}
+	return addr, nil
+}
+
+// openFirst opens the first of names that loads, adding each failure to
+// failures.
+func openFirst(failures []error, names ...string) (*sdlLib, []error) {
+	for _, name := range names {
+		lib, err := openSDL(name)
+		if err == nil {
+			return lib, failures
+		}
+		failures = append(failures, err)
+	}
+	return nil, failures
 }
 
 // configure sets the process-wide hints the reader relies on. SDL reads some
@@ -179,6 +236,7 @@ func (lib *sdlLib) register(resolve func(string) (uintptr, error)) error {
 // can hold behind a permission prompt that blocks SDL_InitSubSystem until
 // someone answers it.
 func (lib *sdlLib) configure() {
+	// Read only through system drivers, in the background, leaving reports and lights alone.
 	lib.SetHint("SDL_HIDAPI_LIBUSB", "0")
 	lib.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
 	lib.SetHint("SDL_JOYSTICK_ENHANCED_REPORTS", "0")
@@ -207,27 +265,44 @@ func (lib *sdlLib) wake() {
 	lib.PushEvent(&ev)
 }
 
+// drain applies every queued event with apply.
+func (lib *sdlLib) drain(ev *sdlEvent, apply func(*sdlEvent)) {
+	for lib.PollEvent(ev) {
+		apply(ev)
+	}
+}
+
 // sdlVirtualJoystickDesc is SDL_VirtualJoystickDesc on a 64-bit platform: its
 // version is its size, 136 bytes, and every callback is left unset.
 type sdlVirtualJoystickDesc struct {
-	version    uint32
-	kind       uint16
-	_          uint16
-	vendor     uint16
-	product    uint16
-	naxes      uint16
-	nbuttons   uint16
-	nballs     uint16
-	nhats      uint16
+	// version is the struct's size.
+	version uint32
+	// kind is the SDL_JoystickType.
+	kind uint16
+	_    uint16
+	// vendor is the USB vendor id.
+	vendor uint16
+	// product is the USB product id.
+	product uint16
+	// naxes is the axis count.
+	naxes uint16
+	// nbuttons is the button count.
+	nbuttons uint16
+	// nballs is the trackball count.
+	nballs uint16
+	// nhats is the hat count.
+	nhats uint16
+	// ntouchpads is the touchpad count.
 	ntouchpads uint16
-	nsensors   uint16
-	_          [2]uint16
+	// nsensors is the sensor count.
+	nsensors uint16
+	_        [2]uint16
+	// buttonMask marks the gamepad buttons the device has.
 	buttonMask uint32
-	axisMask   uint32
-	_          uint32
-	name       *byte
-	_          [11]uintptr
+	// axisMask marks the gamepad axes the device has.
+	axisMask uint32
+	_        uint32
+	// name is the device's NUL-terminated name.
+	name *byte
+	_    [11]uintptr
 }
-
-// sdlJoystickTypeGamepad is SDL_JOYSTICK_TYPE_GAMEPAD.
-const sdlJoystickTypeGamepad = 1

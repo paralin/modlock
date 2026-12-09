@@ -5,21 +5,38 @@ import (
 	"github.com/pkg/errors"
 )
 
+// SDL gamepad buttons with a name in the layout: 0 through
+// sdlGamepadButtonLastFace, then the touchpad.
+const (
+	sdlGamepadButtonLastFace = 15
+	sdlGamepadButtonTouchpad = 20
+)
+
+// sdlAxisMax is the largest SDL axis magnitude.
+const sdlAxisMax = 32767
+
 // device is one open SDL device: its joystick, its gamepad when SDL knows the
 // layout, and what the host last received about it.
 type device struct {
+	// info describes the device as the host lists it.
 	info *pb.ControllerInfo
-	js   uintptr
-	pad  uintptr
-
-	// announced is true once a frame carried info, and sent is the state
-	// last sent, without its edges.
+	// js is the joystick handle.
+	js uintptr
+	// pad is the gamepad handle, 0 when SDL does not know the layout.
+	pad uintptr
+	// announced is true once a frame carried info.
 	announced bool
-	sent      *pb.ControllerState
+	// sent is the state last sent, without its edges.
+	sent *pb.ControllerState
 
-	// The presses and releases since the last frame, raw and gamepad.
-	pressed, released       []uint32
-	padPressed, padReleased []pb.GamepadButton
+	// pressed lists the raw presses since the last frame.
+	pressed []uint32
+	// released lists the raw releases since the last frame.
+	released []uint32
+	// padPressed lists the gamepad presses since the last frame.
+	padPressed []pb.GamepadButton
+	// padReleased lists the gamepad releases since the last frame.
+	padReleased []pb.GamepadButton
 }
 
 // openDevice opens joystick id, through the gamepad layer when SDL knows its
@@ -68,23 +85,21 @@ func (d *device) close(lib *sdlLib) bool {
 }
 
 // edge records a button event: raw when pad is false, otherwise a gamepad
-// button by SDL's number.
+// button by SDL's number, which it skips when the layout leaves it unnamed.
 func (d *device) edge(button uint8, down, pad bool) {
-	switch {
-	case !pad && down:
-		d.pressed = append(d.pressed, uint32(button))
-	case !pad:
-		d.released = append(d.released, uint32(button))
-	default:
-		named, ok := gamepadButton(int32(button))
-		if !ok {
-			return
-		}
-		if down {
-			d.padPressed = append(d.padPressed, named)
-			return
-		}
-		d.padReleased = append(d.padReleased, named)
+	if !pad {
+		appendEdge(&d.pressed, &d.released, uint32(button), down)
+	} else if named, ok := gamepadButton(int32(button)); ok {
+		appendEdge(&d.padPressed, &d.padReleased, named, down)
+	}
+}
+
+// appendEdge appends button to pressed when down, and to released otherwise.
+func appendEdge[T any](pressed, released *[]T, button T, down bool) {
+	if down {
+		*pressed = append(*pressed, button)
+	} else {
+		*released = append(*released, button)
 	}
 }
 
@@ -102,7 +117,7 @@ func (d *device) clearEdges() {
 // read returns the device's inputs now, without edges. An unfocused read
 // lists every input at rest.
 func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
-	// Read the raw layer.
+	// Size the state, at rest.
 	st := &pb.ControllerState{
 		Id:      d.info.GetId(),
 		Axes:    make([]float32, d.info.GetAxes()),
@@ -115,6 +130,8 @@ func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
 	if !focused {
 		return st
 	}
+
+	// Read the raw layer.
 	for i := range st.Axes {
 		st.Axes[i] = unit(lib.GetJoystickAxis(d.js, int32(i)))
 	}
@@ -124,54 +141,25 @@ func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
 	for i := range st.Hats {
 		st.Hats[i] = uint32(lib.GetJoystickHat(d.js, int32(i)))
 	}
-
-	// Read the gamepad layer.
 	if d.pad == 0 {
 		return st
 	}
+
+	// Read the gamepad layer.
 	var axes [sdlGamepadAxisCount]float32
 	for i := range axes {
 		axes[i] = unit(lib.GetGamepadAxis(d.pad, int32(i)))
 	}
-	st.Gamepad.LeftX, st.Gamepad.LeftY = axes[0], axes[1]
-	st.Gamepad.RightX, st.Gamepad.RightY = axes[2], axes[3]
-	st.Gamepad.LeftTrigger, st.Gamepad.RightTrigger = axes[4], axes[5]
+	pad := st.Gamepad
+	pad.LeftX, pad.LeftY = axes[0], axes[1]
+	pad.RightX, pad.RightY = axes[2], axes[3]
+	pad.LeftTrigger, pad.RightTrigger = axes[4], axes[5]
 	for b := range int32(sdlGamepadButtonCount) {
 		if named, ok := gamepadButton(b); ok && lib.GetGamepadButton(d.pad, b) {
-			st.Gamepad.Held = append(st.Gamepad.Held, named)
+			pad.Held = append(pad.Held, named)
 		}
 	}
 	return st
-}
-
-// withEdges returns st with the device's waiting presses and releases.
-func (d *device) withEdges(st *pb.ControllerState) *pb.ControllerState {
-	// Copy st, so the state kept as sent has no edges, and add them.
-	out := st.CloneVT()
-	out.Pressed = append(out.Pressed, d.pressed...)
-	out.Released = append(out.Released, d.released...)
-	if out.Gamepad != nil {
-		out.Gamepad.Pressed = append(out.Gamepad.Pressed, d.padPressed...)
-		out.Gamepad.Released = append(out.Gamepad.Released, d.padReleased...)
-	}
-	return out
-}
-
-// unit scales an SDL axis value to -1 to 1, a trigger's to 0 to 1.
-func unit(v int16) float32 {
-	return float32(max(v, -32767)) / 32767
-}
-
-// gamepadButton names SDL's gamepad button b, which is false for the
-// paddles and the other buttons the layout leaves unnamed.
-func gamepadButton(b int32) (pb.GamepadButton, bool) {
-	switch {
-	case b >= 0 && b <= 15:
-		return pb.GamepadButton(b + 1), true
-	case b == 20:
-		return pb.GamepadButton_GAMEPAD_BUTTON_TOUCHPAD, true
-	}
-	return pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN, false
 }
 
 // appendFrame adds this device's announcement and changed state to frame.
@@ -202,4 +190,35 @@ func (d *device) appendFrame(lib *sdlLib, frame *pb.ControllerFrame) {
 	}
 	d.clearEdges()
 	frame.Changed = append(frame.Changed, st)
+}
+
+// withEdges returns a copy of st with the device's waiting presses and
+// releases, so the state kept as sent has no edges.
+func (d *device) withEdges(st *pb.ControllerState) *pb.ControllerState {
+	// Append the waiting edges to a copy.
+	out := st.CloneVT()
+	out.Pressed = append(out.Pressed, d.pressed...)
+	out.Released = append(out.Released, d.released...)
+	if out.Gamepad != nil {
+		out.Gamepad.Pressed = append(out.Gamepad.Pressed, d.padPressed...)
+		out.Gamepad.Released = append(out.Gamepad.Released, d.padReleased...)
+	}
+	return out
+}
+
+// unit scales an SDL axis value to -1 to 1, a trigger's to 0 to 1.
+func unit(v int16) float32 {
+	return float32(max(v, -sdlAxisMax)) / sdlAxisMax
+}
+
+// gamepadButton names SDL's gamepad button b, which is false for the
+// paddles and the other buttons the layout leaves unnamed.
+func gamepadButton(b int32) (pb.GamepadButton, bool) {
+	switch {
+	case b >= 0 && b <= sdlGamepadButtonLastFace:
+		return pb.GamepadButton(b + 1), true
+	case b == sdlGamepadButtonTouchpad:
+		return pb.GamepadButton_GAMEPAD_BUTTON_TOUCHPAD, true
+	}
+	return pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN, false
 }

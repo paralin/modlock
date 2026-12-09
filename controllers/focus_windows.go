@@ -14,7 +14,9 @@ const gameImage = "deadlock.exe"
 // remembers the answer for the last foreground window so a check costs one
 // call while focus stays put.
 type focusWatch struct {
-	window  windows.HWND
+	// window is the foreground window last checked.
+	window windows.HWND
+	// focused is whether window belongs to Deadlock.
 	focused bool
 }
 
