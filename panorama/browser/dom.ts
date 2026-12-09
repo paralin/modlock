@@ -14,16 +14,6 @@ import { tooltipEvents, Tooltips } from './tooltips.js'
 /** mouse is the last pointer position in window pixels, as Panorama reports it. */
 const mouse = { x: 0, y: 0 }
 
-/** drags runs the page's drags from its pointer events. */
-const drags = new Drags(mouse, panelAt)
-
-/** tooltips shows the tooltips the page's panel events ask for. */
-const tooltips = new Tooltips(
-  (type, id) => new DomPanel(type, id),
-  (text, panel) =>
-    text.startsWith('#') ? domPanorama.Localize(text, panel) : text,
-)
-
 /**
  * DomPanel stands in for a Panorama panel with one HTML element, so a mod's
  * interface renders in a browser for layout work. It approximates Panorama
@@ -38,6 +28,41 @@ const tooltips = new Tooltips(
  * installed game remains the reference.
  */
 export class DomPanel implements Panel {
+  private static watchDrags: (() => void) | undefined
+  private static dispatchEvent:
+    | ((event: string, panel: DomPanel, values: readonly unknown[]) => void)
+    | undefined
+  private static layoutContext: ((panel: DomPanel) => unknown) | undefined
+
+  /** configureHost wires the page-level drag, event, and layout runtime hooks. */
+  static configureHost(
+    watchDrags: () => void,
+    dispatchEvent: (
+      event: string,
+      panel: DomPanel,
+      values: readonly unknown[],
+    ) => void,
+    layoutContext: (panel: DomPanel) => unknown,
+  ): void {
+    DomPanel.watchDrags = watchDrags
+    DomPanel.dispatchEvent = dispatchEvent
+    DomPanel.layoutContext = layoutContext
+  }
+
+  /** of returns the stand-in panel an element belongs to, if any. */
+  static of(element: Element | null | undefined): DomPanel | null {
+    return (element as (Element & { panel?: DomPanel }) | null)?.panel ?? null
+  }
+
+  /** at returns the panel an element belongs to, or the nearest one above it. */
+  static at(element: Element | null): DomPanel | null {
+    for (let each = element; each; each = each.parentElement) {
+      const panel = DomPanel.of(each)
+      if (panel) return panel
+    }
+    return null
+  }
+
   readonly element: HTMLElement
   readonly style: Record<string, string>
   /** sheeted holds the values the style sheets gave this panel, by name. */
@@ -121,7 +146,7 @@ export class DomPanel implements Panel {
 
     // Native activation, hover and focus events map to their DOM equivalents,
     // and the page's pointer drives drags.
-    drags.watch()
+    DomPanel.watchDrags?.()
     this.element.addEventListener('click', (event) => {
       if (!this.enabled) return
       if (paneltype === 'ToggleButton') {
@@ -338,7 +363,7 @@ export class DomPanel implements Panel {
     for (const panel of changed) {
       const subtree = [panel.element, ...panel.element.querySelectorAll('.p')]
       for (const element of subtree) {
-        const label = panelOf(element)
+        const label = DomPanel.of(element)
         if (!label?.placed || filled.has(label)) continue
         filled.add(label)
         label.applyText()
@@ -369,7 +394,7 @@ export class DomPanel implements Panel {
   // fillText fills text's places from this panel's dialog variables and
   // those of the panels above it, the nearest first.
   private fillText(text: string): string {
-    return fillPlaces(text, (name) => dialogValue(this, name))
+    return fillPlaces(text, (name) => this.dialogValue(name))
   }
 
   // applyText writes sourceText with its places filled, as HTML when the
@@ -461,7 +486,7 @@ export class DomPanel implements Panel {
   }
 
   GetParent(): DomPanel | null {
-    return panelOf(this.element.parentElement)
+    return DomPanel.of(this.element.parentElement)
   }
 
   GetChildCount() {
@@ -469,13 +494,13 @@ export class DomPanel implements Panel {
   }
 
   GetChild(index: number): DomPanel | null {
-    return panelOf(this.element.children[index])
+    return DomPanel.of(this.element.children[index])
   }
 
   /** Children returns the panel's children, in order, as a new array. */
   Children(): DomPanel[] {
     return [...this.element.children].flatMap((element) => {
-      const child = panelOf(element)
+      const child = DomPanel.of(element)
       return child ? [child] : []
     })
   }
@@ -489,7 +514,9 @@ export class DomPanel implements Panel {
   }
 
   FindChildTraverse(id: string): DomPanel | null {
-    return panelOf(this.element.querySelector(`[data-id="${CSS.escape(id)}"]`))
+    return DomPanel.of(
+      this.element.querySelector(`[data-id="${CSS.escape(id)}"]`),
+    )
   }
 
   ClearPanelEvent(event: string) {
@@ -561,7 +588,7 @@ export class DomPanel implements Panel {
    * took the event. A handler that throws passes the event on.
    */
   fire(event: string, ...values: unknown[]): boolean {
-    for (const panel of ancestors(this)) {
+    for (const panel of this.ancestors()) {
       const handler = panel.handlers.get(event)
       if (!handler) continue
       try {
@@ -659,7 +686,7 @@ export class DomPanel implements Panel {
    * snippet was found.
    */
   BLoadLayoutSnippet(name: string): boolean {
-    for (const panel of ancestors(this)) {
+    for (const panel of this.ancestors()) {
       const layout = panel.layout
       const source = layout?.snippets.get(name)
       if (!layout || !source) continue
@@ -726,7 +753,7 @@ export class DomPanel implements Panel {
             if (calls?.every((call) => tooltipEvents.has(call.event))) {
               this.SetPanelEvent(event, () => {
                 for (const call of calls) {
-                  domPanorama.DispatchEvent(call.event, this, ...call.values)
+                  DomPanel.dispatchEvent?.(call.event, this, call.values)
                 }
               })
             } else {
@@ -774,7 +801,7 @@ export class DomPanel implements Panel {
       .filter((child) => child.tagName.toLowerCase() === 'scripts')
       .flatMap((scripts) => [...scripts.children])
       .map((include) => scriptPath(include.getAttribute('src') ?? '', build))
-    const $ = layoutPanorama(this)
+    const $ = DomPanel.layoutContext?.(this)
     if (paths.some((path) => path === '')) {
       console.debug(`layout ${url}: a script the page cannot load`)
       scope.ready(runScripts([], $))
@@ -790,6 +817,30 @@ export class DomPanel implements Panel {
         console.debug(`layout ${url}:`, error)
         scope.ready(runScripts([], $))
       })
+  }
+
+  /** applyStyle writes each property in patch onto this panel's style. */
+  applyStyle(patch: Readonly<Record<string, string>>): void {
+    for (const [name, value] of Object.entries(patch)) {
+      this.style[name] = value
+    }
+  }
+
+  /** ancestors yields this panel, then each panel above it, up to the root. */
+  *ancestors(): Generator<DomPanel> {
+    yield this
+    for (let each = this.GetParent(); each; each = each.GetParent()) {
+      yield each
+    }
+  }
+
+  /** dialogValue returns the value of name held by this panel or an ancestor. */
+  dialogValue(name: string): string | undefined {
+    for (const each of this.ancestors()) {
+      const value = each.dialogVariables()[name]
+      if (value !== undefined) return value
+    }
+    return undefined
   }
 
   /** applySheets writes the values the style sheets now give this panel. */
@@ -847,13 +898,6 @@ function runScripts(sources: readonly string[], $: unknown): Compile {
     console.debug('layout script:', error)
   }
   return compile ?? runScripts([], $)
-}
-
-// ancestors yields panel, then each panel above it, up to the page's root.
-function* ancestors(panel: DomPanel): Generator<DomPanel> {
-  for (let each: DomPanel | null = panel; each; each = each.GetParent()) {
-    yield each
-  }
 }
 
 // refills holds the panels whose dialog variables changed in the current
@@ -920,7 +964,7 @@ function restyle(): void {
     // Write each matched panel's values, then clear those no rule matches.
     const next = new Set<DomPanel>()
     for (const [element, values] of cascade(scopes)) {
-      const panel = panelOf(element)
+      const panel = DomPanel.of(element)
       if (!panel) continue
       panel.applySheets(values)
       next.add(panel)
@@ -1040,7 +1084,7 @@ export const domPanorama = {
   // filled, or with the panel's values when it has none.
   Localize(token: string, panel: DomPanel) {
     return localize(token, panel.dialogVariables(), (name) =>
-      dialogValue(panel, name),
+      panel.dialogValue(name),
     )
   },
   // A console command goes to the page, a tooltip event shows or hides a
@@ -1073,7 +1117,9 @@ export const domPanorama = {
       named instanceof DomPanel
         ? named
         : typeof named === 'string' && named
-          ? panelOf(document.querySelector(`[data-id="${CSS.escape(named)}"]`))
+          ? DomPanel.of(
+              document.querySelector(`[data-id="${CSS.escape(named)}"]`),
+            )
           : null
     if (panel) tooltips.dispatch(event, panel, rest)
   },
@@ -1085,15 +1131,19 @@ export const domPanorama = {
   },
 } satisfies Panorama
 
-// dialogValue returns the value of the dialog variable name that panel or
-// the nearest panel above it holds.
-function dialogValue(panel: DomPanel, name: string): string | undefined {
-  for (const each of ancestors(panel)) {
-    const value = each.dialogVariables()[name]
-    if (value !== undefined) return value
-  }
-  return undefined
-}
+/** drags runs the page's drags from its pointer events. */
+const drags = new Drags(mouse, (element) => DomPanel.at(element))
+
+/** tooltips shows the tooltips the page's panel events ask for. */
+const tooltips = new Tooltips(
+  (type, id) => new DomPanel(type, id),
+  (text, panel) =>
+    text.startsWith('#')
+      ? localize(text, panel.dialogVariables(), (name) =>
+          panel.dialogValue(name),
+        )
+      : text,
+)
 
 /**
  * layoutPanorama is the $ a layout's scripts see: domPanorama with context as
@@ -1125,6 +1175,12 @@ export function layoutPanorama(context: DomPanel) {
     },
   })
 }
+
+DomPanel.configureHost(
+  () => drags.watch(),
+  (event, panel, values) => domPanorama.DispatchEvent(event, panel, ...values),
+  (panel) => layoutPanorama(panel),
+)
 
 // control returns the form element a panel of type draws on, made with
 // properties as the game makes it, or undefined for a plain panel.
@@ -1213,21 +1269,6 @@ const weights: Record<string, string> = {
 // camel returns a style property's name as code writes it.
 function camel(kebab: string): string {
   return kebab.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
-}
-
-// panelOf returns the stand-in panel an element belongs to, if any.
-function panelOf(element: Element | null | undefined): DomPanel | null {
-  return (element as (Element & { panel?: DomPanel }) | null)?.panel ?? null
-}
-
-// panelAt returns the panel an element belongs to, or the nearest one above
-// it, as for an element a panel's control draws inside it.
-function panelAt(element: Element | null): DomPanel | null {
-  for (let each = element; each; each = each.parentElement) {
-    const panel = panelOf(each)
-    if (panel) return panel
-  }
-  return null
 }
 
 // Panorama resolves a percentage in margin-top or margin-bottom against the

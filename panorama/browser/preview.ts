@@ -80,8 +80,7 @@ const layouts: Layouts = {
 // press or an edit reaches the mods as the player's.
 const root = new DomPanel('Panel', 'ModlockUi')
 root.hittest = false
-root.style.width = '100%'
-root.style.height = '100%'
+root.applyStyle({ width: '100%', height: '100%' })
 stage.append(root.element)
 const drawing = new Drawing(
   domPanorama,

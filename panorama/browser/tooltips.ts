@@ -127,7 +127,7 @@ export class Tooltips {
 
     // Show it beside its panel from this frame on.
     shown.container.AddClass('TooltipVisible')
-    shown.container.style.opacity = '1'
+    shown.container.applyStyle({ opacity: '1' })
     this.place(shown)
     this.follow()
     return shown
@@ -147,7 +147,7 @@ export class Tooltips {
     container.AddClass('TooltipContainer')
     container.hittest = false
     container.hittestchildren = false
-    Object.assign(container.style, {
+    container.applyStyle({
       flowChildren: 'down',
       zIndex: '1000',
       opacity: '0',
@@ -161,7 +161,7 @@ export class Tooltips {
       part.SetParent(container)
       if (id !== 'Row') continue
       part.AddClass('TooltipRow')
-      part.style.flowChildren = 'right'
+      part.applyStyle({ flowChildren: 'right' })
     }
     const row = container.GetChild(1)!
     this.make('Panel', 'LeftArrow').SetParent(row)
@@ -170,7 +170,7 @@ export class Tooltips {
     this.make('Panel', 'RightArrow').SetParent(row)
 
     // The contents draw as the game's dark rounded box.
-    Object.assign(contents.style, {
+    contents.applyStyle({
       flowChildren: 'down',
       backgroundColor: '#181716',
       border: '1px solid rgba(255, 255, 255, 0.025)',
@@ -179,8 +179,7 @@ export class Tooltips {
     })
     if (contentsClass) {
       contents.AddClass(contentsClass)
-      contents.style.maxWidth = '350px'
-      contents.style.minWidth = '80px'
+      contents.applyStyle({ maxWidth: '350px', minWidth: '80px' })
     }
     return { container, contents, owner }
   }
@@ -248,13 +247,15 @@ export class Tooltips {
     )
     shown.container.SetHasClass('LeftArrowVisible', fits)
     shown.container.SetHasClass('RightArrowVisible', !fits)
-    shown.container.style.x = `${Math.round(x)}px`
-    shown.container.style.y = `${Math.round(Math.max(0, y))}px`
+    shown.container.applyStyle({
+      x: `${Math.round(x)}px`,
+      y: `${Math.round(Math.max(0, y))}px`,
+    })
   }
 }
 
 // conceal fades a tooltip out, as the game's TooltipVisible class does.
 function conceal(shown: Shown): void {
   shown.container.RemoveClass('TooltipVisible')
-  shown.container.style.opacity = '0'
+  shown.container.applyStyle({ opacity: '0' })
 }

@@ -244,17 +244,15 @@ export class Drags {
       // the panel under it hears the drag.
       top(display).element.append(display.element)
       display.element.style.pointerEvents = 'none'
-      display.style.zIndex = '1001'
+      display.applyStyle({ zIndex: '1001' })
     },
     place: (display, x, y) => {
       if (!display.IsValid()) return
-      display.style.x = `${Math.round(x)}px`
-      display.style.y = `${Math.round(y)}px`
+      display.applyStyle({ x: `${Math.round(x)}px`, y: `${Math.round(y)}px` })
     },
     settle: (display) => {
       if (!display.IsValid()) return
-      display.style.x = ''
-      display.style.y = ''
+      display.applyStyle({ x: '', y: '' })
     },
   })
 
