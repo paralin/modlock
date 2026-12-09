@@ -244,7 +244,7 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "this PC is not signed in; modlock login signs in to https://hyperline.gg, which connects the PCs"}}
 	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
 	printed, _ := capture(t, func() (string, error) {
-		shown := &hostOutput{out: &printer{}}
+		shown := &hostOutput{out: &printer{}, byCode: true}
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
 		shown.show(paused)
 		shown.show(resumed)
@@ -282,6 +282,32 @@ func TestJoinStepLines(t *testing.T) {
 			t.Errorf("%v shows %q, which another step shows too", step, line)
 		} else {
 			seen[line] = true
+		}
+	}
+}
+
+// TestLobbyKeepsTheJoinCode prints a lobby's page for friends and keeps the
+// join code to --host, even when the lobby cannot open.
+func TestLobbyKeepsTheJoinCode(t *testing.T) {
+	const url = "https://service.test/lobby?lobby=1"
+	events := []*peernet.HostEvent{
+		{Body: &peernet.HostEvent_JoinCode{JoinCode: "secret-code"}},
+		{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_Refused{Refused: "lobby refused"}}}},
+		{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_Url{Url: url}}}},
+	}
+	for _, byCode := range []bool{false, true} {
+		printed, _ := capture(t, func() (string, error) {
+			shown := &hostOutput{out: &printer{}, byCode: byCode}
+			for _, event := range events {
+				shown.show(event)
+			}
+			return "", nil
+		})
+		if strings.Contains(printed, "secret-code") != byCode || strings.Contains(printed, "play with --host") == byCode {
+			t.Errorf("with --host %v printed %q", byCode, printed)
+		}
+		if !strings.Contains(printed, "lobby refused") || !strings.Contains(printed, "friends join from this page, or run: modlock join "+url) {
+			t.Errorf("printed %q", printed)
 		}
 	}
 }

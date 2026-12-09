@@ -34,8 +34,8 @@ func observeHosting(c *cli.Context, out *printer) *hostFeed {
 // hostSession serves running to guests until the command ends, and sends the
 // daemon each player's interface and chat from feed, and the content addons
 // of the mods built at mods, which guests mount. With --lobby it asks for a
-// Hyperline lobby and prints its link, falling back to the join code when
-// the lobby cannot open; --host alone prints the join code.
+// Hyperline lobby and prints its link, or why it cannot open; with --host it
+// prints the join code.
 // The server itself reports each player who joins or leaves. Hosting is
 // optional: when it cannot start, the session keeps running for this PC alone.
 func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, mods []string) {
@@ -75,7 +75,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 	go feed.send(c.Context, stream)
 
 	// Print each change until the session ends.
-	shown := &hostOutput{out: out, lobby: lobby != nil}
+	shown := &hostOutput{out: out, byCode: c.Bool("host")}
 	for {
 		event, err := stream.Recv()
 		if err != nil {
@@ -105,13 +105,10 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 type hostOutput struct {
 	// out prints the lines.
 	out *printer
-	// lobby is true while the session may still get a dev lobby, so the join
-	// code waits for its answer.
-	lobby bool
-	// code is the session's join code, once the daemon sent it.
-	code string
-	// codeShown is true once the join code was printed.
-	codeShown bool
+	// byCode is true with --host, which prints the join code. A lobby alone
+	// keeps it to itself, since a join code needs a direct connection
+	// between the PCs and a lobby does not.
+	byCode bool
 	// url is the open lobby's page, once one opened.
 	url string
 	// reconnecting is true while the lobby's socket is down.
@@ -128,11 +125,10 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 		return
 	}
 
-	// Print the join code unless a lobby may replace it.
+	// Print the join code if friends join by it.
 	if code := event.GetJoinCode(); code != "" {
-		o.code = code
-		if !o.lobby {
-			o.showCode()
+		if o.byCode {
+			o.out.mark("●", green, "hosting; on the other PC run: modlock join "+code)
 		}
 		return
 	}
@@ -159,7 +155,8 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 			o.out.mark("!", yellow, "lobby closed: the connection to hyperline.gg was lost")
 			fallthrough
 		default:
-			o.out.mark("●", green, "hosting at "+state.Url+"; invite friends there")
+			o.out.mark("●", green, "hosting at "+state.Url)
+			o.out.mark("→", dim, "friends join from this page, or run: modlock join "+state.Url)
 		}
 		o.url, o.reconnecting = state.Url, false
 	case *peernet.LobbyState_Reconnecting:
@@ -168,13 +165,19 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 		}
 		o.reconnecting = true
 	case *peernet.LobbyState_Refused:
-		o.lobby = false
-		o.showCode()
 		o.out.mark("!", yellow, state.Refused)
+		o.noCode()
 	case *peernet.LobbyState_SignedOut:
-		o.lobby = false
-		o.showCode()
-		o.out.note("modlock login puts it on hyperline.gg")
+		o.out.mark("→", dim, "the lobby opens once this PC signs in with modlock login")
+		o.noCode()
+	}
+}
+
+// noCode says how else friends can join while the lobby cannot open, unless
+// the join code is already shown.
+func (o *hostOutput) noCode() {
+	if !o.byCode {
+		o.out.mark("→", dim, "to let a PC join by code meanwhile, play with --host as well; a code joins only over a direct connection")
 	}
 }
 
@@ -202,14 +205,6 @@ func (o *hostOutput) report(event *peernet.HostEvent) {
 	// Report once the code is known, since players join by it or the lobby.
 	if o.hosting.JoinCode != "" {
 		o.out.emit(&modcli.Event{Body: &modcli.Event_Hosting{Hosting: o.hosting.CloneVT()}})
-	}
-}
-
-// showCode prints the join code once.
-func (o *hostOutput) showCode() {
-	if o.code != "" && !o.codeShown {
-		o.out.mark("●", green, "hosting; on the other PC run: modlock join "+o.code)
-		o.codeShown = true
 	}
 }
 

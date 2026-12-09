@@ -10,7 +10,8 @@ from their own PCs. On your PC, open a lobby:
 modlock play --lobby
 ```
 
-On each friend's PC, join it with the link the lobby shows:
+Friends join from the lobby's page, which `play` prints. A friend with Modlock
+can also join with the page's link:
 
 ```sh
 modlock join LINK
@@ -40,14 +41,21 @@ is open.
 
 ## Join codes
 
-`modlock play --host` prints a join code instead of opening a lobby, and the
-other PC joins with `modlock join CODE`. Both PCs still sign in with `modlock
-login`, because the sign-in is what lets hyperline.gg introduce them. Anyone who
-has the code and a sign-in can join, not only your friends, until you stop
-hosting. Joining with a code works only over a direct connection between the
-PCs. When `modlock play --lobby` cannot open a lobby, it says why and gives a
-join code instead. In the sandbox, nothing is hosted, and you play on your own
-PC.
+`modlock play --host` prints a join code, and the other PC joins with `modlock
+join CODE`. Both PCs still sign in with `modlock login`, because the sign-in is
+what lets hyperline.gg introduce them. Anyone who has the code and a sign-in can
+join, not only your friends, until you stop hosting. Joining with a code works
+only over a direct connection between the PCs. When `modlock play --lobby`
+cannot open a lobby, it says why, and prints a join code only if you also pass
+`--host`. In the sandbox, nothing is hosted, and you play on your own PC.
+
+## What each way to join needs
+
+| Way to join         | The host runs          | The friend needs                                     | Connection        |
+| ------------------- | ---------------------- | ---------------------------------------------------- | ----------------- |
+| The lobby's page    | `modlock play --lobby` | To be the host's friend, and what the page asks for  | Direct or relayed |
+| `modlock join LINK` | `modlock play --lobby` | To be the host's friend, Modlock and `modlock login` | Direct or relayed |
+| `modlock join CODE` | `modlock play --host`  | The code, Modlock and `modlock login`                | Direct only       |
 
 ## Which mods play
 
