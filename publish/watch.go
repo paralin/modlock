@@ -43,6 +43,12 @@ func WatchSession(ctx context.Context, path string, changed func()) error {
 		case <-ctx.Done():
 			return context.Canceled
 		case err := <-watcher.Errors:
+			// Lost events may include the file's, so read it again; any
+			// other failure ends the watch.
+			if errors.Is(err, fsnotify.ErrEventOverflow) {
+				timer.Reset(sessionSettle)
+				continue
+			}
 			return errors.Wrap(err, "watch the saved sign-in")
 		case event := <-watcher.Events:
 			if filepath.Clean(event.Name) == path {
