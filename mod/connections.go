@@ -42,12 +42,7 @@ func (c *connectionSet) snapshot() ([]*Connection, uint64) {
 	return c.roster, c.rosters
 }
 
-// player returns the identity of the current holder of slot.
-func (c *connectionSet) player(slot int32) Player {
-	return Player{slot: slot, tenure: c.tenures[slot] + 1}
-}
-
-// holds reports whether p names the current connection tenure.
-func (c *connectionSet) holds(p Player) bool {
-	return p.tenure != 0 && p.tenure == c.tenures[p.slot]+1
+// tenureOf returns the current connection tenure for slot.
+func (c *connectionSet) tenureOf(slot int32) uint32 {
+	return c.tenures[slot] + 1
 }

@@ -32,7 +32,7 @@ type Player struct {
 // PlayerOf returns the Player of the connection that holds slot now, equal
 // to every other Player made for that connection.
 func PlayerOf(slot int32) Player {
-	return connections.player(slot)
+	return Player{slot: slot, tenure: connections.tenureOf(slot)}
 }
 
 // Slot returns the server slot the player holds.

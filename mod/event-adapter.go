@@ -19,7 +19,11 @@ var registered = &eventAdapter{Registry: &defaultRegistry, connections: &connect
 func (a *eventAdapter) Frame(event *FrameEvent) error {
 	advanceTimers(event.GetTimeSeconds())
 	spawns.nextFrame()
-	return a.Registry.Frame(event)
+	if err := a.Registry.Frame(event); err != nil {
+		return err
+	}
+	seating.frame(event.GetTimeSeconds())
+	return nil
 }
 
 // ModifierFired reports a spawn before the named modifier callbacks.

@@ -20,14 +20,8 @@ type convarQueries struct {
 // convars holds the default module's waiting queries.
 var convars convarQueries
 
-// start sends one query, or ends a query the host cannot send in the next
-// frame, so done never runs before start returns.
-func (q *convarQueries) start(p Player, name string, timeout time.Duration, done func(string, ConvarMiss)) {
-	query, err := p.StartConvarQuery(name, uint32(min(max(0, timeout.Milliseconds()), math.MaxUint32)))
-	if err != nil {
-		After(0, func() { done("", ConvarMissUnavailable) })
-		return
-	}
+// register records a started query's completion callback.
+func (q *convarQueries) register(query uint64, done func(string, ConvarMiss)) {
 	if q.waiting == nil {
 		q.waiting = map[uint64]func(string, ConvarMiss){}
 	}
@@ -51,7 +45,12 @@ func (q *convarQueries) ConvarAnswered(event *ConvarAnsweredEvent) error {
 // the value and ConvarMissNone, or with the miss that says why no value
 // came. A zero timeout waits the host's longest, 30 seconds.
 func (p Player) QueryConvarLater(name string, timeout time.Duration, done func(value string, miss ConvarMiss)) {
-	convars.start(p, name, timeout, done)
+	query, err := p.StartConvarQuery(name, uint32(min(max(0, timeout.Milliseconds()), math.MaxUint32)))
+	if err != nil {
+		After(0, func() { done("", ConvarMissUnavailable) })
+		return
+	}
+	convars.register(query, done)
 }
 
 // PreferredHeroLater finds the hero the player last chose in their hideout,

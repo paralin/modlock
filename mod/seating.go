@@ -71,9 +71,13 @@ func (s *seats) start() {
 		},
 		Bots: BotsJoin,
 	})
-	OnFrame(func(frame *FrameEvent) {
-		s.cast.Frame(frame.GetTimeSeconds())
-	})
+}
+
+// frame advances the seating Cast on each server frame once started.
+func (s *seats) frame(seconds float64) {
+	if s.cast != nil {
+		s.cast.Frame(seconds)
+	}
 }
 
 // seat records what the player behind held wants and starts the Cast.
