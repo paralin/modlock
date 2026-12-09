@@ -21,7 +21,7 @@ const site = 'https://hyperline.gg'
  */
 export class Report implements vscode.Disposable {
   /** output is the Modlock output channel. */
-  readonly output = vscode.window.createOutputChannel('Modlock')
+  private readonly output = vscode.window.createOutputChannel('Modlock')
 
   private readonly problems =
     vscode.languages.createDiagnosticCollection('modlock')
@@ -52,6 +52,11 @@ export class Report implements vscode.Disposable {
   idle(): void {
     this.sandboxed = false
     this.show('$(play) Modlock', 'Run the mod', 'modlock.run')
+  }
+
+  /** showOutput reveals the Modlock output channel. */
+  showOutput(preserveFocus = false): void {
+    this.output.show(preserveFocus)
   }
 
   /** text shows a line a tool printed. */

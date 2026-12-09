@@ -71,19 +71,15 @@ export function activate(context: vscode.ExtensionContext): void {
   const listener: Listener = {
     event: (event) => {
       report.event(event)
+      if (event.body?.case === 'hosting') {
+        offerInvite(session.hosting, event.body.value)
+      }
+      session.event(event)
       switch (event.body?.case) {
         case 'sandbox':
           // Without the game, the Player View is where the person plays.
-          session.sandboxed(event.body.value.reason ?? '')
           setContext('modlock.sandbox', true)
           playerView.show()
-          break
-        case 'host':
-          session.handle(event.body.value)
-          break
-        case 'hosting':
-          offerInvite(session.hosting, event.body.value)
-          session.hosted(event.body.value)
           break
         case 'update':
           updates
@@ -142,7 +138,7 @@ export function activate(context: vscode.ExtensionContext): void {
     session.start()
     setContext('modlock.running', true)
     setContext('modlock.sandbox', false)
-    report.output.show(true)
+    report.showOutput(true)
     const code = await started.done
     if (running !== started) {
       return
@@ -224,14 +220,14 @@ export function activate(context: vscode.ExtensionContext): void {
   command('modlock.publish', async () => {
     const project = await pickProject()
     if (project) {
-      report.output.show(true)
+      report.showOutput(true)
       await run(['publish'], project.dir)
     }
   })
   command('modlock.showPlayerView', (item?: { slot?: number }) =>
     playerView.show(item?.slot),
   )
-  command('modlock.showOutput', () => report.output.show())
+  command('modlock.showOutput', () => report.showOutput())
 
   // Offer Run Mod while the workspace holds a mod, and New Mod otherwise.
   const hasProject = async () => {

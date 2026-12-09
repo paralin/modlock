@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 
-import type { Hosting } from '../../cli/cli.pb.js'
+import type { Event, Hosting } from '../../cli/cli.pb.js'
 import {
   type HostEvent,
   MessageKind,
@@ -119,16 +119,22 @@ export class Session {
     this.changed.fire()
   }
 
-  /** hosted records how friends join the hosted session now. */
-  hosted(hosting: Hosting): void {
-    this.hosting = hosting
-    this.changed.fire()
-  }
-
-  /** sandboxed marks the session as running in the sandbox, for reason. */
-  sandboxed(reason: string): void {
-    this.sandbox = reason
-    this.changed.fire()
+  /** event follows one CLI event that updates session state. */
+  event(event: Event): void {
+    const body = event.body
+    switch (body?.case) {
+      case 'sandbox':
+        this.sandbox = body.value.reason ?? ''
+        this.changed.fire()
+        break
+      case 'host':
+        this.handle(body.value)
+        break
+      case 'hosting':
+        this.hosting = body.value
+        this.changed.fire()
+        break
+    }
   }
 
   /** said records a command the player in slot typed. */
@@ -137,7 +143,7 @@ export class Session {
   }
 
   /** handle follows one host event. */
-  handle(event: HostEvent): void {
+  private handle(event: HostEvent): void {
     const body = event.body
     switch (body?.case) {
       case 'ready':
