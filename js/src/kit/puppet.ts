@@ -233,13 +233,18 @@ export class Puppet {
     return this.rateNow
   }
 
-  set rate(rate: number) {
-    this.rateNow = rate
-  }
-
   /** isGhost reports whether the puppet is a ghost. */
   get isGhost(): boolean {
     return this.ghostNow
+  }
+
+  /**
+   * setRate sets the playback speed: 1 is real time, 0.5 half speed, negative
+   * runs backward. Non-finite values are ignored so playback position stays valid.
+   */
+  setRate(rate: number): void {
+    if (!Number.isFinite(rate)) return
+    this.rateNow = rate
   }
 
   /** play starts or resumes playback; from the end it restarts at tick 0. */

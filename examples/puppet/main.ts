@@ -61,7 +61,7 @@ command('puppet', (player: Player, args: string) => {
       puppet.seek(Number(value) || 0)
       break
     case 'rate':
-      puppet.rate = Number(value) || 1
+      puppet.setRate(Number(value) || 1)
       break
     case 'restore':
       restoreHero(
