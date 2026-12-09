@@ -5,7 +5,7 @@ import type {
   Overlay,
   Player,
   Wheel,
-} from '../host.gen.js'
+} from './host.gen.js'
 
 /**
  * Length is a size: pixels, a percentage of the parent, 'fit' to size to the

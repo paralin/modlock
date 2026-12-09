@@ -41,7 +41,7 @@ import type {
   Style,
   Transition,
   UiElement,
-} from './types.js'
+} from '../ui-types.js'
 
 /** clock encodes a label's clock. */
 export function clock(value: Clock | undefined): WireClock | undefined {

@@ -1,4 +1,4 @@
-import type { ListRow } from './types.js'
+import type { ListRow } from '../ui-types.js'
 
 /** Rows is a sorted, indexed copy of a list's rows. */
 export interface Rows {

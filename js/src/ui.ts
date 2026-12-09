@@ -121,15 +121,13 @@ import {
   type UiOverlayEvent,
   type UiPlacementEvent,
   type UiWindowEvent,
-  type DocumentFailure,
   type RangeEvent,
   type Wheel,
 } from './host.gen.js'
 import { call } from './host.js'
 import { connection, players } from './players.js'
 
-export * from './ui/types.js'
-export { useDenseUiRecords } from './ui/wire.js'
+export * from './ui-types.js'
 import type {
   AbilityBarHandler,
   AbilityRow,
@@ -142,13 +140,23 @@ import type {
   Child,
   Component,
   HudPart,
-  LayoutPressHandler,
   Props,
   Style,
   UiElement,
-} from './ui/types.js'
-import { diff, type Layer, layers } from './ui/diff.js'
-import { listRows, type Rows } from './ui/list.js'
+} from './ui-types.js'
+import {
+  diff,
+  type Handlers,
+  type Layer,
+  layers,
+  type ListState,
+  type ListWindow,
+  type NodeEntry,
+  type Part,
+  type Placed,
+  type Screen,
+} from './ui/diff.js'
+import { listRows } from './ui/list.js'
 import {
   classes,
   clock,
@@ -162,9 +170,20 @@ import {
   hudParts,
   looks,
   scaling,
+  useDenseUiRecords as setDenseUiRecords,
   variables,
   wireStyle,
 } from './ui/wire.js'
+
+/**
+ * useDenseUiRecords makes the interface build each node and style record with
+ * every field present, as it once did, instead of only the fields set. The
+ * screens and the bytes sent do not change; only the cost of building and
+ * encoding them does, so this exists to compare the two and to step back.
+ */
+export function useDenseUiRecords(dense: boolean): void {
+  setDenseUiRecords(dense)
+}
 
 /**
  * jsx builds one element, rendering a component in place; the TypeScript
@@ -1095,107 +1114,6 @@ function notices(stack: readonly Notice[]): Child {
   return jsx('panel', { style, exit: noticeMotion.exit, children: labels })
 }
 
-/**
- * Part is what one layer of a player's interface holds, as the host last
- * accepted it.
- */
-interface Part {
-  /** nodes maps each node's id to its encoding, to find what changed. */
-  readonly nodes: Map<string, NodeEntry>
-  /**
-   * ids maps each element's place in the tree to its node's id. A place is
-   * its parent's place, then "/" for the children, ",index" or ",=key" in an
-   * array, and ">" for what a component returned.
-   */
-  readonly ids: Map<string, string>
-  /** handlers maps the id of each node that has a handler to its handlers. */
-  readonly handlers: Map<string, Handlers>
-  /**
-   * placed maps each element's place to the element drawn there and what it
-   * laid out, so the same element drawn there again reuses it.
-   */
-  readonly placed: Map<string, Placed>
-  /**
-   * lists maps each list's id to its rows and the node they fill, which
-   * compose fills with the player's window.
-   */
-  readonly lists: Map<string, ListState>
-  /** top lists the ids of the layer's outermost nodes, the root's children. */
-  top: string[]
-  /**
-   * delta says how the layout that made the part changed base, so diff
-   * compares only the nodes it added. diff clears it, since it holds base,
-   * and each part holding the one before it would keep every layer the
-   * player was ever sent. A part copied before then, as a list's new window
-   * copies one, holds a delta whose base is not the part diff compares it
-   * against, so diff walks such a part whole.
-   */
-  delta?: Delta
-}
-
-/** NodeEntry is one node and its JSON encoding, to find what changed. */
-interface NodeEntry {
-  readonly node: Node
-  readonly encoded: string
-}
-
-/**
- * Delta is how a layout built a part from base: the ids of the nodes it
- * added, encoded anew, and the count of nodes it kept from base unchanged,
- * which tells diff whether base had nodes the part dropped.
- */
-interface Delta {
-  readonly base: Part | undefined
-  readonly added: string[]
-  kept: number
-}
-
-/**
- * Handlers are one node's handlers, each held in a record since scriptc has
- * no slot for a bare function. Layout fills a node's record while it lays the
- * node out and never changes it after, so a reused node shares its record.
- */
-interface Handlers {
-  /** press is an enabled button's handler. */
-  press?: { readonly handler: (player: Player) => void }
-  /** change is an enabled input's handler. */
-  change?: { readonly handler: ChangeHandler }
-  /** action is a layout's press handler. */
-  action?: { readonly handler: LayoutPressHandler }
-  /** document is an enabled document input's handlers. */
-  document?: DocumentHandlers
-  /** wheel is an enabled slider's wheel handler, when it opted in. */
-  wheel?: { readonly handler: (player: Player, wheel: Wheel) => void }
-  /** bound maps a layout's bound panels to their press handlers. */
-  bound?: Map<string, { readonly handler: (player: Player) => void }>
-}
-
-/**
- * Rows is one list's rows in order, with each key's place in that order. Of
- * two rows with one key, the last counts.
- */
-/**
- * ListState is one list as a layer lays it out: its rows, its node without a
- * window, and the window and node the last fill made, which a fill with the
- * same rows and window reuses.
- */
-interface ListState {
-  readonly rows: Rows
-  readonly node: Node
-  readonly window?: ListWindow
-  readonly filled?: { readonly node: Node; readonly encoded: string }
-}
-
-/**
- * ListWindow is the run of a list's rows a player's screen asks for: the
- * place of the first, how many, and the key of the row with the focus.
- */
-interface ListWindow {
-  readonly first: number
-  readonly count: number
-  readonly focus: string
-}
-
 /** defaultWindow is what a list shows before the screen asks for a window. */
 const defaultWindow: ListWindow = { first: 0, count: 50, focus: '' }
 
@@ -1205,52 +1123,13 @@ const maxWindow = 256
 /** windows holds each player's list windows, by slot and then list id. */
 const windows = new Map<number, Map<string, ListWindow>>()
 
-/**
- * ordered holds the Rows of each rows array a mod drew, so drawing that array
- * again, even after a draw without it, costs nothing however long it is.
- */
-
-/**
- * Placed is what one element laid out in a part, held as the values its
- * reuse copies, so a reused subtree is copied without a lookup.
- */
-interface Placed {
-  readonly element: UiElement
-  /** top lists the ids of the element's outermost nodes, as place returns. */
-  readonly top: string[]
-  /** placesAt lists the places in the subtree that have an id, and placesId those ids. */
-  readonly placesAt: string[]
-  readonly placesId: string[]
-  /** nodes lists the subtree's nodes as the layout added them. */
-  readonly nodes: NodeEntry[]
-  /** extras lists the ids of the subtree's nodes with handlers or a list. */
-  readonly extras: string[]
-  /** elementsAt lists the places of the elements inside the subtree, and elementsRecord their records. */
-  readonly elementsAt: string[]
-  readonly elementsRecord: Placed[]
-}
-
 /** Mark is where a layout's logs ended: places, nodes, extras and elements. */
 type Mark = [number, number, number, number]
-
-/** Screen is what one player's interface holds: the root and its layers. */
-interface Screen {
-  readonly parts: Map<Layer, Part>
-  root: { node: Node; encoded: string }
-  /** next numbers the next new node in any layer, so an id is never reused. */
-  next: number
-}
 
 /** screens holds each player's interface by slot. */
 const screens = new Map<number, Screen>()
 
 /** partOf finds the layer of slot's screen that holds the node with id. */
-/** DocumentHandlers are a document input's handlers for its two outcomes. */
-interface DocumentHandlers {
-  readonly submit: (player: Player, text: string) => void
-  readonly fail?: (player: Player, failure?: DocumentFailure) => void
-}
-
 function partOf(slot: number, id: string): Part | undefined {
   for (const part of screens.get(slot)?.parts.values() ?? []) {
     if (part.nodes.has(id)) return part
