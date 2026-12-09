@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Every change of step restarts the deadline, so a host that comes and goes holds the join open",
+    "replace": [
+      ["/\\ left' = IF Step > best THEN D ELSE left", "/\\ left' = D"]
+    ],
+    "expect": "Ends"
+  },
+  {
+    "name": "The deadline names the highest step reached instead of the current one",
+    "replace": [
+      [
+        "phase' = \"failed\" /\\ cause' = CauseOf(Step)",
+        "phase' = \"failed\" /\\ cause' = CauseOf(best)"
+      ]
+    ],
+    "expect": "CauseIsCurrent"
+  }
+]

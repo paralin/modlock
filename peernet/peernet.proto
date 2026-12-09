@@ -168,7 +168,7 @@ message JoinRequest {
   fixed64 steam_id = 2;
 }
 
-// JoinEvent is one step of joining a hosted session.
+// JoinEvent is one change while joining and playing a hosted session.
 message JoinEvent {
   oneof body {
     // address is the loopback endpoint the local game connects to, sent once
@@ -184,7 +184,59 @@ message JoinEvent {
     // content delivers chunks of the hosted mods' content addons, sent before
     // address so the game can mount them before connecting.
     ContentPart content = 5;
+    // step is where the join stands before the link to the host opens, sent
+    // on each change. LINKED comes before content and address.
+    JoinStep step = 6;
+    // failed says why the join ended before the link opened. It is the last
+    // event; the call then ends with the same message.
+    JoinFailure failed = 7;
   }
+}
+
+// JoinStep is where a join stands before the link to the host opens. Each
+// step lasts until the next, so a join that makes no progress ends with the
+// cause of the step it waits at.
+enum JoinStep {
+  // JOIN_STEP_UNSPECIFIED is a join no step was reported for yet.
+  JOIN_STEP_UNSPECIFIED = 0;
+  // JOIN_STEP_SIGNING_IN waits for this PC's admission to signaling.
+  JOIN_STEP_SIGNING_IN = 1;
+  // JOIN_STEP_FINDING_HOST waits for the host's PC to answer at the
+  // signaling service, which introduces the two PCs.
+  JOIN_STEP_FINDING_HOST = 2;
+  // JOIN_STEP_CONNECTING opens the direct link to the host's PC, which the
+  // service introduced.
+  JOIN_STEP_CONNECTING = 3;
+  // JOIN_STEP_LINKED means the host accepted the link; its content and the
+  // game's address follow.
+  JOIN_STEP_LINKED = 4;
+}
+
+// JoinFailure says why a join ended before the link to the host opened.
+message JoinFailure {
+  // cause identifies what failed.
+  JoinFailureCause cause = 1;
+  // message says what happened and what the person can do about it.
+  string message = 2;
+}
+
+// JoinFailureCause identifies why a join ended before the link opened.
+enum JoinFailureCause {
+  // JOIN_FAILURE_CAUSE_UNSPECIFIED is no known cause.
+  JOIN_FAILURE_CAUSE_UNSPECIFIED = 0;
+  // JOIN_FAILURE_CAUSE_SIGNED_OUT means this PC has no sign-in the service
+  // takes, so it cannot be introduced to the host.
+  JOIN_FAILURE_CAUSE_SIGNED_OUT = 1;
+  // JOIN_FAILURE_CAUSE_NO_SERVICE means this PC could not reach the
+  // signaling service in time.
+  JOIN_FAILURE_CAUSE_NO_SERVICE = 2;
+  // JOIN_FAILURE_CAUSE_HOST_ABSENT means the host's PC did not answer at
+  // the signaling service in time: it stopped hosting, or it is not signed
+  // in.
+  JOIN_FAILURE_CAUSE_HOST_ABSENT = 3;
+  // JOIN_FAILURE_CAUSE_NO_ROUTE means the host's PC answered but no direct
+  // connection opened between the two PCs in time.
+  JOIN_FAILURE_CAUSE_NO_ROUTE = 4;
 }
 
 // ContentRequest names the session whose mods' content to stream.

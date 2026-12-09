@@ -16,6 +16,11 @@ On each friend's PC, join it with the link the lobby shows:
 modlock join LINK
 ```
 
+While it joins, `join` says what it waits for: signing this PC in, the host's PC
+to answer, then the two PCs to connect. If a step makes no progress for a
+minute, `join` stops and says why, such as that the host's PC is not signed in
+or that the two PCs could not connect directly, and what to do about it.
+
 Once your friend is in the lobby, `join` launches Deadlock and connects to your
 server. Your friends download the mod's client content from your PC before
 joining. If you modify client content after they have joined, they must rejoin

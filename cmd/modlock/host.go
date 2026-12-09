@@ -344,9 +344,10 @@ func joinCommand(out *printer) *cli.Command {
 				return err
 			}
 
-			// Take the mods' content, then mount it with this player's
-			// interfaces and launch the game at the endpoint, and hold
-			// until it leaves.
+			// Follow the join's steps, then take the mods' content, mount it
+			// with this player's interfaces, launch the game at the endpoint,
+			// and hold until it leaves. A daemon from before the steps sends
+			// none, so its join shows only this first line until it links.
 			out.mark("…", dim, "joining…")
 			mirror := session.NewMirror()
 			content := fstest.MapFS{}
@@ -362,6 +363,10 @@ func joinCommand(out *printer) *cli.Command {
 					return err
 				}
 				switch body := event.GetBody().(type) {
+				case *peernet.JoinEvent_Step:
+					out.mark(joinStepLine(body.Step))
+				case *peernet.JoinEvent_Failed:
+					return errors.New(body.Failed.GetMessage())
 				case *peernet.JoinEvent_Content:
 					file := content[body.Content.GetPath()]
 					if file == nil {
@@ -383,6 +388,23 @@ func joinCommand(out *printer) *cli.Command {
 				}
 			}
 		},
+	}
+}
+
+// joinStepLine returns the line that tells a joiner what the join waits for
+// at step.
+func joinStepLine(step peernet.JoinStep) (string, tone, string) {
+	switch step {
+	case peernet.JoinStep_JOIN_STEP_SIGNING_IN:
+		return "…", dim, "signing this PC in…"
+	case peernet.JoinStep_JOIN_STEP_FINDING_HOST:
+		return "…", dim, "waiting for the host's PC to answer…"
+	case peernet.JoinStep_JOIN_STEP_CONNECTING:
+		return "…", dim, "the host's PC answered; connecting the two PCs…"
+	case peernet.JoinStep_JOIN_STEP_LINKED:
+		return "●", green, "connected; getting the mods' content…"
+	default:
+		return "…", dim, "joining…"
 	}
 }
 

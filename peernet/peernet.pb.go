@@ -66,6 +66,112 @@ func (x AdmissionState) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// JoinStep is where a join stands before the link to the host opens. Each
+// step lasts until the next, so a join that makes no progress ends with the
+// cause of the step it waits at.
+type JoinStep int32
+
+const (
+	// JOIN_STEP_UNSPECIFIED is a join no step was reported for yet.
+	JoinStep_JOIN_STEP_UNSPECIFIED JoinStep = 0
+	// JOIN_STEP_SIGNING_IN waits for this PC's admission to signaling.
+	JoinStep_JOIN_STEP_SIGNING_IN JoinStep = 1
+	// JOIN_STEP_FINDING_HOST waits for the host's PC to answer at the
+	// signaling service, which introduces the two PCs.
+	JoinStep_JOIN_STEP_FINDING_HOST JoinStep = 2
+	// JOIN_STEP_CONNECTING opens the direct link to the host's PC, which the
+	// service introduced.
+	JoinStep_JOIN_STEP_CONNECTING JoinStep = 3
+	// JOIN_STEP_LINKED means the host accepted the link; its content and the
+	// game's address follow.
+	JoinStep_JOIN_STEP_LINKED JoinStep = 4
+)
+
+// Enum value maps for JoinStep.
+var (
+	JoinStep_name = map[int32]string{
+		0: "JOIN_STEP_UNSPECIFIED",
+		1: "JOIN_STEP_SIGNING_IN",
+		2: "JOIN_STEP_FINDING_HOST",
+		3: "JOIN_STEP_CONNECTING",
+		4: "JOIN_STEP_LINKED",
+	}
+	JoinStep_value = map[string]int32{
+		"JOIN_STEP_UNSPECIFIED":  0,
+		"JOIN_STEP_SIGNING_IN":   1,
+		"JOIN_STEP_FINDING_HOST": 2,
+		"JOIN_STEP_CONNECTING":   3,
+		"JOIN_STEP_LINKED":       4,
+	}
+)
+
+func (x JoinStep) Enum() *JoinStep {
+	p := new(JoinStep)
+	*p = x
+	return p
+}
+
+func (x JoinStep) String() string {
+	name, valid := JoinStep_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// JoinFailureCause identifies why a join ended before the link opened.
+type JoinFailureCause int32
+
+const (
+	// JOIN_FAILURE_CAUSE_UNSPECIFIED is no known cause.
+	JoinFailureCause_JOIN_FAILURE_CAUSE_UNSPECIFIED JoinFailureCause = 0
+	// JOIN_FAILURE_CAUSE_SIGNED_OUT means this PC has no sign-in the service
+	// takes, so it cannot be introduced to the host.
+	JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT JoinFailureCause = 1
+	// JOIN_FAILURE_CAUSE_NO_SERVICE means this PC could not reach the
+	// signaling service in time.
+	JoinFailureCause_JOIN_FAILURE_CAUSE_NO_SERVICE JoinFailureCause = 2
+	// JOIN_FAILURE_CAUSE_HOST_ABSENT means the host's PC did not answer at
+	// the signaling service in time: it stopped hosting, or it is not signed
+	// in.
+	JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT JoinFailureCause = 3
+	// JOIN_FAILURE_CAUSE_NO_ROUTE means the host's PC answered but no direct
+	// connection opened between the two PCs in time.
+	JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE JoinFailureCause = 4
+)
+
+// Enum value maps for JoinFailureCause.
+var (
+	JoinFailureCause_name = map[int32]string{
+		0: "JOIN_FAILURE_CAUSE_UNSPECIFIED",
+		1: "JOIN_FAILURE_CAUSE_SIGNED_OUT",
+		2: "JOIN_FAILURE_CAUSE_NO_SERVICE",
+		3: "JOIN_FAILURE_CAUSE_HOST_ABSENT",
+		4: "JOIN_FAILURE_CAUSE_NO_ROUTE",
+	}
+	JoinFailureCause_value = map[string]int32{
+		"JOIN_FAILURE_CAUSE_UNSPECIFIED": 0,
+		"JOIN_FAILURE_CAUSE_SIGNED_OUT":  1,
+		"JOIN_FAILURE_CAUSE_NO_SERVICE":  2,
+		"JOIN_FAILURE_CAUSE_HOST_ABSENT": 3,
+		"JOIN_FAILURE_CAUSE_NO_ROUTE":    4,
+	}
+)
+
+func (x JoinFailureCause) Enum() *JoinFailureCause {
+	p := new(JoinFailureCause)
+	*p = x
+	return p
+}
+
+func (x JoinFailureCause) String() string {
+	name, valid := JoinFailureCause_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // GetPeerRequest asks for the daemon's peer.
 type GetPeerRequest struct {
 	unknownFields []byte
@@ -549,7 +655,7 @@ func (x *JoinRequest) GetSteamId() uint64 {
 	return 0
 }
 
-// JoinEvent is one step of joining a hosted session.
+// JoinEvent is one change while joining and playing a hosted session.
 type JoinEvent struct {
 	unknownFields []byte
 	// Types that are assignable to Body:
@@ -558,6 +664,8 @@ type JoinEvent struct {
 	//	*JoinEvent_Screen
 	//	*JoinEvent_Chat
 	//	*JoinEvent_Content
+	//	*JoinEvent_Step
+	//	*JoinEvent_Failed
 	Body isJoinEvent_Body `protobuf_oneof:"body"`
 }
 
@@ -609,6 +717,20 @@ func (x *JoinEvent) GetContent() *ContentPart {
 	return nil
 }
 
+func (x *JoinEvent) GetStep() JoinStep {
+	if x, ok := x.GetBody().(*JoinEvent_Step); ok {
+		return x.Step
+	}
+	return JoinStep_JOIN_STEP_UNSPECIFIED
+}
+
+func (x *JoinEvent) GetFailed() *JoinFailure {
+	if x, ok := x.GetBody().(*JoinEvent_Failed); ok {
+		return x.Failed
+	}
+	return nil
+}
+
 type isJoinEvent_Body interface {
 	isJoinEvent_Body()
 }
@@ -641,6 +763,18 @@ type JoinEvent_Content struct {
 	Content *ContentPart `protobuf:"bytes,5,opt,name=content,proto3,oneof"`
 }
 
+type JoinEvent_Step struct {
+	// step is where the join stands before the link to the host opens, sent
+	// on each change. LINKED comes before content and address.
+	Step JoinStep `protobuf:"varint,6,opt,name=step,proto3,oneof"`
+}
+
+type JoinEvent_Failed struct {
+	// failed says why the join ended before the link opened. It is the last
+	// event; the call then ends with the same message.
+	Failed *JoinFailure `protobuf:"bytes,7,opt,name=failed,proto3,oneof"`
+}
+
 func (*JoinEvent_Address) isJoinEvent_Body() {}
 
 func (*JoinEvent_Arrived) isJoinEvent_Body() {}
@@ -650,6 +784,39 @@ func (*JoinEvent_Screen) isJoinEvent_Body() {}
 func (*JoinEvent_Chat) isJoinEvent_Body() {}
 
 func (*JoinEvent_Content) isJoinEvent_Body() {}
+
+func (*JoinEvent_Step) isJoinEvent_Body() {}
+
+func (*JoinEvent_Failed) isJoinEvent_Body() {}
+
+// JoinFailure says why a join ended before the link to the host opened.
+type JoinFailure struct {
+	unknownFields []byte
+	// cause identifies what failed.
+	Cause JoinFailureCause `protobuf:"varint,1,opt,name=cause,proto3" json:"cause,omitempty"`
+	// message says what happened and what the person can do about it.
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+}
+
+func (x *JoinFailure) Reset() {
+	*x = JoinFailure{}
+}
+
+func (*JoinFailure) ProtoMessage() {}
+
+func (x *JoinFailure) GetCause() JoinFailureCause {
+	if x != nil {
+		return x.Cause
+	}
+	return JoinFailureCause_JOIN_FAILURE_CAUSE_UNSPECIFIED
+}
+
+func (x *JoinFailure) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
 
 // ContentRequest names the session whose mods' content to stream.
 type ContentRequest struct {
@@ -1290,6 +1457,49 @@ func (m *JoinEvent_Content) CloneVT() *JoinEvent_Content {
 }
 
 func (m *JoinEvent_Content) CloneOneofVT() isJoinEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *JoinEvent_Step) CloneVT() *JoinEvent_Step {
+	if m == nil {
+		return (*JoinEvent_Step)(nil)
+	}
+	r := new(JoinEvent_Step)
+	r.Step = m.Step
+	return r
+}
+
+func (m *JoinEvent_Step) CloneOneofVT() isJoinEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *JoinEvent_Failed) CloneVT() *JoinEvent_Failed {
+	if m == nil {
+		return (*JoinEvent_Failed)(nil)
+	}
+	r := new(JoinEvent_Failed)
+	r.Failed = protobuf_go_lite.CloneVTValue(m.Failed)
+	return r
+}
+
+func (m *JoinEvent_Failed) CloneOneofVT() isJoinEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *JoinFailure) CloneVT() *JoinFailure {
+	if m == nil {
+		return (*JoinFailure)(nil)
+	}
+	r := new(JoinFailure)
+	r.Cause = m.Cause
+	r.Message = m.Message
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *JoinFailure) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1993,6 +2203,63 @@ func (this *JoinEvent_Content) EqualVT(thatIface isJoinEvent_Body) bool {
 	return true
 }
 
+func (this *JoinEvent_Step) EqualVT(thatIface isJoinEvent_Body) bool {
+	that, ok := thatIface.(*JoinEvent_Step)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Step != that.Step {
+		return false
+	}
+	return true
+}
+
+func (this *JoinEvent_Failed) EqualVT(thatIface isJoinEvent_Body) bool {
+	that, ok := thatIface.(*JoinEvent_Failed)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Failed, that.Failed, func() *JoinFailure { return &JoinFailure{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *JoinFailure) EqualVT(that *JoinFailure) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Cause != that.Cause {
+		return false
+	}
+	if this.Message != that.Message {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *JoinFailure) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*JoinFailure)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
 func (this *ContentRequest) EqualVT(that *ContentRequest) bool {
 	if this == that {
 		return true
@@ -2202,6 +2469,86 @@ func (x *AdmissionState) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the AdmissionState from JSON.
 func (x *AdmissionState) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the JoinStep to JSON.
+func (x JoinStep) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), JoinStep_name)
+}
+
+// MarshalText marshals the JoinStep to text.
+func (x JoinStep) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), JoinStep_name)), nil
+}
+
+// MarshalJSON marshals the JoinStep to JSON.
+func (x JoinStep) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the JoinStep from JSON.
+func (x *JoinStep) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(JoinStep_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read JoinStep enum: %v", err)
+		return
+	}
+	*x = JoinStep(v)
+}
+
+// UnmarshalText unmarshals the JoinStep from text.
+func (x *JoinStep) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), JoinStep_value)
+	if err != nil {
+		return err
+	}
+	*x = JoinStep(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the JoinStep from JSON.
+func (x *JoinStep) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the JoinFailureCause to JSON.
+func (x JoinFailureCause) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), JoinFailureCause_name)
+}
+
+// MarshalText marshals the JoinFailureCause to text.
+func (x JoinFailureCause) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), JoinFailureCause_name)), nil
+}
+
+// MarshalJSON marshals the JoinFailureCause to JSON.
+func (x JoinFailureCause) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the JoinFailureCause from JSON.
+func (x *JoinFailureCause) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(JoinFailureCause_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read JoinFailureCause enum: %v", err)
+		return
+	}
+	*x = JoinFailureCause(v)
+}
+
+// UnmarshalText unmarshals the JoinFailureCause from text.
+func (x *JoinFailureCause) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), JoinFailureCause_value)
+	if err != nil {
+		return err
+	}
+	*x = JoinFailureCause(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the JoinFailureCause from JSON.
+func (x *JoinFailureCause) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -2840,6 +3187,14 @@ func (x *JoinEvent) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("content")
 			ov.Content.MarshalProtoJSON(s.WithField("content"))
+		case *JoinEvent_Step:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("step")
+			ov.Step.MarshalProtoJSON(s)
+		case *JoinEvent_Failed:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("failed")
+			ov.Failed.MarshalProtoJSON(s.WithField("failed"))
 		}
 	}
 	s.WriteObjectEnd()
@@ -2896,12 +3251,76 @@ func (x *JoinEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.Content = &ContentPart{}
 			ov.Content.UnmarshalProtoJSON(s.WithField("content", true))
+		case "step":
+			s.AddField("step")
+			ov := &JoinEvent_Step{}
+			x.Body = ov
+			ov.Step.UnmarshalProtoJSON(s)
+		case "failed":
+			ov := &JoinEvent_Failed{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Failed = nil
+				return
+			}
+			ov.Failed = &JoinFailure{}
+			ov.Failed.UnmarshalProtoJSON(s.WithField("failed", true))
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the JoinEvent from JSON.
 func (x *JoinEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the JoinFailure message to JSON.
+func (x *JoinFailure) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Cause != 0 || s.HasField("cause") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("cause")
+		x.Cause.MarshalProtoJSON(s)
+	}
+	if x.Message != "" || s.HasField("message") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("message")
+		s.WriteString(x.Message)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the JoinFailure to JSON.
+func (x *JoinFailure) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the JoinFailure message from JSON.
+func (x *JoinFailure) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "cause":
+			s.AddField("cause")
+			x.Cause.UnmarshalProtoJSON(s)
+		case "message":
+			s.AddField("message")
+			x.Message = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the JoinFailure from JSON.
+func (x *JoinFailure) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -4036,6 +4455,85 @@ func (m *JoinEvent_Content) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *JoinEvent_Step) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *JoinEvent_Step) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Step))
+	i--
+	dAtA[i] = 0x30
+	return len(dAtA) - i, nil
+}
+
+func (m *JoinEvent_Failed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *JoinEvent_Failed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Failed != nil {
+		size, err := m.Failed.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x3a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *JoinFailure) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *JoinFailure) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *JoinFailure) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Message) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Message)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Cause != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Cause))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ContentRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4680,6 +5178,43 @@ func (m *JoinEvent_Content) SizeVT() (n int) {
 	return n
 }
 
+func (m *JoinEvent_Step) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintValue(1, m.Step)
+	return n
+}
+
+func (m *JoinEvent_Failed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Failed != nil {
+		l = m.Failed.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *JoinFailure) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Cause)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Message)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *ContentRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -4791,6 +5326,14 @@ func (m *SessionEvent_Present) SizeVT() (n int) {
 }
 
 func (x AdmissionState) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x JoinStep) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x JoinFailureCause) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -5050,11 +5593,39 @@ func (x *JoinEvent) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Content)
 		}
+	case *JoinEvent_Step:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "step")
+		protobuf_go_lite.TextWriteStringer(&sb, JoinStep(body.Step))
+	case *JoinEvent_Failed:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "failed")
+		if body.Failed == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &JoinFailure{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Failed)
+		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *JoinEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *JoinFailure) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "JoinFailure")
+	if x.Cause != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "cause")
+		protobuf_go_lite.TextWriteStringer(&sb, JoinFailureCause(x.Cause))
+	}
+	if x.Message != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "message")
+		protobuf_go_lite.TextWriteString(&sb, x.Message)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *JoinFailure) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -6045,6 +6616,102 @@ func (m *JoinEvent) UnmarshalVT(dAtA []byte) error {
 				m.Body = &JoinEvent_Content{Content: v}
 			}
 			iNdEx = postIndex
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Step", wireType)
+			}
+			var v JoinStep
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			v = JoinStep(_v)
+			if err != nil {
+				return err
+			}
+			m.Body = &JoinEvent_Step{Step: v}
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Failed", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*JoinEvent_Failed); ok {
+				if err := oneof.Failed.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &JoinFailure{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &JoinEvent_Failed{Failed: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *JoinFailure) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: JoinFailure: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: JoinFailure: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Cause", wireType)
+			}
+			m.Cause = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Cause = JoinFailureCause(_v)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Message", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Message = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

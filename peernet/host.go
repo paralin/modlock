@@ -486,18 +486,26 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 		return err
 	}
 
-	// Link to the host and wait for it to accept the session.
-	client, err := gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
-	if err != nil {
-		return err
-	}
-	defer client.Close()
 	var sending sync.Mutex
 	send := func(event *JoinEvent) error {
 		sending.Lock()
 		defer sending.Unlock()
 		return strm.Send(event)
 	}
+
+	// Link to the host and wait for it to accept the session, reporting each
+	// step meanwhile and ending at the deadline with its cause.
+	found := newPresence()
+	follow, stopFollow := context.WithCancel(ctx)
+	go found.follow(follow, s.node.GetBus(), s.local, code.Host)
+	client, err := awaitLink(ctx, s.admission, found, joinDeadline, func(ctx context.Context) (*gamelink.Client, error) {
+		return gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
+	}, send)
+	stopFollow()
+	if err != nil {
+		return err
+	}
+	defer client.Close()
 
 	// Send the mods' content, then the address, so the game mounts the
 	// content before it starts. Without the content the game still plays a

@@ -1,0 +1,208 @@
+package peernet
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/aperturerobotics/controllerbus/bus"
+	"github.com/paralin/modlock/gamelink"
+	"github.com/pkg/errors"
+	"github.com/s4wave/spacewave/net/peer"
+	"github.com/s4wave/spacewave/net/signaling"
+)
+
+// signalingID names the transport's signaling channel, which carries WebRTC
+// offers between peers.
+const signalingID = "webrtc"
+
+// joinDeadline is how long a join waits at a step before the link opens
+// without reaching a step higher than any before it. It covers the
+// admission's longest retry (admitRetryMax, 30 s), the signaling socket's
+// longest retry (5 s) and one failed attempt at a direct connection (about
+// 25 s), so a join that can still succeed reaches the next step first.
+const joinDeadline = time.Minute
+
+// presence follows whether a remote peer answers a signaling session with
+// this peer. The service tells a listening peer of each session another peer
+// opens with it, so the remote answers once it is admitted and listening.
+type presence struct {
+	// mtx guards the fields below.
+	mtx sync.Mutex
+	// present is true while the service reports the peer.
+	present bool
+	// changed closes at the next change of present.
+	changed chan struct{}
+}
+
+// newPresence constructs a presence that starts absent.
+func newPresence() *presence {
+	return &presence{changed: make(chan struct{})}
+}
+
+// get returns whether the peer is present and a channel that closes at the
+// next change.
+func (p *presence) get() (bool, <-chan struct{}) {
+	p.mtx.Lock()
+	defer p.mtx.Unlock()
+	return p.present, p.changed
+}
+
+// set records whether the peer is present.
+func (p *presence) set(present bool) {
+	p.mtx.Lock()
+	defer p.mtx.Unlock()
+	if p.present != present {
+		p.present = present
+		close(p.changed)
+		p.changed = make(chan struct{})
+	}
+}
+
+// follow records remote's presence at the signaling service of b's transport
+// until ctx ends. It holds a signaling session with remote, which the link's
+// own dial shares, and opens another when a session ends with its socket.
+func (p *presence) follow(ctx context.Context, b bus.Bus, local, remote peer.ID) {
+	for ctx.Err() == nil {
+		// Hold a session with remote until the service's socket ends it.
+		ended := make(chan struct{})
+		var once sync.Once
+		value, _, ref, err := bus.ExecOneOffTyped[signaling.SignalPeerValue](ctx, b, signaling.NewSignalPeer(signalingID, local, remote), nil, func() {
+			once.Do(func() { close(ended) })
+		})
+		if err != nil {
+			return
+		}
+
+		// Record each change of presence the session reports.
+		session := value.GetValue()
+		for open := true; open; {
+			epoch, changed := session.GetPresence()
+			p.set(epoch != 0)
+			select {
+			case <-changed:
+			case <-ended:
+				open = false
+			case <-ctx.Done():
+				open = false
+			}
+		}
+		ref.Release()
+		p.set(false)
+	}
+}
+
+// joinStep derives where a join stands from the admission's state and the
+// host's presence.
+func joinStep(admission AdmissionState, hostPresent bool) JoinStep {
+	switch {
+	case admission != AdmissionState_ADMISSION_STATE_ADMITTED:
+		return JoinStep_JOIN_STEP_SIGNING_IN
+	case !hostPresent:
+		return JoinStep_JOIN_STEP_FINDING_HOST
+	default:
+		return JoinStep_JOIN_STEP_CONNECTING
+	}
+}
+
+// joinTimeout names why a join that waited deadline at step ended, with what
+// the person can do. lastErr is the admission's last failure.
+func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
+	switch step {
+	case JoinStep_JOIN_STEP_SIGNING_IN:
+		message := "this PC could not reach " + origin
+		if lastErr != "" {
+			message += " (" + lastErr + ")"
+		}
+		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_SERVICE, Message: message + "; check this PC's internet connection, then join again"}
+	case JoinStep_JOIN_STEP_FINDING_HOST:
+		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT, Message: "the host's PC did not answer at " + origin + "; check that it still runs modlock play --host or --lobby and is signed in with modlock login, then join again"}
+	default:
+		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or firewall blocks it; a lobby link from modlock play --lobby can relay the connection where a join code cannot"}
+	}
+}
+
+// awaitLink dials the host with dial and reports each step until the link
+// opens, then reports JOIN_STEP_LINKED and returns the link. It ends the join
+// with a JoinFailure, reported and returned as the error, as soon as the
+// admission stops for want of a sign-in, or once deadline passes without a
+// step higher than any before; only before the link opens. Join.tla models
+// this wait.
+func awaitLink(
+	ctx context.Context,
+	admission *Admission,
+	host *presence,
+	deadline time.Duration,
+	dial func(context.Context) (*gamelink.Client, error),
+	report func(*JoinEvent) error,
+) (*gamelink.Client, error) {
+	// Dial in the background, so the steps keep reporting meanwhile. The
+	// dial's context owns the link it returns, so only a failed join ends it.
+	dialCtx, cancelDial := context.WithCancel(ctx)
+	type dialed struct {
+		client *gamelink.Client
+		err    error
+	}
+	result := make(chan dialed, 1)
+	go func() {
+		client, err := dial(dialCtx)
+		result <- dialed{client, err}
+	}()
+	fail := func(failure *JoinFailure) (*gamelink.Client, error) {
+		cancelDial()
+		go func() {
+			if late := <-result; late.client != nil {
+				late.client.Close()
+			}
+		}()
+		_ = report(&JoinEvent{Body: &JoinEvent_Failed{Failed: failure}})
+		return nil, errors.New(failure.GetMessage())
+	}
+
+	// Report each step, and end the join at the deadline or a sign-out.
+	//gostyle:timer deadline
+	timer := time.NewTimer(deadline)
+	defer timer.Stop()
+	var shown, best JoinStep
+	for {
+		changed := admission.Changed()
+		present, moved := host.get()
+		if err := admission.Paused(); err != nil {
+			return fail(&JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, Message: err.Error()})
+		}
+		state, _, _ := admission.Snapshot()
+		if step := joinStep(state, present); step != shown {
+			shown = step
+			if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: step}}); err != nil {
+				cancelDial()
+				return nil, err
+			}
+			if step > best {
+				best = step
+				timer.Reset(deadline)
+			}
+		}
+		select {
+		case done := <-result:
+			if done.err != nil {
+				cancelDial()
+				return nil, done.err
+			}
+			if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: JoinStep_JOIN_STEP_LINKED}}); err != nil {
+				done.client.Close()
+				cancelDial()
+				return nil, err
+			}
+			return done.client, nil
+		case <-timer.C:
+			state, _, lastErr := admission.Snapshot()
+			present, _ := host.get()
+			return fail(joinTimeout(joinStep(state, present), admission.origin, lastErr))
+		case <-changed:
+		case <-moved:
+		case <-ctx.Done():
+			cancelDial()
+			return nil, ctx.Err()
+		}
+	}
+}
