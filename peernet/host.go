@@ -486,6 +486,7 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 		return err
 	}
 
+	// Send each event whole, since the join and its content both send.
 	var sending sync.Mutex
 	send := func(event *JoinEvent) error {
 		sending.Lock()

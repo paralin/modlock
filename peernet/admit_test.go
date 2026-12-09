@@ -26,10 +26,13 @@ func TestAdmissionWatchesTheSavedSignIn(t *testing.T) {
 	defer cancel()
 	closed := make(chan struct{}, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Refuse any other token or path.
 		if r.URL.Path != AdmitPath || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer good") {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+
+		// Hold the socket and report when the admission closes it.
 		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			return
@@ -40,9 +43,10 @@ func TestAdmissionWatchesTheSavedSignIn(t *testing.T) {
 	}))
 	defer server.Close()
 
-	// Run the admission on a session file nothing has saved yet.
+	// Save sign-ins to a session file nothing has saved yet.
 	path := filepath.Join(t.TempDir(), "modlock", "hyperline-session.json")
 	save := func(token string, expires time.Duration) {
+		// Write the session as modlock login saves it.
 		t.Helper()
 		data, err := (&publish.Session{Origin: server.URL, Token: token, Name: "creator", ExpiresAt: time.Now().Add(expires).UnixMilli()}).MarshalJSON()
 		if err == nil {
@@ -55,6 +59,8 @@ func TestAdmissionWatchesTheSavedSignIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
+	// Run the admission, and wait for each state it should reach.
 	key, _, err := crypto.GenerateEd25519Key(nil)
 	if err != nil {
 		t.Fatal(err)

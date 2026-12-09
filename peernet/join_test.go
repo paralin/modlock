@@ -60,6 +60,8 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
+			// Set the admission and the host where the case starts.
 			admission := NewAdmission("https://service.test", key, tc.signIn)
 			admission.set(tc.state, SignIn(tc.signIn), "")
 			host := newPresence()
@@ -71,6 +73,7 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 			// Dial a host that opens the link only when the case says so.
 			dialEnded := make(chan struct{})
 			dial := func(ctx context.Context) (*gamelink.Client, error) {
+				// Open the link at the case's time, or wait for the end.
 				defer close(dialEnded)
 				if tc.links != 0 {
 					select {
@@ -82,10 +85,13 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 				<-ctx.Done()
 				return nil, ctx.Err()
 			}
+
+			// Record each step and the failure, which ends the reports.
 			var mtx sync.Mutex
 			var steps []JoinStep
 			var failure *JoinFailure
 			report := func(event *JoinEvent) error {
+				// Refuse a report after the failure, which ends them.
 				mtx.Lock()
 				defer mtx.Unlock()
 				if failure != nil {
@@ -104,6 +110,8 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 			start := time.Now()
 			_, err = awaitLink(ctx, admission, host, deadline, dial, report)
 			took := time.Since(start)
+
+			// Check the steps, then the cause and when it came.
 			mtx.Lock()
 			defer mtx.Unlock()
 			if !slices.Equal(steps, tc.steps) {

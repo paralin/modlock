@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
-	"github.com/paralin/modlock/publish"
 	"github.com/pkg/errors"
 	"github.com/s4wave/spacewave/core/transport"
 	"github.com/s4wave/spacewave/net/crypto"
@@ -31,49 +30,6 @@ const rereadEvery = 5 * time.Second
 
 // errRefused reports that the service refused the sign-in.
 var errRefused = errors.New("the service refused the sign-in")
-
-// SignIn is the creator's saved sign-in with the service. An empty Token
-// means signed out.
-type SignIn struct {
-	// Token is the bearer credential.
-	Token string
-	// Account is the signed-in name.
-	Account string
-	// Expires is when the service stops taking Token; zero never.
-	Expires time.Time
-}
-
-// SignInSource is where the peer reads the creator's saved sign-in.
-type SignInSource interface {
-	// Read returns the saved sign-in, empty while there is none or it
-	// expired.
-	Read() SignIn
-	// Watch calls changed after each change to the saved sign-in until ctx
-	// ends.
-	Watch(ctx context.Context, changed func()) error
-}
-
-// SavedSignIn is the sign-in modlock login saves at a path for an origin.
-type SavedSignIn struct {
-	// Path is the saved session file.
-	Path string
-	// Origin is the service the sign-in is for.
-	Origin string
-}
-
-// Read returns the saved sign-in for the origin.
-func (s SavedSignIn) Read() SignIn {
-	saved := publish.SavedSession(s.Path, s.Origin)
-	if saved == nil {
-		return SignIn{}
-	}
-	return SignIn{Token: saved.GetToken(), Account: saved.GetName(), Expires: time.UnixMilli(saved.GetExpiresAt())}
-}
-
-// Watch calls changed after each save or removal of the session file.
-func (s SavedSignIn) Watch(ctx context.Context, changed func()) error {
-	return publish.WatchSession(ctx, s.Path, changed)
-}
 
 // Admission holds a peer's admission to signaling at a service. It watches
 // the saved sign-in and its expiry, so a sign-in, a sign-out or an expiry
@@ -197,11 +153,14 @@ func (a *Admission) AwaitSignIn(ctx context.Context, token string) bool {
 // set records the admission's state with the sign-in in and the attempt's
 // failure. A refusal also records in as the refused sign-in.
 func (a *Admission) set(state AdmissionState, in SignIn, err string) {
+	// Remember a refused sign-in, which Run does not try again.
 	a.mtx.Lock()
 	defer a.mtx.Unlock()
 	if state == AdmissionState_ADMISSION_STATE_REFUSED {
 		a.refused = in.Token
 	}
+
+	// Record the change and wake its watchers, only when something changed.
 	if a.state == state && a.token == in.Token && a.account == in.Account && a.err == err {
 		return
 	}
@@ -228,6 +187,7 @@ func (a *Admission) Run(ctx context.Context) {
 		}
 	}()
 
+	// Attempt with each sign-in, backing off after a dropped socket.
 	retry := time.Second
 	for {
 		// Without a usable sign-in, wait for a new one.

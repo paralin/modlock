@@ -244,6 +244,7 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "this PC is not signed in; modlock login signs in to https://hyperline.gg, which connects the PCs"}}
 	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
 	printed, _ := capture(t, func() (string, error) {
+		// Show a session hosted by code that pauses and resumes.
 		shown := &hostOutput{out: &printer{}, byCode: true}
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
 		shown.show(paused)
@@ -256,6 +257,7 @@ func TestHostingPausesAndResumes(t *testing.T) {
 
 	// A program reads where hosting stands after each.
 	printed, _ = capture(t, func() (string, error) {
+		// Report the same session as JSON events.
 		shown := &hostOutput{out: &printer{json: true}}
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
 		shown.show(paused)
