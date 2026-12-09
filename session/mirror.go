@@ -15,13 +15,13 @@ type Mirror struct {
 	trees trees
 	// paused is whether the game is paused.
 	paused bool
-	// changed is closed and replaced whenever the screen changes.
-	changed chan struct{}
+	// changed fires whenever the screen changes.
+	changed signal
 }
 
 // NewMirror returns an empty screen.
 func NewMirror() *Mirror {
-	return &Mirror{trees: make(trees), changed: make(chan struct{})}
+	return &Mirror{trees: make(trees), changed: newSignal()}
 }
 
 // Apply applies each mod's change to the screen, first clearing it on reset,
@@ -37,17 +37,14 @@ func (m *Mirror) Apply(changes map[string]*ui.Change, reset, paused bool) {
 	for mod, change := range changes {
 		m.trees.apply(mod, change)
 	}
-	close(m.changed)
-	m.changed = make(chan struct{})
+	m.changed.notify()
 }
 
 // Screen returns the screen and a channel that closes when it changes.
 func (m *Mirror) Screen() (*ui.Screen, <-chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	screen := m.trees.screen()
-	screen.Paused = m.paused
-	return screen, m.changed
+	return m.trees.screen(m.paused), m.changed
 }
 
 // Changes returns each mod's change that turns the screen from into to: the
@@ -55,7 +52,7 @@ func (m *Mirror) Screen() (*ui.Screen, <-chan struct{}) {
 // a reset with no nodes for a tree that is gone. It returns nothing when the
 // screens match.
 func Changes(from, to *ui.Screen) map[string]*ui.Change {
-	// Index the old trees with their layout lifetimes.
+	// Index the old trees by mod.
 	old := make(map[string]*ui.Tree, len(from.GetTrees()))
 	for _, tree := range from.GetTrees() {
 		old[tree.GetMod()] = tree
@@ -80,7 +77,7 @@ func Changes(from, to *ui.Screen) map[string]*ui.Change {
 func treeChange(before, after *ui.Tree) *ui.Change {
 	// Send a new tree whole.
 	if before == nil || before.GetGeneration() != after.GetGeneration() {
-		return &ui.Change{Reset_: true, Set: after.GetNodes(), Generation: after.GetGeneration()}
+		return wholeTree(after)
 	}
 
 	// Index the previous nodes without changing the sampled screen.
@@ -100,6 +97,8 @@ func treeChange(before, after *ui.Tree) *ui.Change {
 	for id := range old {
 		change.Removed = append(change.Removed, id)
 	}
+
+	// Report no change when the trees match.
 	if len(change.Set) == 0 && len(change.Removed) == 0 {
 		return nil
 	}

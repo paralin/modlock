@@ -30,6 +30,9 @@ const DefaultRelay = "https://hyperline.gg"
 // DefaultInterfacePort.
 const BridgePath = "/app/relay/bridge.html"
 
+// maxAnswers bounds the forwarded calls answered at once; later ones wait.
+const maxAnswers = 8
+
 // Session is a running play session: the host with the mods and, once the
 // server is ready, the Deadlock client joined to it.
 type Session struct {
@@ -57,57 +60,102 @@ type Session struct {
 // Start starts the host with the mods and serves its control link. It
 // returns an error marked ErrNoGame when this computer cannot run the game.
 func Start(ctx context.Context, config Config) (*Session, error) {
-	// Find a system that runs the host, Steam and the game.
-	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
-		return nil, noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
-	}
-	steam, err := FindSteam()
+	// Find the game and the host.
+	steam, gameDir, err := findGame()
 	if err != nil {
-		return nil, noGame(err)
+		return nil, err
 	}
-	gameDir, err := steam.Deadlock()
-	if err != nil {
-		return nil, noGame(err)
-	}
-
-	// Find the host.
 	executable, err := FindHost(ctx, config.Version)
 	if err != nil {
 		return nil, err
 	}
 
-	// Listen for the host before it starts, so it can dial at once.
+	// Listen for the host before it starts, so it can dial at once. The
+	// local players are the mod's own developers, so give every human both
+	// roles.
 	link, err := NewControl()
 	if err != nil {
 		return nil, err
 	}
-	// The local players are the mod's own developers, so give every human
-	// both roles.
 	local := &players.RolesTable{Humans: []players.ModRole{players.ModRole_MOD_ROLE_DEVELOPER, players.ModRole_MOD_ROLE_TESTER}}
 	if err := link.SetRoles(ctx, local); err != nil {
 		_ = link.Close()
 		return nil, err
 	}
+
 	// Mount the mods' interfaces and content before the host starts, so the
 	// server loads the content too.
 	screens := NewScreens(steam.Account())
+	served := startInterface(config, gameDir, screens)
+	stopInterface := sync.OnceFunc(served.Stop)
+
+	// Start the host. It outlives ctx until Stop has unmounted, since a game
+	// joined to the server reloads its search paths when the server stops,
+	// holding gameinfo.gi past any unmount that follows.
+	host, err := StartHost(context.WithoutCancel(ctx), hostConfig(config, executable, gameDir, link.Address(), steam))
+	if err != nil {
+		stopInterface()
+		_ = link.Close()
+		return nil, err
+	}
+
+	// Stop the session when ctx ends, and pass the host's events on.
+	session := &Session{Executable: executable, control: link, host: host, controlled: make(chan struct{}), served: served, stopInterface: stopInterface}
+	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
+	handle := session.handler(ctx, config, steam, screens)
+	go func() {
+		defer close(session.controlled)
+		_ = link.Run(ctx, handle)
+	}()
+	return session, nil
+}
+
+// findGame finds a system that runs the host, Steam and the game, returning
+// Steam and the game's directory, or an error marked ErrNoGame.
+func findGame() (*Steam, string, error) {
+	// Only Windows, or Linux through Proton, runs the host.
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+		return nil, "", noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
+	}
+
+	// Find Steam and the game it installed.
+	steam, err := FindSteam()
+	if err != nil {
+		return nil, "", noGame(err)
+	}
+	gameDir, err := steam.Deadlock()
+	if err != nil {
+		return nil, "", noGame(err)
+	}
+	return steam, gameDir, nil
+}
+
+// startInterface serves the mods' content, and their interfaces when config
+// names an address, to the game at gameDir from screens.
+func startInterface(config Config, gameDir string, screens *Screens) *Served {
+	// Read the mods' content; without it the game shows none.
 	iface := Interface{GameDir: gameDir, Screen: screens.Screen, Events: config.Events}
-	if iface.Content, err = ReadContent(config.Mods); err != nil {
+	content, err := ReadContent(config.Mods)
+	if err != nil {
 		iface.fail(errors.Wrap(err, "the game shows no mod content"))
 	}
+	iface.Content = content
+
+	// Serve the interfaces when the session names an address.
 	if config.Interface != "" {
 		iface.Address, iface.Relay, iface.Renderer = config.Interface, config.Relay, config.Renderer
 	}
-	served := StartInterface(iface)
-	stopInterface := sync.OnceFunc(served.Stop)
-	// The host outlives ctx until Stop has unmounted, since a game joined to
-	// the server reloads its search paths when the server stops, holding
-	// gameinfo.gi past any unmount that follows.
-	host, err := StartHost(context.WithoutCancel(ctx), HostConfig{
+	return StartInterface(iface)
+}
+
+// hostConfig returns the host run of the session config, with the host's
+// executable, the game's directory, the control link's address and Steam.
+func hostConfig(config Config, executable, gameDir, control string, steam *Steam) HostConfig {
+	return HostConfig{
 		Executable: executable,
 		GameDir:    gameDir,
 		Mods:       config.Mods,
-		Control:    link.Address(),
+		Control:    control,
 		Port:       config.Port,
 		Map:        config.Map,
 		Args:       config.Args,
@@ -116,52 +164,40 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 		Fixtures:   config.Fixtures,
 		Steam:      steam,
 		Output:     config.HostOutput,
-	})
-	if err != nil {
-		stopInterface()
-		_ = link.Close()
-		return nil, err
 	}
+}
 
-	// Stop the session when ctx ends.
-	session := &Session{Executable: executable, control: link, host: host, controlled: make(chan struct{}), served: served, stopInterface: stopInterface}
-	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
-
-	// Pass events on, each followed by the frame it changes, launching the
-	// client at the first ready server.
+// handler returns the handler of the host's events: it answers forwarded
+// calls away from the events, and passes each other event on followed by the
+// frame it changes, launching the client at the first ready server.
+func (s *Session) handler(ctx context.Context, config Config, steam *Steam, screens *Screens) func(*control.HostEvent) {
 	frame := NewFrame(config.Version, config.Mods)
-	answers := make(chan struct{}, maxAnswers)
-	handle := func(event *control.HostEvent) {
+	turns := make(chan struct{}, maxAnswers)
+	return func(event *control.HostEvent) {
 		// Answer a forwarded call away from the events, which go on.
 		if call := event.GetServiceCall(); call != nil {
-			go answer(ctx, link, config.Answer, answers, call)
+			go answer(ctx, s.control, config.Answer, turns, call)
 			return
 		}
+
+		// Follow the event, launching the client at the first ready server.
 		framed := frame.Follow(event)
 		screens.Handle(event)
-		if event.GetReady() != nil && config.Launch && !session.launched.Swap(true) {
+		if event.GetReady() != nil && config.Launch && !s.launched.Swap(true) {
 			address := "127.0.0.1:" + strconv.Itoa(int(config.Port))
 			if err := steam.LaunchDeadlock(ctx, "-console", "-condebug", "+connect", address); err != nil {
-				event = &control.HostEvent{Body: &control.HostEvent_Failed{Failed: &control.ModFailed{
-					Error: errors.Wrap(err, "launch Deadlock").Error(),
-				}}}
+				event = failedEvent(errors.Wrap(err, "launch Deadlock"))
 			}
 		}
+
+		// Pass the event on, then the frame it changed.
 		config.Events(event)
 		for _, update := range framed {
 			screens.Handle(update)
 			config.Events(update)
 		}
 	}
-	go func() {
-		defer close(session.controlled)
-		_ = link.Run(ctx, handle)
-	}()
-	return session, nil
 }
-
-// maxAnswers bounds the forwarded calls answered at once; later ones wait.
-const maxAnswers = 8
 
 // answer ends one forwarded call with what fn answers, or with why it could
 // not, waiting for a turn among the answers in progress.
@@ -181,6 +217,7 @@ func answer(ctx context.Context, link *Control, fn func(context.Context, *contro
 	case <-ctx.Done():
 		ended.Error = "the session ended"
 	}
+
 	// Send the answer; a session that ended sends nothing.
 	_ = link.Answer(ctx, ended)
 }

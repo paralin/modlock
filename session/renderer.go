@@ -31,6 +31,8 @@ const (
 	newsLayout = "panorama/layout/latest_news.xml"
 	// bootScript loads the renderer's layout from the news layout.
 	bootScript = "panorama/scripts/modlock/boot.js"
+	// packageArchive is the package's own archive, which gameinfo.gi names.
+	packageArchive = "pak01_dir.vpk"
 )
 
 // bridgeAttribute names the attribute of the renderer's panel that holds the
@@ -95,43 +97,15 @@ type mount struct {
 // from an earlier session keeps its package while the next session mounts a
 // changed one.
 func mountRenderer(gameDir string, renderer *Renderer, bridge string, content fstest.MapFS) (*mount, error) {
-	// Build the package from the renderer and the mods' content.
-	citadel := filepath.Join(gameDir, "game", "citadel")
-	files := fstest.MapFS{}
-	if renderer != nil {
-		compiled, err := rendererFiles(citadel, renderer, bridge)
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(files, compiled)
-	}
-	maps.Copy(files, content)
-	carried := make(map[string][sha256.Size]byte, len(content))
-	for name, file := range content {
-		carried[name] = sha256.Sum256(file.Data)
-	}
-	archives := fstest.MapFS{}
-	for name, file := range files {
-		if isMapArchive(name) {
-			archives[name] = file
-			delete(files, name)
-		}
-	}
-	if len(files) == 0 && len(archives) == 0 {
-		return nil, nil
-	}
-
-	// Name the package for its content, so a changed one goes beside the one
-	// a running game holds open instead of over it.
-	var archive bytes.Buffer
-	if err := vpk.Write(&archive, files); err != nil {
+	// Build the package, named for its content, so a changed one goes beside
+	// the one a running game holds open instead of over it.
+	archives, err := packageArchives(gameDir, renderer, bridge, content)
+	if err != nil || archives == nil {
 		return nil, err
 	}
-	archives["pak01_dir.vpk"] = &fstest.MapFile{Data: archive.Bytes()}
 	key := packageKey(archives)
 
-	// Prune the packages no game holds, hold the mount live, write the
-	// package, then mount it.
+	// Prune the packages no game holds and hold the mount live.
 	if err := devmount.Prune(gameDir, key); err != nil {
 		return nil, err
 	}
@@ -139,16 +113,55 @@ func mountRenderer(gameDir string, renderer *Renderer, bridge string, content fs
 	if err != nil {
 		return nil, err
 	}
+
+	// Write the package, then mount it, releasing the hold if either fails.
 	dir := devmount.PackagePath(gameDir, key)
-	if err := writePackage(dir, archives); err != nil {
+	err = writePackage(dir, archives)
+	if err == nil {
+		err = devmount.Mount(gameDir, key)
+	}
+	if err != nil {
 		_ = held.Close()
 		return nil, err
 	}
-	if err := devmount.Mount(gameDir, key); err != nil {
-		_ = held.Close()
+	return &mount{dir: dir, gameDir: gameDir, held: held, carried: contentSums(content)}, nil
+}
+
+// packageArchives returns the package's files: pak01_dir.vpk holding the
+// renderer and the mods' content, beside each map archive in content. It
+// returns nil when there is nothing to mount.
+func packageArchives(gameDir string, renderer *Renderer, bridge string, content fstest.MapFS) (fstest.MapFS, error) {
+	// Compile the renderer, if any.
+	files := fstest.MapFS{}
+	if renderer != nil {
+		compiled, err := rendererFiles(filepath.Join(gameDir, "game", "citadel"), renderer, bridge)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, compiled)
+	}
+
+	// Set each map archive beside the package, and pack the rest of the
+	// content over the renderer.
+	archives := fstest.MapFS{}
+	for name, file := range content {
+		if isMapArchive(name) {
+			archives[name] = file
+		} else {
+			files[name] = file
+		}
+	}
+	if len(files) == 0 && len(archives) == 0 {
+		return nil, nil
+	}
+
+	// Pack the package's archive.
+	var archive bytes.Buffer
+	if err := vpk.Write(&archive, files); err != nil {
 		return nil, err
 	}
-	return &mount{dir: dir, gameDir: gameDir, held: held, carried: carried}, nil
+	archives[packageArchive] = &fstest.MapFile{Data: archive.Bytes()}
+	return archives, nil
 }
 
 // Add writes the files of content the package does not yet carry, or carries
@@ -158,19 +171,30 @@ func mountRenderer(gameDir string, renderer *Renderer, bridge string, content fs
 // opened yet and loads when an interface or map first asks for them; a
 // changed file at a path the archive already holds may stay shadowed by it.
 func (m *mount) Add(content fstest.MapFS) error {
+	// Find the files that changed.
 	changed := fstest.MapFS{}
+	sums := make(map[string][sha256.Size]byte)
 	for name, file := range content {
 		if sum := sha256.Sum256(file.Data); m.carried[name] != sum {
-			changed[name] = file
+			changed[name], sums[name] = file, sum
 		}
 	}
+
+	// Write them, then carry them.
 	if err := writePackage(m.dir, changed); err != nil {
 		return err
 	}
-	for name, file := range changed {
-		m.carried[name] = sha256.Sum256(file.Data)
-	}
+	maps.Copy(m.carried, sums)
 	return nil
+}
+
+// contentSums returns the SHA-256 of each file of content, by name.
+func contentSums(content fstest.MapFS) map[string][sha256.Size]byte {
+	sums := make(map[string][sha256.Size]byte, len(content))
+	for name, file := range content {
+		sums[name] = sha256.Sum256(file.Data)
+	}
+	return sums
 }
 
 // Close unmounts the package and releases the hold on the mount.
@@ -198,6 +222,7 @@ func packageKey(files fstest.MapFS) string {
 // It writes through a root at dir, so no name, however it reached here,
 // writes outside the package.
 func writePackage(dir string, files fstest.MapFS) error {
+	// Open a root at the package directory.
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return errors.Wrap(err, "write the mods' package")
 	}
@@ -206,6 +231,8 @@ func writePackage(dir string, files fstest.MapFS) error {
 		return errors.Wrap(err, "write the mods' package")
 	}
 	defer root.Close()
+
+	// Write each file whose content changed.
 	for name, file := range files {
 		if current, err := root.ReadFile(name); err == nil && bytes.Equal(current, file.Data) {
 			continue
@@ -229,7 +256,8 @@ func isMapArchive(name string) bool {
 // with the boot script added, the boot script naming the relay page bridge,
 // and the renderer's layout and scripts.
 func rendererFiles(citadel string, renderer *Renderer, bridge string) (fstest.MapFS, error) {
-	stock, err := vpk.OpenArchive(filepath.Join(citadel, "pak01_dir.vpk"))
+	// Read the game's news layout from its stock package.
+	stock, err := vpk.OpenArchive(filepath.Join(citadel, packageArchive))
 	if err != nil {
 		return nil, err
 	}
@@ -237,6 +265,8 @@ func rendererFiles(citadel string, renderer *Renderer, bridge string) (fstest.Ma
 	if err != nil {
 		return nil, errors.Wrap(err, "read the game's news layout")
 	}
+
+	// Decompile the news layout and add the boot script to it.
 	news, err := s2panorama.Decompile(compiled)
 	if err != nil {
 		return nil, errors.Wrap(err, "read the game's news layout")
@@ -245,6 +275,8 @@ func rendererFiles(citadel string, renderer *Renderer, bridge string) (fstest.Ma
 	if err != nil {
 		return nil, err
 	}
+
+	// Compile the renderer's files against the stock package.
 	return s2panorama.CompileTree("modlock_dev", fstest.MapFS{
 		newsLayout:                           {Data: []byte(news)},
 		bootScript:                           {Data: []byte(bootSource(bridge))},
@@ -276,15 +308,19 @@ func ReadContent(mods []string) (fstest.MapFS, error) {
 
 // addContent adds the content addon of the mod built at dir to files.
 func addContent(files fstest.MapFS, dir string) error {
+	// Walk each addon directory the mod built, copying its regular files.
 	built := os.DirFS(dir)
 	for _, kind := range check.AddonDirs() {
 		err := fs.WalkDir(built, kind, func(name string, entry fs.DirEntry, err error) error {
+			// Skip a missing addon directory and anything but a regular file.
 			switch {
 			case name == kind && errors.Is(err, fs.ErrNotExist):
 				return nil
 			case err != nil || !entry.Type().IsRegular():
 				return err
 			}
+
+			// Copy the file's content.
 			data, err := fs.ReadFile(built, name)
 			if err != nil {
 				return err

@@ -128,6 +128,7 @@ func lastAccount(users []byte) uint64 {
 // given launch options, such as +connect. It returns once Steam took the
 // request; the game keeps running on its own.
 func (s *Steam) LaunchDeadlock(ctx context.Context, options ...string) error {
+	// Ask Steam to launch the game, reaping the client command in the background.
 	command := append(steamCommand(s.Root), "-applaunch", DeadlockAppID)
 	cmd := exec.CommandContext(ctx, command[0], append(command[1:], options...)...)
 	if err := cmd.Start(); err != nil {

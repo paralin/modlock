@@ -16,8 +16,15 @@ import (
 	"github.com/pkg/errors"
 )
 
-// maxMessage bounds one framed message from the host.
-const maxMessage = 10_000_000
+const (
+	// maxMessage bounds one framed message from the host.
+	maxMessage = 10_000_000
+	// frameHeader is the size of the length that frames each message.
+	frameHeader = 4
+	// queuedRequests is how many requests wait for the host to connect
+	// before the next one blocks.
+	queuedRequests = 16
+)
 
 // Control is the controller's end of the control link. It listens on a
 // loopback port and modlock-host dials it with --control; then the host
@@ -36,7 +43,7 @@ func NewControl() (*Control, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "listen for the host")
 	}
-	return &Control{listener: listener, requests: make(chan *control.ControlRequest, 16)}, nil
+	return &Control{listener: listener, requests: make(chan *control.ControlRequest, queuedRequests)}, nil
 }
 
 // Address returns the address to pass to modlock-host --control.
@@ -142,8 +149,10 @@ func (c *Control) Run(ctx context.Context, handle func(*control.HostEvent)) erro
 	}
 }
 
-// send writes requests to conn until ctx ends or a write fails.
+// send writes requests to conn until ctx ends or a write fails, framing
+// each one in a buffer it reuses.
 func (c *Control) send(ctx context.Context, conn net.Conn) {
+	var frame []byte
 	for {
 		select {
 		case <-ctx.Done():
@@ -153,8 +162,9 @@ func (c *Control) send(ctx context.Context, conn net.Conn) {
 			if err != nil {
 				continue
 			}
-			frame := binary.LittleEndian.AppendUint32(make([]byte, 0, 4+len(data)), uint32(len(data)))
-			if _, err := conn.Write(append(frame, data...)); err != nil {
+			frame = binary.LittleEndian.AppendUint32(frame[:0], uint32(len(data)))
+			frame = append(frame, data...)
+			if _, err := conn.Write(frame); err != nil {
 				return
 			}
 		}
@@ -164,7 +174,7 @@ func (c *Control) send(ctx context.Context, conn net.Conn) {
 // readMessage reads one framed message into message.
 func readMessage(reader io.Reader, message interface{ UnmarshalVT([]byte) error }) error {
 	// Bound the payload before allocating its frame.
-	var header [4]byte
+	var header [frameHeader]byte
 	if _, err := io.ReadFull(reader, header[:]); err != nil {
 		return err
 	}

@@ -10,6 +10,9 @@ import (
 	"github.com/paralin/modlock/src/wasm/ui"
 )
 
+// noSlot is the local player's slot while they are not in the server.
+const noSlot = -1
+
 // Screens keeps what the mods show each player on a server, following the
 // host's events. It serves the local player's screen to a Relay, and any
 // player's screen to a host that streams it to a guest.
@@ -20,7 +23,8 @@ type Screens struct {
 
 	// mu guards the fields below.
 	mu sync.Mutex
-	// slot is the local player's slot, or -1 while they are not in the server.
+	// slot is the local player's slot, or noSlot while they are not in the
+	// server.
 	slot int32
 	// players holds each joined person's join, by slot.
 	players map[int32]*control.PlayerJoined
@@ -28,18 +32,18 @@ type Screens struct {
 	trees map[int32]trees
 	// paused is whether the game is paused, which every screen carries.
 	paused bool
-	// changed is closed and replaced whenever any player's screen changes.
-	changed chan struct{}
+	// changed fires whenever any player's screen changes.
+	changed signal
 }
 
 // NewScreens returns screens whose local player has the Steam ID account.
 func NewScreens(account uint64) *Screens {
 	return &Screens{
 		account: account,
-		slot:    -1,
+		slot:    noSlot,
 		players: make(map[int32]*control.PlayerJoined),
 		trees:   make(map[int32]trees),
-		changed: make(chan struct{}),
+		changed: newSignal(),
 	}
 }
 
@@ -53,11 +57,7 @@ func (s *Screens) Handle(event *control.HostEvent) {
 	case event.GetJoined() != nil:
 		s.join(event.GetJoined())
 	case event.GetLeft() != nil:
-		slot := event.GetLeft().GetSlot()
-		delete(s.players, slot)
-		if slot == s.slot {
-			s.slot = -1
-		}
+		s.leave(event.GetLeft().GetSlot())
 	case event.GetUi() != nil:
 		update := event.GetUi()
 		mods := s.trees[update.GetSlot()]
@@ -66,42 +66,42 @@ func (s *Screens) Handle(event *control.HostEvent) {
 			s.trees[update.GetSlot()] = mods
 		}
 		mods.apply(update.GetMod(), update.GetChange())
-	case event.GetPaused() != nil:
-		paused := event.GetPaused().GetPaused()
-		if paused == s.paused {
-			return
-		}
-		s.paused = paused
+	case event.GetPaused() != nil && event.GetPaused().GetPaused() != s.paused:
+		s.paused = event.GetPaused().GetPaused()
 	default:
 		return
 	}
-	s.notify()
+	s.changed.notify()
 }
 
 // join binds a person to their slot, and the local player to theirs. Callers
 // hold mu.
 func (s *Screens) join(joined *control.PlayerJoined) {
-	// Record the person, who replaces whoever held the slot; a bot is no one.
+	// A bot is no one, so it only frees the slot.
 	person, slot := joined.GetSteamId(), joined.GetSlot()
-	if person != 0 {
-		s.players[slot] = joined
-	} else {
-		delete(s.players, slot)
+	if person == 0 {
+		s.leave(slot)
+		return
 	}
 
-	// Follow the local player, who left when someone else took their slot.
+	// Record the person, who replaces whoever held the slot, and follow the
+	// local player, who left when someone else took their slot.
+	s.players[slot] = joined
 	switch {
-	case person != 0 && (person == s.account || s.account == 0 && s.slot < 0):
+	case person == s.account || s.account == 0 && s.slot == noSlot:
 		s.slot = slot
 	case slot == s.slot:
-		s.slot = -1
+		s.slot = noSlot
 	}
 }
 
-// notify wakes every stream. Callers hold mu.
-func (s *Screens) notify() {
-	close(s.changed)
-	s.changed = make(chan struct{})
+// leave frees slot, and the local player's slot when it is theirs. Callers
+// hold mu.
+func (s *Screens) leave(slot int32) {
+	delete(s.players, slot)
+	if slot == s.slot {
+		s.slot = noSlot
+	}
 }
 
 // Screen returns the local player's screen and a channel that closes when it
@@ -109,7 +109,7 @@ func (s *Screens) notify() {
 func (s *Screens) Screen() (*ui.Screen, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.pause(s.trees[s.slot].screen()), s.changed
+	return s.trees[s.slot].screen(s.paused), s.changed
 }
 
 // Player returns the screen of the person with the Steam ID account, whether
@@ -120,16 +120,10 @@ func (s *Screens) Player(account uint64) (*ui.Screen, bool, <-chan struct{}) {
 	defer s.mu.Unlock()
 	for slot, joined := range s.players {
 		if joined.GetSteamId() == account {
-			return s.pause(s.trees[slot].screen()), true, s.changed
+			return s.trees[slot].screen(s.paused), true, s.changed
 		}
 	}
-	return s.pause(&ui.Screen{}), false, s.changed
-}
-
-// pause marks screen with whether the game is paused. Callers hold mu.
-func (s *Screens) pause(screen *ui.Screen) *ui.Screen {
-	screen.Paused = s.paused
-	return screen
+	return trees(nil).screen(s.paused), false, s.changed
 }
 
 // Snapshot returns the events that bring new Screens to this one's state:
@@ -146,17 +140,28 @@ func (s *Screens) Snapshot() []*control.HostEvent {
 
 	// Send every tree whole.
 	for _, slot := range slices.Sorted(maps.Keys(s.trees)) {
-		for _, tree := range s.trees[slot].screen().GetTrees() {
-			change := &ui.Change{Reset_: true, Set: tree.GetNodes(), Generation: tree.GetGeneration()}
-			update := &control.UiChanged{Mod: tree.GetMod(), Slot: slot, Change: change}
-			events = append(events, &control.HostEvent{Body: &control.HostEvent_Ui{Ui: update}})
+		for _, tree := range s.trees[slot].screen(false).GetTrees() {
+			events = append(events, uiEvent(tree.GetMod(), slot, wholeTree(tree)))
 		}
 	}
+
+	// Pause last, while the game is paused.
 	if s.paused {
 		paused := &control.GamePaused{Paused: true}
 		events = append(events, &control.HostEvent{Body: &control.HostEvent_Paused{Paused: paused}})
 	}
 	return events
+}
+
+// uiEvent returns the event of a change to mod's tree on slot's screen.
+func uiEvent(mod string, slot int32, change *ui.Change) *control.HostEvent {
+	update := &control.UiChanged{Mod: mod, Slot: slot, Change: change}
+	return &control.HostEvent{Body: &control.HostEvent_Ui{Ui: update}}
+}
+
+// wholeTree returns the reset change that sends tree whole, in its lifetime.
+func wholeTree(tree *ui.Tree) *ui.Change {
+	return &ui.Change{Reset_: true, Set: tree.GetNodes(), Generation: tree.GetGeneration()}
 }
 
 // trees holds one player's mod trees, retaining cleared lifetimes so the next
@@ -173,7 +178,7 @@ type tree struct {
 
 // apply applies change to mod's tree.
 func (t trees) apply(mod string, change *ui.Change) {
-	// Start the mod's tree over on a reset.
+	// Take the change's lifetime, or start a new one on a clear.
 	current := t[mod]
 	if current == nil {
 		current = &tree{generation: newGeneration()}
@@ -184,11 +189,11 @@ func (t trees) apply(mod string, change *ui.Change) {
 	} else if change.GetReset_() && len(change.GetSet()) == 0 {
 		current.generation++
 	}
+
+	// Start the nodes over on a reset, then set and remove the changed ones.
 	if current.nodes == nil || change.GetReset_() {
 		current.nodes = make(map[string]*ui.Node)
 	}
-
-	// Set and remove the changed nodes.
 	for _, node := range change.GetSet() {
 		current.nodes[node.GetId()] = node
 	}
@@ -207,17 +212,16 @@ func newGeneration() uint64 {
 	}
 }
 
-// screen returns the trees as a screen, in a stable order. Each list node
-// carries the window of rows its mod sent. The nodes are shared, so callers
-// do not change them.
-func (t trees) screen() *ui.Screen {
-	screen := &ui.Screen{}
+// screen returns the trees as a screen marked with paused, in a stable order.
+// The nodes are shared, so callers do not change them.
+func (t trees) screen(paused bool) *ui.Screen {
+	screen := &ui.Screen{Paused: paused}
 	for _, mod := range slices.Sorted(maps.Keys(t)) {
 		current := t[mod]
 		if len(current.nodes) == 0 {
 			continue
 		}
-		tree := &ui.Tree{Mod: mod, Generation: current.generation}
+		tree := &ui.Tree{Mod: mod, Generation: current.generation, Nodes: make([]*ui.Node, 0, len(current.nodes))}
 		for _, id := range slices.Sorted(maps.Keys(current.nodes)) {
 			tree.Nodes = append(tree.Nodes, current.nodes[id])
 		}

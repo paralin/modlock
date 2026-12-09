@@ -19,13 +19,13 @@ type Chat struct {
 	lines []*control.PlayerChat
 	// next is the number the next line said gets.
 	next uint64
-	// changed is closed and replaced whenever a line is said.
-	changed chan struct{}
+	// changed fires whenever a line is said.
+	changed signal
 }
 
 // NewChat returns a chat with no lines.
 func NewChat() *Chat {
-	return &Chat{changed: make(chan struct{})}
+	return &Chat{changed: newSignal()}
 }
 
 // Add records a line and wakes every stream.
@@ -38,8 +38,7 @@ func (c *Chat) Add(line *control.PlayerChat) {
 		c.lines = c.lines[len(c.lines)-chatKept:]
 	}
 	c.next++
-	close(c.changed)
-	c.changed = make(chan struct{})
+	c.changed.notify()
 }
 
 // Since returns the lines kept from number from on, the number of the next

@@ -50,6 +50,7 @@ func steamCommand(root string) []string {
 // libraries the sandbox provides. Otherwise steam on the PATH is the client,
 // and the installation's own steam.sh is the last resort.
 func steamCommandFor(root string, lookPath func(string) (string, error)) []string {
+	// Resolve symlinks and launch through the package wrapper when Steam is packaged.
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		resolved = root

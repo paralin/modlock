@@ -72,11 +72,10 @@ func (f *Frame) Follow(event *control.HostEvent) []*control.HostEvent {
 	if len(slots) == 0 {
 		return nil
 	}
-	var events []*control.HostEvent
 	change := &ui.Change{Reset_: true, Set: frameNodes(f.line())}
+	events := make([]*control.HostEvent, 0, len(slots))
 	for _, slot := range slots {
-		update := &control.UiChanged{Mod: FrameMod, Slot: slot, Change: change}
-		events = append(events, &control.HostEvent{Body: &control.HostEvent_Ui{Ui: update}})
+		events = append(events, uiEvent(FrameMod, slot, change))
 	}
 	return events
 }
@@ -110,14 +109,16 @@ func readManifest(dir string) (*wasm.Manifest, error) {
 // Frame styles: the mark sits where the game's own does, in the game's block
 // capitals kept lowercase, and the line sits left of the game's 300px
 // telemetry panel, so it never covers the FPS readout.
-var (
+const (
 	// frameEdge is the left inset of the game's own HUD along the left edge.
-	frameEdge = float32(26)
+	frameEdge float32 = 26
 	// telemetryWidth is the width of the game's top-right telemetry panel.
-	telemetryWidth = float32(300)
+	telemetryWidth float32 = 300
+	// lineGap separates the debug line from the telemetry panel.
+	lineGap float32 = 8
 	// markColor and lineColor are near white and a dimmer gray, as 0xRRGGBBAA.
-	markColor = uint32(0xf2f2f2eb)
-	lineColor = uint32(0xc8c8c8cc)
+	markColor uint32 = 0xf2f2f2eb
+	lineColor uint32 = 0xc8c8c8cc
 )
 
 // frameNodes returns the frame's tree: a root that hides the game's corner
@@ -138,7 +139,7 @@ func frameNodes(line string) []*ui.Node {
 		{Id: "line", Kind: ui.Kind_KIND_LABEL, Text: line, Style: &ui.Style{
 			HorizontalAlign: ui.Align_ALIGN_END,
 			VerticalAlign:   ui.Align_ALIGN_START,
-			Margin:          &ui.Edges{Top: 10, Right: telemetryWidth + 8},
+			Margin:          &ui.Edges{Top: 10, Right: telemetryWidth + lineGap},
 			FontSize:        12,
 			Color:           lineColor,
 			Shadow:          true,

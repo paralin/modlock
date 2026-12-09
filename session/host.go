@@ -11,6 +11,14 @@ import (
 	"github.com/pkg/errors"
 )
 
+// hostEngineArgs keeps the server running its frames for the session. An
+// empty server hibernates and runs no frames, so mods would wait for the first
+// player. A joining player's last signon message spawns their hero, which on a
+// cold host can take longer than the 200 ms burst the engine allows a client's
+// messages before it drops them; a session serves only the players it
+// invited, so allow a second.
+const hostEngineArgs = "+sv_hibernate_when_empty 0 +net_limit_sv_message_process_time_ms_drop_burst 1000"
+
 // Host is a running modlock-host process.
 type Host struct {
 	// cmd is the host process, or Proton's wrapper around it.
@@ -40,58 +48,70 @@ func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
 		return nil, errors.New("Deadlock servers run on Windows, or on Linux through Proton")
 	}
 
-	// Name every path as the host sees it.
-	path := func(path string) string { return path }
+	// Build the command, naming every path as the host sees it.
+	var cmd *exec.Cmd
 	if proton != nil {
-		path = WindowsPath
+		cmd = proton.Command(ctx, config.Executable, hostArguments(config, WindowsPath)...)
+	} else {
+		cmd = exec.CommandContext(ctx, config.Executable, hostArguments(config, nativePath)...)
 	}
+
+	// Start the host in its own directory, where its libraries are.
+	cmd.Dir = filepath.Dir(config.Executable)
+	if config.Output != nil {
+		output := &consoleFilter{out: config.Output}
+		cmd.Stdout, cmd.Stderr = output, output
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, errors.Wrap(err, "start modlock-host")
+	}
+	return &Host{cmd: cmd, proton: proton}, nil
+}
+
+// hostArguments returns modlock-host's arguments for config, naming each path
+// through path, and leaving out each optional setting that is empty.
+func hostArguments(config HostConfig, path func(string) string) []string {
+	// Pass the required settings.
 	arguments := []string{
 		"--game-dir", path(config.GameDir),
 		"--hostport", strconv.Itoa(int(config.Port)),
-		// An empty server hibernates and runs no frames, so mods would wait
-		// for the first player. A joining player's last signon message spawns
-		// their hero, which on a cold host can take longer than the 200 ms
-		// burst the engine allows a client's messages before it drops them;
-		// a session serves only the players it invited, so allow a second.
-		"--engine-args", "+sv_hibernate_when_empty 0 +net_limit_sv_message_process_time_ms_drop_burst 1000",
+		"--engine-args", hostEngineArgs,
 	}
-	if config.Map != "" {
-		arguments = append(arguments, "--map", config.Map)
+
+	// Pass each optional setting that is set, naming paths as the host does.
+	optional := []struct {
+		flag, value string
+		isPath      bool
+	}{
+		{"--map", config.Map, false},
+		{"--control", config.Control, false},
+		{"--settings", config.Settings, true},
+		{"--files", config.Files, true},
+		{"--fixtures", config.Fixtures, true},
 	}
-	if config.Control != "" {
-		arguments = append(arguments, "--control", config.Control)
+	for _, option := range optional {
+		switch {
+		case option.value == "":
+		case option.isPath:
+			arguments = append(arguments, option.flag, path(option.value))
+		default:
+			arguments = append(arguments, option.flag, option.value)
+		}
 	}
-	if config.Settings != "" {
-		arguments = append(arguments, "--settings", path(config.Settings))
-	}
-	if config.Files != "" {
-		arguments = append(arguments, "--files", path(config.Files))
-	}
-	if config.Fixtures != "" {
-		arguments = append(arguments, "--fixtures", path(config.Fixtures))
-	}
+
+	// Load each mod, then pass the mods' own arguments.
 	for _, mod := range config.Mods {
 		arguments = append(arguments, "--plugin", path(mod))
 	}
 	if len(config.Args) != 0 {
 		arguments = append(append(arguments, "--"), config.Args...)
 	}
+	return arguments
+}
 
-	// Start the host in its own directory, where its libraries are.
-	cmd := exec.CommandContext(ctx, config.Executable, arguments...)
-	if proton != nil {
-		cmd = proton.Command(ctx, config.Executable, arguments...)
-	}
-	cmd.Dir = filepath.Dir(config.Executable)
-	if config.Output != nil {
-		output := &consoleFilter{out: config.Output}
-		cmd.Stdout = output
-		cmd.Stderr = output
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, errors.Wrap(err, "start modlock-host")
-	}
-	return &Host{cmd: cmd, proton: proton}, nil
+// nativePath names a path as a host running natively sees it: unchanged.
+func nativePath(path string) string {
+	return path
 }
 
 // Wait waits for the host to exit.
