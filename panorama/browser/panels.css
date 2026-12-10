@@ -227,6 +227,7 @@
 
 /* Inputs draw on the page's own form controls, in the game's dark look. */
 .p-TextEntry,
+.p-NumberEntry,
 .p-DropDown,
 .p-ToggleButton {
   box-sizing: border-box;
@@ -240,6 +241,47 @@
 }
 .p-ToggleButton[aria-pressed='true'] {
   background: #3a7a4f;
+}
+
+/* A number entry is a text field beside stacked + and - buttons, as the
+   game draws it. The wrapper holds both, so it drops the input padding. */
+.p-NumberEntry {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  padding: 0;
+  min-height: 0;
+}
+.p-NumberEntryField {
+  box-sizing: border-box;
+  width: 48px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.p-NumberEntryButtons {
+  display: flex;
+  flex-flow: column nowrap;
+  border-left: 1px solid #ffffff33;
+}
+.p-NumberEntryStep {
+  flex: 1 1 0;
+  min-width: 16px;
+  padding: 0 3px;
+  border: 0;
+  background: #ffffff14;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.p-NumberEntryStep + .p-NumberEntryStep {
+  border-top: 1px solid #ffffff33;
 }
 .p-Slider {
   accent-color: #efd71a;
