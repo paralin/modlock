@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -118,4 +119,81 @@ func TestAdmissionWatchesTheSavedSignIn(t *testing.T) {
 	save("good-briefly", 1500*time.Millisecond)
 	await(AdmissionState_ADMISSION_STATE_ADMITTED)
 	await(AdmissionState_ADMISSION_STATE_SIGNED_OUT)
+}
+
+// TestAdmissionUseRetriesAtOnce starts a host, join or probe while the
+// admission waits to reconnect, and checks that it is admitted at once rather
+// than after the rest of the backoff.
+func TestAdmissionUseRetriesAtOnce(t *testing.T) {
+	// The service fails each attempt until it comes back.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	var back atomic.Bool
+	attempts := make(chan struct{}, 8)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Fail while the service is down.
+		attempts <- struct{}{}
+		if !back.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+
+		// Hold the socket until the admission closes it.
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow()
+		<-conn.CloseRead(context.WithoutCancel(r.Context())).Done()
+	}))
+	defer server.Close()
+
+	// Fail twice, so the admission waits 2 s before its next attempt. A call
+	// made while it still dials only rereads the sign-in, so wait for the
+	// failure that starts the wait.
+	key, _, err := crypto.GenerateEd25519Key(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admission := NewAdmission(server.URL, key, fixedSignIn{Token: "good", Account: "creator", Expires: time.Now().Add(time.Hour)})
+	go admission.Run(ctx)
+	for range 2 {
+		select {
+		case <-attempts:
+		case <-ctx.Done():
+			t.Fatal("the admission did not attempt")
+		}
+	}
+	for {
+		changed := admission.Changed()
+		if _, _, failure := admission.Snapshot(); failure != "" {
+			break
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			t.Fatal("the second attempt did not fail")
+		}
+	}
+
+	// Once the service is back, a call that needs a link is admitted well
+	// within the backoff.
+	back.Store(true)
+	if err := admission.Use(); err != nil {
+		t.Fatal(err)
+	}
+	waited, stop := context.WithTimeout(ctx, 750*time.Millisecond)
+	defer stop()
+	for {
+		changed := admission.Changed()
+		if state, _, _ := admission.Snapshot(); state == AdmissionState_ADMISSION_STATE_ADMITTED {
+			return
+		}
+		select {
+		case <-changed:
+		case <-waited.Done():
+			state, _, failure := admission.Snapshot()
+			t.Fatalf("still %v (%s) after the call; it waited out the backoff", state, failure)
+		}
+	}
 }

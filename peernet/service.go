@@ -134,7 +134,7 @@ func (s *Service) Probe(ctx context.Context, req *ProbeRequest) (*ProbeResponse,
 	if err := await(ctx, s.ready); err != nil {
 		return nil, err
 	}
-	if err := s.admission.Usable(); err != nil {
+	if err := s.admission.Use(); err != nil {
 		return nil, err
 	}
 	return Probe(ctx, s.node.GetBus(), s.local, remote)

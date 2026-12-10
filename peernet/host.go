@@ -206,7 +206,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	if err := await(ctx, s.ready); err != nil {
 		return err
 	}
-	if err := s.admission.Usable(); err != nil {
+	if err := s.admission.Use(); err != nil {
 		return err
 	}
 	if !s.hosting.CompareAndSwap(false, true) {
@@ -482,7 +482,7 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 	if err := await(ctx, s.ready); err != nil {
 		return err
 	}
-	if err := s.admission.Usable(); err != nil {
+	if err := s.admission.Use(); err != nil {
 		return err
 	}
 

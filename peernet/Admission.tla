@@ -4,8 +4,9 @@
 \* waits for a Wake after refusal, retries a dropped socket, and closes an
 \* older socket when a Wake observes different sign-in. Wake is rouse: the
 \* session file watch (Admission.watch) and the expiry timer send it after
-\* every sign-in change, so SignIn and SignOut set wake; the buffered channel
-\* coalesces them.
+\* every sign-in change, so SignIn and SignOut set wake, and Admission.Use
+\* sends it when a host, join or probe needs a link (Need), which ends a
+\* wait to reconnect at once. The buffered channel coalesces them.
 \* Token 1 is refused, token 2 is accepted; each new token appears once.
 \* Socket establishment eventually answers when connectivity recovers.
 \* Server-side signature/token verification and permanent network outages
@@ -18,6 +19,7 @@ Init == s = [token |-> 0, used |-> {}, attempt |-> 0, refused |-> 0,
 SignIn(t) == /\ t \notin s.used
              /\ s' = [s EXCEPT !.token = t, !.used = @ \cup {t}, !.wake = TRUE]
 SignOut == /\ s.token # 0 /\ s' = [s EXCEPT !.token = 0, !.wake = TRUE]
+Need == s' = [s EXCEPT !.wake = TRUE]
 Try == /\ s.stage = "idle" /\ s.token # 0 /\ s.token # s.refused
        /\ s' = [s EXCEPT !.attempt = s.token, !.stage = "connecting"]
 WaitSignIn == /\ s.stage = "idle" /\ (s.token = 0 \/ s.token = s.refused)
@@ -34,7 +36,7 @@ ConsumeWake == /\ s.wake
       !.active = IF ObserveChange /\ s.token # s.attempt THEN FALSE ELSE @,
       !.stage = IF s.stage \in {"idle", "waiting", "retry"} \/
                    (ObserveChange /\ s.token # s.attempt) THEN "idle" ELSE @]
-Next == (\E t \in {1, 2} : SignIn(t)) \/ SignOut \/ Try \/ WaitSignIn
+Next == (\E t \in {1, 2} : SignIn(t)) \/ SignOut \/ Need \/ Try \/ WaitSignIn
         \/ Accepted \/ Refused \/ Dropped \/ Retry \/ ConsumeWake \/ UNCHANGED s
 Spec == Init /\ [][Next]_s
 FairSpec == Spec /\ SF_s(Try) /\ WF_s(WaitSignIn) /\ WF_s(Accepted)

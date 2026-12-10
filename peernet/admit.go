@@ -69,8 +69,9 @@ func NewAdmission(origin string, key crypto.PrivKey, source SignInSource) *Admis
 	return &Admission{origin: origin, key: key, source: source, wake: make(chan struct{}, 1), changed: make(chan struct{})}
 }
 
-// rouse asks Run to read the sign-in again, after the source changed or the
-// sign-in expired. Wakes coalesce, since one read sees every change.
+// rouse asks Run to read the sign-in again, after the source changed, the
+// sign-in expired or a caller needs a link, which also ends a wait to
+// reconnect. Wakes coalesce, since one read sees every change.
 func (a *Admission) rouse() {
 	select {
 	case a.wake <- struct{}{}:
@@ -117,6 +118,19 @@ func (a *Admission) Usable() error {
 	case in.Token == a.refusedToken():
 		return a.errSignInRefused()
 	}
+	return nil
+}
+
+// Use reports, as Usable does, why the saved sign-in cannot admit the peer,
+// and otherwise asks Run to try again at once if it waits to reconnect, since
+// the caller needs a link now rather than after the backoff. The sign-in
+// itself still comes only from the source's watch; while Run holds or opens
+// the socket, the request only rereads it.
+func (a *Admission) Use() error {
+	if err := a.Usable(); err != nil {
+		return err
+	}
+	a.rouse()
 	return nil
 }
 
