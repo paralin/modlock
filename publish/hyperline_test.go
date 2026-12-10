@@ -186,7 +186,7 @@ func TestCallService(t *testing.T) {
 		}
 	}
 	save("stale")
-	if _, err := hyperline.CallService(t.Context(), call); err == nil || err.Error() != service.URL+" refused the saved sign-in; run modlock login again" {
+	if _, err := hyperline.CallService(t.Context(), call); err == nil || err.Error() != "you need to sign in to "+service.URL+" again; sign in with modlock login" {
 		t.Fatalf("stale session: %v", err)
 	}
 

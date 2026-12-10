@@ -112,7 +112,7 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 	answer := &ServiceAnswer{}
 	err = h.send(ctx, serviceCallPath, saved.GetToken(), body, answer)
 	if errors.Is(err, errSignIn) {
-		return nil, errors.Errorf("%s refused the saved sign-in; run modlock login again", h.Origin)
+		return nil, errors.Errorf("you need to sign in to %s again; sign in with modlock login", h.Origin)
 	}
 	if err != nil {
 		return nil, err

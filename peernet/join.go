@@ -111,7 +111,7 @@ func joinStep(admission AdmissionState, hostPresent bool) JoinStep {
 func joinTimeout(step JoinStep, origin, lastErr string, lobby bool) *JoinFailure {
 	switch step {
 	case JoinStep_JOIN_STEP_SIGNING_IN:
-		message := "this PC could not reach " + origin
+		message := "no answer from " + origin
 		if lastErr != "" {
 			message += " (" + lastErr + ")"
 		}
@@ -119,22 +119,22 @@ func joinTimeout(step JoinStep, origin, lastErr string, lobby bool) *JoinFailure
 	case JoinStep_JOIN_STEP_FINDING_HOST:
 		return &JoinFailure{
 			Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT,
-			Message: "the host's PC did not answer at " + origin + "; check that it still runs " +
-				"modlock play --host or --lobby and is signed in with modlock login, then join again",
+			Message: "no answer from the host's PC at " + origin + "; ask the host to keep " +
+				"modlock play --host or --lobby running and to sign in with modlock login, then join again",
 		}
 	default:
 		if lobby {
 			return &JoinFailure{
 				Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE,
-				Message: "the host's PC answered, but the two PCs could not connect, even through the lobby's relay; " +
+				Message: "you reached the host's PC but could not connect to it, even through the lobby's relay; " +
 					"check both PCs' internet connections and firewalls, then join again",
 			}
 		}
 		return &JoinFailure{
 			Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE,
-			Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or firewall " +
-				"blocks it; if the host has no lobby open, ask them to open one with modlock play --lobby, whose relay " +
-				"can connect the PCs, then join again",
+			Message: "you reached the host's PC but could not connect to it directly, as happens behind some routers " +
+				"and firewalls; ask the host to open a lobby with modlock play --lobby, then join from its page in " +
+				"the Hyperline desktop, or with modlock join and the page's link",
 		}
 	}
 }

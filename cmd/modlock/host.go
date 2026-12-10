@@ -156,7 +156,7 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 			fallthrough
 		default:
 			o.out.mark("●", green, "hosting at "+state.Url)
-			o.out.mark("→", dim, "friends join from this page, or run: modlock join "+state.Url)
+			o.out.mark("→", dim, "friends join from this page in the Hyperline desktop, or run: modlock join "+state.Url)
 		}
 		o.url, o.reconnecting = state.Url, false
 	case *peernet.LobbyState_Reconnecting:
@@ -178,7 +178,7 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 // the join code is already shown.
 func (o *hostOutput) noCode() {
 	if !o.byCode {
-		o.out.mark("→", dim, "to let a PC join by code meanwhile, play with --host as well; a code joins only over a direct connection")
+		o.out.mark("→", dim, "to let friends join by code meanwhile, play with --host as well; they can join by code only over a direct connection")
 	}
 }
 
@@ -200,7 +200,7 @@ func (o *hostOutput) report(event *peernet.HostEvent) {
 	case *peernet.LobbyState_Refused:
 		o.hosting.Lobby = &modcli.Hosting_Unlisted{Unlisted: state.Refused}
 	case *peernet.LobbyState_SignedOut:
-		o.hosting.Lobby = &modcli.Hosting_Unlisted{Unlisted: "modlock login puts it on hyperline.gg"}
+		o.hosting.Lobby = &modcli.Hosting_Unlisted{Unlisted: "sign in with modlock login to list it on hyperline.gg"}
 	}
 
 	// Report once the code is known, since players join by it or the lobby.

@@ -214,8 +214,8 @@ func admissionText(peer *peernet.GetPeerResponse) string {
 		}
 		return "connecting to " + peer.GetOrigin()
 	case peernet.AdmissionState_ADMISSION_STATE_REFUSED:
-		return peer.GetOrigin() + " refused the saved sign-in; modlock login signs in again"
+		return "signed out of " + peer.GetOrigin() + "; sign in again with modlock login"
 	default:
-		return "signed out; modlock login signs in to " + peer.GetOrigin()
+		return "signed out; sign in to " + peer.GetOrigin() + " with modlock login"
 	}
 }

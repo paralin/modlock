@@ -242,7 +242,7 @@ func TestCommandLine(t *testing.T) {
 // and reports both to a program.
 func TestHostingPausesAndResumes(t *testing.T) {
 	// A person reads the pause and the resumption.
-	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "this PC is not signed in; modlock login signs in to https://hyperline.gg, which connects the PCs"}}
+	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "you are not signed in to https://hyperline.gg; sign in with modlock login, then host or join again"}}
 	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
 	printed, _ := capture(t, func() (string, error) {
 		// Show a session hosted by code that pauses and resumes.
@@ -252,7 +252,7 @@ func TestHostingPausesAndResumes(t *testing.T) {
 		shown.show(resumed)
 		return "", nil
 	})
-	if !strings.Contains(printed, "hosting paused: this PC is not signed in; modlock login") || !strings.Contains(printed, "hosting resumed") {
+	if !strings.Contains(printed, "hosting paused: you are not signed in to https://hyperline.gg; sign in with modlock login") || !strings.Contains(printed, "hosting resumed") {
 		t.Fatalf("printed %q", printed)
 	}
 
@@ -278,7 +278,7 @@ func TestHostingPausesAndResumes(t *testing.T) {
 		return "", nil
 	})
 	lines := strings.Split(strings.TrimSpace(printed), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], `"paused":"this PC is not signed in`) || strings.Contains(lines[2], "paused") {
+	if len(lines) != 3 || !strings.Contains(lines[1], `"paused":"you are not signed in`) || strings.Contains(lines[2], "paused") {
 		t.Fatalf("reported %q", lines)
 	}
 }
@@ -321,7 +321,7 @@ func TestLobbyKeepsTheJoinCode(t *testing.T) {
 		if strings.Contains(printed, "secret-code") != byCode || strings.Contains(printed, "play with --host") == byCode {
 			t.Errorf("with --host %v printed %q", byCode, printed)
 		}
-		if !strings.Contains(printed, "lobby refused") || !strings.Contains(printed, "friends join from this page, or run: modlock join "+url) {
+		if !strings.Contains(printed, "lobby refused") || !strings.Contains(printed, "friends join from this page in the Hyperline desktop, or run: modlock join "+url) {
 			t.Errorf("printed %q", printed)
 		}
 	}

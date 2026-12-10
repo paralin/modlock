@@ -96,12 +96,12 @@ func (a *Admission) Changed() <-chan struct{} {
 
 // errSignedOut names the missing sign-in and what fixes it.
 func (a *Admission) errSignedOut() error {
-	return errors.Errorf("this PC is not signed in; modlock login signs in to %s, which connects the PCs", a.origin)
+	return errors.Errorf("you are not signed in to %s; sign in with modlock login, then host or join again", a.origin)
 }
 
 // errSignInRefused names the refused sign-in and what fixes it.
 func (a *Admission) errSignInRefused() error {
-	return errors.Errorf("%s refused the saved sign-in; modlock login signs in again", a.origin)
+	return errors.Errorf("you need to sign in to %s again; sign in with modlock login, then host or join again", a.origin)
 }
 
 // Usable reports why the saved sign-in cannot admit the peer to signaling:

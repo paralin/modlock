@@ -76,7 +76,7 @@ func (s *Service) holdLobby(
 		case errors.Is(err, errLobbyBuildChanged):
 			continue
 		case errors.Is(err, errRefused):
-			last = &LobbyState{State: &LobbyState_Refused{Refused: "no lobby: " + s.origin + " refused the saved sign-in; modlock login signs in again"}}
+			last = &LobbyState{State: &LobbyState_Refused{Refused: "no lobby: you need to sign in to " + s.origin + " again; sign in with modlock login"}}
 			report(last)
 			if !s.admission.AwaitSignIn(ctx, token) {
 				return

@@ -12,7 +12,7 @@ import (
 func loginCommand(out *printer) *cli.Command {
 	return &cli.Command{
 		Name:  "login",
-		Usage: "sign in to hyperline.gg through the browser, so host, join and publish go through the site",
+		Usage: "sign in to hyperline.gg through the browser, so you can host, join and publish",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "origin", Value: modpublish.DefaultOrigin, Usage: "the Hyperline service to sign in to"},
 		},
@@ -38,7 +38,7 @@ func loginCommand(out *printer) *cli.Command {
 func logoutCommand(out *printer) *cli.Command {
 	return &cli.Command{
 		Name:  "logout",
-		Usage: "remove the saved hyperline.gg sign-in; host and join need a sign-in again",
+		Usage: "remove the saved hyperline.gg sign-in; sign in again before you host or join",
 		Action: func(c *cli.Context) error {
 			// Remove the session.
 			service, err := hyperlineService(modpublish.DefaultOrigin)
