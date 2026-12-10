@@ -318,23 +318,22 @@ func joinCommand(out *printer) *cli.Command {
 				return errors.New("pass the join code or lobby link modlock play printed")
 			}
 			out.header("join", arg)
-			code, err := joinCode(c.Context, arg, c.String("origin"))
+			req, err := joinRequest(c.Context, arg, c.String("origin"))
 			if err != nil {
 				return err
 			}
 
 			// Ask the daemon to join, streaming this player's screen.
 			steam, steamErr := session.FindSteam()
-			var account uint64
 			if steamErr == nil && c.Uint("ui-port") != 0 {
-				account = steam.Account()
+				req.SteamId = steam.Account()
 			}
 			client, err := connectDaemon(c.Context)
 			if err != nil {
 				return err
 			}
 			defer client.Close()
-			stream, err := peernet.NewSRPCPeerNetClient(client.RPC()).Join(c.Context, &peernet.JoinRequest{Code: code, SteamId: account})
+			stream, err := peernet.NewSRPCPeerNetClient(client.RPC()).Join(c.Context, req)
 			if err != nil {
 				return err
 			}
@@ -403,34 +402,34 @@ func joinStepLine(step peernet.JoinStep) (string, tone, string) {
 	}
 }
 
-// joinCode returns the join code arg names: a code modlock play printed, or
-// the link of a dev lobby at origin, whose host session the service names to
-// a member. The saved sign-in goes only to origin.
-func joinCode(ctx context.Context, arg, origin string) (string, error) {
+// joinRequest returns the join of the session arg names: a code modlock play
+// printed, or the link of a dev lobby at origin, whose host session the
+// service names to a member. The saved sign-in goes only to origin.
+func joinRequest(ctx context.Context, arg, origin string) (*peernet.JoinRequest, error) {
 	// Take a join code as it is.
 	link, err := url.Parse(arg)
 	if err != nil || link.Scheme == "" {
-		return arg, nil
+		return &peernet.JoinRequest{Code: arg}, nil
 	}
 	lobby := link.Query().Get("lobby")
 	if link.Scheme+"://"+link.Host != origin || lobby == "" {
-		return "", errors.Errorf("a lobby link is a lobby page on %s", origin)
+		return nil, errors.Errorf("a lobby link is a lobby page on %s", origin)
 	}
 
 	// Ask the service for the lobby's host session.
 	service, err := hyperlineService(origin)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	host, err := service.JoinDevLobby(ctx, lobby)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	id, err := peer.IDB58Decode(host.GetPeerId())
 	if err != nil {
-		return "", errors.Wrap(err, "read the lobby's host")
+		return nil, errors.Wrap(err, "read the lobby's host")
 	}
-	return peernet.JoinCode{Host: id, Session: host.GetSecret()}.String(), nil
+	return &peernet.JoinRequest{Code: peernet.JoinCode{Host: id, Session: host.GetSecret()}.String(), Lobby: true}, nil
 }
 
 // launchGuest launches Deadlock into address, or names the console line that

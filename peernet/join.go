@@ -106,8 +106,9 @@ func joinStep(admission AdmissionState, hostPresent bool) JoinStep {
 }
 
 // joinTimeout names why a join that waited deadline at step ended, with what
-// the person can do. lastErr is the admission's last failure.
-func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
+// the person can do. lastErr is the admission's last failure, and lobby is
+// true when the code came from a lobby link, whose host held a relay.
+func joinTimeout(step JoinStep, origin, lastErr string, lobby bool) *JoinFailure {
 	switch step {
 	case JoinStep_JOIN_STEP_SIGNING_IN:
 		message := "this PC could not reach " + origin
@@ -122,10 +123,18 @@ func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
 				"modlock play --host or --lobby and is signed in with modlock login, then join again",
 		}
 	default:
+		if lobby {
+			return &JoinFailure{
+				Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE,
+				Message: "the host's PC answered, but the two PCs could not connect, even through the lobby's relay; " +
+					"check both PCs' internet connections and firewalls, then join again",
+			}
+		}
 		return &JoinFailure{
 			Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE,
-			Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or " +
-				"firewall blocks it; a lobby link from modlock play --lobby can relay the connection where a join code cannot",
+			Message: "the host's PC answered, but the two PCs could not connect directly, as when a router or firewall " +
+				"blocks it; if the host has no lobby open, ask them to open one with modlock play --lobby, whose relay " +
+				"can connect the PCs, then join again",
 		}
 	}
 }
@@ -136,12 +145,14 @@ func joinTimeout(step JoinStep, origin, lastErr string) *JoinFailure {
 // admission stops for want of a sign-in, or once deadline passes without a
 // step higher than any before; only before the link opens. A deadline that
 // passes while the saved sign-in is unusable names the sign-in as the cause.
+// lobby says the code came from a lobby link, for the advice on a timeout.
 // Join.tla models this wait.
 func awaitLink(
 	ctx context.Context,
 	admission *Admission,
 	host *presence,
 	deadline time.Duration,
+	lobby bool,
 	dial func(context.Context) (*gamelink.Client, error),
 	report func(*JoinEvent) error,
 ) (*gamelink.Client, error) {
@@ -211,7 +222,7 @@ func awaitLink(
 			}
 			state, _, lastErr := admission.Snapshot()
 			present, _ := host.get()
-			return fail(joinTimeout(joinStep(state, present), admission.origin, lastErr))
+			return fail(joinTimeout(joinStep(state, present), admission.origin, lastErr, lobby))
 		case <-changed:
 		case <-moved:
 		case <-ctx.Done():

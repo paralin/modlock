@@ -633,6 +633,10 @@ type JoinRequest struct {
 	// steam_id is the guest's Steam ID used to filter UI updates; 0 disables
 	// screen streaming.
 	SteamId uint64 `protobuf:"fixed64,2,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	// lobby is true when the code came from a lobby link, so the host held its
+	// lobby's relay for the link, and a link that cannot connect needs another
+	// fix than a lobby.
+	Lobby bool `protobuf:"varint,3,opt,name=lobby,proto3" json:"lobby,omitempty"`
 }
 
 func (x *JoinRequest) Reset() {
@@ -653,6 +657,13 @@ func (x *JoinRequest) GetSteamId() uint64 {
 		return x.SteamId
 	}
 	return 0
+}
+
+func (x *JoinRequest) GetLobby() bool {
+	if x != nil {
+		return x.Lobby
+	}
+	return false
 }
 
 // JoinEvent is one change while joining and playing a hosted session.
@@ -1367,6 +1378,7 @@ func (m *JoinRequest) CloneVT() *JoinRequest {
 	r := new(JoinRequest)
 	r.Code = m.Code
 	r.SteamId = m.SteamId
+	r.Lobby = m.Lobby
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -2078,6 +2090,9 @@ func (this *JoinRequest) EqualVT(that *JoinRequest) bool {
 		return false
 	}
 	if this.SteamId != that.SteamId {
+		return false
+	}
+	if this.Lobby != that.Lobby {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -3125,6 +3140,11 @@ func (x *JoinRequest) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("steamId")
 		s.WriteUint64(x.SteamId)
 	}
+	if x.Lobby || s.HasField("lobby") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobby")
+		s.WriteBool(x.Lobby)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -3148,6 +3168,9 @@ func (x *JoinRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "steam_id", "steamId":
 			s.AddField("steam_id")
 			x.SteamId = s.ReadUint64()
+		case "lobby":
+			s.AddField("lobby")
+			x.Lobby = s.ReadBool()
 		}
 	})
 }
@@ -4303,6 +4326,11 @@ func (m *JoinRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Lobby {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Lobby)
+		i--
+		dAtA[i] = 0x18
+	}
 	if m.SteamId != 0 {
 		i = protobuf_go_lite.EncodeFixed64(dAtA, i, uint64(m.SteamId))
 		i--
@@ -5096,6 +5124,7 @@ func (m *JoinRequest) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Code)
 	n += protobuf_go_lite.SizeFixed64NonZero(1, m.SteamId)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Lobby)
 	n += len(m.unknownFields)
 	return n
 }
@@ -5554,6 +5583,10 @@ func (x *JoinRequest) MarshalProtoText() string {
 	if x.SteamId != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "steam_id")
 		protobuf_go_lite.TextWriteUint(&sb, x.SteamId)
+	}
+	if x.Lobby != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby")
+		protobuf_go_lite.TextWriteBool(&sb, x.Lobby)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -6492,6 +6525,16 @@ func (m *JoinRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.SteamId = uint64(_v64)
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Lobby", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Lobby = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

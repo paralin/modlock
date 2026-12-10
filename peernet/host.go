@@ -499,7 +499,7 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 	found := newPresence()
 	follow, stopFollow := context.WithCancel(ctx)
 	go found.follow(follow, s.node.GetBus(), s.local, code.Host)
-	client, err := awaitLink(ctx, s.admission, found, joinDeadline, func(ctx context.Context) (*gamelink.Client, error) {
+	client, err := awaitLink(ctx, s.admission, found, joinDeadline, req.GetLobby(), func(ctx context.Context) (*gamelink.Client, error) {
 		return gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
 	}, send)
 	stopFollow()

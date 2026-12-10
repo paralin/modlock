@@ -3,6 +3,7 @@ package peernet
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -39,14 +40,19 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 		arrive time.Duration
 		// links makes the dial open the link this long after the start.
 		links time.Duration
+		// lobby says the code came from a lobby link.
+		lobby bool
 		steps []JoinStep
 		cause JoinFailureCause
 		// least is the shortest time the join may take.
 		least time.Duration
+		// advice is text the failure's message holds, if set.
+		advice string
 	}{
 		{name: "service never admits", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_CONNECTING, steps: []JoinStep{JoinStep_JOIN_STEP_SIGNING_IN}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_SERVICE, least: deadline},
 		{name: "host never answers", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, steps: []JoinStep{JoinStep_JOIN_STEP_FINDING_HOST}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_HOST_ABSENT, least: deadline},
-		{name: "no direct route", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, present: true, steps: []JoinStep{JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: deadline},
+		{name: "no direct route", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, present: true, steps: []JoinStep{JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: deadline, advice: "modlock play --lobby"},
+		{name: "no route through the lobby's relay", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, present: true, lobby: true, steps: []JoinStep{JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: deadline, advice: "even through the lobby's relay"},
 		{name: "host answers late", signIn: signedIn, state: AdmissionState_ADMISSION_STATE_ADMITTED, arrive: 200 * time.Millisecond, steps: []JoinStep{JoinStep_JOIN_STEP_FINDING_HOST, JoinStep_JOIN_STEP_CONNECTING}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_NO_ROUTE, least: 200*time.Millisecond + deadline},
 		{name: "signed out", state: AdmissionState_ADMISSION_STATE_SIGNED_OUT, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT},
 		{name: "signed out before the admission saw it", state: AdmissionState_ADMISSION_STATE_ADMITTED, steps: []JoinStep{JoinStep_JOIN_STEP_FINDING_HOST}, cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, least: deadline},
@@ -109,7 +115,7 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 
 			// Wait, and check how the join ended.
 			start := time.Now()
-			_, err = awaitLink(ctx, admission, host, deadline, dial, report)
+			_, err = awaitLink(ctx, admission, host, deadline, tc.lobby, dial, report)
 			took := time.Since(start)
 
 			// Check the steps, then the cause and when it came.
@@ -126,6 +132,9 @@ func TestAwaitLinkEndsWithItsCause(t *testing.T) {
 			}
 			if failure.GetCause() != tc.cause || err == nil || err.Error() != failure.GetMessage() {
 				t.Fatalf("ended with %v (%v), want %v", failure, err, tc.cause)
+			}
+			if !strings.Contains(failure.GetMessage(), tc.advice) {
+				t.Errorf("message %q, want it to hold %q", failure.GetMessage(), tc.advice)
 			}
 			if took < tc.least || took > tc.least+2*time.Second {
 				t.Errorf("ended after %v, want %v", took, tc.least)

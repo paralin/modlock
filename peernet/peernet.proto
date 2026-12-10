@@ -166,6 +166,10 @@ message JoinRequest {
   // steam_id is the guest's Steam ID used to filter UI updates; 0 disables
   // screen streaming.
   fixed64 steam_id = 2;
+  // lobby is true when the code came from a lobby link, so the host held its
+  // lobby's relay for the link, and a link that cannot connect needs another
+  // fix than a lobby.
+  bool lobby = 3;
 }
 
 // JoinEvent is one change while joining and playing a hosted session.
