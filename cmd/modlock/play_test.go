@@ -238,7 +238,8 @@ func TestCommandLine(t *testing.T) {
 }
 
 // TestHostingPausesAndResumes prints a paused hosted session's cause with its
-// fix and its resumption, and reports both to a program.
+// fix and its resumption, once even when its lobby closes for the same cause,
+// and reports both to a program.
 func TestHostingPausesAndResumes(t *testing.T) {
 	// A person reads the pause and the resumption.
 	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "this PC is not signed in; modlock login signs in to https://hyperline.gg, which connects the PCs"}}
@@ -253,6 +254,18 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	})
 	if !strings.Contains(printed, "hosting paused: this PC is not signed in; modlock login") || !strings.Contains(printed, "hosting resumed") {
 		t.Fatalf("printed %q", printed)
+	}
+
+	// A lobby that closes for the same sign-out adds no line of its own.
+	printed, _ = capture(t, func() (string, error) {
+		// Show a lobby whose host signs out.
+		shown := &hostOutput{out: &printer{}}
+		shown.show(paused)
+		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_SignedOut{SignedOut: true}}}})
+		return "", nil
+	})
+	if lines := strings.Split(strings.TrimSpace(printed), "\n"); len(lines) != 1 {
+		t.Fatalf("printed %q, want only the paused line", lines)
 	}
 
 	// A program reads where hosting stands after each.

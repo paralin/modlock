@@ -168,8 +168,9 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 		o.out.mark("!", yellow, state.Refused)
 		o.noCode()
 	case *peernet.LobbyState_SignedOut:
-		o.out.mark("→", dim, "the lobby opens once this PC signs in with modlock login")
-		o.noCode()
+		// Print nothing: the admission reads the same sign-in, so the
+		// hosting paused line already names modlock login, and a join code
+		// needs the sign-in too.
 	}
 }
 
