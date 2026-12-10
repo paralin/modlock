@@ -196,8 +196,8 @@ std::expected<const gameinterop::PlayerSelectionCalls*, std::string> GameService
 
 std::expected<const gameinterop::AbilityDefinitions*, std::string> GameServices::Abilities() {
   if (auto cached = Cache(abilities_,
-                          [](const gameinterop::ModuleImage& server) {
-                            return gameinterop::AbilityDefinitions::Resolve(server);
+                          [](const gameinterop::ModuleImage& server, void* schema) {
+                            return gameinterop::AbilityDefinitions::Resolve(server, schema);
                           });
       !cached) {
     return std::unexpected(cached.error());

@@ -598,11 +598,11 @@ class Entries {
         return static_cast<unsigned char*>(*record);
       }
       case Definition::FILE_NPC_UNITS:
-        return FindSubclass(units_, gameinterop::AbilityDefinitions::kNpcUnits, change);
+        return FindSubclass(units_, gameinterop::AbilityDefinitions::Scope::kNpcUnits, change);
       case Definition::FILE_MODIFIERS:
-        return FindSubclass(modifiers_, gameinterop::AbilityDefinitions::kModifiers, change);
+        return FindSubclass(modifiers_, gameinterop::AbilityDefinitions::Scope::kModifiers, change);
       default:
-        return FindSubclass(abilities_, gameinterop::AbilityDefinitions::kAbilities, change);
+        return FindSubclass(abilities_, gameinterop::AbilityDefinitions::Scope::kAbilities, change);
     }
   }
 
@@ -615,7 +615,7 @@ class Entries {
                                                       gameinterop::AbilityDefinitions::Scope scope,
                                                       const Definition& change) {
     if (!subclasses) {
-      subclasses = gameinterop::AbilityDefinitions::Resolve(module_, scope);
+      subclasses = gameinterop::AbilityDefinitions::Resolve(module_, schema_, scope);
     }
     if (!*subclasses) {
       return std::unexpected(Missing{.error = subclasses->error(), .later = false});

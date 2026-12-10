@@ -17,18 +17,26 @@ class MODLOCK_API AbilityDefinitions {
  public:
   using Lookup = void* (*)(int32_t scope, uint32_t subclass_id);
 
-  // Scope is EntitySubclassScope_t: the vdata file a subclass comes from.
-  enum Scope : int32_t {
-    kModifiers = 2,  // scripts/modifiers.vdata
-    kNpcUnits = 3,   // scripts/npc_units.vdata
-    kAbilities = 4,  // scripts/abilities.vdata
+  // Scope names an EntitySubclassScope_t enumerator: the vdata file a
+  // subclass comes from. Game updates renumber the enum, so ScopeValue reads
+  // each scope's number from the server's schema.
+  enum class Scope {
+    kModifiers,  // SUBCLASS_SCOPE_MODIFIERS, scripts/modifiers.vdata
+    kNpcUnits,   // SUBCLASS_SCOPE_NPC_UNITS, scripts/npc_units.vdata
+    kAbilities,  // SUBCLASS_SCOPE_ABILITIES, scripts/abilities.vdata
   };
 
-  explicit AbilityDefinitions(Lookup lookup, Scope scope = kAbilities)
-      : lookup_(lookup), scope_(scope) {}
+  // ScopeValue returns scope's EntitySubclassScope_t number from the server
+  // schema. A failure, which disables every feature of that scope, is logged
+  // once per scope for the life of the process.
+  static std::expected<int32_t, std::string> ScopeValue(void* schema, Scope scope);
+
+  // scope is the native number ScopeValue returned.
+  AbilityDefinitions(Lookup lookup, int32_t scope) : lookup_(lookup), scope_(scope) {}
 
   static std::expected<AbilityDefinitions, std::string> Resolve(const ModuleImage& server,
-                                                                Scope scope = kAbilities);
+                                                                void* schema,
+                                                                Scope scope = Scope::kAbilities);
 
   struct Definition {
     std::string name;
@@ -43,7 +51,7 @@ class MODLOCK_API AbilityDefinitions {
 
  private:
   Lookup lookup_;
-  Scope scope_;
+  int32_t scope_;
 };
 
 }  // namespace modlock::gameinterop

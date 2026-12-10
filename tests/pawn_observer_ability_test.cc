@@ -230,7 +230,8 @@ TEST(PawnObserver, GrantsAnItemOnceAndPreservesTheExistingLoadout) {
   fixture.connection.image.SetIdentity(5, fixture.granted_item.data(), 11, 0);
   PawnObserver observer(fixture.Seams());
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   auto functions = ItemFixture::Functions();
 
   // The engine grants the item into the third handle.
@@ -277,20 +278,19 @@ TEST(PawnObserver, TrainsTheHeldAbilityThroughTheGameAndReportsARefusal) {
   ItemFixture fixture;
   PawnObserver observer(fixture.Seams());
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::TrainFunctions functions{
-      +[](void* pawn, void* ability) {
-        // The game gets the pawn and the held ability itself.
-        auto& fixture = *ItemFixture::current;
-        EXPECT_EQ(pawn, fixture.pawn.data());
-        EXPECT_EQ(ability, fixture.hero.data());
-        ++fixture.trains;
+  modlock::gameinterop::TrainFunctions functions{+[](void* pawn, void* ability) {
+    // The game gets the pawn and the held ability itself.
+    auto& fixture = *ItemFixture::current;
+    EXPECT_EQ(pawn, fixture.pawn.data());
+    EXPECT_EQ(ability, fixture.hero.data());
+    ++fixture.trains;
 
-        // It buys the next tier unless it refuses.
-        if (fixture.apply) {
-          const uint32_t packed = 3;
-          std::memcpy(fixture.hero.data() + 0x3c, &packed, sizeof(packed));
-        }
-      }};
+    // It buys the next tier unless it refuses.
+    if (fixture.apply) {
+      const uint32_t packed = 3;
+      std::memcpy(fixture.hero.data() + 0x3c, &packed, sizeof(packed));
+    }
+  }};
 
   // An item's slot past 3, an empty slot or no game function trains nothing.
   EXPECT_FALSE(observer.TrainAbility(0, 23, functions));
@@ -340,7 +340,8 @@ TEST(PawnObserver, BuysThroughTheShopAndImbuesTheHeldAbility) {
   fixture.connection.image.SetIdentity(5, fixture.granted_item.data(), 11, 0);
   PawnObserver observer(fixture.Seams());
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   const modlock::gameinterop::BuyFunctions shop{&SellNew};
   const uint32_t effects = 1;
   std::memcpy(fixture.definition.data() + 0x20, &effects, sizeof(effects));
@@ -411,7 +412,8 @@ TEST(PawnObserver, ReconcilesItemsIdempotentlyWithoutRemovingHeroAbilities) {
   ItemFixture fixture;
   PawnObserver observer(fixture.Seams());
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   const std::array targets{modlock::gameinterop::ItemTarget{201, 0x10001}};
   const auto functions = ItemFixture::Functions();
 
@@ -442,7 +444,8 @@ TEST(PawnObserver, RejectsFalseItemDispatchAndLostConnection) {
   ItemFixture fixture;
   PawnObserver observer(fixture.Seams());
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   const std::array targets{modlock::gameinterop::ItemTarget{201, 0x10001}};
 
   // A grant the engine does not apply fails after the removal.
@@ -470,7 +473,8 @@ TEST(PawnObserver, ReconcilesMissingAuxiliaryAbilityThroughItsNativeOwner) {
   fixture.SetCount(0);
   PawnObserver observer{fixture.Seams()};
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   const std::array targets{modlock::gameinterop::AbilityUpgrade{100, 8, 65537}};
 
   // The native owner creates the hero ability in its slot.
@@ -782,7 +786,8 @@ TEST(PawnObserver, ReconcilesActiveItemSlotsThroughEngineSwap) {
   fixture.InitAbility(fixture.item, 200, 4);
   PawnObserver observer{fixture.Seams()};
   ASSERT_TRUE(observer.Observe());
-  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup);
+  modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
+                                                       ItemFixture::kAbilityScope);
   auto functions = ItemFixture::Functions();
 
   // The engine swaps two slots when asked.

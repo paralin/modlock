@@ -1,7 +1,8 @@
 // Contract tests for AbilityModifier on arbitrary live entities: embedded and
-// standalone modifiers resolve in scope 2, replicate through m_bPredictedOwner,
-// pass the parent ability subclass hash when embedded, detect attached
-// instances, refuse dead entities, and restore the shared definition duration.
+// standalone modifiers resolve in the schema's modifier scope, replicate
+// through m_bPredictedOwner, pass the parent ability subclass hash when
+// embedded, detect attached instances, refuse dead entities, and restore the
+// shared definition duration.
 #include "modlock/gameinterop/ability_modifier.h"
 
 #include <array>
@@ -11,59 +12,25 @@
 #include <string_view>
 #include <vector>
 
+#include "fake_schema_system.h"
 #include "gameinterop/schema_layout.h"
 #include "gameinterop/utl_vector.h"
 #include "gtest/gtest.h"
 #include "modlock/gameinterop/keyvalues.h"
-#include "modlock/gameinterop/virtual_slots.h"
 
 namespace {
 
 namespace schema = modlock::gameinterop::schema;
 using modlock::gameinterop::AbilityModifier;
-using modlock::gameinterop::FindVirtualSlot;
 using modlock::gameinterop::kInvalidEHandleIndex;
 using modlock::gameinterop::MakeMemberName;
 using modlock::gameinterop::UtlVector;
+using modlock::test::MakeSchemaField;
 
-schema::Field MakeField(const char* name, const schema::DeclaredType& declared, int32_t offset) {
-  return schema::Field{
-      .name = name, .type = reinterpret_cast<const schema::Type*>(&declared), .offset = offset};
-}
-
-struct ModifierSchema {
-  struct Scope {
-    void** vtable;
-    ModifierSchema* owner;
-  };
-
-  struct System {
-    void** vtable;
-    Scope* scope;
-  };
-
-  static void* FindScope(void* self, const char* module, const char**) {
-    return std::string_view(module) == "server.dll" ? static_cast<System*>(self)->scope : nullptr;
-  }
-
-  static void FindClass(void* self, void* out, const char* name) {
-    auto* owner = static_cast<Scope*>(self)->owner;
-    for (const auto& info : owner->classes) {
-      if (std::string_view(info.name) == name) {
-        *static_cast<const void**>(out) = &info;
-        return;
-      }
-    }
-    *static_cast<void**>(out) = nullptr;
-  }
-
+// ModifierSchema declares the modifier layout and numbers the modifiers'
+// subclass scope 9, unlike any build so far, so a pinned number fails.
+struct ModifierSchema : modlock::test::FakeSchemaSystem {
   ModifierSchema() {
-    // Bind the fixture schema's type-scope lookup.
-    system_methods[FindVirtualSlot("schema-system.find-type-scope")->index] =
-        reinterpret_cast<void*>(&FindScope);
-    scope_methods[FindVirtualSlot("schema-type-scope.find-declared-class")->index] =
-        reinterpret_cast<void*>(&FindClass);
-
     // Give fixture entities a life state and modifier property.
     pointer_type.name = "CModifierProperty*";
     byte_type.name = "uint8";
@@ -73,8 +40,8 @@ struct ModifierSchema {
 
     // Give the property its vector and prediction flag.
     entity_fields = {
-        MakeField("m_lifeState", byte_type, 8),
-        MakeField("m_pModifierProp", pointer_type, 16),
+        MakeSchemaField("m_lifeState", byte_type, 8),
+        MakeSchemaField("m_pModifierProp", pointer_type, 16),
     };
     classes.push_back(schema::ClassInfo{
         .name = "CBaseEntity",
@@ -85,8 +52,8 @@ struct ModifierSchema {
 
     // Give the definition its duration field.
     property_fields = {
-        MakeField("m_vecModifiers", list_type, 0),
-        MakeField("m_bPredictedOwner", bool_type, 24),
+        MakeSchemaField("m_vecModifiers", list_type, 0),
+        MakeSchemaField("m_bPredictedOwner", bool_type, 24),
     };
     classes.push_back(schema::ClassInfo{
         .name = "CModifierProperty",
@@ -97,7 +64,7 @@ struct ModifierSchema {
 
     // Schema class records carry a self pointer.
     vdata_fields = {
-        MakeField("m_flDuration", duration_type, 8),
+        MakeSchemaField("m_flDuration", duration_type, 8),
     };
     classes.push_back(schema::ClassInfo{
         .name = "CModifierVData",
@@ -105,13 +72,16 @@ struct ModifierSchema {
         .field_count = static_cast<uint16_t>(vdata_fields.size()),
         .fields = vdata_fields.data(),
     });
-    for (auto& info : classes) {
-      info.self = &info;
-    }
+    scopes[0] = {.name = "SUBCLASS_SCOPE_MODIFIERS", .value = 9};
+    enums.push_back(schema::EnumInfo{
+        .name = "EntitySubclassScope_t",
+        .size = 4,
+        .enumerator_count = static_cast<uint16_t>(scopes.size()),
+        .enumerators = scopes.data(),
+    });
+    Seal();
   }
 
-  std::array<void*, 16> system_methods{};
-  std::array<void*, 8> scope_methods{};
   schema::DeclaredType pointer_type{};
   schema::DeclaredType byte_type{};
   schema::DeclaredType list_type{};
@@ -120,9 +90,7 @@ struct ModifierSchema {
   std::array<schema::Field, 2> entity_fields{};
   std::array<schema::Field, 2> property_fields{};
   std::array<schema::Field, 1> vdata_fields{};
-  std::vector<schema::ClassInfo> classes;
-  Scope scope{scope_methods.data(), this};
-  System system{system_methods.data(), &scope};
+  std::array<schema::Enumerator, 1> scopes{};
 };
 
 struct CallState {
@@ -212,7 +180,7 @@ TEST(AbilityModifier, AttachesEmbeddedAndStandaloneModifiersToEntitiesAndRestore
   auto modifier =
       AbilityModifier::Resolve(*calls, "upgrade_colossus/modifier_colossus_active", -1.0f);
   ASSERT_TRUE(modifier) << modifier.error();
-  EXPECT_EQ(g_state.last_scope, 2);
+  EXPECT_EQ(g_state.last_scope, 9);
   EXPECT_EQ(g_state.last_lookup_hash,
             MakeMemberName("upgrade_colossus/modifier_colossus_active").hash);
 
