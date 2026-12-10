@@ -260,9 +260,12 @@ struct ItemFixture {
     return seams;
   }
 
+  // kAbilityScope is SUBCLASS_SCOPE_ABILITIES's number in the fixture's build.
+  static constexpr int32_t kAbilityScope = 5;
+
   static void* Lookup(int32_t scope, uint32_t id) {
-    // Name the three known subclasses in scope 4.
-    EXPECT_EQ(scope, 4);
+    // Name the three known subclasses in the abilities scope.
+    EXPECT_EQ(scope, kAbilityScope);
     const char* name = id == 100   ? "bull_heal"
                        : id == 200 ? "upgrade_old"
                        : id == 201 ? "upgrade_new"

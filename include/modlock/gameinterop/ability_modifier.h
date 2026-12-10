@@ -34,6 +34,8 @@ class MODLOCK_API AbilityModifier {
     AddModifier add = nullptr;
     // remove is optional for one-shot attachments; holds require cleanup.
     RemoveModifier remove = nullptr;
+    // scope is SUBCLASS_SCOPE_MODIFIERS's number, the lookup's first argument.
+    int32_t scope = 0;
     size_t duration = 0;
     size_t property = 0;
     size_t modifiers = 0;

@@ -229,6 +229,7 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
   // exists: classes such as citadel_hideout_ball read theirs while spawning
   // and fault on a null entry.
   uint32_t subclass_id = target.subclass_id ? target.subclass_id : SubclassId(target.designer_name);
+  // Scope -1, SUBCLASS_SCOPE_NONE, searches every scope.
   void* definition = calls_.definition(-1, subclass_id);
   if (!definition) {
     if (target.subclass_id) {

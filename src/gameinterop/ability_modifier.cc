@@ -41,7 +41,7 @@ std::expected<AbilityModifier::Calls, std::string> AbilityModifier::ResolveCalls
     return std::unexpected("modifier calls unavailable");
   }
 
-  // Find the modifier property and life-state layout.
+  // Find the modifier property and life-state layout, then the modifiers' scope.
   const auto property = SchemaFieldOf(schema, "server.dll", "CBaseEntity", "m_pModifierProp");
   const auto life_state = SchemaFieldOf(schema, "server.dll", "CBaseEntity", "m_lifeState");
   const auto modifiers = SchemaFieldOf(schema, "server.dll", "CModifierProperty", "m_vecModifiers");
@@ -51,9 +51,14 @@ std::expected<AbilityModifier::Calls, std::string> AbilityModifier::ResolveCalls
   if (!property || !life_state || !modifiers || !predicted || !lifetime) {
     return std::unexpected("modifier property schema unavailable");
   }
+  const auto scope = AbilityDefinitions::ScopeValue(schema, AbilityDefinitions::Scope::kModifiers);
+  if (!scope) {
+    return std::unexpected(scope.error());
+  }
   return Calls{
       .lookup = lookup,
       .add = add,
+      .scope = *scope,
       .duration = lifetime->offset,
       .property = property->offset,
       .modifiers = modifiers->offset,
@@ -92,8 +97,8 @@ std::expected<AbilityModifier, std::string> AbilityModifier::Resolve(const Calls
   }
 
   // Find the modifier's definition, which belongs to the loaded world.
-  auto* definition = static_cast<unsigned char*>(
-      calls.lookup(AbilityDefinitions::kModifiers, MakeMemberName(key).hash));
+  auto* definition =
+      static_cast<unsigned char*>(calls.lookup(calls.scope, MakeMemberName(key).hash));
   if (!definition) {
     return std::unexpected("modifier definition " + std::string(key) + " unavailable");
   }
