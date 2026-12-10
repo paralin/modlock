@@ -12,7 +12,9 @@
 //                               display panel when it made one.
 //
 // Each event goes to the panel, then to each panel above it, until a handler
-// returns true, and each handler gets its own panel first.
+// returns true. Each handler gets its own panel first, except for DragEnter,
+// DragLeave and DragDrop, which get the innermost panel under the pointer, as
+// in the game.
 
 import type { DomPanel } from './dom.js'
 
@@ -48,8 +50,10 @@ export interface DragHost<P> {
   source(panel: P): P | null
   /**
    * fire runs panel's handler for event, then each handler above it, until
-   * one returns true, passing each its own panel and value, and reports
-   * whether a handler returned true.
+   * one returns true, and reports whether a handler returned true. Each
+   * handler gets its own panel and value, except for DragEnter, DragLeave
+   * and DragDrop, which get panel, the innermost panel under the pointer, as
+   * in the game.
    */
   fire(panel: P, event: string, value: unknown): boolean
   /** origin is the panel's top left. */
@@ -242,6 +246,7 @@ export class Drags {
     lift: (display) => {
       // The display panel rides above every panel and takes no pointer, so
       // the panel under it hears the drag.
+      display.keepSheets()
       top(display).element.append(display.element)
       display.element.style.pointerEvents = 'none'
       display.applyStyle({ zIndex: '1001' })
@@ -260,6 +265,8 @@ export class Drags {
   private pointer = -1
   /** root is the top panel the press is on, whose units the drag uses. */
   private root: DomPanel | null = null
+  /** pressed is the panel the press landed on, whose text a drag clears. */
+  private pressed: DomPanel | null = null
   private watching = false
 
   /**
@@ -277,11 +284,22 @@ export class Drags {
     if (this.watching || typeof document === 'undefined') return
     this.watching = true
 
-    // Follow the pointer, and let Escape end a drag.
+    // Follow the pointer.
     document.addEventListener('pointerdown', (event) => this.down(event), true)
     document.addEventListener('pointermove', (event) => this.move(event), true)
     document.addEventListener('pointerup', (event) => this.up(event), true)
     document.addEventListener('pointercancel', () => this.cancel(), true)
+
+    // The browser drags selected text, or an image, on its own, with its own
+    // ghost and no-drop cursor, instead of the panel drag. Stop that, so a
+    // press that moves drags the panel.
+    document.addEventListener(
+      'dragstart',
+      (event) => event.preventDefault(),
+      true,
+    )
+
+    // Let Escape end a drag.
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') this.cancel()
     })
@@ -292,40 +310,69 @@ export class Drags {
     // Take only the primary button, and only when no drag runs.
     this.point(event)
     if (event.button !== 0 || this.drag.state.kind !== 'idle') return
-    const panel = this.panelAt(event.target as Element | null)
+
+    // A press on a number entry's + or - button steps it, and starts no drag.
+    const target = event.target as Element | null
+    if (target?.closest?.('.p-NumberEntryStep')) return
+
+    // Press the panel under the pointer.
+    const panel = this.panelAt(target)
     if (!panel) return
     const root = top(panel)
     const { x, y } = stage(root, event.clientX, event.clientY)
     if (!this.drag.press(panel, x, y)) return
-
-    // Keep the browser from selecting text or dragging an image instead.
-    event.preventDefault()
+    this.pressed = panel
     this.pointer = event.pointerId
     this.root = root
+
+    // Keep the browser from selecting text or dragging an image instead. A
+    // text field keeps its own press, so it takes focus and places the caret.
+    if (
+      !(target instanceof HTMLInputElement) &&
+      !(target instanceof HTMLTextAreaElement)
+    )
+      event.preventDefault()
   }
 
   // move carries the drag with the pointer that pressed.
   private move(event: PointerEvent): void {
+    // Follow only the pointer that pressed.
     this.point(event)
     if (!this.root || event.pointerId !== this.pointer) return
+
+    // Move the drag, and keep the browser from selecting text under it.
     const { x, y } = stage(this.root, event.clientX, event.clientY)
     this.drag.move(this.under(event), x, y)
+    if (this.drag.state.kind === 'dragging') clearTextSelection(this.pressed)
   }
 
   // up drops where the pointer is, and keeps the release from clicking
   // there after a drag.
   private up(event: PointerEvent): void {
+    // Follow only the pointer that pressed.
     this.point(event)
     if (!this.root || event.pointerId !== this.pointer) return
+
+    // Drop, and forget the press.
     this.root = null
-    if (this.drag.release(this.under(event))) swallowClick()
+    if (this.drag.release(this.under(event))) {
+      swallowClick()
+      // The browser can select a text field's text while the drag runs, so
+      // clear it again once the drag is over.
+      clearTextSelection(this.pressed)
+    }
+    this.pressed = null
   }
 
   // cancel ends a drag with no drop, as when the pointer is lost or the
   // player presses Escape.
   private cancel(): void {
+    // End the drag, clear its text selection, and forget the press.
+    const wasDragging = this.drag.state.kind === 'dragging'
     this.root = null
     this.drag.cancel()
+    if (wasDragging) clearTextSelection(this.pressed)
+    this.pressed = null
   }
 
   // under returns the panel under the pointer, past the display panel.
@@ -355,6 +402,31 @@ export function top(panel: DomPanel): DomPanel {
     each = parent
   }
   return each
+}
+
+// clearTextSelection drops any text the browser selected in a text field of
+// the dragged panel, so it does not stay highlighted and the next press does
+// not drag the text itself. The field keeps focus, so typing still works.
+function clearTextSelection(pressed: DomPanel | null): void {
+  // Find the dragged panel and the focused field.
+  if (typeof document === 'undefined') return
+  const active = document.activeElement
+  let source: DomPanel | null = pressed
+  while (source && !source.IsDraggable()) source = source.GetParent()
+  if (
+    source &&
+    (active instanceof HTMLInputElement ||
+      active instanceof HTMLTextAreaElement) &&
+    source.element.contains(active)
+  ) {
+    // Collapse the field's own selection, which getSelection does not reach.
+    try {
+      active.setSelectionRange(active.value.length, active.value.length)
+    } catch {
+      // Some input types have no text selection.
+    }
+  }
+  document.getSelection()?.removeAllRanges()
 }
 
 // swallowClick drops the click the browser sends after a drag's release.

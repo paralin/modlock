@@ -163,7 +163,9 @@ export class DomPanel implements Panel {
     // A form element's edits arrive as the event its panel type raises.
     this.element.addEventListener('input', () =>
       this.handlers.get(
-        paneltype === 'Slider' ? 'onvaluechanged' : 'ontextentrychange',
+        paneltype === 'Slider' || paneltype === 'NumberEntry'
+          ? 'onvaluechanged'
+          : 'ontextentrychange',
       )?.(),
     )
     this.element.addEventListener('change', () =>
@@ -242,6 +244,9 @@ export class DomPanel implements Panel {
   get text(): string {
     if (this.caption) return this.caption.text
     if (this.element instanceof HTMLInputElement) return this.element.value
+    // A number entry's text is what its field shows, without its buttons.
+    if (this.paneltype === 'NumberEntry' && this.field !== null)
+      return this.field.value
     return this.sourceText === null
       ? (this.element.textContent ?? '')
       : this.fillText(this.sourceText)
@@ -310,15 +315,66 @@ export class DomPanel implements Panel {
     else delete this.element.dataset.hero
   }
 
+  // A number entry's field is the input inside its wrapper.
+  private get field(): HTMLInputElement | null {
+    if (this.element instanceof HTMLInputElement) return this.element
+    if (this.paneltype !== 'NumberEntry') return null
+    return this.element.querySelector<HTMLInputElement>(
+      'input.p-NumberEntryField',
+    )
+  }
+
   get value(): number {
-    return this.element instanceof HTMLInputElement
-      ? Number(this.element.value)
-      : 0
+    const field = this.field
+    if (field === null) return 0
+    const typed = field.value.trim()
+    return typed === '' ? 0 : Number(typed)
   }
   set value(value: number) {
-    if (this.element instanceof HTMLInputElement) {
-      this.element.value = String(value)
-    }
+    const field = this.field
+    if (field !== null) field.value = String(value)
+  }
+
+  // A slider or number entry's bounds and step are the form element's.
+  get min(): number {
+    const field = this.field
+    if (field === null) return 0
+    if (this.paneltype === 'NumberEntry') return Number(field.dataset.min ?? 0)
+    return Number(field.min)
+  }
+  set min(value: number) {
+    const field = this.field
+    if (field === null) return
+    if (this.paneltype === 'NumberEntry') field.dataset.min = String(value)
+    else field.min = String(value)
+  }
+
+  get max(): number {
+    const field = this.field
+    if (field === null) return 0
+    if (this.paneltype === 'NumberEntry') return Number(field.dataset.max ?? 0)
+    return Number(field.max)
+  }
+  set max(value: number) {
+    const field = this.field
+    if (field === null) return
+    if (this.paneltype === 'NumberEntry') field.dataset.max = String(value)
+    else field.max = String(value)
+  }
+
+  get increment(): number {
+    const field = this.field
+    if (field === null) return 0
+    if (this.paneltype === 'NumberEntry')
+      return Number(field.dataset.increment) || 0
+    return Number(field.step) || 0
+  }
+  set increment(value: number) {
+    const field = this.field
+    if (field === null) return
+    if (this.paneltype === 'NumberEntry') {
+      field.dataset.increment = value > 0 ? String(value) : '1'
+    } else field.step = value > 0 ? String(value) : 'any'
   }
 
   get checked(): boolean {
@@ -584,15 +640,22 @@ export class DomPanel implements Panel {
   /**
    * fire runs this panel's handler for a panel event, then each handler
    * above it, until one returns true, passing each its own panel and then
-   * values, as Panorama does for drag events. It reports whether a handler
-   * took the event. A handler that throws passes the event on.
+   * values. DragEnter, DragLeave and DragDrop are the exception: the game
+   * passes every handler the innermost panel under the pointer, which is this
+   * panel, rather than the panel that registered the handler. It reports
+   * whether a handler took the event. A handler that throws passes the event
+   * on.
    */
   fire(event: string, ...values: unknown[]): boolean {
+    const first =
+      event === 'DragEnter' || event === 'DragLeave' || event === 'DragDrop'
+        ? this
+        : undefined
     for (const panel of this.ancestors()) {
       const handler = panel.handlers.get(event)
       if (!handler) continue
       try {
-        if (handler(panel, ...values) === true) return true
+        if (handler(first ?? panel, ...values) === true) return true
       } catch (error: unknown) {
         console.debug(`${event} handler:`, error)
       }
@@ -765,7 +828,13 @@ export class DomPanel implements Panel {
     }
     for (const child of source.children) {
       if (nonPanels.has(child.tagName.toLowerCase())) continue
-      const panel = new DomPanel(child.tagName, child.getAttribute('id') ?? '')
+      const properties: Record<string, string> = {}
+      for (const { name, value } of child.attributes) properties[name] = value
+      const panel = new DomPanel(
+        child.tagName,
+        child.getAttribute('id') ?? '',
+        control(child.tagName, properties),
+      )
       panel.SetParent(this)
       panel.loadElement(child, scope)
     }
@@ -841,6 +910,24 @@ export class DomPanel implements Panel {
       if (value !== undefined) return value
     }
     return undefined
+  }
+
+  /**
+   * keepSheets keeps the style sheets of the layout this panel is in styling
+   * it after it moves out of that layout's subtree, as a drag's display panel
+   * does when it rides at the top: a sheet styles only the subtree of the
+   * panel its layout loaded into, so a panel lifted out would lose them.
+   */
+  keepSheets() {
+    const { element } = this
+    // A copy, since the loop adds to scopes.
+    for (const scope of scopes.slice()) {
+      if (scope.element === element || !scope.element.contains(element))
+        continue
+      if (scopes.some((s) => s.element === element && s.rules === scope.rules))
+        continue
+      scopes.push({ element, rules: scope.rules })
+    }
   }
 
   /** applySheets writes the values the style sheets now give this panel. */
@@ -1182,6 +1269,27 @@ DomPanel.configureHost(
   (panel) => layoutPanorama(panel),
 )
 
+// stepNumberEntry moves a number entry's field by its increment, within its
+// bounds, and raises the input event a typed edit raises. A blank field
+// starts from its minimum, or zero.
+function stepNumberEntry(field: HTMLInputElement, sign: 1 | -1) {
+  // Read the step, the bounds and the current value from the field.
+  const increment = Number(field.dataset.increment) || 1
+  const min =
+    field.dataset.min === undefined ? undefined : Number(field.dataset.min)
+  const max =
+    field.dataset.max === undefined ? undefined : Number(field.dataset.max)
+  const typed = field.value.trim()
+  const current = typed === '' ? (min ?? 0) : Number(typed)
+
+  // Step, clamp to the bounds, and raise the edit.
+  let next = (Number.isFinite(current) ? current : 0) + sign * increment
+  if (min !== undefined && Number.isFinite(min)) next = Math.max(min, next)
+  if (max !== undefined && Number.isFinite(max)) next = Math.min(max, next)
+  field.value = String(next)
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 // control returns the form element a panel of type draws on, made with
 // properties as the game makes it, or undefined for a plain panel.
 function control(
@@ -1204,6 +1312,39 @@ function control(
       slider.step =
         Number(properties.increment) > 0 ? properties.increment! : 'any'
       return slider
+    }
+    case 'NumberEntry': {
+      // The game's entry is a text field with stacked + and - buttons, blank
+      // until a value is set. Its bounds and increment are kept as data.
+      const entry = document.createElement('div')
+      const field = document.createElement('input')
+      field.type = 'text'
+      field.inputMode = 'numeric'
+      field.className = 'p-NumberEntryField'
+      field.value = properties.value ?? ''
+      if (properties.min !== undefined) field.dataset.min = properties.min
+      if (properties.max !== undefined) field.dataset.max = properties.max
+      field.dataset.increment =
+        Number(properties.increment) > 0 ? properties.increment! : '1'
+      const buttons = document.createElement('span')
+      buttons.className = 'p-NumberEntryButtons'
+      for (const [sign, label] of [
+        [1, '+'],
+        [-1, '\u2212'],
+      ] as const) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'p-NumberEntryStep'
+        button.tabIndex = -1
+        button.textContent = label
+        button.addEventListener('click', (event) => {
+          event.stopPropagation()
+          stepNumberEntry(field, sign)
+        })
+        buttons.append(button)
+      }
+      entry.append(field, buttons)
+      return entry
     }
     case 'ToggleButton': {
       const toggle = document.createElement('button')

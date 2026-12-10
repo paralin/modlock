@@ -43,8 +43,13 @@ function tree() {
       return at
     },
     fire: (panel, event, value) => {
+      // DragEnter, DragLeave and DragDrop pass every handler the innermost
+      // panel under the pointer, as the game does.
+      const under =
+        event === 'DragEnter' || event === 'DragLeave' || event === 'DragDrop'
       for (let at: Node | null = panel; at; at = at.parent) {
-        if (at.handlers.get(event)?.(at, value) === true) return true
+        if (at.handlers.get(event)?.(under ? panel : at, value) === true)
+          return true
       }
       return false
     },
@@ -100,25 +105,25 @@ test('a drag runs the handlers with the game signatures and settings', () => {
     'place ghost 115,54',
   ])
 
-  // The target hears the drag enter and leave, with its own panel and the
-  // display panel, though the pointer is over its cell.
+  // The target hears the drag enter and leave, with the cell under the
+  // pointer and the display panel.
   drag.move(cell, 410, 60)
   drag.move(null, 600, 60)
   expect(log.splice(0)).toEqual([
     'place ghost 405,54',
-    'DragEnter target ghost',
+    'DragEnter cell ghost',
     'place ghost 595,54',
-    'DragLeave target ghost',
+    'DragLeave cell ghost',
   ])
 
   // A release over the target clears the display panel's position, drops
   // there, leaves, then ends at the source.
   expect(drag.release(cell)).toBe(true)
   expect(log).toEqual([
-    'DragEnter target ghost',
+    'DragEnter cell ghost',
     'settle ghost',
-    'DragDrop target ghost',
-    'DragLeave target ghost',
+    'DragDrop cell ghost',
+    'DragLeave cell ghost',
     'DragEnd slot ghost',
   ])
   expect(drag.state.kind).toBe('idle')
