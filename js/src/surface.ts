@@ -6,6 +6,14 @@
 // rectangle whose geometry depends only on the surface, and keeps a small set
 // of nearby rectangles stable across frames so a predicting client holds each
 // surface before contact without unnecessary block churn.
+//
+// Measuring probes a surface along four lines from the hit, so a hole or a gap
+// that falls between two probes is covered by the rectangle. Every frame the
+// tracker checks its held rectangles against the rays it has already cast: a
+// ray that crosses a rectangle where no surface is (confirmed by one short
+// probe there) proves the rectangle covers air, and the tracker cuts it back
+// to the surface's real edge on the side of a point known to be on it. The air
+// points are kept, so a rectangle measured later on that plane is cut too.
 
 import { Layers } from './bits.js'
 import { trace, type Vector } from './host.gen.js'
@@ -65,6 +73,8 @@ export interface SurfaceTrackerOptions extends SurfaceRayOptions {
   readonly measuresPerFrame?: number
   /** hitSlack is how far past a held rectangle's edge a hit still counts as it (default 4). */
   readonly hitSlack?: number
+  /** trimsPerFrame caps held rectangles cut back to an edge in one prepare() call (default 2). */
+  readonly trimsPerFrame?: number
   /** normalizeNormal maps a traced normal to the unit normal the consumer stores. */
   readonly normalizeNormal?: (normal: Vector) => Vector
 }
@@ -189,6 +199,45 @@ interface Hit extends SurfaceRayHit {
   readonly distance: number
 }
 
+/** Cast is one ray of a frame: its start, unit direction, length and hit. */
+interface Cast {
+  readonly from: Vector
+  readonly dir: Vector
+  readonly length: number
+  readonly hit: Hit | undefined
+}
+
+/** Air is a point on a plane where a ray and a probe found no surface. */
+interface Air {
+  readonly point: Vector
+  readonly normal: Vector
+  readonly distance: number
+}
+
+/** Held is a surface and a point known to lie on it (a hit or a probe). */
+interface Held {
+  readonly surface: Surface
+  readonly anchor: Vector
+}
+
+/** kMaxAir is how many air points the tracker remembers. */
+const kMaxAir = 32
+
+/**
+ * kTrimResolution is how finely a cut finds the surface's edge, in units: fine
+ * enough that a gap narrower than the body stays closed to it.
+ */
+const kTrimResolution = 1
+
+/** kGraze is the least |cos| between a ray and a normal for a crossing. */
+const kGraze = 0.05
+
+const along = (from: Vector, dir: Vector, s: number): Vector => ({
+  x: from.x + dir.x * s,
+  y: from.y + dir.y * s,
+  z: from.z + dir.z * s,
+})
+
 function fan(dir: Vector, angle: number): readonly Vector[] {
   // Build an orthonormal basis around dir, then tilt along each side.
   const ref: Vector =
@@ -227,7 +276,12 @@ export class SurfaceTracker {
   private readonly probeLift: number
   private readonly measuresPerFrame: number
   private readonly hitSlack: number
+  private readonly trimsPerFrame: number
   private readonly normalizeNormal: (normal: Vector) => Vector
+  /** anchors[i] is a point known to lie on surfaces[i]. */
+  private anchors: readonly Vector[] = []
+  /** air is the points found clear on a plane, newest last. */
+  private air: Air[] = []
 
   constructor(options: SurfaceTrackerOptions = {}) {
     // Store the ray source and tracking limits.
@@ -245,10 +299,12 @@ export class SurfaceTracker {
     this.probeLift = options.probeLift ?? 8
     this.measuresPerFrame = options.measuresPerFrame ?? 2
     this.hitSlack = options.hitSlack ?? 4
+    this.trimsPerFrame = options.trimsPerFrame ?? 2
   }
 
   /**
    * prepare casts this frame's lookahead fan and six axis rays around center,
+   * cuts back up to trimsPerFrame held rectangles that a ray proved cover air,
    * measures up to measuresPerFrame newly seen surfaces into rectangles, and
    * returns true if surfaces changed.
    */
@@ -256,7 +312,7 @@ export class SurfaceTracker {
     // Cast the lookahead fan along velocity and the six axis rays.
     const speed = Math.hypot(velocity.x, velocity.y, velocity.z)
     const reach = speed * this.lookahead
-    const hits: Hit[] = []
+    const casts: Cast[] = []
     if (speed > 1e-6) {
       const dir: Vector = {
         x: velocity.x / speed,
@@ -264,34 +320,251 @@ export class SurfaceTracker {
         z: velocity.z / speed,
       }
       for (const d of fan(dir, this.fanAngle)) {
-        this.cast(hits, center, d, radius + reach + this.near)
+        casts.push(this.cast(center, d, radius + reach + this.near))
       }
     }
     for (const axis of AXES) {
-      this.cast(hits, center, axis, radius + this.near + reach * 0.25)
+      casts.push(this.cast(center, axis, radius + this.near + reach * 0.25))
     }
-    hits.sort((a, b) => a.distance - b.distance)
+
+    // Cut back the held rectangles a ray crossed where there is no surface.
+    let changed = this.trimHeld(casts)
 
     // Measure the nearest unseen surfaces up to measuresPerFrame.
+    const hits = casts.flatMap((c) => (c.hit ? [c.hit] : []))
+    hits.sort((a, b) => a.distance - b.distance)
     let measured = 0
-    let changed = false
     for (const hit of hits) {
       if (measured >= this.measuresPerFrame) break
       if (this.surfaces.some((s) => this.holdsHit(s, hit))) continue
       const slot = this.slotFor(center, hit.distance)
       if (slot === undefined) continue
       measured++
+      const held = this.cutByAir({
+        surface: this.measure(hit),
+        anchor: hit.position,
+      })
+      if (!held) continue
       const next = [...this.surfaces]
-      next[slot] = this.measure(hit)
+      const anchors = [...this.anchors]
+      next[slot] = held.surface
+      anchors[slot] = held.anchor
       this.surfaces = next
+      this.anchors = anchors
       changed = true
     }
     return changed
   }
 
-  /** clear forgets every held surface (for example after a teleport). */
+  /** clear forgets every held surface and air point (after a teleport). */
   clear(): void {
     this.surfaces = []
+    this.anchors = []
+    this.air = []
+  }
+
+  /**
+   * trimHeld checks each held rectangle against this frame's rays. Where a ray
+   * crossed a rectangle's front face inside it and went on past without
+   * meeting anything there, one short probe across the plane at the crossing
+   * confirms the air (a ray that starts inside solid also returns no hit), and
+   * the rectangle is cut back to the surface's edge, or dropped.
+   */
+  private trimHeld(casts: readonly Cast[]): boolean {
+    let checks = 0
+    let changed = false
+    for (const c of casts) {
+      for (let i = 0; i < this.surfaces.length; i++) {
+        if (checks >= this.trimsPerFrame) return changed
+        const s = this.surfaces[i]
+        const p = s && this.crossing(c, s)
+        if (!s || !p) continue
+        checks++
+        if (this.onSurface(p, s.normal, s.distance)) continue
+        this.remember({ point: p, normal: s.normal, distance: s.distance })
+        const held = this.cutByAir({
+          surface: s,
+          anchor: this.anchors[i] ?? s.centre,
+        })
+        const next = [...this.surfaces]
+        const anchors = [...this.anchors]
+        if (held) {
+          next[i] = held.surface
+          anchors[i] = held.anchor
+        } else {
+          next.splice(i, 1)
+          anchors.splice(i, 1)
+          i--
+        }
+        this.surfaces = next
+        this.anchors = anchors
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  /**
+   * crossing is where a ray passed through a surface's rectangle from its front
+   * without meeting anything there, or undefined. A hit within hitSlack of the
+   * plane (along the ray) counts as meeting it.
+   */
+  private crossing(c: Cast, s: Surface): Vector | undefined {
+    // Find where the ray reaches the plane from its front, within its length.
+    const cos = dot(c.dir, s.normal)
+    if (cos > -kGraze) return undefined
+    const height = dot(c.from, s.normal) - s.distance
+    if (height <= 0) return undefined
+    const t = height / -cos
+    if (t > c.length) return undefined
+
+    // A hit at the plane or before it means the surface is there.
+    if (c.hit && c.hit.distance <= t + this.hitSlack / -cos) return undefined
+
+    // Count the crossing only inside the rectangle.
+    const p = along(c.from, c.dir, t)
+    const o = surfaceOffsets(s, p)
+    return o.u > 0 || o.v > 0 ? undefined : p
+  }
+
+  /** remember keeps an air point, forgetting the oldest past kMaxAir. */
+  private remember(a: Air): void {
+    this.air.push(a)
+    if (this.air.length > kMaxAir) this.air.shift()
+  }
+
+  /**
+   * cutByAir cuts a held surface back until it covers none of the remembered
+   * air points on its plane; undefined when nothing of it is left.
+   */
+  private cutByAir(held: Held): Held | undefined {
+    let h: Held | undefined = held
+    for (const a of this.air) {
+      if (!h) return undefined
+      const s: Surface = h.surface
+      if (!coplanar(s.normal, s.distance, a.normal, a.distance)) continue
+      const o = surfaceOffsets(s, a.point)
+      if (o.u > 0 || o.v > 0) continue
+      h = this.cut(h, a.point)
+    }
+    return h
+  }
+
+  /**
+   * cut is a held surface cut back so it no longer covers the air point p:
+   * along u or along v, whichever edge lies nearer p (the surface beside the
+   * air is what a body passing there meets), at the surface's real edge
+   * between p and the anchor's side, found by probing from p toward that side.
+   * The anchor moves to the edge when the cut leaves it outside. undefined when
+   * neither cut leaves any surface.
+   */
+  private cut(held: Held, p: Vector): Held | undefined {
+    // Place p and the anchor on the rectangle's own axes.
+    const s = held.surface
+    const { u, v } = planeAxes(s.normal)
+    const local = (q: Vector): [number, number] => {
+      const away: Vector = {
+        x: q.x - s.centre.x,
+        y: q.y - s.centre.y,
+        z: q.z - s.centre.z,
+      }
+      return [dot(away, u), dot(away, v)]
+    }
+    const at = local(p)
+    const anchorAt = local(held.anchor)
+    const axes = [u, v] as const
+
+    // Try a cut along each axis; keep the one whose edge lies nearest p.
+    let best: { held: Held; edge: number; area: number } | undefined
+    for (const k of [0, 1] as const) {
+      // Find the surface's edge from p toward the anchor's side.
+      const toward = anchorAt[k] - at[k]
+      if (Math.abs(toward) < this.probeResolution) continue
+      const sign = toward > 0 ? 1 : -1
+      const dir: Vector = {
+        x: axes[k].x * sign,
+        y: axes[k].y * sign,
+        z: axes[k].z * sign,
+      }
+      const span = s.half[k] - at[k] * sign
+      const edge = this.edgeFrom(p, s.normal, s.distance, dir, span)
+      if (edge === undefined) continue
+
+      // Keep the side from the edge to the far bound, away from p.
+      const lo = sign > 0 ? at[k] + edge : -s.half[k]
+      const hi = sign > 0 ? s.half[k] : at[k] - edge
+      if (hi - lo <= 0) continue
+      const mid = (lo + hi) / 2
+      const half: [number, number] = [s.half[0], s.half[1]]
+      half[k] = (hi - lo) / 2
+      const area = half[0] * half[1]
+      if (
+        best &&
+        (best.edge < edge || (best.edge === edge && best.area >= area))
+      ) {
+        continue
+      }
+      const surface: Surface = {
+        normal: s.normal,
+        distance: s.distance,
+        centre: along(s.centre, axes[k], mid),
+        half,
+      }
+      const anchor =
+        anchorAt[k] >= lo && anchorAt[k] <= hi
+          ? held.anchor
+          : along(p, dir, edge)
+      best = { held: { surface, anchor }, edge, area }
+    }
+    return best?.held
+  }
+
+  /**
+   * edgeFrom is how far from the air point p along dir the surface starts:
+   * stepping out by powers of two from probeResolution up to span, then
+   * refined to kTrimResolution, always ending on a probe that found the
+   * surface; undefined when no probe within span finds it.
+   */
+  private edgeFrom(
+    p: Vector,
+    n: Vector,
+    d: number,
+    dir: Vector,
+    span: number,
+  ): number | undefined {
+    // Step out until a probe finds the surface.
+    if (!(span >= kTrimResolution)) return undefined
+    let off = 0
+    let on = 0
+    for (let s = this.probeResolution; on === 0; s *= 2) {
+      const step = Math.min(s, span)
+      if (this.onSurface(along(p, dir, step), n, d)) on = step
+      else if (step >= span) return undefined
+      else off = step
+    }
+
+    // Halve the gap between the last miss and the first find.
+    while (on - off > kTrimResolution) {
+      const mid: number = (on + off) / 2
+      if (this.onSurface(along(p, dir, mid), n, d)) on = mid
+      else off = mid
+    }
+    return on
+  }
+
+  /** onSurface is whether a short ray across the plane at q meets it. */
+  private onSurface(q: Vector, n: Vector, d: number): boolean {
+    // Cast a short ray across the plane at q.
+    this.traces++
+    const h = this.ray(
+      along(q, n, this.probeLift),
+      along(q, n, -this.probeLift),
+    )
+    if (!h) return false
+
+    // It meets the plane when what it hit lies on it.
+    const m = this.normalizeNormal(h.normal)
+    return coplanar(n, d, m, dot(h.position, m))
   }
 
   private holdsHit(surface: Surface, hit: Hit): boolean {
@@ -352,28 +625,8 @@ export class SurfaceTracker {
 
   private extent(point: Vector, n: Vector, d: number, dir: Vector): number {
     // Test whether the surface continues at distance s along dir.
-    const on = (s: number): boolean => {
-      // Cast a short ray across the plane at the probe point.
-      const qx = point.x + dir.x * s
-      const qy = point.y + dir.y * s
-      const qz = point.z + dir.z * s
-      this.traces++
-      const h = this.ray(
-        {
-          x: qx + n.x * this.probeLift,
-          y: qy + n.y * this.probeLift,
-          z: qz + n.z * this.probeLift,
-        },
-        {
-          x: qx - n.x * this.probeLift,
-          y: qy - n.y * this.probeLift,
-          z: qz - n.z * this.probeLift,
-        },
-      )
-      if (!h) return false
-      const m = this.normalizeNormal(h.normal)
-      return coplanar(n, d, m, dot(h.position, m))
-    }
+    const on = (s: number): boolean =>
+      this.onSurface(along(point, dir, s), n, d)
 
     // Step outward by powers of two until leaving the surface.
     let good = 0
@@ -395,13 +648,14 @@ export class SurfaceTracker {
     return good
   }
 
-  private cast(hits: Hit[], from: Vector, dir: Vector, length: number): void {
+  private cast(from: Vector, dir: Vector, length: number): Cast {
     this.traces++
-    const hit = this.ray(from, {
-      x: from.x + dir.x * length,
-      y: from.y + dir.y * length,
-      z: from.z + dir.z * length,
-    })
-    if (hit) hits.push({ ...hit, distance: apart(hit.position, from) })
+    const hit = this.ray(from, along(from, dir, length))
+    return {
+      from,
+      dir,
+      length,
+      hit: hit ? { ...hit, distance: apart(hit.position, from) } : undefined,
+    }
   }
 }
