@@ -250,9 +250,9 @@ type BooleanVariable = Literal[
     "citadel_capture_point_enable_fast_capture",
     "citadel_capturepoint_show_event_timer",
     "citadel_check_walk_on_skyclip",
+    "citadel_christmas_broker_enabled",
     "citadel_combat_log_enabled_in_lobbies",
     "citadel_coop_sandbox",
-    "citadel_corrupted_item_shop_enabled",
     "citadel_corrupted_items_force_variance",
     "citadel_crate_spawn_enabled",
     "citadel_deadpack_instant_shot",
@@ -377,9 +377,11 @@ type BooleanVariable = Literal[
     "citadel_report_card_tasks_complete",
     "citadel_require_server_bullet_impacts_on_important_hits",
     "citadel_restore_components_only_during_sellback",
+    "citadel_seasonal_snow",
     "citadel_seasonal_thanksgiving",
     "citadel_secure_souls_only_at_soul_dealer",
     "citadel_server_mm_ignore_engine_version",
+    "citadel_snow_footstep_material_enable",
     "citadel_solo_bot_match",
     "citadel_soul_rune_lane_experiment",
     "citadel_spawn_combine_only",
@@ -672,6 +674,7 @@ type BooleanVariable = Literal[
     "lb_enable_shadow_casting",
     "lb_enable_stationary_lights",
     "lb_enable_sunlight",
+    "lb_envmap_baked_texture_array",
     "lb_mixed_shadows",
     "lb_override_barn_light_fade_sizes_enable",
     "lb_precomputed_shadowmap_enable",
@@ -909,7 +912,7 @@ type BooleanVariable = Literal[
     "particle_powsimd_random_range_exp",
     "particle_snapshot_allow_combined_models",
     "path_closest_point_debug",
-    "path_mover_enable_high_resolution_debug_rendering",
+    "path_enable_high_resolution_debug_rendering",
     "path_mover_entity_spawner_debug",
     "pawn_mimic_all",
     "phys_agg_world_compounds",
@@ -1330,7 +1333,6 @@ type BooleanVariable = Literal[
     "sv_phys_sound_disable_impact_sounds_under_hard_threshold",
     "sv_phys_visualize_awake",
     "sv_play_stats_AbilityActivenessValue_enabled",
-    "sv_play_stats_CitadelHitMismatch_enabled",
     "sv_play_stats_CitadelLaneMatchup_enabled",
     "sv_play_stats_CitadelLaneSwap_enabled",
     "sv_play_stats_CitadelLaneTrooperOrbs_enabled",
@@ -1341,6 +1343,7 @@ type BooleanVariable = Literal[
     "sv_play_stats_ModifierCacheSummary_enabled",
     "sv_play_stats_ModifierCacheValue_enabled",
     "sv_play_stats_S2MatchPerf_enabled",
+    "sv_play_stats_S2NetMsgSize_enabled",
     "sv_play_stats_StatCacheSummary_enabled",
     "sv_play_stats_StatCacheValue_enabled",
     "sv_pvs_random",
@@ -1688,10 +1691,6 @@ type NumberVariable = Literal[
     "citadel_corner_boost_strength",
     "citadel_corrupted_item_bonus_variance_better",
     "citadel_corrupted_item_bonus_variance_worse",
-    "citadel_corrupted_item_shop_num_items",
-    "citadel_corrupted_item_shop_restock_interval",
-    "citadel_corrupted_item_shop_spawn_time_base",
-    "citadel_corrupted_item_shop_spawn_time_variance",
     "citadel_corrupted_penalty_seed",
     "citadel_corrupted_penalty_variance",
     "citadel_crate_client_notification_time",
@@ -1775,8 +1774,7 @@ type NumberVariable = Literal[
     "citadel_hero_testing_money",
     "citadel_hideout_ball_combat",
     "citadel_hideout_ball_debug",
-    "citadel_hideout_ball_show_juggle_count",
-    "citadel_hideout_ball_show_juggle_fx",
+    "citadel_hideout_ball_juggle_minigame",
     "citadel_hideout_button_interact_distance",
     "citadel_hideout_camera_level_enter",
     "citadel_hideout_camera_level_max",
@@ -2154,6 +2152,7 @@ type NumberVariable = Literal[
     "citadel_zipline_ping_along_rope_angle",
     "citadel_zipline_ping_targeting_angle",
     "citadel_zipline_show_enemy_boosting",
+    "citadel_zipline_start_spacing",
     "citadel_zipline_targeting_dot",
     "cl_async_usercmd_send_recvmargin_min",
     "cl_citadel_player_voting_poster_current_hero_id",
@@ -2298,6 +2297,8 @@ type NumberVariable = Literal[
     "func_breakdmg_explosive",
     "func_mover_get_speed_override",
     "func_mover_imgui_log_count",
+    "func_rotator_imgui_graph_seconds",
+    "func_rotator_imgui_log_count",
     "g_debug_transitions",
     "g_ragdoll_important_maxcount",
     "g_ragdoll_maxcount",
@@ -2937,6 +2938,9 @@ type NumberVariable = Literal[
     "sv_ladder_slack_z_mult",
     "sv_late_commands_allowed",
     "sv_long_frame_ms",
+    "sv_matchperfstats_netmsgsize_sample_rate",
+    "sv_matchperfstats_netmsgsize_threshold",
+    "sv_matchperfstats_netmsgsize_unlimited_min_bytes",
     "sv_max_queries_sec",
     "sv_max_queries_sec_global",
     "sv_max_queries_window",
@@ -3365,6 +3369,7 @@ type CommandName = Literal[
     "citadel_give_unsecured_souls",
     "citadel_guide_bot_say",
     "citadel_heal_target",
+    "citadel_hideout_ball_explode",
     "citadel_increment_killstreak",
     "citadel_kick_disconnected_players",
     "citadel_koth_dev_test_spawn",
@@ -3430,6 +3435,7 @@ type CommandName = Literal[
     "cl_particles_dumplist",
     "cl_particles_dumpsimlist",
     "cl_precacheinfo",
+    "cl_spawngroup_stats",
     "cl_spewserializers",
     "cl_spewworldgroups",
     "cl_ticktiming",
@@ -4117,6 +4123,7 @@ type CommandName = Literal[
     "sv_showtags",
     "sv_shutdown",
     "sv_soundscape_printdebuginfo",
+    "sv_spawngroup_stats",
     "sv_spewmeta",
     "sv_spewworldgroups",
     "sys_info",
@@ -4928,6 +4935,8 @@ Settings = TypedDict(
         "citadel_catapult_on_damage_channel_time": float,
         "citadel_catapult_on_damage_disable_time": float,
         "citadel_check_walk_on_skyclip": bool,
+        # Is the Christmas broker enabled?
+        "citadel_christmas_broker_enabled": bool,
         # How long is the cinematic intro applied to npcs (shrine/patron).
         "citadel_cinematic_intro_duration_npc": float,
         # How long is the cinematic intro applied to the player.
@@ -4963,15 +4972,6 @@ Settings = TypedDict(
         # Max percent a corrupted item's stat bonuses can roll below their
         # authored values each match.
         "citadel_corrupted_item_bonus_variance_worse": float,
-        "citadel_corrupted_item_shop_enabled": bool,
-        "citadel_corrupted_item_shop_num_items": float,
-        # Seconds between each additional corrupted item allowance after the
-        # shop opens. 0 disables restocking.
-        "citadel_corrupted_item_shop_restock_interval": float,
-        "citadel_corrupted_item_shop_spawn_time_base": float,
-        # Each corrupted shop opening and restock lands a random number of
-        # seconds within +/- this of its scheduled time.
-        "citadel_corrupted_item_shop_spawn_time_variance": float,
         # Apply the per-match corrupted item bonus and penalty variance in the
         # sandbox and hideout too, where it is normally disabled.
         "citadel_corrupted_items_force_variance": bool,
@@ -5195,10 +5195,8 @@ Settings = TypedDict(
         "citadel_hideout_ball_combat": float,
         # Show custom collision, ball kick impulses etc.
         "citadel_hideout_ball_debug": float,
-        # WIP Show juggle count on ball.
-        "citadel_hideout_ball_show_juggle_count": float,
-        # WIP Show fx when hitting apex/landing on floor.
-        "citadel_hideout_ball_show_juggle_fx": float,
+        # Juggle minigame: counts, popups, telegraph spin, shatter and VO.
+        "citadel_hideout_ball_juggle_minigame": float,
         "citadel_hideout_button_interact_distance": float,
         # The dolly step we enter when rolling the mouse wheel.
         "citadel_hideout_camera_level_enter": float,
@@ -5687,6 +5685,9 @@ Settings = TypedDict(
         # with killstreak instead of victim's death line.
         "citadel_rr_killstreak_for_death_line": float,
         "citadel_sat_volume_desat_amount": float,
+        # If enabled, seasonal snow covers the map and falls. See also
+        # r_citadel_snow.
+        "citadel_seasonal_snow": bool,
         # If enabled, the Thanksgiving parade floats spawn when the match
         # starts.
         "citadel_seasonal_thanksgiving": bool,
@@ -5759,6 +5760,9 @@ Settings = TypedDict(
         # Fraction of an active movement slow that is also applied as additional
         # air drag.
         "citadel_slow_air_drag_penalty_scale": float,
+        # Override material string/surface property when seasonal snow is on for
+        # footsteps on open-sky ground.
+        "citadel_snow_footstep_material_enable": bool,
         # Change the snowball level.
         "citadel_snowball_level_override": float,
         "citadel_solo_bot_match": bool,
@@ -6111,6 +6115,9 @@ Settings = TypedDict(
         "citadel_zipline_ping_targeting_angle": float,
         # 0 = no, 1 = yes, 2 = preview effect.
         "citadel_zipline_show_enemy_boosting": float,
+        # Separation distance between teammates that are warped to the same
+        # zipline (ex: round start).
+        "citadel_zipline_start_spacing": float,
         "citadel_zipline_targeting_dot": float,
         "citadel_zipline_velocity_debug": bool,
         "cl_aggregate_particles": bool,
@@ -6640,6 +6647,8 @@ Settings = TypedDict(
         "func_mover_imgui_log_count": float,
         "func_mover_run_parallel": bool,
         "func_rotator_debug": bool,
+        "func_rotator_imgui_graph_seconds": float,
+        "func_rotator_imgui_log_count": float,
         "func_rotator_run_parallel": bool,
         "g_debug_angularsensor": bool,
         # Enable debug printing about constraint sounds.
@@ -6901,6 +6910,9 @@ Settings = TypedDict(
         "lb_enable_stationary_lights": bool,
         # SceneSystem/LightBinner/Enable Sunlight.
         "lb_enable_sunlight": bool,
+        # Bind the baked environment map array. Turn off for games whose shaders
+        # don't use it.
+        "lb_envmap_baked_texture_array": bool,
         # For envmaps in low quality shader mode, how much of the fade region to
         # scale the envmap box by.
         "lb_low_quality_shader_fade_region_rescale": float,
@@ -7610,7 +7622,7 @@ Settings = TypedDict(
         # Current server access password.
         "password": str,
         "path_closest_point_debug": bool,
-        "path_mover_enable_high_resolution_debug_rendering": bool,
+        "path_enable_high_resolution_debug_rendering": bool,
         "path_mover_entity_spawner_debug": bool,
         "path_node_evaluation_debug": float,
         "pawn_mimic_all": bool,
@@ -8862,6 +8874,17 @@ Settings = TypedDict(
         "sv_massreport": bool,
         # Register with the GC for matchmaking.
         "sv_matchmaking_enabled": bool,
+        # S2NetMsgSize: a fraction of matches that report every message type,
+        # regardless of size (to understand if we need to lower size limits on
+        # some types).
+        "sv_matchperfstats_netmsgsize_sample_rate": float,
+        # S2NetMsgSize: report a client->server message when its size reaches at
+        # least this fraction of its declared limit (to understand which
+        # messages are approaching or beyond their configured limit).
+        "sv_matchperfstats_netmsgsize_threshold": float,
+        # S2NetMsgSize: report a client->server message type that has no
+        # declared limit when its largest message reaches this many bytes.
+        "sv_matchperfstats_netmsgsize_unlimited_min_bytes": float,
         # Set to false to disable sending match perf stats to steam.
         "sv_matchperfstats_send_to_steam": bool,
         # Maximum queries per second to respond to from a single IP address.
@@ -8988,8 +9011,6 @@ Settings = TypedDict(
         "sv_phys_visualize_awake": bool,
         # Enable / Disable Play Stat AbilityActivenessValue.
         "sv_play_stats_AbilityActivenessValue_enabled": bool,
-        # Enable / Disable Play Stat CitadelHitMismatch.
-        "sv_play_stats_CitadelHitMismatch_enabled": bool,
         # Enable / Disable Play Stat CitadelLaneMatchup.
         "sv_play_stats_CitadelLaneMatchup_enabled": bool,
         # Enable / Disable Play Stat CitadelLaneSwap.
@@ -9010,6 +9031,8 @@ Settings = TypedDict(
         "sv_play_stats_ModifierCacheValue_enabled": bool,
         # Enable / Disable Play Stat S2MatchPerf.
         "sv_play_stats_S2MatchPerf_enabled": bool,
+        # Enable / Disable Play Stat S2NetMsgSize.
+        "sv_play_stats_S2NetMsgSize_enabled": bool,
         # Enable / Disable Play Stat StatCacheSummary.
         "sv_play_stats_StatCacheSummary_enabled": bool,
         # Enable / Disable Play Stat StatCacheValue.

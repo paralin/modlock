@@ -427,6 +427,11 @@ var CitadelGuideBotSay = Command{"citadel_guide_bot_say"}
 // CitadelHealTarget: Restore the unit under your crosshair to full health.
 var CitadelHealTarget = Command{"citadel_heal_target"}
 
+// CitadelHideoutBallExplode: Explode the nearest hideout ball as if you'd
+// dropped a run of <juggles>, without shattering it. Usage:
+// citadel_hideout_ball_explode <juggles> [nodamage].
+var CitadelHideoutBallExplode = Command{"citadel_hideout_ball_explode"}
+
 // CitadelIncrementKillstreak: citadel_increment_killstreak [player_slot]
 // [first_blood].
 var CitadelIncrementKillstreak = Command{"citadel_increment_killstreak"}
@@ -648,6 +653,10 @@ var ClParticlesDumpsimlist = Command{"cl_particles_dumpsimlist"}
 
 // ClPrecacheinfo: Show precache info (client).
 var ClPrecacheinfo = Command{"cl_precacheinfo"}
+
+// ClSpawngroupStats: Print client spawn group and manifest counts. Pass
+// 'loading' to list groups still loading.
+var ClSpawngroupStats = Command{"cl_spawngroup_stats"}
 
 // ClSpewserializers: Spew serializers.
 var ClSpewserializers = Command{"cl_spewserializers"}
@@ -3039,6 +3048,10 @@ var SvShutdown = Command{"sv_shutdown"}
 
 // SvSoundscapePrintdebuginfo: print soundscapes.
 var SvSoundscapePrintdebuginfo = Command{"sv_soundscape_printdebuginfo"}
+
+// SvSpawngroupStats: Print server spawn group and manifest counts. Pass
+// 'loading' to list groups still loading.
+var SvSpawngroupStats = Command{"sv_spawngroup_stats"}
 
 // SvSpewmeta: Spew serializer meta.
 var SvSpewmeta = Command{"sv_spewmeta"}

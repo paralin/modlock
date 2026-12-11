@@ -1,5 +1,5 @@
 {
- "build": "6895",
+ "build": "6905",
  "variables": [
   {
    "name": "adsp_alley_min",
@@ -4382,6 +4382,17 @@
    ]
   },
   {
+   "name": "citadel_christmas_broker_enabled",
+   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
+   "default_value": "false",
+   "help": "Is the Christmas broker enabled?",
+   "flags": [
+    "gamedll",
+    "replicated",
+    "cheat"
+   ]
+  },
+  {
    "name": "citadel_cinematic_intro_duration_npc",
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
    "default_value": "7.5",
@@ -4564,58 +4575,6 @@
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
    "default_value": "15",
    "help": "Max percent a corrupted item's stat bonuses can roll below their authored values each match.",
-   "flags": [
-    "gamedll",
-    "replicated",
-    "cheat"
-   ]
-  },
-  {
-   "name": "citadel_corrupted_item_shop_enabled",
-   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
-   "default_value": "false",
-   "flags": [
-    "gamedll",
-    "replicated",
-    "cheat"
-   ]
-  },
-  {
-   "name": "citadel_corrupted_item_shop_num_items",
-   "type": "CONSOLE_VARIABLE_TYPE_INT32",
-   "default_value": "1",
-   "flags": [
-    "gamedll",
-    "replicated",
-    "cheat"
-   ]
-  },
-  {
-   "name": "citadel_corrupted_item_shop_restock_interval",
-   "type": "CONSOLE_VARIABLE_TYPE_INT32",
-   "default_value": "900",
-   "help": "Seconds between each additional corrupted item allowance after the shop opens. 0 disables restocking.",
-   "flags": [
-    "gamedll",
-    "replicated",
-    "cheat"
-   ]
-  },
-  {
-   "name": "citadel_corrupted_item_shop_spawn_time_base",
-   "type": "CONSOLE_VARIABLE_TYPE_INT32",
-   "default_value": "1800",
-   "flags": [
-    "gamedll",
-    "replicated",
-    "cheat"
-   ]
-  },
-  {
-   "name": "citadel_corrupted_item_shop_spawn_time_variance",
-   "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
-   "default_value": "120",
-   "help": "Each corrupted shop opening and restock lands a random number of seconds within +/- this of its scheduled time.",
    "flags": [
     "gamedll",
     "replicated",
@@ -6051,8 +6010,7 @@
    "help": "WIP Allow ball to transfer melee attacks.",
    "flags": [
     "developmentonly",
-    "gamedll",
-    "defensive"
+    "gamedll"
    ]
   },
   {
@@ -6066,25 +6024,13 @@
    ]
   },
   {
-   "name": "citadel_hideout_ball_show_juggle_count",
+   "name": "citadel_hideout_ball_juggle_minigame",
    "type": "CONSOLE_VARIABLE_TYPE_INT32",
-   "default_value": "0",
-   "help": "WIP Show juggle count on ball.",
+   "default_value": "1",
+   "help": "Juggle minigame: counts, popups, telegraph spin, shatter and VO.",
    "flags": [
     "developmentonly",
-    "gamedll",
-    "defensive"
-   ]
-  },
-  {
-   "name": "citadel_hideout_ball_show_juggle_fx",
-   "type": "CONSOLE_VARIABLE_TYPE_INT32",
-   "default_value": "0",
-   "help": "WIP Show fx when hitting apex/landing on floor.",
-   "flags": [
-    "developmentonly",
-    "gamedll",
-    "defensive"
+    "gamedll"
    ]
   },
   {
@@ -7366,7 +7312,7 @@
   {
    "name": "citadel_new_years_fireworks_epoch_override",
    "type": "CONSOLE_VARIABLE_TYPE_UINT32",
-   "default_value": "1767243600",
+   "default_value": "1798779600",
    "flags": [
     "developmentonly",
     "gamedll",
@@ -9250,6 +9196,17 @@
    ]
   },
   {
+   "name": "citadel_seasonal_snow",
+   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
+   "default_value": "true",
+   "help": "If enabled, seasonal snow covers the map and falls. See also r_citadel_snow",
+   "flags": [
+    "gamedll",
+    "replicated",
+    "release"
+   ]
+  },
+  {
    "name": "citadel_seasonal_thanksgiving",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "false",
@@ -9567,6 +9524,17 @@
    "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
    "default_value": "0.5",
    "help": "Fraction of an active movement slow that is also applied as additional air drag",
+   "flags": [
+    "gamedll",
+    "replicated",
+    "cheat"
+   ]
+  },
+  {
+   "name": "citadel_snow_footstep_material_enable",
+   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
+   "default_value": "true",
+   "help": "Override material string/surface property when seasonal snow is on for footsteps on open-sky ground.",
    "flags": [
     "gamedll",
     "replicated",
@@ -11855,6 +11823,18 @@
     "gamedll",
     "replicated",
     "cheat"
+   ]
+  },
+  {
+   "name": "citadel_zipline_start_spacing",
+   "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
+   "default_value": "150",
+   "help": "Separation distance between teammates that are warped to the same zipline (ex: round start).",
+   "flags": [
+    "developmentonly",
+    "gamedll",
+    "replicated",
+    "defensive"
    ]
   },
   {
@@ -14614,6 +14594,26 @@
    ]
   },
   {
+   "name": "func_rotator_imgui_graph_seconds",
+   "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
+   "default_value": "5",
+   "flags": [
+    "developmentonly",
+    "gamedll",
+    "defensive"
+   ]
+  },
+  {
+   "name": "func_rotator_imgui_log_count",
+   "type": "CONSOLE_VARIABLE_TYPE_INT32",
+   "default_value": "30",
+   "flags": [
+    "developmentonly",
+    "gamedll",
+    "defensive"
+   ]
+  },
+  {
    "name": "func_rotator_run_parallel",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "true",
@@ -16257,6 +16257,16 @@
     "developmentonly",
     "cheat",
     "menubar_item",
+    "gameinfo_cannot_override"
+   ]
+  },
+  {
+   "name": "lb_envmap_baked_texture_array",
+   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
+   "default_value": "true",
+   "help": "Bind the baked environment map array. Turn off for games whose shaders don't use it.",
+   "flags": [
+    "developmentonly",
     "gameinfo_cannot_override"
    ]
   },
@@ -20967,7 +20977,7 @@
    ]
   },
   {
-   "name": "path_mover_enable_high_resolution_debug_rendering",
+   "name": "path_enable_high_resolution_debug_rendering",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "false",
    "flags": [
@@ -21030,7 +21040,7 @@
   {
    "name": "phys_cull_internal_mesh_contacts",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
-   "default_value": "false",
+   "default_value": "true",
    "flags": [
     "developmentonly",
     "replicated",
@@ -28402,6 +28412,36 @@
    ]
   },
   {
+   "name": "sv_matchperfstats_netmsgsize_sample_rate",
+   "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
+   "default_value": "0.001",
+   "help": "S2NetMsgSize: a fraction of matches that report every message type, regardless of size (to understand if we need to lower size limits on some types)",
+   "flags": [
+    "gamedll",
+    "release"
+   ]
+  },
+  {
+   "name": "sv_matchperfstats_netmsgsize_threshold",
+   "type": "CONSOLE_VARIABLE_TYPE_FLOAT32",
+   "default_value": "0.5",
+   "help": "S2NetMsgSize: report a client-\u003eserver message when its size reaches at least this fraction of its declared limit (to understand which messages are approaching or beyond their configured limit)",
+   "flags": [
+    "gamedll",
+    "release"
+   ]
+  },
+  {
+   "name": "sv_matchperfstats_netmsgsize_unlimited_min_bytes",
+   "type": "CONSOLE_VARIABLE_TYPE_INT32",
+   "default_value": "750",
+   "help": "S2NetMsgSize: report a client-\u003eserver message type that has no declared limit when its largest message reaches this many bytes",
+   "flags": [
+    "gamedll",
+    "release"
+   ]
+  },
+  {
    "name": "sv_matchperfstats_send_to_steam",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "true",
@@ -28973,16 +29013,6 @@
    ]
   },
   {
-   "name": "sv_play_stats_CitadelHitMismatch_enabled",
-   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
-   "default_value": "false",
-   "help": "Enable / Disable Play Stat CitadelHitMismatch.",
-   "flags": [
-    "gamedll",
-    "release"
-   ]
-  },
-  {
    "name": "sv_play_stats_CitadelLaneMatchup_enabled",
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "true",
@@ -29077,6 +29107,16 @@
    "type": "CONSOLE_VARIABLE_TYPE_BOOL",
    "default_value": "true",
    "help": "Enable / Disable Play Stat S2MatchPerf.",
+   "flags": [
+    "gamedll",
+    "release"
+   ]
+  },
+  {
+   "name": "sv_play_stats_S2NetMsgSize_enabled",
+   "type": "CONSOLE_VARIABLE_TYPE_BOOL",
+   "default_value": "true",
+   "help": "Enable / Disable Play Stat S2NetMsgSize.",
    "flags": [
     "gamedll",
     "release"
@@ -32627,6 +32667,14 @@
    ]
   },
   {
+   "name": "citadel_hideout_ball_explode",
+   "help": "Explode the nearest hideout ball as if you'd dropped a run of \u003cjuggles\u003e, without shattering it. Usage: citadel_hideout_ball_explode \u003cjuggles\u003e [nodamage]",
+   "flags": [
+    "gamedll",
+    "cheat"
+   ]
+  },
+  {
    "name": "citadel_increment_killstreak",
    "help": "citadel_increment_killstreak [player_slot] [first_blood]",
    "flags": [
@@ -33186,6 +33234,13 @@
    "flags": [
     "developmentonly",
     "defensive"
+   ]
+  },
+  {
+   "name": "cl_spawngroup_stats",
+   "help": "Print client spawn group and manifest counts. Pass 'loading' to list groups still loading.",
+   "flags": [
+    "developmentonly"
    ]
   },
   {
@@ -38647,6 +38702,13 @@
    "flags": [
     "gamedll",
     "cheat"
+   ]
+  },
+  {
+   "name": "sv_spawngroup_stats",
+   "help": "Print server spawn group and manifest counts. Pass 'loading' to list groups still loading.",
+   "flags": [
+    "developmentonly"
    ]
   },
   {

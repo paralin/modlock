@@ -202,9 +202,9 @@ type BooleanVariable0 =
 	| "citadel_capture_point_enable_fast_capture"
 	| "citadel_capturepoint_show_event_timer"
 	| "citadel_check_walk_on_skyclip"
+	| "citadel_christmas_broker_enabled"
 	| "citadel_combat_log_enabled_in_lobbies"
 	| "citadel_coop_sandbox"
-	| "citadel_corrupted_item_shop_enabled"
 	| "citadel_corrupted_items_force_variance"
 	| "citadel_crate_spawn_enabled"
 	| "citadel_deadpack_instant_shot"
@@ -329,9 +329,11 @@ type BooleanVariable0 =
 	| "citadel_report_card_tasks_complete"
 	| "citadel_require_server_bullet_impacts_on_important_hits"
 	| "citadel_restore_components_only_during_sellback"
+	| "citadel_seasonal_snow"
 	| "citadel_seasonal_thanksgiving"
 	| "citadel_secure_souls_only_at_soul_dealer"
 	| "citadel_server_mm_ignore_engine_version"
+	| "citadel_snow_footstep_material_enable"
 	| "citadel_solo_bot_match"
 	| "citadel_soul_rune_lane_experiment"
 	| "citadel_spawn_combine_only"
@@ -407,10 +409,10 @@ type BooleanVariable0 =
 	| "citadel_use_fake_lobby_signout_details"
 	| "citadel_use_hold_sprint"
 	| "citadel_use_new_abandon_rules_force_enabled"
-	| "citadel_use_new_abandon_rules_ranked"
-	| "citadel_use_new_abandon_rules_unranked"
 
 type BooleanVariable1 =
+	| "citadel_use_new_abandon_rules_ranked"
+	| "citadel_use_new_abandon_rules_unranked"
 	| "citadel_use_pvs_for_players"
 	| "citadel_use_stateful_ready_on_client"
 	| "citadel_use_unit_query_system"
@@ -626,6 +628,7 @@ type BooleanVariable1 =
 	| "lb_enable_shadow_casting"
 	| "lb_enable_stationary_lights"
 	| "lb_enable_sunlight"
+	| "lb_envmap_baked_texture_array"
 	| "lb_mixed_shadows"
 	| "lb_override_barn_light_fade_sizes_enable"
 	| "lb_precomputed_shadowmap_enable"
@@ -808,11 +811,11 @@ type BooleanVariable1 =
 	| "nav_test_search_on_path_boundary_edges_only"
 	| "nav_test_search_on_path_setgoal"
 	| "nav_test_smooth"
+
+type BooleanVariable2 =
 	| "nav_test_split_obstacle_dirty"
 	| "nav_test_split_obstacle_leave"
 	| "nav_test_split_obstacle_update_pos"
-
-type BooleanVariable2 =
 	| "navlocal_constrain"
 	| "navlocal_debug_navlink_isect"
 	| "navlocal_parallel_trace_path_for_obstacle"
@@ -865,7 +868,7 @@ type BooleanVariable2 =
 	| "particle_powsimd_random_range_exp"
 	| "particle_snapshot_allow_combined_models"
 	| "path_closest_point_debug"
-	| "path_mover_enable_high_resolution_debug_rendering"
+	| "path_enable_high_resolution_debug_rendering"
 	| "path_mover_entity_spawner_debug"
 	| "pawn_mimic_all"
 	| "phys_agg_world_compounds"
@@ -1210,11 +1213,11 @@ type BooleanVariable2 =
 	| "stats_collect_gpu"
 	| "steamlearn_data_submit_enable"
 	| "steamlearn_inference_http"
+
+type BooleanVariable3 =
 	| "steamlearn_spew_um_times"
 	| "sv_allchat"
 	| "sv_alltalk"
-
-type BooleanVariable3 =
 	| "sv_audio_debug_bullet_material"
 	| "sv_audio_debug_pawn_surface_data"
 	| "sv_audio_log_citadel_audio_filter"
@@ -1288,7 +1291,6 @@ type BooleanVariable3 =
 	| "sv_phys_sound_disable_impact_sounds_under_hard_threshold"
 	| "sv_phys_visualize_awake"
 	| "sv_play_stats_AbilityActivenessValue_enabled"
-	| "sv_play_stats_CitadelHitMismatch_enabled"
 	| "sv_play_stats_CitadelLaneMatchup_enabled"
 	| "sv_play_stats_CitadelLaneSwap_enabled"
 	| "sv_play_stats_CitadelLaneTrooperOrbs_enabled"
@@ -1299,6 +1301,7 @@ type BooleanVariable3 =
 	| "sv_play_stats_ModifierCacheSummary_enabled"
 	| "sv_play_stats_ModifierCacheValue_enabled"
 	| "sv_play_stats_S2MatchPerf_enabled"
+	| "sv_play_stats_S2NetMsgSize_enabled"
 	| "sv_play_stats_StatCacheSummary_enabled"
 	| "sv_play_stats_StatCacheValue_enabled"
 	| "sv_pvs_random"
@@ -1646,10 +1649,6 @@ type NumberVariable0 =
 	| "citadel_corner_boost_strength"
 	| "citadel_corrupted_item_bonus_variance_better"
 	| "citadel_corrupted_item_bonus_variance_worse"
-	| "citadel_corrupted_item_shop_num_items"
-	| "citadel_corrupted_item_shop_restock_interval"
-	| "citadel_corrupted_item_shop_spawn_time_base"
-	| "citadel_corrupted_item_shop_spawn_time_variance"
 	| "citadel_corrupted_penalty_seed"
 	| "citadel_corrupted_penalty_variance"
 	| "citadel_crate_client_notification_time"
@@ -1733,8 +1732,7 @@ type NumberVariable0 =
 	| "citadel_hero_testing_money"
 	| "citadel_hideout_ball_combat"
 	| "citadel_hideout_ball_debug"
-	| "citadel_hideout_ball_show_juggle_count"
-	| "citadel_hideout_ball_show_juggle_fx"
+	| "citadel_hideout_ball_juggle_minigame"
 	| "citadel_hideout_button_interact_distance"
 	| "citadel_hideout_camera_level_enter"
 	| "citadel_hideout_camera_level_max"
@@ -1806,13 +1804,13 @@ type NumberVariable0 =
 	| "citadel_minion_gold_reward"
 	| "citadel_minion_gold_reward_bonus_per_minute"
 	| "citadel_movement_plane_overlap_mult"
-
-type NumberVariable1 =
 	| "citadel_movement_slip_accel"
 	| "citadel_movement_solver_iterations"
 	| "citadel_movespeed_bonus_max"
 	| "citadel_mvp_enabled"
 	| "citadel_neutral_ability_dev_test"
+
+type NumberVariable1 =
 	| "citadel_neutral_aggro_time"
 	| "citadel_neutral_ai_pathfinder_max_path_detour"
 	| "citadel_neutral_camp_spawn_per_tick_limit"
@@ -2114,6 +2112,7 @@ type NumberVariable1 =
 	| "citadel_zipline_ping_along_rope_angle"
 	| "citadel_zipline_ping_targeting_angle"
 	| "citadel_zipline_show_enemy_boosting"
+	| "citadel_zipline_start_spacing"
 	| "citadel_zipline_targeting_dot"
 	| "cl_async_usercmd_send_recvmargin_min"
 	| "cl_citadel_player_voting_poster_current_hero_id"
@@ -2208,12 +2207,12 @@ type NumberVariable1 =
 	| "diffcheck_playerslot"
 	| "dota_spatial_audio_mix"
 	| "dsp_automatic"
-
-type NumberVariable2 =
 	| "dsp_db_min"
 	| "dsp_db_mixdrop"
 	| "dsp_dist_max"
 	| "dsp_dist_min"
+
+type NumberVariable2 =
 	| "dsp_mix_max"
 	| "dsp_mix_min"
 	| "dsp_vol_2ch"
@@ -2260,6 +2259,8 @@ type NumberVariable2 =
 	| "func_breakdmg_explosive"
 	| "func_mover_get_speed_override"
 	| "func_mover_imgui_log_count"
+	| "func_rotator_imgui_graph_seconds"
+	| "func_rotator_imgui_log_count"
 	| "g_debug_transitions"
 	| "g_ragdoll_important_maxcount"
 	| "g_ragdoll_maxcount"
@@ -2610,10 +2611,10 @@ type NumberVariable2 =
 	| "r_AirboatViewDampenFreq"
 	| "r_AirboatViewZHeight"
 	| "r_JeepViewDampenDamp"
-
-type NumberVariable3 =
 	| "r_JeepViewDampenFreq"
 	| "r_JeepViewZHeight"
+
+type NumberVariable3 =
 	| "r_aoproxy_cull_dist"
 	| "r_aoproxy_default_ambient_strength"
 	| "r_aoproxy_min_dist"
@@ -2901,6 +2902,9 @@ type NumberVariable3 =
 	| "sv_ladder_slack_z_mult"
 	| "sv_late_commands_allowed"
 	| "sv_long_frame_ms"
+	| "sv_matchperfstats_netmsgsize_sample_rate"
+	| "sv_matchperfstats_netmsgsize_threshold"
+	| "sv_matchperfstats_netmsgsize_unlimited_min_bytes"
 	| "sv_max_queries_sec"
 	| "sv_max_queries_sec_global"
 	| "sv_max_queries_window"
@@ -3011,9 +3015,9 @@ type NumberVariable3 =
 	| "tv_playcast_http_delta_fragment_timeout_s"
 	| "tv_playcast_max_rcvage"
 	| "tv_playcast_max_rtdelay"
-	| "tv_playcast_retry_timeout"
 
 type NumberVariable4 =
+	| "tv_playcast_retry_timeout"
 	| "tv_playcast_slow_playback_fragment_count"
 	| "tv_port"
 	| "tv_port1"
@@ -3331,6 +3335,7 @@ type CommandName0 =
 	| "citadel_give_unsecured_souls"
 	| "citadel_guide_bot_say"
 	| "citadel_heal_target"
+	| "citadel_hideout_ball_explode"
 	| "citadel_increment_killstreak"
 	| "citadel_kick_disconnected_players"
 	| "citadel_koth_dev_test_spawn"
@@ -3396,6 +3401,7 @@ type CommandName0 =
 	| "cl_particles_dumplist"
 	| "cl_particles_dumpsimlist"
 	| "cl_precacheinfo"
+	| "cl_spawngroup_stats"
 	| "cl_spewserializers"
 	| "cl_spewworldgroups"
 	| "cl_ticktiming"
@@ -3603,10 +3609,10 @@ type CommandName0 =
 	| "instant_replay_togglepause"
 	| "jpeg_screenshot"
 	| "key_findbinding"
-	| "key_listboundkeys"
-	| "kick"
 
 type CommandName1 =
+	| "key_listboundkeys"
+	| "kick"
 	| "kickid"
 	| "kickid_hltv"
 	| "kill"
@@ -4005,10 +4011,10 @@ type CommandName1 =
 	| "snd_sos_get_operator_field_info"
 	| "snd_sos_pause_soundevent"
 	| "snd_sos_print_class_sizes"
-	| "snd_sos_print_field_name_strings"
-	| "snd_sos_print_groups"
 
 type CommandName2 =
+	| "snd_sos_print_field_name_strings"
+	| "snd_sos_print_groups"
 	| "snd_sos_print_operator_stack"
 	| "snd_sos_print_operator_stack_operator"
 	| "snd_sos_print_operator_stacks"
@@ -4087,6 +4093,7 @@ type CommandName2 =
 	| "sv_showtags"
 	| "sv_shutdown"
 	| "sv_soundscape_printdebuginfo"
+	| "sv_spawngroup_stats"
 	| "sv_spewmeta"
 	| "sv_spewworldgroups"
 	| "sys_info"

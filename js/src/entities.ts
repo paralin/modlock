@@ -3244,10 +3244,6 @@ export class CCitadelPlayerPawn extends CCitadelPlayerPawnBase {
     put(this, 'CCitadelPlayerPawn', 'm_unHeroBuildID', 'uint32', value)
   }
 
-  get m_sHeroBuildSerialized(): string | undefined {
-    return readField(this.handle, 'CCitadelPlayerPawn', 'm_sHeroBuildSerialized', 'string') as string | undefined
-  }
-
   get m_hViewEntityForObserver(): CBaseEntity | undefined {
     const target = readHandle(this, 'CCitadelPlayerPawn', 'm_hViewEntityForObserver')
     return target === undefined ? undefined : new CBaseEntity(target)
@@ -4643,6 +4639,10 @@ export class CCitadelHideoutInteractableProp extends CDynamicProp {
     put(this, 'CCitadelHideoutInteractableProp', 'm_flInteractDistance', 'float32', value)
   }
 
+  get m_strInteractParticle(): string | undefined {
+    return readField(this.handle, 'CCitadelHideoutInteractableProp', 'm_strInteractParticle', 'string') as string | undefined
+  }
+
   get m_strWorldPanelEntity(): string | undefined {
     return readField(this.handle, 'CCitadelHideoutInteractableProp', 'm_strWorldPanelEntity', 'string') as string | undefined
   }
@@ -4730,64 +4730,11 @@ export class CCitadel_DynamicProp extends CDynamicProp {
 }
 
 export class CCitadel_NewYears_Fireworks extends CDynamicProp {
-  get m_unShowDurationSeconds(): number | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_unShowDurationSeconds', 'uint32') as number | undefined
-  }
-  set m_unShowDurationSeconds(value: number | undefined) {
-    put(this, 'CCitadel_NewYears_Fireworks', 'm_unShowDurationSeconds', 'uint32', value)
-  }
-
   get m_unShowDelaySeconds(): number | undefined {
     return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_unShowDelaySeconds', 'uint32') as number | undefined
   }
   set m_unShowDelaySeconds(value: number | undefined) {
     put(this, 'CCitadel_NewYears_Fireworks', 'm_unShowDelaySeconds', 'uint32', value)
-  }
-
-  get m_flFireworkIntervalMin(): number | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_flFireworkIntervalMin', 'float32') as number | undefined
-  }
-  set m_flFireworkIntervalMin(value: number | undefined) {
-    put(this, 'CCitadel_NewYears_Fireworks', 'm_flFireworkIntervalMin', 'float32', value)
-  }
-
-  get m_flFireworkIntervalMax(): number | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_flFireworkIntervalMax', 'float32') as number | undefined
-  }
-  set m_flFireworkIntervalMax(value: number | undefined) {
-    put(this, 'CCitadel_NewYears_Fireworks', 'm_flFireworkIntervalMax', 'float32', value)
-  }
-
-  get m_sFireworkParticle1(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle1', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle2(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle2', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle3(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle3', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle4(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle4', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle5(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle5', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle6(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle6', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle7(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle7', 'string') as string | undefined
-  }
-
-  get m_sFireworkParticle8(): string | undefined {
-    return readField(this.handle, 'CCitadel_NewYears_Fireworks', 'm_sFireworkParticle8', 'string') as string | undefined
   }
 
   get m_iszSoundName(): string | undefined {
@@ -6689,6 +6636,14 @@ export class CNPC_ShieldedSentry extends CNPC_SimpleAnimatingAI {
   }
   set m_flAttackDelay(value: number | undefined) {
     put(this, 'CNPC_ShieldedSentry', 'm_flAttackDelay', 'float32', value)
+  }
+
+  get m_hDeployingAbility(): CCitadelBaseAbility | undefined {
+    const target = readHandle(this, 'CNPC_ShieldedSentry', 'm_hDeployingAbility')
+    return target === undefined ? undefined : new CCitadelBaseAbility(target)
+  }
+  set m_hDeployingAbility(value: CCitadelBaseAbility | undefined) {
+    putHandle(this, 'CNPC_ShieldedSentry', 'm_hDeployingAbility', value)
   }
 }
 
@@ -11833,7 +11788,21 @@ export class CCitadelZipLineNode extends CBaseModelEntity {
   }
 }
 
-export class CCitadel_Hideout_Ball extends CBaseModelEntity {}
+export class CCitadel_Hideout_Ball extends CBaseModelEntity {
+  get m_nApexCount(): number | undefined {
+    return readField(this.handle, 'CCitadel_Hideout_Ball', 'm_nApexCount', 'int32') as number | undefined
+  }
+  set m_nApexCount(value: number | undefined) {
+    put(this, 'CCitadel_Hideout_Ball', 'm_nApexCount', 'int32', value)
+  }
+
+  get m_bJuggleRunActive(): boolean | undefined {
+    return readField(this.handle, 'CCitadel_Hideout_Ball', 'm_bJuggleRunActive', 'bool') as boolean | undefined
+  }
+  set m_bJuggleRunActive(value: boolean | undefined) {
+    put(this, 'CCitadel_Hideout_Ball', 'm_bJuggleRunActive', 'bool', value)
+  }
+}
 
 export class CCitadel_Ice_Path_Shard_Physics extends CBaseModelEntity {
   get m_qForward(): Angles | undefined {
@@ -12683,6 +12652,13 @@ export class CFuncMover extends CBaseModelEntity {
     putHandle(this, 'CFuncMover', 'm_hStopAtNode', value)
   }
 
+  get m_flMoveToT(): number | undefined {
+    return readField(this.handle, 'CFuncMover', 'm_flMoveToT', 'float32') as number | undefined
+  }
+  set m_flMoveToT(value: number | undefined) {
+    put(this, 'CFuncMover', 'm_flMoveToT', 'float32', value)
+  }
+
   get m_flPathLocationToBeginStop(): number | undefined {
     return readField(this.handle, 'CFuncMover', 'm_flPathLocationToBeginStop', 'float32') as number | undefined
   }
@@ -12875,6 +12851,27 @@ export class CFuncMover extends CBaseModelEntity {
     put(this, 'CFuncMover', 'm_eTransitionedToPathNodeAction', 'uint32', value)
   }
 
+  get m_bTransitionOrientationCorrectionPending(): boolean | undefined {
+    return readField(this.handle, 'CFuncMover', 'm_bTransitionOrientationCorrectionPending', 'bool') as boolean | undefined
+  }
+  set m_bTransitionOrientationCorrectionPending(value: boolean | undefined) {
+    put(this, 'CFuncMover', 'm_bTransitionOrientationCorrectionPending', 'bool', value)
+  }
+
+  get m_flTimeTransitionOrientationCorrectionStart(): number | undefined {
+    return readField(this.handle, 'CFuncMover', 'm_flTimeTransitionOrientationCorrectionStart', 'float32') as number | undefined
+  }
+  set m_flTimeTransitionOrientationCorrectionStart(value: number | undefined) {
+    put(this, 'CFuncMover', 'm_flTimeTransitionOrientationCorrectionStart', 'float32', value)
+  }
+
+  get m_flTransitionOrientationCorrectionTime(): number | undefined {
+    return readField(this.handle, 'CFuncMover', 'm_flTransitionOrientationCorrectionTime', 'float32') as number | undefined
+  }
+  set m_flTransitionOrientationCorrectionTime(value: number | undefined) {
+    put(this, 'CFuncMover', 'm_flTransitionOrientationCorrectionTime', 'float32', value)
+  }
+
   get m_nDelayedTeleportToNode(): number | undefined {
     return readField(this.handle, 'CFuncMover', 'm_nDelayedTeleportToNode', 'int32') as number | undefined
   }
@@ -13058,6 +13055,13 @@ export class CFuncMover extends CBaseModelEntity {
     put(this, 'CFuncMover', 'm_nTickMovementRan', 'int32', value)
   }
 
+  get m_nTickDependenciesResolved(): number | undefined {
+    return readField(this.handle, 'CFuncMover', 'm_nTickDependenciesResolved', 'int32') as number | undefined
+  }
+  set m_nTickDependenciesResolved(value: number | undefined) {
+    put(this, 'CFuncMover', 'm_nTickDependenciesResolved', 'int32', value)
+  }
+
   get m_nNextTransitionId(): number | undefined {
     return readField(this.handle, 'CFuncMover', 'm_nNextTransitionId', 'int32') as number | undefined
   }
@@ -13222,6 +13226,11 @@ export class CFuncMover extends CBaseModelEntity {
 
   inputSetSpeedImmediate(value: number, activator?: number): boolean {
     return fireInput(this.handle, 'SetSpeedImmediate', { number: value }, activator)
+  }
+
+  /** Snap the mover to the given T value on its path. */
+  inputSetT(value: number, activator?: number): boolean {
+    return fireInput(this.handle, 'SetT', { number: value }, activator)
   }
 
   inputSetTimeToBlendToNewOrientation(value: number, activator?: number): boolean {
@@ -13528,6 +13537,13 @@ export class CFuncRotator extends CBaseModelEntity {
     put(this, 'CFuncRotator', 'm_nTickRotateRan', 'int32', value)
   }
 
+  get m_nTickDependenciesResolved(): number | undefined {
+    return readField(this.handle, 'CFuncRotator', 'm_nTickDependenciesResolved', 'int32') as number | undefined
+  }
+  set m_nTickDependenciesResolved(value: number | undefined) {
+    put(this, 'CFuncRotator', 'm_nTickDependenciesResolved', 'int32', value)
+  }
+
   get m_bStartedRotating(): boolean | undefined {
     return readField(this.handle, 'CFuncRotator', 'm_bStartedRotating', 'bool') as boolean | undefined
   }
@@ -13638,6 +13654,20 @@ export class CFuncRotator extends CBaseModelEntity {
   }
   set m_bQueueStop(value: boolean | undefined) {
     put(this, 'CFuncRotator', 'm_bQueueStop', 'bool', value)
+  }
+
+  get m_bIsImGuiLogging(): boolean | undefined {
+    return readField(this.handle, 'CFuncRotator', 'm_bIsImGuiLogging', 'bool') as boolean | undefined
+  }
+  set m_bIsImGuiLogging(value: boolean | undefined) {
+    put(this, 'CFuncRotator', 'm_bIsImGuiLogging', 'bool', value)
+  }
+
+  get m_bIsImGuiEntTextLogging(): boolean | undefined {
+    return readField(this.handle, 'CFuncRotator', 'm_bIsImGuiEntTextLogging', 'bool') as boolean | undefined
+  }
+  set m_bIsImGuiEntTextLogging(value: boolean | undefined) {
+    put(this, 'CFuncRotator', 'm_bIsImGuiEntTextLogging', 'bool', value)
   }
 
   inputPitch(value: number, activator?: number): boolean {
@@ -21366,6 +21396,13 @@ export class CCitadel_Ability_MeleeParry extends CCitadelBaseAbility {
     put(this, 'CCitadel_Ability_MeleeParry', 'm_flParryStartTime', 'float32', value)
   }
 
+  get m_flParryActiveTime(): number | undefined {
+    return readField(this.handle, 'CCitadel_Ability_MeleeParry', 'm_flParryActiveTime', 'float32') as number | undefined
+  }
+  set m_flParryActiveTime(value: number | undefined) {
+    put(this, 'CCitadel_Ability_MeleeParry', 'm_flParryActiveTime', 'float32', value)
+  }
+
   get m_bAttackParried(): boolean | undefined {
     return readField(this.handle, 'CCitadel_Ability_MeleeParry', 'm_bAttackParried', 'bool') as boolean | undefined
   }
@@ -23513,13 +23550,6 @@ export class CCitadel_Ability_Stomp extends CCitadelBaseAbility {
   }
   set m_vStompPos(value: Vector | undefined) {
     put(this, 'CCitadel_Ability_Stomp', 'm_vStompPos', 'vector', value)
-  }
-
-  get m_vStompDir(): Vector | undefined {
-    return readField(this.handle, 'CCitadel_Ability_Stomp', 'm_vStompDir', 'vector') as Vector | undefined
-  }
-  set m_vStompDir(value: Vector | undefined) {
-    put(this, 'CCitadel_Ability_Stomp', 'm_vStompDir', 'vector', value)
   }
 
   get m_vecStompedEnemies(): number[] {
@@ -28253,6 +28283,13 @@ export class CPathWithDynamicNodes extends CPathSimple {
   }
   set m_bIgnoreParentRotation(value: boolean | undefined) {
     put(this, 'CPathWithDynamicNodes', 'm_bIgnoreParentRotation', 'bool', value)
+  }
+
+  get m_bAlwaysReevaluateSpline(): boolean | undefined {
+    return readField(this.handle, 'CPathWithDynamicNodes', 'm_bAlwaysReevaluateSpline', 'bool') as boolean | undefined
+  }
+  set m_bAlwaysReevaluateSpline(value: boolean | undefined) {
+    put(this, 'CPathWithDynamicNodes', 'm_bAlwaysReevaluateSpline', 'bool', value)
   }
 }
 
@@ -37589,11 +37626,11 @@ export class CCitadelGameRules extends CTeamplayRules {
     put(this, 'CCitadelGameRules', 'm_nCorruptedPenaltySeed', 'uint32', value)
   }
 
-  get m_nNumCorruptedItemsLimit(): number | undefined {
-    return readField(this.handle, 'CCitadelGameRules', 'm_nNumCorruptedItemsLimit', 'int32') as number | undefined
+  get m_bChristmasBrokerDisabledByLobby(): boolean | undefined {
+    return readField(this.handle, 'CCitadelGameRules', 'm_bChristmasBrokerDisabledByLobby', 'bool') as boolean | undefined
   }
-  set m_nNumCorruptedItemsLimit(value: number | undefined) {
-    put(this, 'CCitadelGameRules', 'm_nNumCorruptedItemsLimit', 'int32', value)
+  set m_bChristmasBrokerDisabledByLobby(value: boolean | undefined) {
+    put(this, 'CCitadelGameRules', 'm_bChristmasBrokerDisabledByLobby', 'bool', value)
   }
 
   get m_nKothScoringTeam(): number | undefined {
@@ -37764,13 +37801,6 @@ export class CCitadelGameRules extends CTeamplayRules {
   }
   set m_bIsEarlyCrateGamestate(value: boolean | undefined) {
     put(this, 'CCitadelGameRules', 'm_bIsEarlyCrateGamestate', 'bool', value)
-  }
-
-  get m_nNumCorruptedItemShopSpawns(): number | undefined {
-    return readField(this.handle, 'CCitadelGameRules', 'm_nNumCorruptedItemShopSpawns', 'int32') as number | undefined
-  }
-  set m_nNumCorruptedItemShopSpawns(value: number | undefined) {
-    put(this, 'CCitadelGameRules', 'm_nNumCorruptedItemShopSpawns', 'int32', value)
   }
 
   get m_flGameTimeAllPlayersDisconnected(): number | undefined {
@@ -38479,6 +38509,7 @@ const tableCCitadelHideoutInteractableProp = {
   interact_distance: 'number',
   interact_style: 'integer',
   hideout_action: 'integer',
+  interact_particle: 'text',
   world_panel: 'text',
   world_panel_opacity_curve: 'text',
 } as const
@@ -38531,18 +38562,7 @@ export interface CCitadel_PickupItemSpawnerKeys extends CBaseAnimGraphKeys {}
 const keysCCitadel_PickupItemSpawner: KeyMap<CCitadel_PickupItemSpawnerKeys> = { base: keysCBaseAnimGraph, keys: {} }
 
 const tableCCitadel_NewYears_Fireworks = {
-  ShowDurationSeconds: 'integer',
   ShowDelaySeconds: 'integer',
-  FireworkIntervalMin: 'number',
-  FireworkIntervalMax: 'number',
-  FireworkParticle1: 'text',
-  FireworkParticle2: 'text',
-  FireworkParticle3: 'text',
-  FireworkParticle4: 'text',
-  FireworkParticle5: 'text',
-  FireworkParticle6: 'text',
-  FireworkParticle7: 'text',
-  FireworkParticle8: 'text',
   SoundName: 'text',
   StartSoundVerticalOffset: 'number',
 } as const
@@ -39626,6 +39646,7 @@ const tableCFuncMover = {
   distance_to_reach_zero_speed: 'number',
   disable_deceleration_to_stop: 'boolean',
   time_to_blend_to_new_orientation: 'number',
+  transition_orientation_correction_time: 'number',
   start_forward_sound: 'text',
   loop_forward_sound: 'text',
   stop_forward_sound: 'text',
@@ -40877,6 +40898,7 @@ const keysCPathSimple: KeyMap<CPathSimpleKeys> = { base: keysCBaseEntity, keys: 
 
 const tableCPathWithDynamicNodes = {
   preferred_direction: 'integer',
+  always_reevaluate_path: 'boolean',
 } as const
 export interface CPathWithDynamicNodesKeys extends CPathSimpleKeys, Typed<typeof tableCPathWithDynamicNodes> {}
 const keysCPathWithDynamicNodes: KeyMap<CPathWithDynamicNodesKeys> = { base: keysCPathSimple, keys: tableCPathWithDynamicNodes }

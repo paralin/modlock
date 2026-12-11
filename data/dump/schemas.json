@@ -1,5 +1,5 @@
 {
- "build": "6895",
+ "build": "6905",
  "classes": [
   {
    "name": "AnimationDecodeDebugDumpElement_t",
@@ -75678,7 +75678,7 @@
     },
     {
      "name": "m_vecAbilityNames",
-     "type": "CUtlVector\u003c CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlVector\u003c CSubclassName\u003c 5 \u003e \u003e",
      "offset": 8
     }
    ],
@@ -77424,7 +77424,7 @@
    "fields": [
     {
      "name": "m_mapBoundAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 760
     },
     {
@@ -85625,7 +85625,7 @@
   {
    "name": "CAbilityMeleeParryVData",
    "module": "server",
-   "size": 5056,
+   "size": 5064,
    "alignment": 8,
    "bases": [
     {
@@ -85665,19 +85665,24 @@
      "offset": 4244
     },
     {
-     "name": "m_flBossVictimNoMeleeTime",
+     "name": "m_flHoldExtensionTime",
      "type": "float32",
      "offset": 4248
     },
     {
-     "name": "m_flBossVictimCalmTime",
+     "name": "m_flBossVictimNoMeleeTime",
      "type": "float32",
      "offset": 4252
     },
     {
+     "name": "m_flBossVictimCalmTime",
+     "type": "float32",
+     "offset": 4256
+    },
+    {
      "name": "m_SuccessfulParryParticle",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 4256,
+     "offset": 4264,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -85685,17 +85690,17 @@
     {
      "name": "m_SuccessfulAbilityParryParticle",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 4480
+     "offset": 4488
     },
     {
      "name": "m_ActiveParryParticle",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 4704
+     "offset": 4712
     },
     {
      "name": "m_strSuccessfulParrySound",
      "type": "CSoundEventName",
-     "offset": 4928,
+     "offset": 4936,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -85703,12 +85708,12 @@
     {
      "name": "m_strSuccessfulParryTrooperSound",
      "type": "CSoundEventName",
-     "offset": 4944
+     "offset": 4952
     },
     {
      "name": "m_ParryActiveModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 4960,
+     "offset": 4968,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -85716,27 +85721,27 @@
     {
      "name": "m_ParryVictimModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 4976
+     "offset": 4984
     },
     {
      "name": "m_ParryCooldownModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 4992
+     "offset": 5000
     },
     {
      "name": "m_ParryEndVisualModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 5008
+     "offset": 5016
     },
     {
      "name": "m_ParryBossVictimNoMeleeModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 5024
+     "offset": 5032
     },
     {
      "name": "m_ParryBossVictimCalmModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
-     "offset": 5040
+     "offset": 5048
     }
    ],
    "metadata": [
@@ -92260,7 +92265,7 @@
    "fields": [
     {
      "name": "m_AbilityToTrigger",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 4224
     },
     {
@@ -95191,7 +95196,7 @@
    "fields": [
     {
      "name": "m_AbilityToTrigger",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 4224,
      "metadata": [
       "MPropertyDescription"
@@ -98643,7 +98648,7 @@
   {
    "name": "CCitadelEventDefinition",
    "module": "server",
-   "size": 496,
+   "size": 536,
    "alignment": 8,
    "bases": [
     {
@@ -98666,6 +98671,11 @@
      "name": "m_vecPlayerPawnModifiers",
      "type": "CUtlVector\u003c CitadelEventPawnModifier_t \u003e",
      "offset": 472
+    },
+    {
+     "name": "m_MusicCueOverrides",
+     "type": "CUtlOrderedMap\u003c EMusicState_t, CitadelMusicCueData_t \u003e",
+     "offset": 496
     }
    ],
    "metadata": [
@@ -98697,7 +98707,7 @@
   {
    "name": "CCitadelFamiliarClonePlayerPawn",
    "module": "server",
-   "size": 8736,
+   "size": 8720,
    "alignment": 16,
    "bases": [
     {
@@ -98709,7 +98719,7 @@
     {
      "name": "m_hFamiliar",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 8728
+     "offset": 8712
     }
    ]
   },
@@ -98781,7 +98791,7 @@
   {
    "name": "CCitadelGameRules",
    "module": "server",
-   "size": 10736,
+   "size": 10744,
    "alignment": 255,
    "bases": [
     {
@@ -98793,517 +98803,512 @@
     {
      "name": "m_bFreezePeriod",
      "type": "bool",
-     "offset": 224
+     "offset": 248
     },
     {
      "name": "m_fLevelStartTime",
      "type": "GameTime_t",
-     "offset": 228
+     "offset": 252
     },
     {
      "name": "m_flGameStartTime",
      "type": "GameTime_t",
-     "offset": 232
+     "offset": 256
     },
     {
      "name": "m_flGameStateStartTime",
      "type": "GameTime_t",
-     "offset": 236
+     "offset": 260
     },
     {
      "name": "m_flGameStateEndTime",
      "type": "GameTime_t",
-     "offset": 240
+     "offset": 264
     },
     {
      "name": "m_flRoundStartTime",
      "type": "GameTime_t",
-     "offset": 244
+     "offset": 268
     },
     {
      "name": "m_flPlayOfTheGameStateEndTime",
      "type": "float32",
-     "offset": 248
+     "offset": 272
     },
     {
      "name": "m_eGameState",
      "type": "EGameState",
-     "offset": 252
+     "offset": 276
     },
     {
      "name": "m_hTowerAmber",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 256
+     "offset": 280
     },
     {
      "name": "m_hTowerSapphire",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 260
+     "offset": 284
     },
     {
      "name": "m_bEnemyInAmberBase",
      "type": "bool",
-     "offset": 264
+     "offset": 288
     },
     {
      "name": "m_bEnemyInSapphireBase",
      "type": "bool",
-     "offset": 265
+     "offset": 289
     },
     {
      "name": "m_bEnemyPlayersInAmberBase",
      "type": "bool",
-     "offset": 266
+     "offset": 290
     },
     {
      "name": "m_bEnemyPlayersInSapphireBase",
      "type": "bool",
-     "offset": 267
+     "offset": 291
     },
     {
      "name": "m_vMinimapMins",
      "type": "VectorWS",
-     "offset": 268
+     "offset": 292
     },
     {
      "name": "m_vMinimapMaxs",
      "type": "VectorWS",
-     "offset": 280
+     "offset": 304
     },
     {
      "name": "m_bMatchSafeToAbandon",
      "type": "bool",
-     "offset": 292
+     "offset": 316
     },
     {
      "name": "m_bMatchNotScored",
      "type": "bool",
-     "offset": 293
+     "offset": 317
     },
     {
      "name": "m_tAbandonTriggerEarlyTime",
      "type": "GameTime_t",
-     "offset": 296
+     "offset": 320
     },
     {
      "name": "m_bAbandonTriggerSapphire",
      "type": "bool",
-     "offset": 300
+     "offset": 324
     },
     {
      "name": "m_bAbandonTriggerAmber",
      "type": "bool",
-     "offset": 301
+     "offset": 325
     },
     {
      "name": "m_eMatchMode",
      "type": "ECitadelMatchMode",
-     "offset": 304
+     "offset": 328
     },
     {
      "name": "m_eGameMode",
      "type": "ECitadelGameMode",
-     "offset": 308
+     "offset": 332
     },
     {
      "name": "m_unSpectatorCount",
      "type": "uint32",
-     "offset": 312
+     "offset": 336
     },
     {
      "name": "m_unExpectedPlayerCount",
      "type": "uint32",
-     "offset": 316
+     "offset": 340
     },
     {
      "name": "m_nHideoutOwner",
      "type": "uint32",
-     "offset": 320
+     "offset": 344
     },
     {
      "name": "m_hTrooperMinimap",
      "type": "CHandle\u003c CCitadelTrooperMinimap \u003e",
-     "offset": 324
+     "offset": 348
     },
     {
      "name": "m_iWinningTeam",
      "type": "int32",
-     "offset": 328
+     "offset": 352
     },
     {
      "name": "m_vecBannedHeroes",
      "type": "CNetworkUtlVectorBase\u003c HeroID_t \u003e",
-     "offset": 336
+     "offset": 360
     },
     {
      "name": "m_nCorruptedPenaltySeed",
      "type": "uint32",
-     "offset": 360
+     "offset": 384
     },
     {
-     "name": "m_nNumCorruptedItemsLimit",
-     "type": "int32",
-     "offset": 364
+     "name": "m_bChristmasBrokerDisabledByLobby",
+     "type": "bool",
+     "offset": 388
     },
     {
      "name": "m_vecTeamKothStates",
      "type": "CUtlVectorEmbeddedNetworkVar\u003c TeamKothState_t \u003e",
-     "offset": 368
+     "offset": 392
     },
     {
      "name": "m_nKothScoringTeam",
      "type": "int32",
-     "offset": 664
+     "offset": 688
     },
     {
      "name": "m_timeKothScoring",
      "type": "GameTime_t",
-     "offset": 668
+     "offset": 692
     },
     {
      "name": "m_timeKothCashInStarted",
      "type": "GameTime_t",
-     "offset": 672
+     "offset": 696
     },
     {
      "name": "m_timeKothGiveUp",
      "type": "GameTime_t",
-     "offset": 676
+     "offset": 700
     },
     {
      "name": "m_nAmberGold",
      "type": "int32",
-     "offset": 680
+     "offset": 704
     },
     {
      "name": "m_nSapphireGold",
      "type": "int32",
-     "offset": 684
+     "offset": 708
     },
     {
      "name": "m_nKothTrailingTeam",
      "type": "int32",
-     "offset": 688
+     "offset": 712
     },
     {
      "name": "m_nKothTrailingBonusGold",
      "type": "int32",
-     "offset": 692
+     "offset": 716
     },
     {
      "name": "m_vKothCashInCurrentLocation",
      "type": "VectorWS",
-     "offset": 696
+     "offset": 720
     },
     {
      "name": "m_hCurrentHeroDrafterRebels",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 708
+     "offset": 732
     },
     {
      "name": "m_hCurrentHeroDrafterCombine",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 712
+     "offset": 736
     },
     {
      "name": "m_bDontUploadStats",
      "type": "bool",
-     "offset": 716
+     "offset": 740
     },
     {
      "name": "m_bIsEndGameTest",
      "type": "bool",
-     "offset": 717
+     "offset": 741
     },
     {
      "name": "m_bSpawnedBots",
      "type": "bool",
-     "offset": 800
+     "offset": 824
     },
     {
      "name": "m_bGuideBotAssigned",
      "type": "bool",
-     "offset": 801
+     "offset": 825
     },
     {
      "name": "m_timeLastSpawnCrates",
      "type": "float32",
-     "offset": 804
+     "offset": 828
     },
     {
      "name": "m_timeNextKothSpawn",
      "type": "float32",
-     "offset": 808
+     "offset": 832
     },
     {
      "name": "m_timeNextKothSpawnWindowTime",
      "type": "float32",
-     "offset": 812
+     "offset": 836
     },
     {
      "name": "m_vNextKothLocation",
      "type": "VectorWS",
-     "offset": 816
+     "offset": 840
     },
     {
      "name": "m_vKothSpawnLocationDeck",
      "type": "CUtlVector\u003c VectorWS \u003e",
-     "offset": 832
+     "offset": 856
     },
     {
      "name": "m_nKothSpawnWarnings",
      "type": "int32",
-     "offset": 856
+     "offset": 880
     },
     {
      "name": "m_bNotifiedClientsOfNextCrateSpawn",
      "type": "bool",
-     "offset": 860
+     "offset": 884
     },
     {
      "name": "m_bEarlyCratesSpawned",
      "type": "bool",
-     "offset": 861
+     "offset": 885
     },
     {
      "name": "m_bIsEarlyCrateGamestate",
      "type": "bool",
-     "offset": 862
-    },
-    {
-     "name": "m_nNumCorruptedItemShopSpawns",
-     "type": "int32",
-     "offset": 864
+     "offset": 886
     },
     {
      "name": "m_flGameTimeAllPlayersDisconnected",
      "type": "GameTime_t",
-     "offset": 912
+     "offset": 920
     },
     {
      "name": "m_nNextHeroDraftPosition",
      "type": "int32",
-     "offset": 916
+     "offset": 924
     },
     {
      "name": "m_CheckIdleTimer",
      "type": "CountdownTimer",
-     "offset": 5608
+     "offset": 5616
     },
     {
      "name": "m_CheckCheatersTimer",
      "type": "CountdownTimer",
-     "offset": 5632
+     "offset": 5640
     },
     {
      "name": "m_flTimeScaleStart",
      "type": "GameTime_t",
-     "offset": 6008
+     "offset": 6016
     },
     {
      "name": "m_flTimeScaleEndTime",
      "type": "GameTime_t",
-     "offset": 6012
+     "offset": 6020
     },
     {
      "name": "m_flTimeScaleRampInEndTime",
      "type": "GameTime_t",
-     "offset": 6016
+     "offset": 6024
     },
     {
      "name": "m_flTimeScaleRampOutStartTime",
      "type": "GameTime_t",
-     "offset": 6020
+     "offset": 6028
     },
     {
      "name": "m_flTimeScaleRampInTime",
      "type": "float32",
-     "offset": 6024
+     "offset": 6032
     },
     {
      "name": "m_flTimeScaleDuration",
      "type": "float32",
-     "offset": 6028
+     "offset": 6036
     },
     {
      "name": "m_flTimeScaleRampOutTime",
      "type": "float32",
-     "offset": 6032
+     "offset": 6040
     },
     {
      "name": "m_flTimeScale",
      "type": "float32",
-     "offset": 6036
+     "offset": 6044
     },
     {
      "name": "m_flOriginalTimeScale",
      "type": "float32",
-     "offset": 6040
+     "offset": 6048
     },
     {
      "name": "m_bTimeScaleActive",
      "type": "bool",
-     "offset": 6044
+     "offset": 6052
     },
     {
      "name": "m_iMidbossKillCount",
      "type": "int32",
-     "offset": 6048
+     "offset": 6056
     },
     {
      "name": "m_iAmberRejuvCount",
      "type": "int32",
-     "offset": 6052
+     "offset": 6060
     },
     {
      "name": "m_iSapphireRejuvCount",
      "type": "int32",
-     "offset": 6056
+     "offset": 6064
     },
     {
      "name": "m_tAmberRejuvExpireTime",
      "type": "GameTime_t",
-     "offset": 6060
+     "offset": 6068
     },
     {
      "name": "m_tSapphireRejuvExpireTime",
      "type": "GameTime_t",
-     "offset": 6064
+     "offset": 6072
     },
     {
      "name": "m_tNextMidBossSpawnTime",
      "type": "float32",
-     "offset": 6068
+     "offset": 6076
     },
     {
      "name": "m_vecNeutralCampTimerOrigins",
      "type": "CNetworkUtlVectorBase\u003c VectorWS \u003e",
-     "offset": 6072
+     "offset": 6080
     },
     {
      "name": "m_vecNeutralCampNextSpawnTimes",
      "type": "CNetworkUtlVectorBase\u003c float32 \u003e",
-     "offset": 6096
+     "offset": 6104
     },
     {
      "name": "m_vecNeutralCampTimerIsMidBoss",
      "type": "CNetworkUtlVectorBase\u003c bool \u003e",
-     "offset": 6120
+     "offset": 6128
     },
     {
      "name": "m_bServerPaused",
      "type": "bool",
-     "offset": 10176
+     "offset": 10184
     },
     {
      "name": "m_iPauseTeam",
      "type": "int32",
-     "offset": 10180
+     "offset": 10188
     },
     {
      "name": "m_nMatchClockUpdateTick",
      "type": "int32",
-     "offset": 10184
+     "offset": 10192
     },
     {
      "name": "m_flMatchClockAtLastUpdate",
      "type": "float32",
-     "offset": 10188
+     "offset": 10196
     },
     {
      "name": "m_flPauseTime",
      "type": "float64",
-     "offset": 10192
+     "offset": 10200
     },
     {
      "name": "m_pausingPlayerId",
      "type": "CPlayerSlot",
-     "offset": 10200
+     "offset": 10208
     },
     {
      "name": "m_unpausingPlayerId",
      "type": "CPlayerSlot",
-     "offset": 10204
+     "offset": 10212
     },
     {
      "name": "m_fPauseRawTime",
      "type": "float32",
-     "offset": 10208
+     "offset": 10216
     },
     {
      "name": "m_fPauseCurTime",
      "type": "float32",
-     "offset": 10212
+     "offset": 10220
     },
     {
      "name": "m_fUnpauseRawTime",
      "type": "float32",
-     "offset": 10216
+     "offset": 10224
     },
     {
      "name": "m_fUnpauseCurTime",
      "type": "float32",
-     "offset": 10220
+     "offset": 10228
     },
     {
      "name": "m_nLastPreGameCount",
      "type": "int32",
-     "offset": 10304
+     "offset": 10312
     },
     {
      "name": "m_eGGTeam",
      "type": "int32",
-     "offset": 10308
+     "offset": 10316
     },
     {
      "name": "m_flGGEndsAtTime",
      "type": "GameTime_t",
-     "offset": 10312
+     "offset": 10320
     },
     {
      "name": "m_bGGMarkAsNotScored",
      "type": "bool",
-     "offset": 10316
+     "offset": 10324
     },
     {
      "name": "m_unMatchID",
      "type": "MatchID_t",
-     "offset": 10320
+     "offset": 10328
     },
     {
      "name": "m_ExperimentTokenHashCode",
      "type": "uint32",
-     "offset": 10328
+     "offset": 10336
     },
     {
      "name": "m_nPlayerDeathEventID",
      "type": "int32",
-     "offset": 10332
+     "offset": 10340
     },
     {
      "name": "m_nReplayChangedEvent",
      "type": "int32",
-     "offset": 10336
+     "offset": 10344
     },
     {
      "name": "m_nGameOverEvent",
      "type": "int32",
-     "offset": 10340
+     "offset": 10348
     },
     {
      "name": "m_flHeroDiedTime",
      "type": "GameTime_t",
-     "offset": 10376
+     "offset": 10384
     },
     {
      "name": "m_pPlayOfTheGame",
      "type": "CCitadelPlayOfTheGame*",
-     "offset": 10384
+     "offset": 10392
     },
     {
      "name": "m_tStreetBrawl",
      "type": "CStreetBrawlController",
-     "offset": 10400
+     "offset": 10408
     }
    ]
   },
@@ -99689,14 +99694,19 @@
      "offset": 3656
     },
     {
-     "name": "m_strWorldPanelEntity",
+     "name": "m_strInteractParticle",
      "type": "CUtlString",
      "offset": 3664
     },
     {
-     "name": "m_strOpacityCurveString",
+     "name": "m_strWorldPanelEntity",
      "type": "CUtlString",
      "offset": 3672
+    },
+    {
+     "name": "m_strOpacityCurveString",
+     "type": "CUtlString",
+     "offset": 3680
     }
    ]
   },
@@ -100226,7 +100236,7 @@
    "fields": [
     {
      "name": "m_AbilityProjectile",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 288
     },
     {
@@ -102412,7 +102422,7 @@
   {
    "name": "CCitadelPlayerPawn",
    "module": "server",
-   "size": 8720,
+   "size": 8704,
    "alignment": 16,
    "bases": [
     {
@@ -102542,424 +102552,419 @@
      "offset": 4064
     },
     {
-     "name": "m_sHeroBuildSerialized",
-     "type": "CUtlString",
-     "offset": 4072
-    },
-    {
      "name": "m_hViewEntityForObserver",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 4080
+     "offset": 4068
     },
     {
      "name": "m_bNetworkDisconnected",
      "type": "bool",
-     "offset": 4084
+     "offset": 4072
     },
     {
      "name": "m_bLearningAbility",
      "type": "bool",
-     "offset": 4085
+     "offset": 4073
     },
     {
      "name": "m_nFlashStartTick",
      "type": "int32",
-     "offset": 4088
+     "offset": 4076
     },
     {
      "name": "m_nFlashMaxStartTick",
      "type": "int32",
-     "offset": 4092
+     "offset": 4080
     },
     {
      "name": "m_nFlashFadeStartTick",
      "type": "int32",
-     "offset": 4096
+     "offset": 4084
     },
     {
      "name": "m_nFlashEndTick",
      "type": "int32",
-     "offset": 4100
+     "offset": 4088
     },
     {
      "name": "m_nFlashMaxAlpha",
      "type": "int8",
-     "offset": 4104
+     "offset": 4092
     },
     {
      "name": "m_nDeducedLane",
      "type": "int32",
-     "offset": 4108
+     "offset": 4096
     },
     {
      "name": "m_hEnemyPlayerPrimaryAimTarget",
      "type": "CPlayerSlot",
-     "offset": 4112
+     "offset": 4100
     },
     {
      "name": "m_iEnemyPlayerAimTargetBitVec",
      "type": "uint64",
-     "offset": 4120
+     "offset": 4104
     },
     {
      "name": "m_ItemDraftRoundState",
      "type": "ItemDraftRoundState_t",
-     "offset": 4128
+     "offset": 4112
     },
     {
      "name": "m_nStreetBrawlCorruptionsAvailable",
      "type": "int32",
-     "offset": 4264
+     "offset": 4248
     },
     {
      "name": "m_tLastRevealTime",
      "type": "GameTime_t",
-     "offset": 4296
+     "offset": 4272
     },
     {
      "name": "m_tLastPlayerRevealTime",
      "type": "GameTime_t",
-     "offset": 4300
+     "offset": 4276
     },
     {
      "name": "m_bDismissedReportCard",
      "type": "bool",
-     "offset": 4304
+     "offset": 4280
     },
     {
      "name": "m_flCurrentHealingAmount",
      "type": "float32",
-     "offset": 4308
+     "offset": 4284
     },
     {
      "name": "m_hAbilityRequiresDebounce",
      "type": "CHandle\u003c CCitadelBaseAbility \u003e",
-     "offset": 4312
+     "offset": 4288
     },
     {
      "name": "m_CCitadelAbilityComponent",
      "type": "CCitadelAbilityComponent",
-     "offset": 4320
+     "offset": 4296
     },
     {
      "name": "m_CCitadelHeroComponent",
      "type": "CCitadelHeroComponent",
-     "offset": 4944
+     "offset": 4920
     },
     {
      "name": "m_CCitadelRegenComponent",
      "type": "CCitadelRegenComponent",
-     "offset": 5008
+     "offset": 4984
     },
     {
      "name": "m_CCitadelMinimapComponent",
      "type": "CCitadelMinimapComponent",
-     "offset": 5360
+     "offset": 5336
     },
     {
      "name": "m_bHasShopOpen",
      "type": "bool",
-     "offset": 5392
+     "offset": 5368
     },
     {
      "name": "m_eCurrentPingLocation",
      "type": "ECitadelPingLocation_t",
-     "offset": 5396
+     "offset": 5372
     },
     {
      "name": "m_flLastRegenThinkTime",
      "type": "float32",
-     "offset": 7128
+     "offset": 7104
     },
     {
      "name": "m_nBulletsFiredAtUs",
      "type": "int32",
-     "offset": 7192
+     "offset": 7184
     },
     {
      "name": "m_nBulletsHitOnUs",
      "type": "int32",
-     "offset": 7196
+     "offset": 7188
     },
     {
      "name": "m_nHeadshotsOnUs",
      "type": "int32",
-     "offset": 7200
+     "offset": 7192
     },
     {
      "name": "m_flLastGameStatsRecorded",
      "type": "GameTime_t",
-     "offset": 7204
+     "offset": 7196
     },
     {
      "name": "m_flUnusedGoldRemainder",
      "type": "float32",
-     "offset": 7208
+     "offset": 7200
     },
     {
      "name": "m_flUnusedAbilityRemainder",
      "type": "float32",
-     "offset": 7212
+     "offset": 7204
     },
     {
      "name": "m_nBulletsFiredAtEnemyHeroes",
      "type": "int32",
-     "offset": 7216
+     "offset": 7208
     },
     {
      "name": "m_nBulletsHitOnEnemyHeroes",
      "type": "int32",
-     "offset": 7220
+     "offset": 7212
     },
     {
      "name": "m_nHeadshotsOnEnemyHeroes",
      "type": "int32",
-     "offset": 7224
+     "offset": 7216
     },
     {
      "name": "m_nLuckyShotsOnEnemyHeroes",
      "type": "int32",
-     "offset": 7228
+     "offset": 7220
     },
     {
      "name": "m_nBulletsHitOnImmobileEnemyHeroes",
      "type": "int32",
-     "offset": 7232
+     "offset": 7224
     },
     {
      "name": "m_nHeadshotsOnImmobileEnemyHeroes",
      "type": "int32",
-     "offset": 7236
+     "offset": 7228
     },
     {
      "name": "m_hEnemyHeroClientAimedAtAttackTime",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 7240
+     "offset": 7232
     },
     {
      "name": "m_bHasOverrideSpawnPos",
      "type": "bool",
-     "offset": 7244
+     "offset": 7236
     },
     {
      "name": "m_vecOverrideSpawnPos",
      "type": "VectorWS",
-     "offset": 7248
+     "offset": 7240
     },
     {
      "name": "m_iTrooperWaveEventCount",
      "type": "int32",
-     "offset": 7260
+     "offset": 7252
     },
     {
      "name": "m_iTrooperWaveNumber",
      "type": "int32",
-     "offset": 7264
+     "offset": 7256
     },
     {
      "name": "m_iPrevTrooperWaveEventCount",
      "type": "int32",
-     "offset": 7268
+     "offset": 7260
     },
     {
      "name": "m_iPrevTrooperWaveNumber",
      "type": "int32",
-     "offset": 7272
+     "offset": 7264
     },
     {
      "name": "m_bHasStartedPlaying",
      "type": "bool",
-     "offset": 7276
+     "offset": 7268
     },
     {
      "name": "m_hRevengeTarget",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 7280
+     "offset": 7272
     },
     {
      "name": "m_flLastHurtTimeByEnemyHero",
      "type": "GameTime_t",
-     "offset": 7300
+     "offset": 7292
     },
     {
      "name": "m_flLastHurtByNeutral",
      "type": "GameTime_t",
-     "offset": 7304
+     "offset": 7296
     },
     {
      "name": "m_flLastHurtByEnemyNPC",
      "type": "GameTime_t",
-     "offset": 7308
+     "offset": 7300
     },
     {
      "name": "m_flLastTimeLookedAtByDirector",
      "type": "GameTime_t",
-     "offset": 7312
+     "offset": 7304
     },
     {
      "name": "m_ragdollDamage",
      "type": "CTakeDamageResult",
-     "offset": 7320
+     "offset": 7312
     },
     {
      "name": "m_sInCombat",
      "type": "CCitadelRecentDamage",
-     "offset": 7520
+     "offset": 7512
     },
     {
      "name": "m_sPlayerDamageTaken",
      "type": "CCitadelRecentDamage",
-     "offset": 7544
+     "offset": 7536
     },
     {
      "name": "m_sPlayerDamageDealt",
      "type": "CCitadelRecentDamage",
-     "offset": 7568
+     "offset": 7560
     },
     {
      "name": "m_eZipLineLaneColor",
      "type": "CMsgLaneColor",
-     "offset": 7780
+     "offset": 7772
     },
     {
      "name": "m_nMapDistrictTrigger",
      "type": "CEntityIndex",
-     "offset": 7784
+     "offset": 7776
     },
     {
      "name": "m_nMapDistrictLocation",
      "type": "int8",
-     "offset": 7788
+     "offset": 7780
     },
     {
      "name": "m_bCanBecomeRagdoll",
      "type": "bool",
-     "offset": 7789
+     "offset": 7781
     },
     {
      "name": "m_blindUntilTime",
      "type": "float32",
-     "offset": 7792
+     "offset": 7784
     },
     {
      "name": "m_blindStartTime",
      "type": "float32",
-     "offset": 7796
+     "offset": 7788
     },
     {
      "name": "m_nSuccessiveDucks",
      "type": "int8",
-     "offset": 7800
+     "offset": 7792
     },
     {
      "name": "m_flLastDuckTime",
      "type": "GameTime_t",
-     "offset": 7804
+     "offset": 7796
     },
     {
      "name": "m_flPredTimeSlowedStart",
      "type": "GameTime_t",
-     "offset": 7808
+     "offset": 7800
     },
     {
      "name": "m_flPredTimeSlowedEnd",
      "type": "GameTime_t",
-     "offset": 7812
+     "offset": 7804
     },
     {
      "name": "m_flPredSlowSpeed",
      "type": "float32",
-     "offset": 7816
+     "offset": 7808
     },
     {
      "name": "m_flTimeSlowedStart",
      "type": "GameTime_t[4]",
-     "offset": 7820
+     "offset": 7812
     },
     {
      "name": "m_flTimeSlowedEnd",
      "type": "GameTime_t[4]",
-     "offset": 7836
+     "offset": 7828
     },
     {
      "name": "m_flSlowSpeed",
      "type": "float32[4]",
-     "offset": 7852
+     "offset": 7844
     },
     {
      "name": "m_flForceInCombatAnimsUntilTime",
      "type": "GameTime_t",
-     "offset": 7868
+     "offset": 7860
     },
     {
      "name": "m_arrPreventAbilityLearning",
      "type": "bool[4]",
-     "offset": 7872
+     "offset": 7864
     },
     {
      "name": "m_iCurSlowSlot",
      "type": "int32",
-     "offset": 7876
+     "offset": 7868
     },
     {
      "name": "m_nRespawnParticleIndex",
      "type": "ParticleIndex_t",
-     "offset": 7884
+     "offset": 7876
     },
     {
      "name": "m_nShoppingParticle",
      "type": "ParticleIndex_t",
-     "offset": 7888
+     "offset": 7880
     },
     {
      "name": "m_pBot",
      "type": "CCitadelPlayerBot*",
-     "offset": 7936
+     "offset": 7928
     },
     {
      "name": "m_bLocoLeanTriggeredForDirection",
      "type": "bool",
-     "offset": 8584
+     "offset": 8576
     },
     {
      "name": "m_bLocoRunToStopCanTrigger",
      "type": "bool",
-     "offset": 8585
+     "offset": 8577
     },
     {
      "name": "m_flCrouchFraction",
      "type": "float32",
-     "offset": 8588
+     "offset": 8580
     },
     {
      "name": "m_flCrouchSpeed",
      "type": "float32",
-     "offset": 8592
+     "offset": 8584
     },
     {
      "name": "m_fidgetTime",
      "type": "GameTime_t",
-     "offset": 8596
+     "offset": 8588
     },
     {
      "name": "m_vShootTestOffsetStanding",
      "type": "Vector",
-     "offset": 8600
+     "offset": 8592
     },
     {
      "name": "m_vShootTestOffsetCrouching",
      "type": "Vector",
-     "offset": 8612
+     "offset": 8604
     },
     {
      "name": "m_leanStartTime",
      "type": "GameTime_t",
-     "offset": 8624
+     "offset": 8616
     },
     {
      "name": "m_nLastUnpredictableMovementTick",
      "type": "GameTick_t",
-     "offset": 8636
+     "offset": 8628
     }
    ]
   },
@@ -106265,19 +106270,12 @@
   {
    "name": "CCitadel_Ability_AbilityName",
    "module": "server",
-   "size": 5312,
+   "size": 5304,
    "alignment": 8,
    "bases": [
     {
      "name": "CCitadelBaseTriggerAbility",
      "module": "server"
-    }
-   ],
-   "fields": [
-    {
-     "name": "m_hDoorwayAbility",
-     "type": "CCitadel_Ability_Doorman_Doorway*",
-     "offset": 5304
     }
    ]
   },
@@ -106846,7 +106844,7 @@
     },
     {
      "name": "m_mapEmpoweredAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 4256,
      "metadata": [
       "MPropertyStartGroup"
@@ -107054,7 +107052,7 @@
   {
    "name": "CCitadel_Ability_Artist_HomingProjectile",
    "module": "server",
-   "size": 7264,
+   "size": 7088,
    "alignment": 8,
    "bases": [
     {
@@ -112345,7 +112343,7 @@
    "fields": [
     {
      "name": "m_mapChessAbilities",
-     "type": "CUtlOrderedMap\u003c EChessPieceType, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EChessPieceType, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 4224,
      "metadata": [
       "MPropertyStartGroup"
@@ -118323,7 +118321,7 @@
   {
    "name": "CCitadel_Ability_Frank_Revive",
    "module": "server",
-   "size": 7432,
+   "size": 7256,
    "alignment": 8,
    "bases": [
     {
@@ -118357,7 +118355,7 @@
   {
    "name": "CCitadel_Ability_Frank_ReviveVData",
    "module": "server",
-   "size": 5648,
+   "size": 5664,
    "alignment": 8,
    "bases": [
     {
@@ -118429,6 +118427,11 @@
      "name": "m_DashSlowModifier",
      "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
      "offset": 5632
+    },
+    {
+     "name": "m_ReviveCooldownBuffModifier",
+     "type": "CEmbeddedSubclass\u003c CCitadelModifier \u003e",
+     "offset": 5648
     }
    ],
    "metadata": [
@@ -121406,7 +121409,7 @@
   {
    "name": "CCitadel_Ability_MeleeParry",
    "module": "server",
-   "size": 5832,
+   "size": 5840,
    "alignment": 8,
    "bases": [
     {
@@ -121426,14 +121429,19 @@
      "offset": 5292
     },
     {
+     "name": "m_flParryActiveTime",
+     "type": "float32",
+     "offset": 5296
+    },
+    {
      "name": "m_bAttackParried",
      "type": "bool",
-     "offset": 5296
+     "offset": 5300
     },
     {
      "name": "m_flParrySuccessEndTime",
      "type": "GameTime_t",
-     "offset": 5300
+     "offset": 5304
     }
    ]
   },
@@ -124159,7 +124167,7 @@
     },
     {
      "name": "m_NewWeaponAbility",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 4288,
      "metadata": [
       "MPropertyStartGroup"
@@ -125423,7 +125431,7 @@
     },
     {
      "name": "m_NewWeaponAbility",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 4256,
      "metadata": [
       "MPropertyStartGroup"
@@ -127887,7 +127895,7 @@
   {
    "name": "CCitadel_Ability_ShieldedSentry",
    "module": "server",
-   "size": 7816,
+   "size": 7464,
    "alignment": 8,
    "bases": [
     {
@@ -129139,7 +129147,7 @@
   {
    "name": "CCitadel_Ability_StickyBomb",
    "module": "server",
-   "size": 6896,
+   "size": 6928,
    "alignment": 8,
    "bases": [
     {
@@ -129173,7 +129181,7 @@
   {
    "name": "CCitadel_Ability_Stomp",
    "module": "server",
-   "size": 7096,
+   "size": 7088,
    "alignment": 8,
    "bases": [
     {
@@ -129188,14 +129196,9 @@
      "offset": 5288
     },
     {
-     "name": "m_vStompDir",
-     "type": "Vector",
-     "offset": 5300
-    },
-    {
      "name": "m_vecStompedEnemies",
      "type": "CUtlVector\u003c CHandle\u003c CBaseEntity \u003e \u003e",
-     "offset": 5312
+     "offset": 5304
     }
    ]
   },
@@ -131994,7 +131997,7 @@
   {
    "name": "CCitadel_Ability_TrooperZipLine",
    "module": "server",
-   "size": 9040,
+   "size": 9048,
    "alignment": 8,
    "bases": [
     {
@@ -135055,7 +135058,7 @@
   {
    "name": "CCitadel_Ability_ZipLine",
    "module": "server",
-   "size": 9040,
+   "size": 9048,
    "alignment": 8,
    "bases": [
     {
@@ -135097,117 +135100,117 @@
     {
      "name": "m_flTimeStartZipping",
      "type": "GameTime_t",
-     "offset": 8864
+     "offset": 8872
     },
     {
      "name": "m_flTimeForKnockdownProtection",
      "type": "GameTime_t",
-     "offset": 8868
+     "offset": 8876
     },
     {
      "name": "m_flTimeStopZipping",
      "type": "GameTime_t",
-     "offset": 8872
+     "offset": 8880
     },
     {
      "name": "m_flCasterSpeed",
      "type": "float32",
-     "offset": 8876
+     "offset": 8884
     },
     {
      "name": "m_vecInitialVel",
      "type": "CNetworkVelocityVector",
-     "offset": 8880
+     "offset": 8888
     },
     {
      "name": "m_vecAttachPoint",
      "type": "VectorWS",
-     "offset": 8928
+     "offset": 8936
     },
     {
      "name": "m_pPrevNode",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 8940
+     "offset": 8948
     },
     {
      "name": "m_pNextNode",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 8944
+     "offset": 8952
     },
     {
      "name": "m_flTimeEnterState",
      "type": "GameTime_t",
-     "offset": 8948
+     "offset": 8956
     },
     {
      "name": "m_flLatchTime",
      "type": "GameTime_t",
-     "offset": 8952
+     "offset": 8960
     },
     {
      "name": "m_flDamagedTime",
      "type": "GameTime_t",
-     "offset": 8956
+     "offset": 8964
     },
     {
      "name": "m_eAttachState",
      "type": "EAttachState_t",
-     "offset": 8960
+     "offset": 8968
     },
     {
      "name": "m_iAttachedZipLineLane",
      "type": "int32",
-     "offset": 8964
+     "offset": 8972
     },
     {
      "name": "m_bDroppedFromZipline",
      "type": "bool",
-     "offset": 8968
+     "offset": 8976
     },
     {
      "name": "m_hAttachZipLine",
      "type": "AttachmentHandle_t",
-     "offset": 8969
+     "offset": 8977
     },
     {
      "name": "m_hZiplineLatchEffectHandle",
      "type": "AttachmentHandle_t",
-     "offset": 8970
+     "offset": 8978
     },
     {
      "name": "m_vAttachZipLineOffset",
      "type": "Vector",
-     "offset": 8972
+     "offset": 8980
     },
     {
      "name": "m_flZiplineAirDrag",
      "type": "float32",
-     "offset": 8984
+     "offset": 8992
     },
     {
      "name": "m_vPendulumVelocity",
      "type": "Vector",
-     "offset": 8988
+     "offset": 8996
     },
     {
      "name": "m_vPendulumPosition",
      "type": "Vector",
-     "offset": 9000
+     "offset": 9008
     },
     {
      "name": "m_vVelocityHistory1",
      "type": "Vector",
-     "offset": 9012
+     "offset": 9020
     },
     {
      "name": "m_vVelocityHistory2",
      "type": "Vector",
-     "offset": 9024
+     "offset": 9032
     },
     {
      "name": "m_iDesiredLane",
      "type": "int32",
-     "offset": 9036
+     "offset": 9044
     }
    ]
   },
@@ -138918,19 +138921,31 @@
   {
    "name": "CCitadel_Hideout_Ball",
    "module": "server",
-   "size": 2240,
+   "size": 2352,
    "alignment": 8,
    "bases": [
     {
      "name": "CBaseModelEntity",
      "module": "server"
     }
+   ],
+   "fields": [
+    {
+     "name": "m_nApexCount",
+     "type": "int32",
+     "offset": 2236
+    },
+    {
+     "name": "m_bJuggleRunActive",
+     "type": "bool",
+     "offset": 2240
+    }
    ]
   },
   {
    "name": "CCitadel_Hideout_BallVData",
    "module": "server",
-   "size": 1208,
+   "size": 2064,
    "alignment": 8,
    "bases": [
     {
@@ -138953,44 +138968,49 @@
      ]
     },
     {
-     "name": "m_flForceMult",
+     "name": "m_flLateralDamping",
      "type": "float32",
      "offset": 48
     },
     {
-     "name": "m_flForceMultBullet",
+     "name": "m_flForceMult",
      "type": "float32",
      "offset": 52
     },
     {
-     "name": "m_flMaxDistanceAway",
+     "name": "m_flForceMultBullet",
      "type": "float32",
      "offset": 56
     },
     {
-     "name": "m_flDamagePositionOffset",
+     "name": "m_flMaxDistanceAway",
      "type": "float32",
      "offset": 60
     },
     {
+     "name": "m_flDamagePositionOffset",
+     "type": "float32",
+     "offset": 64
+    },
+    {
      "name": "m_strKickSoundName",
      "type": "CSoundEventName",
-     "offset": 64
+     "offset": 72
     },
     {
      "name": "m_strHeavyKickSoundName",
      "type": "CSoundEventName",
-     "offset": 80
+     "offset": 88
     },
     {
      "name": "m_strGoalSoundName",
      "type": "CSoundEventName",
-     "offset": 96
+     "offset": 104
     },
     {
      "name": "m_flMinPlayerBallTouchForce",
      "type": "float32",
-     "offset": 112,
+     "offset": 120,
      "metadata": [
       "MPropertyStartGroup",
       "MPropertyDescription"
@@ -138999,7 +139019,7 @@
     {
      "name": "m_flMinPlayerLightMeleeForce",
      "type": "float32",
-     "offset": 116,
+     "offset": 124,
      "metadata": [
       "MPropertyStartGroup",
       "MPropertyDescription"
@@ -139008,7 +139028,7 @@
     {
      "name": "m_flPlayerLightMeleeChipAngle",
      "type": "float32",
-     "offset": 120,
+     "offset": 128,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139016,7 +139036,7 @@
     {
      "name": "m_flMinPlayerHeavyMeleeForce",
      "type": "float32",
-     "offset": 124,
+     "offset": 132,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139024,7 +139044,7 @@
     {
      "name": "m_flForceMultPlayer",
      "type": "float32",
-     "offset": 128,
+     "offset": 136,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139032,7 +139052,7 @@
     {
      "name": "m_flInheritPlayerSpeedMultiplier",
      "type": "float32",
-     "offset": 132,
+     "offset": 140,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139040,7 +139060,7 @@
     {
      "name": "m_flVPhysicsForceMul",
      "type": "float32",
-     "offset": 136,
+     "offset": 144,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139048,32 +139068,56 @@
     {
      "name": "m_ForceVSCameraPitch",
      "type": "CPiecewiseCurve",
-     "offset": 144,
+     "offset": 152,
      "metadata": [
       "MPropertyDescription"
      ]
     },
     {
-     "name": "m_ConsecutiveJugglesVsRandomness",
-     "type": "CPiecewiseCurve",
-     "offset": 208,
+     "name": "m_bJuggleMinigame",
+     "type": "bool",
+     "offset": 216,
      "metadata": [
       "MPropertyStartGroup",
       "MPropertyDescription"
      ]
     },
     {
-     "name": "fl_MaxExtraGravityScale",
-     "type": "float32",
-     "offset": 272,
+     "name": "m_ConsecutiveJugglesVsRandomness",
+     "type": "CPiecewiseCurve",
+     "offset": 224,
      "metadata": [
       "MPropertyDescription"
      ]
     },
     {
-     "name": "m_nMinJugglesBeforeDisplay",
+     "name": "m_flJuggleTelegraphSpin",
+     "type": "float32",
+     "offset": 288,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "fl_MaxExtraGravityScale",
+     "type": "float32",
+     "offset": 292,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_nJugglesRequiredToBeginJuggleRun",
      "type": "int32",
-     "offset": 276,
+     "offset": 296,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_JuggleBodyBounceParticle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
+     "offset": 304,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139081,20 +139125,12 @@
     {
      "name": "m_BallApexParticle",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 280
+     "offset": 528
     },
     {
      "name": "m_strBallApexSound",
      "type": "CSoundEventName",
-     "offset": 504,
-     "metadata": [
-      "MPropertyDescription"
-     ]
-    },
-    {
-     "name": "m_JuggleRunEnded",
-     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 520,
+     "offset": 752,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -139102,21 +139138,208 @@
     {
      "name": "m_strJuggleRunEnded",
      "type": "CSoundEventName",
-     "offset": 744
+     "offset": 768,
+     "metadata": [
+      "MPropertyDescription"
+     ]
     },
     {
-     "name": "m_hModel",
-     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeCModel \u003e \u003e",
-     "offset": 760,
+     "name": "m_JuggleRunEndParticle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
+     "offset": 784,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strShatterSound",
+     "type": "CSoundEventName",
+     "offset": 1008,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flShatterRemoveDelay",
+     "type": "float32",
+     "offset": 1024
+    },
+    {
+     "name": "m_ExplosionRadiusVsJuggles",
+     "type": "CPiecewiseCurve",
+     "offset": 1032,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_nExplosionDamageFromJuggles",
+     "type": "int32",
+     "offset": 1096,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_ExplosionDamageVsJuggles",
+     "type": "CPiecewiseCurve",
+     "offset": 1104,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flExplosionFullDamageRadiusFrac",
+     "type": "float32",
+     "offset": 1168,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flExplosionEdgeDamageFrac",
+     "type": "float32",
+     "offset": 1172,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flExplosionEdgeDelay",
+     "type": "float32",
+     "offset": 1176,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_ExplosionKnockbackVsJuggles",
+     "type": "CPiecewiseCurve",
+     "offset": 1184,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_ExplosionParticle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
+     "offset": 1248,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strExplosionSound",
+     "type": "CSoundEventName",
+     "offset": 1472
+    },
+    {
+     "name": "m_flDropApologyDelay",
+     "type": "float32",
+     "offset": 1488,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flWatcherRadius",
+     "type": "float32",
+     "offset": 1492,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_nPraiseAtJuggles",
+     "type": "int32",
+     "offset": 1496,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_nCarefulFromJuggles",
+     "type": "int32",
+     "offset": 1500,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flCarefulDelay",
+     "type": "float32",
+     "offset": 1504
+    },
+    {
+     "name": "m_flCarefulMinGap",
+     "type": "float32",
+     "offset": 1508,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flPraiseThanksDelay",
+     "type": "float32",
+     "offset": 1512,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_JuggleRaysThresholds",
+     "type": "CUtlVector\u003c JuggleRaysThreshold_t \u003e",
+     "offset": 1520,
      "metadata": [
       "MPropertyStartGroup",
       "MPropertyDescription"
      ]
     },
     {
+     "name": "m_JuggleBallRenderAttributesReset",
+     "type": "CUtlVector\u003c JuggleBallRenderAttr_t \u003e",
+     "offset": 1544,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_JuggleBallRenderFloatsReset",
+     "type": "CUtlVector\u003c JuggleBallRenderFloat_t \u003e",
+     "offset": 1568,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_ResetMaterialGroup",
+     "type": "CModelMaterialGroupName",
+     "offset": 1592,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_vOriginalParticleColor",
+     "type": "Vector",
+     "offset": 1600,
+     "metadata": [
+      "MPropertyDescription",
+      "MPropertyAttributeEditor"
+     ]
+    },
+    {
+     "name": "m_hModel",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeCModel \u003e \u003e",
+     "offset": 1616,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
      "name": "m_AmbientParticle",
      "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
-     "offset": 984
+     "offset": 1840
     }
    ],
    "metadata": [
@@ -150587,6 +150810,18 @@
    ]
   },
   {
+   "name": "CCitadel_Modifier_Deadpack_ShootSound",
+   "module": "server",
+   "size": 336,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadel_Modifier_Intrinsic_Base",
+     "module": "server"
+    }
+   ]
+  },
+  {
    "name": "CCitadel_Modifier_Deadpack_UltimateGoingDown",
    "module": "server",
    "size": 336,
@@ -152465,6 +152700,18 @@
    ]
   },
   {
+   "name": "CCitadel_Modifier_ExpressShotIntrinsic",
+   "module": "server",
+   "size": 336,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadel_Modifier_Intrinsic_Base",
+     "module": "server"
+    }
+   ]
+  },
+  {
    "name": "CCitadel_Modifier_Extendable_HealthRegen",
    "module": "server",
    "size": 352,
@@ -154127,6 +154374,18 @@
    ],
    "flags": [
     "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_Frank_ReviveCooldownBuff",
+   "module": "server",
+   "size": 512,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadelModifier",
+     "module": "server"
+    }
    ]
   },
   {
@@ -155806,7 +156065,7 @@
    "fields": [
     {
      "name": "m_strFilterAbilityName",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 2256
     }
    ],
@@ -156012,6 +156271,43 @@
      "name": "m_introCamera",
      "type": "CameraEntityOverride_t",
      "offset": 1960
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ],
+   "flags": [
+    "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_HideoutViewing",
+   "module": "server",
+   "size": 344,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadelModifier",
+     "module": "server"
+    }
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_HideoutViewingVData",
+   "module": "server",
+   "size": 1960,
+   "alignment": 8,
+   "bases": [
+    {
+     "name": "CCitadelModifierVData",
+     "module": "server"
+    }
+   ],
+   "fields": [
+    {
+     "name": "m_camera",
+     "type": "CameraEntityOverride_t",
+     "offset": 1944
     }
    ],
    "metadata": [
@@ -157362,6 +157658,22 @@
    ],
    "flags": [
     "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_ItemChoice",
+   "module": "server",
+   "size": 336,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadelModifier",
+     "module": "server"
+    }
+   ],
+   "flags": [
+    "abstract",
+    "construct_disallowed"
    ]
   },
   {
@@ -160108,6 +160420,18 @@
    ],
    "flags": [
     "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_MysticReverbLifesteal",
+   "module": "server",
+   "size": 688,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadel_Modifier_Intrinsic_Base",
+     "module": "server"
+    }
    ]
   },
   {
@@ -163212,6 +163536,22 @@
    ],
    "flags": [
     "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_PlayerChoice",
+   "module": "server",
+   "size": 336,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadelModifier",
+     "module": "server"
+    }
+   ],
+   "flags": [
+    "abstract",
+    "construct_disallowed"
    ]
   },
   {
@@ -167973,7 +168313,7 @@
    "fields": [
     {
      "name": "m_mapOriginalAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 336
     }
    ]
@@ -167992,7 +168332,7 @@
    "fields": [
     {
      "name": "m_mapNewAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 1944,
      "metadata": [
       "MPropertyStartGroup"
@@ -168234,6 +168574,18 @@
    ],
    "flags": [
     "MHasKV3TransferPolymorphicClassname"
+   ]
+  },
+  {
+   "name": "CCitadel_Modifier_StickyBombBonusDamage",
+   "module": "server",
+   "size": 336,
+   "alignment": 255,
+   "bases": [
+    {
+     "name": "CCitadel_Modifier_Intrinsic_Base",
+     "module": "server"
+    }
    ]
   },
   {
@@ -172894,7 +173246,7 @@
    "fields": [
     {
      "name": "m_mapHunterAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 1568
     }
    ]
@@ -172913,7 +173265,7 @@
    "fields": [
     {
      "name": "m_mapWerewolfAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
      "offset": 1944,
      "metadata": [
       "MPropertyStartGroup"
@@ -175142,7 +175494,7 @@
   {
    "name": "CCitadel_NewYears_Fireworks",
    "module": "server",
-   "size": 3712,
+   "size": 3616,
    "alignment": 16,
    "bases": [
     {
@@ -175152,75 +175504,105 @@
    ],
    "fields": [
     {
-     "name": "m_unShowDurationSeconds",
+     "name": "m_unShowDelaySeconds",
      "type": "uint32",
      "offset": 3488
     },
     {
-     "name": "m_unShowDelaySeconds",
-     "type": "uint32",
-     "offset": 3492
-    },
-    {
-     "name": "m_flFireworkIntervalMin",
-     "type": "float32",
-     "offset": 3496
-    },
-    {
-     "name": "m_flFireworkIntervalMax",
-     "type": "float32",
-     "offset": 3500
-    },
-    {
-     "name": "m_sFireworkParticle1",
-     "type": "CUtlString",
-     "offset": 3504
-    },
-    {
-     "name": "m_sFireworkParticle2",
-     "type": "CUtlString",
-     "offset": 3512
-    },
-    {
-     "name": "m_sFireworkParticle3",
-     "type": "CUtlString",
-     "offset": 3520
-    },
-    {
-     "name": "m_sFireworkParticle4",
-     "type": "CUtlString",
-     "offset": 3528
-    },
-    {
-     "name": "m_sFireworkParticle5",
-     "type": "CUtlString",
-     "offset": 3536
-    },
-    {
-     "name": "m_sFireworkParticle6",
-     "type": "CUtlString",
-     "offset": 3544
-    },
-    {
-     "name": "m_sFireworkParticle7",
-     "type": "CUtlString",
-     "offset": 3552
-    },
-    {
-     "name": "m_sFireworkParticle8",
-     "type": "CUtlString",
-     "offset": 3560
-    },
-    {
      "name": "m_iszSoundName",
      "type": "CUtlSymbolLarge",
-     "offset": 3568
+     "offset": 3496
     },
     {
      "name": "m_flStartSoundVerticalOffset",
      "type": "float32",
-     "offset": 3576
+     "offset": 3504
     }
+   ]
+  },
+  {
+   "name": "CCitadel_NewYears_FireworksVData",
+   "module": "server",
+   "size": 112,
+   "alignment": 8,
+   "bases": [
+    {
+     "name": "CEntitySubclassVDataBase",
+     "module": "server"
+    }
+   ],
+   "fields": [
+    {
+     "name": "m_bUseChoreography",
+     "type": "bool",
+     "offset": 40,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_unShowDurationSeconds",
+     "type": "uint32",
+     "offset": 44,
+     "metadata": [
+      "MPropertyStartGroup",
+      "MPropertySuppressExpr",
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flFireworkIntervalMin",
+     "type": "float32",
+     "offset": 48,
+     "metadata": [
+      "MPropertySuppressExpr",
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flFireworkIntervalMax",
+     "type": "float32",
+     "offset": 52,
+     "metadata": [
+      "MPropertySuppressExpr",
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_vecRandomParticles",
+     "type": "CUtlVector\u003c CitadelFireworkParticle_t \u003e",
+     "offset": 56,
+     "metadata": [
+      "MPropertySuppressExpr",
+      "MPropertyDescription",
+      "MPropertyAutoExpandSelf"
+     ]
+    },
+    {
+     "name": "m_strPreviewParticleEffectConfig",
+     "type": "CUtlString",
+     "offset": 80,
+     "metadata": [
+      "MPropertySuppressExpr",
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_vecChoreography",
+     "type": "CUtlVector\u003c CitadelFireworkCue_t \u003e",
+     "offset": 88,
+     "metadata": [
+      "MPropertyStartGroup",
+      "MPropertySuppressExpr",
+      "MPropertyAutoExpandSelf"
+     ]
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ],
+   "flags": [
+    "MHasKV3TransferPolymorphicClassname"
    ]
   },
   {
@@ -178075,19 +178457,12 @@
   {
    "name": "CCitadel_WeaponUpgrade_ApexCombat",
    "module": "server",
-   "size": 5320,
+   "size": 5328,
    "alignment": 8,
    "bases": [
     {
      "name": "CCitadel_Item",
      "module": "server"
-    }
-   ],
-   "fields": [
-    {
-     "name": "m_hRicochetModifier",
-     "type": "CModifierHandleTyped\u003c CCitadel_Modifier_ApexCombat_Proc \u003e",
-     "offset": 5296
     }
    ]
   },
@@ -178721,19 +179096,12 @@
   {
    "name": "CCitadel_WeaponUpgrade_Ricochet",
    "module": "server",
-   "size": 5320,
+   "size": 5328,
    "alignment": 8,
    "bases": [
     {
      "name": "CCitadel_Item",
      "module": "server"
-    }
-   ],
-   "fields": [
-    {
-     "name": "m_hRicochetModifier",
-     "type": "CModifierHandleTyped\u003c CCitadel_Modifier_Ricochet_ \u003e",
-     "offset": 5296
     }
    ]
   },
@@ -185020,7 +185388,7 @@
   {
    "name": "CFuncMover",
    "module": "server",
-   "size": 3008,
+   "size": 3104,
    "alignment": 16,
    "bases": [
     {
@@ -185160,19 +185528,24 @@
      "offset": 2276
     },
     {
-     "name": "m_flPathLocationToBeginStop",
+     "name": "m_flMoveToT",
      "type": "float32",
      "offset": 2280
     },
     {
-     "name": "m_flPathLocationStart",
+     "name": "m_flPathLocationToBeginStop",
      "type": "float32",
      "offset": 2284
     },
     {
-     "name": "m_flBeginStopT",
+     "name": "m_flPathLocationStart",
      "type": "float32",
      "offset": 2288
+    },
+    {
+     "name": "m_flBeginStopT",
+     "type": "float32",
+     "offset": 2292
     },
     {
      "name": "m_iszStartForwardSound",
@@ -185355,244 +185728,279 @@
      "offset": 2560
     },
     {
+     "name": "m_bTransitionOrientationCorrectionPending",
+     "type": "bool",
+     "offset": 2576
+    },
+    {
+     "name": "m_qTransitionOrientationCorrection",
+     "type": "Quaternion",
+     "offset": 2592
+    },
+    {
+     "name": "m_qTransitionOrientationCorrectionApplied",
+     "type": "Quaternion",
+     "offset": 2608
+    },
+    {
+     "name": "m_flTimeTransitionOrientationCorrectionStart",
+     "type": "GameTime_t",
+     "offset": 2624
+    },
+    {
+     "name": "m_flTransitionOrientationCorrectionTime",
+     "type": "float32",
+     "offset": 2628
+    },
+    {
      "name": "m_nDelayedTeleportToNode",
      "type": "int32",
-     "offset": 2576
+     "offset": 2632
     },
     {
      "name": "m_bIsImGuiLogging",
      "type": "bool",
-     "offset": 2580
+     "offset": 2636
     },
     {
      "name": "m_bIsImGuiEntTextLogging",
      "type": "bool",
-     "offset": 2581
+     "offset": 2637
     },
     {
      "name": "m_flSpeed",
      "type": "float32",
-     "offset": 2584
+     "offset": 2640
     },
     {
      "name": "m_hFollowEntity",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 2588
+     "offset": 2644
     },
     {
      "name": "m_flFollowDistance",
      "type": "float32",
-     "offset": 2592
+     "offset": 2648
     },
     {
      "name": "m_flFollowMinimumSpeed",
      "type": "float32",
-     "offset": 2596
+     "offset": 2652
     },
     {
      "name": "m_flCurFollowEntityT",
      "type": "float32",
-     "offset": 2600
+     "offset": 2656
     },
     {
      "name": "m_flCurFollowSpeed",
      "type": "float32",
-     "offset": 2604
+     "offset": 2660
     },
     {
      "name": "m_strOrientationFaceEntityName",
      "type": "CUtlSymbolLarge",
-     "offset": 2608
+     "offset": 2664
     },
     {
      "name": "m_hOrientationFaceEntity",
      "type": "CHandle\u003c CBaseEntity \u003e",
-     "offset": 2616
+     "offset": 2672
     },
     {
      "name": "m_OnStart",
      "type": "CEntityIOOutput",
-     "offset": 2624
+     "offset": 2680
     },
     {
      "name": "m_OnStartForward",
      "type": "CEntityIOOutput",
-     "offset": 2648
+     "offset": 2704
     },
     {
      "name": "m_OnStartReverse",
      "type": "CEntityIOOutput",
-     "offset": 2672
+     "offset": 2728
     },
     {
      "name": "m_OnStop",
      "type": "CEntityIOOutput",
-     "offset": 2696
+     "offset": 2752
     },
     {
      "name": "m_OnStopped",
      "type": "CEntityIOOutput",
-     "offset": 2720
+     "offset": 2776
+    },
+    {
+     "name": "m_OnRemove",
+     "type": "CEntityIOOutput",
+     "offset": 2800
     },
     {
      "name": "m_bNextNodeReturnsCurrent",
      "type": "bool",
-     "offset": 2744
+     "offset": 2824
     },
     {
      "name": "m_bStartedMoving",
      "type": "bool",
-     "offset": 2745
+     "offset": 2825
     },
     {
      "name": "m_eFollowEntityDirection",
      "type": "CFuncMover::FollowEntityDirection_t",
-     "offset": 2776
+     "offset": 2856
     },
     {
      "name": "m_hFollowMover",
      "type": "CHandle\u003c CFuncMover \u003e",
-     "offset": 2780
+     "offset": 2860
     },
     {
      "name": "m_iszFollowEntityName",
      "type": "CUtlSymbolLarge",
-     "offset": 2784
+     "offset": 2864
     },
     {
      "name": "m_iszFollowMoverEntityName",
      "type": "CUtlSymbolLarge",
-     "offset": 2792
+     "offset": 2872
     },
     {
      "name": "m_flFollowMoverDistance",
      "type": "float32",
-     "offset": 2800
+     "offset": 2880
     },
     {
      "name": "m_flFollowMoverRatio",
      "type": "float32",
-     "offset": 2804
+     "offset": 2884
     },
     {
      "name": "m_flFollowMoverCalculatedDistance",
      "type": "float32",
-     "offset": 2808
+     "offset": 2888
     },
     {
      "name": "m_flFollowMoverSpringStrength",
      "type": "float32",
-     "offset": 2812
+     "offset": 2892
     },
     {
      "name": "m_nFollowMoverConstraintPriority",
      "type": "int32",
-     "offset": 2816
+     "offset": 2896
     },
     {
      "name": "m_vecFollowMoverCouplerRange",
      "type": "Vector2D",
-     "offset": 2820
+     "offset": 2900
     },
     {
      "name": "m_bFollowConstraintsInitialized",
      "type": "bool",
-     "offset": 2828
+     "offset": 2908
     },
     {
      "name": "m_eFollowConstraint",
      "type": "CFuncMover::FollowConstraint_t",
-     "offset": 2832
+     "offset": 2912
     },
     {
      "name": "m_flFollowMoverSpeed",
      "type": "float32",
-     "offset": 2836
+     "offset": 2916
     },
     {
      "name": "m_flFollowMoverVelocity",
      "type": "float32",
-     "offset": 2840
+     "offset": 2920
     },
     {
      "name": "m_nTickMovementRan",
      "type": "GameTick_t",
-     "offset": 2844
+     "offset": 2924
+    },
+    {
+     "name": "m_nTickDependenciesResolved",
+     "type": "GameTick_t",
+     "offset": 2928
     },
     {
      "name": "m_movementSummary",
      "type": "FuncMoverMovementSummary_t",
-     "offset": 2848
+     "offset": 2932
     },
     {
      "name": "m_movementSummaryAfterTransition",
      "type": "FuncMoverMovementSummary_t",
-     "offset": 2880
+     "offset": 2964
     },
     {
      "name": "m_vecTransitionHistory",
      "type": "CUtlVector\u003c FuncMoverTransitionRecord_t \u003e",
-     "offset": 2936
+     "offset": 3024
     },
     {
      "name": "m_nNextTransitionId",
      "type": "int32",
-     "offset": 2960
+     "offset": 3048
     },
     {
      "name": "m_nNextFollowMoverTransitionId",
      "type": "int32",
-     "offset": 2964
+     "offset": 3052
     },
     {
      "name": "m_nReplayingFollowMoverTransitionId",
      "type": "int32",
-     "offset": 2968
+     "offset": 3056
     },
     {
      "name": "m_bStopFromBeginStopTarget",
      "type": "bool",
-     "offset": 2972
+     "offset": 3060
     },
     {
      "name": "m_bQueueStop",
      "type": "bool",
-     "offset": 2973
+     "offset": 3061
     },
     {
      "name": "m_bQueueStopMoving",
      "type": "bool",
-     "offset": 2974
+     "offset": 3062
     },
     {
      "name": "m_bQueueSetupPathMover",
      "type": "bool",
-     "offset": 2975
+     "offset": 3063
     },
     {
      "name": "m_ePathRebuildStrategy",
      "type": "CFuncMover::PathRebuildStrategy_t",
-     "offset": 2976
+     "offset": 3064
     },
     {
      "name": "m_eFindFollowMoverStrategy",
      "type": "CFuncMover::FindFollowMoverStrategy_t",
-     "offset": 2980
+     "offset": 3068
     },
     {
      "name": "m_bDisableDecelerationToStop",
      "type": "bool",
-     "offset": 2984
+     "offset": 3072
     },
     {
      "name": "m_vOffsetFromPath",
      "type": "Vector",
-     "offset": 2988
+     "offset": 3076
     },
     {
      "name": "m_hPathMoverEntitySpawner",
      "type": "CHandle\u003c CPathMoverEntitySpawner \u003e",
-     "offset": 3004
+     "offset": 3092
     }
    ]
   },
@@ -185628,6 +186036,44 @@
      "type": "CUtlSymbolLarge",
      "offset": 1216
     }
+   ]
+  },
+  {
+   "name": "CFuncMoverVData",
+   "module": "server",
+   "size": 168,
+   "alignment": 8,
+   "bases": [
+    {
+     "name": "CEntitySubclassVDataBase",
+     "module": "server"
+    }
+   ],
+   "fields": [
+    {
+     "name": "m_startCurve",
+     "type": "CPiecewiseCurve",
+     "offset": 40,
+     "metadata": [
+      "MPropertyFriendlyName",
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_stopCurve",
+     "type": "CPiecewiseCurve",
+     "offset": 104,
+     "metadata": [
+      "MPropertyFriendlyName",
+      "MPropertyDescription"
+     ]
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ],
+   "flags": [
+    "MHasKV3TransferPolymorphicClassname"
    ]
   },
   {
@@ -185856,7 +186302,7 @@
   {
    "name": "CFuncRotator",
    "module": "server",
-   "size": 2560,
+   "size": 2624,
    "alignment": 16,
    "bases": [
     {
@@ -185946,39 +186392,44 @@
      "offset": 2368
     },
     {
+     "name": "m_nTickDependenciesResolved",
+     "type": "GameTick_t",
+     "offset": 2372
+    },
+    {
      "name": "m_bStartedRotating",
      "type": "bool",
-     "offset": 2372
+     "offset": 2376
     },
     {
      "name": "m_rotationSummary",
      "type": "FuncRotatorRotationSummary_t",
-     "offset": 2376
+     "offset": 2380
     },
     {
      "name": "m_flTimeToReachMaxSpeed",
      "type": "float32",
-     "offset": 2384
+     "offset": 2388
     },
     {
      "name": "m_flTimeToReachZeroSpeed",
      "type": "float32",
-     "offset": 2388
+     "offset": 2392
     },
     {
      "name": "m_flTimeRotationStart",
      "type": "GameTime_t",
-     "offset": 2392
+     "offset": 2396
     },
     {
      "name": "m_flTimeRotationStop",
      "type": "GameTime_t",
-     "offset": 2396
+     "offset": 2400
     },
     {
      "name": "m_flStartSpeed",
      "type": "float32",
-     "offset": 2400
+     "offset": 2404
     },
     {
      "name": "m_qLocalOrientation",
@@ -186053,7 +186504,17 @@
     {
      "name": "m_bQueueStop",
      "type": "bool",
-     "offset": 2544
+     "offset": 2548
+    },
+    {
+     "name": "m_bIsImGuiLogging",
+     "type": "bool",
+     "offset": 2549
+    },
+    {
+     "name": "m_bIsImGuiEntTextLogging",
+     "type": "bool",
+     "offset": 2550
     }
    ]
   },
@@ -187114,7 +187575,7 @@
   {
    "name": "CGameRules",
    "module": "server",
-   "size": 208,
+   "size": 232,
    "alignment": 255,
    "fields": [
     {
@@ -187148,17 +187609,17 @@
     {
      "name": "m_nTotalPausedTicks",
      "type": "int32",
-     "offset": 192
+     "offset": 216
     },
     {
      "name": "m_nPauseStartTick",
      "type": "int32",
-     "offset": 196
+     "offset": 220
     },
     {
      "name": "m_bGamePaused",
      "type": "bool",
-     "offset": 200
+     "offset": 224
     }
    ],
    "flags": [
@@ -189938,7 +190399,7 @@
   {
    "name": "CItemMysticReverb",
    "module": "server",
-   "size": 5648,
+   "size": 5296,
    "alignment": 8,
    "bases": [
     {
@@ -193721,7 +194182,7 @@
    "fields": [
     {
      "name": "m_SummonGangster",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 1944,
      "metadata": [
       "MPropertyStartGroup"
@@ -193729,27 +194190,27 @@
     },
     {
      "name": "m_TeleportToGangster",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 1960
     },
     {
      "name": "m_Cancel",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 1976
     },
     {
      "name": "m_ReplaceWithSummonGangster",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 1992
     },
     {
      "name": "m_ReplaceWithTeleportToGangster",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 2008
     },
     {
      "name": "m_ReplaceWithCancel",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 2024
     }
    ],
@@ -194934,7 +195395,7 @@
   {
    "name": "CModifierProperty",
    "module": "server",
-   "size": 16272,
+   "size": 16528,
    "alignment": 16,
    "fields": [
     {
@@ -194961,7 +195422,7 @@
     {
      "name": "m_bPredictedOwner",
      "type": "bool",
-     "offset": 16081,
+     "offset": 16337,
      "metadata": [
       "MNotSaved"
      ]
@@ -194969,12 +195430,12 @@
     {
      "name": "m_bAllowModifiersOnDeadEntities",
      "type": "bool",
-     "offset": 16082
+     "offset": 16338
     },
     {
      "name": "m_iLockRefCount",
      "type": "int8",
-     "offset": 16083,
+     "offset": 16339,
      "metadata": [
       "MNotSaved"
      ]
@@ -194982,7 +195443,7 @@
     {
      "name": "m_hHandle",
      "type": "ModifierPropRuntimeHandle_t",
-     "offset": 16084,
+     "offset": 16340,
      "metadata": [
       "MNotSaved"
      ]
@@ -194990,7 +195451,7 @@
     {
      "name": "m_nBroadcastEventListenerMask",
      "type": "uint32",
-     "offset": 16088,
+     "offset": 16344,
      "metadata": [
       "MNotSaved"
      ]
@@ -194998,7 +195459,7 @@
     {
      "name": "m_nCachedHighestParticleIndex",
      "type": "ParticleIndex_t",
-     "offset": 16092,
+     "offset": 16348,
      "metadata": [
       "MNotSaved"
      ]
@@ -195006,7 +195467,7 @@
     {
      "name": "m_pNotifyOwnerEvents",
      "type": "CUtlVector\u003c OwnerModifierEventListener_t \u003e*",
-     "offset": 16096,
+     "offset": 16352,
      "metadata": [
       "MKV3TransferSaveOpsForField"
      ]
@@ -195014,27 +195475,27 @@
     {
      "name": "m_nDisabledGroups",
      "type": "uint32",
-     "offset": 16104
+     "offset": 16360
     },
     {
      "name": "m_bvEnabledStateMask",
      "type": "uint32[12]",
-     "offset": 16108
+     "offset": 16364
     },
     {
      "name": "m_bvDisabledStateMask",
      "type": "uint32[12]",
-     "offset": 16156
+     "offset": 16412
     },
     {
      "name": "m_bvEnabledPredictedStateMask",
      "type": "uint32[12]",
-     "offset": 16204
+     "offset": 16460
     },
     {
      "name": "m_bParentWantsModifierStateChangeCallback",
      "type": "bool",
-     "offset": 16264
+     "offset": 16520
     }
    ],
    "metadata": [
@@ -199323,7 +199784,7 @@
   {
    "name": "CMultiplayRules",
    "module": "server",
-   "size": 208,
+   "size": 232,
    "alignment": 255,
    "bases": [
     {
@@ -199741,7 +200202,7 @@
    "fields": [
     {
      "name": "m_AbilityWeapon",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 264
     },
     {
@@ -202423,6 +202884,11 @@
      "name": "m_flAttackDelay",
      "type": "float32",
      "offset": 3232
+    },
+    {
+     "name": "m_hDeployingAbility",
+     "type": "CHandle\u003c CCitadelBaseAbility \u003e",
+     "offset": 3236
     }
    ]
   },
@@ -205563,7 +206029,7 @@
   {
    "name": "CPathMover",
    "module": "server",
-   "size": 1632,
+   "size": 1664,
    "alignment": 16,
    "bases": [
     {
@@ -205575,32 +206041,32 @@
     {
      "name": "m_vecMovers",
      "type": "CUtlVector\u003c CHandle\u003c CFuncMover \u003e \u003e",
-     "offset": 1552
+     "offset": 1584
     },
     {
      "name": "m_vecSpawners",
      "type": "CUtlVector\u003c CHandle\u003c CPathMoverEntitySpawner \u003e \u003e",
-     "offset": 1576
+     "offset": 1608
     },
     {
      "name": "m_iszMoverSpawnerName",
      "type": "CUtlSymbolLarge",
-     "offset": 1600
+     "offset": 1632
     },
     {
      "name": "m_hMoverRouter",
      "type": "CHandle\u003c CFuncMoverRouter \u003e",
-     "offset": 1608
+     "offset": 1640
     },
     {
      "name": "m_iszMoverRouterName",
      "type": "CUtlSymbolLarge",
-     "offset": 1616
+     "offset": 1648
     },
     {
      "name": "m_flSampleSpacing",
      "type": "float32",
-     "offset": 1624
+     "offset": 1656
     }
    ]
   },
@@ -206051,7 +206517,7 @@
   {
    "name": "CPathWithDynamicNodes",
    "module": "server",
-   "size": 1552,
+   "size": 1584,
    "alignment": 16,
    "bases": [
     {
@@ -206079,6 +206545,11 @@
      "name": "m_bIgnoreParentRotation",
      "type": "bool",
      "offset": 1540
+    },
+    {
+     "name": "m_bAlwaysReevaluateSpline",
+     "type": "bool",
+     "offset": 1572
     }
    ]
   },
@@ -215201,7 +215672,7 @@
   {
    "name": "CSingleplayRules",
    "module": "server",
-   "size": 216,
+   "size": 240,
    "alignment": 255,
    "bases": [
     {
@@ -215213,7 +215684,7 @@
     {
      "name": "m_bSinglePlayerGameEnding",
      "type": "bool",
-     "offset": 208
+     "offset": 232
     }
    ]
   },
@@ -217972,7 +218443,7 @@
   {
    "name": "CTeamplayRules",
    "module": "server",
-   "size": 208,
+   "size": 232,
    "alignment": 255,
    "bases": [
     {
@@ -220902,21 +221373,22 @@
   {
    "name": "CitadelAbilityProjectileHitInfo_t",
    "module": "server",
-   "size": 224,
+   "size": 56,
    "alignment": 255,
    "fields": [
     {
      "name": "m_pOther",
      "type": "CBaseEntity*",
-     "offset": 200
+     "offset": 32
     },
     {
      "name": "m_bIsTriggerTouch",
      "type": "bool",
-     "offset": 220
+     "offset": 52
     }
    ],
    "flags": [
+    "trivial_constructor",
     "trivial_destructor"
    ]
   },
@@ -221456,7 +221928,7 @@
     },
     {
      "name": "m_mapDependentAbilities",
-     "type": "CUtlOrderedMap\u003c CSubclassName\u003c 4 \u003e, AbilityDependencyDescription_t \u003e",
+     "type": "CUtlOrderedMap\u003c CSubclassName\u003c 5 \u003e, AbilityDependencyDescription_t \u003e",
      "offset": 1016,
      "metadata": [
       "MPropertyMapKeyLeafChoiceProviderFn"
@@ -222676,6 +223148,93 @@
    ]
   },
   {
+   "name": "CitadelFireworkCue_t",
+   "module": "server",
+   "size": 272,
+   "alignment": 8,
+   "fields": [
+    {
+     "name": "m_flTime",
+     "type": "float32",
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_Particle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
+     "offset": 8,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strPreviewParticleEffectConfig",
+     "type": "CUtlString",
+     "offset": 232,
+     "metadata": [
+      "MPropertyDescription",
+      "MPropertySuppressField"
+     ]
+    },
+    {
+     "name": "m_strAnimationTarget",
+     "type": "CUtlString",
+     "offset": 240,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strAnimationName",
+     "type": "CUtlString",
+     "offset": 248,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strStartSoundEvent",
+     "type": "CSoundEventName",
+     "offset": 256,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ]
+  },
+  {
+   "name": "CitadelFireworkParticle_t",
+   "module": "server",
+   "size": 248,
+   "alignment": 8,
+   "fields": [
+    {
+     "name": "m_Particle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e"
+    },
+    {
+     "name": "m_strPreviewParticleEffectConfig",
+     "type": "CUtlString",
+     "offset": 224,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_strParticleStartSound",
+     "type": "CSoundEventName",
+     "offset": 232
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ]
+  },
+  {
    "name": "CitadelGafferSettingsVData_t",
    "module": "server",
    "size": 24,
@@ -223086,7 +223645,7 @@
   {
    "name": "CitadelHeroData_t",
    "module": "server",
-   "size": 4240,
+   "size": 4248,
    "alignment": 8,
    "fields": [
     {
@@ -223561,9 +224120,26 @@
      ]
     },
     {
+     "name": "m_flSlipperyAccelResistance",
+     "type": "float32",
+     "offset": 3472,
+     "metadata": [
+      "MPropertyDescription",
+      "MPropertyAttributeRange"
+     ]
+    },
+    {
+     "name": "m_bAnimateLowFrictionFromVelocity",
+     "type": "bool",
+     "offset": 3476,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
      "name": "m_mapStartingStats",
      "type": "CUtlOrderedMap\u003c EStatsType, float32 \u003e",
-     "offset": 3472,
+     "offset": 3480,
      "metadata": [
       "MPropertyStartGroup"
      ]
@@ -223571,52 +224147,52 @@
     {
      "name": "m_mapScalingStats",
      "type": "CUtlOrderedMap\u003c EStatsType, HeroScalingStat_t \u003e",
-     "offset": 3512
+     "offset": 3520
     },
     {
      "name": "m_groundDashPositionCurve",
      "type": "CPiecewiseCurve",
-     "offset": 3552
+     "offset": 3560
     },
     {
      "name": "m_mapModCostBonuses",
      "type": "CUtlOrderedMap\u003c EItemSlotTypes_t, CUtlVector\u003c ModCostBonuses_t \u003e \u003e",
-     "offset": 3616
+     "offset": 3624
     },
     {
      "name": "m_mapItemSlotInfo",
      "type": "CUtlOrderedMap\u003c EItemSlotTypes_t, ItemSlotInfo_t \u003e",
-     "offset": 3656
+     "offset": 3664
     },
     {
      "name": "m_eAbilityResourceType",
      "type": "EAbilityResourceType",
-     "offset": 3776
+     "offset": 3784
     },
     {
      "name": "m_strGunTag",
      "type": "CUtlString",
-     "offset": 3784
+     "offset": 3792
     },
     {
      "name": "m_vecHeroTags",
      "type": "CUtlVector\u003c CUtlString \u003e",
-     "offset": 3792
+     "offset": 3800
     },
     {
      "name": "m_eHeroType",
      "type": "EHeroType",
-     "offset": 3816
+     "offset": 3824
     },
     {
      "name": "m_strRosterBackgroundLayout",
      "type": "CUtlString",
-     "offset": 3824
+     "offset": 3832
     },
     {
      "name": "m_strHideoutRichPresence",
      "type": "CUtlString",
-     "offset": 3832,
+     "offset": 3840,
      "metadata": [
       "MPropertyDescription"
      ]
@@ -223624,7 +224200,7 @@
     {
      "name": "m_mapItemDraftCounterWeights",
      "type": "CUtlDict\u003c float32 \u003e",
-     "offset": 3840,
+     "offset": 3848,
      "metadata": [
       "MPropertyMapKeyLeafChoiceProviderFn"
      ]
@@ -223632,32 +224208,32 @@
     {
      "name": "m_mapStandardLevelUpUpgrades",
      "type": "CUtlOrderedMap\u003c EModifierValue, float32 \u003e",
-     "offset": 3904
+     "offset": 3912
     },
     {
      "name": "m_PopularItems",
      "type": "ItemPopularity_t",
-     "offset": 3944
+     "offset": 3952
     },
     {
      "name": "m_mapLevelInfo",
      "type": "CUtlOrderedMap\u003c int32, HeroLevel_t \u003e",
-     "offset": 4032
+     "offset": 4040
     },
     {
      "name": "m_mapBoundAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
-     "offset": 4072
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
+     "offset": 4080
     },
     {
      "name": "m_mapWIPAbilities",
-     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 4 \u003e \u003e",
-     "offset": 4112
+     "type": "CUtlOrderedMap\u003c EAbilitySlots_t, CSubclassName\u003c 5 \u003e \u003e",
+     "offset": 4120
     },
     {
      "name": "m_mapItemDraftBucketing",
      "type": "CUtlOrderedMap\u003c CUtlString, ItemDraftWeight_t \u003e",
-     "offset": 4152,
+     "offset": 4160,
      "metadata": [
       "MPropertyMapKeyLeafChoiceProviderFn"
      ]
@@ -223801,7 +224377,7 @@
     },
     {
      "name": "m_vecComponentItems",
-     "type": "CUtlVector\u003c CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlVector\u003c CSubclassName\u003c 5 \u003e \u003e",
      "offset": 4448
     },
     {
@@ -224012,8 +224588,18 @@
      "offset": 29
     },
     {
-     "name": "m_nSyncMode",
-     "type": "CitadelMusicSyncMode_t",
+     "name": "m_bResume",
+     "type": "bool",
+     "offset": 30
+    },
+    {
+     "name": "m_bSeekToRandomMarker",
+     "type": "bool",
+     "offset": 31
+    },
+    {
+     "name": "m_bDisableFirstSeek",
+     "type": "bool",
      "offset": 32
     },
     {
@@ -224911,11 +225497,11 @@
    "fields": [
     {
      "name": "m_Ultimate",
-     "type": "CSubclassName\u003c 4 \u003e"
+     "type": "CSubclassName\u003c 5 \u003e"
     },
     {
      "name": "m_Companion",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 16,
      "metadata": [
       "MPropertyDescription"
@@ -225878,7 +226464,7 @@
   {
    "name": "EventActionDefinition_t",
    "module": "server",
-   "size": 144,
+   "size": 160,
    "alignment": 8,
    "fields": [
     {
@@ -225937,14 +226523,19 @@
      "offset": 64
     },
     {
+     "name": "rtClaimableStartTime",
+     "type": "EventStartTimestamp_t",
+     "offset": 88
+    },
+    {
      "name": "vecScoreRewards",
      "type": "CUtlVector\u003c EventActionScoreDefinition_t \u003e",
-     "offset": 88
+     "offset": 104
     },
     {
      "name": "vecPrerequisiteActions",
      "type": "CUtlVector\u003c EventActionPrerequisite_t \u003e",
-     "offset": 112
+     "offset": 128
     },
     {
      "name": "bClaimableIfPrerequisitesSatisfied",
@@ -226113,6 +226704,36 @@
    ],
    "flags": [
     "trivial_destructor"
+   ]
+  },
+  {
+   "name": "EventGrantDefinition_AccountStat_t",
+   "module": "server",
+   "size": 16,
+   "alignment": 8,
+   "bases": [
+    {
+     "name": "EventGrantDefinition_t",
+     "module": "server"
+    }
+   ],
+   "fields": [
+    {
+     "name": "m_unStatID",
+     "type": "uint32",
+     "offset": 8
+    },
+    {
+     "name": "m_unValue",
+     "type": "uint32",
+     "offset": 12
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults"
+   ],
+   "flags": [
+    "MHasKV3TransferPolymorphicClassname"
    ]
   },
   {
@@ -228387,6 +229008,11 @@
      "name": "m_bRare",
      "type": "bool",
      "offset": 241
+    },
+    {
+     "name": "m_eType",
+     "type": "EItemDraftOptionType",
+     "offset": 244
     }
    ]
   },
@@ -228716,6 +229342,117 @@
      "type": "int32",
      "offset": 116
     }
+   ]
+  },
+  {
+   "name": "JuggleBallRenderAttr_t",
+   "module": "server",
+   "size": 24,
+   "alignment": 8,
+   "fields": [
+    {
+     "name": "m_strAttribute",
+     "type": "CUtlString",
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_vColor",
+     "type": "Vector",
+     "offset": 8,
+     "metadata": [
+      "MPropertyAttributeEditor"
+     ]
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults",
+    "MPropertyAutoExpandSelf"
+   ]
+  },
+  {
+   "name": "JuggleBallRenderFloat_t",
+   "module": "server",
+   "size": 16,
+   "alignment": 8,
+   "fields": [
+    {
+     "name": "m_strAttribute",
+     "type": "CUtlString",
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_flValue",
+     "type": "float32",
+     "offset": 8
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults",
+    "MPropertyAutoExpandSelf"
+   ]
+  },
+  {
+   "name": "JuggleRaysThreshold_t",
+   "module": "server",
+   "size": 304,
+   "alignment": 8,
+   "fields": [
+    {
+     "name": "m_nJuggles",
+     "type": "int32",
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_RaysParticle",
+     "type": "CResourceNameTyped\u003c CWeakHandle\u003c InfoForResourceTypeIParticleSystemDefinition \u003e \u003e",
+     "offset": 8,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_vParticleColor",
+     "type": "Vector",
+     "offset": 232,
+     "metadata": [
+      "MPropertyDescription",
+      "MPropertyAttributeEditor"
+     ]
+    },
+    {
+     "name": "m_BallRenderAttributes",
+     "type": "CUtlVector\u003c JuggleBallRenderAttr_t \u003e",
+     "offset": 248,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_BallRenderFloats",
+     "type": "CUtlVector\u003c JuggleBallRenderFloat_t \u003e",
+     "offset": 272,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    },
+    {
+     "name": "m_MaterialGroup",
+     "type": "CModelMaterialGroupName",
+     "offset": 296,
+     "metadata": [
+      "MPropertyDescription"
+     ]
+    }
+   ],
+   "metadata": [
+    "MGetKV3ClassDefaults",
+    "MPropertyAutoExpandSelf"
    ]
   },
   {
@@ -231694,7 +232431,7 @@
     },
     {
      "name": "sImbueTarget",
-     "type": "CSubclassName\u003c 4 \u003e",
+     "type": "CSubclassName\u003c 5 \u003e",
      "offset": 8
     }
    ],
@@ -232363,7 +233100,7 @@
     },
     {
      "name": "m_vecUpgrades",
-     "type": "CUtlVector\u003c CSubclassName\u003c 4 \u003e \u003e",
+     "type": "CUtlVector\u003c CSubclassName\u003c 5 \u003e \u003e",
      "offset": 8
     }
    ],
@@ -252184,6 +252921,10 @@
      "value": "128"
     },
     {
+     "name": "ABILITY_UPGRADE_BIT_CHRISTMAS_BROKER",
+     "value": "256"
+    },
+    {
      "name": "ABILITY_UPGRADE_BIT_FULLY_UPGRADED",
      "value": "15"
     },
@@ -254671,26 +255412,16 @@
      "value": "4"
     },
     {
+     "name": "k_EMusicQueue_NyeCelebration",
+     "value": "5"
+    },
+    {
      "name": "k_EMusicQueue_RejuvDrop6s",
      "value": "6"
-    }
-   ]
-  },
-  {
-   "name": "CitadelMusicSyncMode_t",
-   "module": "server",
-   "size": 4,
-   "enumerators": [
-    {
-     "name": "ESyncMode_None"
     },
     {
-     "name": "ESyncMode_Resume",
-     "value": "1"
-    },
-    {
-     "name": "ESyncMode_RandomMarker",
-     "value": "2"
+     "name": "k_EMusicQueue_RejuvDrop5s",
+     "value": "7"
     }
    ]
   },
@@ -258598,10 +259329,6 @@
      "value": "1002"
     },
     {
-     "name": "CITADEL_CM_PerformanceStats",
-     "value": "1003"
-    },
-    {
      "name": "CITADEL_CM_PingWheel",
      "value": "1004"
     },
@@ -258704,6 +259431,10 @@
     {
      "name": "CITADEL_CM_MapTargetingCursor",
      "value": "1029"
+    },
+    {
+     "name": "CITADEL_CM_HideoutViewingExit",
+     "value": "1034"
     }
    ]
   },
@@ -259234,6 +259965,10 @@
     {
      "name": "k_ECitadelMatchMode_NewPlayerPlacement",
      "value": "8"
+    },
+    {
+     "name": "k_ECitadelMatchMode_DevMM1",
+     "value": "9"
     }
    ]
   },
@@ -260567,6 +261302,10 @@
     {
      "name": "EVENT_ID_HALLOWEEN_2026",
      "value": "2"
+    },
+    {
+     "name": "EVENT_ID_XMAS_2026",
+     "value": "3"
     }
    ]
   },
@@ -260581,6 +261320,10 @@
     {
      "name": "Automatic",
      "value": "1"
+    },
+    {
+     "name": "Maximum",
+     "value": "2"
     }
    ]
   },
@@ -262406,12 +263149,20 @@
      "value": "13"
     },
     {
+     "name": "k_eClaimSeasonalEvent",
+     "value": "14"
+    },
+    {
      "name": "k_eHeroReleaseVoteInGame",
      "value": "18"
     },
     {
      "name": "k_eVoiceLines",
      "value": "19"
+    },
+    {
+     "name": "k_eFireplaceViewing",
+     "value": "20"
     }
    ]
   },
@@ -262508,6 +263259,20 @@
     {
      "name": "IN_BUTTON_STATE_COUNT",
      "value": "8"
+    }
+   ]
+  },
+  {
+   "name": "EItemDraftOptionType",
+   "module": "server",
+   "size": 4,
+   "enumerators": [
+    {
+     "name": "StreetBrawl"
+    },
+    {
+     "name": "Christmas",
+     "value": "1"
     }
    ]
   },
@@ -264969,8 +265734,24 @@
      "value": "355"
     },
     {
-     "name": "MODIFIER_STATE_COUNT",
+     "name": "MODIFIER_STATE_SCREEN_WHITEOUT",
      "value": "356"
+    },
+    {
+     "name": "MODIFIER_STATE_ALT_FIRE_DISABLED",
+     "value": "357"
+    },
+    {
+     "name": "MODIFIER_STATE_HIDEOUT_VIEWING",
+     "value": "358"
+    },
+    {
+     "name": "MODIFIER_STATE_HIDEOUT_VIEWING_FIREPLACE",
+     "value": "359"
+    },
+    {
+     "name": "MODIFIER_STATE_COUNT",
+     "value": "360"
     },
     {
      "name": "MODIFIER_STATE_INVALID",
@@ -266003,8 +266784,28 @@
      "value": "254"
     },
     {
-     "name": "MODIFIER_VALUE_COUNT",
+     "name": "MODIFIER_VALUE_DISPLACEMENT_RESISTANCE",
      "value": "255"
+    },
+    {
+     "name": "MODIFIER_VALUE_BREAKABLE_PROP_DROP_CHANCE_PERCENT",
+     "value": "256"
+    },
+    {
+     "name": "MODIFIER_VALUE_PARRY_MAX_HOLD_TIME",
+     "value": "257"
+    },
+    {
+     "name": "MODIFIER_VALUE_TECH_POWER_PER_WEAPON_DAMAGE",
+     "value": "258"
+    },
+    {
+     "name": "MODIFIER_VALUE_SCREEN_WHITEOUT_REDUCTION_PERCENT",
+     "value": "259"
+    },
+    {
+     "name": "MODIFIER_VALUE_COUNT",
+     "value": "260"
     },
     {
      "name": "MODIFIER_VALUE_INVALID",
@@ -266121,248 +266922,260 @@
      "value": "24"
     },
     {
-     "name": "EStinger_RejuvinatorClaimed_Friendly",
+     "name": "EStinger_RejuvinatorDescent5s",
      "value": "25"
     },
     {
-     "name": "EStinger_RejuvinatorClaimed_Enemy",
+     "name": "EStinger_RejuvinatorClaimed_Friendly",
      "value": "26"
     },
     {
-     "name": "EStinger_RejuvinatorExpired",
+     "name": "EStinger_RejuvinatorClaimed_Enemy",
      "value": "27"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield1_Enemy",
+     "name": "EStinger_RejuvinatorExpired",
      "value": "28"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield2_Enemy",
+     "name": "EStinger_BossKilled_TitanShield1_Enemy",
      "value": "29"
     },
     {
-     "name": "EStinger_BossKilled_Titan_Enemy",
+     "name": "EStinger_BossKilled_TitanShield2_Enemy",
      "value": "30"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield1_Friendly",
+     "name": "EStinger_BossKilled_Titan_Enemy",
      "value": "31"
     },
     {
-     "name": "EStinger_BossKilled_TitanShield2_Friendly",
+     "name": "EStinger_BossKilled_TitanShield1_Friendly",
      "value": "32"
     },
     {
-     "name": "EStinger_BossKilled_Titan_Friendly",
+     "name": "EStinger_BossKilled_TitanShield2_Friendly",
      "value": "33"
     },
     {
-     "name": "EStinger_KillStreak_01",
+     "name": "EStinger_BossKilled_Titan_Friendly",
      "value": "34"
     },
     {
-     "name": "EStinger_KillStreak_02",
+     "name": "EStinger_KillStreak_01",
      "value": "35"
     },
     {
-     "name": "EStinger_KillStreak_03",
+     "name": "EStinger_KillStreak_02",
      "value": "36"
     },
     {
-     "name": "EStinger_KillStreak_04",
+     "name": "EStinger_KillStreak_03",
      "value": "37"
     },
     {
-     "name": "EStinger_KillStreak_05",
+     "name": "EStinger_KillStreak_04",
      "value": "38"
     },
     {
-     "name": "EStinger_KillStreak_06",
+     "name": "EStinger_KillStreak_05",
      "value": "39"
     },
     {
-     "name": "EStinger_KillStreak_07",
+     "name": "EStinger_KillStreak_06",
      "value": "40"
     },
     {
-     "name": "EStinger_KillStreak_08",
+     "name": "EStinger_KillStreak_07",
      "value": "41"
     },
     {
-     "name": "EStinger_KillStreak_09",
+     "name": "EStinger_KillStreak_08",
      "value": "42"
     },
     {
-     "name": "EStinger_KillStreak_10",
+     "name": "EStinger_KillStreak_09",
      "value": "43"
     },
     {
-     "name": "EStinger_RespawnCountdown",
+     "name": "EStinger_KillStreak_10",
      "value": "44"
     },
     {
-     "name": "EStinger_Respawn",
+     "name": "EStinger_RespawnCountdown",
      "value": "45"
     },
     {
-     "name": "EStinger_Respawn_Rejuvinator",
+     "name": "EStinger_Respawn",
      "value": "46"
     },
     {
-     "name": "EStinger_CheaterVote",
+     "name": "EStinger_Respawn_Rejuvinator",
      "value": "47"
     },
     {
-     "name": "EMusicState_Won",
+     "name": "EStinger_CheaterVote",
      "value": "48"
     },
     {
-     "name": "EMusicState_Lost",
+     "name": "EMusicState_Won",
      "value": "49"
     },
     {
-     "name": "EMusicState_HideoutBuild",
+     "name": "EMusicState_Lost",
      "value": "50"
     },
     {
-     "name": "EMusicState_Hideout",
+     "name": "EMusicState_HideoutBuild",
      "value": "51"
     },
     {
-     "name": "EMusicState_HideoutSearch",
+     "name": "EMusicState_Hideout",
      "value": "52"
     },
     {
-     "name": "EMusicState_HideoutWait",
+     "name": "EMusicState_HideoutSearch",
      "value": "53"
     },
     {
-     "name": "EMusicState_HideoutRem",
+     "name": "EMusicState_HideoutWait",
      "value": "54"
     },
     {
-     "name": "EMusicState_Title",
+     "name": "EMusicState_HideoutRem",
      "value": "55"
     },
     {
-     "name": "EStinger_RevealRank_01",
+     "name": "EMusicState_HideoutFireplace",
      "value": "56"
     },
     {
-     "name": "EStinger_RevealRank_02",
+     "name": "EMusicState_Title",
      "value": "57"
     },
     {
-     "name": "EStinger_RevealRank_03",
+     "name": "EStinger_RevealRank_01",
      "value": "58"
     },
     {
-     "name": "EStinger_RevealRank_04",
+     "name": "EStinger_RevealRank_02",
      "value": "59"
     },
     {
-     "name": "EStinger_RevealRank_05",
+     "name": "EStinger_RevealRank_03",
      "value": "60"
     },
     {
-     "name": "EStinger_RevealRank_06",
+     "name": "EStinger_RevealRank_04",
      "value": "61"
     },
     {
-     "name": "EStinger_RevealRank_07",
+     "name": "EStinger_RevealRank_05",
      "value": "62"
     },
     {
-     "name": "EStinger_RevealRank_08",
+     "name": "EStinger_RevealRank_06",
      "value": "63"
     },
     {
-     "name": "EStinger_RevealRank_09",
+     "name": "EStinger_RevealRank_07",
      "value": "64"
     },
     {
-     "name": "EStinger_RevealRank_10",
+     "name": "EStinger_RevealRank_08",
      "value": "65"
     },
     {
-     "name": "EStinger_RevealRank_11",
+     "name": "EStinger_RevealRank_09",
      "value": "66"
     },
     {
-     "name": "EStinger_RevealVote",
+     "name": "EStinger_RevealRank_10",
      "value": "67"
     },
     {
-     "name": "EMusicState_AssignedGameLobby",
+     "name": "EStinger_RevealRank_11",
      "value": "68"
     },
     {
-     "name": "EMusicState_MatchIntro_Connecting",
+     "name": "EStinger_RevealVote",
      "value": "69"
     },
     {
-     "name": "EMusicState_MatchIntro_HeroReveal",
+     "name": "EMusicState_AssignedGameLobby",
      "value": "70"
     },
     {
-     "name": "EMusicState_Brawl_RoundWon",
+     "name": "EMusicState_MatchIntro_Connecting",
      "value": "71"
     },
     {
-     "name": "EMusicState_Brawl_RoundLost",
+     "name": "EMusicState_MatchIntro_HeroReveal",
      "value": "72"
     },
     {
-     "name": "EMusicState_Brawl_RoundWait",
+     "name": "EMusicState_Brawl_RoundWon",
      "value": "73"
     },
     {
-     "name": "EStinger_Brawl_OvertimeAnnounce",
+     "name": "EMusicState_Brawl_RoundLost",
      "value": "74"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart1",
+     "name": "EMusicState_Brawl_RoundWait",
      "value": "75"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart2",
+     "name": "EStinger_Brawl_OvertimeAnnounce",
      "value": "76"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart3",
+     "name": "EMusicState_Brawl_RoundStart1",
      "value": "77"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart4",
+     "name": "EMusicState_Brawl_RoundStart2",
      "value": "78"
     },
     {
-     "name": "EMusicState_Brawl_RoundStart5",
+     "name": "EMusicState_Brawl_RoundStart3",
      "value": "79"
     },
     {
-     "name": "EMusicState_Brawl_MatchWon",
+     "name": "EMusicState_Brawl_RoundStart4",
      "value": "80"
     },
     {
-     "name": "EMusicState_Brawl_MatchLost",
+     "name": "EMusicState_Brawl_RoundStart5",
      "value": "81"
     },
     {
-     "name": "EMusicState_PostGame",
+     "name": "EMusicState_Brawl_MatchWon",
      "value": "82"
     },
     {
-     "name": "EMusicState_MatchStart_Main",
+     "name": "EMusicState_Brawl_MatchLost",
      "value": "83"
     },
     {
-     "name": "EMusicState_MatchStart_Brawl",
+     "name": "EMusicState_PostGame",
      "value": "84"
     },
     {
-     "name": "EMusicState_Count",
+     "name": "EMusicState_MatchStart_Main",
      "value": "85"
+    },
+    {
+     "name": "EMusicState_MatchStart_Brawl",
+     "value": "86"
+    },
+    {
+     "name": "EStinger_NyeCelebration",
+     "value": "87"
+    },
+    {
+     "name": "EMusicState_Count",
+     "value": "88"
     }
    ]
   },
@@ -269668,20 +270481,24 @@
      "value": "3"
     },
     {
-     "name": "SUBCLASS_SCOPE_ABILITIES",
+     "name": "SUBCLASS_SCOPE_MOVER",
      "value": "4"
     },
     {
-     "name": "SUBCLASS_SCOPE_SCALE_FUNCTIONS",
+     "name": "SUBCLASS_SCOPE_ABILITIES",
      "value": "5"
     },
     {
-     "name": "SUBCLASS_SCOPE_ECON_ITEMS",
+     "name": "SUBCLASS_SCOPE_SCALE_FUNCTIONS",
      "value": "6"
     },
     {
-     "name": "SUBCLASS_SCOPE_COUNT",
+     "name": "SUBCLASS_SCOPE_ECON_ITEMS",
      "value": "7"
+    },
+    {
+     "name": "SUBCLASS_SCOPE_COUNT",
+     "value": "8"
     }
    ]
   },
@@ -274713,7 +275530,7 @@
      "value": "140737488355328"
     },
     {
-     "name": "DFLAG_VAMPIREBAT_LOVEBITEPROC",
+     "name": "DFLAG_GUARANTEED_PROC",
      "value": "281474976710656"
     },
     {

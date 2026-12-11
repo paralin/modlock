@@ -1231,6 +1231,9 @@ var CitadelCatapultOnDamageDisableTime = Variable[float32]{"citadel_catapult_on_
 
 var CitadelCheckWalkOnSkyclip = Variable[bool]{"citadel_check_walk_on_skyclip"}
 
+// CitadelChristmasBrokerEnabled: Is the Christmas broker enabled?
+var CitadelChristmasBrokerEnabled = Variable[bool]{"citadel_christmas_broker_enabled"}
+
 // CitadelCinematicIntroDurationNpc: How long is the cinematic intro applied to
 // npcs (shrine/patron).
 var CitadelCinematicIntroDurationNpc = Variable[float32]{"citadel_cinematic_intro_duration_npc"}
@@ -1289,21 +1292,6 @@ var CitadelCorruptedItemBonusVarianceBetter = Variable[float32]{"citadel_corrupt
 // CitadelCorruptedItemBonusVarianceWorse: Max percent a corrupted item's stat
 // bonuses can roll below their authored values each match.
 var CitadelCorruptedItemBonusVarianceWorse = Variable[float32]{"citadel_corrupted_item_bonus_variance_worse"}
-
-var CitadelCorruptedItemShopEnabled = Variable[bool]{"citadel_corrupted_item_shop_enabled"}
-
-var CitadelCorruptedItemShopNumItems = Variable[int32]{"citadel_corrupted_item_shop_num_items"}
-
-// CitadelCorruptedItemShopRestockInterval: Seconds between each additional
-// corrupted item allowance after the shop opens. 0 disables restocking.
-var CitadelCorruptedItemShopRestockInterval = Variable[int32]{"citadel_corrupted_item_shop_restock_interval"}
-
-var CitadelCorruptedItemShopSpawnTimeBase = Variable[int32]{"citadel_corrupted_item_shop_spawn_time_base"}
-
-// CitadelCorruptedItemShopSpawnTimeVariance: Each corrupted shop opening and
-// restock lands a random number of seconds within +/- this of its scheduled
-// time.
-var CitadelCorruptedItemShopSpawnTimeVariance = Variable[float32]{"citadel_corrupted_item_shop_spawn_time_variance"}
 
 // CitadelCorruptedItemsForceVariance: Apply the per-match corrupted item bonus
 // and penalty variance in the sandbox and hideout too, where it is normally
@@ -1699,12 +1687,9 @@ var CitadelHideoutBallCombat = Variable[int32]{"citadel_hideout_ball_combat"}
 // CitadelHideoutBallDebug: Show custom collision, ball kick impulses etc.
 var CitadelHideoutBallDebug = Variable[int32]{"citadel_hideout_ball_debug"}
 
-// CitadelHideoutBallShowJuggleCount: WIP Show juggle count on ball.
-var CitadelHideoutBallShowJuggleCount = Variable[int32]{"citadel_hideout_ball_show_juggle_count"}
-
-// CitadelHideoutBallShowJuggleFx: WIP Show fx when hitting apex/landing on
-// floor.
-var CitadelHideoutBallShowJuggleFx = Variable[int32]{"citadel_hideout_ball_show_juggle_fx"}
+// CitadelHideoutBallJuggleMinigame: Juggle minigame: counts, popups, telegraph
+// spin, shatter and VO.
+var CitadelHideoutBallJuggleMinigame = Variable[int32]{"citadel_hideout_ball_juggle_minigame"}
 
 var CitadelHideoutButtonInteractDistance = Variable[float32]{"citadel_hideout_button_interact_distance"}
 
@@ -2536,6 +2521,10 @@ var CitadelRrKillstreakForDeathLine = Variable[int32]{"citadel_rr_killstreak_for
 
 var CitadelSatVolumeDesatAmount = Variable[float32]{"citadel_sat_volume_desat_amount"}
 
+// CitadelSeasonalSnow: If enabled, seasonal snow covers the map and falls. See
+// also r_citadel_snow.
+var CitadelSeasonalSnow = Variable[bool]{"citadel_seasonal_snow"}
+
 // CitadelSeasonalThanksgiving: If enabled, the Thanksgiving parade floats spawn
 // when the match starts.
 var CitadelSeasonalThanksgiving = Variable[bool]{"citadel_seasonal_thanksgiving"}
@@ -2646,6 +2635,10 @@ var CitadelSlideOneButtonFallingMaxLookaheadDistance = Variable[float32]{"citade
 // CitadelSlowAirDragPenaltyScale: Fraction of an active movement slow that is
 // also applied as additional air drag.
 var CitadelSlowAirDragPenaltyScale = Variable[float32]{"citadel_slow_air_drag_penalty_scale"}
+
+// CitadelSnowFootstepMaterialEnable: Override material string/surface property
+// when seasonal snow is on for footsteps on open-sky ground.
+var CitadelSnowFootstepMaterialEnable = Variable[bool]{"citadel_snow_footstep_material_enable"}
 
 // CitadelSnowballLevelOverride: Change the snowball level.
 var CitadelSnowballLevelOverride = Variable[int32]{"citadel_snowball_level_override"}
@@ -3244,6 +3237,10 @@ var CitadelZiplinePingTargetingAngle = Variable[float32]{"citadel_zipline_ping_t
 
 // CitadelZiplineShowEnemyBoosting: 0 = no, 1 = yes, 2 = preview effect.
 var CitadelZiplineShowEnemyBoosting = Variable[int32]{"citadel_zipline_show_enemy_boosting"}
+
+// CitadelZiplineStartSpacing: Separation distance between teammates that are
+// warped to the same zipline (ex: round start).
+var CitadelZiplineStartSpacing = Variable[float32]{"citadel_zipline_start_spacing"}
 
 var CitadelZiplineTargetingDot = Variable[float32]{"citadel_zipline_targeting_dot"}
 
@@ -4099,6 +4096,10 @@ var FuncMoverRunParallel = Variable[bool]{"func_mover_run_parallel"}
 
 var FuncRotatorDebug = Variable[bool]{"func_rotator_debug"}
 
+var FuncRotatorImguiGraphSeconds = Variable[float32]{"func_rotator_imgui_graph_seconds"}
+
+var FuncRotatorImguiLogCount = Variable[int32]{"func_rotator_imgui_log_count"}
+
 var FuncRotatorRunParallel = Variable[bool]{"func_rotator_run_parallel"}
 
 var GDebugAngularsensor = Variable[bool]{"g_debug_angularsensor"}
@@ -4531,6 +4532,10 @@ var LbEnableStationaryLights = Variable[bool]{"lb_enable_stationary_lights"}
 
 // LbEnableSunlight: SceneSystem/LightBinner/Enable Sunlight.
 var LbEnableSunlight = Variable[bool]{"lb_enable_sunlight"}
+
+// LbEnvmapBakedTextureArray: Bind the baked environment map array. Turn off for
+// games whose shaders don't use it.
+var LbEnvmapBakedTextureArray = Variable[bool]{"lb_envmap_baked_texture_array"}
 
 // LbLowQualityShaderFadeRegionRescale: For envmaps in low quality shader mode,
 // how much of the fade region to scale the envmap box by.
@@ -5764,7 +5769,7 @@ var Password = Variable[string]{"password"}
 
 var PathClosestPointDebug = Variable[bool]{"path_closest_point_debug"}
 
-var PathMoverEnableHighResolutionDebugRendering = Variable[bool]{"path_mover_enable_high_resolution_debug_rendering"}
+var PathEnableHighResolutionDebugRendering = Variable[bool]{"path_enable_high_resolution_debug_rendering"}
 
 var PathMoverEntitySpawnerDebug = Variable[bool]{"path_mover_entity_spawner_debug"}
 
@@ -7849,6 +7854,22 @@ var SvMassreport = Variable[bool]{"sv_massreport"}
 // SvMatchmakingEnabled: Register with the GC for matchmaking.
 var SvMatchmakingEnabled = Variable[bool]{"sv_matchmaking_enabled"}
 
+// SvMatchperfstatsNetmsgsizeSampleRate: S2NetMsgSize: a fraction of matches
+// that report every message type, regardless of size (to understand if we need
+// to lower size limits on some types).
+var SvMatchperfstatsNetmsgsizeSampleRate = Variable[float32]{"sv_matchperfstats_netmsgsize_sample_rate"}
+
+// SvMatchperfstatsNetmsgsizeThreshold: S2NetMsgSize: report a client->server
+// message when its size reaches at least this fraction of its declared limit
+// (to understand which messages are approaching or beyond their configured
+// limit).
+var SvMatchperfstatsNetmsgsizeThreshold = Variable[float32]{"sv_matchperfstats_netmsgsize_threshold"}
+
+// SvMatchperfstatsNetmsgsizeUnlimitedMinBytes: S2NetMsgSize: report a
+// client->server message type that has no declared limit when its largest
+// message reaches this many bytes.
+var SvMatchperfstatsNetmsgsizeUnlimitedMinBytes = Variable[int32]{"sv_matchperfstats_netmsgsize_unlimited_min_bytes"}
+
 // SvMatchperfstatsSendToSteam: Set to false to disable sending match perf stats
 // to steam.
 var SvMatchperfstatsSendToSteam = Variable[bool]{"sv_matchperfstats_send_to_steam"}
@@ -8038,10 +8059,6 @@ var SvPhysVisualizeAwake = Variable[bool]{"sv_phys_visualize_awake"}
 // AbilityActivenessValue.
 var SvPlayStatsAbilityActivenessValueEnabled = Variable[bool]{"sv_play_stats_AbilityActivenessValue_enabled"}
 
-// SvPlayStatsCitadelHitMismatchEnabled: Enable / Disable Play Stat
-// CitadelHitMismatch.
-var SvPlayStatsCitadelHitMismatchEnabled = Variable[bool]{"sv_play_stats_CitadelHitMismatch_enabled"}
-
 // SvPlayStatsCitadelLaneMatchupEnabled: Enable / Disable Play Stat
 // CitadelLaneMatchup.
 var SvPlayStatsCitadelLaneMatchupEnabled = Variable[bool]{"sv_play_stats_CitadelLaneMatchup_enabled"}
@@ -8078,6 +8095,9 @@ var SvPlayStatsModifierCacheValueEnabled = Variable[bool]{"sv_play_stats_Modifie
 
 // SvPlayStatsS2MatchPerfEnabled: Enable / Disable Play Stat S2MatchPerf.
 var SvPlayStatsS2MatchPerfEnabled = Variable[bool]{"sv_play_stats_S2MatchPerf_enabled"}
+
+// SvPlayStatsS2NetMsgSizeEnabled: Enable / Disable Play Stat S2NetMsgSize.
+var SvPlayStatsS2NetMsgSizeEnabled = Variable[bool]{"sv_play_stats_S2NetMsgSize_enabled"}
 
 // SvPlayStatsStatCacheSummaryEnabled: Enable / Disable Play Stat
 // StatCacheSummary.

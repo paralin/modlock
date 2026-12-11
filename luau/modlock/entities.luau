@@ -1351,7 +1351,6 @@ export type CCitadelPlayerPawn = CCitadelPlayerPawnBase & {
 	m_bQuickbuyAutoPurchase: boolean?,
 	m_bQuickbuyAutoQueueBuild: boolean?,
 	m_unHeroBuildID: number?,
-	m_sHeroBuildSerialized: string?,
 	m_hViewEntityForObserver: CBaseEntity?,
 	m_bNetworkDisconnected: boolean?,
 	m_bLearningAbility: boolean?,
@@ -1436,7 +1435,6 @@ describe("CCitadelPlayerPawn", "CCitadelPlayerPawnBase", {
 	m_bQuickbuyAutoPurchase = "bool",
 	m_bQuickbuyAutoQueueBuild = "bool",
 	m_unHeroBuildID = "uint32",
-	m_sHeroBuildSerialized = "string",
 	m_hViewEntityForObserver = "CBaseEntity",
 	m_bNetworkDisconnected = "bool",
 	m_bLearningAbility = "bool",
@@ -1875,6 +1873,7 @@ export type CCitadelHideoutInteractableProp = CDynamicProp & {
 	m_eInteractStyle: number?,
 	m_eHideoutAction: number?,
 	m_flInteractDistance: number?,
+	m_strInteractParticle: string?,
 	m_strWorldPanelEntity: string?,
 	m_strOpacityCurveString: string?,
 }
@@ -1883,6 +1882,7 @@ describe("CCitadelHideoutInteractableProp", "CDynamicProp", {
 	m_eInteractStyle = "uint32",
 	m_eHideoutAction = "uint32",
 	m_flInteractDistance = "float32",
+	m_strInteractParticle = "string",
 	m_strWorldPanelEntity = "string",
 	m_strOpacityCurveString = "string",
 })
@@ -1933,34 +1933,12 @@ describe("CCitadel_DynamicProp", "CDynamicProp", {
 })
 
 export type CCitadel_NewYears_Fireworks = CDynamicProp & {
-	m_unShowDurationSeconds: number?,
 	m_unShowDelaySeconds: number?,
-	m_flFireworkIntervalMin: number?,
-	m_flFireworkIntervalMax: number?,
-	m_sFireworkParticle1: string?,
-	m_sFireworkParticle2: string?,
-	m_sFireworkParticle3: string?,
-	m_sFireworkParticle4: string?,
-	m_sFireworkParticle5: string?,
-	m_sFireworkParticle6: string?,
-	m_sFireworkParticle7: string?,
-	m_sFireworkParticle8: string?,
 	m_iszSoundName: string?,
 	m_flStartSoundVerticalOffset: number?,
 }
 describe("CCitadel_NewYears_Fireworks", "CDynamicProp", {
-	m_unShowDurationSeconds = "uint32",
 	m_unShowDelaySeconds = "uint32",
-	m_flFireworkIntervalMin = "float32",
-	m_flFireworkIntervalMax = "float32",
-	m_sFireworkParticle1 = "string",
-	m_sFireworkParticle2 = "string",
-	m_sFireworkParticle3 = "string",
-	m_sFireworkParticle4 = "string",
-	m_sFireworkParticle5 = "string",
-	m_sFireworkParticle6 = "string",
-	m_sFireworkParticle7 = "string",
-	m_sFireworkParticle8 = "string",
 	m_iszSoundName = "string",
 	m_flStartSoundVerticalOffset = "float32",
 })
@@ -2834,6 +2812,7 @@ export type CNPC_ShieldedSentry = CNPC_SimpleAnimatingAI & {
 	m_flTrackingSpeed: number?,
 	m_flDeployTime: number?,
 	m_flAttackDelay: number?,
+	m_hDeployingAbility: CCitadelBaseAbility?,
 }
 describe("CNPC_ShieldedSentry", "CNPC_SimpleAnimatingAI", {
 	m_flAttackRange = "float32",
@@ -2845,6 +2824,7 @@ describe("CNPC_ShieldedSentry", "CNPC_SimpleAnimatingAI", {
 	m_flTrackingSpeed = "float32",
 	m_flDeployTime = "float32",
 	m_flAttackDelay = "float32",
+	m_hDeployingAbility = "CCitadelBaseAbility",
 })
 
 export type CPhysMagnet = CBaseAnimGraph & {
@@ -5170,8 +5150,14 @@ describe("CCitadelZipLineNode", "CBaseModelEntity", {
 	m_flRopeRadius = "float32",
 })
 
-export type CCitadel_Hideout_Ball = CBaseModelEntity
-describe("CCitadel_Hideout_Ball", "CBaseModelEntity", {})
+export type CCitadel_Hideout_Ball = CBaseModelEntity & {
+	m_nApexCount: number?,
+	m_bJuggleRunActive: boolean?,
+}
+describe("CCitadel_Hideout_Ball", "CBaseModelEntity", {
+	m_nApexCount = "int32",
+	m_bJuggleRunActive = "bool",
+})
 
 export type CCitadel_Ice_Path_Shard_Physics = CBaseModelEntity & {
 	m_qForward: modlock.Angles?,
@@ -5499,6 +5485,7 @@ export type CFuncMover = CBaseModelEntity & {
 	m_flTimeMovementStart: number?,
 	m_flTimeMovementStop: number?,
 	m_hStopAtNode: CMoverPathNode?,
+	m_flMoveToT: number?,
 	m_flPathLocationToBeginStop: number?,
 	m_flPathLocationStart: number?,
 	m_flBeginStopT: number?,
@@ -5527,6 +5514,9 @@ export type CFuncMover = CBaseModelEntity & {
 	m_bStoppedDuringTransition: boolean?,
 	m_bIsPaused: boolean?,
 	m_eTransitionedToPathNodeAction: number?,
+	m_bTransitionOrientationCorrectionPending: boolean?,
+	m_flTimeTransitionOrientationCorrectionStart: number?,
+	m_flTransitionOrientationCorrectionTime: number?,
 	m_nDelayedTeleportToNode: number?,
 	m_bIsImGuiLogging: boolean?,
 	m_bIsImGuiEntTextLogging: boolean?,
@@ -5554,6 +5544,7 @@ export type CFuncMover = CBaseModelEntity & {
 	m_flFollowMoverSpeed: number?,
 	m_flFollowMoverVelocity: number?,
 	m_nTickMovementRan: number?,
+	m_nTickDependenciesResolved: number?,
 	m_nNextTransitionId: number?,
 	m_nNextFollowMoverTransitionId: number?,
 	m_nReplayingFollowMoverTransitionId: number?,
@@ -5587,6 +5578,8 @@ export type CFuncMover = CBaseModelEntity & {
 	inputSetOrientationMode: (self: any, value: number) -> boolean,
 	inputSetSpeed: (self: any, value: number) -> boolean,
 	inputSetSpeedImmediate: (self: any, value: number) -> boolean,
+	-- Snap the mover to the given T value on its path.
+	inputSetT: (self: any, value: number) -> boolean,
 	inputSetTimeToBlendToNewOrientation: (self: any, value: number) -> boolean,
 	inputSetTimeToReachMaxSpeed: (self: any, value: number) -> boolean,
 	inputSetTimeToReachZeroSpeed: (self: any, value: number) -> boolean,
@@ -5626,6 +5619,7 @@ describe("CFuncMover", "CBaseModelEntity", {
 	m_flTimeMovementStart = "float32",
 	m_flTimeMovementStop = "float32",
 	m_hStopAtNode = "CMoverPathNode",
+	m_flMoveToT = "float32",
 	m_flPathLocationToBeginStop = "float32",
 	m_flPathLocationStart = "float32",
 	m_flBeginStopT = "float32",
@@ -5654,6 +5648,9 @@ describe("CFuncMover", "CBaseModelEntity", {
 	m_bStoppedDuringTransition = "bool",
 	m_bIsPaused = "bool",
 	m_eTransitionedToPathNodeAction = "uint32",
+	m_bTransitionOrientationCorrectionPending = "bool",
+	m_flTimeTransitionOrientationCorrectionStart = "float32",
+	m_flTransitionOrientationCorrectionTime = "float32",
 	m_nDelayedTeleportToNode = "int32",
 	m_bIsImGuiLogging = "bool",
 	m_bIsImGuiEntTextLogging = "bool",
@@ -5681,6 +5678,7 @@ describe("CFuncMover", "CBaseModelEntity", {
 	m_flFollowMoverSpeed = "float32",
 	m_flFollowMoverVelocity = "float32",
 	m_nTickMovementRan = "int32",
+	m_nTickDependenciesResolved = "int32",
 	m_nNextTransitionId = "int32",
 	m_nNextFollowMoverTransitionId = "int32",
 	m_nReplayingFollowMoverTransitionId = "int32",
@@ -5713,6 +5711,7 @@ describe("CFuncMover", "CBaseModelEntity", {
 	SetOrientationMode = "integer",
 	SetSpeed = "number",
 	SetSpeedImmediate = "number",
+	SetT = "number",
 	SetTimeToBlendToNewOrientation = "number",
 	SetTimeToReachMaxSpeed = "number",
 	SetTimeToReachZeroSpeed = "number",
@@ -5824,6 +5823,7 @@ export type CFuncRotator = CBaseModelEntity & {
 	m_hRotatorTarget: CBaseEntity?,
 	m_strRotatorTarget: string?,
 	m_nTickRotateRan: number?,
+	m_nTickDependenciesResolved: number?,
 	m_bStartedRotating: boolean?,
 	m_flTimeToReachMaxSpeed: number?,
 	m_flTimeToReachZeroSpeed: number?,
@@ -5840,6 +5840,8 @@ export type CFuncRotator = CBaseModelEntity & {
 	m_eRotationAxis: number?,
 	m_flSpeedDriftFromOverRotate: number?,
 	m_bQueueStop: boolean?,
+	m_bIsImGuiLogging: boolean?,
+	m_bIsImGuiEntTextLogging: boolean?,
 	inputPitch: (self: any, value: number) -> boolean,
 	inputReturnToInitialOrientation: (self: any) -> boolean,
 	inputRoll: (self: any, value: number) -> boolean,
@@ -5862,6 +5864,7 @@ describe("CFuncRotator", "CBaseModelEntity", {
 	m_hRotatorTarget = "CBaseEntity",
 	m_strRotatorTarget = "string",
 	m_nTickRotateRan = "int32",
+	m_nTickDependenciesResolved = "int32",
 	m_bStartedRotating = "bool",
 	m_flTimeToReachMaxSpeed = "float32",
 	m_flTimeToReachZeroSpeed = "float32",
@@ -5878,6 +5881,8 @@ describe("CFuncRotator", "CBaseModelEntity", {
 	m_eRotationAxis = "uint32",
 	m_flSpeedDriftFromOverRotate = "float32",
 	m_bQueueStop = "bool",
+	m_bIsImGuiLogging = "bool",
+	m_bIsImGuiEntTextLogging = "bool",
 }, {
 	Pitch = "number",
 	ReturnToInitialOrientation = "",
@@ -9306,12 +9311,14 @@ describe("CCitadel_Ability_Mantle", "CCitadelBaseAbility", {
 export type CCitadel_Ability_MeleeParry = CCitadelBaseAbility & {
 	m_nActiveFX: number?,
 	m_flParryStartTime: number?,
+	m_flParryActiveTime: number?,
 	m_bAttackParried: boolean?,
 	m_flParrySuccessEndTime: number?,
 }
 describe("CCitadel_Ability_MeleeParry", "CCitadelBaseAbility", {
 	m_nActiveFX = "int32",
 	m_flParryStartTime = "float32",
+	m_flParryActiveTime = "float32",
 	m_bAttackParried = "bool",
 	m_flParrySuccessEndTime = "float32",
 })
@@ -10321,12 +10328,10 @@ describe("CCitadel_Ability_StickyBomb", "CCitadelBaseAbility", {
 
 export type CCitadel_Ability_Stomp = CCitadelBaseAbility & {
 	m_vStompPos: modlock.Vector?,
-	m_vStompDir: modlock.Vector?,
 	m_vecStompedEnemies: { number }?,
 }
 describe("CCitadel_Ability_Stomp", "CCitadelBaseAbility", {
 	m_vStompPos = "vector",
-	m_vStompDir = "vector",
 	m_vecStompedEnemies = "list:handle",
 })
 
@@ -12695,11 +12700,13 @@ export type CPathWithDynamicNodes = CPathSimple & {
 	m_vecPathNodes: { number }?,
 	m_eDesiredDirection: number?,
 	m_bIgnoreParentRotation: boolean?,
+	m_bAlwaysReevaluateSpline: boolean?,
 }
 describe("CPathWithDynamicNodes", "CPathSimple", {
 	m_vecPathNodes = "list:handle",
 	m_eDesiredDirection = "uint32",
 	m_bIgnoreParentRotation = "bool",
+	m_bAlwaysReevaluateSpline = "bool",
 })
 
 export type CPathMover = CPathWithDynamicNodes & {
@@ -16821,7 +16828,7 @@ export type CCitadelGameRules = CTeamplayRules & {
 	m_iWinningTeam: number?,
 	m_vecBannedHeroes: { number }?,
 	m_nCorruptedPenaltySeed: number?,
-	m_nNumCorruptedItemsLimit: number?,
+	m_bChristmasBrokerDisabledByLobby: boolean?,
 	m_nKothScoringTeam: number?,
 	m_timeKothScoring: number?,
 	m_timeKothCashInStarted: number?,
@@ -16846,7 +16853,6 @@ export type CCitadelGameRules = CTeamplayRules & {
 	m_bNotifiedClientsOfNextCrateSpawn: boolean?,
 	m_bEarlyCratesSpawned: boolean?,
 	m_bIsEarlyCrateGamestate: boolean?,
-	m_nNumCorruptedItemShopSpawns: number?,
 	m_flGameTimeAllPlayersDisconnected: number?,
 	m_nNextHeroDraftPosition: number?,
 	m_flTimeScaleStart: number?,
@@ -16919,7 +16925,7 @@ describe("CCitadelGameRules", "CTeamplayRules", {
 	m_iWinningTeam = "int32",
 	m_vecBannedHeroes = "list:uint32",
 	m_nCorruptedPenaltySeed = "uint32",
-	m_nNumCorruptedItemsLimit = "int32",
+	m_bChristmasBrokerDisabledByLobby = "bool",
 	m_nKothScoringTeam = "int32",
 	m_timeKothScoring = "float32",
 	m_timeKothCashInStarted = "float32",
@@ -16944,7 +16950,6 @@ describe("CCitadelGameRules", "CTeamplayRules", {
 	m_bNotifiedClientsOfNextCrateSpawn = "bool",
 	m_bEarlyCratesSpawned = "bool",
 	m_bIsEarlyCrateGamestate = "bool",
-	m_nNumCorruptedItemShopSpawns = "int32",
 	m_flGameTimeAllPlayersDisconnected = "float32",
 	m_nNextHeroDraftPosition = "int32",
 	m_flTimeScaleStart = "float32",
@@ -17377,10 +17382,11 @@ export type CCitadelHideoutInteractablePropKeys = CDynamicPropKeys & {
 	interact_distance: number?,
 	interact_style: number?,
 	hideout_action: number?,
+	interact_particle: string?,
 	world_panel: string?,
 	world_panel_opacity_curve: string?,
 }
-keyMaps.CCitadelHideoutInteractableProp = { base = "CDynamicProp", keys = { interact_loc_string = "text", interact_distance = "number", interact_style = "integer", hideout_action = "integer", world_panel = "text", world_panel_opacity_curve = "text" } }
+keyMaps.CCitadelHideoutInteractableProp = { base = "CDynamicProp", keys = { interact_loc_string = "text", interact_distance = "number", interact_style = "integer", hideout_action = "integer", interact_particle = "text", world_panel = "text", world_panel_opacity_curve = "text" } }
 
 export type CCitadelHideoutInteractableTriggerKeys = CBaseTriggerKeys & {
 	interact_loc_string: string?,
@@ -17424,22 +17430,11 @@ export type CCitadel_PickupItemSpawnerKeys = CBaseAnimGraphKeys
 keyMaps.CCitadel_PickupItemSpawner = { base = "CBaseAnimGraph", keys = {  } }
 
 export type CCitadel_NewYears_FireworksKeys = CDynamicPropKeys & {
-	ShowDurationSeconds: number?,
 	ShowDelaySeconds: number?,
-	FireworkIntervalMin: number?,
-	FireworkIntervalMax: number?,
-	FireworkParticle1: string?,
-	FireworkParticle2: string?,
-	FireworkParticle3: string?,
-	FireworkParticle4: string?,
-	FireworkParticle5: string?,
-	FireworkParticle6: string?,
-	FireworkParticle7: string?,
-	FireworkParticle8: string?,
 	SoundName: string?,
 	StartSoundVerticalOffset: number?,
 }
-keyMaps.CCitadel_NewYears_Fireworks = { base = "CDynamicProp", keys = { ShowDurationSeconds = "integer", ShowDelaySeconds = "integer", FireworkIntervalMin = "number", FireworkIntervalMax = "number", FireworkParticle1 = "text", FireworkParticle2 = "text", FireworkParticle3 = "text", FireworkParticle4 = "text", FireworkParticle5 = "text", FireworkParticle6 = "text", FireworkParticle7 = "text", FireworkParticle8 = "text", SoundName = "text", StartSoundVerticalOffset = "number" } }
+keyMaps.CCitadel_NewYears_Fireworks = { base = "CDynamicProp", keys = { ShowDelaySeconds = "integer", SoundName = "text", StartSoundVerticalOffset = "number" } }
 
 export type CTriggerObscuredVolumeKeys = CBaseTriggerKeys & {
 	modifier_name: string?,
@@ -18421,6 +18416,7 @@ export type CFuncMoverKeys = CBaseModelEntityKeys & {
 	distance_to_reach_zero_speed: number?,
 	disable_deceleration_to_stop: boolean?,
 	time_to_blend_to_new_orientation: number?,
+	transition_orientation_correction_time: number?,
 	start_forward_sound: string?,
 	loop_forward_sound: string?,
 	stop_forward_sound: string?,
@@ -18446,7 +18442,7 @@ export type CFuncMoverKeys = CBaseModelEntityKeys & {
 	orientation_face_entity: string?,
 	offset_from_path: modlock.Vector?,
 }
-keyMaps.CFuncMover = { base = "CBaseModelEntity", keys = { path_name = "text", path_node_start = "text", path_node_end = "text", ignore_end_node = "boolean", starts_moving = "boolean", starts_in_reverse = "boolean", starts_at_closest_point = "boolean", starts_at_end = "boolean", starts_following_closest_mover = "boolean", starts_following_closest_mover_when_within_distance = "number", starts_following_closest_mover_when_outside_distance = "number", starts_following_closest_mover_strategy = "integer", time_to_reach_max_speed = "number", distance_to_reach_max_speed = "number", time_to_reach_zero_speed = "number", distance_to_reach_zero_speed = "number", disable_deceleration_to_stop = "boolean", time_to_blend_to_new_orientation = "number", start_forward_sound = "text", loop_forward_sound = "text", stop_forward_sound = "text", start_reverse_sound = "text", loop_reverse_sound = "text", stop_reverse_sound = "text", arrive_at_destination_sound = "text", CreateMovableNavMesh = "boolean", create_surface_graph = "boolean", AllowMovableNavMeshDockingOnEntireEntity = "boolean", orientation_match_entity = "text", follow_entity = "text", follow_other_mover_entity = "text", follow_other_mover_distance = "number", follow_other_mover_ratio = "number", follow_other_mover_spring_strength = "number", follow_other_mover_constraint_priority = "integer", follow_other_mover_constraint = "integer", path_rebuild_strategy = "integer", speed = "number", move_type = "integer", orientation_update = "integer", orientation_face_entity = "text", offset_from_path = "vector" } }
+keyMaps.CFuncMover = { base = "CBaseModelEntity", keys = { path_name = "text", path_node_start = "text", path_node_end = "text", ignore_end_node = "boolean", starts_moving = "boolean", starts_in_reverse = "boolean", starts_at_closest_point = "boolean", starts_at_end = "boolean", starts_following_closest_mover = "boolean", starts_following_closest_mover_when_within_distance = "number", starts_following_closest_mover_when_outside_distance = "number", starts_following_closest_mover_strategy = "integer", time_to_reach_max_speed = "number", distance_to_reach_max_speed = "number", time_to_reach_zero_speed = "number", distance_to_reach_zero_speed = "number", disable_deceleration_to_stop = "boolean", time_to_blend_to_new_orientation = "number", transition_orientation_correction_time = "number", start_forward_sound = "text", loop_forward_sound = "text", stop_forward_sound = "text", start_reverse_sound = "text", loop_reverse_sound = "text", stop_reverse_sound = "text", arrive_at_destination_sound = "text", CreateMovableNavMesh = "boolean", create_surface_graph = "boolean", AllowMovableNavMeshDockingOnEntireEntity = "boolean", orientation_match_entity = "text", follow_entity = "text", follow_other_mover_entity = "text", follow_other_mover_distance = "number", follow_other_mover_ratio = "number", follow_other_mover_spring_strength = "number", follow_other_mover_constraint_priority = "integer", follow_other_mover_constraint = "integer", path_rebuild_strategy = "integer", speed = "number", move_type = "integer", orientation_update = "integer", orientation_face_entity = "text", offset_from_path = "vector" } }
 
 export type CFuncMoverRouterKeys = CBaseEntityKeys & {
 	mover_index: number?,
@@ -19562,8 +19558,9 @@ keyMaps.CPathSimple = { base = "CBaseEntity", keys = { closed_loop = "boolean" }
 
 export type CPathWithDynamicNodesKeys = CPathSimpleKeys & {
 	preferred_direction: number?,
+	always_reevaluate_path: boolean?,
 }
-keyMaps.CPathWithDynamicNodes = { base = "CPathSimple", keys = { preferred_direction = "integer" } }
+keyMaps.CPathWithDynamicNodes = { base = "CPathSimple", keys = { preferred_direction = "integer", always_reevaluate_path = "boolean" } }
 
 export type CPathMoverKeys = CPathWithDynamicNodesKeys & {
 	path_mover_spawner_name: string?,

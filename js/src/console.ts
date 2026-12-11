@@ -948,6 +948,8 @@ export interface Variables {
   citadel_catapult_on_damage_channel_time: number
   citadel_catapult_on_damage_disable_time: number
   citadel_check_walk_on_skyclip: boolean
+  /** Is the Christmas broker enabled? */
+  citadel_christmas_broker_enabled: boolean
   /** How long is the cinematic intro applied to npcs (shrine/patron). */
   citadel_cinematic_intro_duration_npc: number
   /** How long is the cinematic intro applied to the player. */
@@ -992,19 +994,6 @@ export interface Variables {
    * values each match.
    */
   citadel_corrupted_item_bonus_variance_worse: number
-  citadel_corrupted_item_shop_enabled: boolean
-  citadel_corrupted_item_shop_num_items: number
-  /**
-   * Seconds between each additional corrupted item allowance after the shop
-   * opens. 0 disables restocking.
-   */
-  citadel_corrupted_item_shop_restock_interval: number
-  citadel_corrupted_item_shop_spawn_time_base: number
-  /**
-   * Each corrupted shop opening and restock lands a random number of seconds
-   * within +/- this of its scheduled time.
-   */
-  citadel_corrupted_item_shop_spawn_time_variance: number
   /**
    * Apply the per-match corrupted item bonus and penalty variance in the
    * sandbox and hideout too, where it is normally disabled.
@@ -1258,10 +1247,8 @@ export interface Variables {
   citadel_hideout_ball_combat: number
   /** Show custom collision, ball kick impulses etc. */
   citadel_hideout_ball_debug: number
-  /** WIP Show juggle count on ball. */
-  citadel_hideout_ball_show_juggle_count: number
-  /** WIP Show fx when hitting apex/landing on floor. */
-  citadel_hideout_ball_show_juggle_fx: number
+  /** Juggle minigame: counts, popups, telegraph spin, shatter and VO. */
+  citadel_hideout_ball_juggle_minigame: number
   citadel_hideout_button_interact_distance: number
   /** The  dolly step we enter when rolling the mouse wheel. */
   citadel_hideout_camera_level_enter: number
@@ -1861,6 +1848,11 @@ export interface Variables {
   citadel_rr_killstreak_for_death_line: number
   citadel_sat_volume_desat_amount: number
   /**
+   * If enabled, seasonal snow covers the map and falls. See also
+   * r_citadel_snow.
+   */
+  citadel_seasonal_snow: boolean
+  /**
    * If enabled, the Thanksgiving parade floats spawn when the match starts.
    */
   citadel_seasonal_thanksgiving: boolean
@@ -1966,6 +1958,11 @@ export interface Variables {
    * drag.
    */
   citadel_slow_air_drag_penalty_scale: number
+  /**
+   * Override material string/surface property when seasonal snow is on for
+   * footsteps on open-sky ground.
+   */
+  citadel_snow_footstep_material_enable: boolean
   /** Change the snowball level. */
   citadel_snowball_level_override: number
   citadel_solo_bot_match: boolean
@@ -2382,6 +2379,11 @@ export interface Variables {
   citadel_zipline_ping_targeting_angle: number
   /** 0 = no, 1 = yes, 2 = preview effect. */
   citadel_zipline_show_enemy_boosting: number
+  /**
+   * Separation distance between teammates that are warped to the same zipline
+   * (ex: round start).
+   */
+  citadel_zipline_start_spacing: number
   citadel_zipline_targeting_dot: number
   citadel_zipline_velocity_debug: boolean
   cl_aggregate_particles: boolean
@@ -3024,6 +3026,8 @@ export interface Variables {
   func_mover_imgui_log_count: number
   func_mover_run_parallel: boolean
   func_rotator_debug: boolean
+  func_rotator_imgui_graph_seconds: number
+  func_rotator_imgui_log_count: number
   func_rotator_run_parallel: boolean
   g_debug_angularsensor: boolean
   /** Enable debug printing about constraint sounds. */
@@ -3318,6 +3322,11 @@ export interface Variables {
   lb_enable_stationary_lights: boolean
   /** SceneSystem/LightBinner/Enable Sunlight. */
   lb_enable_sunlight: boolean
+  /**
+   * Bind the baked environment map array. Turn off for games whose shaders
+   * don't use it.
+   */
+  lb_envmap_baked_texture_array: boolean
   /**
    * For envmaps in low quality shader mode, how much of the fade region to
    * scale the envmap box by.
@@ -4137,7 +4146,7 @@ export interface Variables {
   /** Current server access password. */
   password: string
   path_closest_point_debug: boolean
-  path_mover_enable_high_resolution_debug_rendering: boolean
+  path_enable_high_resolution_debug_rendering: boolean
   path_mover_entity_spawner_debug: boolean
   path_node_evaluation_debug: number
   pawn_mimic_all: boolean
@@ -5594,6 +5603,23 @@ export interface Variables {
   sv_massreport: boolean
   /** Register with the GC for matchmaking. */
   sv_matchmaking_enabled: boolean
+  /**
+   * S2NetMsgSize: a fraction of matches that report every message type,
+   * regardless of size (to understand if we need to lower size limits on some
+   * types).
+   */
+  sv_matchperfstats_netmsgsize_sample_rate: number
+  /**
+   * S2NetMsgSize: report a client->server message when its size reaches at
+   * least this fraction of its declared limit (to understand which messages are
+   * approaching or beyond their configured limit).
+   */
+  sv_matchperfstats_netmsgsize_threshold: number
+  /**
+   * S2NetMsgSize: report a client->server message type that has no declared
+   * limit when its largest message reaches this many bytes.
+   */
+  sv_matchperfstats_netmsgsize_unlimited_min_bytes: number
   /** Set to false to disable sending match perf stats to steam. */
   sv_matchperfstats_send_to_steam: boolean
   /** Maximum queries per second to respond to from a single IP address. */
@@ -5754,8 +5780,6 @@ export interface Variables {
   sv_phys_visualize_awake: boolean
   /** Enable / Disable Play Stat AbilityActivenessValue. */
   sv_play_stats_AbilityActivenessValue_enabled: boolean
-  /** Enable / Disable Play Stat CitadelHitMismatch. */
-  sv_play_stats_CitadelHitMismatch_enabled: boolean
   /** Enable / Disable Play Stat CitadelLaneMatchup. */
   sv_play_stats_CitadelLaneMatchup_enabled: boolean
   /** Enable / Disable Play Stat CitadelLaneSwap. */
@@ -5776,6 +5800,8 @@ export interface Variables {
   sv_play_stats_ModifierCacheValue_enabled: boolean
   /** Enable / Disable Play Stat S2MatchPerf. */
   sv_play_stats_S2MatchPerf_enabled: boolean
+  /** Enable / Disable Play Stat S2NetMsgSize. */
+  sv_play_stats_S2NetMsgSize_enabled: boolean
   /** Enable / Disable Play Stat StatCacheSummary. */
   sv_play_stats_StatCacheSummary_enabled: boolean
   /** Enable / Disable Play Stat StatCacheValue. */
@@ -6773,6 +6799,12 @@ usage: <hero_target>. */
   citadel_guide_bot_say: true
   /** Restore the unit under your crosshair to full health. */
   citadel_heal_target: true
+  /**
+   * Explode the nearest hideout ball as if you'd dropped a run of <juggles>,
+   * without shattering it. Usage: citadel_hideout_ball_explode <juggles>
+   * [nodamage].
+   */
+  citadel_hideout_ball_explode: true
   /** citadel_increment_killstreak [player_slot] [first_blood]. */
   citadel_increment_killstreak: true
   /**
@@ -6947,6 +6979,11 @@ usage: <hero_target>. */
   cl_particles_dumpsimlist: true
   /** Show precache info (client). */
   cl_precacheinfo: true
+  /**
+   * Print client spawn group and manifest counts. Pass 'loading' to list groups
+   * still loading.
+   */
+  cl_spawngroup_stats: true
   /** Spew serializers. */
   cl_spewserializers: true
   /** Spew world groups (client). */
@@ -8959,6 +8996,11 @@ usage: <hero_target>. */
   sv_shutdown: true
   /** print soundscapes. */
   sv_soundscape_printdebuginfo: true
+  /**
+   * Print server spawn group and manifest counts. Pass 'loading' to list groups
+   * still loading.
+   */
+  sv_spawngroup_stats: true
   /** Spew serializer meta. */
   sv_spewmeta: true
   /** Spew world groups (server). */

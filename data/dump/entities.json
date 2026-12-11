@@ -1,5 +1,5 @@
 {
- "build": "6895",
+ "build": "6905",
  "classes": [
   {
    "designer_name": "abiilty_boho_channeltether",
@@ -10300,6 +10300,12 @@
      "count": 1
     },
     {
+     "name": "interact_particle",
+     "field": "m_strInteractParticle",
+     "type": "KEY_TYPE_UTLSTRING",
+     "count": 1
+    },
+    {
      "name": "world_panel",
      "field": "m_strWorldPanelEntity",
      "type": "KEY_TYPE_UTLSTRING",
@@ -11462,75 +11468,9 @@
    "base": "CDynamicProp",
    "key_values": [
     {
-     "name": "ShowDurationSeconds",
-     "field": "m_unShowDurationSeconds",
-     "type": "KEY_TYPE_UINT32",
-     "count": 1
-    },
-    {
      "name": "ShowDelaySeconds",
      "field": "m_unShowDelaySeconds",
      "type": "KEY_TYPE_UINT32",
-     "count": 1
-    },
-    {
-     "name": "FireworkIntervalMin",
-     "field": "m_flFireworkIntervalMin",
-     "type": "KEY_TYPE_FLOAT32",
-     "count": 1
-    },
-    {
-     "name": "FireworkIntervalMax",
-     "field": "m_flFireworkIntervalMax",
-     "type": "KEY_TYPE_FLOAT32",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle1",
-     "field": "m_sFireworkParticle1",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle2",
-     "field": "m_sFireworkParticle2",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle3",
-     "field": "m_sFireworkParticle3",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle4",
-     "field": "m_sFireworkParticle4",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle5",
-     "field": "m_sFireworkParticle5",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle6",
-     "field": "m_sFireworkParticle6",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle7",
-     "field": "m_sFireworkParticle7",
-     "type": "KEY_TYPE_UTLSTRING",
-     "count": 1
-    },
-    {
-     "name": "FireworkParticle8",
-     "field": "m_sFireworkParticle8",
-     "type": "KEY_TYPE_UTLSTRING",
      "count": 1
     },
     {
@@ -14316,6 +14256,12 @@
     {
      "name": "time_to_blend_to_new_orientation",
      "field": "m_flTimeToBlendToNewOrientation",
+     "type": "KEY_TYPE_FLOAT32",
+     "count": 1
+    },
+    {
+     "name": "transition_orientation_correction_time",
+     "field": "m_flTransitionOrientationCorrectionTime",
      "type": "KEY_TYPE_FLOAT32",
      "count": 1
     },
@@ -17979,6 +17925,12 @@
      "field": "m_flAttackDelay",
      "type": "KEY_TYPE_FLOAT32",
      "count": 1
+    },
+    {
+     "name": "deploying_ability",
+     "field": "m_hDeployingAbility",
+     "type": "KEY_TYPE_EHANDLE",
+     "count": 1
     }
    ]
   },
@@ -18684,6 +18636,12 @@
      "name": "preferred_direction",
      "field": "m_eDesiredDirection",
      "type": "KEY_TYPE_INT32",
+     "count": 1
+    },
+    {
+     "name": "always_reevaluate_path",
+     "field": "m_bAlwaysReevaluateSpline",
+     "type": "KEY_TYPE_BOOLEAN",
      "count": 1
     }
    ]
@@ -27516,6 +27474,17 @@
   },
   {
    "entity": "func_mover",
+   "name": "SetT",
+   "description": "Snap the mover to the given T value on its path.",
+   "parameters": [
+    {
+     "name": "flT",
+     "type": "PVAL_FLOAT"
+    }
+   ]
+  },
+  {
+   "entity": "func_mover",
    "name": "SetTimeToBlendToNewOrientation",
    "parameters": [
     {
@@ -32958,6 +32927,10 @@
      "type": "PVAL_STRING"
     }
    ]
+  },
+  {
+   "entity": "func_mover",
+   "name": "OnRemove"
   },
   {
    "entity": "func_mover",

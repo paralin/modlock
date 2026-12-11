@@ -391,6 +391,7 @@ type CCitadelHideoutInteractablePropKeys struct {
 	InteractDistance       *float32 `key:"interact_distance"`
 	InteractStyle          *int32   `key:"interact_style"`
 	HideoutAction          *int32   `key:"hideout_action"`
+	InteractParticle       *string  `key:"interact_particle"`
 	WorldPanel             *string  `key:"world_panel"`
 	WorldPanelOpacityCurve *string  `key:"world_panel_opacity_curve"`
 }
@@ -440,18 +441,7 @@ type CCitadel_PickupItemSpawnerKeys struct {
 
 type CCitadel_NewYears_FireworksKeys struct {
 	CDynamicPropKeys
-	ShowDurationSeconds      *int32   `key:"ShowDurationSeconds"`
 	ShowDelaySeconds         *int32   `key:"ShowDelaySeconds"`
-	FireworkIntervalMin      *float32 `key:"FireworkIntervalMin"`
-	FireworkIntervalMax      *float32 `key:"FireworkIntervalMax"`
-	FireworkParticle1        *string  `key:"FireworkParticle1"`
-	FireworkParticle2        *string  `key:"FireworkParticle2"`
-	FireworkParticle3        *string  `key:"FireworkParticle3"`
-	FireworkParticle4        *string  `key:"FireworkParticle4"`
-	FireworkParticle5        *string  `key:"FireworkParticle5"`
-	FireworkParticle6        *string  `key:"FireworkParticle6"`
-	FireworkParticle7        *string  `key:"FireworkParticle7"`
-	FireworkParticle8        *string  `key:"FireworkParticle8"`
 	SoundName                *string  `key:"SoundName"`
 	StartSoundVerticalOffset *float32 `key:"StartSoundVerticalOffset"`
 }
@@ -1448,6 +1438,7 @@ type CFuncMoverKeys struct {
 	DistanceToReachZeroSpeed                       *float32    `key:"distance_to_reach_zero_speed"`
 	DisableDecelerationToStop                      *bool       `key:"disable_deceleration_to_stop"`
 	TimeToBlendToNewOrientation                    *float32    `key:"time_to_blend_to_new_orientation"`
+	TransitionOrientationCorrectionTime            *float32    `key:"transition_orientation_correction_time"`
 	StartForwardSound                              *string     `key:"start_forward_sound"`
 	LoopForwardSound                               *string     `key:"loop_forward_sound"`
 	StopForwardSound                               *string     `key:"stop_forward_sound"`
@@ -2603,7 +2594,8 @@ type CPathSimpleKeys struct {
 
 type CPathWithDynamicNodesKeys struct {
 	CPathSimpleKeys
-	PreferredDirection *int32 `key:"preferred_direction"`
+	PreferredDirection   *int32 `key:"preferred_direction"`
+	AlwaysReevaluatePath *bool  `key:"always_reevaluate_path"`
 }
 
 type CPathMoverKeys struct {

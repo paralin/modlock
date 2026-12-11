@@ -1364,7 +1364,6 @@ class CCitadelPlayerPawn(CCitadelPlayerPawnBase):
     m_bQuickbuyAutoPurchase: bool | None
     m_bQuickbuyAutoQueueBuild: bool | None
     m_unHeroBuildID: int | None
-    m_sHeroBuildSerialized: str | None
     m_hViewEntityForObserver: CBaseEntity | None
     m_bNetworkDisconnected: bool | None
     m_bLearningAbility: bool | None
@@ -1448,7 +1447,6 @@ class CCitadelPlayerPawn(CCitadelPlayerPawnBase):
         "m_bQuickbuyAutoPurchase": "bool",
         "m_bQuickbuyAutoQueueBuild": "bool",
         "m_unHeroBuildID": "uint32",
-        "m_sHeroBuildSerialized": "string",
         "m_hViewEntityForObserver": "CBaseEntity",
         "m_bNetworkDisconnected": "bool",
         "m_bLearningAbility": "bool",
@@ -1905,6 +1903,7 @@ class CCitadelHideoutInteractableProp(CDynamicProp):
     m_eInteractStyle: int | None
     m_eHideoutAction: int | None
     m_flInteractDistance: float | None
+    m_strInteractParticle: str | None
     m_strWorldPanelEntity: str | None
     m_strOpacityCurveString: str | None
     _fields = {
@@ -1912,6 +1911,7 @@ class CCitadelHideoutInteractableProp(CDynamicProp):
         "m_eInteractStyle": "uint32",
         "m_eHideoutAction": "uint32",
         "m_flInteractDistance": "float32",
+        "m_strInteractParticle": "string",
         "m_strWorldPanelEntity": "string",
         "m_strOpacityCurveString": "string",
     }
@@ -1965,33 +1965,11 @@ class CCitadel_DynamicProp(CDynamicProp):
 
 
 class CCitadel_NewYears_Fireworks(CDynamicProp):
-    m_unShowDurationSeconds: int | None
     m_unShowDelaySeconds: int | None
-    m_flFireworkIntervalMin: float | None
-    m_flFireworkIntervalMax: float | None
-    m_sFireworkParticle1: str | None
-    m_sFireworkParticle2: str | None
-    m_sFireworkParticle3: str | None
-    m_sFireworkParticle4: str | None
-    m_sFireworkParticle5: str | None
-    m_sFireworkParticle6: str | None
-    m_sFireworkParticle7: str | None
-    m_sFireworkParticle8: str | None
     m_iszSoundName: str | None
     m_flStartSoundVerticalOffset: float | None
     _fields = {
-        "m_unShowDurationSeconds": "uint32",
         "m_unShowDelaySeconds": "uint32",
-        "m_flFireworkIntervalMin": "float32",
-        "m_flFireworkIntervalMax": "float32",
-        "m_sFireworkParticle1": "string",
-        "m_sFireworkParticle2": "string",
-        "m_sFireworkParticle3": "string",
-        "m_sFireworkParticle4": "string",
-        "m_sFireworkParticle5": "string",
-        "m_sFireworkParticle6": "string",
-        "m_sFireworkParticle7": "string",
-        "m_sFireworkParticle8": "string",
         "m_iszSoundName": "string",
         "m_flStartSoundVerticalOffset": "float32",
     }
@@ -2925,6 +2903,7 @@ class CNPC_ShieldedSentry(CNPC_SimpleAnimatingAI):
     m_flTrackingSpeed: float | None
     m_flDeployTime: float | None
     m_flAttackDelay: float | None
+    m_hDeployingAbility: CCitadelBaseAbility | None
     _fields = {
         "m_flAttackRange": "float32",
         "m_flAimPitch": "float32",
@@ -2935,6 +2914,7 @@ class CNPC_ShieldedSentry(CNPC_SimpleAnimatingAI):
         "m_flTrackingSpeed": "float32",
         "m_flDeployTime": "float32",
         "m_flAttackDelay": "float32",
+        "m_hDeployingAbility": "CCitadelBaseAbility",
     }
 
 
@@ -5382,7 +5362,12 @@ class CCitadelZipLineNode(CBaseModelEntity):
 
 
 class CCitadel_Hideout_Ball(CBaseModelEntity):
-    pass
+    m_nApexCount: int | None
+    m_bJuggleRunActive: bool | None
+    _fields = {
+        "m_nApexCount": "int32",
+        "m_bJuggleRunActive": "bool",
+    }
 
 
 class CCitadel_Ice_Path_Shard_Physics(CBaseModelEntity):
@@ -5732,6 +5717,7 @@ class CFuncMover(CBaseModelEntity):
     m_flTimeMovementStart: float | None
     m_flTimeMovementStop: float | None
     m_hStopAtNode: CMoverPathNode | None
+    m_flMoveToT: float | None
     m_flPathLocationToBeginStop: float | None
     m_flPathLocationStart: float | None
     m_flBeginStopT: float | None
@@ -5760,6 +5746,9 @@ class CFuncMover(CBaseModelEntity):
     m_bStoppedDuringTransition: bool | None
     m_bIsPaused: bool | None
     m_eTransitionedToPathNodeAction: int | None
+    m_bTransitionOrientationCorrectionPending: bool | None
+    m_flTimeTransitionOrientationCorrectionStart: float | None
+    m_flTransitionOrientationCorrectionTime: float | None
     m_nDelayedTeleportToNode: int | None
     m_bIsImGuiLogging: bool | None
     m_bIsImGuiEntTextLogging: bool | None
@@ -5787,6 +5776,7 @@ class CFuncMover(CBaseModelEntity):
     m_flFollowMoverSpeed: float | None
     m_flFollowMoverVelocity: float | None
     m_nTickMovementRan: int | None
+    m_nTickDependenciesResolved: int | None
     m_nNextTransitionId: int | None
     m_nNextFollowMoverTransitionId: int | None
     m_nReplayingFollowMoverTransitionId: int | None
@@ -5826,6 +5816,7 @@ class CFuncMover(CBaseModelEntity):
         "m_flTimeMovementStart": "float32",
         "m_flTimeMovementStop": "float32",
         "m_hStopAtNode": "CMoverPathNode",
+        "m_flMoveToT": "float32",
         "m_flPathLocationToBeginStop": "float32",
         "m_flPathLocationStart": "float32",
         "m_flBeginStopT": "float32",
@@ -5854,6 +5845,9 @@ class CFuncMover(CBaseModelEntity):
         "m_bStoppedDuringTransition": "bool",
         "m_bIsPaused": "bool",
         "m_eTransitionedToPathNodeAction": "uint32",
+        "m_bTransitionOrientationCorrectionPending": "bool",
+        "m_flTimeTransitionOrientationCorrectionStart": "float32",
+        "m_flTransitionOrientationCorrectionTime": "float32",
         "m_nDelayedTeleportToNode": "int32",
         "m_bIsImGuiLogging": "bool",
         "m_bIsImGuiEntTextLogging": "bool",
@@ -5881,6 +5875,7 @@ class CFuncMover(CBaseModelEntity):
         "m_flFollowMoverSpeed": "float32",
         "m_flFollowMoverVelocity": "float32",
         "m_nTickMovementRan": "int32",
+        "m_nTickDependenciesResolved": "int32",
         "m_nNextTransitionId": "int32",
         "m_nNextFollowMoverTransitionId": "int32",
         "m_nReplayingFollowMoverTransitionId": "int32",
@@ -5914,6 +5909,7 @@ class CFuncMover(CBaseModelEntity):
         "SetOrientationMode": "integer",
         "SetSpeed": "number",
         "SetSpeedImmediate": "number",
+        "SetT": "number",
         "SetTimeToBlendToNewOrientation": "number",
         "SetTimeToReachMaxSpeed": "number",
         "SetTimeToReachZeroSpeed": "number",
@@ -5950,6 +5946,9 @@ class CFuncMover(CBaseModelEntity):
         def input_SetOrientationMode(self, value: int, activator: int | None = None) -> bool: ...
         def input_SetSpeed(self, value: float, activator: int | None = None) -> bool: ...
         def input_SetSpeedImmediate(self, value: float, activator: int | None = None) -> bool: ...
+        def input_SetT(self, value: float, activator: int | None = None) -> bool:
+            # Snap the mover to the given T value on its path.
+            ...
         def input_SetTimeToBlendToNewOrientation(self, value: float, activator: int | None = None) -> bool: ...
         def input_SetTimeToReachMaxSpeed(self, value: float, activator: int | None = None) -> bool: ...
         def input_SetTimeToReachZeroSpeed(self, value: float, activator: int | None = None) -> bool: ...
@@ -6065,6 +6064,7 @@ class CFuncRotator(CBaseModelEntity):
     m_hRotatorTarget: CBaseEntity | None
     m_strRotatorTarget: str | None
     m_nTickRotateRan: int | None
+    m_nTickDependenciesResolved: int | None
     m_bStartedRotating: bool | None
     m_flTimeToReachMaxSpeed: float | None
     m_flTimeToReachZeroSpeed: float | None
@@ -6081,6 +6081,8 @@ class CFuncRotator(CBaseModelEntity):
     m_eRotationAxis: int | None
     m_flSpeedDriftFromOverRotate: float | None
     m_bQueueStop: bool | None
+    m_bIsImGuiLogging: bool | None
+    m_bIsImGuiEntTextLogging: bool | None
     _fields = {
         "m_eRotateType": "uint32",
         "m_bIsRotating": "bool",
@@ -6091,6 +6093,7 @@ class CFuncRotator(CBaseModelEntity):
         "m_hRotatorTarget": "CBaseEntity",
         "m_strRotatorTarget": "string",
         "m_nTickRotateRan": "int32",
+        "m_nTickDependenciesResolved": "int32",
         "m_bStartedRotating": "bool",
         "m_flTimeToReachMaxSpeed": "float32",
         "m_flTimeToReachZeroSpeed": "float32",
@@ -6107,6 +6110,8 @@ class CFuncRotator(CBaseModelEntity):
         "m_eRotationAxis": "uint32",
         "m_flSpeedDriftFromOverRotate": "float32",
         "m_bQueueStop": "bool",
+        "m_bIsImGuiLogging": "bool",
+        "m_bIsImGuiEntTextLogging": "bool",
     }
     _inputs = {
         "Pitch": "number",
@@ -9706,11 +9711,13 @@ class CCitadel_Ability_Mantle(CCitadelBaseAbility):
 class CCitadel_Ability_MeleeParry(CCitadelBaseAbility):
     m_nActiveFX: int | None
     m_flParryStartTime: float | None
+    m_flParryActiveTime: float | None
     m_bAttackParried: bool | None
     m_flParrySuccessEndTime: float | None
     _fields = {
         "m_nActiveFX": "int32",
         "m_flParryStartTime": "float32",
+        "m_flParryActiveTime": "float32",
         "m_bAttackParried": "bool",
         "m_flParrySuccessEndTime": "float32",
     }
@@ -10780,11 +10787,9 @@ class CCitadel_Ability_StickyBomb(CCitadelBaseAbility):
 
 class CCitadel_Ability_Stomp(CCitadelBaseAbility):
     m_vStompPos: Vector | None
-    m_vStompDir: Vector | None
     m_vecStompedEnemies: list[int]
     _fields = {
         "m_vStompPos": "vector",
-        "m_vStompDir": "vector",
         "m_vecStompedEnemies": "list:handle",
     }
 
@@ -13346,10 +13351,12 @@ class CPathWithDynamicNodes(CPathSimple):
     m_vecPathNodes: list[int]
     m_eDesiredDirection: int | None
     m_bIgnoreParentRotation: bool | None
+    m_bAlwaysReevaluateSpline: bool | None
     _fields = {
         "m_vecPathNodes": "list:handle",
         "m_eDesiredDirection": "uint32",
         "m_bIgnoreParentRotation": "bool",
+        "m_bAlwaysReevaluateSpline": "bool",
     }
 
 
@@ -17740,7 +17747,7 @@ class CCitadelGameRules(CTeamplayRules):
     m_iWinningTeam: int | None
     m_vecBannedHeroes: list[int]
     m_nCorruptedPenaltySeed: int | None
-    m_nNumCorruptedItemsLimit: int | None
+    m_bChristmasBrokerDisabledByLobby: bool | None
     m_nKothScoringTeam: int | None
     m_timeKothScoring: float | None
     m_timeKothCashInStarted: float | None
@@ -17765,7 +17772,6 @@ class CCitadelGameRules(CTeamplayRules):
     m_bNotifiedClientsOfNextCrateSpawn: bool | None
     m_bEarlyCratesSpawned: bool | None
     m_bIsEarlyCrateGamestate: bool | None
-    m_nNumCorruptedItemShopSpawns: int | None
     m_flGameTimeAllPlayersDisconnected: float | None
     m_nNextHeroDraftPosition: int | None
     m_flTimeScaleStart: float | None
@@ -17837,7 +17843,7 @@ class CCitadelGameRules(CTeamplayRules):
         "m_iWinningTeam": "int32",
         "m_vecBannedHeroes": "list:uint32",
         "m_nCorruptedPenaltySeed": "uint32",
-        "m_nNumCorruptedItemsLimit": "int32",
+        "m_bChristmasBrokerDisabledByLobby": "bool",
         "m_nKothScoringTeam": "int32",
         "m_timeKothScoring": "float32",
         "m_timeKothCashInStarted": "float32",
@@ -17862,7 +17868,6 @@ class CCitadelGameRules(CTeamplayRules):
         "m_bNotifiedClientsOfNextCrateSpawn": "bool",
         "m_bEarlyCratesSpawned": "bool",
         "m_bIsEarlyCrateGamestate": "bool",
-        "m_nNumCorruptedItemShopSpawns": "int32",
         "m_flGameTimeAllPlayersDisconnected": "float32",
         "m_nNextHeroDraftPosition": "int32",
         "m_flTimeScaleStart": "float32",
@@ -18233,6 +18238,7 @@ if TYPE_CHECKING:
         interact_distance: float
         interact_style: int
         hideout_action: int
+        interact_particle: str
         world_panel: str
         world_panel_opacity_curve: str
 
@@ -18270,18 +18276,7 @@ if TYPE_CHECKING:
         pass
 
     class CCitadel_NewYears_FireworksKeys(CDynamicPropKeys, total=False):
-        ShowDurationSeconds: int
         ShowDelaySeconds: int
-        FireworkIntervalMin: float
-        FireworkIntervalMax: float
-        FireworkParticle1: str
-        FireworkParticle2: str
-        FireworkParticle3: str
-        FireworkParticle4: str
-        FireworkParticle5: str
-        FireworkParticle6: str
-        FireworkParticle7: str
-        FireworkParticle8: str
         SoundName: str
         StartSoundVerticalOffset: float
 
@@ -19071,6 +19066,7 @@ if TYPE_CHECKING:
         distance_to_reach_zero_speed: float
         disable_deceleration_to_stop: bool
         time_to_blend_to_new_orientation: float
+        transition_orientation_correction_time: float
         start_forward_sound: str
         loop_forward_sound: str
         stop_forward_sound: str
@@ -19992,6 +19988,7 @@ if TYPE_CHECKING:
 
     class CPathWithDynamicNodesKeys(CPathSimpleKeys, total=False):
         preferred_direction: int
+        always_reevaluate_path: bool
 
     class CPathMoverKeys(CPathWithDynamicNodesKeys, total=False):
         path_mover_spawner_name: str
@@ -20760,14 +20757,14 @@ _KEY_MAPS: dict[str, tuple[str | None, dict[str, str]]] = {
     "CCitadelDruidHealingFruit": ("CBaseAnimGraph", {}),
     "CCitadelEnergyTower": ("CBaseEntity", {"StartEnabled": "boolean", "Damage": "number", "Radius": "number"}),
     "CCitadelGaffer": ("CBaseEntity", {"transition_time": "number"}),
-    "CCitadelHideoutInteractableProp": ("CDynamicProp", {"interact_loc_string": "text", "interact_distance": "number", "interact_style": "integer", "hideout_action": "integer", "world_panel": "text", "world_panel_opacity_curve": "text"}),
+    "CCitadelHideoutInteractableProp": ("CDynamicProp", {"interact_loc_string": "text", "interact_distance": "number", "interact_style": "integer", "hideout_action": "integer", "interact_particle": "text", "world_panel": "text", "world_panel_opacity_curve": "text"}),
     "CCitadelHideoutInteractableTrigger": ("CBaseTrigger", {"interact_loc_string": "text", "hideout_action": "integer"}),
     "CCitadelHideoutPropSlot": ("CBaseEntity", {"slot_id": "integer", "slot_type": "integer"}),
     "CCitadelItemPickup": ("CBaseAnimGraph", {"currency_value": "integer", "loot_type": "integer", "model_name": "text", "model_scale": "number", "fall_rate": "number", "play_spawn_music": "boolean", "require_ground_for_pickup": "boolean", "from_crate": "boolean", "objective_position": "integer", "killing_team": "integer", "home_position": "vector", "first_pickup_time": "number", "drop_position": "vector"}),
     "CCitadelItemKothSpawner": ("CCitadelItemPickup", {"koth_early_warning_time": "number", "koth_silent_spawn": "boolean"}),
     "CCitadelItemPickupIdol": ("CCitadelItemPickup", {}),
     "CCitadel_PickupItemSpawner": ("CBaseAnimGraph", {}),
-    "CCitadel_NewYears_Fireworks": ("CDynamicProp", {"ShowDurationSeconds": "integer", "ShowDelaySeconds": "integer", "FireworkIntervalMin": "number", "FireworkIntervalMax": "number", "FireworkParticle1": "text", "FireworkParticle2": "text", "FireworkParticle3": "text", "FireworkParticle4": "text", "FireworkParticle5": "text", "FireworkParticle6": "text", "FireworkParticle7": "text", "FireworkParticle8": "text", "SoundName": "text", "StartSoundVerticalOffset": "number"}),
+    "CCitadel_NewYears_Fireworks": ("CDynamicProp", {"ShowDelaySeconds": "integer", "SoundName": "text", "StartSoundVerticalOffset": "number"}),
     "CTriggerObscuredVolume": ("CBaseTrigger", {"modifier_name": "text"}),
     "CCitadelPassthroughFakeWall": ("CBaseModelEntity", {"allow_anyone": "boolean", "allow_tiny_characters": "boolean", "trigger_distance_meters": "number"}),
     "CCitadel_PickupSpawner": ("CBaseAnimGraph", {"pickup_subclass": "text", "spawn_delay_override": "number", "respawn_time_override": "number"}),
@@ -20876,7 +20873,7 @@ _KEY_MAPS: dict[str, tuple[str | None, dict[str, str]]] = {
     "CFuncLadder": ("CBaseModelEntity", {"point1": "vector", "AutoRideSpeed": "number", "HasSlack": "boolean", "StartDisabled": "boolean", "ladderSurfaceProperties": "text"}),
     "CFuncMonitor": ("CFuncBrush", {"resolution": "integer", "render_shadows": "boolean", "unique_target": "boolean", "draw_3dskybox": "boolean", "start_enabled": "boolean"}),
     "CFuncMoveLinear": ("CBaseToggle", {"movedir": "angles", "speed": "number", "StartSound": "text", "StopSound": "text", "BlockDamage": "number", "StartPosition": "number", "CreateNavObstacle": "boolean", "CreateMovableNavMesh": "boolean", "AllowMovableNavMeshDockingOnEntireEntity": "boolean", "authoredposition": "integer", "movewithoutpushingblockers": "boolean"}),
-    "CFuncMover": ("CBaseModelEntity", {"path_name": "text", "path_node_start": "text", "path_node_end": "text", "ignore_end_node": "boolean", "starts_moving": "boolean", "starts_in_reverse": "boolean", "starts_at_closest_point": "boolean", "starts_at_end": "boolean", "starts_following_closest_mover": "boolean", "starts_following_closest_mover_when_within_distance": "number", "starts_following_closest_mover_when_outside_distance": "number", "starts_following_closest_mover_strategy": "integer", "time_to_reach_max_speed": "number", "distance_to_reach_max_speed": "number", "time_to_reach_zero_speed": "number", "distance_to_reach_zero_speed": "number", "disable_deceleration_to_stop": "boolean", "time_to_blend_to_new_orientation": "number", "start_forward_sound": "text", "loop_forward_sound": "text", "stop_forward_sound": "text", "start_reverse_sound": "text", "loop_reverse_sound": "text", "stop_reverse_sound": "text", "arrive_at_destination_sound": "text", "CreateMovableNavMesh": "boolean", "create_surface_graph": "boolean", "AllowMovableNavMeshDockingOnEntireEntity": "boolean", "orientation_match_entity": "text", "follow_entity": "text", "follow_other_mover_entity": "text", "follow_other_mover_distance": "number", "follow_other_mover_ratio": "number", "follow_other_mover_spring_strength": "number", "follow_other_mover_constraint_priority": "integer", "follow_other_mover_constraint": "integer", "path_rebuild_strategy": "integer", "speed": "number", "move_type": "integer", "orientation_update": "integer", "orientation_face_entity": "text", "offset_from_path": "vector"}),
+    "CFuncMover": ("CBaseModelEntity", {"path_name": "text", "path_node_start": "text", "path_node_end": "text", "ignore_end_node": "boolean", "starts_moving": "boolean", "starts_in_reverse": "boolean", "starts_at_closest_point": "boolean", "starts_at_end": "boolean", "starts_following_closest_mover": "boolean", "starts_following_closest_mover_when_within_distance": "number", "starts_following_closest_mover_when_outside_distance": "number", "starts_following_closest_mover_strategy": "integer", "time_to_reach_max_speed": "number", "distance_to_reach_max_speed": "number", "time_to_reach_zero_speed": "number", "distance_to_reach_zero_speed": "number", "disable_deceleration_to_stop": "boolean", "time_to_blend_to_new_orientation": "number", "transition_orientation_correction_time": "number", "start_forward_sound": "text", "loop_forward_sound": "text", "stop_forward_sound": "text", "start_reverse_sound": "text", "loop_reverse_sound": "text", "stop_reverse_sound": "text", "arrive_at_destination_sound": "text", "CreateMovableNavMesh": "boolean", "create_surface_graph": "boolean", "AllowMovableNavMeshDockingOnEntireEntity": "boolean", "orientation_match_entity": "text", "follow_entity": "text", "follow_other_mover_entity": "text", "follow_other_mover_distance": "number", "follow_other_mover_ratio": "number", "follow_other_mover_spring_strength": "number", "follow_other_mover_constraint_priority": "integer", "follow_other_mover_constraint": "integer", "path_rebuild_strategy": "integer", "speed": "number", "move_type": "integer", "orientation_update": "integer", "orientation_face_entity": "text", "offset_from_path": "vector"}),
     "CFuncMoverRouter": ("CBaseEntity", {"mover_index": "integer", "route_to_all_movers": "boolean", "path_mover_name": "text"}),
     "CFuncNavObstruction": ("CBaseModelEntity", {"StartDisabled": "boolean", "AsyncObstacleUpdate": "boolean"}),
     "CFuncNavBlocker": ("CBaseModelEntity", {"StartDisabled": "boolean", "teamToBlock": "integer"}),
@@ -21001,7 +20998,7 @@ _KEY_MAPS: dict[str, tuple[str | None, dict[str, str]]] = {
     "CPathAccompany": ("CBaseEntity", {"pathNodes": "text", "pathNodeRadiusScales": "text", "deformable_prop": "text", "allow_auto_lead": "boolean"}),
     "CPathCorner": ("CPointEntity", {"wait": "number", "speed": "number", "trigger_locomotion_stop": "boolean", "smooth_arrival": "boolean", "path_end_distance_from_goal": "number", "waypoint_success_radius": "number", "waypoint_success_radius_when_blocked": "number", "arrival_direction_entity": "text", "arrival_direction_tolerance_angle": "number", "arrival_direction_relative_position": "vector", "radius": "number", "exact_positioning": "boolean"}),
     "CPathSimple": ("CBaseEntity", {"closed_loop": "boolean"}),
-    "CPathWithDynamicNodes": ("CPathSimple", {"preferred_direction": "integer"}),
+    "CPathWithDynamicNodes": ("CPathSimple", {"preferred_direction": "integer", "always_reevaluate_path": "boolean"}),
     "CPathMover": ("CPathWithDynamicNodes", {"path_mover_spawner_name": "text", "path_mover_router_name": "text", "sample_spacing": "number", "ignore_parent_rotation": "boolean"}),
     "CPathMoverEntitySpawner": ("CBaseEntity", {"enabled": "boolean", "template_selection_strategy": "integer", "spawn_frequency_seconds": "number", "spawn_frequency_dist_to_nearest": "number", "max_active": "integer", "path_mover_name": "text", "prepopulate_on_spawn": "boolean", "destroy_mover_at_end": "boolean", "path_node_start_name": "text"}),
     "CPathTrack": ("CPointEntity", {"radius": "number", "altpath": "text", "orientationtype": "integer", "speed": "number"}),

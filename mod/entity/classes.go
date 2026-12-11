@@ -2422,6 +2422,10 @@ func (e CPathWithDynamicNodes) BIgnoreParentRotation() Bool {
 	return Bool{e.field("m_bIgnoreParentRotation")}
 }
 
+func (e CPathWithDynamicNodes) BAlwaysReevaluateSpline() Bool {
+	return Bool{e.field("m_bAlwaysReevaluateSpline")}
+}
+
 type CPathMover CEntityInstance
 
 func (e CPathMover) field(name string) Field {
@@ -7976,8 +7980,8 @@ func (e CCitadelGameRules) NCorruptedPenaltySeed() Number[uint32] {
 	return Number[uint32]{e.field("m_nCorruptedPenaltySeed")}
 }
 
-func (e CCitadelGameRules) NNumCorruptedItemsLimit() Number[int32] {
-	return Number[int32]{e.field("m_nNumCorruptedItemsLimit")}
+func (e CCitadelGameRules) BChristmasBrokerDisabledByLobby() Bool {
+	return Bool{e.field("m_bChristmasBrokerDisabledByLobby")}
 }
 
 func (e CCitadelGameRules) NKothScoringTeam() Number[int32] {
@@ -8074,10 +8078,6 @@ func (e CCitadelGameRules) BEarlyCratesSpawned() Bool {
 
 func (e CCitadelGameRules) BIsEarlyCrateGamestate() Bool {
 	return Bool{e.field("m_bIsEarlyCrateGamestate")}
-}
-
-func (e CCitadelGameRules) NNumCorruptedItemShopSpawns() Number[int32] {
-	return Number[int32]{e.field("m_nNumCorruptedItemShopSpawns")}
 }
 
 func (e CCitadelGameRules) FlGameTimeAllPlayersDisconnected() Number[float32] {

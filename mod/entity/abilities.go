@@ -3636,6 +3636,10 @@ func (e CCitadel_Ability_MeleeParry) FlParryStartTime() Number[float32] {
 	return Number[float32]{e.field("m_flParryStartTime")}
 }
 
+func (e CCitadel_Ability_MeleeParry) FlParryActiveTime() Number[float32] {
+	return Number[float32]{e.field("m_flParryActiveTime")}
+}
+
 func (e CCitadel_Ability_MeleeParry) BAttackParried() Bool {
 	return Bool{e.field("m_bAttackParried")}
 }
@@ -5190,10 +5194,6 @@ func (e CCitadel_Ability_Stomp) field(name string) Field {
 
 func (e CCitadel_Ability_Stomp) VStompPos() Vector {
 	return Vector{e.field("m_vStompPos")}
-}
-
-func (e CCitadel_Ability_Stomp) VStompDir() Vector {
-	return Vector{e.field("m_vStompDir")}
 }
 
 func (e CCitadel_Ability_Stomp) VecStompedEnemies() List[uint32] {

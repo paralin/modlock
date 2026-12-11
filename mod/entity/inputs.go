@@ -1410,6 +1410,11 @@ func (e CFuncMover) InputSetSpeedImmediate(value float32) (bool, error) {
 	return mod.FireInput(e.Handle, "SetSpeedImmediate", value, nil)
 }
 
+// InputSetT sends SetT. Snap the mover to the given T value on its path.
+func (e CFuncMover) InputSetT(value float32) (bool, error) {
+	return mod.FireInput(e.Handle, "SetT", value, nil)
+}
+
 func (e CFuncMover) InputSetTimeToBlendToNewOrientation(value float32) (bool, error) {
 	return mod.FireInput(e.Handle, "SetTimeToBlendToNewOrientation", value, nil)
 }

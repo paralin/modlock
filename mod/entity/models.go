@@ -1176,10 +1176,6 @@ func (e CCitadelPlayerPawn) UnHeroBuildID() Number[uint32] {
 	return Number[uint32]{e.field("m_unHeroBuildID")}
 }
 
-func (e CCitadelPlayerPawn) SHeroBuildSerialized() Text {
-	return Text{e.field("m_sHeroBuildSerialized")}
-}
-
 func (e CCitadelPlayerPawn) HViewEntityForObserver() Handle[CBaseEntity] {
 	return Handle[CBaseEntity]{e.field("m_hViewEntityForObserver")}
 }
@@ -1926,6 +1922,10 @@ func (e CCitadelHideoutInteractableProp) FlInteractDistance() Number[float32] {
 	return Number[float32]{e.field("m_flInteractDistance")}
 }
 
+func (e CCitadelHideoutInteractableProp) StrInteractParticle() Text {
+	return Text{e.field("m_strInteractParticle")}
+}
+
 func (e CCitadelHideoutInteractableProp) StrWorldPanelEntity() Text {
 	return Text{e.field("m_strWorldPanelEntity")}
 }
@@ -2004,52 +2004,8 @@ func (e CCitadel_NewYears_Fireworks) field(name string) Field {
 	return Field{e.Handle, "CCitadel_NewYears_Fireworks", name}
 }
 
-func (e CCitadel_NewYears_Fireworks) UnShowDurationSeconds() Number[uint32] {
-	return Number[uint32]{e.field("m_unShowDurationSeconds")}
-}
-
 func (e CCitadel_NewYears_Fireworks) UnShowDelaySeconds() Number[uint32] {
 	return Number[uint32]{e.field("m_unShowDelaySeconds")}
-}
-
-func (e CCitadel_NewYears_Fireworks) FlFireworkIntervalMin() Number[float32] {
-	return Number[float32]{e.field("m_flFireworkIntervalMin")}
-}
-
-func (e CCitadel_NewYears_Fireworks) FlFireworkIntervalMax() Number[float32] {
-	return Number[float32]{e.field("m_flFireworkIntervalMax")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle1() Text {
-	return Text{e.field("m_sFireworkParticle1")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle2() Text {
-	return Text{e.field("m_sFireworkParticle2")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle3() Text {
-	return Text{e.field("m_sFireworkParticle3")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle4() Text {
-	return Text{e.field("m_sFireworkParticle4")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle5() Text {
-	return Text{e.field("m_sFireworkParticle5")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle6() Text {
-	return Text{e.field("m_sFireworkParticle6")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle7() Text {
-	return Text{e.field("m_sFireworkParticle7")}
-}
-
-func (e CCitadel_NewYears_Fireworks) SFireworkParticle8() Text {
-	return Text{e.field("m_sFireworkParticle8")}
 }
 
 func (e CCitadel_NewYears_Fireworks) IszSoundName() Text {
@@ -3344,6 +3300,10 @@ func (e CNPC_ShieldedSentry) FlDeployTime() Number[float32] {
 
 func (e CNPC_ShieldedSentry) FlAttackDelay() Number[float32] {
 	return Number[float32]{e.field("m_flAttackDelay")}
+}
+
+func (e CNPC_ShieldedSentry) HDeployingAbility() Handle[CCitadelBaseAbility] {
+	return Handle[CCitadelBaseAbility]{e.field("m_hDeployingAbility")}
 }
 
 type CPhysMagnet CEntityInstance
@@ -6748,6 +6708,18 @@ func (e CCitadelZipLineNode) FlRopeRadius() Number[float32] {
 
 type CCitadel_Hideout_Ball CEntityInstance
 
+func (e CCitadel_Hideout_Ball) field(name string) Field {
+	return Field{e.Handle, "CCitadel_Hideout_Ball", name}
+}
+
+func (e CCitadel_Hideout_Ball) NApexCount() Number[int32] {
+	return Number[int32]{e.field("m_nApexCount")}
+}
+
+func (e CCitadel_Hideout_Ball) BJuggleRunActive() Bool {
+	return Bool{e.field("m_bJuggleRunActive")}
+}
+
 type CCitadel_Ice_Path_Shard_Physics CEntityInstance
 
 func (e CCitadel_Ice_Path_Shard_Physics) field(name string) Field {
@@ -7256,6 +7228,10 @@ func (e CFuncMover) HStopAtNode() Handle[CMoverPathNode] {
 	return Handle[CMoverPathNode]{e.field("m_hStopAtNode")}
 }
 
+func (e CFuncMover) FlMoveToT() Number[float32] {
+	return Number[float32]{e.field("m_flMoveToT")}
+}
+
 func (e CFuncMover) FlPathLocationToBeginStop() Number[float32] {
 	return Number[float32]{e.field("m_flPathLocationToBeginStop")}
 }
@@ -7368,6 +7344,18 @@ func (e CFuncMover) ETransitionedToPathNodeAction() Number[uint32] {
 	return Number[uint32]{e.field("m_eTransitionedToPathNodeAction")}
 }
 
+func (e CFuncMover) BTransitionOrientationCorrectionPending() Bool {
+	return Bool{e.field("m_bTransitionOrientationCorrectionPending")}
+}
+
+func (e CFuncMover) FlTimeTransitionOrientationCorrectionStart() Number[float32] {
+	return Number[float32]{e.field("m_flTimeTransitionOrientationCorrectionStart")}
+}
+
+func (e CFuncMover) FlTransitionOrientationCorrectionTime() Number[float32] {
+	return Number[float32]{e.field("m_flTransitionOrientationCorrectionTime")}
+}
+
 func (e CFuncMover) NDelayedTeleportToNode() Number[int32] {
 	return Number[int32]{e.field("m_nDelayedTeleportToNode")}
 }
@@ -7474,6 +7462,10 @@ func (e CFuncMover) FlFollowMoverVelocity() Number[float32] {
 
 func (e CFuncMover) NTickMovementRan() Number[int32] {
 	return Number[int32]{e.field("m_nTickMovementRan")}
+}
+
+func (e CFuncMover) NTickDependenciesResolved() Number[int32] {
+	return Number[int32]{e.field("m_nTickDependenciesResolved")}
 }
 
 func (e CFuncMover) NNextTransitionId() Number[int32] {
@@ -7666,6 +7658,10 @@ func (e CFuncRotator) NTickRotateRan() Number[int32] {
 	return Number[int32]{e.field("m_nTickRotateRan")}
 }
 
+func (e CFuncRotator) NTickDependenciesResolved() Number[int32] {
+	return Number[int32]{e.field("m_nTickDependenciesResolved")}
+}
+
 func (e CFuncRotator) BStartedRotating() Bool {
 	return Bool{e.field("m_bStartedRotating")}
 }
@@ -7728,6 +7724,14 @@ func (e CFuncRotator) FlSpeedDriftFromOverRotate() Number[float32] {
 
 func (e CFuncRotator) BQueueStop() Bool {
 	return Bool{e.field("m_bQueueStop")}
+}
+
+func (e CFuncRotator) BIsImGuiLogging() Bool {
+	return Bool{e.field("m_bIsImGuiLogging")}
+}
+
+func (e CFuncRotator) BIsImGuiEntTextLogging() Bool {
+	return Bool{e.field("m_bIsImGuiEntTextLogging")}
 }
 
 type CFuncShatterglass CEntityInstance
