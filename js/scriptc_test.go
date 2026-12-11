@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/sandbox"
@@ -36,6 +37,12 @@ var pending = map[string]string{
 // suiteBuilds is how many test files build at once. Each scriptc build takes
 // about four to six minutes and one and a half gigabytes.
 const suiteBuilds = 3
+
+// suiteBudget bounds a test file's run, which runs all its tests in the
+// module's initialization under wazero's interpreter, far longer than the
+// host's start budget gives a mod, more so on a runner building other files.
+// It still stops a test that never returns.
+const suiteBudget = 5 * time.Minute
 
 // TestScriptcSuite compiles each of the library's test files with scriptc and
 // runs it as WebAssembly, so a library construct that scriptc rejects or
@@ -169,7 +176,7 @@ func runSuiteFile(t *testing.T, config []byte, name string) {
 
 	// Run it: initialization runs every test and prints a line for each.
 	var printed bytes.Buffer
-	mod, err := sandbox.Load(ctx, module, sandbox.Options{Output: &printed, Interpret: true})
+	mod, err := sandbox.Load(ctx, module, sandbox.Options{Output: &printed, Interpret: true, Budget: suiteBudget})
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, printed.String())
 	}

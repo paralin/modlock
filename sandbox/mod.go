@@ -47,6 +47,8 @@ type Mod struct {
 	calls func(call *wasm.Call) *wasm.Reply
 	// pending is the message host_read copies out next.
 	pending []byte
+	// budget overrides the host's start and event budgets when nonzero.
+	budget time.Duration
 }
 
 // Load checks that module imports only from modlock and WASI preview 1 and
@@ -67,7 +69,7 @@ func Load(ctx context.Context, module []byte, options Options) (*Mod, error) {
 	if options.Cache != nil {
 		config = config.WithCompilationCache(options.Cache)
 	}
-	m := &Mod{runtime: wazero.NewRuntimeWithConfig(ctx, config), calls: options.Calls}
+	m := &Mod{runtime: wazero.NewRuntimeWithConfig(ctx, config), calls: options.Calls, budget: options.Budget}
 	if m.calls == nil {
 		m.calls = func(*wasm.Call) *wasm.Reply { return &wasm.Reply{} }
 	}
@@ -102,8 +104,10 @@ func (m *Mod) instantiate(ctx context.Context, module []byte, options Options) e
 	}
 
 	// Instantiate and initialize the mod within the start budget.
-	started, cancel := context.WithTimeout(ctx, startBudget)
+	budget := m.budgetFor("Start")
+	started, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
+
 	// The mod reads the system clocks, as in the game, whose WASI has them.
 	moduleConfig := wazero.NewModuleConfig().WithStartFunctions().WithSysWalltime().WithSysNanotime()
 	if output := options.Output; output != nil {
@@ -126,7 +130,7 @@ func (m *Mod) instantiate(ctx context.Context, module []byte, options Options) e
 	}
 	if initialize := m.instance.ExportedFunction("_initialize"); initialize != nil {
 		if _, err := initialize.Call(started); err != nil {
-			return failure(ctx, started, err, "initialize", startBudget)
+			return failure(ctx, started, err, "initialize", budget)
 		}
 	}
 	return nil
@@ -149,10 +153,7 @@ func (m *Mod) Deliver(ctx context.Context, method string, request, response mess
 	}
 
 	// Call the mod within its budget.
-	budget := eventBudget
-	if method == "Start" {
-		budget = startBudget
-	}
+	budget := m.budgetFor(method)
 	delivered, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	results, err := m.instance.ExportedFunction("modlock_event").Call(delivered, uint64(len(m.pending)))
@@ -183,6 +184,20 @@ func (m *Mod) Deliver(ctx context.Context, method string, request, response mess
 		return nil
 	}
 	return response.UnmarshalVT(reply.GetResponse())
+}
+
+// budgetFor returns the time the mod may take to handle method: the load's own
+// budget if it set one, else the host's start budget for Start and event
+// budget otherwise.
+func (m *Mod) budgetFor(method string) time.Duration {
+	switch {
+	case m.budget != 0:
+		return m.budget
+	case method == "Start":
+		return startBudget
+	default:
+		return eventBudget
+	}
 }
 
 // Stopped reports whether a trap or an exhausted budget stopped the mod.

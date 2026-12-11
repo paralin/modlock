@@ -29,4 +29,8 @@ type Options struct {
 	// Random is the source of the mod's WASI random bytes, or nil for the
 	// system's.
 	Random io.Reader
+	// Budget bounds initialization and each event, or is zero for the host's
+	// own limits. A check that compares builds rather than timing them sets a
+	// larger one, so a slow machine cannot stop a build the host would run.
+	Budget time.Duration
 }

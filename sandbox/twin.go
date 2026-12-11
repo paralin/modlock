@@ -17,6 +17,13 @@ import (
 // twinEpoch is the time a Twin's clock starts at.
 var twinEpoch = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
+// twinBudget bounds each build's initialization and each event in a Twin. A
+// Twin compares what the builds do, not how fast, and QuickJS runs a heavy
+// Start several times slower than WebAssembly, slower still on a loaded
+// machine, so the host's budgets would stop the reference where the host
+// would run the candidate in time. The budget still stops a runaway loop.
+const twinBudget = time.Minute
+
 // Twin runs two builds of one mod in lockstep, a reference and a candidate,
 // and reports the first event on which they differ. A mod's only inputs are
 // its events, the replies to its host calls, the clocks and random_get, and
@@ -67,23 +74,6 @@ type twinCall struct {
 	reply *wasm.Reply
 }
 
-// Divergence is the first event on which a Twin's builds differ, and how.
-type Divergence struct {
-	// Event counts the events delivered, from 1.
-	Event int
-	// Method is the event's method.
-	Method string
-	// Reference is what the reference did where the builds part.
-	Reference string
-	// Candidate is what the candidate did there.
-	Candidate string
-}
-
-// Error describes the divergence.
-func (d *Divergence) Error() string {
-	return fmt.Sprintf("event %d (%s): the reference %s, the candidate %s", d.Event, d.Method, d.Reference, d.Candidate)
-}
-
 // NewTwin loads the reference module and keeps the candidate for the first
 // event to load. answer replies to the reference's calls, or is nil to answer
 // each empty, as the sandbox does; cache keeps compiled modules, or is nil.
@@ -93,21 +83,25 @@ func NewTwin(ctx context.Context, reference, candidate []byte, answer func(*wasm
 	if t.answer == nil {
 		t.answer = func(*wasm.Call) *wasm.Reply { return &wasm.Reply{} }
 	}
+
 	// scriptc's Date.now adds nanoseconds in floating point and rounds up in
 	// the last fraction of a microsecond before a millisecond, which frame
 	// steps of 1/60 s hit every time, so the clock reads whole milliseconds.
 	clock := func() time.Time { return t.now.Truncate(time.Millisecond) }
 	var seed [32]byte
+	options := func(calls func(*wasm.Call) *wasm.Reply) Options {
+		return Options{Calls: calls, Output: logLines(calls), Cache: cache, Clock: clock, Random: rand.NewChaCha8(seed), Budget: twinBudget}
+	}
 
 	// Load the reference, which records its calls; the first event loads the
 	// candidate.
 	var err error
-	t.reference, err = Load(ctx, reference, Options{Calls: t.record, Output: logLines(t.record), Cache: cache, Clock: clock, Random: rand.NewChaCha8(seed)})
+	t.reference, err = Load(ctx, reference, options(t.record))
 	if err != nil {
 		return nil, err
 	}
 	t.load = func(ctx context.Context) (*Mod, error) {
-		return Load(ctx, candidate, Options{Calls: t.replay, Output: logLines(t.replay), Cache: cache, Clock: clock, Random: rand.NewChaCha8(seed)})
+		return Load(ctx, candidate, options(t.replay))
 	}
 	return t, nil
 }
