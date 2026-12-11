@@ -72,19 +72,26 @@ test('without a budget a task runs to its end in the frame it starts', async () 
 test('every task takes a step in each frame however costly the others', async () => {
   // A 1 ms step against a 100 us budget: the first task is late at once.
   const steps = [0, 0]
-  for (const index of [0, 1]) {
+  const works = [0, 1].map((index) =>
     task(async (t) => {
       for (;;) {
         spin(1)
         steps[index]!++
         await t.pace()
       }
-    })
-  }
+    }),
+  )
   await frame(100)
   await frame(100)
   await frame(100)
   expect(steps).toEqual([3, 3])
+
+  // Bun runs every test file in one process with one task list, and a frame
+  // without a budget runs each task to its end, so end these endless tasks
+  // before a later frame meets them.
+  for (const work of works) work.cancel()
+  await frame(100)
+  expect(works.every((work) => work.finished)).toBe(true)
 })
 
 test('a cancelled task runs no further step and unwinds', async () => {
@@ -136,8 +143,7 @@ test('a worker the host does not run answers inline in a later frame', async () 
 
 test('a console variable query resolves once with its answer or its miss', async () => {
   // The bound host starts every query as number 0, so each query here ends
-  // before the next starts. Each frame has a budget, because an earlier test
-  // leaves endless tasks that a frame without one would run forever.
+  // before the next starts.
   const player = new Player(2)
   const answer = (event: { value?: string; miss?: ConvarMiss }) =>
     deliver(
