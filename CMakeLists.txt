@@ -385,13 +385,18 @@ set(wasi_sdk_hashes
 list(FIND wasi_sdk_hashes ${wasi_sdk_platform} wasi_sdk_index)
 math(EXPR wasi_sdk_index "${wasi_sdk_index} + 1")
 list(GET wasi_sdk_hashes ${wasi_sdk_index} wasi_sdk_hash)
+# Every download sets INACTIVITY_TIMEOUT: without it a transfer that stops
+# sending bytes waits forever, while a timed-out transfer fails with a code
+# the download step retries.
 FetchContent_Declare(wasi_sdk
   URL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-${wasi_sdk_platform}.tar.gz
   URL_HASH SHA256=${wasi_sdk_hash}
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_Declare(luau
   URL https://github.com/luau-lang/luau/archive/refs/tags/0.741.tar.gz
   URL_HASH SHA256=deee653d0f5971b809ef67f50dbe8109ad369d7575e344cfe2013774fed2f4c6
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(wasi_sdk luau)
 set(luau_parts Common Ast Bytecode Compiler VM)
@@ -423,6 +428,7 @@ install(FILES ${luau_SOURCE_DIR}/LICENSE.txt DESTINATION ${CMAKE_INSTALL_BINDIR}
 FetchContent_Declare(quickjs_ng
   URL https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.17.0.tar.gz
   URL_HASH SHA256=559bc4c420475e55c7ab4510adbc562f55d7524d75e8e89d79ce4bb02f5687d9
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(quickjs_ng)
 set(quickjs_sources
@@ -465,20 +471,24 @@ list(GET wasmtime_cli_hashes ${wasmtime_cli_index} wasmtime_cli_hash)
 FetchContent_Declare(wasmtime_cli
   URL https://github.com/bytecodealliance/wasmtime/releases/download/v${MODLOCK_WASMTIME_VERSION}/wasmtime-v${MODLOCK_WASMTIME_VERSION}-${wasmtime_cli_platform}.${wasmtime_cli_archive}
   URL_HASH SHA256=${wasmtime_cli_hash}
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 set(python_version 3.14.7)
 set(python_wasi https://github.com/brettcannon/cpython-wasi-build/releases/download/v${python_version})
 FetchContent_Declare(cpython
   URL https://www.python.org/ftp/python/${python_version}/Python-${python_version}.tgz
   URL_HASH SHA256=62859805f6fdf25e2bcbf3fa3217801e1996887ca33e6a2af80674bdfa2dbe07
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_Declare(cpython_wasi_build
   URL ${python_wasi}/_build-python-${python_version}-wasi_sdk-24.zip
   URL_HASH SHA256=a2a9fca77dc47bb9d2b0dd7d04538f8aa188e5f0a87b362fd569c0d024039100
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_Declare(cpython_wasi
   URL ${python_wasi}/python-${python_version}-wasi_sdk-24.zip
   URL_HASH SHA256=2e064d3fb8172471d39d741348efa722349c40b96301f69968dff714999c584b
+  INACTIVITY_TIMEOUT 60
   SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(wasmtime_cli cpython cpython_wasi_build cpython_wasi)
 set(python_build ${cpython_wasi_build_SOURCE_DIR})

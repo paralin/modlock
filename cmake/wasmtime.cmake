@@ -32,6 +32,7 @@ else()
   FetchContent_Declare(wasmtime
     URL https://github.com/bytecodealliance/wasmtime/releases/download/v${MODLOCK_WASMTIME_VERSION}/wasmtime-v${MODLOCK_WASMTIME_VERSION}-${wasmtime_target}
     URL_HASH SHA256=${wasmtime_sha256}
+    INACTIVITY_TIMEOUT 60
     DOWNLOAD_EXTRACT_TIMESTAMP ON)
   FetchContent_MakeAvailable(wasmtime)
   set(wasmtime_dir ${wasmtime_SOURCE_DIR})
