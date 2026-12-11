@@ -41,7 +41,7 @@ func NewServer() *Server {
 
 // Register serves the object on mux.
 func (s *Server) Register(mux srpc.Mux) error {
-	return resource_server.NewResourceServer(s).Register(mux)
+	return resource_server.NewResourceServer(s, "").Register(mux)
 }
 
 // Serve opens the LFS object in sp and serves it until ctx ends. A failure
@@ -56,7 +56,7 @@ func (s *Server) Serve(ctx context.Context, le *logrus.Entry, sp *space.Space) e
 	defer fs.Release()
 
 	// Serve its root until the daemon stops.
-	s.root = resource_unixfs.NewFSHandleObjectResource(le, fs.Handle, nil, fs.World, fs.Key, fs.Type, nil).GetMux()
+	s.root = resource_unixfs.NewFSHandleObjectResource(le, fs.Handle, fs.Cursor, nil, fs.World, fs.Key, fs.Type, nil).GetMux()
 	close(s.opened)
 	<-ctx.Done()
 	return nil
