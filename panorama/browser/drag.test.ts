@@ -162,3 +162,28 @@ test('a drag keeps its hold, its position on request, or never starts', () => {
   // A press outside any draggable panel starts nothing.
   expect(drag.press(root, 0, 0)).toBe(false)
 })
+
+test('a right press drags only after it moves', () => {
+  const { slot, label, log, host, on } = tree()
+  on(slot, 'DragStart', () => true)
+  on(slot, 'DragEnd')
+  const drag = new Drag(host)
+
+  // Inside the slop, the release is not a drag, so it can be a context menu.
+  expect(drag.press(label, 110, 60, 2)).toBe(true)
+  drag.move(label, 112, 61)
+  expect(drag.release(label)).toBe(false)
+  expect(drag.state.kind).toBe('idle')
+  expect(log).toEqual([])
+
+  // Past the slop it drags, the same way the primary button does.
+  expect(drag.press(label, 110, 60, 2)).toBe(true)
+  drag.move(label, 120, 60)
+  expect(drag.state.kind).toBe('dragging')
+  expect(drag.release(label)).toBe(true)
+  expect(log.splice(0)[0]).toBe('DragStart slot')
+
+  // Any other button, such as the middle one, is neither.
+  expect(drag.press(label, 110, 60, 1)).toBe(false)
+  expect(drag.state.kind).toBe('idle')
+})

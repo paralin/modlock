@@ -1,4 +1,11 @@
 import type { Panel, Panorama } from '../src/draw.js'
+import {
+  contextContents,
+  contextMenusOpen,
+  dismissAllContextMenus,
+  mountContextMenu,
+} from './context-script.js'
+import { contextMenu, type ContextHost } from './contextmenu.js'
 import { Drags } from './drag.js'
 import {
   type Compile,
@@ -13,6 +20,14 @@ import { tooltipEvents, Tooltips } from './tooltips.js'
 
 /** mouse is the last pointer position in window pixels, as Panorama reports it. */
 const mouse = { x: 0, y: 0 }
+
+// isNumberField is the text portion of a number entry. A right click there
+// is the browser's paste menu, not the entry's oncontextmenu.
+function isNumberField(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element && target.classList.contains('p-NumberEntryField')
+  )
+}
 
 /**
  * DomPanel stands in for a Panorama panel with one HTML element, so a mod's
@@ -33,6 +48,7 @@ export class DomPanel implements Panel {
     | ((event: string, panel: DomPanel, values: readonly unknown[]) => void)
     | undefined
   private static layoutContext: ((panel: DomPanel) => unknown) | undefined
+  private static cancelWatching = false
 
   /** configureHost wires the page-level drag, event, and layout runtime hooks. */
   static configureHost(
@@ -61,6 +77,49 @@ export class DomPanel implements Panel {
       if (panel) return panel
     }
     return null
+  }
+
+  /**
+   * targetPanel is the panel an event's target belongs to, or the nearest
+   * one above it. A text node belongs to its element.
+   */
+  private static targetPanel(target: EventTarget | null): DomPanel | null {
+    const element =
+      target instanceof Element
+        ? target
+        : target instanceof Node
+          ? target.parentElement
+          : null
+    return DomPanel.at(element)
+  }
+
+  /**
+   * host reads one on… handler from the panel tree. A layout attribute and
+   * RegisterEventHandler both store that handler.
+   */
+  private static host(event: string): ContextHost<DomPanel> {
+    return {
+      parent: (panel) => panel.GetParent(),
+      enabled: (panel) => panel.enabled,
+      handler: (panel) => panel.handlers.get(event),
+    }
+  }
+
+  // watchCancel runs oncancel for Escape on the focused panel, then each
+  // panel above it, once. A context menu is not special: it dismisses only
+  // when a focused descendant reaches an oncancel it handled itself.
+  private static watchCancel(): void {
+    if (DomPanel.cancelWatching || typeof document === 'undefined') return
+    DomPanel.cancelWatching = true
+    document.addEventListener('keydown', (event) => {
+      if (!(event instanceof KeyboardEvent) || event.key !== 'Escape') return
+      const panel = DomPanel.targetPanel(document.activeElement)
+      if (!panel) return
+      contextMenu(panel, DomPanel.host('oncancel'), () => {
+        event.preventDefault()
+        event.stopPropagation()
+      })
+    })
   }
 
   readonly element: HTMLElement
@@ -144,9 +203,10 @@ export class DomPanel implements Panel {
       },
     })
 
-    // Native activation, hover and focus events map to their DOM equivalents,
-    // and the page's pointer drives drags.
+    // Native activation, context menu, hover and focus events map to their
+    // DOM equivalents, and the page's pointer drives drags.
     DomPanel.watchDrags?.()
+    DomPanel.watchCancel()
     this.element.addEventListener('click', (event) => {
       if (!this.enabled) return
       if (paneltype === 'ToggleButton') {
@@ -158,6 +218,28 @@ export class DomPanel implements Panel {
         event.stopPropagation()
         activate()
       }
+    })
+    // A right click runs oncontextmenu on the innermost enabled panel that
+    // has one, with no arguments, as the click above runs onactivate, and
+    // keeps the browser's menu from showing. Creating a ContextMenuScript
+    // is separate: a handler may do it, and so may any other code.
+    this.element.addEventListener('contextmenu', (event) => {
+      if (DomPanel.targetPanel(event.target) !== this) return
+      // A menu is already up. This right click only closes it: it does not
+      // open another, and the browser's menu stays hidden.
+      if (contextMenusOpen()) {
+        dismissAllContextMenus()
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      // A number entry's text field keeps the browser's paste menu. Its
+      // + and - buttons still run the entry's oncontextmenu.
+      if (isNumberField(event.target)) return
+      contextMenu(this, DomPanel.host('oncontextmenu'), () => {
+        event.preventDefault()
+        event.stopPropagation()
+      })
     })
 
     // A form element's edits arrive as the event its panel type raises.
@@ -532,7 +614,9 @@ export class DomPanel implements Panel {
   }
 
   SetFocus() {
-    if (!this.accepts) return false
+    // Accepting focus only puts the panel in the tab order. SetFocus still
+    // focuses one that does not, which is how a menu focuses a child.
+    if (!this.accepts) this.element.tabIndex = -1
     this.element.focus()
     return true
   }
@@ -573,6 +657,14 @@ export class DomPanel implements Panel {
     return DomPanel.of(
       this.element.querySelector(`[data-id="${CSS.escape(id)}"]`),
     )
+  }
+
+  /**
+   * GetContentsPanel returns the Contents panel of a ContextMenuScript,
+   * which a script fills with rows, or null for any other panel.
+   */
+  GetContentsPanel(): DomPanel | null {
+    return contextContents(this)
   }
 
   ClearPanelEvent(event: string) {
@@ -1153,6 +1245,21 @@ export const domPanorama = {
     // hero and account as the page can.
     const panel = new DomPanel(type, id, control(type, properties ?? {}))
     panel.SetParent(parent)
+    // A context menu is built for whatever asked, then lifted out of the
+    // anchor. oncontextmenu does not do this itself.
+    if (type === 'ContextMenuScript') {
+      mountContextMenu(
+        panel,
+        parent,
+        (childId) => new DomPanel('Panel', childId),
+        () => {
+          const found = document.querySelector(
+            `[data-id="${CSS.escape('ContextMenuManager')}"]`,
+          )
+          return found ? DomPanel.of(found) : null
+        },
+      )
+    }
     if (properties?.allowtextselection === 'true') {
       panel.element.style.userSelect = 'text'
     }
@@ -1182,6 +1289,10 @@ export const domPanorama = {
       command(typeof values[0] === 'string' ? values[0] : '')
       return
     }
+
+    // Close every context menu. The event is not a right click; a script
+    // dispatches it when its menus should go.
+    if (event === 'DismissAllContextMenus') dismissAllContextMenus()
 
     // Each live layout listening hears the event.
     for (const listener of listeners) {
