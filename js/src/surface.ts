@@ -500,8 +500,9 @@ export class SurfaceTracker {
       const hi = sign > 0 ? s.half[k] : at[k] - edge
       if (hi - lo <= 0) continue
       const mid = (lo + hi) / 2
-      const half: [number, number] = [s.half[0], s.half[1]]
-      half[k] = (hi - lo) / 2
+      const kept = (hi - lo) / 2
+      const half: [number, number] =
+        k === 0 ? [kept, s.half[1]] : [s.half[0], kept]
       const area = half[0] * half[1]
       if (
         best &&
