@@ -1,11 +1,10 @@
 ---
 title: The framework
-description: The parts Modlock is made of.
+description: How the WebAssembly host and native plugins share the C++ framework.
 ---
 
-The WebAssembly host is built on Modlock's C++ framework, and
-[native plugins](/internals/native-plugins) are built on the same framework.
-The framework has these parts:
+Modlock's WebAssembly host and [native plugins](/internals/native-plugins)
+share a C++ framework. Each part has a specific role in running the server.
 
 - **Plugin host.** `modlock-host` runs a dedicated server, and loads mods and
   plugins into it.

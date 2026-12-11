@@ -3,13 +3,14 @@ title: Cut a frame's cost
 description: Make fewer game calls, act on changes instead of on every frame, and spread work across frames.
 ---
 
-A common cause of slow frames is work that the mod repeats on every frame for
-every player. A game call costs more than plain code, because the mod encodes
-the request, the game does the work, and the mod decodes the reply. Some calls,
-such as `giveModifier`, also look up game data each time. The skipped-frames
-line gives the
-[slowest call](/performance/frame-budget#frames-over-the-allowance), and the
-sampled stacks in `modlock play` show which code makes it.
+Start with the [slowest
+call](/performance/frame-budget#frames-over-the-allowance) in the
+skipped-frames log. Use the sampled stacks in `modlock play` to find the code
+that makes that call. Does it run once per player on every frame?
+
+Each game call costs more than local code. The mod encodes a request, the game
+processes it and the mod decodes the reply. Calls such as `giveModifier` also
+look up game data every time.
 
 ## Act on changes, not every frame
 
@@ -220,10 +221,10 @@ true. The host gives each mod its share of the frame only when
 budget, `pace` never waits and `late()` is always false. So the task runs to its
 end in the frame it starts, as a plain loop would.
 
-A task is async, and scriptc cannot compile async code. So when a TypeScript mod
-starts a task or calls a worker, the build compiles it for QuickJS, even when
-the mod asks for [WebAssembly](/languages/typescript#two-runtimes). `late()` is
-not async and works in both builds.
+Tasks use async code, which scriptc cannot compile. If your TypeScript mod
+starts a task or calls a worker, the build falls back to QuickJS even if you
+select [WebAssembly](/languages/typescript#two-runtimes). The synchronous
+`late()` function works in both runtimes.
 
 ## Move computation to a worker
 

@@ -3,11 +3,12 @@ title: The manifest
 description: Every field of mod.json.
 ---
 
-The manifest is the `mod.json` file at a project's root. It gives the mod's
-slug, name, version and language. It can also set optional fields, such as the
-mod's map, movement, definition changes, settings, metrics and boards, and say
-where and how its games run on hyperline.gg. The smallest manifest has just the
-four required fields:
+Modlock reads the manifest from `mod.json` in the project root. You can use it
+to configure the map, movement, definition changes, settings, metrics and
+boards. It also controls where and how matches run on hyperline.gg.
+
+Only four fields are required. Give your mod a slug, name, version and
+language.
 
 ```json
 {
@@ -339,13 +340,12 @@ Boards are rankings the mod reports scores to.
 | `KEEP_SUM`    | The sum of the values.                             |
 | `KEEP_COUNT`  | How many scores the player reported.               |
 | `KEEP_LATEST` | The latest value.                                  |
-| `KEEP_RATING` | A rating each `reportMatch` moves from the places. |
+| `KEEP_RATING` | A rating updated by `reportMatch` from finishing positions. |
 
-On a board with `teamSize`, such as one for pairs completing a co-op run, each
-report provides the scoring player and a list of their teammates, so the list
-has one player fewer than
-`teamSize`. Enroll each teammate with `bindScorePlayer`, just like the scoring
-player.
+On a team board, each report identifies the scorer separately. The teammate
+list must therefore contain `teamSize` minus one players. For a two-player
+co-op run, report one scorer and one teammate. Enroll each player with
+`bindScorePlayer`.
 
 The same players in any order form one team, so a pair shares a single standing
 regardless of who reported. A player can belong to multiple teams. Each
@@ -519,11 +519,14 @@ player, without a release.
 ]
 ```
 
-Each entry is a game that players start from hyperline.gg. A mod that leaves
-`games` out has one game, `mod-<slug>`, named after the mod. When you add
-`games` later, keep that ID, so that the game keeps its status and its players'
-results. A release with a `games` list retires every game of the mod that the
-list no longer includes. A release without a `games` list keeps them all.
+Each entry defines a game players can launch from hyperline.gg. If you omit
+`games` in your first release, the platform creates one game named after the
+mod, with ID `mod-<slug>`. Keep that ID when you add a list later to preserve
+the game's status and player results.
+
+When you include `games` in a release, the platform retires every existing
+game missing from the list. Omitting the field entirely preserves all existing
+games.
 
 | Field          | Value                                                                                                                                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |

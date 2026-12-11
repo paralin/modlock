@@ -3,12 +3,14 @@ title: Layouts
 description: How to draw the mod's own layouts and style sheets, and how the game draws interfaces.
 ---
 
-`<layout src="shop.xml" data={stock} />` loads a layout from the mod's content
-addon. It is the only element that runs code in the player's game. The game
-draws every other element from the typed tree in
-[`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto),
-and when the player presses one, the press comes back to the element's
-`onPress`. The host clears an interface when the player leaves or the mod stops.
+`<layout src="shop.xml" data={stock} />` loads a layout from your mod's
+content addon. Only a layout can run code in the player's game.
+
+For other elements, the game renders the typed tree defined in
+[`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
+When a player presses an element, the mod receives the event in that element's
+`onPress` handler. The host clears the interface when the player leaves or the
+mod stops.
 
 - A layout whose content is not mounted draws an empty panel and logs a warning
   to the game console.

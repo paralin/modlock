@@ -1,15 +1,17 @@
 ---
 title: Your first mod
-description: Make a project, run it in the game and change it while it runs.
+description: Create a mod and change its chat reply without restarting Deadlock.
 ---
 
-With `modlock` installed, you can create a project, run it in Deadlock, and
-hot-reload changes while playing.
+The starter mod replies to `/hello` in chat. You'll change that reply while
+the game is running. If you haven't already [installed
+Modlock](/start/install), do that first.
 
 ## Create a project
 
-Run these commands in a terminal to create a project, enter its directory and
-run the mod:
+In a terminal, run `modlock new` and choose a language. Use `my-mod` as the
+name to follow along. If you installed Modlock with npm, use `npx modlock` in
+place of `modlock`.
 
 ```sh
 modlock new
@@ -17,9 +19,9 @@ cd my-mod
 modlock dev
 ```
 
-`modlock new` prompts for your mod's name and language, then creates a project
-directory named after the mod's slug (for example, "Zombie Tag" becomes
-`zombie-tag`).
+If you chose a different name, use the directory Modlock created in the `cd`
+command. Modlock converts the name to a URL-friendly slug, so a project named
+“Zombie Tag” lives in `zombie-tag`.
 
 ## Project files
 

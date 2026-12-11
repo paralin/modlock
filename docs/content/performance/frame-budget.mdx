@@ -1,23 +1,24 @@
 ---
 title: The frame budget
-description: How much of a server frame a mod may spend, and what the host does when the mod spends more.
+description: How the host budgets frame time and when it skips a frame handler.
 ---
 
-The server runs 64 frames a second (64 Hz), so each frame has 15.6 ms, and the
-game, all loaded mods and networking share that time. The host lets each mod's
-frame handler use half of the server's time, 7.8 ms a frame on average. When a
-mod uses more, the host skips some of that mod's frame handlers, so the server
-keeps to 64 frames a second and players do not time out.
+At 64 frames per second (64 Hz), the server has about 15.6 ms per frame for
+the game, networking and all loaded mods. The host allows each mod's frame
+handler half that time on average, or 7.8 ms per frame.
+
+If your handler exceeds that average, the host skips some calls to it. This
+helps the server maintain 64 Hz and keeps players from timing out.
 
 ## Frames over the allowance
 
-The host tracks a time debt for each mod. Each frame handler adds its wall time
-(including host calls), and the debt decays at half the rate of elapsed wall
-time. While the debt is 8 ms or more, the host skips the mod's frame handler,
-though an already-running slow handler finishes normally.
+The host tracks how much time each mod owes. It adds the elapsed time of each
+frame handler, including host calls, and subtracts 1 ms for every 2 ms of wall
+time that passes. While the balance is at least 8 ms, the host skips new calls
+to that mod's frame handler. It lets an ongoing handler finish.
 
-So a mod skips frames in proportion to how far it runs past half of the
-server's time:
+The more time a handler uses beyond its allowance, the more often the host
+skips it.
 
 | Each frame handler takes | The mod skips            |
 | ------------------------ | ------------------------ |
@@ -26,11 +27,9 @@ server's time:
 | 15.6 ms, a whole frame   | every other frame        |
 | 100 ms, once             | the next six frames      |
 
-The host skips only the frame handlers. Chat commands, damage hooks and the
-other events still reach the mod. Your mod reads the game clock, so a skipped
-frame delays its work without losing it. Players still notice a mod that skips
-often, because its timers fire late, and whatever it updates each frame moves
-in steps.
+The host skips only frame handlers. Chat commands, damage hooks and other
+events still reach your mod. The game clock keeps advancing, so timers can
+fire late and movement can look jerky when the host skips several frames.
 
 At most once a minute, while the mod is skipping, the host logs a line such as:
 
@@ -52,19 +51,16 @@ as the one above does, runs at a fraction of the server's rate.
 
 ## Events that run far over
 
-When any event, not only a frame, runs past 500 ms of processor time, the host
-logs a `slow:` line with where its time went. The host also warns the players
-in chat, and for five minutes it lets any player restart the mod with
-`/restartmod`. When an event runs past five seconds, the host stops the mod. See
-[Slow and stopped mods](/guides/reloads#slow-and-stopped-mods).
+If any event handler uses more than 500 ms of CPU time, the host logs a
+`slow:` line showing where the time went. It warns players in chat and gives
+them five minutes to restart the mod with `/restartmod`. If an event exceeds
+five seconds, the host stops the mod. See [Slow and stopped
+mods](/guides/reloads#slow-and-stopped-mods).
 
 ## Leave room for the server
 
-Hyperline's servers run on cores of about 2.4 GHz, which are slower than a
-desktop's. A frame that takes 4 ms on your computer can take 8 ms or more
-there. So a frame that fits in 8 ms on your computer can still run over on the
-server. Aim for frames well under the allowance on your own computer. The
-slowest frame of a busy round, with every player in it, should take a few
-milliseconds at most. [Measure](/performance/measure) with as many players as a
-real match has, because most of a mod's work grows with the number of
-players.
+[Measure](/performance/measure) a busy round with a full lobby. Most of the
+work grows with the player count, and your desktop may be faster than the
+server. On a server with a 2.4 GHz core, a frame that took 4 ms on your
+computer can take 8 ms or more. Aim for a few milliseconds at most on your
+desktop, even for the slowest frame.

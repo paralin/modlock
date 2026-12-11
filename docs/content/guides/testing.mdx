@@ -5,10 +5,11 @@ description: Try a mod in seconds without the game, and test a whole round in th
 
 ## In the sandbox
 
-On macOS, or on any computer without Deadlock, `modlock dev` runs your mod in
-the sandbox. The sandbox has the same runtime and event limits as a server. It
-has one stand-in player without a hero, and it does not throttle slow frames
-like a live server, so [measure performance](/performance/measure) in the game.
+If Deadlock isn't installed, `modlock dev` runs your mod in the sandbox. This
+is how you can test on macOS. The sandbox uses the server runtime and event
+limits, but it gives you only one simulated player with no hero. It also runs
+slow frames without throttling them, so [measure
+performance](/performance/measure) in the game.
 
 When you type `/hello` in the terminal and press Enter, the sandbox sends it as
 a chat message from the stand-in player. The terminal shows your mod's log and

@@ -3,14 +3,13 @@ title: Checkpoint race
 description: Time each runner through a course of checkpoints.
 ---
 
-In this recipe, the mod times each player who types `/race` as they run from a
-start line, through a list of checkpoints, to a finish. A player who is racing
-is called a runner.
+Give each runner a separate clock and track which checkpoint they need to
+reach next. That way players can start the course at different times.
 
-Typing `/race` in chat teleports the player to the start line, starts their
-clock and shows `Go!`. On each frame, the mod checks whether each runner has
-reached their next checkpoint, which means that their pawn is within `reach`
-(150) of it in a straight line:
+When a player types `/race`, the mod teleports them to the start, starts their
+clock and displays `Go!`. On each frame, it measures the straight-line
+distance from the runner's pawn to the next checkpoint. The runner reaches it
+when they're within `reach` (150 units).
 
 <Samples>
 

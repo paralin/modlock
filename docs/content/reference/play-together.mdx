@@ -3,38 +3,39 @@ title: Playing together
 description: Play a mod you are building with friends on their own PCs.
 ---
 
-A friends lobby is a server on your PC with your mod loaded. Your friends join
-it from their own PCs. On your PC, open a lobby:
+Only creators with publishing access can host a friends lobby, and only their
+friends can join. Sign in on both PCs. If you're using the CLI, run `modlock
+login` or use your existing sign-in from `modlock publish`.
+
+On the host PC, run the following command to start a server with your mod
+loaded and print a lobby link.
 
 ```sh
 modlock play --lobby
 ```
 
-Send your friends the lobby's link from the output, and they join from that page
-in the Hyperline desktop. A friend with Modlock can also join with the link:
+Send the link to your friends. They can open it to join through the Hyperline
+desktop. Friends with Modlock installed can also paste the link in place of
+`LINK` below.
 
 ```sh
 modlock join LINK
 ```
 
-While you join, you see each step: signing in, waiting for the host's PC to
-answer, then connecting to it. If a step makes no progress for a minute, you see
-why the join stopped and what to do, such as asking the host to sign in, or
-asking them to open a lobby when you cannot connect to their PC directly.
+As you join, you can see whether you're signing in, waiting for the host's PC
+to respond or connecting to the server. If a step stalls for a minute, Modlock
+explains what went wrong and how to proceed. For example, it may ask you to
+have the host sign in or open a lobby if a direct connection fails.
 
-Once your friend is in the lobby, they land in Deadlock on your server. Your
-friends download the mod's client content from your PC before joining. If you
-modify client content after they have joined, they must rejoin to download the
-update.
+Before joining the server in Deadlock, your friends download the mod's client
+content from your PC. If you change those files during a match, your friends
+must rejoin to get the update.
 
-First sign in on both PCs with `modlock login`, or keep the sign-in you saved
-with `modlock publish`. Only a creator who may publish mods can open a lobby, and
-only that creator's friends can join it. When you sign in or out, the change
-applies at once, and you restart nothing. If you are signed out while you host,
-such as when your sign-in expires, you see `hosting paused:` with what to do,
-and no new friend can join until you sign in again with `modlock login`. The
-lobby stays open meanwhile, or opens again if its connection dropped, and
-hosting resumes on its own.
+Signing in or out takes effect immediately. If your session expires while
+you're hosting, Modlock displays `hosting paused:` and explains how to sign in
+again. The lobby stays open, but new players can't join until you run `modlock
+login`. Hosting resumes automatically, and Modlock reopens the lobby if it
+lost the connection.
 
 You and your friends connect directly over WebRTC. When you cannot connect
 directly, as behind some routers, you connect through Hyperline's relay for as
@@ -42,14 +43,14 @@ long as the lobby is open.
 
 ## Join codes
 
-With `modlock play --host`, you get a join code, and your friend joins with
-`modlock join CODE`. You both still sign in with `modlock login`, because you
-find each other through hyperline.gg while signed in. Anyone who has the code
-and a sign-in can join, not only your friends, until you stop hosting. Your
-friend can join with a code only over a direct connection. When you cannot open
-a lobby with `modlock play --lobby`, you see why, and you get a join code only
-if you also pass `--host`. In the sandbox, nothing is hosted, and you play on
-your own PC.
+Run `modlock play --host` to get a join code. Anyone signed in with the code
+can join with `modlock join CODE` until you stop hosting, including people
+outside your friends list. Both players use `modlock login` so they can find
+each other through hyperline.gg. Joining by code requires a direct connection.
+
+If `modlock play --lobby` can't open a lobby, it explains why. To get a join
+code in that case, include `--host` as well. The sandbox runs locally and
+never hosts a session.
 
 ## What each way to join needs
 

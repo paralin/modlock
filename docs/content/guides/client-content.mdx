@@ -3,11 +3,12 @@ title: Client content
 description: Pack layouts, style sheets, models and sounds into an addon that every player's game mounts.
 ---
 
-The build packs the files under your project's `content/` into the mod's own
-addon, and every player's game mounts that addon. The addon's name,
-`SLUG-DIGEST`, comes from the mod's slug and a digest of the content, so a
-change to the content changes the name. Write `{addon}` wherever the addon's
-name goes, and the build or the host fills it in:
+Put the files players need in your project's `content/` directory. Modlock
+packages them as an addon that each player's game mounts.
+
+Use `{addon}` in paths that refer to the addon. The build or host substitutes
+the actual name, `SLUG-DIGEST`. The digest depends on the contents, so even a
+small edit can change the name.
 
 ```xml
 <include src="file://{resources}/scripts/{addon}/scoreboard.js" />

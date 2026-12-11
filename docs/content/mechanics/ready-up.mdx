@@ -3,12 +3,11 @@ title: Ready up and count down
 description: Hold the round until every player is ready, then count down before it starts.
 ---
 
-Most round-based modes wait until every connected human player readies up, and
-then run a short countdown before the round starts. The code below builds that
-wait and that countdown.
+Start the countdown only after every connected human player is ready. When the
+countdown ends, start the round.
 
-The round is a state machine with three phases, which the table below lists.
-Each handler checks the phase before it acts.
+Each event handler checks which of the three phases the round is in before it
+acts.
 
 | Phase       | Players can     | Moves on when             |
 | ----------- | --------------- | ------------------------- |

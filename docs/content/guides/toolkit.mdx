@@ -1,19 +1,19 @@
 ---
 title: Toolkit
-description: 'Helpers built on the library: seating, a player roster, free-for-all, clearing stragglers, vectors, number formats, the floor, race gates and a frame clock.'
+description: Assign heroes and teams, manage the roster and reuse helpers for common game mechanics.
 ---
 
-The toolkit's helpers are built on the library's calls, and they do the work
-that most game modes repeat. In TypeScript, you import `Stragglers` and
-`RaceGate` from `modlock/kit`, the module of parts that game modes build from
-the library, and you import the other helpers from `modlock`. The Languages
-column shows which languages have each helper:
+The toolkit handles common tasks such as assigning heroes, tracking players
+and setting up a race. The table lists the languages that support each helper.
+
+In TypeScript, import `Stragglers` and `RaceGate` from `modlock/kit`. Import
+the other helpers from `modlock`.
 
 | Helper                                | Does                                                                                           | Languages  |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------- |
 | [`seat`](#seat-the-players)           | Gives a player a hero on a team, without a team or hero screen.                                | All        |
 | [`setFreeForAll`](#play-free-for-all) | Makes every hero an enemy of every other.                                                      | All        |
-| [`Cast`](#keep-the-players-with-cast) | Tracks each human player and applies the hero, team and respawn delay your mod wants for them. | All        |
+| [`Cast`](#keep-the-players-with-cast) | Tracks human players and maintains their assigned heroes, teams and respawn delays. | All        |
 | [`Stragglers`](#clear-stragglers)     | Kicks players stuck joining and kills heroes left without a player.                            | TypeScript |
 | [`vector`](#vectors-and-hud-text)     | Measures and combines points, and turns heroes to face them.                                   | TypeScript |
 | [`format`](#vectors-and-hud-text)     | Writes numbers as a HUD shows them.                                                            | TypeScript |
@@ -23,8 +23,8 @@ column shows which languages have each helper:
 
 ## Seat the players
 
-A seat is a hero and a team that your mod gives a player, without the game's
-team and hero screens. Seat each player from your join handler:
+Call `seat` in the join handler to assign a hero and team without showing the
+selection screens.
 
 <Samples>
 
@@ -62,22 +62,21 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 | `hero` | A [hero name](/guides/players#heroes), an id, or `any`: the player's own hero, else a random one. `any` is the default. |
 | `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                            |
 
-The hero spawns on a later frame. The library retries the assignment until the
-player is seated, and reapplies it if the player changes hero. Calling `seat`
-again replaces the previous assignment, and the assignment clears when the
-player leaves. `seat` returns `false` if the player slot is empty. Choose each
-player's team in the join handler when you want players on different teams,
-because each call to `seat` sets one player's team.
+The hero spawns on a later frame, so the library retries the assignment until
+it takes effect. If the player changes heroes, the library restores the
+assigned hero. Calling `seat` again replaces the assignment. It expires when
+the player leaves.
 
-Seating is backed by an internal [`Cast`](#keep-the-players-with-cast), the
-helper described below that tracks each human player and applies the hero, team
-and respawn delay your mod wants for them. Use
-`Cast` directly when your mod tracks per-player state or updates a player's
-desired hero, team, or respawn delay during the match.
+Each call affects one player and returns `false` for an empty slot. To split
+players between teams, choose the team for each player in the join handler.
 
-You set the respawn delay with a separate call, `setRespawnDelay`, and the delay
-applies to every hero, seated or not. A player whose hero falls keeps their hero
-and team:
+`seat` uses [`Cast`](#keep-the-players-with-cast) internally. Use `Cast`
+directly if you need to track state for each player or change their assigned
+hero, team or respawn delay during a match.
+
+Set the respawn delay separately with `setRespawnDelay`. It applies to every
+hero, even if you didn't call `seat`. Players keep their hero and team when
+they respawn.
 
 <Samples>
 
@@ -227,34 +226,39 @@ mod.OnFrame(func(frame *mod.FrameEvent) { cast.Frame(frame.GetTimeSeconds()) })
 
 | Option  | Does                                                                                                                                                                                              |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `join`  | Makes a member when a player arrives. A reconnect is a leave and a join, so a member never has the state from that player's previous connection.                                                  |
+| `join`  | Creates a member for each new connection. Reconnecting triggers a leave followed by a join, so the new member starts with fresh state.                                                  |
 | `leave` | Runs when the member's player leaves.                                                                                                                                                             |
 | `bots`  | Makes bots members or kicks them. Without `bots`, bots are left out.                                                                                                                              |
 | `want`  | A hero, team and respawn delay for everyone, or a function that takes the member and is called each frame. Without a team, a member keeps their hero's team or joins the side with fewer members. |
 
-On each frame, `Cast` reads each member's hero once. At most once per second, it
-retries applying any desired hero, team, or respawn delay that has not taken
-effect yet. `Cast` tracks joins and leaves from host player events, so on frames
-with no membership changes it does not scan the player list. Read each member's hero from `Cast` instead of querying the game again, since
-`Cast` already caches it for the frame:
+`Cast` caches each member's hero once per frame. Read that cached value to
+avoid a second game call. If the hero, team or respawn delay still differs
+from the requested value, `Cast` retries the assignment at most once per
+second.
+
+The host sends join and leave events, so `Cast` can skip scanning the player
+list on frames when membership hasn't changed.
 
 | TypeScript and Luau | Python      | Go        | Returns                                   |
 | ------------------- | ----------- | --------- | ----------------------------------------- |
 | `size`              | `size`      | `Size`    | How many members there are.               |
 | `members`           | `members()` | `Members` | Every member.                             |
 | `get(player)`       | `get`       | `Get`     | The member for a player, if they are one. |
-| `pawn(player)`      | `pawn`      | `Pawn`    | The member's hero as Cast last read it.   |
+| `pawn(player)`      | `pawn`      | `Pawn`    | The member's cached hero.   |
 
 ## Clear stragglers
 
-A player who stops loading keeps their slot, listed with `ready` false, until
-the network gives up on them. The game can also keep a disconnected player's
-hero standing in the world, and it revives that hero on its own timer while the
-player is gone. `Stragglers` kicks each human player who is still joining
-`connectSeconds` after the sweep first saw them, and kills heroes left without a
-player, just as [`Strays`](/mechanics/rotation#heroes-left-behind) does. Create
-one `Stragglers`, keep it, and call `sweep(now)` each frame, where `now` is the
-frame time in seconds:
+A player whose game stalls during loading can occupy a slot with `ready` set
+to `false` until the connection times out. Even after a player disconnects,
+the game can leave their hero in the world and respawn it on a timer.
+
+`Stragglers` handles both cases. It kicks a human player who hasn't finished
+joining within `connectSeconds` of the first sweep that saw them. Like
+[`Strays`](/mechanics/rotation#heroes-left-behind), it also kills heroes left
+behind by disconnected players.
+
+Create one `Stragglers` instance and call its `sweep(now)` method each frame.
+Pass the frame time in seconds as `now`.
 
 ```ts
 import { onFrame } from 'modlock'
@@ -283,12 +287,13 @@ The sweep checks once a second and kicks each connection once, by name, with
 it instead. A player who reconnects gets a new slot connection and a new
 deadline.
 
-A player who disconnects does not need the sweep, because a disconnect fires
-[`onPlayerLeave`](/guides/events#joins-and-leaves) with `disconnected` true and
-drops the player from the player list. So remove the player from your own teams
-and rounds in that handler. `Stragglers` sees only occupied player slots; pending connections that have not
-been assigned a slot (shown as id `65535` in `status`) cannot be kicked by a
-mod.
+Handle ordinary disconnects in
+[`onPlayerLeave`](/guides/events#joins-and-leaves). When `disconnected` is
+true, the game removes the player from its list. Remove them from your teams
+and rounds in the same handler.
+
+`Stragglers` sees only occupied slots. A pending connection with ID `65535` in
+`status` has no slot yet, so a mod cannot kick it.
 
 ## Vectors and HUD text
 

@@ -3,11 +3,13 @@ title: Measure a mod
 description: Find a mod's slow frames, and the code that takes the time in them, before players notice them.
 ---
 
-Measure your mod in the game with as many players as a real match has. The
-sandbox runs with a single synthetic player without a hero pawn and does not
-throttle slow frames. It logs only `slow: Frame took 612 ms` when an event
-exceeds 500 ms. A mod that runs smoothly in the sandbox can still skip frames
-on a live server.
+Measure performance in the game with as many players as you expect in a match.
+A mod that runs smoothly in the sandbox can still skip frames on a live
+server.
+
+The sandbox simulates one player without a hero pawn and doesn't throttle slow
+frames. When an event takes more than 500 ms, it only logs a message such as
+`slow: Frame took 612 ms`.
 
 ## Play with bots
 

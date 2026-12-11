@@ -3,10 +3,10 @@ title: Entity calls
 description: What the host does and checks when a mod creates an entity, reads or writes a field, sends an input or deals damage.
 ---
 
-Each entity call takes an entity by one of its [four
-names](/internals/entity-schema#four-names-for-one-entity). Every method of the
-typed libraries [generated from the game](/internals/entity-schema) works by
-making the calls on this page, and a mod may also make these calls by hand.
+The [generated libraries](/internals/entity-schema) implement their typed
+methods with the same entity calls you can make directly from a mod. Each call
+identifies the entity by one of its [four
+names](/internals/entity-schema#four-names-for-one-entity).
 
 ## Creating an entity
 

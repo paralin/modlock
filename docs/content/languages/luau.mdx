@@ -3,8 +3,9 @@ title: Luau
 description: 'How to write a Modlock mod in Luau, with strict types, modules, typed entities and the console.'
 ---
 
-A [Luau](https://luau.org) mod loads the Modlock library with
-`require("@modlock")` and registers its handlers in `main.luau`:
+In `main.luau`, load the Modlock library with `require("@modlock")` and
+register your handlers. Here’s a [Luau](https://luau.org) handler for a chat
+command.
 
 ```luau
 local modlock = require("@modlock")
@@ -14,8 +15,8 @@ modlock.command("hello", function(player)
 end)
 ```
 
-The library's types check in strict mode. An editor with the Luau language
-server finds the library and completes its calls.
+The library supports strict type checking. With the Luau language server
+installed, your editor can suggest completions for Modlock calls.
 
 One module requires another by its relative path, such as `require("./round")`,
 as the

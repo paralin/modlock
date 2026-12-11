@@ -1,10 +1,10 @@
 ---
 title: TypeScript
-description: 'TypeScript and JavaScript mods: the build, the two runtimes and the widest library.'
+description: Build TypeScript and JavaScript mods and choose between QuickJS and WebAssembly.
 ---
 
-A TypeScript or JavaScript mod imports `modlock` and registers its handlers
-when it loads:
+Import `modlock` in `main.ts` or `main.js`. Register handlers at the top level
+so they run when the mod receives the corresponding event.
 
 ```ts
 import { command } from 'modlock'
@@ -14,31 +14,31 @@ command('hello', (player) => {
 })
 ```
 
-Choose the language with the switch in the sidebar, and the
-[guides](/guides/events) show every call in TypeScript and JavaScript. Two
-features exist only in TypeScript: [camera curves](/guides/camera), and
-`ProbeRun` for [testing](/guides/testing).
+Use the sidebar to select the TypeScript and JavaScript examples in the
+[guides](/guides/events). Only TypeScript supports [camera curves](/guides/camera)
+and `ProbeRun` for [testing](/guides/testing).
 
 ## The build
 
-The build starts from `main.ts` or `main.js` (checking JavaScript mods using
-JSDoc comments). Each build writes the library's type definitions to
-`node_modules/modlock` for your editor and type checker. It then bundles your
-mod with the runtime library embedded in the `modlock` command, so you do not
-have to install an external package.
-[`src/wasm/wasm.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/wasm.proto)
-documents every call, its arguments, and its return type.
+Modlock starts the build at `main.ts` or `main.js` and uses JSDoc comments to
+check JavaScript. Each build writes type definitions to `node_modules/modlock`
+for your editor and type checker. The CLI bundles its own copy of the runtime
+library with your mod, so you don't need to install a separate package.
+
+For the arguments and return type of each call, see
+[`src/wasm/wasm.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/wasm.proto).
 
 ## Two runtimes
 
-Every build bundles your mod for QuickJS, an interpreter that runs any
-JavaScript with fast build times. Set `"runtime": "RUNTIME_WASM"` in `mod.json`
-if your mod's frame handlers are too slow. With that field set, `modlock
-publish` compiles the mod ahead of time to WebAssembly with
-[scriptc](https://scriptc.dev), which `modlock` downloads on first use. The
-resulting WebAssembly build runs about 2.5× faster than the QuickJS bundle,
-though compilation takes around a minute and a few gigabytes of memory. Run `modlock
-build --release` to test the WebAssembly build before publishing.
+Every build produces a QuickJS bundle. QuickJS interprets JavaScript, which
+keeps builds fast. If frame handlers run too slowly, try setting `"runtime":
+"RUNTIME_WASM"` in `mod.json`.
+
+With that setting, `modlock publish` compiles the mod to WebAssembly ahead of
+time using [scriptc](https://scriptc.dev). Modlock downloads the compiler on
+first use. The WebAssembly build runs about 2.5× faster than the QuickJS
+bundle, but compilation takes about a minute and uses a few gigabytes of
+memory. Try it locally with `modlock build --release` before publishing.
 
 In the WebAssembly build, a file with `.wasm` before its extension overrides the
 module of the same name (`bench.wasm.ts` replaces `bench.ts`, and `hud.wasm.tsx`

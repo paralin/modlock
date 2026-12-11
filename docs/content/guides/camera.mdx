@@ -1,13 +1,13 @@
 ---
 title: Camera
-description: Pull back, aim and shake the camera, and play curves on it.
+description: Move, aim or shake the camera and animate changes over time.
 ---
 
-`playCamera` animates a player's camera parameters along synchronized curves.
-The host translates each curve into native engine lerps so the client
-interpolates smoothly without mod timers. Camera curves are TypeScript-only, but
-the underlying `moveCamera` and `clearCamera` primitives are available in all
-languages.
+Use `moveCamera` and `clearCamera` in any language. Only TypeScript
+supports `playCamera` to animate several camera settings together. For
+example, you can widen the field of view as the camera pulls back. The host
+converts the curves into interpolation instructions for the game client, so
+your mod doesn't need a timer.
 
 ```ts
 // Pull back while the view widens, ease back in after two seconds.

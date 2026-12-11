@@ -5,10 +5,9 @@ description: Write custom game modes for Deadlock in TypeScript, JavaScript, Lua
 
 <Hero />
 
-Modlock has a library for each language it supports, and every library has the
-same events and calls, so you can write your mod in the language you already
-know. This mod replies when a
-player types `/hello` in chat:
+Choose a language to see how to register a chat command. When a player types
+`/hello`, the server runs your handler and sends the reply to that player.
+Every Modlock library exposes the same game calls and events.
 
 <Samples>
 
@@ -66,7 +65,7 @@ func main() {}
     Install the `modlock` CLI.
   </Card>
   <Card icon={<Rocket />} title="Your first mod" href="/start/first-mod">
-    Make a project, run it in the game and change it while it runs.
+    Change a chat command and try it without restarting the game.
   </Card>
   <Card icon={<GraduationCap />} title="Tutorial" href="/start/tutorial">
     Build a small brawl with a countdown, a score, a HUD and a sign.
@@ -75,8 +74,7 @@ func main() {}
     Learn how to work with players, timers, damage and the world.
   </Card>
   <Card icon={<Swords />} title="Mechanics" href="/mechanics/ready-up">
-    Examples of complete mechanics, such as a ready-up countdown, kill scoring,
-    king of the hill and a race.
+    Add a countdown, score kills, or build a race or a king-of-the-hill mode.
   </Card>
   <Card icon={<SquareTerminal />} title="Reference" href="/reference/cli">
     Look up CLI commands, manifest fields and how publishing works.
@@ -96,8 +94,8 @@ func main() {}
     Write a mod in any language that compiles to WebAssembly.
   </Card>
   <Card icon={<Package />} title="Works after game updates">
-    The server resolves each game field and input by name rather than offset, so
-    mods compiled before a game update continue to work afterward.
+    The server looks up fields and inputs by name. If a game update changes
+    their memory offsets, your mod still works without a rebuild.
   </Card>
   <Card icon={<Zap />} title="Fast">
     Wasmtime compiles the mod's WebAssembly to machine code ahead of time, and

@@ -3,11 +3,11 @@ title: Kill scoring and respawn
 description: Score each kill, respawn defeated heroes and end the round when a player reaches 10 kills.
 ---
 
-In a deathmatch, the first player to reach 10 kills wins, and defeated heroes
-respawn after 3 seconds.
+In this deathmatch, the first player to reach 10 kills wins. Defeated heroes
+return to the fight after 3 seconds.
 
-The mod registers a handler for kill events that updates the scores and
-schedules respawns:
+Use the kill event to schedule the victim's respawn. Award a point only when
+the attacker and victim are two different players.
 
 <Samples>
 

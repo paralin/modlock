@@ -3,19 +3,19 @@ title: Players and heroes
 description: List the players, read their heroes and move them through the match.
 ---
 
-A player is a person or a bot in a seat on the server, and the seat's slot
-number identifies them. Whoever takes the seat next is a new
-player. A pawn is the player's hero as it is on this frame.
+A player is a person or bot occupying a slot on the server. The slot number
+tells you where to find them, but another player can take the same slot later.
+A pawn represents the player's hero in the current frame.
 
 ## List the players
 
-The player list contains every seat. Each connection has a player, a name, a
-Steam ID, whether it is a bot, whether it is `away`, and a `generation`. The
-generation changes when someone new takes the slot. An away player's connection
-dropped, and the game holds their seat until they return or the game ends. A
-player who returns keeps their generation.
-[Joins and leaves](/guides/events#joins-and-leaves) describes how the game holds
-the seat.
+The player list covers every slot. Each connection includes the player, name,
+Steam ID, bot status, `away` flag and `generation`. The generation changes
+when a different player takes the slot.
+
+If a connection drops, the game marks the player as away and reserves the slot
+until they reconnect or the game ends. A returning player keeps the same
+generation. See [Joins and leaves](/guides/events#joins-and-leaves).
 
 <Samples>
 

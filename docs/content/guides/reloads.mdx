@@ -1,18 +1,19 @@
 ---
 title: Reloads and failures
-description: What a reload resets, how to carry state across one, and what a failed call does.
+description: Keep state across reloads and handle failed calls and slow events.
 ---
 
-While the game runs, `modlock dev` reloads your mod with the new build each time you save. A reload starts the mod fresh. Its variables reset, and the host removes everything the mod placed.
+When you save a change, `modlock dev` rebuilds the mod. After a successful
+build, the server replaces the running mod. Its variables reset and the host
+removes the objects it placed.
 
 ## Failed calls
 
 A call that fails logs the reason and returns `false` or `undefined`, and your mod keeps running.
 
-When the world changes, the host removes everything your mod placed. Stopping or
-reloading the mod removes everything it placed too. A stop or reload also
-releases the heroes the mod froze, the modifier states it held and the input it
-blocked.
+The host removes any objects your mod placed when the map changes or the mod
+stops or reloads. On a stop or reload, it also unfreezes heroes, releases
+modifier states and restores any input the mod blocked.
 
 <Only lang="go">
   In Go, each call returns an error instead of `false` or `undefined`, and your

@@ -3,8 +3,9 @@ title: Building Modlock
 description: Build the CLI, the host, and the libraries from source.
 ---
 
-To build Modlock, you need Go, CMake 3.24+ and a C++23 compiler. CMake downloads
-[wasi-sdk](https://github.com/WebAssembly/wasi-sdk) to build QuickJS and Luau.
+Install Go, CMake 3.24 or later and a C++23 compiler. CMake downloads
+[wasi-sdk](https://github.com/WebAssembly/wasi-sdk) when it builds QuickJS and
+Luau.
 
 ```sh
 git submodule update --init --recursive

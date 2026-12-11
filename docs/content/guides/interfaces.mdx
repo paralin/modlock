@@ -3,15 +3,13 @@ title: Interfaces
 description: Draw a HUD, a menu or a notice on a player's screen.
 ---
 
-You draw an interface with your language's interface library: JSX in
-TypeScript, `@modlock/ui` in Luau, `modlock.ui` in Python and `mod/ui` in Go.
-Each library also has a HUD kit, `hud`, with components that look like the
-game's own HUD, and a set of style tokens, `theme`, for your mod's own panels.
+Build interfaces with JSX in TypeScript, `@modlock/ui` in Luau, `modlock.ui`
+in Python or `mod/ui` in Go. Each library includes `hud` for components that
+match the game's HUD and `theme` for styling your own panels.
 
-The sample below shows a player a screen with one button. `openPicks` draws the
-screen, shows the mouse cursor so the player can click, and blocks the fire
-buttons so that a click does not shoot. `closePicks` releases the buttons and
-removes the screen:
+In this example, `openPicks` shows a button and a mouse cursor. It also blocks
+the fire buttons so clicking the menu won't fire a shot. When `closePicks`
+removes the menu, it restores those controls.
 
 <Samples>
 

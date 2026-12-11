@@ -1,20 +1,23 @@
 ---
 title: Settings, metrics and boards
-description: Let players choose, count what they do and rank them.
+description: Save player preferences, track totals and rank scores.
 ---
 
-A setting is a value a player chooses. A metric is a count of what players do.
-A board is a ranking of players. You declare each one in the manifest, and the
-host stores them, so your mod does not need a database of its own.
+A player might choose where to display the score, earn kills over several
+rounds and compete for the fastest finish. Use a setting for the player's
+choice, a metric for the running total and a board for the rankings. Declare
+them in the manifest. The host stores the data for you.
 
 ## Settings
 
-Declare a setting in [`mod.json`](/reference/manifest#settings), then read it.
-Every setting's value is text, so a switch or a number has to be converted
-from text. In TypeScript the `settingOn` and `settingNumber` helpers do this, as
-do the `SettingOn` and `SettingNumber` methods in Go, and in Luau and Python you
-compare with `"true"` or parse the number. A bot always reads each setting's
-default. The sample below reads three settings and then sets `layout` to `full`.
+Declare each setting in [`mod.json`](/reference/manifest#settings). The host
+returns every value as text, including numbers and switches. Bots always get
+the default value.
+
+In TypeScript, use `settingOn` and `settingNumber` to convert the text. Go
+provides `SettingOn` and `SettingNumber`. In Luau and Python, compare the
+value with `"true"` or parse it as a number. The example reads three settings
+and sets `layout` to `full`.
 
 <Samples>
 

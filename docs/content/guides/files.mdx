@@ -3,10 +3,10 @@ title: Files
 description: Read and write files on the host, and include their defaults in your mod.
 ---
 
-Your mod can read and write text files on the host, such as its configuration or
-the areas a player drew in the game. Put a default copy of each file in your
-project's `data/` directory. `modlock build` copies that directory into the
-build, and `modlock publish` uploads it with the rest of the build.
+Store configuration or player-created data, such as the boundaries of an area
+drawn in the game, in text files on the host. To supply defaults, put a copy
+of each file in your project's `data/` directory. `modlock build` includes the
+directory in the build and `modlock publish` uploads it.
 
 The host also has a files directory for each mod. When your mod reads a file,
 the host looks for it in the mod's files directory first, and then in the

@@ -1,11 +1,12 @@
 ---
 title: Go
-description: 'How a Go mod is built as a main package, which errors you may ignore, how you test it, and its typed entity and console packages.'
+description: Register handlers, handle errors, test game logic and use the entity and console packages.
 ---
 
-A Go mod is a `main` package. It imports
+Create a `main` package, import
 [`github.com/paralin/modlock/mod`](https://github.com/paralin/modlock/tree/master/mod)
-and registers its handlers in `init`:
+and register your event handlers in `init`. This example registers a chat
+command.
 
 ```go
 package main
@@ -21,8 +22,8 @@ func init() {
 func main() {}
 ```
 
-When you choose Go with the switch in the sidebar, the [guides](/guides/events)
-show every call in Go.
+Select Go in the sidebar to see Go examples throughout the
+[guides](/guides/events).
 
 Build user interfaces with the `mod/ui`, `mod/hud` and `mod/theme` packages.
 

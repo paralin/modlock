@@ -3,12 +3,12 @@ title: King of the hill
 description: Score a point each second that a hero stands alone on the hill.
 ---
 
-In King of the Hill, heroes fight over a single control point, the hill, and a
-hero who stands on the hill alone scores points. This recipe uses a 1-second
-timer and a hill defined by a center point and a 400-unit radius.
+The hill is a circular control point with a radius of 400 units. A hero earns
+one point per second while they're the only one inside. If another hero steps
+in, scoring stops until only one remains.
 
-Each time a map loads, the mod puts a "HILL" label above the hill. Once a
-second, it gives one point to the hero who stands on the hill alone:
+When the map loads, mark the center with a “HILL” label. Use a one-second
+timer to check who's inside and award the point.
 
 <Samples>
 

@@ -17,18 +17,18 @@ macOS or Linux, in a terminal:
 curl -fsSL https://raw.githubusercontent.com/paralin/modlock/master/install.sh | sh
 ```
 
-You can also install it into a project with npm:
+To keep Modlock local to an npm project, install it as a development dependency.
 
 ```sh
 npm install --save-dev @modlock/modlock
-npx modlock new my-mod
 ```
 
-When you install with npm, run every command through `npx`, as in
-`npx modlock dev`.
+With a local install, prefix every Modlock command with `npx`. For example,
+run `npx modlock new my-mod` to create a project and `npx modlock dev` inside
+its directory to start it.
 
-Any of these installs is all you need to write mods in TypeScript, JavaScript,
-Luau, or Python. Go mods also require [Go](https://go.dev/dl/).
+You're ready to write TypeScript, JavaScript, Luau or Python mods. For Go
+mods, install [Go](https://go.dev/dl/) as well.
 
 On its first run, `modlock` downloads the game server. Run `modlock update` to
 upgrade later.

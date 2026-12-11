@@ -3,10 +3,12 @@ title: Native plugins
 description: Write a plugin in C++ against the host itself.
 ---
 
-Native C++ plugins extend the host with engine hooks, host calls for mods and
-framework features. A plugin runs outside the sandbox, with full access to the
-game. The installed SDK provides the CMake package `Modlock`, which defines the
-target `modlock::sdk`:
+A native C++ plugin runs outside the WebAssembly sandbox and has full access
+to the game. Use a plugin to add engine hooks, expose new host calls to mods
+or extend the framework.
+
+To build a plugin, link against `modlock::sdk`. The installed SDK defines that
+target in its `Modlock` CMake package.
 
 ```cmake
 find_package(Modlock CONFIG REQUIRED)
@@ -131,14 +133,17 @@ registered. For a command, a damage decision or a respawn decision, the first
 callback that returns true handles it, and the host does not call the later
 callbacks.
 
-**Lifecycle.** `Load`, `Start` and `Stop` each run once, in that order, and
-`Tick` runs once per frame between `Start` and `Stop`. If startup fails, every
-plugin that began starting stops, in reverse order, including the one that
-failed. Remove live entities in `OnWorldEnding`, before the engine tears down
-the world. Drop views of the previous world in `OnWorld`. `Stop` runs after
-the engine returns. The host destroys each plugin inside its own library, before
-that library unloads. A plugin cannot be reloaded while the host runs, so to
-load a new build of a plugin, restart the host.
+**Lifecycle.** The host calls `Load`, `Start` and `Stop` once each, in that
+order. Between `Start` and `Stop`, it calls `Tick` once per frame. If startup
+fails, the host calls `Stop` in reverse order on every plugin whose `Start`
+began, including the plugin that failed.
+
+Remove live entities in `OnWorldEnding` before the engine tears down the
+world. In `OnWorld`, release views of the previous world.
+
+After the engine returns, the host calls `Stop`. It destroys each plugin
+inside its own library before unloading that library. To load a new build of a
+plugin, restart the host.
 
 [Engine access](/internals/engine-access) describes module lookup, signature
 resolution, platform boundaries and hook lifetimes.

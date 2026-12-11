@@ -3,10 +3,11 @@ title: Events
 description: Engine events and how to register handlers for them.
 ---
 
-Your mod registers its handlers as it loads. The server calls each handler when
-its event happens, such as a chat command, a frame, a player joining or a hit
-about to land. This mod logs when it starts, when a world loads and when a
-player joins, and answers the `/hello` command:
+Register handlers when your mod loads. The server calls them as events occur,
+for example when a player joins, a frame begins or a hit is about to land.
+
+This example logs three events (mod startup, world load and player join) and
+replies to the `/hello` chat command.
 
 <Samples>
 

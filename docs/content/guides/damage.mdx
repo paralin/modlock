@@ -3,11 +3,12 @@ title: Damage
 description: Change or block a hit before the game applies its damage, and react to it afterward.
 ---
 
-For each hit, the game calls your `onDamage` handler before it applies the
-damage, so you can change or block the hit. After the game applies the damage,
-it calls your `onDamaged` handler and passes it the victim's health before the
-hit and the health the hit took. Both events identify the attacker and the
-victim by entity handle, which matches `pawn.entity`.
+Use `onDamage` to change or block a hit before the game applies it. To find
+out how much health the victim actually lost, use `onDamaged`. That handler
+receives the victim's health before the hit and the amount lost.
+
+Both events identify the attacker and victim by entity handle. Compare these
+handles with `pawn.entity` to identify a hero.
 
 ## Change a hit
 

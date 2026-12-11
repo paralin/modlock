@@ -3,12 +3,12 @@ title: Controllers
 description: Read a player's gamepads, joysticks and radio transmitters.
 ---
 
-Mods can read game controllers attached to a player's PC, including gamepads,
-flight sticks, and USB-joystick radio transmitters. The Modlock client opens
-the devices and sends every axis, button, and hat to the server, including
-inputs the game itself does not forward. Call `watchControllers(true)` on a
-player to start reading that player's devices, and each subsequent frame event
-includes them in `frame.controllers`.
+Call `watchControllers(true)` on a player to read the controllers connected to
+their PC. Each subsequent frame includes the devices in `frame.controllers`.
+
+The Modlock client opens gamepads, flight sticks and radio transmitters that
+act as USB joysticks. It sends the server every axis, button and hat switch,
+including inputs Deadlock itself doesn't forward.
 
 <Samples>
 

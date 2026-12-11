@@ -1,12 +1,12 @@
 ---
 title: Input
-description: Receive button presses and releases, block buttons, press buttons for a hero, read the buttons a hero holds and remap one button to another.
+description: Track button presses, releases and held buttons. Block, simulate or remap input.
 ---
 
-Your mod receives input events only for the buttons it passes to `watchInput`.
-After that, your `onInput` handler receives the player and the presses and
-releases as bitmasks, with one bit for each button, so you combine buttons with
-`|` (`+` in Luau).
+Pass the buttons you want to track to `watchInput`. Only those buttons trigger
+events. Your `onInput` handler receives the player and two bitmasks, one for
+presses and one for releases. Each button occupies one bit. Combine buttons
+with `|` (`+` in Luau).
 
 <Samples>
 

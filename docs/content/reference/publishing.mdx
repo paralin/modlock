@@ -3,11 +3,12 @@ title: Publishing
 description: Release a mod for others to play.
 ---
 
-`modlock publish` builds the mod and runs the same check that every host runs
-before loading a mod. For the check to pass, the mod's module may import only
-Modlock and WASI functions, and it must start and answer its first event within
-the time limits. Then the command publishes the mod to the destination you
-choose with `--to`:
+`modlock publish` builds your mod and checks that a host can load it. The
+module may import only Modlock and WASI functions. It must start and respond
+to its first event within the host's time limits.
+
+Once the mod passes the same checks hosts run before loading it, Modlock
+publishes it to the destination you specify with `--to`.
 
 | `--to`      | Effect                                                                                           |
 | ----------- | ------------------------------------------------------------------------------------------------ |

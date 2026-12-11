@@ -3,15 +3,15 @@ title: The entity system
 description: How the typed entity libraries are generated from the game's own description of its entities.
 ---
 
-Everything a player sees or hears in a Deadlock match is an entity: heroes,
-troopers, Guardians, pickups, zip lines, lights, sounds, the shop. A mod creates
-any entity the server can create, reads and writes any field the game's schema
-declares, and sends any input a map's output could send. The typed libraries for
-TypeScript, Go and Luau are generated from the game itself: the host starts a
-dedicated server and writes the game's description of itself to JSON files, and
-a generator turns those files into the libraries. This page explains how the
-libraries are generated, and [Entity calls](/internals/entity-calls) explains
-what the host does and checks when a mod uses them.
+Deadlock represents heroes, troopers, Guardians, pickups, zip lines, lights,
+sounds and even the shop as entities. Your mod can create any entity the
+server can create, read or write any field in the game schema and send any
+input a map output can send.
+
+Modlock generates the TypeScript, Go and Luau libraries from that schema. The
+host starts a dedicated server and exports the game's definitions to JSON. A
+generator reads those files and produces the typed libraries. For the checks
+the host performs at runtime, see [Entity calls](/internals/entity-calls).
 
 ## Four names for one entity
 

@@ -3,8 +3,9 @@ title: How mods reach the game
 description: The protocol between a mod and the server that runs it.
 ---
 
-A mod is a WASI preview 1 reactor module. It imports two functions and exports
-one:
+The server loads your mod as a WASI preview 1 reactor module. The module
+imports two functions from the host and exports one function for the host to
+call.
 
 | Name                                 | Direction   | Meaning                                                                                                                                                                                         |
 | ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,8 +13,8 @@ one:
 | `modlock.host_read(ptr, len)`        | mod to host | Copy the host's pending message, a `Call` or a `Reply`, into mod memory.                                                                                                                        |
 | `modlock_event(len) -> i64`          | host to mod | Deliver a `Call` of `len` bytes, which the mod copies with `host_read`. Returns the address and length of the encoded `Reply`, packed as `address << 32 \| length`, or zero for an empty reply. |
 
-Take one server frame in which the mod sends a player a chat line. The frame
-goes through five steps:
+Suppose your mod sends a chat message to a player during a frame. The message
+crosses the boundary between the host and the mod in five steps.
 
 1. The host encodes a `Call` for the frame event, keeps the encoded bytes as its
    pending message, and calls `modlock_event` with their length.
@@ -44,10 +45,10 @@ with `WasmHost::Provide`. Mods call it with the `Host` service's `CallService`
 method, which a mod's library exposes as `callService(service, method,
 payload)`.
 
-In the other direction, a mod serves a service by registering a handler with
-`serve(service, handler)`. The program calls that service with `WasmHost::Call`,
-which delivers the mod's `Serve` event to the handler. Each service defines its
-methods and the encoding of their payloads. A mod cannot be called while it is
+A mod can also expose a service to the host. Register a handler with
+`serve(service, handler)`. When the embedding program calls `WasmHost::Call`,
+the handler receives a `Serve` event. Each service defines its methods and
+payload encoding. The host cannot call back into a mod while that mod is
 calling the host.
 
 An interpreted mod's built `mod.json` lists a runtime (such as `RUNTIME_QUICKJS`)

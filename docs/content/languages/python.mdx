@@ -3,8 +3,9 @@ title: Python
 description: 'Python mods: decorators, dataclasses and type checking.'
 ---
 
-A Python mod imports `modlock` and registers its handlers with decorators in
-`main.py`:
+In `main.py`, import `modlock` and use decorators to register event handlers.
+Here, the decorator tells Modlock which function to call when a player types
+`/hello`.
 
 ```python
 import modlock
@@ -15,8 +16,8 @@ def hello(player: modlock.Player, args: str) -> None:
     player.chat("Hello from Python!")
 ```
 
-Choose Python with the switch in the sidebar, and the [guides](/guides/events)
-show every call in Python.
+Select Python in the sidebar to see Python examples throughout the
+[guides](/guides/events).
 
 ## Types and modules
 

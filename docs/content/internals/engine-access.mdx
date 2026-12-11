@@ -3,9 +3,10 @@ title: Engine access
 description: How the host loads game modules and lends native capabilities to plugins.
 ---
 
-The host loads the game modules, and installs and removes every native hook. A
-plugin borrows what it needs from `PluginContext::engine`. A borrowed interface,
-function pointer or entity view must not outlive its module or its world.
+The host loads game modules and manages the full lifetime of every native
+hook, from installation through removal. Plugins borrow interfaces, function
+pointers and entity views through `PluginContext::engine`. A plugin must stop
+using each borrowed value before its module unloads or its world ends.
 
 ## Modules and interfaces
 

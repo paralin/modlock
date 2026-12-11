@@ -3,13 +3,12 @@ title: Aim drill
 description: Give one player a target bot for 30 seconds and count their hits and damage.
 ---
 
-An aim drill gives a player 30 seconds to land as many hits as possible on a
-target bot. When the time is up, the mod shows the player their hit and damage
-totals and records the damage as the `drill.damage` metric.
+Type `/drill` to start a 30-second practice round. Try to land as many hits as
+you can on the target bot. At the end, the mod displays your hit count and
+total damage and records the damage in `drill.damage`.
 
-A player starts the drill with `/drill`. The mod below spawns a bot named
-`Target` on the opposite team, counts the player's hits on it and heals it after
-each one, and ends the drill after 30 seconds:
+The mod spawns a bot named `Target` on the opposing team and heals it after
+each hit. That keeps the target available for the full 30 seconds.
 
 <Samples>
 
