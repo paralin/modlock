@@ -33,6 +33,9 @@ interface Hero {
 /** heroes holds each slot's hero in the stand-in game. */
 const heroes = new Map<number, Hero>()
 
+/** named lists the hero names Cast picked, in order. */
+const named: string[] = []
+
 /** asks counts the seats each slot asked for, so the first can be lost. */
 const asks = new Map<number, number>()
 
@@ -61,6 +64,7 @@ bind((bytes) => {
         team = 0,
       } = SelectHeroRequest.fromBinary(request)
       const id = hero?.case === 'heroId' ? hero.value : 6
+      if (hero?.case === 'heroName') named.push(hero.value)
       sent.push(`SelectHero ${player} ${id} ${team}`)
       asks.set(player, (asks.get(player) ?? 0) + 1)
       if (asks.get(player) === 1) return Reply.toBinary({})
@@ -179,6 +183,9 @@ test('a cast keeps one member per human and gets them the hero they want', () =>
   expect(frame(17)).toEqual([])
   expect(frame(19.9)).toEqual([])
   expect(frame(20)).toEqual(['SelectHero 1 6 2'])
+  // The pick comes from the slot and the clock rather than Math.random, so
+  // the QuickJS and WebAssembly builds of a mod pick the same hero.
+  expect(named).toEqual(['hero_ratking'])
 
   // A reconnect is a leave and a join. She comes back with her hero free,
   // and the game's own spawn on joining leaves her on a team without one,

@@ -208,7 +208,7 @@ export class Cast<M> {
     const hero = want.hero ?? this.stranded(seat, now)
     if (hero !== undefined && !this.seated(seat, want, hero)) {
       seat.askedAt = now
-      this.seat(seat, want, hero)
+      this.seat(seat, want, hero, now)
     } else if (
       respawn !== undefined &&
       pawn !== undefined &&
@@ -258,8 +258,13 @@ export class Cast<M> {
     return id === undefined || pawn.hero === id
   }
 
-  /** seat assigns the member to the given hero and team. */
-  private seat(seat: Seat<M>, want: Want, hero: string | number): void {
+  /** seat assigns the member to the given hero and team at game clock now. */
+  private seat(
+    seat: Seat<M>,
+    want: Want,
+    hero: string | number,
+    now: number,
+  ): void {
     // Any hero keeps the one the member has, or else takes a random one.
     const { pawn } = seat
     let pick: string | number | undefined = hero
@@ -267,7 +272,8 @@ export class Cast<M> {
       pick =
         pawn !== undefined && pawn.hero !== 0
           ? pawn.hero
-          : heroes[Math.floor(Math.random() * heroes.length)]?.name
+          : heroes[anyHero(seat.connection.player.slot, now, heroes.length)]
+              ?.name
     }
     if (pick !== undefined) {
       seat.connection.player.selectHero(pick, want.team ?? this.side(seat))
@@ -296,4 +302,20 @@ export class Cast<M> {
     }
     return sapphire < amber ? 3 : 2
   }
+}
+
+/**
+ * anyHero returns an index below count for a member in slot who takes any
+ * hero at game clock now. It mixes the slot and the clock's milliseconds
+ * instead of reading Math.random, because QuickJS and WebAssembly derive
+ * different Math.random streams from the same seed, and every build of a mod
+ * reads the same slot and clock, so the twin check sees both pick one hero.
+ */
+function anyHero(slot: number, now: number, count: number): number {
+  let h =
+    Math.imul(slot + 1, 0x9e3779b1) ^
+    Math.imul(Math.floor(now * 1000), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  h ^= h >>> 12
+  return (h >>> 0) % count
 }
