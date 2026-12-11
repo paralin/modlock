@@ -88,6 +88,11 @@ if(MINGW)
   # The upstream monolithic list includes this Windows input only under MSVC.
   target_sources(abseil_dll PRIVATE cmake/zig-dll-exports.cc
     ${MODLOCK_ABSEIL_DIR}/absl/time/internal/cctz/src/time_zone_name_win.cc)
+  # Abseil's Windows CPU detection reads XCR0 with _xgetbv, which MSVC always
+  # allows but clang allows only with xsave enabled. The flag permits that
+  # explicit intrinsic and never makes the compiler emit xsave instructions
+  # on its own, so the DLL still runs on every x86-64 CPU.
+  target_compile_options(abseil_dll PRIVATE -mxsave)
 endif()
 set(utf8_range_ENABLE_TESTS OFF)
 set(utf8_range_ENABLE_INSTALL ON)
