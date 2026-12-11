@@ -121,18 +121,47 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Publish to npm
         run: |
+          # publish releases the package in directory $1 unless its version
+          # is already on npm, so a rerun finishes a partial release. npm
+          # processes a provenance publish for minutes before the version
+          # reads back, so a refusal to publish over it counts as done.
+          # Sigstore's transparency log fails some entries with a server
+          # error that a later attempt clears, so each publish tries five
+          # times.
+          publish() {
+            local id
+            id=$(node -p 'const p = require(process.argv[1]); p.name + "@" + p.version' "$PWD/$1/package.json")
+            for attempt in 1 2 3 4 5; do
+              if npm view "$id" version >/dev/null 2>&1; then
+                echo "$id is already on npm"
+                return 0
+              fi
+              if npm publish --access public "$1" 2>npm-publish.log; then
+                cat npm-publish.log >&2
+                return 0
+              fi
+              cat npm-publish.log >&2
+              if grep -q 'previously published' npm-publish.log; then
+                echo "$id is already on npm"
+                return 0
+              fi
+              echo "::warning::publishing $id failed on attempt $attempt"
+              sleep $((attempt * 30))
+            done
+            return 1
+          }
           go run ./cmd/modlock-npm -version "$GITHUB_REF_NAME"
           for dir in dist/npm/*/; do
             case "$dir" in
               dist/npm/modlock/ | dist/npm/create/) ;;
-              *) npm publish --access public "$dir" ;;
+              *) publish "$dir" ;;
             esac
           done
-          npm publish --access public dist/npm/modlock
+          publish dist/npm/modlock
           # Trusted publishing cannot make a package, only release one that
           # exists, so @modlock/create waits for its first release by hand.
           if npm view @modlock/create name >/dev/null 2>&1; then
-            npm publish --access public dist/npm/create
+            publish dist/npm/create
           else
             echo "::warning::@modlock/create is not on npm yet; publish dist/npm/create once by hand and add this workflow as its trusted publisher"
           fi
