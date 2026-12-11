@@ -619,7 +619,7 @@ signatures {
   id: "projectile.contact"
   modules: GAME_MODULE_SERVER
   pattern: "40 55 56 41 55 41 56 48 81 EC ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? 00 4D 8B E9 49 8B E8 4C 8B F2 48 8B F1 0F 85"
-  shape: "projectile contact handler"
+  shape: "void(CCitadelProjectile* projectile, CBaseEntity* hit, const Vector* end, const Vector* normal, const RnCollisionAttr_t* attributes, const Vector* velocity, bool trigger)"
 }
 
 signatures {

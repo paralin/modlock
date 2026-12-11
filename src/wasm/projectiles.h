@@ -57,6 +57,10 @@ class Projectiles final : public Module, private ProjectileSource, public Projec
 
   void Impacted(const combat::ImpactEvent& event) override { deliver_(event); }
 
+  // SweepOrigin returns where the projectile was before this tick's sweep,
+  // the origin of the trace that found its contact.
+  std::optional<gameinterop::TraceVector> SweepOrigin(void* entity);
+
   // Owner returns a projectile's owning entity and the slot of the player
   // whose hero it is, or -1.
   std::pair<uint32_t, int32_t> Owner(void* entity);

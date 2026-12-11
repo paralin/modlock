@@ -105,12 +105,23 @@ std::optional<combat::ImpactEvent> Projectiles::Watching(void* entity,
   event.set_owner(owner);
   event.set_player(player);
 
-  // Add the contact's path and what it hit.
-  SetVector(event.mutable_start(), contact.start);
+  // Add the contact's path and what it hit. The path starts where the
+  // projectile was before this tick's sweep.
+  SetVector(event.mutable_start(), SweepOrigin(entity).value_or(contact.start));
   SetVector(event.mutable_end(), contact.end);
   SetVector(event.mutable_position(), contact.position);
   event.set_hit(HitEntity(contact.entity_handle));
   return event;
+}
+
+std::optional<gameinterop::TraceVector> Projectiles::SweepOrigin(void* entity) {
+  auto field = services_.Field("CCitadelProjectile", "m_vLastAbsOrigin");
+  if (!field) {
+    return std::nullopt;
+  }
+  gameinterop::TraceVector origin{};
+  std::memcpy(origin.data(), static_cast<unsigned char*>(entity) + field->offset, sizeof(origin));
+  return origin;
 }
 
 std::pair<uint32_t, int32_t> Projectiles::Owner(void* entity) {

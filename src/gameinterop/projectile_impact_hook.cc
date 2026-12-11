@@ -16,22 +16,26 @@ ProjectileImpactHook::Handler* g_handler = nullptr;
 safetyhook::InlineHook* g_hook = nullptr;
 safetyhook::InlineHook* g_contact_hook = nullptr;
 
+// Contact is the contact the innermost projectile.contact call is handling.
+// It holds copies, so the impact never reads the caller's frame.
 struct Contact {
-  void* projectile;
-  const GameTrace* trace;
+  void* projectile = nullptr;
+  TraceVector end{};
+  TraceVector normal{};
 };
 
 Contact g_contact{};
 
-uintptr_t ContactThunk(void* projectile, void* entity, const GameTrace* contact,
-                       const TraceVector* velocity, bool trigger) {
+// ContactThunk replaces projectile.contact, whose seven arguments
+// ProjectileContact in native_trace_layout.h describes. It forwards all seven.
+void ContactThunk(void* projectile, void* entity, const TraceVector* end, const TraceVector* normal,
+                  const void* attributes, const TraceVector* velocity, bool trigger) {
   // Hold this contact for the impact the original raises, then restore the outer one.
   const auto previous = g_contact;
-  g_contact = {projectile, contact};
-  const auto result =
-      g_contact_hook->call<uintptr_t>(projectile, entity, contact, velocity, trigger);
+  g_contact = {projectile, end != nullptr ? *end : TraceVector{},
+               normal != nullptr ? *normal : TraceVector{}};
+  g_contact_hook->call<void>(projectile, entity, end, normal, attributes, velocity, trigger);
   g_contact = previous;
-  return result;
 }
 
 uintptr_t ImpactThunk(void* projectile, void* entity, void* owner, uintptr_t flags) {
@@ -40,8 +44,9 @@ uintptr_t ImpactThunk(void* projectile, void* entity, void* owner, uintptr_t fla
   if (g_contact.projectile != projectile) {
     return g_hook->call<uintptr_t>(projectile, entity, owner, flags);
   }
-  auto contact = ReadGameTrace(*g_contact.trace);
-  contact.entity_handle = ReferenceHandleOf(entity);
+  const auto contact = ReadProjectileContact({.end = g_contact.end,
+                                              .normal = g_contact.normal,
+                                              .entity_handle = ReferenceHandleOf(entity)});
   uintptr_t result = 0;
   (*g_handler)(projectile, contact,
                [&] { result = g_hook->call<uintptr_t>(projectile, entity, owner, flags); });

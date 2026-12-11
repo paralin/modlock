@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_trace.h"
@@ -56,6 +58,40 @@ inline TraceResult ReadGameTrace(const GameTrace& native) {
   result.hitbox_bone = native.bone;
   result.start_in_solid = native.start_solid;
   result.exact_hit_point = native.exact;
+  return result;
+}
+
+// ProjectileContact is what the server's projectile contact handler
+// (projectile.contact) receives since game build 6905:
+//
+//   void Contact(CCitadelProjectile* projectile, CBaseEntity* hit,
+//                const Vector* end, const Vector* normal,
+//                const RnCollisionAttr_t* attributes, const Vector* velocity,
+//                bool trigger);
+//
+// Every 6909 caller points end, normal and attributes into one GameTrace
+// (+0x84, +0x90 and +0x50) and passes the projectile's m_vLastAbsVelocity as
+// velocity. Builds through 6899 passed the whole GameTrace as the third
+// argument instead, so reading end as a GameTrace reads past the vector into
+// the caller's frame. The pointers are borrowed for the handler's call.
+struct ProjectileContact {
+  TraceVector end{};
+  TraceVector normal{};
+  std::optional<std::uint32_t> entity_handle;
+};
+
+// ReadProjectileContact maps a contact to the TraceResult a projectile impact
+// reports. The handler receives no sweep origin, so start is the strike point
+// and the segment is degenerate; fraction 0 marks the contact as a hit.
+inline TraceResult ReadProjectileContact(const ProjectileContact& contact) {
+  TraceResult result;
+  result.position = contact.end;
+  result.normal = contact.normal;
+  result.start = contact.end;
+  result.end = contact.end;
+  result.exact_position = contact.end;
+  result.fraction = 0;
+  result.entity_handle = contact.entity_handle;
   return result;
 }
 

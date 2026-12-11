@@ -600,6 +600,7 @@ if(BUILD_TESTING)
     tests/gameinterop_hero_definitions_test.cc
     tests/gameinterop_hero_initialization_test.cc
     tests/gameinterop_keyvalues_test.cc
+    tests/gameinterop_projectile_contact_test.cc
     tests/gameinterop_resource_service_test.cc
     tests/gameinterop_schema_abi_test.cc
     tests/gameinterop_signature_test.cc
