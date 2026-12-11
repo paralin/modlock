@@ -18,8 +18,8 @@ class GameServices;
 
 // Effects carries the calls that act on the game at once and keep nothing:
 // server commands, messages, screen effects, sounds, heals, damage, kills and
-// traces. It holds no state, so it runs no hooks and is not one of the game's
-// modules.
+// traces. It keeps only the reason its last trace was unavailable, so it runs
+// no hooks and is not one of the game's modules.
 class Effects final : public EffectsCalls {
  public:
   // services, engine and players outlive the effects.
@@ -59,8 +59,10 @@ class Effects final : public EffectsCalls {
   std::expected<void, std::string> Damage(const combat::HitOptions& request) override;
   std::expected<void, std::string> KillEntity(const combat::KillOptions& request) override;
 
-  // Trace casts a line through the world's collision.
-  std::expected<combat::TraceResponse, std::string> Trace(
+  // Trace casts a line through the world's collision. A host that cannot
+  // trace answers unavailable rather than failing the call, and logs the
+  // reason once each time it changes; only invalid options fail the call.
+  std::expected<combat::TraceResult, std::string> Trace(
       const combat::TraceOptions& request) override;
 
  private:
@@ -79,10 +81,17 @@ class Effects final : public EffectsCalls {
   // Combatant resolves a hero or unit that can safely receive damage events.
   std::expected<void*, std::string> Combatant(uint32_t handle);
 
+  // Unavailable returns a trace result that reports reason, logging it when
+  // it differs from the last unavailable trace's reason.
+  combat::TraceResult Unavailable(std::string reason);
+
   GameServices& services_;
   // engine_ outlives the effects; the host owns it.
   EngineHost* engine_;
   Roster& players_;
+  // unavailable_ is the reason the last trace was unavailable, empty once a
+  // trace runs again, so each new reason logs once.
+  std::string unavailable_;
 };
 
 }  // namespace modlock::wasm

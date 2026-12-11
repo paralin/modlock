@@ -596,25 +596,75 @@ func (x *TraceOptions) GetIgnore() []uint32 {
 	return nil
 }
 
-// TraceResponse holds where a line hit, absent for a miss.
-type TraceResponse struct {
+// TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+// which a mod must not read as a miss.
+type TraceResult struct {
 	unknownFields []byte
-	// Hit is the trace hit details, or unset on a miss.
-	Hit *TraceHit `protobuf:"bytes,1,opt,name=hit,proto3" json:"hit,omitempty"`
+	// Types that are assignable to Result:
+	//	*TraceResult_Hit
+	//	*TraceResult_Miss
+	//	*TraceResult_Unavailable
+	Result isTraceResult_Result `protobuf_oneof:"result"`
 }
 
-func (x *TraceResponse) Reset() {
-	*x = TraceResponse{}
+func (x *TraceResult) Reset() {
+	*x = TraceResult{}
 }
 
-func (*TraceResponse) ProtoMessage() {}
+func (*TraceResult) ProtoMessage() {}
 
-func (x *TraceResponse) GetHit() *TraceHit {
-	if x != nil {
+func (m *TraceResult) GetResult() isTraceResult_Result {
+	if m != nil {
+		return m.Result
+	}
+	return nil
+}
+
+func (x *TraceResult) GetHit() *TraceHit {
+	if x, ok := x.GetResult().(*TraceResult_Hit); ok {
 		return x.Hit
 	}
 	return nil
 }
+
+func (x *TraceResult) GetMiss() *TraceMiss {
+	if x, ok := x.GetResult().(*TraceResult_Miss); ok {
+		return x.Miss
+	}
+	return nil
+}
+
+func (x *TraceResult) GetUnavailable() *TraceUnavailable {
+	if x, ok := x.GetResult().(*TraceResult_Unavailable); ok {
+		return x.Unavailable
+	}
+	return nil
+}
+
+type isTraceResult_Result interface {
+	isTraceResult_Result()
+}
+
+type TraceResult_Hit struct {
+	// Hit is where the line first hit something.
+	Hit *TraceHit `protobuf:"bytes,1,opt,name=hit,proto3,oneof"`
+}
+
+type TraceResult_Miss struct {
+	// Miss is a line that reached its end without hitting anything.
+	Miss *TraceMiss `protobuf:"bytes,2,opt,name=miss,proto3,oneof"`
+}
+
+type TraceResult_Unavailable struct {
+	// Unavailable is a host that could not trace the line.
+	Unavailable *TraceUnavailable `protobuf:"bytes,3,opt,name=unavailable,proto3,oneof"`
+}
+
+func (*TraceResult_Hit) isTraceResult_Result() {}
+
+func (*TraceResult_Miss) isTraceResult_Result() {}
+
+func (*TraceResult_Unavailable) isTraceResult_Result() {}
 
 // TraceHit is where a traced line first hit something.
 type TraceHit struct {
@@ -661,6 +711,38 @@ func (x *TraceHit) GetEntity() uint32 {
 		return x.Entity
 	}
 	return 0
+}
+
+// TraceMiss is a traced line that hit nothing.
+type TraceMiss struct {
+	unknownFields []byte
+}
+
+func (x *TraceMiss) Reset() {
+	*x = TraceMiss{}
+}
+
+func (*TraceMiss) ProtoMessage() {}
+
+// TraceUnavailable is a trace the host could not run, such as before the
+// world's collision is ready.
+type TraceUnavailable struct {
+	unknownFields []byte
+	// Reason says why the host could not trace, for a log line.
+	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+}
+
+func (x *TraceUnavailable) Reset() {
+	*x = TraceUnavailable{}
+}
+
+func (*TraceUnavailable) ProtoMessage() {}
+
+func (x *TraceUnavailable) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 // ModifierFiredEvent reports a watched modifier event and its associated
@@ -1135,19 +1217,60 @@ func (m *TraceOptions) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
-func (m *TraceResponse) CloneVT() *TraceResponse {
+func (m *TraceResult) CloneVT() *TraceResult {
 	if m == nil {
-		return (*TraceResponse)(nil)
+		return (*TraceResult)(nil)
 	}
-	r := new(TraceResponse)
-	r.Hit = protobuf_go_lite.CloneVTValue(m.Hit)
+	r := new(TraceResult)
+	if m.Result != nil {
+		r.Result = m.Result.(interface{ CloneOneofVT() isTraceResult_Result }).CloneOneofVT()
+	}
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
 	return r
 }
 
-func (m *TraceResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+func (m *TraceResult) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *TraceResult_Hit) CloneVT() *TraceResult_Hit {
+	if m == nil {
+		return (*TraceResult_Hit)(nil)
+	}
+	r := new(TraceResult_Hit)
+	r.Hit = protobuf_go_lite.CloneVTValue(m.Hit)
+	return r
+}
+
+func (m *TraceResult_Hit) CloneOneofVT() isTraceResult_Result {
+	return m.CloneVT()
+}
+
+func (m *TraceResult_Miss) CloneVT() *TraceResult_Miss {
+	if m == nil {
+		return (*TraceResult_Miss)(nil)
+	}
+	r := new(TraceResult_Miss)
+	r.Miss = protobuf_go_lite.CloneVTValue(m.Miss)
+	return r
+}
+
+func (m *TraceResult_Miss) CloneOneofVT() isTraceResult_Result {
+	return m.CloneVT()
+}
+
+func (m *TraceResult_Unavailable) CloneVT() *TraceResult_Unavailable {
+	if m == nil {
+		return (*TraceResult_Unavailable)(nil)
+	}
+	r := new(TraceResult_Unavailable)
+	r.Unavailable = protobuf_go_lite.CloneVTValue(m.Unavailable)
+	return r
+}
+
+func (m *TraceResult_Unavailable) CloneOneofVT() isTraceResult_Result {
 	return m.CloneVT()
 }
 
@@ -1167,6 +1290,37 @@ func (m *TraceHit) CloneVT() *TraceHit {
 }
 
 func (m *TraceHit) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *TraceMiss) CloneVT() *TraceMiss {
+	if m == nil {
+		return (*TraceMiss)(nil)
+	}
+	r := new(TraceMiss)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *TraceMiss) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *TraceUnavailable) CloneVT() *TraceUnavailable {
+	if m == nil {
+		return (*TraceUnavailable)(nil)
+	}
+	r := new(TraceUnavailable)
+	r.Reason = m.Reason
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *TraceUnavailable) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1588,24 +1742,84 @@ func (this *TraceOptions) EqualMessageVT(thatMsg any) bool {
 	return this.EqualVT(that)
 }
 
-func (this *TraceResponse) EqualVT(that *TraceResponse) bool {
+func (this *TraceResult) EqualVT(that *TraceResult) bool {
 	if this == that {
 		return true
 	} else if this == nil || that == nil {
 		return false
 	}
-	if !protobuf_go_lite.IsEqualVT(this.Hit, that.Hit) {
+	if this.Result == nil && that.Result != nil {
 		return false
+	} else if this.Result != nil {
+		if that.Result == nil {
+			return false
+		}
+		if !this.Result.(interface {
+			EqualVT(isTraceResult_Result) bool
+		}).EqualVT(that.Result) {
+			return false
+		}
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
-func (this *TraceResponse) EqualMessageVT(thatMsg any) bool {
-	that, ok := thatMsg.(*TraceResponse)
+func (this *TraceResult) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*TraceResult)
 	if !ok {
 		return false
 	}
 	return this.EqualVT(that)
+}
+
+func (this *TraceResult_Hit) EqualVT(thatIface isTraceResult_Result) bool {
+	that, ok := thatIface.(*TraceResult_Hit)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Hit, that.Hit, func() *TraceHit { return &TraceHit{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *TraceResult_Miss) EqualVT(thatIface isTraceResult_Result) bool {
+	that, ok := thatIface.(*TraceResult_Miss)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Miss, that.Miss, func() *TraceMiss { return &TraceMiss{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *TraceResult_Unavailable) EqualVT(thatIface isTraceResult_Result) bool {
+	that, ok := thatIface.(*TraceResult_Unavailable)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Unavailable, that.Unavailable, func() *TraceUnavailable { return &TraceUnavailable{} }) {
+		return false
+	}
+	return true
 }
 
 func (this *TraceHit) EqualVT(that *TraceHit) bool {
@@ -1631,6 +1845,43 @@ func (this *TraceHit) EqualVT(that *TraceHit) bool {
 
 func (this *TraceHit) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*TraceHit)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *TraceMiss) EqualVT(that *TraceMiss) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *TraceMiss) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*TraceMiss)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *TraceUnavailable) EqualVT(that *TraceUnavailable) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Reason != that.Reason {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *TraceUnavailable) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*TraceUnavailable)
 	if !ok {
 		return false
 	}
@@ -2623,29 +2874,40 @@ func (x *TraceOptions) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
-// MarshalProtoJSON marshals the TraceResponse message to JSON.
-func (x *TraceResponse) MarshalProtoJSON(s *json.MarshalState) {
+// MarshalProtoJSON marshals the TraceResult message to JSON.
+func (x *TraceResult) MarshalProtoJSON(s *json.MarshalState) {
 	if x == nil {
 		s.WriteNil()
 		return
 	}
 	s.WriteObjectStart()
 	var wroteField bool
-	if x.Hit != nil || s.HasField("hit") {
-		s.WriteMoreIf(&wroteField)
-		s.WriteObjectField("hit")
-		x.Hit.MarshalProtoJSON(s.WithField("hit"))
+	if x.Result != nil {
+		switch ov := x.Result.(type) {
+		case *TraceResult_Hit:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("hit")
+			ov.Hit.MarshalProtoJSON(s.WithField("hit"))
+		case *TraceResult_Miss:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("miss")
+			ov.Miss.MarshalProtoJSON(s.WithField("miss"))
+		case *TraceResult_Unavailable:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("unavailable")
+			ov.Unavailable.MarshalProtoJSON(s.WithField("unavailable"))
+		}
 	}
 	s.WriteObjectEnd()
 }
 
-// MarshalJSON marshals the TraceResponse to JSON.
-func (x *TraceResponse) MarshalJSON() ([]byte, error) {
+// MarshalJSON marshals the TraceResult to JSON.
+func (x *TraceResult) MarshalJSON() ([]byte, error) {
 	return json.DefaultMarshalerConfig.Marshal(x)
 }
 
-// UnmarshalProtoJSON unmarshals the TraceResponse message from JSON.
-func (x *TraceResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+// UnmarshalProtoJSON unmarshals the TraceResult message from JSON.
+func (x *TraceResult) UnmarshalProtoJSON(s *json.UnmarshalState) {
 	if s.ReadNil() {
 		return
 	}
@@ -2654,18 +2916,38 @@ func (x *TraceResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		default:
 			s.Skip() // ignore unknown field
 		case "hit":
+			ov := &TraceResult_Hit{}
+			x.Result = ov
 			if s.ReadNil() {
-				x.Hit = nil
+				ov.Hit = nil
 				return
 			}
-			x.Hit = &TraceHit{}
-			x.Hit.UnmarshalProtoJSON(s.WithField("hit", true))
+			ov.Hit = &TraceHit{}
+			ov.Hit.UnmarshalProtoJSON(s.WithField("hit", true))
+		case "miss":
+			ov := &TraceResult_Miss{}
+			x.Result = ov
+			if s.ReadNil() {
+				ov.Miss = nil
+				return
+			}
+			ov.Miss = &TraceMiss{}
+			ov.Miss.UnmarshalProtoJSON(s.WithField("miss", true))
+		case "unavailable":
+			ov := &TraceResult_Unavailable{}
+			x.Result = ov
+			if s.ReadNil() {
+				ov.Unavailable = nil
+				return
+			}
+			ov.Unavailable = &TraceUnavailable{}
+			ov.Unavailable.UnmarshalProtoJSON(s.WithField("unavailable", true))
 		}
 	})
 }
 
-// UnmarshalJSON unmarshals the TraceResponse from JSON.
-func (x *TraceResponse) UnmarshalJSON(b []byte) error {
+// UnmarshalJSON unmarshals the TraceResult from JSON.
+func (x *TraceResult) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -2740,6 +3022,78 @@ func (x *TraceHit) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the TraceHit from JSON.
 func (x *TraceHit) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the TraceMiss message to JSON.
+func (x *TraceMiss) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the TraceMiss to JSON.
+func (x *TraceMiss) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the TraceMiss message from JSON.
+func (x *TraceMiss) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		// no fields
+	})
+}
+
+// UnmarshalJSON unmarshals the TraceMiss from JSON.
+func (x *TraceMiss) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the TraceUnavailable message to JSON.
+func (x *TraceUnavailable) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Reason != "" || s.HasField("reason") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reason")
+		s.WriteString(x.Reason)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the TraceUnavailable to JSON.
+func (x *TraceUnavailable) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the TraceUnavailable message from JSON.
+func (x *TraceUnavailable) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "reason":
+			s.AddField("reason")
+			x.Reason = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the TraceUnavailable from JSON.
+func (x *TraceUnavailable) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3703,7 +4057,7 @@ func (m *TraceOptions) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *TraceResponse) MarshalVT() (dAtA []byte, err error) {
+func (m *TraceResult) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -3716,12 +4070,12 @@ func (m *TraceResponse) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *TraceResponse) MarshalToVT(dAtA []byte) (int, error) {
+func (m *TraceResult) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *TraceResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *TraceResult) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -3732,6 +4086,25 @@ func (m *TraceResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if vtmsg, ok := m.Result.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TraceResult_Hit) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TraceResult_Hit) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
 	if m.Hit != nil {
 		size, err := m.Hit.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -3741,6 +4114,58 @@ func (m *TraceResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
 		i--
 		dAtA[i] = 0xa
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TraceResult_Miss) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TraceResult_Miss) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Miss != nil {
+		size, err := m.Miss.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x12
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TraceResult_Unavailable) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TraceResult_Unavailable) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Unavailable != nil {
+		size, err := m.Unavailable.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x1a
 	}
 	return len(dAtA) - i, nil
 }
@@ -3801,6 +4226,75 @@ func (m *TraceHit) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i -= size
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TraceMiss) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TraceMiss) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TraceMiss) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TraceUnavailable) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TraceUnavailable) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TraceUnavailable) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Reason) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Reason)
 		i--
 		dAtA[i] = 0xa
 	}
@@ -4250,7 +4744,20 @@ func (m *TraceOptions) SizeVT() (n int) {
 	return n
 }
 
-func (m *TraceResponse) SizeVT() (n int) {
+func (m *TraceResult) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if vtmsg, ok := m.Result.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *TraceResult_Hit) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -4259,8 +4766,39 @@ func (m *TraceResponse) SizeVT() (n int) {
 	if m.Hit != nil {
 		l = m.Hit.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
 	}
-	n += len(m.unknownFields)
+	return n
+}
+
+func (m *TraceResult_Miss) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Miss != nil {
+		l = m.Miss.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *TraceResult_Unavailable) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Unavailable != nil {
+		l = m.Unavailable.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
 	return n
 }
 
@@ -4280,6 +4818,27 @@ func (m *TraceHit) SizeVT() (n int) {
 	}
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.StartSolid)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Entity)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *TraceMiss) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *TraceUnavailable) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Reason)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4695,20 +5254,39 @@ func (x *TraceOptions) String() string {
 	return x.MarshalProtoText()
 }
 
-func (x *TraceResponse) MarshalProtoText() string {
+func (x *TraceResult) MarshalProtoText() string {
 	if x == nil {
-		return "TraceResponse {}"
+		return "TraceResult {}"
 	}
 	var sb protobuf_go_lite.TextBuilder
-	initialLen := protobuf_go_lite.TextStartMessage(&sb, "TraceResponse")
-	if x.Hit != nil {
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "TraceResult")
+	switch body := x.Result.(type) {
+	case *TraceResult_Hit:
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hit")
-		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Hit)
+		if body.Hit == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &TraceHit{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Hit)
+		}
+	case *TraceResult_Miss:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "miss")
+		if body.Miss == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &TraceMiss{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Miss)
+		}
+	case *TraceResult_Unavailable:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "unavailable")
+		if body.Unavailable == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &TraceUnavailable{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Unavailable)
+		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
-func (x *TraceResponse) String() string {
+func (x *TraceResult) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -4738,6 +5316,36 @@ func (x *TraceHit) MarshalProtoText() string {
 }
 
 func (x *TraceHit) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *TraceMiss) MarshalProtoText() string {
+	if x == nil {
+		return "TraceMiss {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	protobuf_go_lite.TextStartMessage(&sb, "TraceMiss")
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *TraceMiss) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *TraceUnavailable) MarshalProtoText() string {
+	if x == nil {
+		return "TraceUnavailable {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "TraceUnavailable")
+	if x.Reason != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reason")
+		protobuf_go_lite.TextWriteString(&sb, x.Reason)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *TraceUnavailable) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -5865,7 +6473,7 @@ func (m *TraceOptions) UnmarshalVT(dAtA []byte) error {
 	return nil
 }
 
-func (m *TraceResponse) UnmarshalVT(dAtA []byte) error {
+func (m *TraceResult) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	var err error
@@ -5879,10 +6487,10 @@ func (m *TraceResponse) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: TraceResponse: wiretype end group for non-group")
+			return fmt.Errorf("proto: TraceResult: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: TraceResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: TraceResult: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -5893,11 +6501,56 @@ func (m *TraceResponse) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
-			if m.Hit == nil {
-				m.Hit = &TraceHit{}
+			if oneof, ok := m.Result.(*TraceResult_Hit); ok {
+				if err := oneof.Hit.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &TraceHit{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Result = &TraceResult_Hit{Hit: v}
 			}
-			if err := m.Hit.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Miss", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
 				return err
+			}
+			if oneof, ok := m.Result.(*TraceResult_Miss); ok {
+				if err := oneof.Miss.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &TraceMiss{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Result = &TraceResult_Miss{Miss: v}
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Unavailable", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Result.(*TraceResult_Unavailable); ok {
+				if err := oneof.Unavailable.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &TraceUnavailable{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Result = &TraceResult_Unavailable{Unavailable: v}
 			}
 			iNdEx = postIndex
 		default:
@@ -5992,6 +6645,102 @@ func (m *TraceHit) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *TraceMiss) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TraceMiss: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TraceMiss: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *TraceUnavailable) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TraceUnavailable: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TraceUnavailable: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reason", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Reason = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

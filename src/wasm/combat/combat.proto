@@ -206,10 +206,19 @@ message TraceOptions {
   repeated uint32 ignore = 5;
 }
 
-// TraceResponse holds where a line hit, absent for a miss.
-message TraceResponse {
-  // Hit is the trace hit details, or unset on a miss.
-  TraceHit hit = 1;
+// TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+// which a mod must not read as a miss.
+message TraceResult {
+  oneof result {
+    // Hit is where the line first hit something.
+    TraceHit hit = 1;
+
+    // Miss is a line that reached its end without hitting anything.
+    TraceMiss miss = 2;
+
+    // Unavailable is a host that could not trace the line.
+    TraceUnavailable unavailable = 3;
+  }
 }
 
 // TraceHit is where a traced line first hit something.
@@ -225,6 +234,16 @@ message TraceHit {
 
   // Entity is the entity hit, or zero for the world.
   uint32 entity = 4;
+}
+
+// TraceMiss is a traced line that hit nothing.
+message TraceMiss {}
+
+// TraceUnavailable is a trace the host could not run, such as before the
+// world's collision is ready.
+message TraceUnavailable {
+  // Reason says why the host could not trace, for a log line.
+  string reason = 1;
 }
 
 // ModifierFiredEvent reports a watched modifier event and its associated

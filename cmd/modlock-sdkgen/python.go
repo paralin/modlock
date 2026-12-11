@@ -392,8 +392,13 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	fmt.Fprintf(&w.out, "%s    response = %s, %q)\n", indent, send, c.method.response.name)
 	fmt.Fprintf(&w.out, "%s    if response is None:\n%s        return %s\n", indent, indent, failure)
 
-	// A response the library also hands a mod, such as ServiceReply, decodes
-	// to its dataclass; the others decode to dicts.
+	// A union response is the result. A response the library also hands a
+	// mod, such as ServiceReply, decodes to its dataclass; the others decode
+	// to dicts.
+	if c.returnsResponse() {
+		fmt.Fprintf(&w.out, "%s    return response\n", indent)
+		return
+	}
 	if w.hasClass(c.method.response) {
 		fmt.Fprintf(&w.out, "%s    return response.%s\n", indent, pythonName(c.result.name))
 		return

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iostream>
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
@@ -68,40 +69,42 @@ std::expected<void, std::string> Effects::Announce(const effects::AnnounceReques
   return (*messages)->Announce(request.player(), request.title(), request.text());
 }
 
-std::expected<combat::TraceResponse, std::string> Effects::Trace(
+std::expected<combat::TraceResult, std::string> Effects::Trace(
     const combat::TraceOptions& request) {
+  // Refuse options the game's trace cannot honor.
+  gameinterop::TraceOptions options;
+  if (request.ignore_size() > static_cast<int>(options.ignored_entities.size())) {
+    return std::unexpected("a trace ignores at most two entities");
+  }
+
   // Resolve the world's collision.
   auto trace = engine_->Trace();
   if (!trace) {
-    return std::unexpected(trace.error());
+    return Unavailable(trace.error());
   }
   if (!(*trace)->IsReady()) {
-    return std::unexpected("the world's collision is not ready");
+    return Unavailable("the world's collision is not ready");
   }
 
-  // Set the layers to hit and to exclude.
-  gameinterop::TraceOptions options;
+  // Set the layers to hit and to exclude, and the entities to pass through.
   if (request.layers() != 0) {
     options.interacts_with = request.layers();
   }
   options.interacts_exclude = request.exclude();
-
-  // The game's trace skips at most two entities.
-  if (request.ignore_size() > static_cast<int>(options.ignored_entities.size())) {
-    return std::unexpected("a trace ignores at most two entities");
-  }
   std::ranges::copy(request.ignore(), options.ignored_entities.begin());
 
   // Trace the line.
   auto result = (*trace)->Query(Floats(request.start()), Floats(request.end()),
                                 gameinterop::TraceLine{}, options);
   if (!result) {
-    return std::unexpected(result.error());
+    return Unavailable(result.error());
   }
+  unavailable_.clear();
 
-  // Report the hit, if any.
-  combat::TraceResponse response;
+  // Report the hit or the miss.
+  combat::TraceResult response;
   if (!result->DidHit()) {
+    response.mutable_miss();
     return response;
   }
   auto* hit = response.mutable_hit();
@@ -109,6 +112,16 @@ std::expected<combat::TraceResponse, std::string> Effects::Trace(
   SetVector(hit->mutable_normal(), result->normal);
   hit->set_start_solid(result->start_in_solid);
   hit->set_entity(HitEntity(result->entity_handle));
+  return response;
+}
+
+combat::TraceResult Effects::Unavailable(std::string reason) {
+  if (reason != unavailable_) {
+    std::cerr << "traces are unavailable: " << reason << '\n';
+    unavailable_ = reason;
+  }
+  combat::TraceResult response;
+  response.mutable_unavailable()->set_reason(std::move(reason));
   return response;
 }
 

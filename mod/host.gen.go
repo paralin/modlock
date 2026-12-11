@@ -610,6 +610,13 @@ type TraceOptions = combatpb.TraceOptions
 // TraceHit is where a traced line first hit something.
 type TraceHit = combatpb.TraceHit
 
+// TraceMiss is a traced line that hit nothing.
+type TraceMiss = combatpb.TraceMiss
+
+// TraceUnavailable is a trace the host could not run, such as before the
+// world's collision is ready.
+type TraceUnavailable = combatpb.TraceUnavailable
+
 // ModifierFiredEvent reports a watched modifier event and its associated
 // entities; populated fields depend on the event.
 type ModifierFiredEvent = combatpb.ModifierFiredEvent
@@ -979,6 +986,19 @@ type ServiceRepliedEvent = wasmpb.ServiceRepliedEvent
 
 // PrecacheOptions names what the next world loads ahead of use.
 type PrecacheOptions = wasmpb.PrecacheOptions
+
+// fromTraceResult decodes a TraceResult as its case's value, or nil.
+func fromTraceResult(message *combatpb.TraceResult) any {
+	switch value := message.GetResult().(type) {
+	case *combatpb.TraceResult_Hit:
+		return value.Hit
+	case *combatpb.TraceResult_Miss:
+		return value.Miss
+	case *combatpb.TraceResult_Unavailable:
+		return value.Unavailable
+	}
+	return nil
+}
 
 // toFieldValue encodes value as a FieldValue.
 func toFieldValue(value any) (*fieldspb.FieldValue, error) {
@@ -2206,14 +2226,15 @@ func KillEntity(options *KillOptions) error {
 	return invoke("KillEntity", options, nil)
 }
 
-// Trace returns where a line first hits something, or nothing when it hits
-// nothing or the world's collision is not ready.
-func Trace(options *TraceOptions) (*TraceHit, error) {
-	response := &combatpb.TraceResponse{}
+// Trace returns where a line first hits something, a miss when it hits
+// nothing, or unavailable when the host cannot trace, such as before the
+// world's collision is ready. The call fails only on invalid options.
+func Trace(options *TraceOptions) (any, error) {
+	response := &combatpb.TraceResult{}
 	if err := invoke("Trace", options, response); err != nil {
 		return nil, err
 	}
-	return response.GetHit(), nil
+	return fromTraceResult(response), nil
 }
 
 // RestoreNpcs replaces the map's lane units and objectives with targets

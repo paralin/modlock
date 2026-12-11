@@ -181,22 +181,23 @@ function top(spot: LoadedSpot, index: number): number | undefined {
   // Trace down from just above the probe box, which stands 64 tall, so a low
   // ceiling over the spawn does not catch the trace.
   const { x, y, z } = placed.object.position
-  const hit = trace({
+  const result = trace({
     start: { x, y, z: z + 96 * placed.object.scale },
     end: { x, y, z },
     exclude: triggers,
   })
-  return hit?.entity === placed.entity ? hit.position.z : undefined
+  return result && 'hit' in result && result.hit.entity === placed.entity
+    ? result.hit.position.z
+    : undefined
 }
 
 /** grounded reports whether a trace finds the floor under position. */
 function grounded(position: Vector): boolean {
-  return (
-    trace({
-      start: { ...position, z: position.z + 64 },
-      end: { ...position, z: position.z - 64 },
-    }) !== undefined
-  )
+  const result = trace({
+    start: { ...position, z: position.z + 64 },
+    end: { ...position, z: position.z - 64 },
+  })
+  return result !== undefined && 'hit' in result
 }
 
 /**

@@ -1405,6 +1405,29 @@ function toTraceOptions(value: TraceOptions): combatPb.TraceOptions {
   }
 }
 
+/**
+ * TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+ * which a mod must not read as a miss.
+ */
+export type TraceResult =
+  | { readonly hit: TraceHit }
+  | { readonly miss: TraceMiss }
+  | { readonly unavailable: TraceUnavailable }
+
+/** fromTraceResult decodes a TraceResult, or undefined when it holds none. */
+function fromTraceResult(message: combatPb.TraceResult | undefined): TraceResult | undefined {
+  const value = message?.result
+  switch (value?.case) {
+    case 'hit':
+      return { hit: fromTraceHit(value.value) }
+    case 'miss':
+      return { miss: fromTraceMiss(value.value) }
+    case 'unavailable':
+      return { unavailable: fromTraceUnavailable(value.value) }
+  }
+  return undefined
+}
+
 /** TraceHit is where a traced line first hit something. */
 export interface TraceHit {
   /** position is the hit point. */
@@ -1435,6 +1458,54 @@ export const TraceHit = {
    */
   of(fields: Partial<TraceHit> = {}): TraceHit {
     return { ...fromTraceHit({}), ...fields }
+  },
+}
+
+/** TraceMiss is a traced line that hit nothing. */
+export interface TraceMiss {
+}
+
+/** fromTraceMiss decodes a TraceMiss. */
+function fromTraceMiss(message: combatPb.TraceMiss): TraceMiss {
+  return {
+  }
+}
+
+/** TraceMiss holds the constructor of a TraceMiss. */
+export const TraceMiss = {
+  /**
+   * of returns a TraceMiss with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<TraceMiss> = {}): TraceMiss {
+    return { ...fromTraceMiss({}), ...fields }
+  },
+}
+
+/**
+ * TraceUnavailable is a trace the host could not run, such as before the
+ * world's collision is ready.
+ */
+export interface TraceUnavailable {
+  /** reason says why the host could not trace, for a log line. */
+  readonly reason: string
+}
+
+/** fromTraceUnavailable decodes a TraceUnavailable. */
+function fromTraceUnavailable(message: combatPb.TraceUnavailable): TraceUnavailable {
+  return {
+    reason: message.reason ?? '',
+  }
+}
+
+/** TraceUnavailable holds the constructor of a TraceUnavailable. */
+export const TraceUnavailable = {
+  /**
+   * of returns a TraceUnavailable with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<TraceUnavailable> = {}): TraceUnavailable {
+    return { ...fromTraceUnavailable({}), ...fields }
   },
 }
 
@@ -6079,14 +6150,15 @@ export function killEntity(options: KillOptions): boolean {
 }
 
 /**
- * trace returns where a line first hits something, or nothing when it hits
- * nothing or the world's collision is not ready.
+ * trace returns where a line first hits something, a miss when it hits
+ * nothing, or unavailable when the host cannot trace, such as before the
+ * world's collision is ready. The call fails only on invalid options.
  */
-export function trace(options: TraceOptions): TraceHit | undefined {
+export function trace(options: TraceOptions): TraceResult | undefined {
   const reply = callRead('Trace', combatPb.TraceOptions.toBinary(toTraceOptions(options)))
   if (reply === undefined) return undefined
-  const response = combatPb.TraceResponse.fromBinary(reply)
-  return response.hit === undefined ? undefined : fromTraceHit(response.hit)
+  const response = combatPb.TraceResult.fromBinary(reply)
+  return fromTraceResult(response)
 }
 
 /**

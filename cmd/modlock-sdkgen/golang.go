@@ -50,10 +50,20 @@ func writeGo(s *bindings) ([]byte, error) {
 	for e := range s.goEnums {
 		w.writeEnum(e)
 	}
+	// An empty message gets an alias only as a union's case, which a mod
+	// names in a type switch.
+	cases := map[*message]bool{}
+	for m := range s.goMessages {
+		if m.isUnion() {
+			for _, f := range m.fields {
+				cases[f.message] = true
+			}
+		}
+	}
 	w.unionsIn, w.unionsOut = map[*message]bool{}, map[*message]bool{}
 	for m := range s.goMessages {
 		switch {
-		case m.isEmpty() || mapped(m) != "":
+		case m.isEmpty() && !cases[m], mapped(m) != "":
 		case m.isUnion():
 			use := s.goUnions[m]
 			w.unionsIn[m], w.unionsOut[m] = use.encode, use.decode
@@ -271,6 +281,10 @@ func (w *goWriter) writeCall(c *call) error {
 		fmt.Fprintf(&w.out, "\tdecoded := make([]any, 0, len(response.Get%s()))\n", camel(f.name))
 		fmt.Fprintf(&w.out, "\tfor _, message := range response.Get%s() {\n\t\tdecoded = append(decoded, from%s(message))\n\t}\n", camel(f.name), f.message.name)
 		w.out.WriteString("\treturn decoded, nil\n}\n\n")
+		return nil
+	}
+	if c.returnsResponse() {
+		fmt.Fprintf(&w.out, "\treturn from%s(response), nil\n}\n\n", c.result.message.name)
 		return nil
 	}
 	fmt.Fprintf(&w.out, "\treturn %s, nil\n}\n\n", w.fromField(c.result, "response"))

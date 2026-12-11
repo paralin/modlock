@@ -1147,6 +1147,10 @@ export type TraceOptions = {
 	ignore: { number }?,
 }
 
+-- TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+-- which a mod must not read as a miss.
+export type TraceResult = { hit: TraceHit } | { miss: TraceMiss } | { unavailable: TraceUnavailable }
+
 -- TraceHit is where a traced line first hit something.
 export type TraceHit = {
 	-- position is the hit point.
@@ -1170,6 +1174,45 @@ modlock.TraceHit = {
 		entity: number?,
 	}?): TraceHit
 		local value = wire.decode(schema, "TraceHit", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
+-- TraceMiss is a traced line that hit nothing.
+export type TraceMiss = {
+}
+
+-- TraceMiss holds the constructor of a TraceMiss.
+modlock.TraceMiss = {
+	-- of returns a TraceMiss with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {}?): TraceMiss
+		local value = wire.decode(schema, "TraceMiss", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
+-- TraceUnavailable is a trace the host could not run, such as before the
+-- world's collision is ready.
+export type TraceUnavailable = {
+	-- reason says why the host could not trace, for a log line.
+	reason: string,
+}
+
+-- TraceUnavailable holds the constructor of a TraceUnavailable.
+modlock.TraceUnavailable = {
+	-- of returns a TraceUnavailable with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		reason: string?,
+	}?): TraceUnavailable
+		local value = wire.decode(schema, "TraceUnavailable", "")
 		for name, field in (fields or {}) :: { [string]: any } do
 			value[name] = field
 		end
@@ -5110,14 +5153,20 @@ schema.TraceOptions = {
 	{ number = 4, name = "exclude", kind = "uint64", optional = true },
 	{ number = 5, name = "ignore", kind = "uint32", repeated = true },
 }
-schema.TraceResponse = {
+schema.TraceResult = {
 	{ number = 1, name = "hit", kind = "message", optional = true, message = "TraceHit" },
+	{ number = 2, name = "miss", kind = "message", optional = true, message = "TraceMiss" },
+	{ number = 3, name = "unavailable", kind = "message", optional = true, message = "TraceUnavailable" },
 }
 schema.TraceHit = {
 	{ number = 1, name = "position", kind = "message", message = "Vec3" },
 	{ number = 2, name = "normal", kind = "message", message = "Vec3" },
 	{ number = 3, name = "startSolid", kind = "bool" },
 	{ number = 4, name = "entity", kind = "uint32" },
+}
+schema.TraceMiss = {}
+schema.TraceUnavailable = {
+	{ number = 1, name = "reason", kind = "string" },
 }
 schema.ModifierFiredEvent = {
 	{ number = 1, name = "name", kind = "string" },
@@ -7071,14 +7120,15 @@ function modlock.killEntity(options: KillOptions): boolean
 	return call("KillEntity", "KillOptions", options) ~= nil
 end
 
--- trace returns where a line first hits something, or nothing when it hits
--- nothing or the world's collision is not ready.
-function modlock.trace(options: TraceOptions): TraceHit?
-	local response = call("Trace", "TraceOptions", options, "TraceResponse")
+-- trace returns where a line first hits something, a miss when it hits
+-- nothing, or unavailable when the host cannot trace, such as before the
+-- world's collision is ready. The call fails only on invalid options.
+function modlock.trace(options: TraceOptions): TraceResult?
+	local response = call("Trace", "TraceOptions", options, "TraceResult")
 	if response == nil then
 		return nil
 	end
-	return response.hit
+	return response
 end
 
 -- restoreNpcs replaces the map's lane units and objectives with targets

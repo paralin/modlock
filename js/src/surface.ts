@@ -126,9 +126,9 @@ export function worldRay({
   exclude = Layers.player | Layers.npc,
 }: SurfaceRayOptions = {}): SurfaceRay {
   return (from, to) => {
-    const hit = trace({ start: from, end: to, layers, exclude })
-    if (!hit || hit.startSolid) return undefined
-    return { position: hit.position, normal: hit.normal }
+    const result = trace({ start: from, end: to, layers, exclude })
+    if (!result || !('hit' in result) || result.hit.startSolid) return undefined
+    return { position: result.hit.position, normal: result.hit.normal }
   }
 }
 

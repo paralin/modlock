@@ -941,33 +941,65 @@ export const TraceOptions: MessageType<TraceOptions> =
   )
 
 /**
- * TraceResponse holds where a line hit, absent for a miss.
+ * TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+ * which a mod must not read as a miss.
  *
- * @generated from message modlock.wasm.combat.TraceResponse
+ * @generated from message modlock.wasm.combat.TraceResult
  */
-export interface TraceResponse {
+export interface TraceResult {
   /**
-   * Hit is the trace hit details, or unset on a miss.
+   * @generated from oneof modlock.wasm.combat.TraceResult.result
    */
-  hit?: TraceHit
+  result?:
+    | { value?: undefined; case: undefined }
+    | { value: TraceHit; case: 'hit' }
+    | { value: TraceMiss; case: 'miss' }
+    | { value: TraceUnavailable; case: 'unavailable' }
 }
 
-export const TraceResponse: MessageType<TraceResponse> =
-  /* @__PURE__ */ createMessageType<TraceResponse>(
-    'modlock.wasm.combat.TraceResponse',
-    () => [[1, 'hit', 11, 0, TraceHit.codec]],
+export const TraceResult: MessageType<TraceResult> =
+  /* @__PURE__ */ createMessageType<TraceResult>(
+    'modlock.wasm.combat.TraceResult',
+    () => [
+      [1, 'hit', 11, 0, TraceHit.codec, 'result'],
+      [2, 'miss', 11, 0, TraceMiss.codec, 'result'],
+      [3, 'unavailable', 11, 0, TraceUnavailable.codec, 'result'],
+    ],
     {
-      decode: (
-        r: BinaryReader,
-        end: number,
-        m: TraceResponse,
-      ): TraceResponse => {
+      decode: (r: BinaryReader, end: number, m: TraceResult): TraceResult => {
         while (r.pos < end) {
           const t = r.tag()
           if ((t & 7) === 4) return m
           switch (t >>> 3) {
             case 1:
-              m.hit = TraceHit.decode(r, r.delimited(), m.hit ?? {})
+              m.result = {
+                case: 'hit',
+                value: TraceHit.decode(
+                  r,
+                  r.delimited(),
+                  m.result?.case === 'hit' ? m.result.value : {},
+                ),
+              }
+              break
+            case 2:
+              m.result = {
+                case: 'miss',
+                value: TraceMiss.decode(
+                  r,
+                  r.delimited(),
+                  m.result?.case === 'miss' ? m.result.value : {},
+                ),
+              }
+              break
+            case 3:
+              m.result = {
+                case: 'unavailable',
+                value: TraceUnavailable.decode(
+                  r,
+                  r.delimited(),
+                  m.result?.case === 'unavailable' ? m.result.value : {},
+                ),
+              }
               break
             default:
               r.skip(t)
@@ -975,10 +1007,21 @@ export const TraceResponse: MessageType<TraceResponse> =
         }
         return m
       },
-      encode: (m: TraceResponse, w: Writer): void => {
+      encode: (m: TraceResult, w: Writer): void => {
         {
-          const v = m.hit
-          if (v != null) TraceHit.writeField(w, 1, v)
+          const o = m.result
+          if (o?.case === 'hit' && o.value != null)
+            TraceHit.writeField(w, 1, o.value)
+        }
+        {
+          const o = m.result
+          if (o?.case === 'miss' && o.value != null)
+            TraceMiss.writeField(w, 2, o.value)
+        }
+        {
+          const o = m.result
+          if (o?.case === 'unavailable' && o.value != null)
+            TraceUnavailable.writeField(w, 3, o.value)
         }
       },
     },
@@ -1057,6 +1100,78 @@ export const TraceHit: MessageType<TraceHit> =
         {
           const v = m.entity
           if (v) w.uint32(32).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * TraceMiss is a traced line that hit nothing.
+ *
+ * @generated from message modlock.wasm.combat.TraceMiss
+ */
+export interface TraceMiss {}
+
+export const TraceMiss: MessageType<TraceMiss> =
+  /* @__PURE__ */ createMessageType<TraceMiss>(
+    'modlock.wasm.combat.TraceMiss',
+    () => [],
+    {
+      decode: (r: BinaryReader, end: number, m: TraceMiss): TraceMiss => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: TraceMiss, w: Writer): void => {},
+    },
+  )
+
+/**
+ * TraceUnavailable is a trace the host could not run, such as before the
+ * world's collision is ready.
+ *
+ * @generated from message modlock.wasm.combat.TraceUnavailable
+ */
+export interface TraceUnavailable {
+  /**
+   * Reason says why the host could not trace, for a log line.
+   */
+  reason?: string
+}
+
+export const TraceUnavailable: MessageType<TraceUnavailable> =
+  /* @__PURE__ */ createMessageType<TraceUnavailable>(
+    'modlock.wasm.combat.TraceUnavailable',
+    () => [[1, 'reason', 9]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: TraceUnavailable,
+      ): TraceUnavailable => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.reason = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: TraceUnavailable, w: Writer): void => {
+        {
+          const v = m.reason
+          if (v) w.uint32(10).string(v)
         }
       },
     },

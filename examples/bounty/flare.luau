@@ -64,12 +64,15 @@ function flare.fire(player: Player, pressed: number, now: number)
 	end
 
 	-- Trace along the hero's aim, through the hero itself.
-	local hit = modlock.trace({
+	-- A miss, or a host that cannot trace yet, places no flare.
+	local result = modlock.trace({
 		start = pawn.eyePosition,
 		["end"] = vector.add(pawn.eyePosition, vector.forward(pawn.eyeAngles), reach),
 		layers = modlock.Layers.solid,
 		ignore = { pawn.entity },
 	})
+	-- The result holds one case by its key, so read the hit case by name.
+	local hit: modlock.TraceHit? = if result then (result :: any).hit else nil
 	if hit == nil or hit.startSolid then
 		return
 	end

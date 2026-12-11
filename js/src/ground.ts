@@ -30,10 +30,12 @@ export function ground(
     layers = Layers.solid | Layers.playerClip,
   }: GroundOptions = {},
 ): Vector | undefined {
-  const hit = trace({
+  const result = trace({
     start: { ...point, z: point.z + above },
     end: { ...point, z: point.z - below },
     layers,
   })
-  return hit && !hit.startSolid ? hit.position : undefined
+  return result && 'hit' in result && !result.hit.startSolid
+    ? result.hit.position
+    : undefined
 }

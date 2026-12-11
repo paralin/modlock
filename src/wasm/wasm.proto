@@ -33,8 +33,9 @@ import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 //     fields are positional arguments in declaration order.
 //   - A field marked optional, or repeated, may be omitted. A host treats an
 //     omitted field as its comment says.
-//   - A response with one field returns that field's value. Empty returns
-//     whether the call succeeded.
+//   - A response with one field returns that field's value, and a union
+//     response returns the union. Empty returns whether the call
+//     succeeded.
 //   - Enum values become lowerCamel names without the enum's prefix.
 //   - A message holding only a oneof is a union of its cases' types.
 //   - A method that changes nothing in the game is marked NO_SIDE_EFFECTS.
@@ -756,9 +757,10 @@ service Host {
   // Already dead victims succeed without another death or reward.
   rpc KillEntity(modlock.wasm.combat.KillOptions) returns (Empty);
 
-  // Trace returns where a line first hits something, or nothing when it hits
-  // nothing or the world's collision is not ready.
-  rpc Trace(modlock.wasm.combat.TraceOptions) returns (modlock.wasm.combat.TraceResponse) {
+  // Trace returns where a line first hits something, a miss when it hits
+  // nothing, or unavailable when the host cannot trace, such as before the
+  // world's collision is ready. The call fails only on invalid options.
+  rpc Trace(modlock.wasm.combat.TraceOptions) returns (modlock.wasm.combat.TraceResult) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 

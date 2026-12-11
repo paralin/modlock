@@ -1556,6 +1556,27 @@ class TraceOptions:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class TraceResult:
+    """TraceResult is how a trace ended: a hit, a miss, or no trace at all,
+    which a mod must not read as a miss.
+    """
+
+    # hit is where the line first hit something.
+    hit: TraceHit | None = None
+    # miss is a line that reached its end without hitting anything.
+    miss: TraceMiss | None = None
+    # unavailable is a host that could not trace the line.
+    unavailable: TraceUnavailable | None = None
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a TraceResult with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "TraceResult", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class TraceHit:
     """TraceHit is where a traced line first hit something."""
 
@@ -1574,6 +1595,35 @@ class TraceHit:
         value it has when the host's message omits it.
         """
         return dataclasses.replace(wire.decode(_SCHEMA, "TraceHit", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class TraceMiss:
+    """TraceMiss is a traced line that hit nothing."""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a TraceMiss with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "TraceMiss", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class TraceUnavailable:
+    """TraceUnavailable is a trace the host could not run, such as before the
+    world's collision is ready.
+    """
+
+    # reason says why the host could not trace, for a log line.
+    reason: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a TraceUnavailable with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "TraceUnavailable", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4628,10 +4678,12 @@ _SCHEMA: wire.Schema = {
             wire.Field(5, "ignore", "uint32", repeated=True),
         ],
     ),
-    "TraceResponse": (
-        None,
+    "TraceResult": (
+        TraceResult,
         [
             wire.Field(1, "hit", "message", optional=True, message="TraceHit"),
+            wire.Field(2, "miss", "message", optional=True, message="TraceMiss"),
+            wire.Field(3, "unavailable", "message", optional=True, message="TraceUnavailable"),
         ],
     ),
     "TraceHit": (
@@ -4641,6 +4693,13 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "normal", "message", message="Vec3"),
             wire.Field(3, "start_solid", "bool"),
             wire.Field(4, "entity", "uint32"),
+        ],
+    ),
+    "TraceMiss": (TraceMiss, []),
+    "TraceUnavailable": (
+        TraceUnavailable,
+        [
+            wire.Field(1, "reason", "string"),
         ],
     ),
     "ModifierFiredEvent": (
@@ -7380,14 +7439,15 @@ def kill_entity(options: KillOptions) -> bool:
     return _call("KillEntity", "KillOptions", options) is not None
 
 
-def trace(options: TraceOptions) -> TraceHit | None:
-    """trace returns where a line first hits something, or nothing when it hits
-    nothing or the world's collision is not ready.
+def trace(options: TraceOptions) -> TraceResult | None:
+    """trace returns where a line first hits something, a miss when it hits
+    nothing, or unavailable when the host cannot trace, such as before the
+    world's collision is ready. The call fails only on invalid options.
     """
-    response = _call("Trace", "TraceOptions", options, "TraceResponse")
+    response = _call("Trace", "TraceOptions", options, "TraceResult")
     if response is None:
         return None
-    return response["hit"]
+    return response
 
 
 def restore_npcs(npcs: list[NpcTarget] | None = None) -> bool:

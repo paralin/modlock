@@ -293,7 +293,8 @@ export class Dropper {
       return
     }
 
-    // Trace along the hero's view to the reach distance.
+    // Trace along the hero's view to the reach distance. An unavailable
+    // trace leaves the builder without an aim; the host logs why.
     const pitch = (pawn.eyeAngles.pitch * Math.PI) / 180
     const yaw = (pawn.eyeAngles.yaw * Math.PI) / 180
     const eye = pawn.eyePosition
@@ -302,12 +303,13 @@ export class Dropper {
       y: eye.y + Math.cos(pitch) * Math.sin(yaw) * reach,
       z: eye.z - Math.sin(pitch) * reach,
     }
-    const hit = trace({
+    const result = trace({
       start: eye,
       end,
       exclude: triggers,
       ignore: [pawn.entity],
     })
+    const hit = result && 'hit' in result ? result.hit : undefined
 
     // Aim at the hit surface: snapped on a floor, facing out of a wall.
     if (hit && !hit.startSolid) {

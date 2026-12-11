@@ -149,15 +149,17 @@ export class LoadedSpot {
         continue
       }
       const feet = sample.position
-      const hit = trace({
+      const result = trace({
         start: { x: feet.x, y: feet.y, z: feet.z + feetProbe },
         end: { x: feet.x, y: feet.y, z: feet.z - feetProbe },
         exclude: triggers,
         ignore: [sample.pawn],
       })
-      const bounce = hit
-        ? (this.entities.get(hit.entity)?.object.bounce ?? 0)
-        : 0
+      // An unavailable trace bounces no one; the host logs why.
+      const bounce =
+        result && 'hit' in result
+          ? (this.entities.get(result.hit.entity)?.object.bounce ?? 0)
+          : 0
       if (bounce > 0) {
         sample.player.setVelocity({
           x: sample.velocity.x,

@@ -498,8 +498,15 @@ type call struct {
 	// params are the positional arguments, without the receiver.
 	params []*param
 	// result is the response field the call returns, or nil when it returns
-	// whether it succeeded.
+	// whether it succeeded. A union response returns itself, through a
+	// result field without a name whose message is the response.
 	result *field
+}
+
+// returnsResponse reports whether c returns its whole response, a union,
+// rather than one field of it.
+func (c *call) returnsResponse() bool {
+	return c.result != nil && c.result.name == ""
 }
 
 // param is one positional argument: a field, or a oneof standing for its
@@ -546,12 +553,14 @@ func (s *schema) calls() ([]*call, error) {
 				}
 			}
 		}
-		switch len(m.response.fields) {
-		case 0:
-		case 1:
+		switch {
+		case m.response.isUnion():
+			c.result = &field{kind: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, message: m.response}
+		case len(m.response.fields) == 0:
+		case len(m.response.fields) == 1:
 			c.result = m.response.fields[0]
 		default:
-			return nil, fmt.Errorf("%s: a response holds at most one field", m.name)
+			return nil, fmt.Errorf("%s: a response holds at most one field or one oneof", m.name)
 		}
 		calls = append(calls, c)
 	}

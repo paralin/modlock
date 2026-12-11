@@ -501,6 +501,9 @@ func (w *tsWriter) writeCall(c *call, indent string) error {
 	fmt.Fprintf(&w.out, "%sif (reply === undefined) return %s\n", body, failure)
 	fmt.Fprintf(&w.out, "%sconst response = %s.fromBinary(reply)\n", body, w.pb(c.method.response.file, c.method.response.name))
 	value := "response." + lowerCamel(c.result.name)
+	if c.returnsResponse() {
+		value = "response"
+	}
 	read := w.fromField(c.result, value)
 	if f := c.result; f.message != nil && !f.repeated && !f.optional && !f.message.isUnion() {
 		read = fmt.Sprintf("%s === undefined ? undefined : %s", value, w.fromValue(f, value))

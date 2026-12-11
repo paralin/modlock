@@ -969,9 +969,10 @@ class EffectsCalls {
   // Already dead victims succeed without another death or reward.
   virtual std::expected<void, std::string> KillEntity(const combat::KillOptions& request) = 0;
 
-  // Trace returns where a line first hits something, or nothing when it hits
-  // nothing or the world's collision is not ready.
-  virtual std::expected<combat::TraceResponse, std::string> Trace(
+  // Trace returns where a line first hits something, a miss when it hits
+  // nothing, or unavailable when the host cannot trace, such as before the
+  // world's collision is ready. The call fails only on invalid options.
+  virtual std::expected<combat::TraceResult, std::string> Trace(
       const combat::TraceOptions& request) = 0;
 
   // EmitSound plays one game sound on any entity, such as a projectile, and

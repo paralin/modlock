@@ -200,14 +200,16 @@ function fly(
   const sticks = read(entry, layout(player))
   const next = step(drone, sticks, dt)
   const pawn = player.pawn()
-  const hit = trace({
+  const result = trace({
     start: drone.position,
     end: next,
     ignore: pawn?.entity ? [pawn.entity] : [],
   })
+  const hit = result && 'hit' in result ? result.hit : undefined
   if (!hit || hit.startSolid) {
     // A path that starts inside something lets the step through, so the drone
-    // flies out rather than sticking where every trace starts solid.
+    // flies out rather than sticking where every trace starts solid. Before
+    // the host can trace, the drone flies without collision.
     drone.position = next
   } else {
     // The path's start was free, so every point before the hit is too: stop

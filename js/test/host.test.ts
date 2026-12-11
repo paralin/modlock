@@ -10,6 +10,7 @@ import {
   PlayerRequest,
 } from '../../src/wasm/players/players.pb.js'
 import { Lane, ZiplineRequest } from '../../src/wasm/movement/movement.pb.js'
+import { TraceResult } from '../../src/wasm/combat/combat.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 import { CCitadel_BreakableProp, create } from '../src/entities.js'
 import * as generated from '../src/host.gen.js'
@@ -255,4 +256,48 @@ test('a zipline without a facing leaves the ride direction to the game', () => {
   expect(chosen.facing).toEqual({ yaw: 90 })
   expect(chosen.near).toEqual(near)
   expect(chosen.extraIntro).toBe(0.5)
+})
+
+test('a trace the host cannot run never reads as a miss', () => {
+  // reply answers the next call with result.
+  let next = Reply.toBinary({})
+  bind(() => next)
+  const reply = (result: TraceResult) => {
+    next = Reply.toBinary({ response: TraceResult.toBinary(result) })
+  }
+  const line = { start: { x: 0, y: 0, z: 64 }, end: { x: 0, y: 0, z: -64 } }
+
+  // A hit, a miss and an unavailable trace each come back as their own case.
+  reply({
+    result: {
+      case: 'hit',
+      value: { position: { x: 0, y: 0, z: 0 }, normal: { z: 1 }, entity: 7 },
+    },
+  })
+  expect(modlock.trace(line)).toEqual({
+    hit: {
+      position: { x: 0, y: 0, z: 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      startSolid: false,
+      entity: 7,
+    },
+  })
+  reply({ result: { case: 'miss', value: {} } })
+  const miss = modlock.trace(line)
+  expect(miss).toEqual({ miss: {} })
+  reply({
+    result: { case: 'unavailable', value: { reason: 'collision not ready' } },
+  })
+  const unavailable = modlock.trace(line)
+  expect(unavailable).toEqual({
+    unavailable: { reason: 'collision not ready' },
+  })
+  expect(unavailable).not.toEqual(miss)
+
+  // ground finds no floor without a hit, whichever way the trace ended.
+  expect(modlock.ground({ x: 0, y: 0, z: 0 })).toBeUndefined()
+
+  // Only invalid options fail the call.
+  next = Reply.toBinary({ error: 'a trace ignores at most two entities' })
+  expect(modlock.trace({ ...line, ignore: [1, 2, 3] })).toBeUndefined()
 })

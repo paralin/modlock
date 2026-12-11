@@ -30,6 +30,51 @@ namespace modlock {
 namespace wasm {
 namespace combat {
 
+inline constexpr TraceUnavailable::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        reason_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()) {}
+
+template <typename>
+PROTOBUF_CONSTEXPR TraceUnavailable::TraceUnavailable(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(TraceUnavailable_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct TraceUnavailableDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR TraceUnavailableDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~TraceUnavailableDefaultTypeInternal() {}
+  union {
+    TraceUnavailable _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 TraceUnavailableDefaultTypeInternal _TraceUnavailable_default_instance_;
+template <typename>
+PROTOBUF_CONSTEXPR TraceMiss::TraceMiss(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(TraceMiss_class_data_.base()){}
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase() {
+}
+#endif  // PROTOBUF_CUSTOM_VTABLE
+struct TraceMissDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR TraceMissDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~TraceMissDefaultTypeInternal() {}
+  union {
+    TraceMiss _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 TraceMissDefaultTypeInternal _TraceMiss_default_instance_;
+
 inline constexpr ProjectileOptions::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -499,30 +544,31 @@ struct ImpactEventDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ImpactEventDefaultTypeInternal _ImpactEvent_default_instance_;
 
-inline constexpr TraceResponse::Impl_::Impl_(
+inline constexpr TraceResult::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
-      : _cached_size_{0},
-        hit_{nullptr} {}
+      : result_{},
+        _cached_size_{0},
+        _oneof_case_{} {}
 
 template <typename>
-PROTOBUF_CONSTEXPR TraceResponse::TraceResponse(::_pbi::ConstantInitialized)
+PROTOBUF_CONSTEXPR TraceResult::TraceResult(::_pbi::ConstantInitialized)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(TraceResponse_class_data_.base()),
+    : ::google::protobuf::Message(TraceResult_class_data_.base()),
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(),
 #endif  // PROTOBUF_CUSTOM_VTABLE
       _impl_(::_pbi::ConstantInitialized()) {
 }
-struct TraceResponseDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR TraceResponseDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~TraceResponseDefaultTypeInternal() {}
+struct TraceResultDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR TraceResultDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~TraceResultDefaultTypeInternal() {}
   union {
-    TraceResponse _instance;
+    TraceResult _instance;
   };
 };
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 TraceResponseDefaultTypeInternal _TraceResponse_default_instance_;
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 TraceResultDefaultTypeInternal _TraceResult_default_instance_;
 }  // namespace combat
 }  // namespace wasm
 }  // namespace modlock
@@ -663,11 +709,12 @@ const ::uint32_t
         3,
         4,
         0,
-        0x081, // bitmap
-        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResponse, _impl_._has_bits_),
-        4, // hasbit index offset
-        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResponse, _impl_.hit_),
-        0,
+        0x004, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_._oneof_case_[0]),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_.result_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_.result_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_.result_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_.result_),
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceHit, _impl_._has_bits_),
         7, // hasbit index offset
@@ -679,6 +726,12 @@ const ::uint32_t
         1,
         2,
         3,
+        0x000, // bitmap
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceUnavailable, _impl_._has_bits_),
+        4, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceUnavailable, _impl_.reason_),
+        0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::ModifierFiredEvent, _impl_._has_bits_),
         8, // hasbit index offset
@@ -754,13 +807,15 @@ static const ::_pbi::MigrationSchema
         {91, sizeof(::modlock::wasm::combat::HitOptions)},
         {106, sizeof(::modlock::wasm::combat::KillOptions)},
         {117, sizeof(::modlock::wasm::combat::TraceOptions)},
-        {130, sizeof(::modlock::wasm::combat::TraceResponse)},
-        {135, sizeof(::modlock::wasm::combat::TraceHit)},
-        {146, sizeof(::modlock::wasm::combat::ModifierFiredEvent)},
-        {159, sizeof(::modlock::wasm::combat::HealEvent)},
-        {176, sizeof(::modlock::wasm::combat::LevelEvent)},
-        {185, sizeof(::modlock::wasm::combat::MeleeEvent)},
-        {196, sizeof(::modlock::wasm::combat::ParryEvent)},
+        {130, sizeof(::modlock::wasm::combat::TraceResult)},
+        {136, sizeof(::modlock::wasm::combat::TraceHit)},
+        {147, sizeof(::modlock::wasm::combat::TraceMiss)},
+        {148, sizeof(::modlock::wasm::combat::TraceUnavailable)},
+        {153, sizeof(::modlock::wasm::combat::ModifierFiredEvent)},
+        {166, sizeof(::modlock::wasm::combat::HealEvent)},
+        {183, sizeof(::modlock::wasm::combat::LevelEvent)},
+        {192, sizeof(::modlock::wasm::combat::MeleeEvent)},
+        {203, sizeof(::modlock::wasm::combat::ParryEvent)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::combat::_DamageEvent_default_instance_._instance,
@@ -773,8 +828,10 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::combat::_HitOptions_default_instance_._instance,
     &::modlock::wasm::combat::_KillOptions_default_instance_._instance,
     &::modlock::wasm::combat::_TraceOptions_default_instance_._instance,
-    &::modlock::wasm::combat::_TraceResponse_default_instance_._instance,
+    &::modlock::wasm::combat::_TraceResult_default_instance_._instance,
     &::modlock::wasm::combat::_TraceHit_default_instance_._instance,
+    &::modlock::wasm::combat::_TraceMiss_default_instance_._instance,
+    &::modlock::wasm::combat::_TraceUnavailable_default_instance_._instance,
     &::modlock::wasm::combat::_ModifierFiredEvent_default_instance_._instance,
     &::modlock::wasm::combat::_HealEvent_default_instance_._instance,
     &::modlock::wasm::combat::_LevelEvent_default_instance_._instance,
@@ -820,25 +877,30 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\026.modlock.geometry.Vec3\022#\n\003end\030\002 \001(\0132\026.m"
     "odlock.geometry.Vec3\022\023\n\006layers\030\003 \001(\004H\000\210\001"
     "\001\022\024\n\007exclude\030\004 \001(\004H\001\210\001\001\022\016\n\006ignore\030\005 \003(\rB"
-    "\t\n\007_layersB\n\n\010_exclude\";\n\rTraceResponse\022"
-    "*\n\003hit\030\001 \001(\0132\035.modlock.wasm.combat.Trace"
-    "Hit\"\201\001\n\010TraceHit\022(\n\010position\030\001 \001(\0132\026.mod"
-    "lock.geometry.Vec3\022&\n\006normal\030\002 \001(\0132\026.mod"
-    "lock.geometry.Vec3\022\023\n\013start_solid\030\003 \001(\010\022"
-    "\016\n\006entity\030\004 \001(\r\"c\n\022ModifierFiredEvent\022\014\n"
-    "\004name\030\001 \001(\t\022\016\n\006caster\030\002 \001(\r\022\016\n\006player\030\003 "
-    "\001(\005\022\016\n\006target\030\004 \001(\r\022\017\n\007ability\030\005 \001(\r\"\216\001\n"
-    "\tHealEvent\022\016\n\006target\030\001 \001(\r\022\025\n\rtarget_pla"
-    "yer\030\002 \001(\005\022\016\n\006healer\030\003 \001(\r\022\025\n\rhealer_play"
-    "er\030\004 \001(\005\022\017\n\007ability\030\005 \001(\r\022\017\n\007applied\030\006 \001"
-    "(\005\022\021\n\trequested\030\007 \001(\005\"9\n\nLevelEvent\022\014\n\004h"
-    "ero\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\r\n\005level\030\003 \001(\005"
-    "\"T\n\nMeleeEvent\022\020\n\010attacker\030\001 \001(\r\022\027\n\017atta"
-    "cker_player\030\002 \001(\005\022\r\n\005heavy\030\003 \001(\010\022\014\n\004hits"
-    "\030\004 \003(\r\"X\n\nParryEvent\022\017\n\007parrier\030\001 \001(\r\022\016\n"
-    "\006player\030\002 \001(\005\022\020\n\010attacker\030\003 \001(\r\022\027\n\017attac"
-    "ker_player\030\004 \001(\005B3Z1github.com/paralin/m"
-    "odlock/src/wasm/combat;combatb\006proto3"
+    "\t\n\007_layersB\n\n\010_exclude\"\263\001\n\013TraceResult\022,"
+    "\n\003hit\030\001 \001(\0132\035.modlock.wasm.combat.TraceH"
+    "itH\000\022.\n\004miss\030\002 \001(\0132\036.modlock.wasm.combat"
+    ".TraceMissH\000\022<\n\013unavailable\030\003 \001(\0132%.modl"
+    "ock.wasm.combat.TraceUnavailableH\000B\010\n\006re"
+    "sult\"\201\001\n\010TraceHit\022(\n\010position\030\001 \001(\0132\026.mo"
+    "dlock.geometry.Vec3\022&\n\006normal\030\002 \001(\0132\026.mo"
+    "dlock.geometry.Vec3\022\023\n\013start_solid\030\003 \001(\010"
+    "\022\016\n\006entity\030\004 \001(\r\"\013\n\tTraceMiss\"\"\n\020TraceUn"
+    "available\022\016\n\006reason\030\001 \001(\t\"c\n\022ModifierFir"
+    "edEvent\022\014\n\004name\030\001 \001(\t\022\016\n\006caster\030\002 \001(\r\022\016\n"
+    "\006player\030\003 \001(\005\022\016\n\006target\030\004 \001(\r\022\017\n\007ability"
+    "\030\005 \001(\r\"\216\001\n\tHealEvent\022\016\n\006target\030\001 \001(\r\022\025\n\r"
+    "target_player\030\002 \001(\005\022\016\n\006healer\030\003 \001(\r\022\025\n\rh"
+    "ealer_player\030\004 \001(\005\022\017\n\007ability\030\005 \001(\r\022\017\n\007a"
+    "pplied\030\006 \001(\005\022\021\n\trequested\030\007 \001(\005\"9\n\nLevel"
+    "Event\022\014\n\004hero\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\r\n\005l"
+    "evel\030\003 \001(\005\"T\n\nMeleeEvent\022\020\n\010attacker\030\001 \001"
+    "(\r\022\027\n\017attacker_player\030\002 \001(\005\022\r\n\005heavy\030\003 \001"
+    "(\010\022\014\n\004hits\030\004 \003(\r\"X\n\nParryEvent\022\017\n\007parrie"
+    "r\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\020\n\010attacker\030\003 \001("
+    "\r\022\027\n\017attacker_player\030\004 \001(\005B3Z1github.com"
+    "/paralin/modlock/src/wasm/combat;combatb"
+    "\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto_deps[1] = {
@@ -848,13 +910,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto = {
     false,
     false,
-    2237,
+    2407,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto,
     "github.com/paralin/modlock/src/wasm/combat/combat.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto_deps,
     1,
-    17,
+    19,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto::offsets,
@@ -4766,273 +4828,416 @@ void TraceOptions::InternalSwap(TraceOptions* PROTOBUF_RESTRICT PROTOBUF_NONNULL
 }
 // ===================================================================
 
-class TraceResponse::_Internal {
+class TraceResult::_Internal {
  public:
-  using HasBits =
-      decltype(::std::declval<TraceResponse>()._impl_._has_bits_);
-  static constexpr ::int32_t kHasBitsOffset =
-      8 * PROTOBUF_FIELD_OFFSET(TraceResponse, _impl_._has_bits_);
+  static constexpr ::int32_t kOneofCaseOffset =
+      PROTOBUF_FIELD_OFFSET(::modlock::wasm::combat::TraceResult, _impl_._oneof_case_);
 };
 
-TraceResponse::TraceResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+void TraceResult::set_allocated_hit(::modlock::wasm::combat::TraceHit* PROTOBUF_NULLABLE hit) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_result();
+  if (hit) {
+    ::google::protobuf::Arena* submessage_arena = hit->GetArena();
+    if (message_arena != submessage_arena) {
+      hit = ::google::protobuf::internal::GetOwnedMessage(message_arena, hit, submessage_arena);
+    }
+    set_has_hit();
+    _impl_.result_.hit_ = hit;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.combat.TraceResult.hit)
+}
+void TraceResult::set_allocated_miss(::modlock::wasm::combat::TraceMiss* PROTOBUF_NULLABLE miss) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_result();
+  if (miss) {
+    ::google::protobuf::Arena* submessage_arena = miss->GetArena();
+    if (message_arena != submessage_arena) {
+      miss = ::google::protobuf::internal::GetOwnedMessage(message_arena, miss, submessage_arena);
+    }
+    set_has_miss();
+    _impl_.result_.miss_ = miss;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.combat.TraceResult.miss)
+}
+void TraceResult::set_allocated_unavailable(::modlock::wasm::combat::TraceUnavailable* PROTOBUF_NULLABLE unavailable) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_result();
+  if (unavailable) {
+    ::google::protobuf::Arena* submessage_arena = unavailable->GetArena();
+    if (message_arena != submessage_arena) {
+      unavailable = ::google::protobuf::internal::GetOwnedMessage(message_arena, unavailable, submessage_arena);
+    }
+    set_has_unavailable();
+    _impl_.result_.unavailable_ = unavailable;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.combat.TraceResult.unavailable)
+}
+TraceResult::TraceResult(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, TraceResponse_class_data_.base()) {
+    : ::google::protobuf::Message(arena, TraceResult_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
   SharedCtor(arena);
-  // @@protoc_insertion_point(arena_constructor:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.combat.TraceResult)
 }
-PROTOBUF_NDEBUG_INLINE TraceResponse::Impl_::Impl_(
+PROTOBUF_NDEBUG_INLINE TraceResult::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-    [[maybe_unused]] const ::modlock::wasm::combat::TraceResponse& from_msg)
-      : _has_bits_{from._has_bits_},
-        _cached_size_{0} {}
+    [[maybe_unused]] const ::modlock::wasm::combat::TraceResult& from_msg)
+      : result_{},
+        _cached_size_{0},
+        _oneof_case_{from._oneof_case_[0]} {}
 
-TraceResponse::TraceResponse(
+TraceResult::TraceResult(
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
-    const TraceResponse& from)
+    const TraceResult& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, TraceResponse_class_data_.base()) {
+    : ::google::protobuf::Message(arena, TraceResult_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-  TraceResponse* const _this = this;
+  TraceResult* const _this = this;
   (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
   new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
-  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
-  _impl_.hit_ = (CheckHasBit(cached_has_bits, 0x00000001U))
-                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.hit_)
-                : nullptr;
+  switch (result_case()) {
+    case RESULT_NOT_SET:
+      break;
+      case kHit:
+        _impl_.result_.hit_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.hit_);
+        break;
+      case kMiss:
+        _impl_.result_.miss_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.miss_);
+        break;
+      case kUnavailable:
+        _impl_.result_.unavailable_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.unavailable_);
+        break;
+  }
 
-  // @@protoc_insertion_point(copy_constructor:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.combat.TraceResult)
 }
-PROTOBUF_NDEBUG_INLINE TraceResponse::Impl_::Impl_(
+PROTOBUF_NDEBUG_INLINE TraceResult::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
-      : _cached_size_{0} {}
+      : result_{},
+        _cached_size_{0},
+        _oneof_case_{} {}
 
-inline void TraceResponse::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+inline void TraceResult::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
-  _impl_.hit_ = {};
 }
-TraceResponse::~TraceResponse() {
-  // @@protoc_insertion_point(destructor:modlock.wasm.combat.TraceResponse)
+TraceResult::~TraceResult() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.combat.TraceResult)
   SharedDtor(*this);
 }
-inline void TraceResponse::SharedDtor(MessageLite& self) {
-  TraceResponse& this_ = static_cast<TraceResponse&>(self);
+inline void TraceResult::SharedDtor(MessageLite& self) {
+  TraceResult& this_ = static_cast<TraceResult&>(self);
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     this_.CheckHasBitConsistency();
   }
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
-  delete this_._impl_.hit_;
+  if (this_.has_result()) {
+    this_.clear_result();
+  }
   this_._impl_.~Impl_();
 }
 
-inline void* PROTOBUF_NONNULL TraceResponse::PlacementNew_(
+void TraceResult::clear_result() {
+// @@protoc_insertion_point(one_of_clear_start:modlock.wasm.combat.TraceResult)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  switch (result_case()) {
+    case kHit: {
+      if (GetArena() == nullptr) {
+        delete _impl_.result_.hit_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.result_.hit_);
+      }
+      break;
+    }
+    case kMiss: {
+      if (GetArena() == nullptr) {
+        delete _impl_.result_.miss_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.result_.miss_);
+      }
+      break;
+    }
+    case kUnavailable: {
+      if (GetArena() == nullptr) {
+        delete _impl_.result_.unavailable_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.result_.unavailable_);
+      }
+      break;
+    }
+    case RESULT_NOT_SET: {
+      break;
+    }
+  }
+  _impl_._oneof_case_[0] = RESULT_NOT_SET;
+}
+
+
+inline void* PROTOBUF_NONNULL TraceResult::PlacementNew_(
     const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
-  return ::new (mem) TraceResponse(arena);
+  return ::new (mem) TraceResult(arena);
 }
-constexpr auto TraceResponse::InternalNewImpl_() {
-  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(TraceResponse),
-                                            alignof(TraceResponse));
+constexpr auto TraceResult::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(TraceResult),
+                                            alignof(TraceResult));
 }
-constexpr auto TraceResponse::InternalGenerateClassData_() {
+constexpr auto TraceResult::InternalGenerateClassData_() {
   return ::google::protobuf::internal::ClassDataFull{
       ::google::protobuf::internal::ClassData{
-          &_TraceResponse_default_instance_._instance,
+          &_TraceResult_default_instance_._instance,
           &_table_.header,
           nullptr,  // OnDemandRegisterArenaDtor
           nullptr,  // IsInitialized
-          &TraceResponse::MergeImpl,
-          ::google::protobuf::Message::GetNewImpl<TraceResponse>(),
+          &TraceResult::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<TraceResult>(),
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-          &TraceResponse::SharedDtor,
-          ::google::protobuf::Message::GetClearImpl<TraceResponse>(), &TraceResponse::ByteSizeLong,
-              &TraceResponse::_InternalSerialize,
+          &TraceResult::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<TraceResult>(), &TraceResult::ByteSizeLong,
+              &TraceResult::_InternalSerialize,
 #endif  // PROTOBUF_CUSTOM_VTABLE
-          PROTOBUF_FIELD_OFFSET(TraceResponse, _impl_._cached_size_),
+          PROTOBUF_FIELD_OFFSET(TraceResult, _impl_._cached_size_),
           false,
       },
-      &TraceResponse::kDescriptorMethods,
+      &TraceResult::kDescriptorMethods,
       &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto,
       nullptr,  // tracker
   };
 }
 
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
-    ::google::protobuf::internal::ClassDataFull TraceResponse_class_data_ =
-        TraceResponse::InternalGenerateClassData_();
+    ::google::protobuf::internal::ClassDataFull TraceResult_class_data_ =
+        TraceResult::InternalGenerateClassData_();
 
 PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
-TraceResponse::GetClassData() const {
-  ::google::protobuf::internal::PrefetchToLocalCache(&TraceResponse_class_data_);
-  ::google::protobuf::internal::PrefetchToLocalCache(TraceResponse_class_data_.tc_table);
-  return TraceResponse_class_data_.base();
+TraceResult::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&TraceResult_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(TraceResult_class_data_.tc_table);
+  return TraceResult_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<0, 1, 1, 0, 2>
-TraceResponse::_table_ = {
+const ::_pbi::TcParseTable<0, 3, 3, 0, 2>
+TraceResult::_table_ = {
   {
-    PROTOBUF_FIELD_OFFSET(TraceResponse, _impl_._has_bits_),
+    0,  // no _has_bits_
     0, // no _extensions_
-    1, 0,  // max_field_number, fast_idx_mask
+    3, 0,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967294,  // skipmap
+    4294967288,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    1,  // num_field_entries
-    1,  // num_aux_entries
+    3,  // num_field_entries
+    3,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
-    TraceResponse_class_data_.base(),
+    TraceResult_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
     #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
-    ::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceResponse>(),  // to_prefetch
+    ::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceResult>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // .modlock.wasm.combat.TraceHit hit = 1;
-    {::_pbi::TcParser::FastMtS1,
-     {10, 0, 0,
-      PROTOBUF_FIELD_OFFSET(TraceResponse, _impl_.hit_)}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
     // .modlock.wasm.combat.TraceHit hit = 1;
-    {PROTOBUF_FIELD_OFFSET(TraceResponse, _impl_.hit_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+    {PROTOBUF_FIELD_OFFSET(TraceResult, _impl_.result_.hit_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
+    // .modlock.wasm.combat.TraceMiss miss = 2;
+    {PROTOBUF_FIELD_OFFSET(TraceResult, _impl_.result_.miss_), _Internal::kOneofCaseOffset + 0, 1, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
+    // .modlock.wasm.combat.TraceUnavailable unavailable = 3;
+    {PROTOBUF_FIELD_OFFSET(TraceResult, _impl_.result_.unavailable_), _Internal::kOneofCaseOffset + 0, 2, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceHit>()},
+      {::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceMiss>()},
+      {::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceUnavailable>()},
   }},
   {{
   }},
 };
-PROTOBUF_NOINLINE void TraceResponse::Clear() {
-// @@protoc_insertion_point(message_clear_start:modlock.wasm.combat.TraceResponse)
+PROTOBUF_NOINLINE void TraceResult::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.combat.TraceResult)
   ::google::protobuf::internal::TSanWrite(&_impl_);
   ::uint32_t cached_has_bits = 0;
   // Prevent compiler warnings about cached_has_bits being unused
   (void) cached_has_bits;
 
-  cached_has_bits = _impl_._has_bits_[0];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
-    ABSL_DCHECK(_impl_.hit_ != nullptr);
-    _impl_.hit_->Clear();
-  }
-  _impl_._has_bits_.Clear();
+  clear_result();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
 }
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-::uint8_t* PROTOBUF_NONNULL TraceResponse::_InternalSerialize(
+::uint8_t* PROTOBUF_NONNULL TraceResult::_InternalSerialize(
     const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
     ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
-  const TraceResponse& this_ = static_cast<const TraceResponse&>(base);
+  const TraceResult& this_ = static_cast<const TraceResult&>(base);
 #else   // PROTOBUF_CUSTOM_VTABLE
-::uint8_t* PROTOBUF_NONNULL TraceResponse::_InternalSerialize(
+::uint8_t* PROTOBUF_NONNULL TraceResult::_InternalSerialize(
     ::uint8_t* PROTOBUF_NONNULL target,
     ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
-  const TraceResponse& this_ = *this;
+  const TraceResult& this_ = *this;
 #endif  // PROTOBUF_CUSTOM_VTABLE
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     this_.CheckHasBitConsistency();
   }
-  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.combat.TraceResult)
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
-  cached_has_bits = this_._impl_._has_bits_[0];
-  // .modlock.wasm.combat.TraceHit hit = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
-    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
-        1, *this_._impl_.hit_, this_._impl_.hit_->GetCachedSize(), target,
-        stream);
+  switch (this_.result_case()) {
+    case kHit: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          1, *this_._impl_.result_.hit_, this_._impl_.result_.hit_->GetCachedSize(), target,
+          stream);
+      break;
+    }
+    case kMiss: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          2, *this_._impl_.result_.miss_, this_._impl_.result_.miss_->GetCachedSize(), target,
+          stream);
+      break;
+    }
+    case kUnavailable: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          3, *this_._impl_.result_.unavailable_, this_._impl_.result_.unavailable_->GetCachedSize(), target,
+          stream);
+      break;
+    }
+    default:
+      break;
   }
-
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
             this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
   }
-  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.combat.TraceResult)
   return target;
 }
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-::size_t TraceResponse::ByteSizeLong(const MessageLite& base) {
-  const TraceResponse& this_ = static_cast<const TraceResponse&>(base);
+::size_t TraceResult::ByteSizeLong(const MessageLite& base) {
+  const TraceResult& this_ = static_cast<const TraceResult&>(base);
 #else   // PROTOBUF_CUSTOM_VTABLE
-::size_t TraceResponse::ByteSizeLong() const {
-  const TraceResponse& this_ = *this;
+::size_t TraceResult::ByteSizeLong() const {
+  const TraceResult& this_ = *this;
 #endif  // PROTOBUF_CUSTOM_VTABLE
-  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.combat.TraceResult)
   ::size_t total_size = 0;
 
   ::uint32_t cached_has_bits = 0;
   // Prevent compiler warnings about cached_has_bits being unused
   (void)cached_has_bits;
 
-   {
+  switch (this_.result_case()) {
     // .modlock.wasm.combat.TraceHit hit = 1;
-    cached_has_bits = this_._impl_._has_bits_[0];
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    case kHit: {
       total_size += 1 +
-                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.hit_);
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.result_.hit_);
+      break;
+    }
+    // .modlock.wasm.combat.TraceMiss miss = 2;
+    case kMiss: {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.result_.miss_);
+      break;
+    }
+    // .modlock.wasm.combat.TraceUnavailable unavailable = 3;
+    case kUnavailable: {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.result_.unavailable_);
+      break;
+    }
+    case RESULT_NOT_SET: {
+      break;
     }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
 }
 
-void TraceResponse::MergeImpl(::google::protobuf::MessageLite& to_msg,
+void TraceResult::MergeImpl(::google::protobuf::MessageLite& to_msg,
                             const ::google::protobuf::MessageLite& from_msg) {
    auto* const _this =
-      static_cast<TraceResponse*>(&to_msg);
-  auto& from = static_cast<const TraceResponse&>(from_msg);
+      static_cast<TraceResult*>(&to_msg);
+  auto& from = static_cast<const TraceResult&>(from_msg);
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
   ::google::protobuf::Arena* arena = _this->GetArena();
-  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.combat.TraceResponse)
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.combat.TraceResult)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
-  cached_has_bits = from._impl_._has_bits_[0];
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
-    ABSL_DCHECK(from._impl_.hit_ != nullptr);
-    if (_this->_impl_.hit_ == nullptr) {
-      _this->_impl_.hit_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.hit_);
-    } else {
-      _this->_impl_.hit_->MergeFrom(*from._impl_.hit_);
+  if (const uint32_t oneof_from_case =
+          from._impl_._oneof_case_[0]) {
+    const uint32_t oneof_to_case = _this->_impl_._oneof_case_[0];
+    const bool oneof_needs_init = oneof_to_case != oneof_from_case;
+    if (oneof_needs_init) {
+      if (oneof_to_case != 0) {
+        _this->clear_result();
+      }
+      _this->_impl_._oneof_case_[0] = oneof_from_case;
+    }
+
+    switch (oneof_from_case) {
+      case kHit: {
+        if (oneof_needs_init) {
+          _this->_impl_.result_.hit_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.hit_);
+        } else {
+          _this->_impl_.result_.hit_->MergeFrom(*from._impl_.result_.hit_);
+        }
+        break;
+      }
+      case kMiss: {
+        if (oneof_needs_init) {
+          _this->_impl_.result_.miss_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.miss_);
+        } else {
+          _this->_impl_.result_.miss_->MergeFrom(*from._impl_.result_.miss_);
+        }
+        break;
+      }
+      case kUnavailable: {
+        if (oneof_needs_init) {
+          _this->_impl_.result_.unavailable_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_.unavailable_);
+        } else {
+          _this->_impl_.result_.unavailable_->MergeFrom(*from._impl_.result_.unavailable_);
+        }
+        break;
+      }
+      case RESULT_NOT_SET:
+        break;
     }
   }
-  _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
 }
 
-void TraceResponse::CopyFrom(const TraceResponse& from) {
-  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.combat.TraceResponse)
+void TraceResult::CopyFrom(const TraceResult& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.combat.TraceResult)
   if (&from == this) return;
   Clear();
   MergeFrom(from);
 }
 
 
-void TraceResponse::InternalSwap(TraceResponse* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+void TraceResult::InternalSwap(TraceResult* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   using ::std::swap;
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
-  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
-  swap(_impl_.hit_, other->_impl_.hit_);
+  swap(_impl_.result_, other->_impl_.result_);
+  swap(_impl_._oneof_case_[0], other->_impl_._oneof_case_[0]);
 }
 
-::google::protobuf::Metadata TraceResponse::GetMetadata() const {
+::google::protobuf::Metadata TraceResult::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================
@@ -5431,6 +5636,390 @@ void TraceHit::InternalSwap(TraceHit* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) 
 }
 
 ::google::protobuf::Metadata TraceHit::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class TraceMiss::_Internal {
+ public:
+};
+
+TraceMiss::TraceMiss(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(arena, TraceMiss_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.combat.TraceMiss)
+}
+TraceMiss::TraceMiss(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const TraceMiss& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(arena, TraceMiss_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  TraceMiss* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.combat.TraceMiss)
+}
+
+inline void* PROTOBUF_NONNULL TraceMiss::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) TraceMiss(arena);
+}
+constexpr auto TraceMiss::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(TraceMiss),
+                                            alignof(TraceMiss));
+}
+constexpr auto TraceMiss::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_TraceMiss_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &TraceMiss::MergeImpl,
+          ::google::protobuf::internal::ZeroFieldsBase::GetNewImpl<TraceMiss>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &TraceMiss::SharedDtor,
+          ::google::protobuf::internal::ZeroFieldsBase::GetClearImpl<TraceMiss>(), &TraceMiss::ByteSizeLong,
+              &TraceMiss::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(TraceMiss, _impl_._cached_size_),
+          false,
+      },
+      &TraceMiss::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull TraceMiss_class_data_ =
+        TraceMiss::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+TraceMiss::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&TraceMiss_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(TraceMiss_class_data_.tc_table);
+  return TraceMiss_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 0, 0, 0, 2>
+TraceMiss::_table_ = {
+  {
+    0,  // no _has_bits_
+    0, // no _extensions_
+    0, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967295,  // skipmap
+    offsetof(decltype(_table_), field_names),  // no field_entries
+    0,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    TraceMiss_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceMiss>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+  }}, {{
+    65535, 65535
+  }}, // no field_entries, or aux_entries
+  {{
+  }},
+};
+
+
+
+
+
+
+
+::google::protobuf::Metadata TraceMiss::GetMetadata() const {
+  return ::google::protobuf::internal::ZeroFieldsBase::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class TraceUnavailable::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<TraceUnavailable>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(TraceUnavailable, _impl_._has_bits_);
+};
+
+TraceUnavailable::TraceUnavailable(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, TraceUnavailable_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.combat.TraceUnavailable)
+}
+PROTOBUF_NDEBUG_INLINE TraceUnavailable::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::combat::TraceUnavailable& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        reason_(arena, from.reason_) {}
+
+TraceUnavailable::TraceUnavailable(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const TraceUnavailable& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, TraceUnavailable_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  TraceUnavailable* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.combat.TraceUnavailable)
+}
+PROTOBUF_NDEBUG_INLINE TraceUnavailable::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        reason_(arena) {}
+
+inline void TraceUnavailable::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+}
+TraceUnavailable::~TraceUnavailable() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.combat.TraceUnavailable)
+  SharedDtor(*this);
+}
+inline void TraceUnavailable::SharedDtor(MessageLite& self) {
+  TraceUnavailable& this_ = static_cast<TraceUnavailable&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.reason_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL TraceUnavailable::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) TraceUnavailable(arena);
+}
+constexpr auto TraceUnavailable::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(TraceUnavailable),
+                                            alignof(TraceUnavailable));
+}
+constexpr auto TraceUnavailable::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_TraceUnavailable_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &TraceUnavailable::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<TraceUnavailable>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &TraceUnavailable::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<TraceUnavailable>(), &TraceUnavailable::ByteSizeLong,
+              &TraceUnavailable::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(TraceUnavailable, _impl_._cached_size_),
+          false,
+      },
+      &TraceUnavailable::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fcombat_2fcombat_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull TraceUnavailable_class_data_ =
+        TraceUnavailable::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+TraceUnavailable::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&TraceUnavailable_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(TraceUnavailable_class_data_.tc_table);
+  return TraceUnavailable_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 1, 0, 51, 2>
+TraceUnavailable::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(TraceUnavailable, _impl_._has_bits_),
+    0, // no _extensions_
+    1, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967294,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    1,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    TraceUnavailable_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::combat::TraceUnavailable>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // string reason = 1;
+    {::_pbi::TcParser::FastUS1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(TraceUnavailable, _impl_.reason_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // string reason = 1;
+    {PROTOBUF_FIELD_OFFSET(TraceUnavailable, _impl_.reason_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+  }},
+  // no aux_entries
+  {{
+    "\44\6\0\0\0\0\0\0"
+    "modlock.wasm.combat.TraceUnavailable"
+    "reason"
+  }},
+};
+PROTOBUF_NOINLINE void TraceUnavailable::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.combat.TraceUnavailable)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    _impl_.reason_.ClearNonDefaultToEmpty();
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL TraceUnavailable::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const TraceUnavailable& this_ = static_cast<const TraceUnavailable&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL TraceUnavailable::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const TraceUnavailable& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.combat.TraceUnavailable)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // string reason = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_reason().empty()) {
+      const ::std::string& _s = this_._internal_reason();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.combat.TraceUnavailable.reason");
+      target = stream->WriteStringMaybeAliased(1, _s, target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.combat.TraceUnavailable)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t TraceUnavailable::ByteSizeLong(const MessageLite& base) {
+  const TraceUnavailable& this_ = static_cast<const TraceUnavailable&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t TraceUnavailable::ByteSizeLong() const {
+  const TraceUnavailable& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.combat.TraceUnavailable)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+   {
+    // string reason = 1;
+    cached_has_bits = this_._impl_._has_bits_[0];
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_reason().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_reason());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void TraceUnavailable::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<TraceUnavailable*>(&to_msg);
+  auto& from = static_cast<const TraceUnavailable&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.combat.TraceUnavailable)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!from._internal_reason().empty()) {
+      _this->_internal_set_reason(from._internal_reason());
+    } else {
+      if (_this->_impl_.reason_.IsDefault()) {
+        _this->_internal_set_reason("");
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void TraceUnavailable::CopyFrom(const TraceUnavailable& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.combat.TraceUnavailable)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void TraceUnavailable::InternalSwap(TraceUnavailable* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.reason_, &other->_impl_.reason_, arena);
+}
+
+::google::protobuf::Metadata TraceUnavailable::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

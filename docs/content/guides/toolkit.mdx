@@ -322,6 +322,13 @@ below it. `ground` traces straight down through solid and player clip, from 64
 units above the point to 1024 below. The `above`, `below` and `layers` options
 change the reach.
 
+`trace(options)` returns how a line ended, keyed by case: `{ hit }` holds where
+it first hit something, `{ miss }` means it reached its end, and
+`{ unavailable }` holds the `reason` the host could not trace, such as before
+world collision is ready. Test `'hit' in result`, so that a trace the host
+could not run never reads as open space. `trace` returns `undefined` only for
+invalid options.
+
 ## Stand a race gate
 
 `RaceGate.stand` stands a checkpoint or finish gate across a lane. The gate is

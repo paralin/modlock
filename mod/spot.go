@@ -208,12 +208,15 @@ func (l *LoadedSpot) Bounce(movement []*MovementSample) {
 			continue
 		}
 		feet := sample.GetPosition()
-		hit, err := Trace(&TraceOptions{
+		// A miss, or a trace the host cannot run, bounces no one; the host
+		// logs why it cannot trace.
+		result, err := Trace(&TraceOptions{
 			Start:  &Vector{X: feet.GetX(), Y: feet.GetY(), Z: feet.GetZ() + feetProbe},
 			End:    &Vector{X: feet.GetX(), Y: feet.GetY(), Z: feet.GetZ() - feetProbe},
 			Ignore: []uint32{sample.GetPawn()},
 		})
-		if err != nil || hit == nil {
+		hit, ok := result.(*TraceHit)
+		if err != nil || !ok {
 			continue
 		}
 		if placed := l.At(hit.GetEntity()); placed != nil && placed.Object.Bounce > 0 {

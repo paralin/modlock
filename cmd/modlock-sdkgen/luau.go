@@ -395,6 +395,10 @@ func (w *luauWriter) writeCall(c *call) {
 	}
 	fmt.Fprintf(&w.out, "\tlocal response = %s, %q)\n", send, c.method.response.name)
 	fmt.Fprintf(&w.out, "\tif response == nil then\n\t\treturn %s\n\tend\n", failure)
+	if c.returnsResponse() {
+		w.out.WriteString("\treturn response\nend\n\n")
+		return
+	}
 	fmt.Fprintf(&w.out, "\treturn response%s\nend\n\n", luauIndex(lowerCamel(c.result.name)))
 }
 
