@@ -111,12 +111,19 @@ export class Drag<P> {
   }
 
   /**
-   * press takes the pointer's press on panel at x, y, and reports whether it
-   * landed in a draggable panel, which a drag may start from.
+   * press takes the pointer's press on panel at x, y with button, and
+   * reports whether it landed in a draggable panel, which a drag may start
+   * from. The primary and right buttons can. A right press that never
+   * moves past the slop is a context menu on release, not a drag.
    */
-  press(panel: P | null, x: number, y: number): boolean {
+  press(panel: P | null, x: number, y: number, button = 0): boolean {
     // Hold the nearest draggable panel, while no drag runs.
-    if (this.current.kind !== 'idle' || panel === null) return false
+    if (
+      (button !== 0 && button !== 2) ||
+      this.current.kind !== 'idle' ||
+      panel === null
+    )
+      return false
     const source = this.host.source(panel)
     if (source === null) return false
     this.current = { kind: 'pressed', source, x, y }
@@ -307,9 +314,14 @@ export class Drags {
 
   // down presses the nearest enabled draggable panel under the pointer.
   private down(event: PointerEvent): void {
-    // Take only the primary button, and only when no drag runs.
+    // The primary and right buttons can drag, and only when no drag runs.
+    // A right press that stays inside the slop is a context menu instead.
     this.point(event)
-    if (event.button !== 0 || this.drag.state.kind !== 'idle') return
+    if (
+      (event.button !== 0 && event.button !== 2) ||
+      this.drag.state.kind !== 'idle'
+    )
+      return
 
     // A press on a number entry's + or - button steps it, and starts no drag.
     const target = event.target as Element | null
@@ -320,13 +332,16 @@ export class Drags {
     if (!panel) return
     const root = top(panel)
     const { x, y } = stage(root, event.clientX, event.clientY)
-    if (!this.drag.press(panel, x, y)) return
+    if (!this.drag.press(panel, x, y, event.button)) return
     this.pressed = panel
     this.pointer = event.pointerId
     this.root = root
 
     // Keep the browser from selecting text or dragging an image instead. A
     // text field keeps its own press, so it takes focus and places the caret.
+    // A right press is left alone here: preventing it would also swallow the
+    // context menu when the pointer never moves far enough to drag.
+    if (event.button === 2) return
     if (
       !(target instanceof HTMLInputElement) &&
       !(target instanceof HTMLTextAreaElement)
@@ -353,10 +368,11 @@ export class Drags {
     this.point(event)
     if (!this.root || event.pointerId !== this.pointer) return
 
-    // Drop, and forget the press.
+    // Drop, and forget the press. A right drag is not also a context menu.
     this.root = null
     if (this.drag.release(this.under(event))) {
       swallowClick()
+      if (event.button === 2) swallowContextMenu()
       // The browser can select a text field's text while the drag runs, so
       // clear it again once the drag is over.
       clearTextSelection(this.pressed)
@@ -435,4 +451,21 @@ function swallowClick(): void {
   document.addEventListener('click', swallow, { capture: true, once: true })
   // A release with no click leaves nothing to swallow.
   setTimeout(() => document.removeEventListener('click', swallow, true), 0)
+}
+
+// swallowContextMenu drops the context menu the browser sends after a right
+// drag's release, so the drag is not also an oncontextmenu.
+function swallowContextMenu(): void {
+  const swallow = (event: Event) => {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  document.addEventListener('contextmenu', swallow, {
+    capture: true,
+    once: true,
+  })
+  setTimeout(
+    () => document.removeEventListener('contextmenu', swallow, true),
+    0,
+  )
 }

@@ -286,3 +286,30 @@
 .p-Slider {
   accent-color: #efd71a;
 }
+
+/* A context menu sits over the page under ContextMenuManager, above the
+   layer that takes the click outside it. Its look is on ContextMenuBody, the
+   class of its Contents panel, so a mod rule on #Contents overrides it and
+   no other panel with that id, such as a tooltip's, picks it up. */
+[data-id='ContextMenuManager'] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+}
+.ContextMenuDismiss {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.p-ContextMenuScript,
+.SimpleContextMenu {
+  pointer-events: auto;
+}
+.ContextMenuBody {
+  min-width: 160px;
+  padding: 4px 0;
+  background: #1c2026;
+  border: 1px solid #ffffff33;
+  box-shadow: 0 8px 24px #00000080;
+}
