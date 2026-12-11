@@ -1508,13 +1508,14 @@ func (p Player) Teleport(position *Vector, facing *Angles, velocity *Vector) err
 	return invoke("Teleport", &movementpb.TeleportRequest{Player: p.Slot(), Position: position, Facing: facing, Velocity: velocity}, nil)
 }
 
-// Zipline puts the player's hero on a lane's zipline near the hero, riding
-// it as from the zipline key, with the zipline's intro. It never picks
-// another lane: it fails when the lane has no zipline the hero's team rides
-// on this map, or the hero has no zipline ability. For Street Brawl's fast
+// Zipline puts the player's hero on a lane's zipline near the hero, or near
+// a chosen point, riding it as from the zipline key, with the zipline's
+// intro. A facing picks the way the hero rides. It never picks another
+// lane: it fails when the lane has no zipline the hero's team rides on
+// this map, or the hero has no zipline ability. For Street Brawl's fast
 // ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
-func (p Player) Zipline(lane Lane) error {
-	return invoke("Zipline", &movementpb.ZiplineRequest{Player: p.Slot(), Lane: lane}, nil)
+func (p Player) Zipline(lane Lane, facing *Angles, near *Vector, extraIntro *float32) error {
+	return invoke("Zipline", &movementpb.ZiplineRequest{Player: p.Slot(), Lane: lane, Facing: facing, Near: near, ExtraIntro: extraIntro}, nil)
 }
 
 // Move carries the player's hero to a position as continuous motion,

@@ -639,6 +639,17 @@ type ZiplineRequest struct {
 	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
 	// Lane is the lane whose zipline the hero rides.
 	Lane Lane `protobuf:"varint,2,opt,name=lane,proto3" json:"lane,omitempty"`
+	// Facing is the way the hero rides: the warp faces the hero along it, as
+	// the game's own match start does, and the hero rides the way it points.
+	// Without it the warp's forward is zero, and the game picks the direction
+	// from where the hero stands relative to the node it gets on at.
+	Facing *geometry.EulerAngles `protobuf:"bytes,3,opt,name=facing,proto3,oneof" json:"facing,omitempty"`
+	// Near picks where the hero gets on: the lane's node nearest it, of those
+	// the hero's team rides. The default is the hero's position.
+	Near *geometry.Vec3 `protobuf:"bytes,4,opt,name=near,proto3,oneof" json:"near,omitempty"`
+	// ExtraIntro is seconds added to the zipline intro's own duration; the
+	// default is none.
+	ExtraIntro *float32 `protobuf:"fixed32,5,opt,name=extra_intro,json=extraIntro,proto3,oneof" json:"extraIntro,omitempty"`
 }
 
 func (x *ZiplineRequest) Reset() {
@@ -659,6 +670,27 @@ func (x *ZiplineRequest) GetLane() Lane {
 		return x.Lane
 	}
 	return Lane_LANE_NONE
+}
+
+func (x *ZiplineRequest) GetFacing() *geometry.EulerAngles {
+	if x != nil {
+		return x.Facing
+	}
+	return nil
+}
+
+func (x *ZiplineRequest) GetNear() *geometry.Vec3 {
+	if x != nil {
+		return x.Near
+	}
+	return nil
+}
+
+func (x *ZiplineRequest) GetExtraIntro() float32 {
+	if x != nil && x.ExtraIntro != nil {
+		return *x.ExtraIntro
+	}
+	return 0
 }
 
 // MovePlayerRequest moves one player's hero a step.
@@ -1228,6 +1260,9 @@ func (m *ZiplineRequest) CloneVT() *ZiplineRequest {
 	r := new(ZiplineRequest)
 	r.Player = m.Player
 	r.Lane = m.Lane
+	r.Facing = protobuf_go_lite.CloneVTValue(m.Facing)
+	r.Near = protobuf_go_lite.CloneVTValue(m.Near)
+	r.ExtraIntro = protobuf_go_lite.ClonePtr(m.ExtraIntro)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -1699,6 +1734,15 @@ func (this *ZiplineRequest) EqualVT(that *ZiplineRequest) bool {
 		return false
 	}
 	if this.Lane != that.Lane {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Facing, that.Facing) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Near, that.Near) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.ExtraIntro, that.ExtraIntro) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -2787,6 +2831,21 @@ func (x *ZiplineRequest) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("lane")
 		x.Lane.MarshalProtoJSON(s)
 	}
+	if x.Facing != nil || s.HasField("facing") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("facing")
+		x.Facing.MarshalProtoJSON(s.WithField("facing"))
+	}
+	if x.Near != nil || s.HasField("near") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("near")
+		x.Near.MarshalProtoJSON(s.WithField("near"))
+	}
+	if x.ExtraIntro != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("extraIntro")
+		s.WriteFloat32(*x.ExtraIntro)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2810,6 +2869,28 @@ func (x *ZiplineRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "lane":
 			s.AddField("lane")
 			x.Lane.UnmarshalProtoJSON(s)
+		case "facing":
+			if s.ReadNil() {
+				x.Facing = nil
+				return
+			}
+			x.Facing = &geometry.EulerAngles{}
+			x.Facing.UnmarshalProtoJSON(s.WithField("facing", true))
+		case "near":
+			if s.ReadNil() {
+				x.Near = nil
+				return
+			}
+			x.Near = &geometry.Vec3{}
+			x.Near.UnmarshalProtoJSON(s.WithField("near", true))
+		case "extra_intro", "extraIntro":
+			s.AddField("extra_intro")
+			if s.ReadNil() {
+				x.ExtraIntro = nil
+				return
+			}
+			t := s.ReadFloat32()
+			x.ExtraIntro = &t
 		}
 	})
 }
@@ -4015,6 +4096,31 @@ func (m *ZiplineRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.ExtraIntro != nil {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.ExtraIntro))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.Near != nil {
+		size, err := m.Near.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	}
+	if m.Facing != nil {
+		size, err := m.Facing.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
 	if m.Lane != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Lane))
 		i--
@@ -4803,6 +4909,15 @@ func (m *ZiplineRequest) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Lane)
+	if m.Facing != nil {
+		l = m.Facing.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.Near != nil {
+		l = m.Near.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeFixed32Ptr(1, m.ExtraIntro)
 	n += len(m.unknownFields)
 	return n
 }
@@ -5302,6 +5417,18 @@ func (x *ZiplineRequest) MarshalProtoText() string {
 	if x.Lane != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lane")
 		protobuf_go_lite.TextWriteStringer(&sb, Lane(x.Lane))
+	}
+	if x.Facing != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "facing")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Facing)
+	}
+	if x.Near != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "near")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Near)
+	}
+	if x.ExtraIntro != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "extra_intro")
+		protobuf_go_lite.TextWriteFloat32(&sb, *x.ExtraIntro)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -6378,6 +6505,49 @@ func (m *ZiplineRequest) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Facing", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Facing == nil {
+				m.Facing = &geometry.EulerAngles{}
+			}
+			if err := m.Facing.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Near", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Near == nil {
+				m.Near = &geometry.Vec3{}
+			}
+			if err := m.Near.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ExtraIntro", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			v2 := float32(math.Float32frombits(v))
+			m.ExtraIntro = &v2
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

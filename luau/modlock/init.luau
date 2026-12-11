@@ -3779,12 +3779,13 @@ export type Player = {
 	-- velocity it also sets the hero's motion, as a launch, and the camera
 	-- follows the hero.
 	teleport: (self: Player, position: Vector, facing: Angles, velocity: Vector?) -> boolean,
-	-- zipline puts the player's hero on a lane's zipline near the hero, riding
-	-- it as from the zipline key, with the zipline's intro. It never picks
-	-- another lane: it fails when the lane has no zipline the hero's team rides
-	-- on this map, or the hero has no zipline ability. For Street Brawl's fast
+	-- zipline puts the player's hero on a lane's zipline near the hero, or near
+	-- a chosen point, riding it as from the zipline key, with the zipline's
+	-- intro. A facing picks the way the hero rides. It never picks another
+	-- lane: it fails when the lane has no zipline the hero's team rides on
+	-- this map, or the hero has no zipline ability. For Street Brawl's fast
 	-- ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
-	zipline: (self: Player, lane: Lane) -> boolean,
+	zipline: (self: Player, lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?) -> boolean,
 	-- move carries the player's hero to a position as continuous motion,
 	-- as a recording plays back. Unlike Teleport it keeps the hero's animated
 	-- model drawn when repeated every tick, and leaves the camera alone.
@@ -4203,13 +4204,14 @@ function Player.teleport(self: Player, position: Vector, facing: Angles, velocit
 	return call("Teleport", "TeleportRequest", { player = self, position = position, facing = facing, velocity = velocity }) ~= nil
 end
 
--- zipline puts the player's hero on a lane's zipline near the hero, riding
--- it as from the zipline key, with the zipline's intro. It never picks
--- another lane: it fails when the lane has no zipline the hero's team rides
--- on this map, or the hero has no zipline ability. For Street Brawl's fast
+-- zipline puts the player's hero on a lane's zipline near the hero, or near
+-- a chosen point, riding it as from the zipline key, with the zipline's
+-- intro. A facing picks the way the hero rides. It never picks another
+-- lane: it fails when the lane has no zipline the hero's team rides on
+-- this map, or the hero has no zipline ability. For Street Brawl's fast
 -- ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
-function Player.zipline(self: Player, lane: Lane): boolean
-	return call("Zipline", "ZiplineRequest", { player = self, lane = lane }) ~= nil
+function Player.zipline(self: Player, lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?): boolean
+	return call("Zipline", "ZiplineRequest", { player = self, lane = lane, facing = facing, near = near, extraIntro = extraIntro }) ~= nil
 end
 
 -- move carries the player's hero to a position as continuous motion,
@@ -5571,6 +5573,9 @@ schema.TeleportRequest = {
 schema.ZiplineRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "lane", kind = "enum", enum = Lane },
+	{ number = 3, name = "facing", kind = "message", optional = true, message = "EulerAngles" },
+	{ number = 4, name = "near", kind = "message", optional = true, message = "Vec3" },
+	{ number = 5, name = "extraIntro", kind = "float", optional = true },
 }
 schema.MovePlayerRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },

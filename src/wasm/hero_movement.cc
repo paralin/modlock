@@ -108,21 +108,35 @@ std::expected<void, std::string> HeroMovement::Zipline(const movement::ZiplineRe
   }
 
   // The warp falls back to any lane's zipline when the asked lane has none
-  // within the ability's reach, so start it at the lane's nearest node.
-  auto node = NearestZiplineNode(*pawn, lane);
+  // within the ability's reach, so start it at the lane's node nearest the
+  // chosen point, or the hero.
+  std::array<float, 3> near{};
+  if (request.has_near()) {
+    near = Floats(request.near());
+  } else {
+    auto from = Origin(services_, *pawn);
+    if (!from) {
+      return std::unexpected("the hero has no position");
+    }
+    near = *from;
+  }
+  auto node = NearestZiplineNode(*pawn, lane, near);
   if (!node) {
     return std::unexpected(node.error());
   }
-  const std::array<float, 3> forward{};
-  if (!(*warp)(ability, lane, node->data(), forward.data(), 0)) {
+
+  // Ride the way the facing points; a zero forward leaves the way to the game.
+  const std::array<float, 3> forward =
+      request.has_facing() ? Forward(request.facing()) : std::array<float, 3>{};
+  if (!(*warp)(ability, lane, node->data(), forward.data(), request.extra_intro())) {
     return std::unexpected("the hero cannot ride the zipline now");
   }
   return {};
 }
 
-std::expected<std::array<float, 3>, std::string> HeroMovement::NearestZiplineNode(void* pawn,
-                                                                                  int32_t lane) {
-  // Find the map's zipline nodes and read the hero's team and position.
+std::expected<std::array<float, 3>, std::string> HeroMovement::NearestZiplineNode(
+    void* pawn, int32_t lane, const std::array<float, 3>& near) {
+  // Find the map's zipline nodes and read the hero's team.
   auto world = world_.Entities();
   if (!world) {
     return std::unexpected(world.error());
@@ -145,10 +159,6 @@ std::expected<std::array<float, 3>, std::string> HeroMovement::NearestZiplineNod
     return value;
   };
   const auto hero_team = team(pawn);
-  const auto from = Origin(services_, pawn);
-  if (!from) {
-    return std::unexpected("the hero has no position");
-  }
 
   // Take the nearest node on the lane that the hero's team may ride; team 4
   // marks a node every team rides.
@@ -171,9 +181,9 @@ std::expected<std::array<float, 3>, std::string> HeroMovement::NearestZiplineNod
     if (!at) {
       continue;
     }
-    const float dx = (*at)[0] - (*from)[0];
-    const float dy = (*at)[1] - (*from)[1];
-    const float dz = (*at)[2] - (*from)[2];
+    const float dx = (*at)[0] - near[0];
+    const float dy = (*at)[1] - near[1];
+    const float dz = (*at)[2] - near[2];
     const float distance = dx * dx + dy * dy + dz * dz;
     if (!nearest || distance < nearest_distance) {
       nearest = at;

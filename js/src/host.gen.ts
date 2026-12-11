@@ -5123,14 +5123,15 @@ export class Player {
   }
 
   /**
-   * zipline puts the player's hero on a lane's zipline near the hero, riding
-   * it as from the zipline key, with the zipline's intro. It never picks
-   * another lane: it fails when the lane has no zipline the hero's team rides
-   * on this map, or the hero has no zipline ability. For Street Brawl's fast
+   * zipline puts the player's hero on a lane's zipline near the hero, or near
+   * a chosen point, riding it as from the zipline key, with the zipline's
+   * intro. A facing picks the way the hero rides. It never picks another
+   * lane: it fails when the lane has no zipline the hero's team rides on
+   * this map, or the hero has no zipline ability. For Street Brawl's fast
    * ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
    */
-  zipline(lane: Lane): boolean {
-    return call('Zipline', movementPb.ZiplineRequest.toBinary({ player: this.slot, lane: laneValues[lane] })) !== undefined
+  zipline(lane: Lane, facing?: Angles, near?: Vector, extraIntro?: number): boolean {
+    return call('Zipline', movementPb.ZiplineRequest.toBinary({ player: this.slot, lane: laneValues[lane], facing, near, extraIntro })) !== undefined
   }
 
   /**

@@ -30,32 +30,6 @@ namespace modlock {
 namespace wasm {
 namespace movement {
 
-inline constexpr ZiplineRequest::Impl_::Impl_(
-    ::_pbi::ConstantInitialized) noexcept
-      : _cached_size_{0},
-        player_{0},
-        lane_{static_cast< ::modlock::wasm::movement::Lane >(0)} {}
-
-template <typename>
-PROTOBUF_CONSTEXPR ZiplineRequest::ZiplineRequest(::_pbi::ConstantInitialized)
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(ZiplineRequest_class_data_.base()),
-#else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(),
-#endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(::_pbi::ConstantInitialized()) {
-}
-struct ZiplineRequestDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR ZiplineRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~ZiplineRequestDefaultTypeInternal() {}
-  union {
-    ZiplineRequest _instance;
-  };
-};
-
-PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ZiplineRequestDefaultTypeInternal _ZiplineRequest_default_instance_;
-
 inline constexpr WatchMovementRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -222,6 +196,35 @@ struct LandedEventDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 LandedEventDefaultTypeInternal _LandedEvent_default_instance_;
+
+inline constexpr ZiplineRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        facing_{nullptr},
+        near_{nullptr},
+        player_{0},
+        lane_{static_cast< ::modlock::wasm::movement::Lane >(0)},
+        extra_intro_{0} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR ZiplineRequest::ZiplineRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(ZiplineRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct ZiplineRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ZiplineRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ZiplineRequestDefaultTypeInternal() {}
+  union {
+    ZiplineRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ZiplineRequestDefaultTypeInternal _ZiplineRequest_default_instance_;
 
 inline constexpr TeleportRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -659,11 +662,17 @@ const ::uint32_t
         2,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_._has_bits_),
-        5, // hasbit index offset
+        8, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_.player_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_.lane_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_.facing_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_.near_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::ZiplineRequest, _impl_.extra_intro_),
+        2,
+        3,
         0,
         1,
+        4,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::movement::MovePlayerRequest, _impl_._has_bits_),
         7, // hasbit index offset
@@ -768,18 +777,18 @@ static const ::_pbi::MigrationSchema
         {81, sizeof(::modlock::wasm::movement::LandedEvent)},
         {90, sizeof(::modlock::wasm::movement::TeleportRequest)},
         {101, sizeof(::modlock::wasm::movement::ZiplineRequest)},
-        {108, sizeof(::modlock::wasm::movement::MovePlayerRequest)},
-        {119, sizeof(::modlock::wasm::movement::SteerRequest)},
-        {126, sizeof(::modlock::wasm::movement::Steering)},
-        {139, sizeof(::modlock::wasm::movement::DriveRequest)},
-        {146, sizeof(::modlock::wasm::movement::DriveCommand)},
-        {159, sizeof(::modlock::wasm::movement::SetVelocityRequest)},
-        {166, sizeof(::modlock::wasm::movement::WatchMovementRequest)},
-        {173, sizeof(::modlock::wasm::movement::StepMovementRequest)},
-        {180, sizeof(::modlock::wasm::movement::StepStateResponse)},
-        {185, sizeof(::modlock::wasm::movement::StepState)},
-        {190, sizeof(::modlock::wasm::movement::StepRunning)},
-        {197, sizeof(::modlock::wasm::movement::StepFailed)},
+        {114, sizeof(::modlock::wasm::movement::MovePlayerRequest)},
+        {125, sizeof(::modlock::wasm::movement::SteerRequest)},
+        {132, sizeof(::modlock::wasm::movement::Steering)},
+        {145, sizeof(::modlock::wasm::movement::DriveRequest)},
+        {152, sizeof(::modlock::wasm::movement::DriveCommand)},
+        {165, sizeof(::modlock::wasm::movement::SetVelocityRequest)},
+        {172, sizeof(::modlock::wasm::movement::WatchMovementRequest)},
+        {179, sizeof(::modlock::wasm::movement::StepMovementRequest)},
+        {186, sizeof(::modlock::wasm::movement::StepStateResponse)},
+        {191, sizeof(::modlock::wasm::movement::StepState)},
+        {196, sizeof(::modlock::wasm::movement::StepRunning)},
+        {203, sizeof(::modlock::wasm::movement::StepFailed)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::movement::_MovementSample_default_instance_._instance,
@@ -839,57 +848,61 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\010position\030\002 \001(\0132\026.modlock.geometry.Vec3\022"
     "-\n\006facing\030\003 \001(\0132\035.modlock.geometry.Euler"
     "Angles\022-\n\010velocity\030\004 \001(\0132\026.modlock.geome"
-    "try.Vec3H\000\210\001\001B\013\n\t_velocity\"K\n\016ZiplineReq"
-    "uest\022\016\n\006player\030\001 \001(\005\022)\n\004lane\030\002 \001(\0162\033.mod"
-    "lock.wasm.movement.Lane\"\270\001\n\021MovePlayerRe"
-    "quest\022\016\n\006player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132"
-    "\026.modlock.geometry.Vec3\022-\n\006facing\030\003 \001(\0132"
-    "\035.modlock.geometry.EulerAngles\022-\n\010veloci"
-    "ty\030\004 \001(\0132\026.modlock.geometry.Vec3H\000\210\001\001B\013\n"
-    "\t_velocity\"c\n\014SteerRequest\022\016\n\006player\030\001 \001"
-    "(\005\0226\n\010steering\030\002 \001(\0132\037.modlock.wasm.move"
-    "ment.SteeringH\000\210\001\001B\013\n\t_steering\"\330\001\n\010Stee"
-    "ring\0227\n\007command\030\001 \001(\0132&.modlock.wasm.mov"
-    "ement.MovementCommand\022(\n\010position\030\002 \001(\0132"
-    "\026.modlock.geometry.Vec3\022(\n\010velocity\030\003 \001("
-    "\0132\026.modlock.geometry.Vec3\022\020\n\010grounded\030\004 "
-    "\001(\010\022-\n\006facing\030\005 \001(\0132\035.modlock.geometry.E"
-    "ulerAngles\"e\n\014DriveRequest\022\016\n\006player\030\001 \001"
-    "(\005\0229\n\007command\030\002 \001(\0132#.modlock.wasm.movem"
-    "ent.DriveCommandH\000\210\001\001B\n\n\010_command\"{\n\014Dri"
-    "veCommand\022-\n\006facing\030\001 \001(\0132\035.modlock.geom"
-    "etry.EulerAngles\022\017\n\007forward\030\002 \001(\002\022\014\n\004lef"
-    "t\030\003 \001(\002\022\014\n\004held\030\004 \001(\004\022\017\n\007pressed\030\005 \001(\004\"N"
-    "\n\022SetVelocityRequest\022\016\n\006player\030\001 \001(\005\022(\n\010"
-    "velocity\030\002 \001(\0132\026.modlock.geometry.Vec3\"5"
-    "\n\024WatchMovementRequest\022\016\n\006player\030\001 \001(\005\022\r"
-    "\n\005watch\030\002 \001(\010\"C\n\023StepMovementRequest\022\016\n\006"
-    "player\030\001 \001(\005\022\022\n\005state\030\002 \001(\014H\000\210\001\001B\010\n\006_sta"
-    "te\"D\n\021StepStateResponse\022/\n\005state\030\001 \001(\0132 "
-    ".modlock.wasm.movement.StepState\"\203\001\n\tSte"
-    "pState\0225\n\007running\030\001 \001(\0132\".modlock.wasm.m"
-    "ovement.StepRunningH\000\0223\n\006failed\030\002 \001(\0132!."
-    "modlock.wasm.movement.StepFailedH\000B\n\n\010st"
-    "epping\">\n\013StepRunning\022\024\n\007command\030\001 \001(\005H\000"
-    "\210\001\001\022\r\n\005state\030\002 \001(\014B\n\n\010_command\"\033\n\nStepFa"
-    "iled\022\r\n\005error\030\001 \001(\t*\216\003\n\016MovementAction\022\033"
-    "\n\027MOVEMENT_ACTION_UNKNOWN\020\000\022\032\n\026MOVEMENT_"
-    "ACTION_LANDED\020\001\022$\n MOVEMENT_ACTION_ZIPLI"
-    "NE_ATTACHED\020\002\022\037\n\033MOVEMENT_ACTION_GROUND_"
-    "DASH\020\003\022\031\n\025MOVEMENT_ACTION_SLIDE\020\004\022\036\n\032MOV"
-    "EMENT_ACTION_BOUNCE_PAD\020\005\022\035\n\031MOVEMENT_AC"
-    "TION_DASH_JUMP\020\006\022\034\n\030MOVEMENT_ACTION_AIR_"
-    "JUMP\020\007\022\035\n\031MOVEMENT_ACTION_WALL_JUMP\020\010\022\034\n"
-    "\030MOVEMENT_ACTION_AIR_DASH\020\t\022!\n\035MOVEMENT_"
-    "ACTION_MELEE_STARTED\020\n\022$\n MOVEMENT_ACTIO"
-    "N_ABILITY_EXECUTED\020\013*x\n\017InteractionKind\022"
-    "\034\n\030INTERACTION_KIND_UNKNOWN\020\000\022%\n!INTERAC"
-    "TION_KIND_PICKUP_COLLECTED\020\001\022 \n\034INTERACT"
-    "ION_KIND_PROP_BROKEN\020\002*V\n\004Lane\022\r\n\tLANE_N"
-    "ONE\020\000\022\017\n\013LANE_YELLOW\020\001\022\016\n\nLANE_GREEN\020\003\022\r"
-    "\n\tLANE_BLUE\020\004\022\017\n\013LANE_PURPLE\020\006B7Z5github"
-    ".com/paralin/modlock/src/wasm/movement;m"
-    "ovementb\006proto3"
+    "try.Vec3H\000\210\001\001B\013\n\t_velocity\"\350\001\n\016ZiplineRe"
+    "quest\022\016\n\006player\030\001 \001(\005\022)\n\004lane\030\002 \001(\0162\033.mo"
+    "dlock.wasm.movement.Lane\0222\n\006facing\030\003 \001(\013"
+    "2\035.modlock.geometry.EulerAnglesH\000\210\001\001\022)\n\004"
+    "near\030\004 \001(\0132\026.modlock.geometry.Vec3H\001\210\001\001\022"
+    "\030\n\013extra_intro\030\005 \001(\002H\002\210\001\001B\t\n\007_facingB\007\n\005"
+    "_nearB\016\n\014_extra_intro\"\270\001\n\021MovePlayerRequ"
+    "est\022\016\n\006player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026."
+    "modlock.geometry.Vec3\022-\n\006facing\030\003 \001(\0132\035."
+    "modlock.geometry.EulerAngles\022-\n\010velocity"
+    "\030\004 \001(\0132\026.modlock.geometry.Vec3H\000\210\001\001B\013\n\t_"
+    "velocity\"c\n\014SteerRequest\022\016\n\006player\030\001 \001(\005"
+    "\0226\n\010steering\030\002 \001(\0132\037.modlock.wasm.moveme"
+    "nt.SteeringH\000\210\001\001B\013\n\t_steering\"\330\001\n\010Steeri"
+    "ng\0227\n\007command\030\001 \001(\0132&.modlock.wasm.movem"
+    "ent.MovementCommand\022(\n\010position\030\002 \001(\0132\026."
+    "modlock.geometry.Vec3\022(\n\010velocity\030\003 \001(\0132"
+    "\026.modlock.geometry.Vec3\022\020\n\010grounded\030\004 \001("
+    "\010\022-\n\006facing\030\005 \001(\0132\035.modlock.geometry.Eul"
+    "erAngles\"e\n\014DriveRequest\022\016\n\006player\030\001 \001(\005"
+    "\0229\n\007command\030\002 \001(\0132#.modlock.wasm.movemen"
+    "t.DriveCommandH\000\210\001\001B\n\n\010_command\"{\n\014Drive"
+    "Command\022-\n\006facing\030\001 \001(\0132\035.modlock.geomet"
+    "ry.EulerAngles\022\017\n\007forward\030\002 \001(\002\022\014\n\004left\030"
+    "\003 \001(\002\022\014\n\004held\030\004 \001(\004\022\017\n\007pressed\030\005 \001(\004\"N\n\022"
+    "SetVelocityRequest\022\016\n\006player\030\001 \001(\005\022(\n\010ve"
+    "locity\030\002 \001(\0132\026.modlock.geometry.Vec3\"5\n\024"
+    "WatchMovementRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005"
+    "watch\030\002 \001(\010\"C\n\023StepMovementRequest\022\016\n\006pl"
+    "ayer\030\001 \001(\005\022\022\n\005state\030\002 \001(\014H\000\210\001\001B\010\n\006_state"
+    "\"D\n\021StepStateResponse\022/\n\005state\030\001 \001(\0132 .m"
+    "odlock.wasm.movement.StepState\"\203\001\n\tStepS"
+    "tate\0225\n\007running\030\001 \001(\0132\".modlock.wasm.mov"
+    "ement.StepRunningH\000\0223\n\006failed\030\002 \001(\0132!.mo"
+    "dlock.wasm.movement.StepFailedH\000B\n\n\010step"
+    "ping\">\n\013StepRunning\022\024\n\007command\030\001 \001(\005H\000\210\001"
+    "\001\022\r\n\005state\030\002 \001(\014B\n\n\010_command\"\033\n\nStepFail"
+    "ed\022\r\n\005error\030\001 \001(\t*\216\003\n\016MovementAction\022\033\n\027"
+    "MOVEMENT_ACTION_UNKNOWN\020\000\022\032\n\026MOVEMENT_AC"
+    "TION_LANDED\020\001\022$\n MOVEMENT_ACTION_ZIPLINE"
+    "_ATTACHED\020\002\022\037\n\033MOVEMENT_ACTION_GROUND_DA"
+    "SH\020\003\022\031\n\025MOVEMENT_ACTION_SLIDE\020\004\022\036\n\032MOVEM"
+    "ENT_ACTION_BOUNCE_PAD\020\005\022\035\n\031MOVEMENT_ACTI"
+    "ON_DASH_JUMP\020\006\022\034\n\030MOVEMENT_ACTION_AIR_JU"
+    "MP\020\007\022\035\n\031MOVEMENT_ACTION_WALL_JUMP\020\010\022\034\n\030M"
+    "OVEMENT_ACTION_AIR_DASH\020\t\022!\n\035MOVEMENT_AC"
+    "TION_MELEE_STARTED\020\n\022$\n MOVEMENT_ACTION_"
+    "ABILITY_EXECUTED\020\013*x\n\017InteractionKind\022\034\n"
+    "\030INTERACTION_KIND_UNKNOWN\020\000\022%\n!INTERACTI"
+    "ON_KIND_PICKUP_COLLECTED\020\001\022 \n\034INTERACTIO"
+    "N_KIND_PROP_BROKEN\020\002*V\n\004Lane\022\r\n\tLANE_NON"
+    "E\020\000\022\017\n\013LANE_YELLOW\020\001\022\016\n\nLANE_GREEN\020\003\022\r\n\t"
+    "LANE_BLUE\020\004\022\017\n\013LANE_PURPLE\020\006B7Z5github.c"
+    "om/paralin/modlock/src/wasm/movement;mov"
+    "ementb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto_deps[1] = {
@@ -899,7 +912,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto = {
     false,
     false,
-    3455,
+    3613,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto,
     "github.com/paralin/modlock/src/wasm/movement/movement.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto_once,
@@ -3552,6 +3565,18 @@ class ZiplineRequest::_Internal {
       8 * PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_._has_bits_);
 };
 
+void ZiplineRequest::clear_facing() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.facing_ != nullptr) _impl_.facing_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+void ZiplineRequest::clear_near() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.near_ != nullptr) _impl_.near_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
 ZiplineRequest::ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
     : ::google::protobuf::Message(arena, ZiplineRequest_class_data_.base()) {
@@ -3561,16 +3586,42 @@ ZiplineRequest::ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE aren
   SharedCtor(arena);
   // @@protoc_insertion_point(arena_constructor:modlock.wasm.movement.ZiplineRequest)
 }
+PROTOBUF_NDEBUG_INLINE ZiplineRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::movement::ZiplineRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0} {}
+
 ZiplineRequest::ZiplineRequest(
-    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ZiplineRequest& from)
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const ZiplineRequest& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, ZiplineRequest_class_data_.base()),
+    : ::google::protobuf::Message(arena, ZiplineRequest_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(arena),
+    : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(from._impl_) {
+  ZiplineRequest* const _this = this;
+  (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.facing_ = (CheckHasBit(cached_has_bits, 0x00000001U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.facing_)
+                : nullptr;
+  _impl_.near_ = (CheckHasBit(cached_has_bits, 0x00000002U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.near_)
+                : nullptr;
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, player_),
+           offsetof(Impl_, extra_intro_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::extra_intro_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.movement.ZiplineRequest)
 }
 PROTOBUF_NDEBUG_INLINE ZiplineRequest::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
@@ -3580,11 +3631,11 @@ PROTOBUF_NDEBUG_INLINE ZiplineRequest::Impl_::Impl_(
 inline void ZiplineRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
   ::memset(reinterpret_cast<char*>(&_impl_) +
-               offsetof(Impl_, player_),
+               offsetof(Impl_, facing_),
            0,
-           offsetof(Impl_, lane_) -
-               offsetof(Impl_, player_) +
-               sizeof(Impl_::lane_));
+           offsetof(Impl_, extra_intro_) -
+               offsetof(Impl_, facing_) +
+               sizeof(Impl_::extra_intro_));
 }
 ZiplineRequest::~ZiplineRequest() {
   // @@protoc_insertion_point(destructor:modlock.wasm.movement.ZiplineRequest)
@@ -3597,6 +3648,8 @@ inline void ZiplineRequest::SharedDtor(MessageLite& self) {
   }
   this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
   ABSL_DCHECK(this_.GetArena() == nullptr);
+  delete this_._impl_.facing_;
+  delete this_._impl_.near_;
   this_._impl_.~Impl_();
 }
 
@@ -3643,18 +3696,18 @@ ZiplineRequest::GetClassData() const {
   return ZiplineRequest_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+const ::_pbi::TcParseTable<3, 5, 2, 0, 2>
 ZiplineRequest::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_._has_bits_),
     0, // no _extensions_
-    2, 8,  // max_field_number, fast_idx_mask
+    5, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967292,  // skipmap
+    4294967264,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    2,  // num_field_entries
-    0,  // num_aux_entries
-    offsetof(decltype(_table_), field_names),  // no aux_entries
+    5,  // num_field_entries
+    2,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
     ZiplineRequest_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
@@ -3662,23 +3715,47 @@ ZiplineRequest::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::movement::ZiplineRequest>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // .modlock.wasm.movement.Lane lane = 2;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ZiplineRequest, _impl_.lane_), 1>(),
-     {16, 1, 0,
-      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.lane_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // int32 player = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ZiplineRequest, _impl_.player_), 0>(),
-     {8, 0, 0,
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ZiplineRequest, _impl_.player_), 2>(),
+     {8, 2, 0,
       PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.player_)}},
+    // .modlock.wasm.movement.Lane lane = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(ZiplineRequest, _impl_.lane_), 3>(),
+     {16, 3, 0,
+      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.lane_)}},
+    // optional .modlock.geometry.EulerAngles facing = 3;
+    {::_pbi::TcParser::FastMtS1,
+     {26, 0, 0,
+      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.facing_)}},
+    // optional .modlock.geometry.Vec3 near = 4;
+    {::_pbi::TcParser::FastMtS1,
+     {34, 1, 1,
+      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.near_)}},
+    // optional float extra_intro = 5;
+    {::_pbi::TcParser::FastF32S1,
+     {45, 4, 0,
+      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.extra_intro_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
     // int32 player = 1;
-    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.player_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.player_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // .modlock.wasm.movement.Lane lane = 2;
-    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.lane_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.lane_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kOpenEnum)},
+    // optional .modlock.geometry.EulerAngles facing = 3;
+    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.facing_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+    // optional .modlock.geometry.Vec3 near = 4;
+    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.near_), _Internal::kHasBitsOffset + 1, 1, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+    // optional float extra_intro = 5;
+    {PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.extra_intro_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
   }},
-  // no aux_entries
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::geometry::EulerAngles>()},
+      {::_pbi::TcParser::GetTable<::modlock::geometry::Vec3>()},
+  }},
   {{
   }},
 };
@@ -3691,9 +3768,19 @@ PROTOBUF_NOINLINE void ZiplineRequest::Clear() {
 
   cached_has_bits = _impl_._has_bits_[0];
   if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(_impl_.facing_ != nullptr);
+      _impl_.facing_->Clear();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(_impl_.near_ != nullptr);
+      _impl_.near_->Clear();
+    }
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001cU)) {
     ::memset(&_impl_.player_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.lane_) -
-        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.lane_));
+        reinterpret_cast<char*>(&_impl_.extra_intro_) -
+        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.extra_intro_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -3719,7 +3806,7 @@ PROTOBUF_NOINLINE void ZiplineRequest::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // int32 player = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     if (this_._internal_player() != 0) {
       target =
           ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
@@ -3728,12 +3815,33 @@ PROTOBUF_NOINLINE void ZiplineRequest::Clear() {
   }
 
   // .modlock.wasm.movement.Lane lane = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     if (this_._internal_lane() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteEnumToArray(
           2, this_._internal_lane(), target);
     }
+  }
+
+  // optional .modlock.geometry.EulerAngles facing = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        3, *this_._impl_.facing_, this_._impl_.facing_->GetCachedSize(), target,
+        stream);
+  }
+
+  // optional .modlock.geometry.Vec3 near = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        4, *this_._impl_.near_, this_._impl_.near_->GetCachedSize(), target,
+        stream);
+  }
+
+  // optional float extra_intro = 5;
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteFloatToArray(
+        5, this_._internal_extra_intro(), target);
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -3761,16 +3869,27 @@ PROTOBUF_NOINLINE void ZiplineRequest::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
-    // int32 player = 1;
+  total_size += static_cast<bool>(0x00000010U & cached_has_bits) * 5;
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    // optional .modlock.geometry.EulerAngles facing = 3;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.facing_);
+    }
+    // optional .modlock.geometry.Vec3 near = 4;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.near_);
+    }
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (this_._internal_player() != 0) {
         total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
             this_._internal_player());
       }
     }
     // .modlock.wasm.movement.Lane lane = 2;
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (this_._internal_lane() != 0) {
         total_size += 1 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_lane());
@@ -3789,22 +3908,42 @@ void ZiplineRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
+  ::google::protobuf::Arena* arena = _this->GetArena();
   // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.movement.ZiplineRequest)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      ABSL_DCHECK(from._impl_.facing_ != nullptr);
+      if (_this->_impl_.facing_ == nullptr) {
+        _this->_impl_.facing_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.facing_);
+      } else {
+        _this->_impl_.facing_->MergeFrom(*from._impl_.facing_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(from._impl_.near_ != nullptr);
+      if (_this->_impl_.near_ == nullptr) {
+        _this->_impl_.near_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.near_);
+      } else {
+        _this->_impl_.near_->MergeFrom(*from._impl_.near_);
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       if (from._internal_player() != 0) {
         _this->_impl_.player_ = from._impl_.player_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       if (from._internal_lane() != 0) {
         _this->_impl_.lane_ = from._impl_.lane_;
       }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
+      _this->_impl_.extra_intro_ = from._impl_.extra_intro_;
     }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
@@ -3825,11 +3964,11 @@ void ZiplineRequest::InternalSwap(ZiplineRequest* PROTOBUF_RESTRICT PROTOBUF_NON
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.lane_)
-      + sizeof(ZiplineRequest::_impl_.lane_)
-      - PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.player_)>(
-          reinterpret_cast<char*>(&_impl_.player_),
-          reinterpret_cast<char*>(&other->_impl_.player_));
+      PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.extra_intro_)
+      + sizeof(ZiplineRequest::_impl_.extra_intro_)
+      - PROTOBUF_FIELD_OFFSET(ZiplineRequest, _impl_.facing_)>(
+          reinterpret_cast<char*>(&_impl_.facing_),
+          reinterpret_cast<char*>(&other->_impl_.facing_));
 }
 
 ::google::protobuf::Metadata ZiplineRequest::GetMetadata() const {

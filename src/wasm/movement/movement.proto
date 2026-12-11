@@ -208,6 +208,20 @@ message ZiplineRequest {
 
   // Lane is the lane whose zipline the hero rides.
   Lane lane = 2;
+
+  // Facing is the way the hero rides: the warp faces the hero along it, as
+  // the game's own match start does, and the hero rides the way it points.
+  // Without it the warp's forward is zero, and the game picks the direction
+  // from where the hero stands relative to the node it gets on at.
+  optional modlock.geometry.EulerAngles facing = 3;
+
+  // Near picks where the hero gets on: the lane's node nearest it, of those
+  // the hero's team rides. The default is the hero's position.
+  optional modlock.geometry.Vec3 near = 4;
+
+  // ExtraIntro is seconds added to the zipline intro's own duration; the
+  // default is none.
+  optional float extra_intro = 5;
 }
 
 // MovePlayerRequest moves one player's hero a step.

@@ -3965,14 +3965,15 @@ class Player:
         """
         return _call("Teleport", "TeleportRequest", {"player": self, "position": position, "facing": facing, "velocity": velocity}) is not None
 
-    def zipline(self, lane: Lane) -> bool:
-        """zipline puts the player's hero on a lane's zipline near the hero, riding
-        it as from the zipline key, with the zipline's intro. It never picks
-        another lane: it fails when the lane has no zipline the hero's team rides
-        on this map, or the hero has no zipline ability. For Street Brawl's fast
+    def zipline(self, lane: Lane, facing: Angles | None = None, near: Vector | None = None, extra_intro: float | None = None) -> bool:
+        """zipline puts the player's hero on a lane's zipline near the hero, or near
+        a chosen point, riding it as from the zipline key, with the zipline's
+        intro. A facing picks the way the hero rides. It never picks another
+        lane: it fails when the lane has no zipline the hero's team rides on
+        this map, or the hero has no zipline ability. For Street Brawl's fast
         ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
         """
-        return _call("Zipline", "ZiplineRequest", {"player": self, "lane": lane}) is not None
+        return _call("Zipline", "ZiplineRequest", {"player": self, "lane": lane, "facing": facing, "near": near, "extra_intro": extra_intro}) is not None
 
     def move(self, position: Vector, facing: Angles, velocity: Vector | None = None) -> bool:
         """move carries the player's hero to a position as continuous motion,
@@ -5365,6 +5366,9 @@ _SCHEMA: wire.Schema = {
         [
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "lane", "enum", enum=_Lane),
+            wire.Field(3, "facing", "message", optional=True, message="EulerAngles"),
+            wire.Field(4, "near", "message", optional=True, message="Vec3"),
+            wire.Field(5, "extra_intro", "float", optional=True),
         ],
     ),
     "MovePlayerRequest": (

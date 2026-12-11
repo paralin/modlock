@@ -9,6 +9,7 @@ import {
   PawnsResponse,
   PlayerRequest,
 } from '../../src/wasm/players/players.pb.js'
+import { Lane, ZiplineRequest } from '../../src/wasm/movement/movement.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 import { CCitadel_BreakableProp, create } from '../src/entities.js'
 import * as generated from '../src/host.gen.js'
@@ -233,4 +234,25 @@ test('every generated constructor is reachable from the package root', () => {
   expect(constructors.length).toBeGreaterThan(0)
   const shadowed = constructors.filter(([name, value]) => root[name] !== value)
   expect(shadowed.map(([name]) => name)).toEqual([])
+})
+
+test('a zipline without a facing leaves the ride direction to the game', () => {
+  // Without the optional arguments the request holds only the player and
+  // lane, so the host warps with a zero forward as before.
+  answer = Reply.toBinary({})
+  sent.length = 0
+  expect(new Player(3).zipline('yellow')).toBe(true)
+  const plain = ZiplineRequest.fromBinary(sent[0]!.request)
+  expect(plain).toEqual({ player: 3, lane: Lane.YELLOW })
+
+  // A facing, a point to get on near and a longer intro reach the host.
+  sent.length = 0
+  const facing = { pitch: 0, yaw: 90, roll: 0 }
+  const near = { x: 1, y: 2, z: 3 }
+  expect(new Player(3).zipline('blue', facing, near, 0.5)).toBe(true)
+  const chosen = ZiplineRequest.fromBinary(sent[0]!.request)
+  expect(chosen.lane).toBe(Lane.BLUE)
+  expect(chosen.facing).toEqual({ yaw: 90 })
+  expect(chosen.near).toEqual(near)
+  expect(chosen.extraIntro).toBe(0.5)
 })

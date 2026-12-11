@@ -83,9 +83,10 @@ class HeroMovement final : public Module, private MoverSource, public MovementCa
   bool Moves() const override;
   void Aim(void* pawn, const std::array<float, 3>& angles) override;
 
-  // NearestZiplineNode returns where the zipline node nearest pawn stands
+  // NearestZiplineNode returns where the zipline node nearest near stands
   // among those on lane that pawn's team may ride.
-  std::expected<std::array<float, 3>, std::string> NearestZiplineNode(void* pawn, int32_t lane);
+  std::expected<std::array<float, 3>, std::string> NearestZiplineNode(
+      void* pawn, int32_t lane, const std::array<float, 3>& near);
 
   GameServices& services_;
   Roster& players_;

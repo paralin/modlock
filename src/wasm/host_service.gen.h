@@ -716,10 +716,11 @@ class MovementCalls {
   // follows the hero.
   virtual std::expected<void, std::string> Teleport(const movement::TeleportRequest& request) = 0;
 
-  // Zipline puts the player's hero on a lane's zipline near the hero, riding
-  // it as from the zipline key, with the zipline's intro. It never picks
-  // another lane: it fails when the lane has no zipline the hero's team rides
-  // on this map, or the hero has no zipline ability. For Street Brawl's fast
+  // Zipline puts the player's hero on a lane's zipline near the hero, or near
+  // a chosen point, riding it as from the zipline key, with the zipline's
+  // intro. A facing picks the way the hero rides. It never picks another
+  // lane: it fails when the lane has no zipline the hero's team rides on
+  // this map, or the hero has no zipline ability. For Street Brawl's fast
   // ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
   virtual std::expected<void, std::string> Zipline(const movement::ZiplineRequest& request) = 0;
 

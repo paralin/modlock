@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <expected>
+#include <numbers>
 #include <optional>
 #include <string>
 
@@ -25,6 +27,14 @@ inline std::array<float, 3> Floats(const geometry::Vec3& vector) {
 inline std::array<float, 3> Floats(const geometry::EulerAngles& angles) {
   return {static_cast<float>(angles.pitch()), static_cast<float>(angles.yaw()),
           static_cast<float>(angles.roll())};
+}
+
+// Forward returns the unit vector angles face, as the game derives it:
+// pitch and yaw in degrees, pitch positive downward, roll ignored.
+inline std::array<float, 3> Forward(const geometry::EulerAngles& angles) {
+  const float pitch = static_cast<float>(angles.pitch()) * std::numbers::pi_v<float> / 180;
+  const float yaw = static_cast<float>(angles.yaw()) * std::numbers::pi_v<float> / 180;
+  return {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), -std::sin(pitch)};
 }
 
 inline void SetAngles(geometry::EulerAngles* out, const std::array<float, 3>& angles) {

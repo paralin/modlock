@@ -285,208 +285,6 @@ inline bool Lane_Parse(
 
 // -------------------------------------------------------------------
 
-class MODLOCK_API ZiplineRequest final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.ZiplineRequest) */ {
- public:
-  inline ZiplineRequest() : ZiplineRequest(nullptr) {}
-  ~ZiplineRequest() PROTOBUF_FINAL;
-
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(ZiplineRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
-    SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(ZiplineRequest));
-  }
-#endif
-
-  template <typename = void>
-  explicit PROTOBUF_CONSTEXPR ZiplineRequest(::google::protobuf::internal::ConstantInitialized);
-
-  inline ZiplineRequest(const ZiplineRequest& from) : ZiplineRequest(nullptr, from) {}
-  inline ZiplineRequest(ZiplineRequest&& from) noexcept
-      : ZiplineRequest(nullptr, ::std::move(from)) {}
-  inline ZiplineRequest& operator=(const ZiplineRequest& from) {
-    CopyFrom(from);
-    return *this;
-  }
-  inline ZiplineRequest& operator=(ZiplineRequest&& from) noexcept {
-    if (this == &from) return *this;
-    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
-      InternalSwap(&from);
-    } else {
-      CopyFrom(from);
-    }
-    return *this;
-  }
-
-  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
-  }
-  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
-  }
-
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
-    return GetDescriptor();
-  }
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
-    return default_instance().GetMetadata().descriptor;
-  }
-  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
-    return default_instance().GetMetadata().reflection;
-  }
-  static const ZiplineRequest& default_instance() {
-    return *reinterpret_cast<const ZiplineRequest*>(
-        &_ZiplineRequest_default_instance_);
-  }
-  static constexpr int kIndexInFileMessages = 5;
-  friend void swap(ZiplineRequest& a, ZiplineRequest& b) { a.Swap(&b); }
-  inline void Swap(ZiplineRequest* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
-      InternalSwap(other);
-    } else {
-      ::google::protobuf::internal::GenericSwap(this, other);
-    }
-  }
-  void UnsafeArenaSwap(ZiplineRequest* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    ABSL_DCHECK(GetArena() == other->GetArena());
-    InternalSwap(other);
-  }
-
-  // implements Message ----------------------------------------------
-
-  ZiplineRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<ZiplineRequest>(arena);
-  }
-  using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const ZiplineRequest& from);
-  using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const ZiplineRequest& from) { ZiplineRequest::MergeImpl(*this, from); }
-
-  private:
-  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
-                        const ::google::protobuf::MessageLite& from_msg);
-
-  public:
-  bool IsInitialized() const {
-    return true;
-  }
-  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
-  #if defined(PROTOBUF_CUSTOM_VTABLE)
-  private:
-  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
-
-  public:
-  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
-    return _InternalSerialize(*this, target, stream);
-  }
-  #else   // PROTOBUF_CUSTOM_VTABLE
-  ::size_t ByteSizeLong() const final;
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
-  #endif  // PROTOBUF_CUSTOM_VTABLE
-  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
-
-  private:
-  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static void SharedDtor(MessageLite& self);
-  void InternalSwap(ZiplineRequest* PROTOBUF_NONNULL other);
- private:
-  template <typename T>
-  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.ZiplineRequest"; }
-
-  explicit ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ZiplineRequest& from);
-  ZiplineRequest(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ZiplineRequest&& from) noexcept
-      : ZiplineRequest(arena) {
-    *this = ::std::move(from);
-  }
-  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
-  static void* PROTOBUF_NONNULL PlacementNew_(
-      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static constexpr auto InternalNewImpl_();
-
- public:
-  static constexpr auto InternalGenerateClassData_();
-
-  ::google::protobuf::Metadata GetMetadata() const;
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-  enum : int {
-    kPlayerFieldNumber = 1,
-    kLaneFieldNumber = 2,
-  };
-  // int32 player = 1;
-  void clear_player() ;
-  ::int32_t player() const;
-  void set_player(::int32_t value);
-
-  private:
-  ::int32_t _internal_player() const;
-  void _internal_set_player(::int32_t value);
-
-  public:
-  // .modlock.wasm.movement.Lane lane = 2;
-  void clear_lane() ;
-  ::modlock::wasm::movement::Lane lane() const;
-  void set_lane(::modlock::wasm::movement::Lane value);
-
-  private:
-  ::modlock::wasm::movement::Lane _internal_lane() const;
-  void _internal_set_lane(::modlock::wasm::movement::Lane value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.ZiplineRequest)
- private:
-  class _Internal;
-  friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<1, 2,
-                                   0, 0,
-                                   2>
-      _table_;
-
-  friend class ::google::protobuf::MessageLite;
-  friend class ::google::protobuf::Arena;
-  template <typename T>
-  friend class ::google::protobuf::Arena::InternalHelper;
-  using InternalArenaConstructable_ = void;
-  using DestructorSkippable_ = void;
-  struct Impl_ {
-    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const ZiplineRequest& from_msg);
-    ::google::protobuf::internal::HasBits<1> _has_bits_;
-    ::google::protobuf::internal::CachedSize _cached_size_;
-    ::int32_t player_;
-    int lane_;
-    PROTOBUF_TSAN_DECLARE_MEMBER
-  };
-  union { Impl_ _impl_; };
-  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
-};
-
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ZiplineRequest_class_data_;
-// -------------------------------------------------------------------
-
 class MODLOCK_API WatchMovementRequest final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.movement.WatchMovementRequest) */ {
  public:
@@ -1774,6 +1572,255 @@ class MODLOCK_API LandedEvent final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull LandedEvent_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ZiplineRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.movement.ZiplineRequest) */ {
+ public:
+  inline ZiplineRequest() : ZiplineRequest(nullptr) {}
+  ~ZiplineRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ZiplineRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ZiplineRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ZiplineRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline ZiplineRequest(const ZiplineRequest& from) : ZiplineRequest(nullptr, from) {}
+  inline ZiplineRequest(ZiplineRequest&& from) noexcept
+      : ZiplineRequest(nullptr, ::std::move(from)) {}
+  inline ZiplineRequest& operator=(const ZiplineRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ZiplineRequest& operator=(ZiplineRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ZiplineRequest& default_instance() {
+    return *reinterpret_cast<const ZiplineRequest*>(
+        &_ZiplineRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 5;
+  friend void swap(ZiplineRequest& a, ZiplineRequest& b) { a.Swap(&b); }
+  inline void Swap(ZiplineRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ZiplineRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ZiplineRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ZiplineRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ZiplineRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ZiplineRequest& from) { ZiplineRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ZiplineRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.movement.ZiplineRequest"; }
+
+  explicit ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ZiplineRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ZiplineRequest& from);
+  ZiplineRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ZiplineRequest&& from) noexcept
+      : ZiplineRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kFacingFieldNumber = 3,
+    kNearFieldNumber = 4,
+    kPlayerFieldNumber = 1,
+    kLaneFieldNumber = 2,
+    kExtraIntroFieldNumber = 5,
+  };
+  // optional .modlock.geometry.EulerAngles facing = 3;
+  bool has_facing() const;
+  void clear_facing() ;
+  const ::modlock::geometry::EulerAngles& facing() const;
+  [[nodiscard]] ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE release_facing();
+  ::modlock::geometry::EulerAngles* PROTOBUF_NONNULL mutable_facing();
+  void set_allocated_facing(::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_facing(::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE value);
+  ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE unsafe_arena_release_facing();
+
+  private:
+  const ::modlock::geometry::EulerAngles& _internal_facing() const;
+  ::modlock::geometry::EulerAngles* PROTOBUF_NONNULL _internal_mutable_facing();
+
+  public:
+  // optional .modlock.geometry.Vec3 near = 4;
+  bool has_near() const;
+  void clear_near() ;
+  const ::modlock::geometry::Vec3& near() const;
+  [[nodiscard]] ::modlock::geometry::Vec3* PROTOBUF_NULLABLE release_near();
+  ::modlock::geometry::Vec3* PROTOBUF_NONNULL mutable_near();
+  void set_allocated_near(::modlock::geometry::Vec3* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_near(::modlock::geometry::Vec3* PROTOBUF_NULLABLE value);
+  ::modlock::geometry::Vec3* PROTOBUF_NULLABLE unsafe_arena_release_near();
+
+  private:
+  const ::modlock::geometry::Vec3& _internal_near() const;
+  ::modlock::geometry::Vec3* PROTOBUF_NONNULL _internal_mutable_near();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // .modlock.wasm.movement.Lane lane = 2;
+  void clear_lane() ;
+  ::modlock::wasm::movement::Lane lane() const;
+  void set_lane(::modlock::wasm::movement::Lane value);
+
+  private:
+  ::modlock::wasm::movement::Lane _internal_lane() const;
+  void _internal_set_lane(::modlock::wasm::movement::Lane value);
+
+  public:
+  // optional float extra_intro = 5;
+  bool has_extra_intro() const;
+  void clear_extra_intro() ;
+  float extra_intro() const;
+  void set_extra_intro(float value);
+
+  private:
+  float _internal_extra_intro() const;
+  void _internal_set_extra_intro(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.movement.ZiplineRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   2, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ZiplineRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE facing_;
+    ::modlock::geometry::Vec3* PROTOBUF_NULLABLE near_;
+    ::int32_t player_;
+    int lane_;
+    float extra_intro_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmovement_2fmovement_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ZiplineRequest_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API TeleportRequest final : public ::google::protobuf::Message
@@ -6512,7 +6559,7 @@ inline void ZiplineRequest::clear_player() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.player_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000004U);
 }
 inline ::int32_t ZiplineRequest::player() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.movement.ZiplineRequest.player)
@@ -6520,7 +6567,7 @@ inline ::int32_t ZiplineRequest::player() const {
 }
 inline void ZiplineRequest::set_player(::int32_t value) {
   _internal_set_player(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.movement.ZiplineRequest.player)
 }
 inline ::int32_t ZiplineRequest::_internal_player() const {
@@ -6537,7 +6584,7 @@ inline void ZiplineRequest::clear_lane() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.lane_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000008U);
 }
 inline ::modlock::wasm::movement::Lane ZiplineRequest::lane() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.movement.ZiplineRequest.lane)
@@ -6545,7 +6592,7 @@ inline ::modlock::wasm::movement::Lane ZiplineRequest::lane() const {
 }
 inline void ZiplineRequest::set_lane(::modlock::wasm::movement::Lane value) {
   _internal_set_lane(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   // @@protoc_insertion_point(field_set:modlock.wasm.movement.ZiplineRequest.lane)
 }
 inline ::modlock::wasm::movement::Lane ZiplineRequest::_internal_lane() const {
@@ -6555,6 +6602,221 @@ inline ::modlock::wasm::movement::Lane ZiplineRequest::_internal_lane() const {
 inline void ZiplineRequest::_internal_set_lane(::modlock::wasm::movement::Lane value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.lane_ = value;
+}
+
+// optional .modlock.geometry.EulerAngles facing = 3;
+inline bool ZiplineRequest::has_facing() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.facing_ != nullptr);
+  return value;
+}
+inline const ::modlock::geometry::EulerAngles& ZiplineRequest::_internal_facing() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::geometry::EulerAngles* p = _impl_.facing_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::geometry::EulerAngles&>(::modlock::geometry::_EulerAngles_default_instance_);
+}
+inline const ::modlock::geometry::EulerAngles& ZiplineRequest::facing() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.ZiplineRequest.facing)
+  return _internal_facing();
+}
+inline void ZiplineRequest::unsafe_arena_set_allocated_facing(
+    ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.facing_);
+  }
+  _impl_.facing_ = reinterpret_cast<::modlock::geometry::EulerAngles*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.movement.ZiplineRequest.facing)
+}
+inline ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE ZiplineRequest::release_facing() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::geometry::EulerAngles* released = _impl_.facing_;
+  _impl_.facing_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE ZiplineRequest::unsafe_arena_release_facing() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.ZiplineRequest.facing)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::geometry::EulerAngles* temp = _impl_.facing_;
+  _impl_.facing_ = nullptr;
+  return temp;
+}
+inline ::modlock::geometry::EulerAngles* PROTOBUF_NONNULL ZiplineRequest::_internal_mutable_facing() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.facing_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::geometry::EulerAngles>(GetArena());
+    _impl_.facing_ = reinterpret_cast<::modlock::geometry::EulerAngles*>(p);
+  }
+  return _impl_.facing_;
+}
+inline ::modlock::geometry::EulerAngles* PROTOBUF_NONNULL ZiplineRequest::mutable_facing()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::geometry::EulerAngles* _msg = _internal_mutable_facing();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.ZiplineRequest.facing)
+  return _msg;
+}
+inline void ZiplineRequest::set_allocated_facing(::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.facing_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = reinterpret_cast<::google::protobuf::Message*>(value)->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.facing_ = reinterpret_cast<::modlock::geometry::EulerAngles*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.ZiplineRequest.facing)
+}
+
+// optional .modlock.geometry.Vec3 near = 4;
+inline bool ZiplineRequest::has_near() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  PROTOBUF_ASSUME(!value || _impl_.near_ != nullptr);
+  return value;
+}
+inline const ::modlock::geometry::Vec3& ZiplineRequest::_internal_near() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::geometry::Vec3* p = _impl_.near_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::geometry::Vec3&>(::modlock::geometry::_Vec3_default_instance_);
+}
+inline const ::modlock::geometry::Vec3& ZiplineRequest::near() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.ZiplineRequest.near)
+  return _internal_near();
+}
+inline void ZiplineRequest::unsafe_arena_set_allocated_near(
+    ::modlock::geometry::Vec3* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.near_);
+  }
+  _impl_.near_ = reinterpret_cast<::modlock::geometry::Vec3*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.movement.ZiplineRequest.near)
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NULLABLE ZiplineRequest::release_near() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::geometry::Vec3* released = _impl_.near_;
+  _impl_.near_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NULLABLE ZiplineRequest::unsafe_arena_release_near() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.movement.ZiplineRequest.near)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::geometry::Vec3* temp = _impl_.near_;
+  _impl_.near_ = nullptr;
+  return temp;
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NONNULL ZiplineRequest::_internal_mutable_near() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.near_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::geometry::Vec3>(GetArena());
+    _impl_.near_ = reinterpret_cast<::modlock::geometry::Vec3*>(p);
+  }
+  return _impl_.near_;
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NONNULL ZiplineRequest::mutable_near()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::geometry::Vec3* _msg = _internal_mutable_near();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.movement.ZiplineRequest.near)
+  return _msg;
+}
+inline void ZiplineRequest::set_allocated_near(::modlock::geometry::Vec3* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.near_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = reinterpret_cast<::google::protobuf::Message*>(value)->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+
+  _impl_.near_ = reinterpret_cast<::modlock::geometry::Vec3*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.movement.ZiplineRequest.near)
+}
+
+// optional float extra_intro = 5;
+inline bool ZiplineRequest::has_extra_intro() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000010U);
+  return value;
+}
+inline void ZiplineRequest::clear_extra_intro() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.extra_intro_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline float ZiplineRequest::extra_intro() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.movement.ZiplineRequest.extra_intro)
+  return _internal_extra_intro();
+}
+inline void ZiplineRequest::set_extra_intro(float value) {
+  _internal_set_extra_intro(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.movement.ZiplineRequest.extra_intro)
+}
+inline float ZiplineRequest::_internal_extra_intro() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.extra_intro_;
+}
+inline void ZiplineRequest::_internal_set_extra_intro(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.extra_intro_ = value;
 }
 
 // -------------------------------------------------------------------

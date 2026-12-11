@@ -844,6 +844,23 @@ export interface ZiplineRequest {
    * Lane is the lane whose zipline the hero rides.
    */
   lane?: Lane
+  /**
+   * Facing is the way the hero rides: the warp faces the hero along it, as
+   * the game's own match start does, and the hero rides the way it points.
+   * Without it the warp's forward is zero, and the game picks the direction
+   * from where the hero stands relative to the node it gets on at.
+   */
+  facing?: EulerAngles
+  /**
+   * Near picks where the hero gets on: the lane's node nearest it, of those
+   * the hero's team rides. The default is the hero's position.
+   */
+  near?: Vec3
+  /**
+   * ExtraIntro is seconds added to the zipline intro's own duration; the
+   * default is none.
+   */
+  extraIntro?: number
 }
 
 export const ZiplineRequest: MessageType<ZiplineRequest> =
@@ -852,6 +869,9 @@ export const ZiplineRequest: MessageType<ZiplineRequest> =
     () => [
       [1, 'player', 5],
       [2, 'lane', 14, 0, Lane_Enum],
+      [3, 'facing', 11, 0, EulerAngles.codec],
+      [4, 'near', 11, 0, Vec3.codec],
+      [5, 'extra_intro', 2, 4],
     ],
     {
       decode: (
@@ -869,6 +889,15 @@ export const ZiplineRequest: MessageType<ZiplineRequest> =
             case 2:
               m.lane = r.int32()
               break
+            case 3:
+              m.facing = EulerAngles.decode(r, r.delimited(), m.facing ?? {})
+              break
+            case 4:
+              m.near = Vec3.decode(r, r.delimited(), m.near ?? {})
+              break
+            case 5:
+              m.extraIntro = r.float()
+              break
             default:
               r.skip(t)
           }
@@ -883,6 +912,18 @@ export const ZiplineRequest: MessageType<ZiplineRequest> =
         {
           const v = m.lane
           if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.facing
+          if (v != null) EulerAngles.writeField(w, 3, v)
+        }
+        {
+          const v = m.near
+          if (v != null) Vec3.writeField(w, 4, v)
+        }
+        {
+          const v = m.extraIntro
+          if (v != null) w.uint32(45).float(v)
         }
       },
     },
