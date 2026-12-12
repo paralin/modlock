@@ -36,11 +36,13 @@ the sheet through its `class` attribute, as in `class="board gold"`. Changing an
 element's classes runs the sheet's transitions. The element's inline style wins
 over a class.
 
-Beside each sheet, the build writes a layout that includes only that sheet, and
-the game loads that layout into the interface's root panel. So sheets load
-wherever layouts load, and a host that passes no `Layouts` draws the interface
-without the sheets. When a sheet fails to load, the interface still draws, and
-the game logs one line.
+For each style sheet, the build generates a layout that loads just that sheet.
+The game loads this layout into the root panel, so style sheets work wherever
+layouts do.
+
+If the host supplies no `Layouts`, the interface renders without the sheets.
+If a sheet fails to load, the game logs the failure and still draws the
+interface.
 
 ## Hand values to a layout
 
@@ -158,13 +160,16 @@ this way, but the classes written in the layout file stay. `src` is the
 exception: the game cannot read an image path back, so the last image set by
 a binding persists until the layout reloads.
 
-Once the layout loads, the renderer looks up each panel inside the layout's
-panel and applies every binding. Then it applies each change as the mod draws
-it. After each draw, once the layout's script has read the draw's data, the
-renderer looks up any panel it has not found yet. When the script has built its
-panels anew, the renderer finds them all again and applies every binding. An
-`id` that does not match a panel in the layout logs one line in the game's
-console, and the other bindings still apply.
+When the layout loads, the renderer looks up the panels inside it and applies
+their bindings. On subsequent draws it applies only the changes.
+
+A script can create panels after the layout loads. Once the script reads the
+data for a draw, the renderer looks again for any panels it couldn't find. If
+the script rebuilt the panels, the renderer repeats the full lookup and
+reapplies every binding.
+
+If a panel `id` doesn't match, the renderer logs one line in the game console.
+The other bindings still work.
 
 Pressing a bound panel triggers the layout's action with the panel's `id` and no
 payload. When a layout has any `bindings`, the server accepts presses only from

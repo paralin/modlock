@@ -8,10 +8,10 @@ drawn in the game, in text files on the host. To supply defaults, put a copy
 of each file in your project's `data/` directory. `modlock build` includes the
 directory in the build and `modlock publish` uploads it.
 
-The host also has a files directory for each mod. When your mod reads a file,
-the host looks for it in the mod's files directory first, and then in the
-build's `data/`. When your mod writes a file, the host writes it to the mod's
-files directory.
+The host keeps a separate directory for each mod's files. When you read a
+file, the host checks that directory first. If the file is missing, it reads
+the default from the build's `data/` directory. Writes always go to the mod's
+own directory, leaving the bundled defaults intact.
 
 The sample below adds a `motd` command. With no argument, the command shows the
 message of the day, and with an argument, it saves that text as the new message

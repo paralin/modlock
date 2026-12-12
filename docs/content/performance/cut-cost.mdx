@@ -250,8 +250,8 @@ serve(answer)
 
 </Samples>
 
-The mod calls the worker with the same function, and the answer arrives in a
-later frame:
+Pass the same `answer` function to `worker` in your mod. When you call
+`table.call(question)`, the mod resumes with the result on a later frame.
 
 <Samples>
 
@@ -265,12 +265,14 @@ const spot = await table.call(question)
 
 </Samples>
 
-The host copies the answer into the mod on the tick, at about 2 ms a megabyte.
-So keep large state in the worker, and answer with only what the mod needs now.
-The host runs workers only for the mods that `MODLOCK_WORKERS` lists, or for
-every mod when it is set to `all`. For any other mod, `call` runs the function
-in the mod itself as a task. The mod behaves the same, but the tick pays for the
-work.
+Copying the result back to the mod takes about 2 ms per megabyte on the server
+thread. If you're searching a large table, keep the table in the worker and
+return only the matching entry.
+
+To run the worker on a separate thread, include your mod in `MODLOCK_WORKERS`
+or set it to `all`. Otherwise, `call` runs the function as a task inside the
+mod. You get the same result, but the computation uses time from the server
+frame.
 
 ## Send less
 

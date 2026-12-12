@@ -377,8 +377,11 @@ onFrame((frame) => {
 })
 ```
 
-Once a minute, `frameClock` logs the median and slowest frame, and each part's
-mean and slowest milliseconds. It also logs the parts that cost the most in the
-minute's slowest frame. That last list shows a part that spikes only once a
-minute.
-[Measure a mod](/performance/measure) shows the other ways to find a slow frame.
+Once a minute, `frameClock` reports the median and longest frame times. For
+each part of the frame, it also reports the average and longest duration in
+milliseconds.
+
+If the game stuttered just once, look at the breakdown of the slowest frame.
+It shows which parts took the most time during that frame, even if their
+averages were low. See [Measure a mod](/performance/measure) for other ways to
+diagnose a slow frame.

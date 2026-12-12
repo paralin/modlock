@@ -76,9 +76,9 @@ if err == nil {
 
 ## Tint an effect
 
-An effect reads its colour from one of its control points. Which point, and
-whether it reads each channel from 0 to 1 or from 0 to 255, depends on the
-effect, so read its `.vpcf` file first.
+Check the effect's `.vpcf` file before setting its color. It tells you which
+control point sets the color and whether each channel ranges from 0 to 1 or
+from 0 to 255.
 
 `color` and `tintPoint` send a colour as the game's own tint, with red, green and
 blue from 0 to 255. An effect that reads a colour from 0 to 1 gets values far

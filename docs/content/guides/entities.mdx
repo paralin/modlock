@@ -325,11 +325,13 @@ that execute arbitrary console commands or unvalidated scripts:
 | Fields, before spawn or with `writeField`                             | The fields those key values fill, `m_iszPrivateVScripts`, `m_iszPreCommands`, `m_iszPostCommands`                                     |
 | Inputs, on every entity                                               | `AddOutput`, `RunScriptCode`, `RunScriptFile`, the `Call*ScriptFunction` inputs                                                       |
 
-`create` in the entities module is the same call, typed for each designer name.
-It takes only that entity's spawn keys, each as the type the entity reads. It
-returns the entity as its class, with a method for each input. In Go, each
-designer name is a value, such as `entity.NpcTrooperBoss`, whose `Create` takes
-the options and a struct of the keys:
+The typed version of `create` uses the designer name to determine which spawn
+keys the entity accepts and what type each value must have. It returns an
+instance of the entity's class with a method for each input.
+
+In Go, call `Create` on the value for the designer name, such as
+`entity.NpcTrooperBoss`. Pass the options and a struct containing the spawn
+keys.
 
 <Samples>
 
@@ -382,14 +384,18 @@ if err == nil {
 
 </Samples>
 
-A survey covered 1,191 designer names, and `create` includes only the 578 of
-them that spawned and survived on a dedicated server. `create` defaults each of
-those names to the subclass it spawned with, so `create('npc_trooper_boss',
-...)` spawns a Guardian without requiring `npc_boss_tier1`. The entities module
-does not have a constructor for a designer name that failed or crashed in the
-survey, so the type checker rejects that name at compile time. [Entity
-schema](/internals/entity-schema) covers the full entity system: the dump, the
-survey, the generated classes in each language, and host validation.
+Modlock tested 1,191 designer names on a dedicated server. Of those, 578
+spawned entities that stayed alive. The generated `create` function accepts
+only those names. If you use a name that failed the test or crashed the
+server, the type checker catches it at compile time.
+
+Each constructor defaults to the subclass that worked in the test. For
+example, `create('npc_trooper_boss', ...)` spawns a Guardian without requiring
+you to specify `npc_boss_tier1`.
+
+[Entity schema](/internals/entity-schema) explains how Modlock exports the
+schema, tests entities, generates classes for each language and validates
+calls on the host.
 
 `showEntityOnlyTo` sends an entity the mod created only to the listed player
 slots, and `showEntityToAll` undoes that. Call `showEntityOnlyTo` right after

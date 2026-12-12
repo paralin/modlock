@@ -113,10 +113,10 @@ device is attached, and its `state` changes each frame.
 | `state.pressed`, `released` | The raw buttons pressed and released since the last frame, so a tap shorter than a frame still shows.                                    |
 | `state.gamepad`             | The sticks (`leftX`, `leftY`, `rightX`, `rightY`, with y positive when the stick is pushed down), the triggers from 0 to 1, and buttons. |
 
-With Steam Input on, one pad can appear twice in the list, once as the
-physical pad and once as the virtual copy that Steam presents for it. So take
-one device per player, such as the first device whose `info.gamepad` is true,
-as the samples at the top of this page do.
+Steam Input can list one controller twice, once as a physical device and once
+as a virtual one. To avoid counting a button press twice, choose one device
+per player. The examples use the first device with `info.gamepad` set to
+`true`.
 
 ## Stream
 

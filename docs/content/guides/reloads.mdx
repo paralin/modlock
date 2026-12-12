@@ -62,12 +62,13 @@ build, and `Restarting(mod)` reports whether a restart is pending.
 
 ## Hold a reload
 
-Call `holdReload(true)` when you start work that a new build would interrupt,
-such as a timed run, and call `holdReload(false)` when the work ends. A reload
-that arrives while the hold is active waits, and the newest build replaces the
-running one on the next frame after the hold is released. A restart through
-`WasmHost::Restart` waits the same way, unless it is forced. A stopped mod
-releases its hold automatically.
+To let a player finish a timed run before a reload, call `holdReload(true)` at
+the start of the run and `holdReload(false)` at the finish. If you save
+several builds during the run, the server loads only the newest one on the
+next frame after you release the hold.
+
+`WasmHost::Restart` also waits for the hold unless you force the restart.
+Stopping the mod releases the hold automatically.
 
 <Samples>
 

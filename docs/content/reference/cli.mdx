@@ -39,9 +39,20 @@ When Deadlock is not installed, `dev` and `play` run your mod in the sandbox ins
 | `--preview-port PORT` | Serve the browser preview of the interface on a port other than 4322. `0` turns it off.                           |
 | `-- ARG...`           | Pass the words after `--` to the mods' `onStart` handlers, as in `modlock dev -- probe 4`.                        |
 
-While `dev` or `play` watches a project, saving a file rebuilds the mod and replaces the running one. Saving a file in `build/` or `node_modules`, a hidden file or a `*.log` file does not. The terminal shows the mod's log, its reloads and the players who join. The server's own console output goes to `build/server.log`.
+When `dev` or `play` watches a project, each save triggers a rebuild and
+reload. The watcher ignores hidden files, `*.log` files and files under
+`build/` or `node_modules`.
 
-In the sandbox, a line you type in the terminal is sent as chat from the stand-in player. In a game, the line reaches the mods as a console command from the connected player in the lowest slot. The presses and commands sent from the preview page reach the mods the same way. The terminal tells you when no player is in the game or no mod took the command.
+The terminal shows mod logs, reloads and player joins. For the server's own
+console output, open `build/server.log`.
+
+In the sandbox, typing in the terminal sends a chat message from the simulated
+player. In a live game, the same text runs as a console command from the
+connected player with the lowest slot number. Modlock also uses that player
+for button presses and commands from the preview page.
+
+The terminal tells you if nobody is connected or if no mod handled the
+command.
 
 In a Python mod, a line starting with `>` executes in `main.py`'s module like an
 interactive Python REPL (for example, `> modlock.players()` prints the player

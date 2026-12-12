@@ -293,15 +293,18 @@ _ = p.Heal(250)
 
 ## Start on the player's own hero
 
-The game's hero picker defaults each player to the hero they last selected in
-the hideout. A mod that seats players directly can do the same with
-`preferredHero`, which queries the client and returns a hero ID for
-`selectHero`. It returns nothing if the client does not respond within 10
-seconds or if the player disconnects; in that case, let the player pick
-manually. Because a player may pick a hero before the query resolves—or already
-have one when reconnecting via `onPlayerReturn`—call `selectHero` only when
-`player.pawn()` is still empty, and run the helper from both `onPlayerJoin` and
-`onPlayerReturn`. In the samples below, `team` is the target team.
+Deadlock's hero picker defaults to the last hero the player chose in the
+hideout. To use the same default when assigning heroes directly, call
+`preferredHero` from both `onPlayerJoin` and `onPlayerReturn`. It asks the
+client for the hero ID.
+
+While you wait, the player might choose a different hero. A returning player
+might already have one. Check `player.pawn()` again when you get the ID. Call
+`selectHero` only if the player still has no hero.
+
+If the player disconnects or the client doesn't respond within 10 seconds,
+`preferredHero` returns no ID. Let the player choose manually in that case. In
+these examples, `team` is the team the player will join.
 
 <Samples>
 

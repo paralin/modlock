@@ -127,10 +127,12 @@ function unseat(player: Player, pawn: number): void {
 }
 ```
 
-`playCamera` returns `undefined` if the player does not have an active pawn yet.
-So record the seat as taken only when `seat` returns `true`, and call `seat`
-again on each later frame until it does. Because bystanders can still die from
-fall or world damage, respawn and reseat them if they die.
+If the player has no active pawn yet, `playCamera` returns `undefined`. Retry
+`seat` on each frame until it returns `true`. Only then should you mark the
+seat as occupied.
+
+Bystanders can still die from falls or other environmental damage. When that
+happens, respawn them and assign their seats again.
 
 ## The next match
 
@@ -162,12 +164,13 @@ fighter who disconnects mid-match still moves to the back of the line.
 
 ## An even share of heroes
 
-When your mod picks each fighter's hero from a short list, count each player's
-matches on each hero in a field of their standing, such as the `heroes` array
-from the first sample. `leastUsed(counts, prefer)` returns the index of the hero
-the player has played least, or `prefer` on a tie. So everyone plays every hero
-about equally, and two fighters can start on different heroes by preferring
-different ones.
+To give players roughly equal time on each hero, track how many matches each
+player has played with each hero. Store the counts in the player's standing,
+as in the `heroes` array in the first example.
+
+`leastUsed(counts, prefer)` returns the index of the least played hero. It
+uses `prefer` to break a tie. Give the two sides different preferences so they
+can start with different heroes.
 
 ```ts
 const choice = leastUsed(fighter.standing.heroes, side === 0 ? 0 : 1)

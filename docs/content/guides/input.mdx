@@ -64,11 +64,10 @@ mod.OnInput(func(p mod.Player, pressed, released uint64) {
 
 A button is held from its press until its release.
 
-A spectating player does not have a hero of their own in play, so they press
-spectator buttons in place of the hero buttons: `specNext` and `specPrev` for
-the next and previous player, `specMode` for the camera mode and
-`specToggleTeam` for the jump key. Block them, as the next section shows, to
-replace the game's spectator controls with your own.
+Spectators control the camera. They use `specNext` and `specPrev` to switch
+players and `specMode` to change the camera mode. The jump key sends
+`specToggleTeam`. To supply your own spectator controls, block these inputs as
+shown below.
 
 ## Block and press
 

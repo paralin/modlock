@@ -67,10 +67,9 @@ for other players.
 | `scale` | Game units per Quake unit.                                                                                                                                            |
 | `step`  | For `MODEL_STEP`, the step module's path inside the build, such as `data/flight.wasm`. `modlock build` ships it from the project's `data/`.                           |
 
-Under `MODEL_QUAKEWORLD` the server moves the heroes by the model's rules, but
-each player's game still moves its hero by Deadlock's stock movement rules. So a
-player's game predicts its own movement the stock way, and the server corrects
-it.
+With `MODEL_QUAKEWORLD`, the server moves heroes according to QuakeWorld
+rules. Each client still predicts movement using Deadlock's rules. When the
+two disagree, the server corrects the hero's position.
 
 A movement model applies only to the players served by that mod. When multiple
 mods run side by side on the same host, each mod's model controls its own
@@ -196,9 +195,10 @@ the player and anyone they landed on.
 ]
 ```
 
-Each entry changes one stock definition, on the server only. Players' games keep
-reading their own stock definitions. So tooltips and parts of the HUD show the
-stock values, while play uses the changed ones.
+Each entry overrides one definition on the server. Clients still use the
+original definitions for tooltips and parts of the HUD. For example, if you
+shorten an ability's cooldown, players may still see the old duration in its
+tooltip.
 
 | Field        | Value                                                                                                                                                                                                          |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -439,10 +439,10 @@ player across sessions.
 ]
 ```
 
-A mod keeps one record of each declared type for each player, and it declares up
-to 8 types. It also declares the `persist` service. Each type has up to 32
-fields, and a record holds up to 8 KB. Hosts may also bound the manifest's size,
-so keep `mod.json` under 256 KiB for the hosts that use that limit.
+Declare the `persist` service and up to 8 record types. Each player gets one
+record per type. A type can have up to 32 fields, and each record can hold up
+to 8 KB. Some hosts also limit the manifest size, so keep `mod.json` under 256
+KiB for those hosts.
 
 | Kind          | Holds                                                            | Changes                    |
 | ------------- | ---------------------------------------------------------------- | -------------------------- |
@@ -452,44 +452,49 @@ so keep `mod.json` under 256 KiB for the hosts that use that limit.
 | `KIND_STRING` | Text of up to `maxBytes` bytes: 64 unless declared, at most 256. | `set`                      |
 | `KIND_TAGS`   | Up to 256 sorted tags of up to 32 bytes.                         | `insert`, `remove`         |
 
-`writers` is who may change a type's records. With `WRITERS_SERVERS`, the host
-takes changes only from a game server it trusts, for values that carry that
-trust. With `WRITERS_PLAYERS`, the host also takes the player's own choices.
+Use `writers` to control who can change records of this type. Choose
+`WRITERS_SERVERS` for values that only a trusted game server should update.
+Choose `WRITERS_PLAYERS` to let players save their own choices as well.
 
-`persist.get(player, 'stats')` answers `loading` until the record arrives, a
-frame or more later. Then it answers `loaded` with the record, or `unavailable`
-with the reason. A record that was never written loads empty.
+Loading a record takes at least one frame. During that time,
+`persist.get(player, 'stats')` returns `loading`. Once the request finishes,
+you get either `loaded` with the record or `unavailable` with the reason. A
+player who has never saved a record gets an empty one.
 
-`persist.update(player, 'stats', { roundsWon: { add: 1 }, longestHide: { max: 41
-} }, { key: roundId })` sends up to 32 changes, and the host applies either all
-of them or none. Changes merge into the record in place of replacing it, so when
-two servers update one player at once, the record keeps both updates. Of two
-`set`s, the later one wins. A `key` of up to 64 bytes makes a resent update
-count once, because the host keeps each record's last 64 keys. An update with an
-`add` needs a key, and the host refuses it without one.
+You can make up to 32 changes in one update. The call below increments
+`roundsWon` by one. It also sets `longestHide` to 41 if the previous record
+was lower.
 
-When the host answers that an update took too long, the host may still have
-applied it. Send it again with the same key, and do not act as if nothing was
-written. The host refuses the whole update, and leaves the record unchanged,
-when a change breaks its kind's rules, uses a field the type does not declare,
-or writes a field whose stored value is of another kind than `mod.json` now
-declares. It also refuses the whole update when the record would grow past its
-bound.
+`persist.update(player, 'stats', { roundsWon: { add: 1 }, longestHide: { max: 41 } }, { key: roundId })`
 
-If your mod keeps a `Player` object after its player leaves, the object cannot
-read or update a record. Its reads answer
-`unavailable`, and its updates are refused without being sent, even when another
-player has taken the slot. Each request includes the player's connection, and
-the host refuses a request whose connection is gone.
+The host applies all the changes together or rejects the entire update.
+Updates from two servers merge into the same record. If both servers use
+`set` on the same field, the later value wins.
 
-`modlock play` keeps the records itself, both in the sandbox and in the game. It
-writes one file per player in the project's `.modlock/persist/`, so the records
-survive a restart. In the game, `modlock play` learns the player in each slot,
-and their connection, as they join, and it refuses a bot's record. When a game
-host is too old to send the connection, `modlock play` refuses every persist
-call from that host, so that it never answers for whichever player happens to be
-in the slot. `modlock play` answers persist itself even with
-`--forward-services`.
+**If a request times out**, the host may already have saved the changes.
+Retry with the same `key`. Otherwise, a second attempt could count the same
+win twice. The host remembers the last 64 keys for each record. Each key can
+be up to 64 bytes long. The host rejects any update that uses `add` without
+a key.
+
+**If the host rejects an update**, the record stays unchanged. Check that
+the manifest declares every field, that each operation is valid for its
+field type and that the stored values still match the types in `mod.json`.
+The host also rejects updates that would exceed the record's size limit.
+
+A `Player` object belongs to one connection. After the player leaves, reads
+return `unavailable` and the mod rejects updates before sending them. This
+still holds if someone else takes the same slot. The host also checks the
+connection on each request and rejects requests for expired connections.
+
+In both the sandbox and the game, `modlock play` saves one file per player
+in `.modlock/persist/` under the project root. The files survive a restart.
+Even with `--forward-services`, `modlock play` handles these requests locally.
+
+In a game, `modlock play` tracks each player's slot and connection from the
+time they join. It rejects requests for bots. If an older host can't supply
+connection information, `modlock play` rejects all persistence requests from
+that host. A slot number alone could identify the wrong player.
 
 ## Placement
 
@@ -545,9 +550,10 @@ games.
 | `experimental` | With `true`, hyperline.gg badges the game as still in progress.                                                                                                 |
 | `unlisted`     | With `true`, hyperline.gg leaves the game out of the mod browser, for a game another page starts.                                                               |
 
-hyperline.gg sets a game's status (Draft, Live, Paused or Retired), its place on
-the Play page, and who it credits. So `publish` refuses a `games` entry that
-sets any of them. The mod's developers change the status on the mod's page.
+Developers set the game's status (Draft, Live, Paused or Retired) on the mod's
+page at hyperline.gg. The site also manages placement on the Play page and
+contributor credits. If a `games` entry tries to set any of these, `publish`
+rejects it.
 
 ### Page images
 

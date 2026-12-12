@@ -157,15 +157,15 @@ returns `false`.
 
 ## Follow a game action
 
-`followAction` calls your handler when the player uses one of the game's own
-actions, on whatever key they bound it to. So your mod can respond to the
-scoreboard action (Tab by default) without asking the player to learn a key of
-its own. Each press reaches the handler twice: once as `'pressed'`, and once
-more as `'released'` when the player lets go. If chat, the shop, a popup or the
-escape menu takes the player's input before they let go, the second call is
-`'cancelled'` instead. A press made while one of those overlays is open does not
-reach the handler at all. The game still performs the underlying action, so the
-scoreboard still opens.
+Use `followAction` to respond to a game action even if the player has changed
+the key binding. For example, you can show extra stats while the player holds
+the scoreboard key (Tab by default). The game still opens its own scoreboard.
+
+The handler receives `'pressed'` when the player presses the key and
+`'released'` when they let go. If chat, the shop, a popup or the escape menu
+takes focus while the key is down, the handler receives `'cancelled'` in place
+of `'released'`. Presses that begin while an overlay has focus never reach the
+handler.
 
 ```ts
 followAction(player, 'scoreboard', (player, phase) => {
@@ -390,20 +390,22 @@ handle active, and the active handle shows an outline. Each of those moves runs
 `onChange` with every value at once, and `onHold` receives it as a release. In
 Python the element is `range_`, and in Go it is `ui.Range`.
 
-In TypeScript, you can choose which control gets the keyboard. `focusOrder` on a
-button or an input sets its place in the game's keyboard and controller
-navigation, lowest first. `initialFocus` gives a control the keyboard when its
-menu opens. A button with `submits` is pressed when the player presses Enter in
-an entry of the same menu, after the entry's edit has been sent. So the player
-can type a name and press Enter to save it. Escape still closes the menu, and
-it does not call the mod.
+In TypeScript, set `initialFocus` on the control that should receive keyboard
+input when the menu opens. To choose the order in which keyboard and
+controller users move between buttons and inputs, set `focusOrder` on each
+control. Lower numbers come first.
+
+For example, to let a player type a name and press Enter to save it, set
+`submits` on the Save button in the same menu. The game sends the edited text
+before it activates the button. Escape closes the menu without calling your
+mod.
 
 ## Long lists
 
-A list shows more rows than an interface may hold as nodes, such as a
-leaderboard of every player, and the player scrolls through them. You draw
-every row from one template, whose text, images and variables refer to the
-row's fields as `{field}`:
+A leaderboard can contain more players than the interface can display at once.
+Use a scrollable list to show only the visible rows. Define one template for
+the whole list and refer to each row's text, images and variables with
+`{field}`.
 
 ```tsx
 <list
@@ -425,16 +427,18 @@ stores every row. The list renders only a virtualized window of visible rows and
 windows as the player scrolls, so a 10,000-row list has the same draw and
 client cost as a 100-row list.
 
-The library sorts an array of rows once, and when the rows are already in order,
-the sort takes one pass over them. A draw that passes the same `rows` array
-again costs only its window, even if draws in between did not include the list.
-So keep the array while its rows stay the same, and pass a new array to change
-them. Give the array the type `ListRow[]`. When its rows have properties that
-`ListRow` does not have, a WebAssembly build copies the array each time it is
-passed, and the library then sorts each copy again. In Go and Python, the
-library cannot tell that a draw passes the same array, so in those languages you
-make the rows once as a value, with `ui.NewRows` in Go or `ui.Rows` in Python. A
-draw that passes the same value again also costs only its window.
+Reuse the same `rows` array until the list changes. The library sorts the
+array once, in a single pass if it's already in order. On later draws it
+processes only the visible rows, even if you hid the list for a few frames.
+Pass a new array when the contents change.
+
+In TypeScript, declare the array as `ListRow[]`. If your rows have extra
+properties, the WebAssembly build copies the array on every call. The library
+treats each copy as a new list and sorts it again.
+
+In Go and Python, the library can't tell whether you're passing the same
+array. Create the rows once with `ui.NewRows` in Go or `ui.Rows` in Python.
+Reuse that value so subsequent draws process only the visible rows.
 
 `rowHeight` sets every row's height, from 1 to 1000 pixels, and the list's own
 `height` sets how much of the list shows. The template is a panel, label or
