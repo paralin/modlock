@@ -13,9 +13,10 @@ The player list covers every slot. Each connection includes the player, name,
 Steam ID, bot status, `away` flag and `generation`. The generation changes
 when a different player takes the slot.
 
-If a connection drops, the game marks the player as away and reserves the slot
-until they reconnect or the game ends. A returning player keeps the same
-generation. See [Joins and leaves](/guides/events#joins-and-leaves).
+If a player disconnects, the server marks them as away and reserves their
+slot for up to five minutes. If they return before the server releases the
+slot, their `generation` stays the same. See [Joins and
+leaves](/guides/events#joins-and-leaves).
 
 <Samples>
 
@@ -241,13 +242,13 @@ if err == nil && pawn != nil && pawn.GetHealth() > 0 {
 
 </Samples>
 
-## Move the hero through the match
+## Assign a hero and team
 
 Pick a hero and a team for a player using any [hero name](#heroes). Valid
 teams are `2` and `3`. The game spawns the selected hero on a later frame, and
 a single call does not always take effect.
 [`player.seat`](/guides/toolkit#seat-the-players) and
-[`Cast`](/guides/toolkit#keep-the-players-with-cast) retry until the hero
+[`Cast`](/guides/toolkit#manage-the-roster-with-cast) retry until the hero
 spawns. The sample picks Abrams on team `2`, respawns the hero, teleports it,
 freezes it, adjusts its souls and heals it.
 
@@ -291,7 +292,7 @@ _ = p.Heal(250)
 
 </Samples>
 
-## Start on the player's own hero
+## Use the player's preferred hero
 
 Deadlock's hero picker defaults to the last hero the player chose in the
 hideout. To use the same default when assigning heroes directly, call
@@ -391,12 +392,15 @@ game still counts them as playing. `spectateFrom` does this in four steps:
    roofs and out of reach on any map.
 4. It gives the player the free camera, from a position you choose.
 
-The movement keys and the mouse then fly the camera, not the hero. Call the
-function that `spectateFrom` returns to end the view. The player returns to
-their hero, the freeze and the hold end, and the hero goes back where it stood.
-Pass `false` to that function when the mod respawns or moves the hero itself,
-so the hero does not go back. Pass a fourth argument to `spectateFrom` to park
-the hero at a spot of your own.
+The player can now fly the camera with the movement keys and mouse. To give
+them control of their hero again, call the function `spectateFrom` returns.
+This releases the hold, unfreezes the hero and returns them to their
+original position.
+
+If your mod has already moved or respawned the hero, pass `false` to the
+returned function to keep the new position. To choose where the hero waits
+while the player spectates, pass that position as the fourth argument to
+`spectateFrom`.
 
 `spectateFrom` exists only in TypeScript, imported from `modlock/kit`. In the
 other languages, compose it from `holdModifierState`, `teleport`, `freeze`,
@@ -493,8 +497,8 @@ Python spells each call in `snake_case`, and Go capitalizes it.
 
 ## Heroes
 
-Every call that takes a hero, such as `selectHero`, `addBot`, `precache` and a
-Cast's want, accepts any of three names for the hero:
+You can use any of these names when you call `selectHero`, `addBot` or
+`precache`, or when you assign a hero with `Cast`.
 
 - the game's name, such as `hero_nano`;
 - that name without `hero_`, such as `nano`;

@@ -62,7 +62,9 @@ mod.OnInput(func(p mod.Player, pressed, released uint64) {
 
 </Samples>
 
-A button is held from its press until its release.
+To track how long a player holds a button, record the time when its bit
+appears in the press mask and check the time again when it appears in the
+release mask.
 
 Spectators control the camera. They use `specNext` and `specPrev` to switch
 players and `specMode` to change the camera mode. The jump key sends
@@ -71,8 +73,8 @@ shown below.
 
 ## Block and press
 
-Block buttons to take an action away, such as shooting during a countdown.
-Pressing buttons for a hero lets your mod act for it.
+During a countdown, use `player.blockInput` to keep players from firing. To
+simulate a button press on a player's behalf, use `player.press`.
 
 | Call                           | Effect                                         |
 | ------------------------------ | ---------------------------------------------- |

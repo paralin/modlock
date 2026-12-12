@@ -59,13 +59,10 @@ mod.OnDamage(func(hit *mod.DamageEvent) *mod.DamageResult {
 
 ## Block a hit
 
-To block a hit, return an object with `block` set to true from your `onDamage`
-handler. The blocked hit does not deal damage.
-Modes block hits for reasons such as these:
-
-- Protect a hero that just spawned.
-- Hold fire before a round starts.
-- Turn off friendly fire.
+Return an object with `block` set to `true` from `onDamage` to prevent the
+hit from dealing damage. For example, you can protect heroes for a few
+seconds after they spawn, disable damage during the countdown or turn off
+friendly fire.
 
 <Samples>
 

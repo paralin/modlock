@@ -31,16 +31,14 @@ short of memory.
 | runs past 500 ms of processor time | Still finishes. The host logs where its time went, warns the players in chat, and for five minutes lets any player restart the mod with `/restartmod`. |
 | runs past five seconds             | Stops the mod, as a crash does.                                                                                                                        |
 
-When a mod stops, the host removes what the mod placed and the interfaces it
-showed, and the mod stays stopped. The host warns the players in chat each
-minute until a player types `/restartmod` or a reload replaces the mod. A
-restart starts the same build in a new instance, the way a reload starts the new
-build in one.
+When a mod stops, the host removes its objects and interfaces. Every minute,
+players see a chat reminder that they can type `/restartmod` to start a
+fresh instance of the same build. The reminders stop when someone restarts
+the mod or the server loads a new build.
 
-A frame handler has a much smaller allowance than an event handler. When the
-mod's frames use more than half of the server's time, the mod skips frames to
-repay it. See
-[The frame budget](/performance/frame-budget).
+Frame handlers have a smaller time budget than other event handlers. If your
+mod uses more than half the server's time, the host skips some calls to your
+frame handler. See [The frame budget](/performance/frame-budget).
 
 ## Restart a running mod
 
@@ -113,8 +111,9 @@ func endRun() { _ = mod.HoldReload(false) }
 
 ## Hand state to the next build
 
-Some state should survive a reload, such as the round the game is on or the
-panels each player has open. Hand that state to the next build as handoff state:
+To resume the same round after a reload, save the round number with
+`handoff` and read it back with `handedOff`. Use the player versions of
+these calls for details like which panels a player has open.
 
 <Samples>
 

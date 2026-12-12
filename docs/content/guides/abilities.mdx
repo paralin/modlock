@@ -37,13 +37,17 @@ capitalize the first letter.
 
 ## Cooldown length
 
-The `cooldown` option on `setAbility` overrides the duration (in seconds) of
-each cooldown of that ability that starts after the call. For charge-based
-abilities, it sets the recharge time between casts. Passing `0` removes the
-cooldown, and a negative value restores the game default. An already-running
-cooldown keeps its end time; use `cooldownEnd` to adjust it. The override lasts
-for that ability on that hero until the mod stops or reloads, so reapply it
-after a hero change or `replaceAbility`.
+Set `cooldown` on `setAbility` to change how long the player has to wait
+between casts. For an ability with charges, this sets the recharge time. The
+value is in seconds. Use `0` to remove the cooldown or a negative value to
+restore the game's default.
+
+If the ability is already on cooldown, the current timer won't change. Use
+`cooldownEnd` to change when it expires.
+
+The override applies to that copy of the ability until the mod stops or
+reloads. Reapply it if the player changes heroes or you call
+`replaceAbility`.
 
 Each language sets a three-second cooldown like this:
 
@@ -57,11 +61,11 @@ Each language sets a three-second cooldown like this:
 Go's `Cooldown` is a `*float32`, so an option you do not set stays nil.
 `proto.Float32` comes from `google.golang.org/protobuf/proto`.
 
-## Game commands a mod claims
+## Commands for swapped abilities
 
-The game's built-in commands look up the hero's original ability for a slot, so
-they miss swapped abilities. A mod that swaps abilities intercepts those
-commands and handles each with the corresponding call:
+The game's built-in commands still look for the hero's original ability in
+each slot. If your mod replaces an ability, intercept these commands and
+call the corresponding function for the replacement.
 
 | Game command                               | Answer with    |
 | ------------------------------------------ | -------------- |

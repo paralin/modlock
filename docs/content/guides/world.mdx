@@ -80,10 +80,12 @@ Check the effect's `.vpcf` file before setting its color. It tells you which
 control point sets the color and whether each channel ranges from 0 to 1 or
 from 0 to 255.
 
-`color` and `tintPoint` send a colour as the game's own tint, with red, green and
-blue from 0 to 255. An effect that reads a colour from 0 to 1 gets values far
-above 1 and turns white. Send that effect its colour with `point`, as `x`, `y`
-and `z` for red, green and blue from 0 to 1:
+If an effect turns white when you tint it, check the channel range. `color`
+and `tintPoint` use values from 0 to 255. An effect that expects values
+between 0 and 1 will treat most of those values as full intensity.
+
+For those effects, use `point` instead. Set `x`, `y` and `z` to the red,
+green and blue values, each between 0 and 1.
 
 <Samples>
 
@@ -166,17 +168,17 @@ mod.OnStart(func([]string) {
 
 </Samples>
 
-## Forget objects when the world changes
+## After a map change
 
 By the time a new world loads, the game has already removed everything your mod
 placed. So in your world event handler, drop your references to the old objects
 and place new ones.
 
-## Hide a cue from chosen players
+## Hide effects and mute sounds
 
-A cue is a particle or a sound. `hideCues(rules)` hides the cues that come from
-the server from the players you choose. The underlying event still resolves as
-usual.
+Use `hideCues(rules)` to hide a particle effect or mute a sound for specific
+players. This changes what they see or hear when the server sends the cue.
+The game still processes the event that triggered it.
 
 Each rule matches one sound or one particle. A rule matches a sound by its event
 name, given in `sound`, or a particle by the 64-bit ID sent when creating the
@@ -184,8 +186,9 @@ particle, given in `particleId`. Optionally, `source` limits the rule to one
 source entity, and `viewers` lists the player slots to hide the cue from. A rule
 without `viewers` hides the cue from everyone.
 
-Each call replaces all active rules, so an empty call, `hideCues([])`, removes
-every rule and restores all cues.
+Each call replaces the entire set of rules. Call `hideCues([])` to let
+players see and hear new cues again. A particle you've already hidden stays
+hidden from that player until the game releases it.
 
 ```ts
 import { hideCues } from 'modlock'
@@ -197,12 +200,11 @@ hideCues([
 ])
 ```
 
-A particle hidden from a player stays hidden from them until the game
-releases the particle. The player's own client predicts some cues, such as the
-parry they press themselves. Those cues never come from the server, so
-a rule cannot reach them.
+Some effects play immediately on the player's own client, such as the cue
+when they parry. The server never sends those cues, so `hideCues` can't
+suppress them.
 
-In Luau, pass a particle name as a decimal string, because a Luau number cannot
+In Luau, pass the particle ID as a decimal string, because a Luau number cannot
 hold every 64-bit value.
 
 ## Every call

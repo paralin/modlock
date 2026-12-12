@@ -77,11 +77,10 @@ mod.Sequence(func(run int) (time.Duration, bool) {
 
 Each call returns a timer with `finished` and `cancel()`.
 
-- Timers count the game's clock, so pausing the game pauses them. They keep
-  running across a map change.
-- A timer runs on the first frame at or after its time, and at most once per
-  frame. Because of this, the frame rate sets a timer's precision. When a
-  repeating timer falls behind, it skips the runs it missed.
+- Timers keep running across map changes.
+- A timer runs on the first frame at or after its deadline. If a repeating
+  timer comes due three times between frames, it runs once on the next
+  frame and skips the other two calls.
 - Timers due on one frame run in the order they came due.
 - A timer that you create inside a callback first runs on the next frame.
 - When a callback throws, only its own timer ends, and the mod logs

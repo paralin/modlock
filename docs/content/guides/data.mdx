@@ -96,9 +96,9 @@ mod.OnSettingChanged(func(p mod.Player, key, value string) {
 
 ## Metrics
 
-A metric is a running total for each player. It is a count, a sum or a
-maximum. Declare it in [`mod.json`](/reference/manifest#metrics), then add to
-it. The optional label splits one metric into several totals.
+Declare a metric in [`mod.json`](/reference/manifest#metrics) to keep a
+count, sum or maximum for each player. Use a label if you want separate
+results for the same metric, such as a kill count for each hero.
 
 <Samples>
 
@@ -236,10 +236,12 @@ mod.Command("top", func(p mod.Player, args string) {
 | `reportMatch(board, places, done, options?)`          | Reports the enrolled players' places together. Ties share a place.      |
 | `readBoard(board, read, done)`                        | Delivers a page of standings on a later frame. The default is all time. |
 
-Pass a stable `key` per round or run when you report multiple results for the
-same player and board, so that retries after lost replies or reloads are
-deduplicated. If you omit `key`, the report overwrites that player's single
-result for the current match.
+If a player can finish several runs in one match, give each run its own
+`key`. Reuse that key if you retry the report after a lost reply or a
+reload. Otherwise the board could count the same run twice.
+
+Without a `key`, each report replaces the player's previous result on that
+board for the current match.
 
 In Python these calls are written in `snake_case` and take their options as
 keyword arguments. In Go they are written `Player.ReportScore`, `ReportMatch`

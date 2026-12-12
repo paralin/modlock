@@ -97,11 +97,13 @@ watched player's client sends nothing, the player still has an entry in
 
 ## Devices
 
-`frame.controllers` has one entry for each watched player. Each entry has the
-`player`, a `stream` value that says whether the values are live, and
-`controllers`, the list of that player's devices. Each item in an entry's
-`controllers` list is one device. Its `info` stays fixed while the
-device is attached, and its `state` changes each frame.
+Look up the player in `frame.controllers`. Each watched player has one entry
+with three fields. `player` identifies them, `stream` tells you whether the
+input is live, and `controllers` lists their devices.
+
+For each device, `info` describes the hardware and stays the same until the
+player disconnects it. Read `state` each frame to see which buttons they're
+pressing and how far they've moved the sticks.
 
 | Field                       | Contains                                                                                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

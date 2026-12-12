@@ -117,7 +117,7 @@ writes them in `snake_case`, and Go capitalizes them. Two Go names differ: a
 | `abilityBarPresses(player, onPress?)`         | Call `onPress` for each click on the game's ability bar, by slot. See [Abilities](/guides/abilities).                                                                                                                                                                                                           |
 | `followAction(player, action, onPhase?)`      | Call `onPhase` on each use of a game action, `'scoreboard'` or `'extraInfo'`, on whichever key the player bound it to: `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action).                                                                                      |
 | `followOverlay(player, onChange?)`            | Call `onChange` with which of the game's overlays has the player's input, such as `'chat'`, `'shop'` or `'escapeMenu'`, and with `'none'` once the game has the input back. See [Follow the stock overlays](#follow-the-stock-overlays).                                                                        |
-| `followPlacement(player, onPlace?)`           | Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Place by the screen](#place-by-the-screen).                                                                                                                                                   |
+| `followPlacement(player, onPlace?)`           | Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Position panels on screen](#position-panels-on-screen).                                                                                                                                                   |
 | `inHudFrame(player, on)`                      | Draw the interface inside the HUD's frame. On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.                                                                                                                                                        |
 | `abilityDisplay(viewer, rows?)`               | Show a viewer the abilities you list for each player on the Tab screen and the viewer's ability bar, where the game would show a replaced ability as the one it replaced. Calling it without rows brings back the game's own.                                                                                   |
 | `cursorFree(player)`                          | Read whether the player's cursor is up now, whether your mod or the player put it there.                                                                                                                                                                                                                        |
@@ -128,24 +128,20 @@ writes them in `snake_case`, and Go capitalizes them. Two Go names differ: a
 
 ## The cursor
 
-`freeCursor(player, true)` shows the player's mouse cursor, so they can click
-your panels without holding Tab. While the cursor is up, a click on one of your
-mod's panels goes to that panel, and the hero does not shoot. A click anywhere
-else on the screen fires the weapon as usual. Moving the mouse still turns the
-camera, and the movement keys still move the hero. `hide(player)` and
-`freeCursor(player, false)` both put the cursor away and give the mouse back to
-aiming.
+Call `freeCursor(player, true)` so players can click your menu without
+holding Tab. A click on a panel goes to the panel. If they miss the panel,
+their hero fires as usual.
 
-If the player should not shoot while your screen is open, block the fire buttons
-with `player.blockInput` when you show it, as `openPicks` does above. Then
-release them in the same function that hides the screen, as `closePicks` does,
-so the player can shoot again as soon as the screen is gone. `blockInput` takes
-any of the game's buttons, so the same call can also stop jumping, crouching,
-dashing, abilities and items. It cannot stop the player from turning the camera
-or walking, because the game reads those from the mouse and movement axes, not
-from the buttons. To hold the hero in place while the screen is open, call
-`player.freeze(true)`, which also keeps the hero from taking damage, and
-`player.freeze(false)` when the screen closes.
+To prevent accidental shots, block the fire buttons with `player.blockInput`
+when you open the menu. Release them when you close it, as `openPicks` and
+`closePicks` do above. Either `hide(player)` or `freeCursor(player, false)`
+hides the cursor.
+
+You can block other buttons too, including jump, crouch, dash, abilities and
+items. Players can still walk and turn the camera because the game reads
+movement and mouse input separately. To keep the hero in place, call
+`player.freeze(true)` and undo it with `player.freeze(false)` when the menu
+closes. A frozen hero also can't take damage.
 
 The player can also dismiss the cursor with the game's own keys. Once dismissed,
 it stays hidden—even across redraws—until your mod calls
@@ -196,7 +192,7 @@ followOverlay(player, (player, overlay) => {
 })
 ```
 
-## Place by the screen
+## Position panels on screen
 
 You place a root element with its own `style`. `horizontalAlign` and
 `verticalAlign` pick the edge or corner it sits against, and `margin` sets the
@@ -237,16 +233,15 @@ followPlacement(player, (player, { screen, hud, measured }) => {
 
 ## Replace the top bar
 
-The game's top bar shows each player's portrait. Under the portrait it shows
-the player's chat line for a few seconds, and it shows a mark while their voice
-plays. A mode that hides the top bar to draw its own scoreboard would lose those
-chat lines and voice indicators; these two calls restore them.
-`showSpeakers` shows who is talking, and `showChatLines` shows the chat lines as
-subtitles. Each subtitle sits low in the middle of the screen, a little above
-the ability bar, and shows the speaker's small portrait, their name in their
-team's color and the line itself, on a slim translucent band. The subtitles
-hide while the player has the game's chat box open, because the chat box shows
-the same history. Call both when the mod loads:
+If you hide the top bar to make room for your scoreboard, players lose the
+chat messages and voice indicators under each portrait. Call `showSpeakers`
+and `showChatLines` when your mod loads so players can still tell who's
+talking and read chat.
+
+`showChatLines` displays subtitles just above the ability bar in the center
+of the screen. Each line includes a small portrait, the speaker's name in
+their team color and the message on a translucent background. The subtitles
+disappear while the chat box is open.
 
 ```ts
 import { hideHudForAll, showChatLines, showSpeakers } from 'modlock'
@@ -274,25 +269,23 @@ to all shows to everyone. A command such as `/help` does not show.
   portrait's `hero` (0 hides the portrait), a `note` to show after the name, and
   whether the speaker is `out`.
 
-`showSpeakers` stacks a row at the left edge of the screen for each player the
-viewer hears. Each row shows the speaker's portrait in a green ring, their name
-and the voice icon. A row stays for a moment after the voice stops, so it does
-not blink off in a pause between words. The rows stay in slot order, so the
-stack does not reorder as people talk over each other. The player's own game
-shows and hides each row from the voice marks on the hidden top bar, so your mod
-does not have to act when a voice starts or stops. `{ scale }` sizes the rows,
-and `{ speaker }` takes the same function as `showChatLines`, so a player looks
-the same in both.
+`showSpeakers` lists the players you can hear along the left edge of the
+screen. Each row has a portrait with a green ring, the player's name and a
+voice icon. Rows stay in slot order when several people talk at once. They
+linger briefly so they don't flicker between words.
 
-The library draws the chat lines and the speakers as layers of their own, over
-whatever interface your mod shows each player, in the same way it draws toasts.
-So a line arriving or leaving redraws only the lines, and your mod does not
-redraw anything for it.
+The client reads the voice indicators on the hidden top bar, so your mod
+doesn't need to track when someone starts or stops speaking. Use `{ scale }`
+to resize the rows. You can pass the same `{ speaker }` function to both
+calls to keep names and portraits consistent.
+
+Like toasts, chat and voice indicators each have their own layer over your
+interface. When a chat line expires, only the chat layer needs to redraw.
 
 Per-player `hideHud` calls add to `hideHudForAll`, and `hide(player)` does not
 unhide any HUD parts.
 
-## Style it
+## Style properties
 
 These style properties work on `panel`, `label`, `image`, `hero`, `button` and
 `layout`:
@@ -511,9 +504,12 @@ while. Each player can have one document input and one document output for each
 mod. Each can contain at most 262,144 UTF-8 bytes (256 KiB), while an ordinary
 `<entry>` keeps its short limit.
 
-Each submission ends in exactly one callback. When the whole document arrives,
-it reaches `onSubmit(player, text)`. Any other ending calls
-`onFailure(player, failure)` with one of these reasons:
+Keep the form on screen until the transfer finishes. If your mod removes or
+replaces it during a transfer, neither callback runs.
+
+Otherwise, the mod gets exactly one callback. `onSubmit(player, text)`
+receives the complete document. If the transfer fails, `onFailure(player,
+failure)` tells you why.
 
 - `tooLarge`: the draft was past the limit.
 - `expired`: the transfer did not finish in time.
@@ -523,8 +519,7 @@ it reaches `onSubmit(player, text)`. Any other ending calls
 A transfer has 20 seconds plus its sending time, which is about one second for
 each 14,400 bytes, so a full-size document has about 38 seconds. Show the player
 the outcome from these callbacks, because the renderer knows only that it sent
-the draft. When your mod replaces or removes the form during a submission, the
-submission ends without a callback.
+the draft.
 
 Check the document's contents in your mod, and ask the player to confirm before
 your mod replaces a saved record with it. The host checks that the sending

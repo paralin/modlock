@@ -44,17 +44,19 @@ If the host supplies no `Layouts`, the interface renders without the sheets.
 If a sheet fails to load, the game logs the failure and still draws the
 interface.
 
-## Hand values to a layout
+## Pass data to a layout
 
-Your mod passes values to a layout either via the `<layout>` element's `data`
-prop or via routes. `route(player, 'scores', scores)`
-hands its value to every layout your mod shows that player, so several layouts
-share one value without a parent passing it down. A value travels as JSON, and
-the layout sees a change only when your mod sends a different value.
-`route(player, name, undefined)` removes the route. Go's `ui.Route` takes the
-value as JSON text, and an empty text removes the route. The layout file
-includes the library `scripts/modlock/layout.js` in its `<scripts>` block, ahead
-of its own script, and the script reads the values with it:
+For a value that only one layout needs, use the `data` prop on `<layout>`.
+If several layouts show the same score, call `route(player, 'scores',
+scores)` once. Every layout your mod shows that player can then read
+`scores`.
+
+Modlock sends values as JSON and updates the layout only when the value
+changes. To remove a route, call `route(player, name, undefined)`. In Go,
+`ui.Route` takes JSON text, and an empty string removes the route.
+
+In the layout's `<scripts>` block, load `scripts/modlock/layout.js` before
+your own script. Then register a handler for each value you need.
 
 ```xml
 <scripts>
@@ -122,12 +124,11 @@ none of its scripts, so a press happens only in the game.
 
 ## Bind named panels
 
-A layout can keep its fonts, art and localized text from its file while the mod
-sets the text, visibility, classes, style or image of a few of its panels.
-`bindings` maps a panel's `id` to the properties your mod sets on that panel.
-For each panel, the renderer sets some of the panel's properties, or your mod's
-`onPress` handler receives the panel's presses, so the layout does not need a
-script. Each property works as it does on an element:
+If you just need to update a price or handle a click on a Buy button, you
+can do that without writing a layout script. Use `bindings` to match each
+panel's `id` to the properties you want to change or the `onPress` handler
+you want to run. The layout file can still supply the fonts, artwork and
+localized text.
 
 - `text` replaces a label's words, and `token` with `variables` replaces them
   with the game's text in the player's language, as a `<label>`'s `token` and

@@ -101,12 +101,13 @@ _, _ = entity.PointClientuiWorldPanel.Create(&mod.EntityOptions{Position: positi
 
 </Samples>
 
-Panels that the map places, rather than ones your mod creates, are initialized
-before the addon digest exists, so update their layout path with `writeField`
-(which also expands `{addon}`, as `create` does in key values). Run the write on
-`onWorld`, because mods start before map entities spawn. Each write
-triggers a full entity update to connected clients and causes a brief hitch, so
-only write the layout path when it changes:
+If the panel is part of the map, the game sets it up before the addon name
+is known. Wait for `onWorld` so the panel exists, then update its layout
+path with `writeField`. Both `writeField` and `create` expand `{addon}` for
+you.
+
+Write the path only when it changes. Each write sends a full entity update
+to every connected client, which can briefly interrupt play.
 
 <Samples>
 
@@ -166,10 +167,11 @@ mod.OnWorld(func(mapName string) {
 [`world-panel`](https://github.com/paralin/modlock/tree/master/examples/world-panel)
 is the complete mod that these samples come from.
 [`inventory`](https://github.com/paralin/modlock/tree/master/examples/inventory)
-draws a scripted bag through the [layout element](/guides/layouts). The player
-drags items with the freed cursor, the script sends each move as a console
-command, and the mod answers with the new slots. The mod's style sheet styles
-the frame and slots, and a class that the mod adds fades the bag in.
+uses a [layout](/guides/layouts) to draw an inventory. When the player drags
+an item with the cursor, the layout script sends a console command to the
+mod. The mod replies with the updated slots. The style sheet defines how the
+frame and slots look, including the fade-in effect the mod triggers by
+adding a class.
 
 Layouts that load scripts or bind event handlers execute code on players'
 clients, so publishing services may hold them for review unless the creator is

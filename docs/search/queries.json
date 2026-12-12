@@ -50,7 +50,7 @@
   {
     "query": "upgrade_ability",
     "kind": "exact",
-    "expect": "/guides/abilities#game-commands-a-mod-claims"
+    "expect": "/guides/abilities#commands-for-swapped-abilities"
   },
   {
     "query": "PRE_UNIT_HEALED",

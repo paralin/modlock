@@ -68,21 +68,20 @@ does.
 
 ## In the game
 
-To test a whole round in the game, build the test into the mod. When you start
-it with `modlock play -- probe`, the mod seats bots with `addBot` and plays the
-round. Then it checks the outcome, logs PASS or FAIL and quits with
-`serverCommand('quit')`, as
-[`examples/arena`](https://github.com/paralin/modlock/blob/master/examples/arena/probe.ts)
-does.
+For a full round, build a test called a probe into your mod. For example,
+[the arena
+probe](https://github.com/paralin/modlock/blob/master/examples/arena/probe.ts)
+seats bots with `addBot`, plays a round, checks the result and logs PASS or
+FAIL before calling `serverCommand('quit')`. Start it with `modlock play --
+probe` from the example directory.
 
-A probe is a test built into your mod that runs a round, checks the outcome
-and logs PASS or FAIL. In TypeScript, `ProbeRun` tracks the progress of an
-integration probe that has several steps. Call `tick` on each frame with the
-frame's time in seconds, the label of the current step and a predicate. The
-predicate returns `true` when the step is done, so the run advances, an error
-string to fail the run, or `false` to keep waiting. `ProbeRun` logs each step
-transition once, fails on timeout, and logs `<name> probe PASS` or `FAIL`
-before quitting:
+In TypeScript, use `ProbeRun` for a test with several steps. On each frame,
+call `tick` with the time in seconds, the current step's label and a
+function that checks whether the step is complete. Return `true` to advance,
+`false` to wait another frame or an error string to fail the test.
+
+`ProbeRun` logs each step once and fails the test if it times out. Before
+quitting, it logs `<name> probe PASS` or `FAIL`.
 
 ```ts
 const run = new ProbeRun('Duel', 120)

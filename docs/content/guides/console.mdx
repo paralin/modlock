@@ -87,11 +87,10 @@ console.Apply(append(console.Arena(), console.CitadelAllowDuplicateHeroes.To(tru
 
 ## Record a replay
 
-Hyperline does not record the games it hosts, so a mod that wants a replay
-records one itself. Turn on SourceTV, then start the recording under a name
-made of letters, digits, `-` and `_`. Give each recording its own name, such as
-one made from the mod's slug and a round number, so one recording never
-overwrites another:
+Hyperline doesn't record matches automatically. To save a replay, enable
+SourceTV and start recording. Use a unique name for each recording so you
+don't overwrite a previous match. For example, combine the mod's slug with
+the round number. Names can contain letters, digits, `-` and `_`.
 
 <Samples>
 
@@ -163,8 +162,8 @@ Setting `tv_delay` to 0 records play as it happens.
 `tv_stoprecord` ends the recording. Without it, the recording ends when the map
 or the server does.
 
-Start the recording from a setting players choose, so a lobby records only when
-its leader asks.
+Give the lobby leader a setting to turn recording on. Start recording only
+if they enable it.
 
 The recording is saved as `citadel/<name>.dem` on the host running the match.
 For a lobby hosted on the leader's PC, the leader has the file. For a

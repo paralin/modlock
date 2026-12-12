@@ -13,12 +13,12 @@ the other helpers from `modlock`.
 | ------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------- |
 | [`seat`](#seat-the-players)           | Gives a player a hero on a team, without a team or hero screen.                                | All        |
 | [`setFreeForAll`](#play-free-for-all) | Makes every hero an enemy of every other.                                                      | All        |
-| [`Cast`](#keep-the-players-with-cast) | Tracks human players and maintains their assigned heroes, teams and respawn delays. | All        |
+| [`Cast`](#manage-the-roster-with-cast) | Tracks human players and maintains their assigned heroes, teams and respawn delays. | All        |
 | [`Stragglers`](#clear-stragglers)     | Kicks players stuck joining and kills heroes left without a player.                            | TypeScript |
 | [`vector`](#vectors-and-hud-text)     | Measures and combines points, and turns heroes to face them.                                   | TypeScript |
 | [`format`](#vectors-and-hud-text)     | Writes numbers as a HUD shows them.                                                            | TypeScript |
 | [`ground`](#find-the-floor)           | Finds the floor under a point. Every language has `trace`, which `ground` is built on.         | TypeScript |
-| [`RaceGate`](#stand-a-race-gate)      | Stands a glowing gate across a lane.                                                           | TypeScript |
+| [`RaceGate`](#place-a-race-gate)      | Places a glowing gate across a lane.                                                           | TypeScript |
 | [`frameClock`](#time-your-frames)     | Shows which part of your mod takes the time in a slow frame.                                   | TypeScript |
 
 ## Seat the players
@@ -70,7 +70,7 @@ the player leaves.
 Each call affects one player and returns `false` for an empty slot. To split
 players between teams, choose the team for each player in the join handler.
 
-`seat` uses [`Cast`](#keep-the-players-with-cast) internally. Use `Cast`
+`seat` uses [`Cast`](#manage-the-roster-with-cast) internally. Use `Cast`
 directly if you need to track state for each player or change their assigned
 hero, team or respawn delay during a match.
 
@@ -158,11 +158,11 @@ free-for-all. `setTeamSeating(true)` also seats new players on the smaller team,
 without a team screen or hero picker, but it leaves friendly fire and team
 changes at the game's normal settings.
 
-## Keep the players with Cast
+## Manage the roster with Cast
 
-`Cast` maintains a member record for each joined human player and applies their
-desired hero, team, and respawn delay. This cast welcomes each player, seats
-them on any hero, and respawns fallen heroes after 3 seconds:
+Use `Cast` to keep track of each human player's hero, team and respawn
+delay. In this example, the mod welcomes each player, accepts any hero and
+respawns them three seconds after they die.
 
 <Samples>
 
@@ -327,20 +327,25 @@ below it. `ground` traces straight down through solid and player clip, from 64
 units above the point to 1024 below. The `above`, `below` and `layers` options
 change the reach.
 
-`trace(options)` returns how a line ended, keyed by case: `{ hit }` holds where
-it first hit something, `{ miss }` means it reached its end, and
-`{ unavailable }` holds the `reason` the host could not trace, such as before
-world collision is ready. Test `'hit' in result`, so that a trace the host
-could not run never reads as open space. `trace` returns `undefined` only for
-invalid options.
+If you need to know why a trace failed, use `trace(options)`. A `hit` tells
+you where the line first struck something. Only a `miss` means the line was
+clear all the way to the end.
 
-## Stand a race gate
+First check that you got a result. Invalid options are the only reason
+`trace` returns `undefined`. Then check for `'hit' in result` before using
+the hit position. If the host couldn't run the trace, check
+`result.unavailable.reason` to find out why. For example, the world may
+still be loading its collision data.
 
-`RaceGate.stand` stands a checkpoint or finish gate across a lane. The gate is
-made of thin glowing lines inside a racing checker band, Tron cyan by default.
-`foot` is the road point under the middle of the opening, and `yaw` is the
-direction in degrees that a runner passes through. Precache `raceGateResources`
-in `onStart`:
+## Place a race gate
+
+Call `RaceGate.stand` to place a checkpoint or finish gate across a lane.
+Set `foot` to the point on the road directly under the center of the
+opening. Set `yaw` to the direction runners will face as they pass through,
+in degrees.
+
+The gate has a checkered border with thin glowing lines inside it. The
+default color is cyan. Precache `raceGateResources` in `onStart`.
 
 ```ts
 import { ground, onStart, precache } from 'modlock'

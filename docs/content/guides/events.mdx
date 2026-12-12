@@ -136,10 +136,15 @@ A player slot of `-1` means the target was a non-player unit.
 | `onSettingChanged(handler)`                         | When a player changes a setting outside the mod.                                           |
 | `watchProjectiles(options)`, `onLaunch`, `onImpact` | On a watched projectile's first frame, and on its impact.                                  |
 
-## A player's stages
+## When to use `onPlayerJoin` and `onSpawn`
 
-Use `onPlayerJoin` to welcome a player and `onSpawn` to equip or move their
-hero. A player can read a welcome message while they're still choosing a hero.
+Send a welcome message in `onPlayerJoin`. If you want to equip or teleport
+the hero, wait for `onSpawn`. The player may still be choosing a team or
+hero when they join, and even
+[`player.seat`](/guides/toolkit#seat-the-players) can take another frame to
+spawn the hero. A teleport will fail in the meantime.
+
+Remember that `onSpawn` runs on every respawn, too.
 
 | Stage      | What is true                                                                                              | How the mod sees it                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -148,11 +153,6 @@ hero. A player can read a welcome message while they're still choosing a hero.
 | In play    | The player's hero is alive in the world, so the mod can move it, equip it and read it.                    | `onSpawn`, again on each respawn.                                          |
 | Away       | The connection dropped, and the game holds the seat, hero and team for the player's return.               | `onPlayerAway`, then `onPlayerReturn` if they come back. `away` is true.   |
 | Left       | The game released the player's slot or the mod stopped serving them.                                                  | `onPlayerLeave`, once for each join.                                       |
-
-A player may still be choosing a team or hero when `onPlayerJoin` runs. Even
-if you skip both menus with [`player.seat`](/guides/toolkit#seat-the-players),
-the hero can take another frame to appear. A teleport will fail until then.
-Put it in `onSpawn` to run it on the first spawn and every respawn.
 
 Bots join as soon as you add them.
 
@@ -623,10 +623,10 @@ mod.OnPing(func(ping *mod.PingEvent) *mod.PingResult {
 
 </Samples>
 
-The handler runs synchronously during ping processing, so it must return
-immediately; defer other work, such as sending a chat message, with a timer. If
-any handler blocks the ping, the ping is blocked. Otherwise, `muteVoice` lists
-from all handlers are combined.
+Your handler must return immediately because the game waits for it before
+delivering the ping. Use a timer to send a chat message afterward. If any handler blocks the
+ping, the game discards it. Otherwise it combines the `muteVoice` lists from
+all handlers.
 
 | Field     | Meaning                                                                     |
 | --------- | --------------------------------------------------------------------------- |

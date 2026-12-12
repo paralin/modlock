@@ -123,18 +123,17 @@ its files directory is under Modlock's configuration directory:
 A server operator can replace a file that your mod includes by putting a file
 of the same name in that directory.
 
-The files your mod writes can take up to 4 MiB together, and the host refuses a
-write that would go past that.
+Your mod can store up to 4 MiB of files per host. The host rejects any write
+that would put the total over that limit.
 
-Each host has its own files, so your mod should treat a missing file as a reason
-to use a fallback value in your code, not as an error.
+A file you saved on one host won't be there when you play on another. Supply
+a default in `data/` or handle the missing file in your code.
 
 ## Structured files
 
-The host passes each file's contents to your mod as a string and never parses
-them.
-So you choose the format, and you bundle a parser for it. This TypeScript mod
-stores its areas in YAML and imports the `yaml` package to read them:
+When you call `readFile`, you get the contents as a string. Bundle a parser
+for the format you choose. For example, this TypeScript mod uses the `yaml`
+package to read the areas players have drawn.
 
 ```ts
 import { parse, stringify } from 'yaml'

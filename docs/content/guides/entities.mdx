@@ -169,10 +169,12 @@ _, _ = mod.SpawnNpc(&mod.NpcOptions{
 
 </Samples>
 
-The entities module has a type for each server entity class. Each type has a
-getter and a setter for each field, except string fields. In Go, each field's
-method drops the field's `m_` prefix. In Go, to reach a base class's fields,
-convert the entity to the base class. Each sample adds 50 to the pawn's health:
+The `entities` module gives you a type for each server entity class, with
+getters and setters for every field except strings. The examples below add
+50 health to a pawn.
+
+In Go, drop the `m_` prefix when you call a field's method. If the field
+belongs to a base class, convert the entity to that class first.
 
 <Samples>
 
@@ -291,10 +293,10 @@ if err == nil {
 
 </Samples>
 
-The sample passes `subclass` because `npc_trooper_boss` requires a game data
-entry on spawn. Without it, the host looks up `npc_trooper_boss` by default,
-which does not exist and would crash the server, so the host rejects the call
-and suggests a valid subclass.
+A Guardian needs a `subclass` because the game looks up its stats when it
+spawns. By default, the game looks for an entry named `npc_trooper_boss`.
+That entry doesn't exist. To prevent a server crash, the host rejects the
+call and suggests a valid subclass.
 
 Each value you pass to `fireInput` must already have the type its input takes,
 because an input does not convert text. `Alpha` takes an integer, and `Color`
@@ -442,7 +444,9 @@ With `transmitAlways`, the server sends the entity to every client. The option
 overrides the game's rule
 that never sends an entity without a model.
 
-When a player leaves, the host drops their slot from the slots each entity is
-shown to, so the next player in that slot does not receive the entity. When the
-entity is removed, the host drops the slots it is shown to. Each entity parented
-to it needs its own call.
+Visibility applies to one entity at a time. If you attach a child entity,
+set its visibility separately.
+
+When a player leaves, the host removes their slot from each entity's viewer
+list. Whoever takes that slot won't inherit access. The host discards the
+list when it removes the entity.
