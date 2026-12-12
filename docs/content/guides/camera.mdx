@@ -48,33 +48,33 @@ The `?.` handles the case where the player has no active pawn and
 
 | Option            | What it does                                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tracks`          | A curve for each param: `distance`, `fieldOfView`, `target`, `verticalOffset`, `horizontalOffset`.                                                                                     |
-| `relative`        | Adds each curve to the param's usual value, so end each curve at zero.                                                                                                                 |
+| `tracks`          | A curve for each setting: `distance`, `fieldOfView`, `target`, `verticalOffset`, `horizontalOffset`.                                                                                     |
+| `relative`        | Adds each curve to the setting's usual value, so end each curve at zero.                                                                                                                 |
 | `loop`            | Plays the curves again until `cancel()`.                                                                                                                                               |
 | `rate`            | How many lerps a second the host sends for a sampled span. 30 by default. The Ease table below lists which eases are sampled.                                                          |
 | context, priority | A move takes a context of its own unless you pass one. When moves in two contexts overlap, the one with the higher `priority` plays, and the camera returns to the other when it ends. |
 
 `playCamera` returns a handle with `duration` and `cancel()`, or `undefined` if
-the player lacks an active pawn. Each param snaps back to its default value
+the player lacks an active pawn. Each setting snaps back to its default value
 when its curve ends, so end each curve at rest.
 
 ## Curves
 
-The functions in the `curve` namespace build curves. A curve is a list of spans,
-and every builder returns a curve, so you can pass one builder's result to
-another:
+A curve describes how a setting changes over time. Each builder in `curve`
+returns a list of spans, so you can combine curves. In the first example,
+`curve.chain` joins two moves with a two-second pause between them.
 
 | Call                                                                 | What it builds                                                                                                           |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `curve.line(from, to, seconds, ease?)`, `curve.hold(value, seconds)` | A move from one value to another, or a value held.                                                                       |
-| `curve.keyframes(keys, { smooth? })`                                 | Through `{ at, value, ease? }` keys, straight or on a spline.                                                            |
-| `curve.through(points, { speed, ease?, smooth? })`                   | Through points at a speed, each move as long as its distance.                                                            |
-| `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Around a point, for the `target` param; a spiral when rising.                                                            |
+| `curve.line(from, to, seconds, ease?)`, `curve.hold(value, seconds)` | Interpolate between two values or hold one value for a fixed time.                                                                       |
+| `curve.keyframes(keys, { smooth? })`                                 | Interpolate between `{ at, value, ease? }` keys using straight lines or a smooth spline.                                                            |
+| `curve.through(points, { speed, ease?, smooth? })`                   | Each segment takes its length divided by `speed` in seconds.                                                            |
+| `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Move `target` in a circle around a point. Set `rise` to make it spiral upward.                                                            |
 | `curve.wave({ amplitude, frequency, duration, decay? })`             | Swings either side of zero, shrinking with `decay`.                                                                      |
 | `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Chains, repeats, reverses, or ping-pongs (forward then backward) curves.                                                 |
 | `curve.durationOf(c)`, `curve.valueAt(c, seconds)`                   | How long a curve plays, and its value at a time.                                                                         |
-| `cameraPulse`                                                        | Moves a param out, holds it and brings it back, for example to pull the camera back while an ability charges.            |
-| `cameraShake`                                                        | Shakes one param.                                                                                                        |
+| `cameraPulse`                                                        | Moves a setting away from its starting value, holds it and brings it back, for example to pull the camera back while an ability charges.            |
+| `cameraShake`                                                        | By default the camera shakes horizontally at 8 Hz and gradually settles.                                                                                                        |
 
 | Ease                                                                    | Plays as                                                                                                                                                               |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

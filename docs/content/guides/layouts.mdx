@@ -28,13 +28,15 @@ mod stops.
 
 ## Style sheets
 
-`sheet('hud.css')` adds a sheet from `content/styles/` to every interface the
-mod shows. When two sheets set the same property, the later sheet wins. In
-TypeScript, `import './content/styles/hud.css'` builds to the same call, and the
-build refuses a sheet outside `content/styles/`. An element gets classes from
-the sheet through its `class` attribute, as in `class="board gold"`. Changing an
-element's classes runs the sheet's transitions. The element's inline style wins
-over a class.
+To use `content/styles/hud.css` across all of your mod's interfaces, call
+`sheet('hud.css')`. In TypeScript, `import './content/styles/hud.css'`
+compiles to the same call. The build rejects sheets outside
+`content/styles/`.
+
+Use `class="board gold"` to apply both classes to an element. Changing the
+`class` attribute triggers any transitions defined in the sheet. If two
+sheets set the same property, the later sheet wins. An inline style
+overrides both.
 
 For each style sheet, the build generates a layout that loads just that sheet.
 The game loads this layout into the root panel, so style sheets work wherever

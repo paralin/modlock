@@ -22,7 +22,7 @@ guardian?.inputAlpha(128)
 guardian?.inputColor(0x00ff00ff)
 ```
 
-The same creation in Go:
+In Go, use the constructor for the Guardian’s designer name.
 
 ```go
 boss, err := entity.NpcTrooperBoss.Create(
@@ -32,15 +32,15 @@ boss, err := entity.NpcTrooperBoss.Create(
 _, err = entity.CBaseModelEntity(boss).InputAlpha(128)
 ```
 
-And in Luau:
+In Luau, the result can be `nil` if creation fails.
 
 ```luau
 local boss: entities.CNPC_TrooperBoss? = entities.create("npc_trooper_boss", { team = 3, position = position })
 ```
 
-Underneath, each sample makes one `createEntity` call. A mod may also make that
-call by hand, with any designer name and untyped key values. The host runs the
-call in this order:
+All three constructors make one `createEntity` call. You can also call it
+directly with any designer name and untyped key values. The host validates
+the request before spawning the entity.
 
 1. It checks that the placement is finite.
 2. It resolves the designer name's entity class through the game's class
@@ -62,25 +62,28 @@ world ends or the mod stops or reloads.
 
 ### Units and pickups
 
-`spawnNpc` and `createPickup` are built on the same call. `spawnNpc` takes any
-unit class the server has, with its subclass as `unit`, and adds what a unit
-needs: health, maximum health and a lane. The host writes the lane to the
-class's `m_iLane` field before the unit spawns. For a class without that field,
-such as `npc_yakuza_gangster`, the call fails with a message that gives the
-class. The `Npc` object it returns has methods that read the unit's state, move
-it, heal it and remove it.
+Both `spawnNpc` and `createPickup` use `createEntity` internally.
 
-`createPickup` makes the soul urn or the movement buff, with the designer name
-and subclass each needs. The `Pickup` object it returns has a method that
-reports whether the pickup still exists in the world, and a method that removes
+For an NPC, pass a supported unit class and set `unit` to its subclass. You
+can also set health, maximum health and lane. The host writes the lane to
+`m_iLane` before spawning the unit. If you specify a lane for a class
+without that field, such as `npc_yakuza_gangster`, the error identifies the
+class.
+
+Use the returned `Npc` to check the unit's state, move it, heal it or remove
 it.
+
+For a soul urn or movement buff, `createPickup` chooses the designer name
+and subclass for you. Use `present()` on the returned `Pickup` to check
+whether it's still in the world. If a player has already collected it,
+`remove()` returns false.
 
 ### Scale
 
-Every entity takes the `SetScale` input, and the typed method for it is
-`inputSetScale` on `CBaseEntity`. The input sets the scene node's absolute
-scale, and the server rebuilds the entity's physics shape at that scale, so the
-collision and the model grow together. Send it once the entity has spawned:
+To resize both the model and its collision shape, send `SetScale` after the
+entity spawns. Every entity supports this input through `CBaseEntity`'s
+`inputSetScale` method. It sets the scene node's absolute scale and tells
+the server to rebuild the physics shape at that scale.
 
 ```ts
 const ball = create('citadel_hideout_ball', { position })
@@ -205,13 +208,17 @@ const times = rules.m_vecNeutralCampNextSpawnTimes // number[]
 
 ## Inputs
 
-`fireInput(handle, input, value)` sends an entity an input, as a map's output
-would. The inputs include `Kill`, `Color`, `Alpha`, `Skin`, `SetScale`,
-`StartShake`, `Explode` and the thousand others in `entities.json`. The entity
-reads the value as the type the input takes, and does not convert text. `Alpha`
-takes an integer, and `Color` takes a color written as `0xRRGGBBAA`. A typed
-class has one method for each input, and the method's parameter has the type
-the input takes:
+Use `fireInput(handle, input, value)` to trigger an input directly from your
+mod, just as you would from a map output. Check `entities.json` for the full
+list of over a thousand inputs, including `Kill`, `Color`, `Alpha`, `Skin`,
+`SetScale`, `StartShake` and `Explode`.
+
+Pass the exact type the input expects. The engine won't parse text for you.
+For example, `Alpha` expects an integer and `Color` expects a color in
+`0xRRGGBBAA` format.
+
+With a typed entity, you can let the compiler check the arguments. Each
+supported input has its own method.
 
 ```ts
 const shake = create('env_shake', {
@@ -227,11 +234,12 @@ const boom = create('env_explosion', {
 boom?.inputExplode()
 ```
 
-Each `input` method calls `fireInput` with its input's name, so
-`shake?.inputStartShake()` fires `StartShake`. A `fireInput` call with an input
-the entity does not have returns `false`, and the host logs the entity's
-designer name and the input's name. Only that call fails, so the rest of the
-handler runs, and the mod keeps running.
+The generated `input` methods call `fireInput` for you. For example,
+`shake?.inputStartShake()` passes `StartShake` as the input name.
+
+If the entity doesn't support the input, `fireInput` returns `false`. The
+host logs the entity's designer name and the input name. The rest of the
+handler runs normally.
 
 ## Damage and deaths
 

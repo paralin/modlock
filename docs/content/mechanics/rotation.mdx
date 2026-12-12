@@ -196,14 +196,17 @@ line = afterMatch(line, [...winners, ...losers])
 
 ## The leaderboard
 
-`leaderboard(players, standing, rows, viewer)` takes the same kind of `standing`
-function, ranks players by wins, then by rating, and returns the first `rows`
-players. When the viewer ranks below those rows, it keeps them on the last row.
-`Roster` draws each row's hero, avatar and `activity` text. Its `groups` put
-players under headings, such as one for each team. As players join, its rows
-shrink and then run in columns, so every row fits between `top` and `bottom`.
-`rosterBottom` takes the same props and gives the line where the roster ends,
-for a panel drawn under it:
+Pass the same `standing` function to `leaderboard(players, standing, rows,
+viewer)`. It ranks players by wins, breaking ties by rating. If the viewer
+ranks outside the top `rows`, they take the last visible row so they can
+still see their own score.
+
+`Roster` shows each player's hero, avatar and `activity`. Use `groups` to
+add headings for teams. As players join, the rows shrink and then split into
+columns to fit between `top` and `bottom`.
+
+To place another panel just below the roster, pass the same props to
+`rosterBottom` and use the position it returns.
 
 ```ts
 const rows = leaderboard(line, (each) => each.standing, 8, viewer)

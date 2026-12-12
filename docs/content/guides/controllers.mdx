@@ -122,9 +122,9 @@ per player. The examples use the first device with `info.gamepad` set to
 
 ## Stream
 
-Each player's entry has a `stream` field that says whether its device values
-are live, so your mod can handle focus loss or disconnects instead of acting on
-stale input.
+Check `stream` before using a player's last input. If the game loses focus,
+all axes return to rest. If updates stop arriving, the last stick position
+can stay in `state` even after the player lets go.
 
 | Stream        | Means                                                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------------- |
@@ -135,9 +135,12 @@ stale input.
 | `unavailable` | The player's client cannot read controllers, and `reason` says why, such as SDL3's load error.        |
 | `none`        | No client streams the player's devices yet: none is linked, the link dropped, or it has not answered. |
 
-The client answers each watch at once, so a mod reads `opening` or
-`unavailable` within a frame rather than waiting on `none`. A client with unavailable controllers retries on its next link or when a new
-watch starts after all prior watches on that player have ended.
+The client responds as soon as you start watching. Within one frame, you
+should see `opening` or `unavailable` instead of `none`.
+
+If the controllers are `unavailable`, the client tries again when it
+reconnects. You can also end all watches for that player and start a new
+one.
 
 In a flight or driving mod, treat any stream other than `live` as the pilot
 letting go: hold the craft's attitude and cut the throttle, as Modlock's

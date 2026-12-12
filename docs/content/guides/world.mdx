@@ -9,8 +9,9 @@ placed when a new map loads or the mod stops or reloads.
 
 ## Place text
 
-`createText` places a label in the world and returns an object whose `setText`,
-`move` and `remove` methods change or remove the label later.
+Keep the object returned by `createText` so you can change the label later.
+For example, at the start of a race you can change `START` to `GO!` with
+`setText`, raise the label with `move` and clear it with `remove`.
 
 <Samples>
 

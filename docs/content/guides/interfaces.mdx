@@ -433,18 +433,21 @@ In Go and Python, the library can't tell whether you're passing the same
 array. Create the rows once with `ui.NewRows` in Go or `ui.Rows` in Python.
 Reuse that value so subsequent draws process only the visible rows.
 
-`rowHeight` sets every row's height, from 1 to 1000 pixels, and the list's own
-`height` sets how much of the list shows. The template is a panel, label or
-image that contains at most fifteen more panels, labels or images, and it cannot
-contain a button or an input. A row has at most sixteen fields. The host accepts
-at most 20,000 rows in one list and a window of at most 256 rows, with at most 2
-MiB of rows across one player's interface. In Python the element is `list_`, and
-in Go it is `ui.List`.
+Set `height` to the space available for the list and `rowHeight` to the
+height of one row, from 1 to 1000 pixels. For example, ten 32-pixel rows fit
+in a 320-pixel list.
 
-The player focuses a row with the arrow keys or the controller. They choose it
-with Enter, the controller's confirm button or a click. A choice runs
-`onChange` with the row's key, and the mod draws that key back as `selected`,
-in the same way an input draws back its value:
+Build the row template from a panel, label or image with up to fifteen more
+panels, labels or images inside it. You can't include buttons or inputs.
+Each row can have up to sixteen fields.
+
+The host accepts up to 20,000 rows per list and 256 per visible window. All
+the lists in one player's interface share a 2 MiB limit for row data. In
+Python, use `list_`. In Go, use `ui.List`.
+
+Players can move between rows with the arrow keys or a controller. When they
+click a row, press Enter or confirm on the controller, `onChange` receives
+the row's key. Pass that key back as `selected` on the next draw.
 
 ```tsx
 <list
