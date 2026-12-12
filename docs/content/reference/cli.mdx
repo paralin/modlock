@@ -54,10 +54,10 @@ commands on the preview page use that same player.
 The terminal tells you if nobody is connected or if no mod handled the
 command.
 
-In a Python mod, a line starting with `>` executes in `main.py`'s module like an
-interactive Python REPL (for example, `> modlock.players()` prints the player
-list). When a line raises an exception, its traceback is printed and the mod
-keeps running. This REPL is currently Python-only.
+For Python mods, start a line with `>` to run it in the interactive REPL in
+`main.py`. For example, type `> modlock.players()` to list the players. If
+your code raises an exception, you'll see the traceback in the terminal and
+the mod will keep running. Only Python mods support the REPL.
 
 [Playing together](/reference/play-together) explains `--lobby`, `--host` and `join`. `join` also takes `--ui-port` and `--ui-relay`. `login`, `join` and `publish` take `--origin`, to use a site other than `https://hyperline.gg`.
 

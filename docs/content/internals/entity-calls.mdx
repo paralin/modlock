@@ -122,13 +122,17 @@ hero.m_iHealth = (hero.m_iHealth ?? 0) + 50
 The typed `hero.m_iHealth` calls `readField` and `writeField` with the class
 that declares the field, `CBaseEntity`, so the two samples make the same calls.
 
-The first time any mod on the server uses a field, the host looks up the field's
-offset in the schema, and caches it until the server exits. Before it touches
-memory, the host checks that the entity is of the class the call gives, or of a
-class that derives from it. So a `writeField` call that passes a trooper's
-handle with the class `CCitadelPlayerPawn` fails with a message that gives both
-classes, and the host writes nothing. When the host writes a field, it marks the
-field as changed, so the server sends the new value to the players.
+The first time a mod uses a field, the host looks up its offset in the
+schema. All mods on the server share that cached offset until the server
+exits.
+
+Before accessing memory, the host checks that the entity belongs to the
+specified class or a subclass. For example, if you pass a trooper's handle
+to `writeField` with the class `CCitadelPlayerPawn`, the host reports both
+class names and leaves the field unchanged.
+
+After a successful write, the host marks the field as changed so the server
+sends the new value to players.
 
 A dotted field name reaches a field inside an embedded structure, such as the
 collision group of a model entity's collision property:
@@ -270,9 +274,9 @@ fields alone.
 
 ## What fails, and how
 
-If an entity call fails, the host logs the reason and your mod keeps
-running. Check the return value before using the result. TypeScript and Luau
-return `undefined` or `false` on failure. Go returns an error.
+A failed entity call won't stop the mod. Check the host log for one of the
+messages below. In TypeScript, look for `undefined` or `false`. In Luau,
+check for `nil` or `false`. Go returns an error.
 
 | Message                                       | Cause                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |

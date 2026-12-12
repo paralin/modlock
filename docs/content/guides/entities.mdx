@@ -90,15 +90,15 @@ _ = mod.WriteField(prop, "CBaseAnimGraphController", "m_flSeqFixedCycle", mod.Fi
 The sequence `hand_pose_aligned` and the cycle `1 / 6` suit the sample's model.
 For your own prop, choose a sequence and cycle from its model.
 
-Writing `m_flSeqFixedCycle` changes the pose and leaves the model where it
-stands. The host refuses the write to that field on an entity that does not
-have an animation controller.
+Use `m_flSeqFixedCycle` to change the pose without moving the model. This
+works only on entities with an animation controller.
 
-A write changes the field on the server and sends the new value to the players.
-The host refuses the write when the entity's class is neither the class you
-pass nor a class derived from it. For example, it refuses a trooper passed as a
-`CCitadelPlayerPawn`. The error gives both classes. The entity stays unchanged,
-and your mod keeps running.
+The host checks the class before writing a field. You can pass the entity's
+class or one of its base classes. If you pass `CCitadelPlayerPawn` for a
+trooper, the error message names both classes so you can spot the mismatch.
+The entity stays unchanged and your mod keeps running.
+
+After a successful write, the server sends the new value to players.
 
 Some fields matter only while an entity spawns, such as `m_iInitialTeamNum`.
 `spawnNpc` writes them before the entity spawns:

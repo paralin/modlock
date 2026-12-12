@@ -105,17 +105,16 @@ rarely makes a host call.
 
 ## Cache failed lookups
 
-A failed host call logs a reason and returns `false` (or an error in Go).
-If you request a modifier that is not defined, every request fails, and each
-one still pays for the lookup and writes a log line. Check the return value,
-and stop retrying a modifier once a request for it fails.
+If a modifier doesn't exist, trying again on the next frame just repeats the
+lookup and adds another error to the log. Check for `false` (an error in Go)
+and remember which modifiers failed so you can skip them on subsequent
+frames.
 
 ## Spread work across frames
 
-When work does not need to run on every frame, such as checking who is hiding
-or updating a scoreboard, your frame handler can do it for one player per
-frame. With 12 players, the mod checks each one about five times a second, and
-each frame checks only one player:
+Try checking hiding spots or updating the scoreboard for one player per
+frame. At 64 frames per second with 12 players, each player still gets about
+five updates per second.
 
 <Samples>
 
@@ -279,8 +278,9 @@ frame.
 
 ## Send less
 
-Each call's request and reply pass through an encoder and a decoder in your mod.
-A mod that makes hundreds of calls a frame spends much of its time there. In a
-slow frame's stacks, this time shows as functions named `encode` and `decode`.
-Make fewer calls, as above, and send an interface or a state update only when it
-changes, not on every frame.
+If `encode` and `decode` dominate the stack samples for a slow frame, check
+how often your mod calls the host. Your mod encodes each request and decodes
+each reply. At hundreds of calls per frame, that work adds up.
+
+Start by skipping redundant calls. For example, send an interface or state
+update only when something changes.

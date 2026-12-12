@@ -410,12 +410,13 @@ once with the reply, an application error or a timeout. If no provider is
 registered, the host skips the request and reports `unavailable` through the
 same callback.
 
-The host waits at most 30 seconds, or the call's own timeout when that is
-shorter. When a mod stops or reloads, the host drops the calls the mod still
-waits for. A service that answers at once, such as a fixture, answers a started
-call the same way, in the next frame, so a mod cannot tell which provider it
-has. To provide a service that answers later, a host calls
-`WasmHost::ProvideLater`.
+The host waits up to 30 seconds for a reply, or less if you set a shorter
+timeout. If the mod stops or reloads, the host drops any pending calls.
+
+Even if a fixture replies immediately, your callback runs on the next frame.
+Your mod can handle replies the same way regardless of the provider. If
+you're implementing a host, use `WasmHost::ProvideLater` for a service that
+replies asynchronously.
 
 ```json
 { "read": { "key": "slide" }, "save": true }

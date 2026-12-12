@@ -348,11 +348,23 @@ Try hitting a bot or a friend's hero before you type `/start`. The hit should
 do no damage. Try again after “Fight!” appears. Hits now deal damage, and each
 kill updates `defeats`. In the next step you'll display those scores.
 
-The damage event fires before the game applies each hit, so the handler can block damage while `live` is false. The kill event fires after each lethal hit on a hero or unit, before the next frame, and provides the victim and attacker players. A slot of `-1` indicates a non-player unit or environmental hazard, and a hero that dies to self-damage is its own attacker. The sample scores a kill only when the victim and the attacker are two different players.
+The game calls the damage handler before applying a hit. That's why you can
+block damage while `live` is false.
 
-The `defeats` map stores each score under the scorer's `Player`. When someone leaves and another person takes their slot, the newcomer is a distinct key and starts at zero. Because the map retains entries for disconnected players, modes where players often leave and join should delete entries on leave. The leave event fires before the player is removed from the player list, so the leave handler can still look up the entry.
+After a lethal hit on a hero or unit, the game calls the kill handler before
+the next frame. It passes both the attacker and the victim. The example
+awards a point only if they're two different players. A slot of `-1` means a
+non-player unit or an environmental hazard was involved. If a hero dies from
+their own damage, the attacker and victim are the same.
 
-Each connection that `players()` returns also has [`roles`](/guides/players#roles), which say which players build and test the mod.
+Why use `Player` as the key in `defeats`? If someone leaves and another
+player takes their slot, the new player starts at zero. The old score stays
+in the map, though. If players come and go often, delete their scores in the
+leave handler. You can still look them up there because the game hasn't
+removed them from the player list yet.
+
+To see who develops or tests the mod, check [`roles`](/guides/players#roles)
+on the connections you get from `players()`.
 
 ## 5. Show a HUD
 

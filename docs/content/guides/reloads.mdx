@@ -3,33 +3,41 @@ title: Reloads and failures
 description: Keep state across reloads and handle failed calls and slow events.
 ---
 
-When you save a change, `modlock dev` rebuilds the mod. After a successful
-build, the server replaces the running mod. Its variables reset and the host
-removes the objects it placed.
+Each time you save, `modlock dev` rebuilds your mod. If the build succeeds,
+the server loads the new version and resets the mod's variables. If the
+build fails, you can keep playing the previous version.
+
+When a mod stops or reloads, the host removes the objects it placed,
+unfreezes heroes, releases modifier states and restores any input the mod
+blocked. A map change also removes the mod's objects.
 
 ## Failed calls
 
-A call that fails logs the reason and returns `false` or `undefined`, and your mod keeps running.
+A failed call won't stop your mod. Modlock logs the error.
 
-The host removes any objects your mod placed when the map changes or the mod
-stops or reloads. On a stop or reload, it also unfreezes heroes, releases
-modifier states and restores any input the mod blocked.
+For example, `fireInput` returns `false` if the entity doesn't support
+the input. If you're spawning the entity yourself, check that you got a
+handle before you send it any inputs.
 
-<Only lang="go">
-  In Go, each call returns an error instead of `false` or `undefined`, and your
-  mod can ignore the error and keep running.
-</Only>
+| Language | If the entity type is unknown |
+| --- | --- |
+| TypeScript | `createEntity` returns `undefined`. |
+| Luau | `createEntity` returns `nil`. |
+| Python | `create_entity` returns `None`. |
+| Go | `CreateEntity` returns `0` and an error. |
 
 ## Slow and stopped mods
 
-An event's processor time includes the game calls that its handler makes. It
-does not include a stall where the server waits, such as paging on a machine
-short of memory.
+The host measures how much CPU time your handler uses, including time in
+game functions it calls. If the server has to wait for the operating system
+to read a page from disk, that wait doesn't count.
 
-| An event that                      | Does                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| runs past 500 ms of processor time | Still finishes. The host logs where its time went, warns the players in chat, and for five minutes lets any player restart the mod with `/restartmod`. |
-| runs past five seconds             | Stops the mod, as a crash does.                                                                                                                        |
+If a handler uses more than 500 ms of CPU time, the host logs where it spent
+that time and warns players in chat. For the next five minutes, any player
+can type `/restartmod` to restart the mod.
+
+The host lets a slow handler finish unless it exceeds five seconds. At that
+point the host stops the mod, just as it would after a crash.
 
 When a mod stops, the host removes its objects and interfaces. Every minute,
 players see a chat reminder that they can type `/restartmod` to start a
@@ -42,21 +50,22 @@ frame handler. See [The frame budget](/performance/frame-budget).
 
 ## Restart a running mod
 
-A host can restart a mod in place with `WasmHost::Restart(mod)` without
-restarting the server. It might do this when a
-mod's frames have grown slow over a long game. The restart runs on the mod's
-next frame. A new instance of the running build starts, and all in-memory state
-from the previous instance is discarded. The new instance receives `onWorld` and
-`onPlayerJoin` events, as a freshly started mod does. Its handoff state, scope,
-and players' settings carry over, as they do through a reload. When the mod has
-stopped, `Restart` starts it again.
+If a mod slows down over a long match, call `WasmHost::Restart(mod)` to
+restart just that mod. The server keeps running. You can also use `Restart`
+to bring back a stopped mod.
 
-A restart honors the mod's [reload hold](#hold-a-reload). While the mod's reload
-hold is active, the restart waits, and it runs on the first frame after the mod
-releases the hold. `Restart(mod, true)` forces the restart despite the hold. A
-second `Restart` call while a restart is pending does nothing, unless it passes
-`true` to force the restart. `Held(mod)` reports whether the mod is holding its
-build, and `Restarting(mod)` reports whether a restart is pending.
+On the next frame, the host starts a fresh instance of the same build and
+sends it `onWorld` and `onPlayerJoin`. As with a reload, the mod keeps its
+handoff state, scope and player settings. Everything else it held in memory
+is lost.
+
+If the mod has [put reloads on hold](#hold-a-reload), the host waits until
+the first frame after the hold ends. While a restart is pending, calling
+`Restart` again has no effect unless you pass `true`. Use `Restart(mod,
+true)` to override the hold.
+
+Use `Held(mod)` to check for a hold and `Restarting(mod)` to check for a
+pending restart.
 
 ## Hold a reload
 

@@ -46,8 +46,8 @@ At most once a minute, while the mod is skipping, the host logs a line such as:
 | `the slowest GiveModifier at 13 ms` | The single game call that took longest.                                                            |
 | `hottest decode (mod.js:2)`         | The function the sampler caught most often, with its file and line.                                |
 
-A mod that skips a few frames a minute is fine. A mod that skips most of them,
-as the one above does, runs at a fraction of the server's rate.
+A few skipped frames per minute are usually fine. In the example above, the
+host skips most frames, so the mod updates much less often than the game.
 
 ## Events that run far over
 
