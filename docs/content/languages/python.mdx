@@ -93,9 +93,9 @@ console.set_number("citadel_trooper_gold_reward", 40)
 console.run("changelevel", "street_test")
 ```
 
-If the server cannot read or write a field (such as `hero.m_iHealth` above),
-reading returns `None`, writes are ignored, and the server log records the
-reason.
+If `hero.m_iHealth` returns `None`, check the server log. The server logs
+the reason whenever it can't read or write a field. Failed reads return
+`None` and failed writes leave the field unchanged.
 
 ## Interactive REPL
 
@@ -118,6 +118,6 @@ terminal to evaluate it inside `main.py`'s module, so the line has access to
 | a `print`     | the printed text                                 |
 | an error      | its traceback, while the mod keeps running       |
 
-The mod evaluates the line between frames, both in the sandbox and in the game.
-This interactive prompt is available only for Python mods. Other languages
-report that no console is available.
+Python evaluates your input between frames, both in the sandbox and in the
+game. If you see a message that no console is available, check which
+language the mod uses. Only Python mods have this prompt.

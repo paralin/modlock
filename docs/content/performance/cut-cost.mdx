@@ -181,14 +181,17 @@ work keeps its pace when the mod skips a frame.
 
 ## Pace long work with a task
 
-Some work is too long for one frame but shorter than a round, such as
-building a list of hiding spots. That work can run as a task. A task starts on
-the next frame, after the frame handlers. `pace` returns at once while the
-frame has time left, and waits for the next frame once the frame has none.
-Between two frames, the mod's event has returned, so damage, commands and pings
-run at once, as they do without a task. `cancel` ends the task at its next
-`pace`, and the task's `finally` blocks run. For example, this task scores each
-candidate spot and calls `pace` after each one:
+Suppose you want to find the best hiding spot on a map. Scoring every
+candidate in one frame could stall the game. Instead, start a task and call
+`pace` after scoring each spot.
+
+The task starts on the next frame after the frame handlers finish. If
+there's time left in the frame, `pace` returns immediately. Otherwise it
+waits for the next frame. In the meantime, the mod can respond to damage,
+commands and pings as usual.
+
+If you call `cancel`, the task stops the next time it reaches `pace` and
+runs its `finally` blocks.
 
 <Samples>
 
@@ -214,12 +217,12 @@ end)
 
 </Samples>
 
-A loop that cannot be a task, such as the part of the work that a frame handler
-does itself, can call `late()` after each unit of work and stop when it returns
-true. The host gives each mod its share of the frame only when
-`MODLOCK_FRAME_BUDGET` lists the mod's name or is set to `all`. Without a
-budget, `pace` never waits and `late()` is always false. So the task runs to its
-end in the frame it starts, as a plain loop would.
+If the loop needs to stay in your frame handler, call `late()` after each
+iteration and stop when it returns `true`.
+
+For either approach, set `MODLOCK_FRAME_BUDGET` to `all` or include your
+mod's name in the list. Without a budget, `late()` always returns `false`
+and `pace` never waits. The whole task will run in the frame it starts.
 
 Tasks use async code, which scriptc cannot compile. If your TypeScript mod
 starts a task or calls a worker, the build falls back to QuickJS even if you

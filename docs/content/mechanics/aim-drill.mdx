@@ -3,12 +3,12 @@ title: Aim drill
 description: Give one player a target bot for 30 seconds and count their hits and damage.
 ---
 
-Type `/drill` to start a 30-second practice round. Try to land as many hits as
-you can on the target bot. At the end, the mod displays your hit count and
-total damage and records the damage in `drill.damage`.
+Type `/drill` to see how many hits you can land in 30 seconds. The mod keeps
+track of your hits and records your total damage in `drill.damage`.
 
-The mod spawns a bot named `Target` on the opposing team and heals it after
-each hit. That keeps the target available for the full 30 seconds.
+Your opponent is a bot named `Target`. After each hit, the mod heals the bot
+by the amount of damage you dealt so you can keep practicing against the
+same target.
 
 <Samples>
 
@@ -281,10 +281,9 @@ func main() {}
 
 Save the file, then type `/drill` in chat.
 
-The player sees the announcement "Aim drill" with "Hit the target for 30
-seconds." After each hit, the mod heals `Target` for the damage dealt so it
-stays alive for the full 30 seconds. When time expires, the player sees "Time!"
-with their hit and damage totals. The mod then removes `Target`.
+Look for the “Aim drill” announcement with the instruction “Hit the target
+for 30 seconds.” When you see “Time!”, check your hit count and total
+damage. The mod removes `Target` at the end of the round.
 
 The mod's `mod.json` declares the `drill.damage` metric:
 

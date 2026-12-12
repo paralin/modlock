@@ -18,24 +18,23 @@ end)
 The library supports strict type checking. With the Luau language server
 installed, your editor can suggest completions for Modlock calls.
 
-One module requires another by its relative path, such as `require("./round")`,
-as the
+Use a relative path to load a module from your project. For example,
 [`bounty`](https://github.com/paralin/modlock/tree/master/examples/bounty)
-example does.
+loads its round logic with `require("./round")`.
 
 The Luau library mirrors the TypeScript API using method syntax, such as
 `player:chat(text)`. Because Luau numbers cannot represent every 64-bit
 integer, 64-bit IDs (such as Steam IDs) are passed as decimal strings.
 
-A `Player` reference remains the same object for as long as one person holds
-that slot, so `==` compares player identity and `Player` values work as table
-keys. If a new player takes the slot later, they receive a distinct object and
-do not inherit table entries from the previous player.
+You can compare two `Player` values with `==` or use a `Player` as a table
+key. Luau gives you the same object for as long as that player holds the
+slot. If someone else takes the slot, they get a new object, so they won't
+inherit the previous player's score.
 
 Build interfaces with `@modlock/ui`, `@modlock/hud` and `@modlock/theme`.
 
-When you choose Luau with the switch in the sidebar, the
-[guides](/guides/events) show every call in Luau.
+Select Luau in the sidebar to see Luau examples throughout the
+[guides](/guides/events).
 
 ## Typed entities
 

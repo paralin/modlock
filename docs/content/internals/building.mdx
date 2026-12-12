@@ -69,9 +69,8 @@ These scripts run the same tools across the repository:
 
 ## Run the command from a clone
 
-Run Modlock from a clone for a fix that is not in a release yet, or to change
-Modlock itself. Clone Modlock, and build the command from your checkout with
-[Go](https://go.dev/dl/):
+To try an unreleased fix or work on Modlock itself, clone the repository and
+build the CLI from your checkout with [Go](https://go.dev/dl/).
 
 ```sh
 git clone https://github.com/paralin/modlock.git
@@ -79,13 +78,14 @@ cd modlock
 go build -o "$(go env GOPATH)/bin/modlock" ./cmd/modlock
 ```
 
-Build without `-trimpath` so the CLI can locate the checkout from its compiled
-paths. It will then build the TypeScript library in
-[`js/`](https://github.com/paralin/modlock/tree/master/js), the renderer, and the
-preview page directly from your checkout. A CLI built via `go install` does the
-same using the Go module cache and caches the result, whereas a release binary
-bundles the library and extracts it to your user cache on first use. Rebuild the
-CLI after each `git pull`.
+Leave out `-trimpath`. The CLI uses the paths recorded by the Go compiler to
+find your checkout and build the [TypeScript
+library](https://github.com/paralin/modlock/tree/master/js), renderer and
+preview page from your local files. Rebuild the CLI after each `git pull`.
+
+If you used `go install`, the CLI builds those files from the Go module
+cache and caches the result. Release binaries already contain the library
+and extract it to your user cache the first time you run them.
 
 A CLI built from source cannot download a release host, so set `MODLOCK_HOST` to
 a `modlock-host.exe` binary (the sandbox also needs the interpreters beside it).

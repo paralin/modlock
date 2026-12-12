@@ -42,20 +42,22 @@ const spawns = findEntitiesByName('arena_spawn_red').map(entityPosition)
 
 ## The game dump
 
-`modlock-host --dump DIRECTORY` starts a dedicated server, writes the game's
-description of itself, and quits. Each file follows
-[`src/host_app/dump/dump.proto`](https://github.com/paralin/modlock/blob/master/src/host_app/dump/dump.proto),
-and is sorted by name, so a diff of two builds' dumps lists only the entries
-that changed.
-[`data/dump`](https://github.com/paralin/modlock/tree/master/data/dump) contains
-the dump of build 6839, with the survey from build 6774:
+Run `modlock-host --dump DIRECTORY` to export the game data. The command
+starts a dedicated server, writes the files and shuts down. Each file
+follows
+[`dump.proto`](https://github.com/paralin/modlock/blob/master/src/host_app/dump/dump.proto).
+Entries are sorted by name so you can compare two builds with a diff.
+
+The copy in
+[`data/dump`](https://github.com/paralin/modlock/tree/master/data/dump)
+comes from build 6905. The survey comes from build 6774.
 
 | File            | Contents                                                    | Count                                                                         |
 | --------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `schemas.json`  | Every schema class with its base and fields, and every enum | 6,008 classes, 835 enums (build 6839)                                         |
-| `entities.json` | Designer names, their classes, key values, inputs, outputs  | 1,238 designer names, 472 data descriptions, 1,072 inputs, 433 outputs (6839) |
-| `console.json`  | Console variables and commands with their types             | 3,162 variables, 947 commands (6839)                                          |
-| `survey.json`   | What creating each designer name did on a dedicated server  | 1,236 constructions of 1,191 names (build 6774)                               |
+| `schemas.json`  | Every schema class with its base and fields, and every enum | 6,031 classes, 835 enums (build 6905)                                         |
+| `entities.json` | Designer names, their classes, key values, inputs, outputs  | 1,243 designer names, 474 data descriptions, 1,074 inputs, 436 outputs (6905) |
+| `console.json`  | Console variables and commands with their types             | 3,194 variables, 953 commands (6905)                                          |
+| `survey.json`   | Results of spawning each entity on a dedicated server  | 1,236 constructions of 1,191 names (build 6774)                               |
 
 The first three files come from the game's own registries: the schema system,
 the entity factories with their data descriptions, and the console. Nothing in them is handwritten; regenerate the dump after a game update rather
@@ -98,8 +100,8 @@ that subclass, to learn whether the name needs one.
 | Crashed the server    |    26 | Player pawns, bot brains, path nodes, capture points and others; 25 are now [refused](/internals/entity-calls#what-fails-and-how) |
 | Vanished              |     3 | Created, then gone by the next frame                                                                                              |
 
-The survey checks only that an entity lives for one frame with default key
-values. It does not check that the entity looks or behaves right.
+Passing the survey means the entity survived one frame with its default key
+values. You'll still need to check how it looks and behaves in the game.
 
 ## Generated libraries
 

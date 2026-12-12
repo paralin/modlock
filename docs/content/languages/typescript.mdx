@@ -52,9 +52,8 @@ Your `tsconfig.json` must include the override file. It does by default, unless
 you list `files` explicitly. An override cannot import the module it replaces,
 because that import path resolves to the override itself.
 
-In two cases the build falls back from the WebAssembly build to the QuickJS
-bundle, and `modlock publish` uploads that bundle only if you pass
-`--allow-fallback`:
+Modlock falls back to QuickJS in two cases. If either happens, `modlock
+publish` will upload the QuickJS bundle only if you pass `--allow-fallback`.
 
 - `scriptc` cannot compile part of the mod. The build lists each unsupported
   construct and its location.

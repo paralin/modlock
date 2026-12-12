@@ -57,8 +57,8 @@ call in this order:
    call fails.
 6. It spawns the entity and returns its handle.
 
-The host records every entity a mod creates. It removes them when the world
-ends, and when the mod stops or reloads. So a mod never leaves entities behind.
+The host tracks the entities your mod creates and removes them when the
+world ends or the mod stops or reloads.
 
 ### Units and pickups
 
@@ -262,10 +262,9 @@ fields alone.
 
 ## What fails, and how
 
-Every entity call fails on its own, so a failure stays inside that call. The
-call logs the failure and returns `undefined` or `false` in TypeScript and Luau,
-or an error in Go, and the mod keeps running. These are the failures a mod can
-meet:
+If an entity call fails, the host logs the reason and your mod keeps
+running. Check the return value before using the result. TypeScript and Luau
+return `undefined` or `false` on failure. Go returns an error.
 
 | Message                                       | Cause                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |

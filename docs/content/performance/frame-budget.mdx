@@ -12,13 +12,13 @@ helps the server maintain 64 Hz and keeps players from timing out.
 
 ## Frames over the allowance
 
-The host tracks how much time each mod owes. It adds the elapsed time of each
-frame handler, including host calls, and subtracts 1 ms for every 2 ms of wall
-time that passes. While the balance is at least 8 ms, the host skips new calls
-to that mod's frame handler. It lets an ongoing handler finish.
+The host keeps a running total for each mod. It adds the time spent in the
+mod's frame handler, including calls to the host, and subtracts 1 ms for
+every 2 ms of real time that passes.
 
-The more time a handler uses beyond its allowance, the more often the host
-skips it.
+The host lets the current handler finish. As long as the total is at least
+8 ms, the host skips calls to that mod's frame handler. The longer the
+handler takes, the more calls the host skips.
 
 | Each frame handler takes | The mod skips            |
 | ------------------------ | ------------------------ |

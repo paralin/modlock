@@ -230,13 +230,14 @@ func main() {}
 
 </Samples>
 
-To try it, put the hill where your hero stands (the first variation below shows
-how), and stand there alone.
+Move the hill to your hero's position using the first variation below. Stay
+inside the circle and watch what happens when another hero steps in.
 
-Each second, the mod shows the score of the hero alone on the hill (such as `3 /
-30`) in the center of that player's screen. At 30 points, every player sees the
-announcement "_name_ holds the hill" and the scores reset. Because the timer
-runs on game time, scoring is independent of frame rate.
+While you're the only hero on the hill, your score goes up once a second in
+the middle of your screen. After three seconds you should see `3 / 30`. The
+timer uses game time, so the frame rate doesn't affect scoring.
+
+At 30 points, everyone sees “_name_ holds the hill” and the scores reset.
 
 ## Variations
 

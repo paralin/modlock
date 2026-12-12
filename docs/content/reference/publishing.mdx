@@ -7,8 +7,8 @@ description: Release a mod for others to play.
 module may import only Modlock and WASI functions. It must start and respond
 to its first event within the host's time limits.
 
-Once the mod passes the same checks hosts run before loading it, Modlock
-publishes it to the destination you specify with `--to`.
+If those checks pass, Modlock uploads the release to the destination you
+chose with `--to`.
 
 | `--to`      | Effect                                                                                           |
 | ----------- | ------------------------------------------------------------------------------------------------ |
@@ -45,10 +45,10 @@ others to join that Draft copy. A newer prerelease replaces the previous one.
 Promoting the Draft copy on hyperline.gg makes its prerelease build the current
 release without republishing.
 
-After the upload, `modlock publish` tells you where players can play the
-release. A mod with code plays on hyperline.gg's game servers at once, and on
-players' own PCs once a reviewer approves it. A trusted creator's releases play
-everywhere as soon as they are published.
+After the upload, `modlock publish` tells you where to play. If your mod
+includes code, players can try it on Hyperline's game servers right away.
+They'll need to wait for review before running it on their own PCs. Releases
+from trusted creators can run in both places immediately.
 
 When your mod has its own layouts, models or sounds, `modlock publish` uploads
 them with the mod, as [client content](/guides/client-content) explains.

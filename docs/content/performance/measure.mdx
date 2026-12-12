@@ -1,6 +1,6 @@
 ---
 title: Measure a mod
-description: Find a mod's slow frames, and the code that takes the time in them, before players notice them.
+description: Find out which functions slow down a frame during a match.
 ---
 
 Measure performance in the game with as many players as you expect in a match.
@@ -24,9 +24,10 @@ frame:
     4 of 9 samples in decode (src/net.ts:41) < readState (src/state.ts:88) < tick (src/main.ts:30) < ...
 ```
 
-Each stack lists the innermost function first, up to four deep. The sampler
-starts once a frame passes 8 ms, so it does not sample a frame under the
-allowance.
+Read the stack from left to right. In four of the nine samples, the mod
+was in `decode`, called by `readState`, which in turn was called by `tick`.
+The sampler shows up to four levels of calls. Sampling starts only after a frame exceeds 8 ms, so faster frames
+won't appear here.
 
 To fill the server, have the mod add bots with `addBot` when it starts with a
 test argument, such as the `probe` that `modlock play -- probe` passes. Bots

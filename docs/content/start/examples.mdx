@@ -3,10 +3,13 @@ title: Examples
 description: Run a complete game mode or compare the same mod in different languages.
 ---
 
-Clone the repository and open a project in the
+Clone the repository, then open a terminal in one of the
 [`examples`](https://github.com/paralin/modlock/tree/master/examples)
-directory. Run `modlock dev` there to play it. The one exception is `hello`,
-a native C++ plugin that you build with CMake.
+directories. For example, run `modlock dev` in `examples/arena` to play a
+free-for-all.
+
+If you want to try the native C++ plugin `hello`, build it with CMake. All
+the other examples run with `modlock dev`.
 
 | Example                                                                                | Shows                                                                                           |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -29,7 +32,8 @@ a native C++ plugin that you build with CMake.
 | [`street-brawl`](https://github.com/paralin/modlock/tree/master/examples/street-brawl) | A self-test of zipline rides, the zipline boost and imbued items.                               |
 | [`hello`](https://github.com/paralin/modlock/tree/master/examples/hello)               | A [native plugin](/internals/native-plugins) in C++, built with CMake instead of `modlock dev`. |
 
-The same small mod, written once in each language, shows how the libraries compare:
+To compare the libraries, open the same mod in two languages and look at how
+each one handles the `/build` command to look up a hero’s recommended build.
 
 | Example                                                                                                                                                                                                                                                                                                                                                                            | Shows                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |

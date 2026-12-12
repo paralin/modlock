@@ -27,11 +27,12 @@ exercises a full session without a running game server.
 
 ## The line and the standings
 
-A player's standing is their record for the session. It records the matches they
-have played, their rating, wins, losses and current win streak. A `Standings`
-contains one `Standing` for each Steam ID. Keep the queue, which this page calls
-the line, as an array of your own entrant objects, in the order the players
-arrived, and keep one `Standings` next to it. The standings behave like this:
+Keep the queue in an array called `line`. Add your own entrant objects in
+the order players arrive.
+
+Track results separately in a single `Standings` object. Each Steam ID has a
+`Standing` with the player's match count, rating, wins, losses and current
+win streak for this session.
 
 - A player who leaves and rejoins keeps their record and place.
 - `standings.join` creates the standing at `startingRating`. Then it raises the
@@ -70,15 +71,11 @@ const cast = new Cast({
 
 ## The stands
 
-A waiting player can sit in the stands, with a hero that the fight does not
-use. `holdBystander(pawn)` keeps that hero out of play, and
-`holdBystander(pawn, false)` releases the hero before the player fights. A held
-hero:
-
-- cannot move, shoot, cast or zoom;
-- cannot be targeted by either team's abilities, and bullets and melee pass
-  over it;
-- cannot be pulled from its seat by displacement.
+Players can watch from the stands while they wait for a match. Call
+`holdBystander(pawn)` when a player takes a seat and `holdBystander(pawn,
+false)` before they fight. While the hold is active, the hero can't move, shoot, cast or zoom.
+Neither team's abilities can target the hero. Bullets and melee attacks
+pass over them, and displacement effects can't pull them out of their seat.
 
 Teleport the hero to its seat, facing the ring. Then call `playCamera` with a
 `target` track at the ring's center, which is the point the camera turns
@@ -226,13 +223,14 @@ show(
 
 ## Heroes left behind
 
-Swapping a player's hero or moving them to spectators and back can leave the old
-hero unowned, and the game will still respawn it on its own timer. A hero
-remains owned as long as a player's controller points to it (even while
-spectating). Any unowned hero is a stray; once it remains unowned for
-`strayGraceSeconds`, `Strays` kills it and permanently blocks its respawn.
-The sweep checks once a second, with one entity listing and two field reads for
-each hero. Keep one `Strays` and call `sweep(now)` each frame:
+After a hero swap or a trip to spectator mode and back, the old hero can
+keep respawning without a player. Check whether a player's controller still
+points to the hero. A spectator can still own a hero this way.
+
+If no controller points to the hero for `strayGraceSeconds`, `Strays` kills
+the hero and permanently prevents it from respawning. Create one `Strays`
+instance and call `sweep(now)` each frame. It checks once a second, listing
+entities once and reading two fields per hero.
 
 ```ts
 import { onFrame } from 'modlock'

@@ -29,9 +29,9 @@ Build user interfaces with the `mod/ui`, `mod/hud` and `mod/theme` packages.
 
 ## Errors and tests
 
-Each call into the game returns an `error` value. You may ignore the error when
-the mod should carry on anyway, such as when a chat message fails to send. To
-ignore it, assign it to `_`, as the first example does with `p.Chat`.
+Game calls return an `error`. In the first example, the mod can keep running
+even if the chat message never reaches the player, so it discards the error
+from `p.Chat` by assigning it to `_`.
 
 Keep your game logic in pure functions that do not call the engine, as in the
 [`race`](https://github.com/paralin/modlock/tree/master/examples/race) example,
@@ -54,5 +54,5 @@ _ = console.CitadelTrooperGoldReward.Set(40)
 _ = console.Changelevel.Run("street_test")
 ```
 
-In this sample, `CitadelTrooperGoldReward` is a console variable, so you set it,
-and `Changelevel` is a console command, so you run it.
+Use `Set` to change a console variable such as `CitadelTrooperGoldReward`.
+To run a command such as `Changelevel`, pass its arguments to `Run`.

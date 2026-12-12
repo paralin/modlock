@@ -46,10 +46,10 @@ reload. The watcher ignores hidden files, `*.log` files and files under
 The terminal shows mod logs, reloads and player joins. For the server's own
 console output, open `build/server.log`.
 
-In the sandbox, typing in the terminal sends a chat message from the simulated
-player. In a live game, the same text runs as a console command from the
-connected player with the lowest slot number. Modlock also uses that player
-for button presses and commands from the preview page.
+In the sandbox, type in the terminal to send chat as the simulated player.
+In a live game, the same text runs as a console command. Modlock sends it on
+behalf of the connected player with the lowest slot number. Buttons and
+commands on the preview page use that same player.
 
 The terminal tells you if nobody is connected or if no mod handled the
 command.
@@ -121,7 +121,13 @@ modlock panorama decompile --archive pak01_dir.vpk panorama/layout/hud.vxml_c
 
 Modlock does not bundle any game assets, so Studio reads them directly from your local Deadlock installation when you open them. `--port` serves Studio on another port, and setting `DEADLOCK_DIR` tells Studio where to find a game installed outside the Steam libraries.
 
-`modlock studio render` draws each model alone in a headless Chromium, lit by a light rig that turns with the camera. It trims the picture to an even margin and saves it as `NAME-VIEW.png`. `MODEL` is an archive path or a pattern such as `models/props_street/*.vmdl_c`, and `--list` reads more models from a file, one per line.
+Use `modlock studio render` to save a separate `NAME-VIEW.png` for each
+model and view. For `MODEL`, give an archive path or a pattern such as
+`models/props_street/*.vmdl_c`. To include more models, pass `--list` a file
+with one path per line.
+
+Studio renders each model on its own in headless Chromium. The lights turn
+with the camera, and Studio crops the image to leave an even margin.
 
 A `--view NAME:YAW:PITCH` places the camera at `YAW` and `PITCH` degrees. Yaw 0 looks at the model's front, and positive yaw turns counterclockwise as seen from above, toward the model's left. The default views are `left:35:15` and `right:-35:15`. `--turntable N` adds `N` evenly spaced views, and `--size`, `--margin` and `--fov` set the picture's size, its margin and the camera's field of view. Pass Chromium's path with `--browser` when it is not on the `PATH`, or pass `--browser none` to open the printed address yourself:
 

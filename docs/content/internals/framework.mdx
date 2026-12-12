@@ -4,7 +4,8 @@ description: How the WebAssembly host and native plugins share the C++ framework
 ---
 
 Modlock's WebAssembly host and [native plugins](/internals/native-plugins)
-share a C++ framework. Each part has a specific role in running the server.
+use the same C++ framework to receive game events, control entities and draw
+effects.
 
 - **Plugin host.** `modlock-host` runs a dedicated server, and loads mods and
   plugins into it.

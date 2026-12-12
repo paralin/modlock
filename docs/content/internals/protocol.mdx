@@ -13,8 +13,9 @@ call.
 | `modlock.host_read(ptr, len)`        | mod to host | Copy the host's pending message, a `Call` or a `Reply`, into mod memory.                                                                                                                        |
 | `modlock_event(len) -> i64`          | host to mod | Deliver a `Call` of `len` bytes, which the mod copies with `host_read`. Returns the address and length of the encoded `Reply`, packed as `address << 32 \| length`, or zero for an empty reply. |
 
-Suppose your mod sends a chat message to a player during a frame. The message
-crosses the boundary between the host and the mod in five steps.
+When your frame handler sends a chat message, the host and mod each make a
+call. The host calls your mod to start the frame. Before that call returns,
+your mod calls the host to send the message.
 
 1. The host encodes a `Call` for the frame event, keeps the encoded bytes as its
    pending message, and calls `modlock_event` with their length.
@@ -65,10 +66,10 @@ directory. For example, `src/wasm/players/players.proto` declares:
 - the C++ namespace `modlock::wasm::players`
 - the Go package `github.com/paralin/modlock/src/wasm/players`
 
-The messages that the calls between a mod and the host carry are in the packages
-beside
+You'll find the request and reply types for each feature in the packages
+alongside
 [`src/wasm/wasm.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/wasm.proto).
-`bun run gen` regenerates all of the Go, TypeScript, Luau, Python and C++ code
-with the protobuf toolchain the repository pins. [Building
-Modlock](/internals/building#run-the-command-from-a-clone) explains where
-`modlock build` gets the TypeScript library.
+Run `bun run gen` to regenerate the Go, TypeScript, Luau, Python and C++
+code with the repository's pinned protobuf tools. See [Building
+Modlock](/internals/building#run-the-command-from-a-clone) for how `modlock
+build` finds the TypeScript library.

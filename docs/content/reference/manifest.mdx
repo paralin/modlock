@@ -270,7 +270,7 @@ choices, or a number whose `min` is not below its `max`.
 
 ## Metrics
 
-Metrics are running totals for each player, which the mod adds to.
+Use a metric to track a count, sum or maximum for each player.
 
 ```json
 "metrics": [
@@ -296,7 +296,7 @@ logs them instead. Bots never get totals.
 
 ## Boards
 
-Boards are rankings the mod reports scores to.
+A board ranks the scores your mod reports for players or teams.
 
 ```json
 "boards": [
@@ -347,24 +347,27 @@ list must therefore contain `teamSize` minus one players. For a two-player
 co-op run, report one scorer and one teammate. Enroll each player with
 `bindScorePlayer`.
 
-The same players in any order form one team, so a pair shares a single standing
-regardless of who reported. A player can belong to multiple teams. Each
-row of the board lists its team's members. To read a team's row, pass the
-player and their teammates (each still connected). Under `modlock dev`, the
-host rejects a team score that omits teammates, as well as a solo score that
-includes any.
+If Ana and Ben play as a pair, they share one row whether Ana or Ben reports
+the score. The order of the names doesn't matter. Either player can also
+compete on other teams.
+
+Each row lists the team members. To look up a row, pass the player and all
+their teammates while they're still connected. In `modlock dev`, the host
+rejects team scores with missing teammates and solo scores that include
+teammates.
 
 ```ts
 reportScore(enrolled, 'duo.waves', wavesCleared, done, { teammates: [partner] })
 ```
 
-When your mod reports a score, it gives a value for each partition, and it may
-give a `key` for the run. A score sent twice with the same key counts once.
-Between equal values, the lower `tiebreak` ranks first. The host's scores
-service ranks the scores, decides who may report, and decides how far it trusts
-each server. Under `modlock dev`, the scores service does not run. The host
-checks each score against its board and logs it, and the mod logs any score the
-host does not accept.
+Supply a value for each partition when you report a score. If you might
+retry a report, give the run a `key`. Two reports with the same key count
+once. When scores tie, the lower `tiebreak` wins.
+
+The host's scores service ranks results, controls who can report them and
+decides how much to trust each server. In `modlock dev`, that service
+doesn't run. Instead, the host checks each score against the board and logs
+it. Your mod logs any score the host rejects.
 
 ## Services
 
@@ -400,12 +403,12 @@ the calls started with `callServiceLater`, and at most 8 calls wait on the
 origin at once. When `modlock play` exits, the host fails the calls still
 waiting.
 
-A service may respond asynchronously on a later frame, such as a service that
-answers over the network.
-`callServiceLater(service, method, payload, done)` returns immediately, and
-`done(reply, error, failure)` runs once on a later frame with either the reply,
-an application error, a timeout, or `unavailable` if no provider is registered
-(in which case no call is dispatched).
+If a service needs time to reply, for example while it waits for a network
+request, use `callServiceLater(service, method, payload, done)`. The call
+returns immediately. On a later frame, `done(reply, error, failure)` runs
+once with the reply, an application error or a timeout. If no provider is
+registered, the host skips the request and reports `unavailable` through the
+same callback.
 
 The host waits at most 30 seconds, or the call's own timeout when that is
 shorter. When a mod stops or reloads, the host drops the calls the mod still

@@ -40,23 +40,26 @@ editor uses:
 Every project also includes a `.gitignore`, and a `.vscode/extensions.json` that
 lists the recommended editor extensions for its language.
 
-`mod.json` is the [manifest](/reference/manifest), which defines the mod's slug,
-name, and version. `modlock new` generates a starter template that disables lane
-troopers and jungle creeps and allows duplicate hero picks. The template also
-[seats](/guides/toolkit#seat-the-players) joining players on a team with a hero,
-respawns fallen heroes after 3 seconds, welcomes each player, and responds to
-`/hello` in chat. Remove anything your mod does not need.
+The [manifest](/reference/manifest) in `mod.json` gives your mod its slug,
+name and version.
+
+The starter mod welcomes each player, [assigns them a team and
+hero](/guides/toolkit#seat-the-players) and replies to `/hello`. It lets
+players pick the same hero, respawns them after three seconds and disables
+lane troopers and jungle creeps. Remove any of those rules you don't need.
 
 ## Run it
 
 `modlock dev` builds your mod, starts a local server, and launches Deadlock
 through Steam to connect. The terminal streams your mod's logs while it runs.
 
-Type `/hello` in the game chat, then edit the reply in the entry file and save.
-`modlock dev` rebuilds and hot-reloads the mod in the running server on every
-save, so typing `/hello` again shows your updated reply. If a build fails,
-`modlock dev` prints the errors and the server keeps running the last working
-build.
+Type `/hello` in chat. Now change the reply in your entry file, save it and
+type `/hello` again. You should see the new reply without restarting the
+game.
+
+If you still see the old reply, check the terminal for build errors. On
+every save, `modlock dev` rebuilds the mod and reloads it on the server. If
+the build fails, the server keeps running the last working version.
 
 On systems without Deadlock (such as macOS), `modlock dev` runs your mod in the
 [sandbox](/guides/testing#in-the-sandbox) instead, where you can type `/hello`

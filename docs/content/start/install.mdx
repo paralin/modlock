@@ -23,12 +23,12 @@ To keep Modlock local to an npm project, install it as a development dependency.
 npm install --save-dev @modlock/modlock
 ```
 
-With a local install, prefix every Modlock command with `npx`. For example,
-run `npx modlock new my-mod` to create a project and `npx modlock dev` inside
-its directory to start it.
+If you installed Modlock in an npm project, put `npx` before each command.
+Create a mod with `npx modlock new my-mod`, then run `npx modlock dev` from
+the `my-mod` directory.
 
-You're ready to write TypeScript, JavaScript, Luau or Python mods. For Go
-mods, install [Go](https://go.dev/dl/) as well.
+The CLI includes what you need for TypeScript, JavaScript, Luau and Python.
+To write a Go mod, install [Go](https://go.dev/dl/) too.
 
 On its first run, `modlock` downloads the game server. Run `modlock update` to
 upgrade later.

@@ -3,8 +3,8 @@ title: Checkpoint race
 description: Time each runner through a course of checkpoints.
 ---
 
-Give each runner a separate clock and track which checkpoint they need to
-reach next. That way players can start the course at different times.
+Runners can start at different times because the mod keeps a separate timer
+and checkpoint number for each player.
 
 When a player types `/race`, the mod teleports them to the start, starts their
 clock and displays `Go!`. On each frame, it measures the straight-line
@@ -251,11 +251,10 @@ func main() {}
 
 Adjust the course coordinates to an open area of the map, then type `/race` in chat.
 
-At the start line, the runner sees `Go!` in the middle of the screen. Then they
-see each checkpoint's number as they reach it, such as `Checkpoint 1 of 1`,
-because the count leaves out the start line and the finish. At the finish, they
-see the announcement `Finished` with their time in seconds, to two decimal
-places.
+The sample course has three points, but you'll see `Checkpoint 1 of 1` at
+the middle one. The start and finish lines don't count as checkpoints. When
+you cross the finish line, the `Finished` announcement shows your time in
+seconds to two decimal places.
 
 ## Variations
 

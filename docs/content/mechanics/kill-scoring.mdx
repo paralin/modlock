@@ -177,12 +177,13 @@ func main() {}
 
 Bring a second player or a bot into the game and defeat them.
 
-Each kill event provides the attacker and victim players. A slot of `-1` means
-that side was a non-player unit or environmental hazard rather than a player's
-hero, and a self-kill has the same player on both sides. Neither scores a point.
-After each scored kill, the handler shows the leader's name and total (such as
-`Ana: 4 / 10`) in the center of the screen. When a player reaches 10, the
-handler shows the "_name_ wins" announcement and resets the round.
+Look for the leader's name and score in the center of the screen after each
+point, for example `Ana: 4 / 10`. At 10 kills, everyone sees “_name_ wins”
+and the round resets.
+
+If a kill didn't count, check the attacker and victim in the kill event. A
+slot of `-1` indicates a non-player unit or an environmental hazard. If both
+players are the same, the kill was a suicide. Neither case earns a point.
 
 ## Variations
 

@@ -237,9 +237,20 @@ func init() {
 
 </Samples>
 
-Type `/start`. Your hero is frozen for five seconds and ignores input. Then it is unfrozen, and the game shows an announcement titled "Fight!" that says "The round is live."
+Type `/start` and try to move. Your hero should stay frozen for five
+seconds. You can move again when the “Fight!” announcement appears with
+the message “The round is live.”
 
-`players()` returns all connected players, including bots, and `freeze` keeps each hero frozen in place. `after` invokes its callback once after five seconds of game time; pausing the game pauses the timer as well. When the timer fires, the sample sets `live`, which the next step reads, and then unfreezes every hero and announces the round. [Timers](/guides/timers) shows how to repeat a timer and how to run timers in sequence.
+The countdown applies to bots too, because `players()` includes every
+connected player. The mod calls `freeze` on each hero and schedules a single
+callback with `after`.
+
+Try pausing the game halfway through the countdown. The timer uses game
+time, so it pauses too. When the five seconds are up, the callback sets
+`live`, unfreezes the heroes and announces the round. You'll use `live` in
+the next step.
+
+See [Timers](/guides/timers) for repeating timers and sequences.
 
 ## 4. Decide the fights
 
@@ -500,15 +511,15 @@ func init() {
 
 Each player now sees a panel in the top right corner that reads "0 defeats". The number goes up each time they defeat a hero after `/start`.
 
-Think of the scoreboard as a panel with a single child, the label showing the
-score. Together they form a tree of interface elements. In TypeScript, write
-the tree as JSX in a `.tsx` module. In the other languages, build it with the
-`ui` library.
+The scoreboard needs just two elements, a panel and a label inside it. The
+panel sets the position and the label displays the score. In TypeScript,
+write them as JSX in a `.tsx` file. In the other languages, use the `ui`
+library.
 
-On each frame, the handler reads each player's score from `defeats`. Then
-`drawScore` builds the panel and passes it to `show`. Drawing every frame is
-inexpensive because `show` compares the new tree with the last one it sent
-that player and sends only the changes.
+Why call `drawScore` every frame if the score rarely changes? The handler
+reads each player's score from `defeats` and `drawScore` passes the panel to
+`show`. For each player, `show` compares the new tree with the last one it
+sent. If only the label changed, that's all it sends.
 
 If you add a button, its `onPress` handler receives the player who clicked it.
 

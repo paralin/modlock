@@ -7,8 +7,8 @@ Only creators with publishing access can host a friends lobby, and only their
 friends can join. Sign in on both PCs. If you're using the CLI, run `modlock
 login` or use your existing sign-in from `modlock publish`.
 
-On the host PC, run the following command to start a server with your mod
-loaded and print a lobby link.
+Run this command on the host PC. It starts the server, loads your mod and
+prints a link you can send to friends.
 
 ```sh
 modlock play --lobby
@@ -37,9 +37,8 @@ again. The lobby stays open, but new players can't join until you run `modlock
 login`. Hosting resumes automatically, and Modlock reopens the lobby if it
 lost the connection.
 
-You and your friends connect directly over WebRTC. When you cannot connect
-directly, as behind some routers, you connect through Hyperline's relay for as
-long as the lobby is open.
+Normally your friends connect directly to your PC over WebRTC. If a router
+prevents that, Hyperline relays the connection until the lobby closes.
 
 ## Join codes
 
