@@ -172,9 +172,12 @@ func ContentName(name string) (string, error) {
 }
 
 // Content checks that every file in dist's addon directories lies under the
-// addon's name, panorama/<kind>/<addon>/ or <asset dir>/<addon>/, so one mod's
-// content never replaces another's or the game's.
+// addon's name, panorama/<kind>/<addon>/ or <asset dir>/<addon>/ (or
+// <asset dir>/<slug>/ for compiled model/material/particle dependencies whose
+// internal resource paths use the stable slug), so one mod's content never
+// replaces another's or the game's.
 func Content(dist fs.FS, addon string) error {
+	slug, _ := AddonSlug(addon)
 	for _, dir := range AddonDirs() {
 		err := fs.WalkDir(dist, dir, func(name string, entry fs.DirEntry, err error) error {
 			// A mod without this kind of content has no directory.
@@ -184,7 +187,8 @@ func Content(dist fs.FS, addon string) error {
 			if err != nil || entry.IsDir() {
 				return err
 			}
-			if got, err := ContentName(name); err != nil || got != addon {
+			got, err := ContentName(name)
+			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug)) {
 				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
 			}
 			return nil

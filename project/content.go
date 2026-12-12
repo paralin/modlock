@@ -118,7 +118,11 @@ func (p *Project) buildContent() error {
 			data = addonToken.ReplaceAll(data, []byte("${1}"+addon+"/"))
 		}
 		place := path.Join(check.ContentDir, src.kind, addon, src.rest)
-		if slices.Contains(check.AssetDirs, src.kind) {
+		if src.kind == "materials" && p.Manifest.GetSlug() != "" {
+			// Compiled .vmdl_c models embed fixed material paths, so materials
+			// mount under the mod's stable slug rather than the content digest.
+			place = path.Join(src.kind, p.Manifest.GetSlug(), src.rest)
+		} else if slices.Contains(check.AssetDirs, src.kind) {
 			place = path.Join(src.kind, addon, src.rest)
 		}
 		sources[place] = &fstest.MapFile{Data: data}
