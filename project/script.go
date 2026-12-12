@@ -83,10 +83,30 @@ func (p *Project) buildScript(ctx context.Context, output io.Writer, mode Mode) 
 	if err := installLibrary(library, p.Dir); err != nil {
 		return err
 	}
+	if err := p.writeMissingScriptConfig(output); err != nil {
+		return err
+	}
 	if err := p.buildMain(ctx, library, output, mode); err != nil {
 		return err
 	}
 	return p.buildWorkers(ctx, library, output, mode)
+}
+
+// writeMissingScriptConfig writes the tsconfig.json that modlock new writes
+// into a script project that has none, such as a mod written by hand, and
+// says so in output. The type check runs tsgo on the project directory, which
+// fails without one, and editors read the same file. A project's own
+// configuration is never replaced.
+func (p *Project) writeMissingScriptConfig(output io.Writer) error {
+	file := filepath.Join(p.Dir, "tsconfig.json")
+	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.WriteFile(file, []byte(scriptConfigFor(p.Manifest.GetLanguage())), 0o644); err != nil {
+		return errors.Wrap(err, "write the default tsconfig.json")
+	}
+	_, _ = fmt.Fprintln(output, "wrote tsconfig.json, the default TypeScript configuration, since the mod had none")
+	return nil
 }
 
 // buildMain checks the types of the mod's sources and builds its script.

@@ -147,6 +147,16 @@ const scriptConfig = `{
 }
 `
 
+// scriptConfigFor is scriptConfig for a script mod in language, which checks
+// JavaScript sources too when the mod is written in JavaScript.
+func scriptConfigFor(language wasm.Manifest_Language) string {
+	scripts := ""
+	if language == wasm.Manifest_LANGUAGE_JAVASCRIPT {
+		scripts = "\n    \"allowJs\": true,\n    \"checkJs\": true,"
+	}
+	return strings.ReplaceAll(scriptConfig, "{{scripts}}", scripts)
+}
+
 // luauMain is a new Luau mod's entry.
 const luauMain = `local modlock = require("@modlock")
 local console = require("@modlock/console")
@@ -257,13 +267,9 @@ func New(ctx context.Context, dir, name string, language wasm.Manifest_Language,
 			".gitignore": "/" + BuildDir + "/\n/.modlock/\n",
 		}
 	case wasm.Manifest_LANGUAGE_TYPESCRIPT, wasm.Manifest_LANGUAGE_JAVASCRIPT:
-		scripts := ""
-		if language == wasm.Manifest_LANGUAGE_JAVASCRIPT {
-			scripts = "\n    \"allowJs\": true,\n    \"checkJs\": true,"
-		}
 		files = map[string]string{
 			scriptMain(language): script.Replace(scriptMainSource),
-			"tsconfig.json":      strings.ReplaceAll(scriptConfig, "{{scripts}}", scripts),
+			"tsconfig.json":      scriptConfigFor(language),
 			".gitignore":         "/" + BuildDir + "/\n/node_modules/\n/.modlock/\n",
 		}
 	case wasm.Manifest_LANGUAGE_LUAU:

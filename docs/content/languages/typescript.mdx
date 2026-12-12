@@ -22,7 +22,8 @@ and `ProbeRun` for [testing](/guides/testing).
 
 Modlock starts the build at `main.ts` or `main.js` and uses JSDoc comments to
 check JavaScript. Each build writes type definitions to `node_modules/modlock`
-for your editor and type checker. The CLI bundles its own copy of the runtime
+for your editor and type checker. If the mod has no `tsconfig.json`, the build
+writes the one `modlock new` creates. The CLI bundles its own copy of the runtime
 library with your mod, so you don't need to install a separate package.
 
 For the arguments and return type of each call, see
