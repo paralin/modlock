@@ -126,6 +126,33 @@ class Expectation {
   toMatchObject(want: unknown): void {
     this.check(matches(this.actual, want), `to match ${json(want)}`)
   }
+
+  toThrow(expected?: string | RegExp): void {
+    // Call the expected function and record whether it threw.
+    let threw = false
+    let message = ''
+    try {
+      ;(this.actual as () => unknown)()
+    } catch (e) {
+      threw = true
+      message = e instanceof Error ? e.message : String(e)
+    }
+
+    // Check that it threw and, when given, matched the expected message.
+    const matched =
+      threw &&
+      (expected === undefined
+        ? true
+        : typeof expected === 'string'
+          ? message.includes(expected)
+          : expected.test(message))
+    this.check(
+      matched,
+      expected === undefined
+        ? 'to throw'
+        : `to throw matching ${String(expected)}`,
+    )
+  }
 }
 
 /**
