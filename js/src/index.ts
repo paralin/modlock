@@ -1101,3 +1101,4 @@ const handlers: ModHandlers = {
 }
 
 serveEvents((call) => serveMod(handlers, call))
+export { animationTrack, playModelAnimation } from './animation.js'
