@@ -1,0 +1,40 @@
+---
+title: React to a button press
+description: Hold parry. You get one notice per press.
+---
+
+> **Press** → held → release → **press**
+
+<Samples>
+
+```ts
+import { Buttons, onInput, onStart, toast, watchInput } from 'modlock'
+
+onStart(() => {
+  watchInput(Buttons.parry)
+})
+
+onInput((player, pressed) => {
+  if ((pressed & Buttons.parry) !== 0n) {
+    toast(player, 'Parry pressed')
+  }
+})
+```
+
+</Samples>
+
+## Arguments
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `buttons` | `bigint` | Mask passed to `watchInput` |
+| `player` | `Player` | Whoever used the button |
+| `pressed` | `bigint` | Buttons that went down |
+| `released` | `bigint` | Third callback argument, buttons that went up |
+
+## Watch for
+
+- Each `watchInput` call replaces the mask. Combine buttons with `Buttons.parry | Buttons.attack`.
+- Watching parry still lets the hero parry.
+
+Welcome checks both edges to [track a held button](../guides/input.mdx).

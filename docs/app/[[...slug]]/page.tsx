@@ -40,19 +40,31 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
   // The home page opens with its own hero in place of the title and controls.
   const home = page.slugs.length === 0
 
+  // Patterns put the sample and its copy button directly below the title.
+  const pattern = page.slugs[0] === 'patterns'
+
   // The page draws its title, the controls and then the body.
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      toc={page.data.toc}
+      full={pattern || page.data.full}
+      className={pattern ? 'pattern' : undefined}
+    >
       {!home && (
         <>
           <DocsTitle>{page.data.title}</DocsTitle>
           <DocsDescription className="mb-0">
             {page.data.description}
           </DocsDescription>
-          <div className="flex flex-row items-center gap-2 border-b pb-6">
-            <MarkdownCopyButton markdownUrl={markdownUrl} />
-            <ViewOptionsPopover markdownUrl={markdownUrl} githubUrl={editUrl} />
-          </div>
+          {!pattern && (
+            <div className="flex flex-row items-center gap-2 border-b pb-6">
+              <MarkdownCopyButton markdownUrl={markdownUrl} />
+              <ViewOptionsPopover
+                markdownUrl={markdownUrl}
+                githubUrl={editUrl}
+              />
+            </div>
+          )}
         </>
       )}
       <DocsBody>

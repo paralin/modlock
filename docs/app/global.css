@@ -321,3 +321,113 @@ html[data-lang='go']
 .language-select > [data-language-buttons] > button {
   @apply flex-1 px-1;
 }
+
+/* Pattern pages keep the reader's theme and use the Hyperline palette at night. */
+.dark:has(.pattern) {
+  --color-fd-background: oklch(0.165 0 0);
+  --color-fd-card: oklch(0.215 0 0);
+  --color-fd-muted: oklch(0.265 0 0);
+  --color-fd-foreground: oklch(0.97 0.008 75);
+  --color-fd-muted-foreground: oklch(0.78 0.008 75);
+  --color-fd-primary: oklch(0.72 0.17 25);
+  --color-fd-accent: oklch(0.72 0.17 25 / 14%);
+}
+
+.pattern {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+  --signal: #006e68;
+}
+
+.dark .pattern {
+  --signal: oklch(0.8 0.11 190);
+}
+
+.pattern h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.pattern h1::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 0.75em;
+  margin-right: 16px;
+  border-inline: 6px solid var(--color-fd-primary);
+  transform: skew(-18deg);
+}
+
+.pattern .prose h2 {
+  margin-block: 32px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-fd-border);
+  font-size: 1.125rem;
+  line-height: 28px;
+}
+
+.pattern .prose blockquote {
+  margin-block: 16px;
+  padding: 0;
+  border: 0;
+  font-style: normal;
+  color: var(--color-fd-muted-foreground);
+}
+
+.pattern blockquote strong,
+.pattern [data-samples-name] {
+  color: var(--signal);
+}
+
+.pattern [data-samples] {
+  border-radius: 8px;
+  margin-block: 16px;
+}
+
+.pattern .prose li::marker {
+  color: var(--color-fd-primary);
+}
+
+.pattern .prose h2 + p a {
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--color-fd-primary);
+}
+
+.pattern .prose h2 + p a:hover {
+  text-decoration: underline;
+}
+
+/* Darken the light syntax theme on graphite's warm paper counterpart. */
+.light:has(.pattern) {
+  --color-fd-primary: #ae3026;
+}
+
+.light .pattern pre span[style*='#D73A49'] {
+  color: #ab263b;
+}
+
+.light .pattern pre span[style*='#E36209'] {
+  color: #974508;
+}
+
+.pattern .prose h2 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.pattern .prose :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.pattern .prose li {
+  padding-left: 4px;
+}
+
+html:has(.pattern) :is(#nd-sidebar, circle) {
+  transition-property: opacity, transform, color;
+}

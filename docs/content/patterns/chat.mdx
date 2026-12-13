@@ -1,0 +1,34 @@
+---
+title: Reply to a command
+description: Type /echo Good game in chat. Only you see the notice.
+---
+
+> `/echo Good game` → `args` → **Good game**
+
+<Samples>
+
+```ts
+import { command, toast } from 'modlock'
+
+command('echo', (player, args) => {
+  toast(player, args || 'Try /echo Good game', 3)
+})
+```
+
+</Samples>
+
+## Arguments
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `name` | `string` | Command without the slash |
+| `player` | `Player` | Whoever typed the command |
+| `args` | `string` | Text after the name, trimmed |
+| `seconds` | `number` | Last argument to `toast`. Defaults to 4 |
+
+## Watch for
+
+- `/ECHO` and `/echo` call the same handler.
+- Registering the same name twice replaces the first handler.
+
+[Arena](https://github.com/paralin/modlock/blob/master/examples/arena/main.ts) uses this pattern for `/bot` and `/nobots`.

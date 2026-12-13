@@ -1,0 +1,34 @@
+---
+title: Count connected humans
+description: Type /count to see how many people have finished joining.
+---
+
+> 4 occupied slots → 1 bot + 1 away + **2 ready humans**
+
+<Samples>
+
+```ts
+import { command, players, toast } from 'modlock'
+
+command('count', (player) => {
+  const humans = players().filter((c) => c.ready && !c.bot)
+  toast(player, `Ready humans: ${humans.length}`)
+})
+```
+
+</Samples>
+
+## Roster fields
+
+| Connection | `ready` | `bot` |
+| --- | --- | --- |
+| Joined human | true | false |
+| Joining or away | false | false |
+| Bot | true | true |
+
+## Watch for
+
+- Bots occupy slots. Their `steamId` is `0n`.
+- A new player can take the same slot. Check `generation` before reusing state saved by slot.
+
+The Works uses this filter to [select players](../guides/players.mdx).
