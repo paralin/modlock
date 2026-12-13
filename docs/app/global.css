@@ -386,10 +386,6 @@ html[data-lang='go']
   min-height: 28px;
 }
 
-.pattern .prose :is(th, td):first-child {
-  padding-left: 0;
-}
-
 .pattern .prose li {
   padding-left: 4px;
 }
