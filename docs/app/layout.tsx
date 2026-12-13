@@ -28,6 +28,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
       suppressHydrationWarning
     >
       <head>
+        <meta name="darkreader-lock" />
         <script dangerouslySetInnerHTML={{ __html: restoreScript }} />
       </head>
       <body className="flex min-h-screen flex-col">

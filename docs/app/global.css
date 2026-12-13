@@ -322,26 +322,10 @@ html[data-lang='go']
   @apply flex-1 px-1;
 }
 
-/* Pattern pages keep the reader's theme and use the Hyperline palette at night. */
-.dark:has(.pattern) {
-  --color-fd-background: oklch(0.165 0 0);
-  --color-fd-card: oklch(0.215 0 0);
-  --color-fd-muted: oklch(0.265 0 0);
-  --color-fd-foreground: oklch(0.97 0.008 75);
-  --color-fd-muted-foreground: oklch(0.78 0.008 75);
-  --color-fd-primary: oklch(0.72 0.17 25);
-  --color-fd-accent: oklch(0.72 0.17 25 / 14%);
-}
-
 .pattern {
   width: 100%;
   max-width: 52rem;
   margin-inline: auto;
-  --signal: #006e68;
-}
-
-.dark .pattern {
-  --signal: oklch(0.8 0.11 190);
 }
 
 .pattern h1 {
@@ -376,11 +360,6 @@ html[data-lang='go']
   color: var(--color-fd-muted-foreground);
 }
 
-.pattern blockquote strong,
-.pattern [data-samples-name] {
-  color: var(--signal);
-}
-
 .pattern [data-samples] {
   border-radius: 8px;
   margin-block: 16px;
@@ -399,19 +378,6 @@ html[data-lang='go']
 
 .pattern .prose h2 + p a:hover {
   text-decoration: underline;
-}
-
-/* Darken the light syntax theme on graphite's warm paper counterpart. */
-.light:has(.pattern) {
-  --color-fd-primary: #ae3026;
-}
-
-.light .pattern pre span[style*='#D73A49'] {
-  color: #ab263b;
-}
-
-.light .pattern pre span[style*='#E36209'] {
-  color: #974508;
 }
 
 .pattern .prose h2 a {
