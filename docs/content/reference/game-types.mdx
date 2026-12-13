@@ -15,11 +15,11 @@ Each entry in `players()` has these read-only fields.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `player` | [Player](#player) | Server player for this slot |
+| `player` | [Player](#player) | Handle for the player or bot in this slot |
 | `name` | `string` | Display name |
 | `steamId` | `bigint` | Steam account ID or `0n` for a bot |
 | `bot` | `boolean` | A bot occupies this slot |
-| `ready` | `boolean` | Human finished joining, or a bot. False while away |
+| `ready` | `boolean` | True for players who finished joining and for all bots. False while away |
 | `away` | `boolean` | Disconnected client with a reserved seat |
 | `generation` | `number` | Changes when a different occupant takes the slot |
 | `roles` | `ModRole[]` | Permissions the host granted this player |
