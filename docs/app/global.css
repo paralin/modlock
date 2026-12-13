@@ -749,7 +749,12 @@ html :is(#nd-sidebar, circle) {
   }
 }
 
-/* Pair each reference group with its example, using the article's available width. */
+/*
+ * API rows. Each .api-pair is one row of a reference: the call on the left and
+ * its example on the right. One hairline separates rows, so a section reads as
+ * a list rather than a stack of cards. In a row the title names the task, the
+ * signatures sit directly under it and the note follows in muted type.
+ */
 .prose:has(.api-pair) {
   container-type: inline-size;
 }
@@ -761,8 +766,21 @@ html :is(#nd-sidebar, circle) {
 .api-pair {
   display: grid;
   align-items: start;
-  gap: 24px;
-  margin-block: 24px 40px;
+  gap: var(--mk-space-3);
+  margin: 0;
+  padding-block: var(--mk-space-5);
+  border-top: 1px solid var(--color-fd-border);
+}
+
+/* The heading above the first row already draws its own rule. */
+.prose :is(h2, h3) + .api-pair,
+.prose > .api-pair:first-child {
+  padding-top: var(--mk-space-2);
+  border-top: 0;
+}
+
+.api-pair:not(:has(+ .api-pair)) {
+  margin-bottom: var(--mk-space-4);
 }
 
 .api-pair > * {
@@ -771,16 +789,20 @@ html :is(#nd-sidebar, circle) {
 
 .api-pair [data-samples] {
   margin: 0;
+}
+
+/* A pattern page leads with its program, so on phones the code comes first. */
+.pattern .api-pair [data-samples] {
   order: -1;
 }
 
 @container (min-width: 760px) {
   .api-pair {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 40px;
+    column-gap: var(--mk-space-6);
   }
 
-  .api-pair [data-samples] {
+  .pattern .api-pair [data-samples] {
     order: 0;
   }
 }
@@ -830,6 +852,84 @@ html :is(#nd-sidebar, circle) {
   margin-inline-start: 8px;
 }
 
+.api-members > p > strong:only-child {
+  font-size: 1rem;
+}
+
+.api-members [data-only] + p:has(> strong:only-child) {
+  margin-top: 28px;
+}
+
+/* Row text: title, then signatures, then the note. */
+
+.api-pair .api-members > p {
+  margin: var(--mk-space-2) 0 0;
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-ui);
+  line-height: 1.55;
+}
+
+.api-pair .api-members > p:has(> strong:only-child) {
+  margin-top: 0;
+  color: var(--color-fd-foreground);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* A later group in the same row, as on pattern pages, starts a new block. */
+.api-pair .api-members > * + p:has(> strong:only-child) {
+  margin-top: var(--mk-space-5);
+}
+
+/* A signature is one line of code, set tight under its title without a rule. */
+.prose .api-pair .api-members li:has(> code:only-child) {
+  margin-top: var(--mk-space-1);
+  padding: 0;
+  border-top: 0;
+  line-height: 1.5;
+}
+
+.api-pair .api-members li > code:only-child {
+  font-size: var(--mk-text-small);
+  line-height: 1.5;
+}
+
+/*
+ * A reference row follows the sidebar's language, so its example drops the
+ * per-block tabs and line numbers. The bar returns only when the row lacks the
+ * reader's language, to say which sample it shows instead.
+ */
+html[data-lang='ts']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='ts']
+  > [data-samples-bar],
+html[data-lang='luau']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='luau']
+  > [data-samples-bar],
+html[data-lang='python']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='python']
+  > [data-samples-bar],
+html[data-lang='go']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='go']
+  > [data-samples-bar] {
+  display: none;
+}
+
+.api-pair:not(.pattern *) > [data-samples] {
+  border-radius: var(--mk-radius-sm);
+}
+
+.api-pair:not(.pattern *) > [data-samples] pre code > .line::before {
+  display: none;
+}
+
+.api-pair:not(.pattern *) > [data-samples] figure > [role='region'] {
+  padding-block: var(--mk-space-3);
+}
+
 .api-entry {
   border-top: 1px solid var(--color-fd-border);
   padding-block: 16px;
@@ -850,12 +950,4 @@ html :is(#nd-sidebar, circle) {
 
 .prose h3 > a {
   min-height: 24px;
-}
-
-.api-members > p > strong:only-child {
-  font-size: 1rem;
-}
-
-.api-members [data-only] + p:has(> strong:only-child) {
-  margin-top: 28px;
 }
