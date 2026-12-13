@@ -217,6 +217,12 @@ name. The next step then reads a field inside that value. On a modifier's
 `m_vecScriptValues` list, a last step that ends in `[EModifierValue.Value]`
 selects one entry.
 
+Each step's class must be the class of the data the step stands on or one of its
+base classes. The first step stands on the entry, and each later step stands on
+the type of the field or map value before it. `copyFields` needs both fields to
+have the same type, and `properties` apply only to an ability or item entry. The
+server reports a change that fails one of these rules and does not apply it.
+
 When you give a single value for a modifier-level-float field or a script value,
 the value fills every level, and for a range-float field it fills both bounds.
 The server writes the changes when it loads the definitions, and again each time
