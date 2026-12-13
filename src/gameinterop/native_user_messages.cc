@@ -154,6 +154,37 @@ std::expected<void, std::string> NativeUserMessages::GetCvarValue(int32_t slot, 
   return Send(slot, kGetCvarValueMessageId, message);
 }
 
+std::expected<void, std::string> NativeUserMessages::SetConVars(
+    int32_t slot, std::span<const ConVarValue> values) const {
+  // Fill each message up to the size limit, leaving room for one entry's
+  // tag and length, and send it before starting the next.
+  engine::SetConVar message;
+  const auto flush = [&]() -> std::expected<void, std::string> {
+    if (message.convars().cvars_size() == 0) {
+      return {};
+    }
+    auto sent = Send(slot, kSetConVarMessageId, message);
+    message.Clear();
+    return sent;
+  };
+  for (const auto& value : values) {
+    // A variable that cannot fit in a message of its own is skipped.
+    const size_t entry = value.name.size() + value.value.size() + 16;
+    if (entry > kMaxUserMessageSize) {
+      continue;
+    }
+    if (message.ByteSizeLong() + entry > kMaxUserMessageSize) {
+      if (auto sent = flush(); !sent) {
+        return sent;
+      }
+    }
+    auto* cvar = message.mutable_convars()->add_cvars();
+    cvar->set_name(value.name);
+    cvar->set_value(value.value);
+  }
+  return flush();
+}
+
 std::expected<uint32_t, std::string> NativeUserMessages::StartSound(
     uint64_t listeners, std::string_view name, int32_t source, const SoundFields& fields) const {
   // The id also seeds the sound's random choices, as the game's own do.

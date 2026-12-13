@@ -34,6 +34,9 @@
 namespace modlock {
 namespace {
 
+// kLeaveCommand is the command the renderer's Leave button sends.
+constexpr std::string_view kLeaveCommand = "modlockleave";
+
 // ConnectionDispatch is the one sink installed at the native lifecycle hook.
 class ConnectionDispatch final : public gameinterop::ConnectionEventSink {
  public:
@@ -430,6 +433,29 @@ std::expected<void, std::string> EngineHost::EnsureConnectionHook() {
     } else {
       std::cerr << "[modlock] away seats keep their slots until the game restarts: "
                 << frames.error() << '\n';
+    }
+
+    // A player who leaves from the escape menu asks the server to release
+    // them, so the release undoes the session's replicated settings on them
+    // before they disconnect (EngineServer::DisconnectClient).
+    if (auto hooked = EnsureCommandHook(); !hooked) {
+      std::cerr << "[modlock] leaving players keep the session's settings: " << hooked.error()
+                << '\n';
+    } else {
+      impl_->seats.Add(impl_->commands.Add([this](int32_t slot, std::string_view line) {
+        if (line != kLeaveCommand) {
+          return false;
+        }
+        if (!impl_->server) {
+          if (auto server = gameinterop::EngineServer::Resolve()) {
+            impl_->server.emplace(*server);
+          }
+        }
+        if (impl_->server) {
+          (void)impl_->server->DisconnectClient(slot, gameinterop::kDisconnectByUser, "left");
+        }
+        return true;
+      }));
     }
   }
   return {};

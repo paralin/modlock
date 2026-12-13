@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -94,6 +95,19 @@ class MODLOCK_API NativeUserMessages {
   // cookie, which ClientConvarQueries reads.
   std::expected<void, std::string> GetCvarValue(int32_t slot, int32_t cookie,
                                                 std::string_view name) const;
+
+  // ConVarValue is one console variable and the text of its value.
+  struct ConVarValue {
+    std::string name;
+    std::string value;
+  };
+
+  // SetConVars sets replicated console variables on the client in slot, as
+  // the server does when one of them changes. It splits the list across as
+  // many messages as the size limit needs, in order. The client ignores a
+  // variable it does not have or that is not flagged replicated.
+  std::expected<void, std::string> SetConVars(int32_t slot,
+                                              std::span<const ConVarValue> values) const;
 
  private:
   NativeUserMessages(void* messages, void* events) : messages_(messages), events_(events) {}

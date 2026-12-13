@@ -319,6 +319,7 @@ std::expected<std::vector<ConsoleVariableInfo>, std::string> ConsoleVariables::V
         .flags = Load<uint64_t>(data + kFlagsOffset),
         .type = type,
         .default_value = FormatValue(type, Load<const std::byte*>(data + kDefaultOffset)),
+        .value = FormatValue(type, data + kValueOffset),
         .min = FormatValue(type, Load<const std::byte*>(data + kMinOffset)),
         .max = FormatValue(type, Load<const std::byte*>(data + kMaxOffset)),
     });

@@ -57,6 +57,14 @@ MODLOCK_API extern const ::google::protobuf::internal::DescriptorTable descripto
 namespace modlock {
 namespace gameinterop {
 namespace engine {
+class ConVars;
+struct ConVarsDefaultTypeInternal;
+MODLOCK_API extern ConVarsDefaultTypeInternal _ConVars_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConVars_class_data_;
+class ConVars_ConVar;
+struct ConVars_ConVarDefaultTypeInternal;
+MODLOCK_API extern ConVars_ConVarDefaultTypeInternal _ConVars_ConVar_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConVars_ConVar_class_data_;
 class GetCvarValue;
 struct GetCvarValueDefaultTypeInternal;
 MODLOCK_API extern GetCvarValueDefaultTypeInternal _GetCvarValue_default_instance_;
@@ -65,6 +73,10 @@ class RespondCvarValue;
 struct RespondCvarValueDefaultTypeInternal;
 MODLOCK_API extern RespondCvarValueDefaultTypeInternal _RespondCvarValue_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull RespondCvarValue_class_data_;
+class SetConVar;
+struct SetConVarDefaultTypeInternal;
+MODLOCK_API extern SetConVarDefaultTypeInternal _SetConVar_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetConVar_class_data_;
 }  // namespace engine
 }  // namespace gameinterop
 }  // namespace modlock
@@ -529,6 +541,613 @@ class MODLOCK_API GetCvarValue final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull GetCvarValue_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ConVars_ConVar final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.gameinterop.engine.ConVars.ConVar) */ {
+ public:
+  inline ConVars_ConVar() : ConVars_ConVar(nullptr) {}
+  ~ConVars_ConVar() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ConVars_ConVar* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ConVars_ConVar));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ConVars_ConVar(::google::protobuf::internal::ConstantInitialized);
+
+  inline ConVars_ConVar(const ConVars_ConVar& from) : ConVars_ConVar(nullptr, from) {}
+  inline ConVars_ConVar(ConVars_ConVar&& from) noexcept
+      : ConVars_ConVar(nullptr, ::std::move(from)) {}
+  inline ConVars_ConVar& operator=(const ConVars_ConVar& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ConVars_ConVar& operator=(ConVars_ConVar&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ConVars_ConVar& default_instance() {
+    return *reinterpret_cast<const ConVars_ConVar*>(
+        &_ConVars_ConVar_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 2;
+  friend void swap(ConVars_ConVar& a, ConVars_ConVar& b) { a.Swap(&b); }
+  inline void Swap(ConVars_ConVar* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ConVars_ConVar* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ConVars_ConVar* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ConVars_ConVar>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ConVars_ConVar& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ConVars_ConVar& from) { ConVars_ConVar::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ConVars_ConVar* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.gameinterop.engine.ConVars.ConVar"; }
+
+  explicit ConVars_ConVar(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ConVars_ConVar(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ConVars_ConVar& from);
+  ConVars_ConVar(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ConVars_ConVar&& from) noexcept
+      : ConVars_ConVar(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kNameFieldNumber = 1,
+    kValueFieldNumber = 2,
+  };
+  // optional string name = 1;
+  bool has_name() const;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+
+  public:
+  // optional string value = 2;
+  bool has_value() const;
+  void clear_value() ;
+  const ::std::string& value() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_value(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_value();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_value();
+  void set_allocated_value(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_value() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_value(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_value();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.gameinterop.engine.ConVars.ConVar)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ConVars_ConVar& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::google::protobuf::internal::ArenaStringPtr value_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fgameinterop_2fengine_2fconvar_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConVars_ConVar_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API ConVars final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.gameinterop.engine.ConVars) */ {
+ public:
+  inline ConVars() : ConVars(nullptr) {}
+  ~ConVars() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ConVars* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ConVars));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ConVars(::google::protobuf::internal::ConstantInitialized);
+
+  inline ConVars(const ConVars& from) : ConVars(nullptr, from) {}
+  inline ConVars(ConVars&& from) noexcept
+      : ConVars(nullptr, ::std::move(from)) {}
+  inline ConVars& operator=(const ConVars& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ConVars& operator=(ConVars&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ConVars& default_instance() {
+    return *reinterpret_cast<const ConVars*>(
+        &_ConVars_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 3;
+  friend void swap(ConVars& a, ConVars& b) { a.Swap(&b); }
+  inline void Swap(ConVars* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ConVars* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ConVars* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ConVars>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ConVars& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ConVars& from) { ConVars::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ConVars* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.gameinterop.engine.ConVars"; }
+
+  explicit ConVars(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ConVars(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ConVars& from);
+  ConVars(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ConVars&& from) noexcept
+      : ConVars(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+  using ConVar = ConVars_ConVar;
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kCvarsFieldNumber = 1,
+  };
+  // repeated .modlock.gameinterop.engine.ConVars.ConVar cvars = 1;
+  int cvars_size() const;
+  private:
+  int _internal_cvars_size() const;
+
+  public:
+  void clear_cvars() ;
+  ::modlock::gameinterop::engine::ConVars_ConVar* PROTOBUF_NONNULL mutable_cvars(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>* PROTOBUF_NONNULL mutable_cvars();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>& _internal_cvars() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>* PROTOBUF_NONNULL _internal_mutable_cvars();
+  public:
+  const ::modlock::gameinterop::engine::ConVars_ConVar& cvars(int index) const;
+  ::modlock::gameinterop::engine::ConVars_ConVar* PROTOBUF_NONNULL add_cvars();
+  const ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>& cvars() const;
+  // @@protoc_insertion_point(class_scope:modlock.gameinterop.engine.ConVars)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ConVars& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::gameinterop::engine::ConVars_ConVar > cvars_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fgameinterop_2fengine_2fconvar_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ConVars_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API SetConVar final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.gameinterop.engine.SetConVar) */ {
+ public:
+  inline SetConVar() : SetConVar(nullptr) {}
+  ~SetConVar() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SetConVar* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SetConVar));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SetConVar(::google::protobuf::internal::ConstantInitialized);
+
+  inline SetConVar(const SetConVar& from) : SetConVar(nullptr, from) {}
+  inline SetConVar(SetConVar&& from) noexcept
+      : SetConVar(nullptr, ::std::move(from)) {}
+  inline SetConVar& operator=(const SetConVar& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SetConVar& operator=(SetConVar&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SetConVar& default_instance() {
+    return *reinterpret_cast<const SetConVar*>(
+        &_SetConVar_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 4;
+  friend void swap(SetConVar& a, SetConVar& b) { a.Swap(&b); }
+  inline void Swap(SetConVar* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SetConVar* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SetConVar* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SetConVar>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SetConVar& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SetConVar& from) { SetConVar::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SetConVar* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.gameinterop.engine.SetConVar"; }
+
+  explicit SetConVar(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SetConVar(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SetConVar& from);
+  SetConVar(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SetConVar&& from) noexcept
+      : SetConVar(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kConvarsFieldNumber = 1,
+  };
+  // optional .modlock.gameinterop.engine.ConVars convars = 1;
+  bool has_convars() const;
+  void clear_convars() ;
+  const ::modlock::gameinterop::engine::ConVars& convars() const;
+  [[nodiscard]] ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE release_convars();
+  ::modlock::gameinterop::engine::ConVars* PROTOBUF_NONNULL mutable_convars();
+  void set_allocated_convars(::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_convars(::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE value);
+  ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE unsafe_arena_release_convars();
+
+  private:
+  const ::modlock::gameinterop::engine::ConVars& _internal_convars() const;
+  ::modlock::gameinterop::engine::ConVars* PROTOBUF_NONNULL _internal_mutable_convars();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.gameinterop.engine.SetConVar)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SetConVar& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE convars_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fgameinterop_2fengine_2fconvar_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetConVar_class_data_;
 
 // ===================================================================
 
@@ -842,6 +1461,311 @@ inline void RespondCvarValue::set_allocated_value(::std::string* PROTOBUF_NULLAB
     _impl_.value_.Set("", GetArena());
   }
   // @@protoc_insertion_point(field_set_allocated:modlock.gameinterop.engine.RespondCvarValue.value)
+}
+
+// -------------------------------------------------------------------
+
+// ConVars_ConVar
+
+// optional string name = 1;
+inline bool ConVars_ConVar::has_name() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  return value;
+}
+inline void ConVars_ConVar::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& ConVars_ConVar::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.ConVars.ConVar.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ConVars_ConVar::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.gameinterop.engine.ConVars.ConVar.name)
+}
+inline ::std::string* PROTOBUF_NONNULL ConVars_ConVar::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.gameinterop.engine.ConVars.ConVar.name)
+  return _s;
+}
+inline const ::std::string& ConVars_ConVar::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void ConVars_ConVar::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ConVars_ConVar::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ConVars_ConVar::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.gameinterop.engine.ConVars.ConVar.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ConVars_ConVar::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.gameinterop.engine.ConVars.ConVar.name)
+}
+
+// optional string value = 2;
+inline bool ConVars_ConVar::has_value() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  return value;
+}
+inline void ConVars_ConVar::clear_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.value_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& ConVars_ConVar::value() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.ConVars.ConVar.value)
+  return _internal_value();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ConVars_ConVar::set_value(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.value_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.gameinterop.engine.ConVars.ConVar.value)
+}
+inline ::std::string* PROTOBUF_NONNULL ConVars_ConVar::mutable_value()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_value();
+  // @@protoc_insertion_point(field_mutable:modlock.gameinterop.engine.ConVars.ConVar.value)
+  return _s;
+}
+inline const ::std::string& ConVars_ConVar::_internal_value() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.value_.Get();
+}
+inline void ConVars_ConVar::_internal_set_value(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.value_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ConVars_ConVar::_internal_mutable_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.value_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ConVars_ConVar::release_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.gameinterop.engine.ConVars.ConVar.value)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.value_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.value_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ConVars_ConVar::set_allocated_value(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.value_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.value_.IsDefault()) {
+    _impl_.value_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.gameinterop.engine.ConVars.ConVar.value)
+}
+
+// -------------------------------------------------------------------
+
+// ConVars
+
+// repeated .modlock.gameinterop.engine.ConVars.ConVar cvars = 1;
+inline int ConVars::_internal_cvars_size() const {
+  return _internal_cvars().size();
+}
+inline int ConVars::cvars_size() const {
+  return _internal_cvars_size();
+}
+inline void ConVars::clear_cvars() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.cvars_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::modlock::gameinterop::engine::ConVars_ConVar* PROTOBUF_NONNULL ConVars::mutable_cvars(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.gameinterop.engine.ConVars.cvars)
+  return _internal_mutable_cvars()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>* PROTOBUF_NONNULL ConVars::mutable_cvars()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.gameinterop.engine.ConVars.cvars)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_cvars();
+}
+inline const ::modlock::gameinterop::engine::ConVars_ConVar& ConVars::cvars(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.ConVars.cvars)
+  return _internal_cvars().Get(index);
+}
+inline ::modlock::gameinterop::engine::ConVars_ConVar* PROTOBUF_NONNULL ConVars::add_cvars()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::gameinterop::engine::ConVars_ConVar* _add =
+      _internal_mutable_cvars()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.gameinterop.engine.ConVars.cvars)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>& ConVars::cvars() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.gameinterop.engine.ConVars.cvars)
+  return _internal_cvars();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>&
+ConVars::_internal_cvars() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.cvars_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::gameinterop::engine::ConVars_ConVar>* PROTOBUF_NONNULL
+ConVars::_internal_mutable_cvars() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.cvars_;
+}
+
+// -------------------------------------------------------------------
+
+// SetConVar
+
+// optional .modlock.gameinterop.engine.ConVars convars = 1;
+inline bool SetConVar::has_convars() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.convars_ != nullptr);
+  return value;
+}
+inline void SetConVar::clear_convars() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.convars_ != nullptr) _impl_.convars_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::gameinterop::engine::ConVars& SetConVar::_internal_convars() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::gameinterop::engine::ConVars* p = _impl_.convars_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::gameinterop::engine::ConVars&>(::modlock::gameinterop::engine::_ConVars_default_instance_);
+}
+inline const ::modlock::gameinterop::engine::ConVars& SetConVar::convars() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.SetConVar.convars)
+  return _internal_convars();
+}
+inline void SetConVar::unsafe_arena_set_allocated_convars(
+    ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.convars_);
+  }
+  _impl_.convars_ = reinterpret_cast<::modlock::gameinterop::engine::ConVars*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.gameinterop.engine.SetConVar.convars)
+}
+inline ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE SetConVar::release_convars() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::gameinterop::engine::ConVars* released = _impl_.convars_;
+  _impl_.convars_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE SetConVar::unsafe_arena_release_convars() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.gameinterop.engine.SetConVar.convars)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::gameinterop::engine::ConVars* temp = _impl_.convars_;
+  _impl_.convars_ = nullptr;
+  return temp;
+}
+inline ::modlock::gameinterop::engine::ConVars* PROTOBUF_NONNULL SetConVar::_internal_mutable_convars() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.convars_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::gameinterop::engine::ConVars>(GetArena());
+    _impl_.convars_ = reinterpret_cast<::modlock::gameinterop::engine::ConVars*>(p);
+  }
+  return _impl_.convars_;
+}
+inline ::modlock::gameinterop::engine::ConVars* PROTOBUF_NONNULL SetConVar::mutable_convars()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::gameinterop::engine::ConVars* _msg = _internal_mutable_convars();
+  // @@protoc_insertion_point(field_mutable:modlock.gameinterop.engine.SetConVar.convars)
+  return _msg;
+}
+inline void SetConVar::set_allocated_convars(::modlock::gameinterop::engine::ConVars* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.convars_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.convars_ = reinterpret_cast<::modlock::gameinterop::engine::ConVars*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.gameinterop.engine.SetConVar.convars)
 }
 
 #ifdef __GNUC__

@@ -18,6 +18,14 @@ inline constexpr char kEngineToServerVersion[] = "Source2EngineToServer001";
 // gives.
 inline constexpr int32_t kDisconnectKicked = 39;
 
+// kDisconnectShutdown is NETWORK_DISCONNECT_SHUTDOWN, the reason a server
+// that is stopping gives.
+inline constexpr int32_t kDisconnectShutdown = 1;
+
+// kDisconnectByUser is NETWORK_DISCONNECT_DISCONNECT_BY_USER, the reason a
+// player who leaves on their own gives.
+inline constexpr int32_t kDisconnectByUser = 2;
+
 // EngineServer is a resolved live IVEngineServer2 instance. It issues console
 // commands through the engine's own parser - identical to typing them at the
 // server console - so automated setup rides exactly the path an operator would.
@@ -55,7 +63,10 @@ class MODLOCK_API EngineServer {
   // hold there for the player's reconnect, so a removed player keeps no slot,
   // and on a slot still held for a player who already left it frees that
   // slot for anyone. It ends the slot's seat (ConnectionTracker::Release):
-  // the player leaves every mod for good. Returns false when the interface
+  // the player leaves every mod for good. Before the disconnect, a connected
+  // player gets the default of each replicated console variable the server
+  // changed, so none of the session's settings follows them into their own
+  // local game. Returns false when the interface
   // or its slot is unavailable.
   [[nodiscard]] bool DisconnectClient(int32_t slot, int32_t reason,
                                       const char* internal_reason) const;

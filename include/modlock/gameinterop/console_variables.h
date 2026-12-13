@@ -19,9 +19,15 @@ struct ConsoleVariableInfo {
   // type is the EConVarType: 0 Boolean through 17 world-space vector.
   int16_t type = 0;
   std::string default_value;
+  // value is the current slot-zero value.
+  std::string value;
   std::string min;
   std::string max;
 };
+
+// kReplicatedFlag is FCVAR_REPLICATED: the server owns the variable's value
+// and sends it to every client.
+inline constexpr uint64_t kReplicatedFlag = uint64_t{1} << 13;
 
 // ConsoleCommandInfo describes one registered console command.
 struct ConsoleCommandInfo {

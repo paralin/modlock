@@ -33,3 +33,24 @@ message RespondCvarValue {
   // Value is the variable's value as text, when status_code is 0.
   optional string value = 4;
 }
+
+// ConVars matches native CMsg_CVars from networkbasetypes.proto: a list of
+// console variables and the text of their values.
+message ConVars {
+  message ConVar {
+    // Name names the console variable.
+    optional string name = 1;
+
+    // Value is the variable's value as the console parses it.
+    optional string value = 2;
+  }
+
+  repeated ConVar cvars = 1;
+}
+
+// SetConVar matches native CNETMsg_SetConVar, message 6 (net_SetConVar). It
+// sets replicated console variables on a client, as the server does when one
+// of them changes.
+message SetConVar {
+  optional ConVars convars = 1;
+}

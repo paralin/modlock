@@ -6,9 +6,12 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/native_user_messages.h"
 #include "modlock/gameinterop/startup_server_probe.h"
 #include "modlock/gameinterop/virtual_slots.h"
 
@@ -124,6 +127,41 @@ ClientRow ReadClientRow(void* server, int32_t slot) {
   std::memcpy(&row.reservation, client + kReservationOffset, sizeof(row.reservation));
   std::memcpy(row.address, client + kAddressOffset, sizeof(row.address));
   return row;
+}
+
+// kFakeClientReservation marks a bot's row, which has no connection.
+constexpr int32_t kFakeClientReservation = 2;
+
+// RestoreReplicatedConVars sends the client in slot the default of every
+// replicated console variable the server has changed, and returns how many
+// it sent. A client and the listen server it hosts share one console
+// variable store, and the client reverts replicated variables only when it
+// connects to a remote server (engine2 build 6895, the connect routine at
+// RVA 0x824c0 logs "FCVAR_CHEAT and FCVAR_REPLICATED cvars reverted to
+// defaults (remote connection)"). So a value a mod's server set would
+// otherwise follow the player into their own local game, such as the
+// hideout, and keep changing it there. Sending the defaults before the
+// disconnect undoes every such value, cheat flagged or not.
+size_t RestoreReplicatedConVars(int32_t slot) {
+  const auto variables = ConsoleVariables::Resolve();
+  const auto messages = NativeUserMessages::TryCreate();
+  if (!variables || !messages) {
+    return 0;
+  }
+  const auto listed = variables->Variables();
+  if (!listed) {
+    return 0;
+  }
+  std::vector<NativeUserMessages::ConVarValue> defaults;
+  for (const auto& variable : *listed) {
+    if ((variable.flags & kReplicatedFlag) != 0 && variable.value != variable.default_value) {
+      defaults.push_back({variable.name, variable.default_value});
+    }
+  }
+  if (defaults.empty() || !messages->SetConVars(slot, defaults)) {
+    return 0;
+  }
+  return defaults.size();
 }
 
 // FormatClientRow writes row as
@@ -334,6 +372,13 @@ bool EngineServer::DisconnectClient(int32_t slot, int32_t reason,
   ConnectionTracker::Release(slot, reason);
   void* server = NetworkGameServer();
   const ClientRow before = ReadClientRow(server, slot);
+
+  // Undo the server's replicated settings on a connected player first; the
+  // reliable stream delivers them ahead of the disconnect.
+  if (before.state >= 2 && before.reservation != kFakeClientReservation) {
+    const size_t restored = RestoreReplicatedConVars(slot);
+    std::fprintf(stderr, "[modlock] slot %d: restored %zu replicated settings\n", slot, restored);
+  }
   const bool released = ReleaseReservation(server, slot);
   using DisconnectClientFn = void (*)(void* self, int32_t slot, int32_t reason, const char* text);
   reinterpret_cast<DisconnectClientFn>(table[*index])(instance_, slot, reason, internal_reason);

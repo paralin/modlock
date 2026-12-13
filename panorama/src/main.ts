@@ -13,6 +13,7 @@ import { StockGuard } from './guard.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
 import { Cursor, readScreenHud } from './hud.js'
 import { Interfaces } from './interfaces.js'
+import { LeaveButton } from './leave.js'
 import type { MenuHost } from './menu.js'
 import { OverlayReader, stockOf } from './overlay.js'
 
@@ -119,6 +120,22 @@ const stock = new StockGuard(
   // Hiding the whole HUD leaves this layout, which reads the screens.
   [context],
 )
+// While a screen is live, the escape menu's Leave asks the server to release
+// the player, so the server can undo what it set on them first.
+const leave = new LeaveButton(game, {
+  create: (type, parent, id, properties) =>
+    $.CreatePanel(type, parent as unknown as Panel, id, properties),
+  command: (line) => {
+    $.DispatchEvent('CitadelConCommand', line)
+  },
+  disconnect: () => {
+    $.DispatchEvent('CitadelDisconnectFromGame')
+  },
+  Schedule: (seconds, callback) => {
+    $.Schedule(seconds, callback)
+  },
+})
+leave.release()
 // The game says the player is leaving as they ask to, and as it shuts the
 // map down; a server that just goes away says neither, and the guard's lease
 // runs out instead. Both events go on to other handlers, and close the
@@ -127,6 +144,7 @@ for (const event of ['CitadelDisconnectFromGame', 'GameSystemGameShutdown']) {
   $.RegisterForUnhandledEvent(event, () => {
     // End every press and give back what the screen held.
     stock.leave()
+    leave.release()
     actions.cancel()
     interfaces.release()
     cursor.set(false, 0)
@@ -156,6 +174,8 @@ new Bridge(
       hud.abilityRows,
     )
     cursor.set(hud.cursorFreed, hud.cursorAsks)
+    if (screen && stock.allowed()) leave.hold()
+    else leave.release()
     interfaces.draw(screen)
   },
   () => stock.alive(),

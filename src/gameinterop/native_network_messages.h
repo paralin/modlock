@@ -60,6 +60,11 @@ inline constexpr int16_t kAbilityPingMessageId = 331;
 inline constexpr int16_t kGetCvarValueMessageId = 58;
 inline constexpr int16_t kRespondCvarValueMessageId = 25;
 
+// net_SetConVar (CNETMsg_SetConVar) sets a client's replicated console
+// variables. A client accepts it for any variable flagged replicated,
+// whether or not the variable is also a cheat.
+inline constexpr int16_t kSetConVarMessageId = 6;
+
 // MurmurHash2 is the hash the sound system names sound events and their
 // fields by, over the lowercased bytes of the name.
 inline uint32_t MurmurHash2(std::string_view text, uint32_t seed) {
