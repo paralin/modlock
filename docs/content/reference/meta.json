@@ -1,3 +1,10 @@
 {
-  "pages": ["game-types", "cli", "manifest", "publishing", "play-together"]
+  "pages": [
+    "game-types",
+    "sdk-types",
+    "cli",
+    "manifest",
+    "publishing",
+    "play-together"
+  ]
 }

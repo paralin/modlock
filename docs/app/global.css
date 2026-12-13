@@ -755,7 +755,7 @@ html :is(#nd-sidebar, circle) {
  * a list rather than a stack of cards. In a row the title names the task, the
  * signatures sit directly under it and the note follows in muted type.
  */
-.prose:has(.api-pair) {
+.prose:has(.api-pair, .api-group) {
   container-type: inline-size;
 }
 
@@ -816,7 +816,10 @@ html :is(#nd-sidebar, circle) {
   border-top: 1px solid var(--color-fd-border);
 }
 
-.prose .api-group > h3 {
+.prose .api-group > :is(h2, h3) {
+  align-self: start;
+  padding: 0;
+  border: 0;
   margin: 0;
   font-size: 1rem;
   line-height: 1.5;
@@ -830,11 +833,11 @@ html :is(#nd-sidebar, circle) {
 
 @container (min-width: 660px) {
   .api-group {
-    grid-template-columns: 21% minmax(0, 1fr);
+    grid-template-columns: minmax(10rem, 20%) minmax(0, 1fr);
     column-gap: var(--mk-space-5);
   }
 
-  .api-group > :not(h3) {
+  .api-group > :not(h2, h3) {
     grid-column: 2;
   }
 }
@@ -931,6 +934,28 @@ html :is(#nd-sidebar, circle) {
   max-width: 78ch;
   padding-left: 2ch;
   text-indent: -2ch;
+}
+
+/* Wrap between arguments before breaking an individual argument. */
+.api-members code > .argument {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+  vertical-align: top;
+}
+
+.prose .api-members code a {
+  color: var(--color-fd-foreground);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-fd-muted-foreground);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.prose .api-members code a:is(:hover, :focus-visible) {
+  color: var(--color-fd-primary);
+  text-decoration-color: currentColor;
 }
 
 .api-members code > b {
