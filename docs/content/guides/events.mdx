@@ -139,20 +139,20 @@ A player slot of `-1` means the target was a non-player unit.
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `command(name, handler)`                            | On the frame after a player types `/name` in chat.                                         |
 | `onChat(handler)`                                   | On the frame after each chat line, with `all` for all chat.                                |
-| `onPing(handler)`                                   | Before each ping reaches anyone, to block it or mute its voice; see [Pings](#pings).       |
+| `onPing(handler)`                                   | Before each ping reaches anyone, to block it or mute its voice. See [Pings](#pings).       |
 | `onStart(handler)`                                  | When the server starts the mod, with the words after `--` on the command line.             |
-| `onWorld(handler)`                                  | When a world loads or the mod starts in an existing world. The handler receives the map name.         |
+| `onWorld(handler)`                                  | When a world loads or the mod starts in an existing world. The handler receives the map name. |
 | `onFrame(handler)`                                  | Once per server frame.                                                                     |
-| `onPlayerJoin(handler)`                             | When a player finishes joining. Also runs once for each player already in the game when the mod starts.              |
+| `onPlayerJoin(handler)`                             | When a player finishes joining. Also runs once for each player already in the game when the mod starts. |
 | `onSpawn(handler)`                                  | When a player's first hero enters play and on each respawn, with the hero.                 |
-| `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a player disconnects while the game holds their seat; when they reconnect.            |
+| `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a player disconnects while the game holds their seat, and when they reconnect.        |
 | `onPlayerLeave(handler)`                            | When the player leaves, before Modlock removes their hero.                                 |
-| `onDamage(handler)`, `onDamaged(handler)`           | Before each hit lands, to block or change it; after it lands.                              |
-| `onKill(handler)`                                   | After each hit that kills a hero or a unit; see [Damage](/guides/damage#react-to-a-kill).  |
+| `onDamage(handler)`, `onDamaged(handler)`           | Before each hit lands (to block or change it) and after it lands.                          |
+| `onKill(handler)`                                   | After each hit that kills a hero or a unit. See [Damage](/guides/damage#react-to-a-kill).  |
 | `onAbilityCast(handler)`                            | When an ability or activated item takes effect.                                            |
 | `onHeal(handler)`                                   | After a burst heal. See [Heals, levels and melee](#heals-levels-and-melee).                |
 | `onLevelChange(handler)`                            | As each hero reaches a new level.                                                          |
-| `onMelee(handler)`, `onParry(handler)`              | After each melee swing; after each parry that catches one.                                 |
+| `onMelee(handler)`, `onParry(handler)`              | After each melee swing, and after each parry that catches one.                             |
 | `onModifierEvent(name, handler)`                    | Each time the game fires the named modifier event.                                         |
 | `onLanded(handler)`                                 | When a hero lands under the manifest's movement model.                                     |
 | `onSettingChanged(handler)`                         | When a player changes a setting outside the mod.                                           |
@@ -219,12 +219,12 @@ mod.OnPlayerLeave(func(left *mod.PlayerLeftEvent) {
 | Field          | On             | Holds                                                                                    |
 | -------------- | -------------- | ---------------------------------------------------------------------------------------- |
 | `connection`   | join and leave | The slot, SteamID64 and name.                                                            |
-| `disconnected` | leave          | Whether the player left the server; false when they stay but the mod stops serving them. |
+| `disconnected` | leave          | True when the player left the server, false when they stay but the mod stops serving them. |
 | `reason`       | leave          | The server's reason, such as `'kicked'` or `'disconnectByUser'`, when it gave one.       |
 
 ## Spawns
 
-`onSpawn` passes your handler the player and the hero now in play:
+`onSpawn` passes your handler the player and the hero now in play.
 
 <Samples>
 
@@ -433,8 +433,8 @@ mod.OnLevelChange(func(change *mod.LevelEvent) {
 
 </Samples>
 
-The heal handler checks `targetPlayer.slot >= 0` so it only logs heals for
-players. A slot of `-1` means no player controls the target.
+The heal handler checks `targetPlayer.slot >= 0` so it logs heals only for
+players and bots. A slot of `-1` means a non-player unit was healed.
 
 Use `onHeal` to measure health restored by a burst heal from an ability, an
 item or lifesteal. The handler won't run if the target is already at full

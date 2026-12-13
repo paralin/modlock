@@ -21,10 +21,10 @@ cmake --install build --prefix "$PWD/build/sdk"
 Protobuf and abseil take a long time to build, so `jobs` limits the build to
 half the cores to keep the machine usable.
 
-The native tests build into two binaries: `modlock_tests` (requires only the
+The native tests build into two binaries, `modlock_tests` (requires only the
 SDK) and `modlock_mod_tests` (runs built example mods, requiring Go and the
 mod runtimes). CTest runs each case in its own process. To run a few cases,
-select them by name:
+select them by name.
 
 ```sh
 cmake --build build --target modlock_tests
@@ -37,8 +37,8 @@ for the target platform. To build offline, pass
 `-DMODLOCK_WASMTIME_DIR=<extracted release>`. The install step puts the Wasmtime
 library next to `modlock-host`, and the host loads it from there.
 
-- **Windows:** run `scripts/win-build.ps1` from a Visual Studio developer shell.
-- **macOS or Linux, targeting Windows:** run `scripts/proton-build.sh` to
+- **Windows.** Run `scripts/win-build.ps1` from a Visual Studio developer shell.
+- **macOS or Linux, targeting Windows.** Run `scripts/proton-build.sh` to
   cross-build Modlock's SDK for Windows with Zig.
 
 To build from a source archive without `.git`, pass its commit with
@@ -50,22 +50,23 @@ describes.
 
 ## Pre-commit hook and scripts
 
-`bun install` installs a pre-commit hook. On each commit, the hook:
+`bun install` installs a pre-commit hook. On each commit, the hook runs these
+steps.
 
-- formats the staged files with oxfmt and restages them
-- checks the staged TypeScript for commented code paragraphs with
-  `scripts/tsstyle.ts`
-- lints the staged TypeScript with type-aware oxlint
+- Formats the staged files with oxfmt and restages them.
+- Checks the staged TypeScript for commented code paragraphs with
+  `scripts/tsstyle.ts`.
+- Lints the staged TypeScript with type-aware oxlint.
 
-These scripts run the same tools across the repository:
+These scripts run the same tools across the repository.
 
 | Script                       | Does                                                                                                                                                       |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bun run format`             | Formats with oxfmt                                                                                                                                         |
-| `bun run lint`               | Lints with oxlint; lint the example mods after `go run ./cmd/modlock build examples/<mod>` installs their typings                                          |
+| `bun run lint`               | Lints with oxlint. Lint the example mods after `go run ./cmd/modlock build examples/<mod>` installs their typings                                          |
 | `bun run typecheck`          | Type checks the TypeScript                                                                                                                                 |
 | `bun run test`               | Runs the tests                                                                                                                                             |
-| `bun run lint:cc [--fix]`    | Reports or removes unused `#include` directives in C++ sources; reads compile databases from `build/` and `scripts/proton-build.sh`, so build both first |
+| `bun run lint:cc [--fix]`    | Reports or removes unused `#include` directives in C++ sources. Reads compile databases from `build/` and `scripts/proton-build.sh`, so build both first   |
 
 ## Run the command from a clone
 
@@ -89,7 +90,7 @@ and extract it to your user cache the first time you run them.
 
 A CLI built from source cannot download a release host, so set `MODLOCK_HOST` to
 a `modlock-host.exe` binary (the sandbox also needs the interpreters beside it).
-For a checkout near a release, unpack that release's host:
+For a checkout near a release, unpack that release's host.
 
 ```sh
 curl -LO https://github.com/paralin/modlock/releases/latest/download/modlock-host-windows-x64.zip

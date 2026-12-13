@@ -101,7 +101,7 @@ from 0.5 to 9). Use `inputSetScale` whenever a scale change must stick.
 
 ## Fields
 
-A mod reads and writes a field of any live entity by class, name and type:
+A mod reads and writes a field of any live entity by class, name and type.
 
 ```ts
 import { readField, writeField } from 'modlock'
@@ -110,7 +110,7 @@ const health = readField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32')
 writeField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32', 500)
 ```
 
-A typed class supplies the class, name and type for you:
+A typed class supplies the class, name and type for you.
 
 ```ts
 import { CCitadelPlayerPawn } from 'modlock/entities'
@@ -135,7 +135,7 @@ After a successful write, the host marks the field as changed so the server
 sends the new value to players.
 
 A dotted field name reaches a field inside an embedded structure, such as the
-collision group of a model entity's collision property:
+collision group of a model entity's collision property.
 
 ```ts
 writeField(prop, 'CBaseModelEntity', 'm_Collision.m_CollisionGroup', 'uint8', 2)
@@ -161,8 +161,8 @@ that class, so `hero.m_hController` is a controller whose own fields a mod can
 read.
 
 The host checks the requested type against the type the schema declares for the
-field, and refuses a mismatch with a message that gives both types. A call
-that requests a type reads fields of these schema types:
+field, and refuses a mismatch with a message that gives both types. Each
+requested type maps to these schema types.
 
 - Any number type, boolean, or handle reads a field that holds a number,
   boolean, enum, handle, or boxed number such as `GameTime_t`. The value is
@@ -179,11 +179,11 @@ instead.
 
 ### The match's state
 
-The match's state is in the game rules: each team's gold, the game state, the
-winning team, the Mid Boss count and the pause fields. The game rules are not an
-entity. Their proxy entity, `citadel_gamerules`, points to them and sends them
-to the players. A mod reads them through the classes `CGameRules` and
-`CCitadelGameRules`, with the proxy's handle:
+The match's state lives in the game rules (each team's gold, the game state,
+the winning team, the Mid Boss count and the pause fields). The game rules are
+not an entity. Their proxy entity, `citadel_gamerules`, points to them and sends
+them to players. A mod reads them through `CGameRules` and `CCitadelGameRules`
+using the proxy's handle.
 
 ```ts
 import { findEntities } from 'modlock'
@@ -282,8 +282,8 @@ In Go, the function will return an error.
 | Message                                       | Cause                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |
 | `the server has no entity NAME`               | The designer name is not in this build                       |
-| `NAME is an ability, which only a hero holds` | An ability, item or weapon; give it to a hero instead        |
-| `NAME crashes the server when created alone`  | One of the entities below; the message says what it needs    |
+| `NAME is an ability, which only a hero holds` | An ability, item or weapon. Give it to a hero instead        |
+| `NAME crashes the server when created alone`  | One of the entities below. The message says what it needs    |
 | `NAME walks no lane`                          | `spawnNpc` was given a lane for a class without `m_iLane`    |
 | `NAME has no native identity`                 | The entity was created without a handle the host can address |
 | `NAME has no input INPUT`                     | The input is not one the entity accepts                      |

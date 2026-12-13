@@ -59,11 +59,11 @@ The `?.` handles the case where the player has no active pawn and
 
 | Option            | What it does                                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tracks`          | A curve for each setting: `distance`, `fieldOfView`, `target`, `verticalOffset`, `horizontalOffset`.                                                                                     |
-| `relative`        | Adds each curve to the setting's usual value, so end each curve at zero.                                                                                                                 |
-| `loop`            | Plays the curves again until `cancel()`.                                                                                                                                               |
-| `rate`            | How often the host samples an easing function. The default is 30 times per second. See [Curves](#curves) for which functions use this setting.                                                          |
-| context, priority | Each move gets a separate context unless you specify one. When moves in two contexts overlap, the one with the higher `priority` plays, and the camera returns to the other when it ends. |
+| `tracks`              | A curve for `distance`, `fieldOfView`, `target`, `verticalOffset`, or `horizontalOffset`.                                                                                                |
+| `relative`            | Adds each curve to the setting's usual value, so end each curve at zero.                                                                                                                 |
+| `loop`                | Plays the curves again until `cancel()`.                                                                                                                                                 |
+| `rate`                | How often the host samples an easing function. The default is 30 times per second. See [Curves](#curves) for which functions use this setting.                                           |
+| `context`, `priority` | Each move gets a separate context unless you specify one. When moves in two contexts overlap, the one with the higher `priority` plays, and the camera returns to the other when it ends. |
 
 `playCamera` returns a handle with `duration` and `cancel()`, or `undefined` if
 the player lacks an active pawn. Each setting snaps back to its default value

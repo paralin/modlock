@@ -52,8 +52,8 @@ plain `500` is an `int`, and `WriteField` returns an error for it.
 
 For an animated prop, the host finds the `CBaseAnimGraphController` fields
 through the prop's body component. This sample sets a sequence that does not
-use the animation graph, and stops the prop's own playback. Then it holds the
-sequence at one authored pose without restarting it:
+use the animation graph, stops the prop's own playback, and holds the sequence
+at one authored pose without restarting it.
 
 <Samples>
 
@@ -103,7 +103,7 @@ The entity stays unchanged and your mod keeps running.
 After a successful write, the server sends the new value to players.
 
 Some fields matter only while an entity spawns, such as `m_iInitialTeamNum`.
-`spawnNpc` writes them before the entity spawns:
+`spawnNpc` writes them before the entity spawns.
 
 <Samples>
 
@@ -336,8 +336,8 @@ pass any supported unit class to `spawnNpc`, but you can set `lane` only if
 the class has an `m_iLane` field.
 
 The host applies the same [console limits](/guides/console#limits) to entity
-calls as to `serverCommand`. It blocks entities, key values, fields and inputs
-that execute arbitrary console commands or unvalidated scripts:
+calls as to `serverCommand`, blocking entities, key values, fields and inputs
+that execute arbitrary console commands or unvalidated scripts.
 
 | Refused                                                               | What                                                                                                                                  |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

@@ -17,7 +17,7 @@ frames. When an event takes more than 500 ms, it only logs a message such as
 host reports. When the mod skips frames, the terminal prints the host's
 [skipped-frames line](/performance/frame-budget#frames-over-the-allowance) and,
 under it, the slowest frame with the stacks the sampler recorded during that
-frame:
+frame.
 
 ```text
 ! prophunt: a frame took 230 ms, 59 ms of it in host calls, and the mod skipped 2862 of 3906 frames to repay slow ones
@@ -60,7 +60,7 @@ functions, or when you want to compare the cost before and after a change.
 ## Check before you publish
 
 Before you publish, play a full round with a full server and watch the
-terminal for these results:
+terminal for these results.
 
 - No skipped-frames line, or one that counts only a handful of frames.
 - No `slow:` line.

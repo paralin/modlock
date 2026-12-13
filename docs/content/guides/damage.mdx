@@ -121,8 +121,7 @@ func init() {
 ## React to a kill
 
 After each hit that kills a hero or a unit, the game calls your `onKill`
-handler and passes it the player on each side, `attackerPlayer` and
-`victimPlayer`:
+handler and passes `attackerPlayer` and `victimPlayer`.
 
 <Samples>
 
@@ -161,9 +160,9 @@ mod.OnKill(func(kill *mod.KillEvent) {
 
 </Samples>
 
-The sample logs only player-vs-player kills because a slot of `-1` indicates a
-non-player unit or environmental hazard. The game also reports each kill's
-lethal hit to your `onDamaged` handler.
+The sample logs only kills where both sides are players or bots, because a slot
+of `-1` indicates a non-player unit or environmental hazard. The game also
+reports each kill's lethal hit to your `onDamaged` handler.
 
 Python uses `snake_case` field names. In Go, each player is its slot number, so
 `kill.GetVictimPlayer()` returns the slot itself rather than an object with a

@@ -1,6 +1,6 @@
 ---
 title: Python
-description: 'Python mods: decorators, dataclasses and type checking.'
+description: Write Python mods using decorators, dataclasses, type checking and an interactive REPL.
 ---
 
 In `main.py`, import `modlock` and use decorators to register event handlers.
@@ -75,9 +75,8 @@ def fire(
 `modlock.entities` has a Python class for each of the game's entity classes,
 such as `CCitadelPlayerPawn`, with that class's fields as attributes. Its
 `create` function creates an entity from the entity's designer name, such as
-`npc_trooper_boss`. `modlock.console` has functions that set console variables
-and run console commands, such as `set_number` and `run`. Import each
-one beside `modlock`:
+`npc_trooper_boss`. `modlock.console` has functions that set console variables and run console
+commands, such as `set_number` and `run`. Import each module beside `modlock`.
 
 ```python
 from modlock import console, entities
@@ -100,8 +99,8 @@ the reason whenever it can't read or write a field. Failed reads return
 ## Interactive REPL
 
 While `modlock dev` or `modlock play` runs, type a line starting with `>` in the
-terminal to evaluate it inside `main.py`'s module, so the line has access to
-`main.py`'s global variables, such as `score` below:
+terminal to evaluate it inside `main.py`'s module, with access to `main.py`'s
+global variables such as `score`.
 
 ```text
 > modlock.players()

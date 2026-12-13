@@ -111,7 +111,7 @@ pressing and how far they've moved the sticks.
 | `info.name`, `info.guid`    | The device's name, such as "Xbox Series X Controller", and SDL's GUID for its model.                                                     |
 | `info.gamepad`              | Whether SDL knows its gamepad layout. When it does, `state.gamepad` has its sticks and buttons by name.                                  |
 | `state.axes`                | Each raw axis from -1 to 1, in the device's order. A radio's channels are its axes.                                                      |
-| `state.buttons`, `hats`     | Whether each raw button is held, and each hat as a mask: 1 up, 2 right, 4 down, 8 left.                                                  |
+| `state.buttons`, `hats`     | Whether each raw button is held, and each hat as a bitmask (1 up, 2 right, 4 down, 8 left).                                              |
 | `state.pressed`, `released` | The raw buttons pressed and released since the last frame, so a tap shorter than a frame still shows.                                    |
 | `state.gamepad`             | The sticks (`leftX`, `leftY`, `rightX`, `rightY`, with y positive when the stick is pushed down), the triggers from 0 to 1, and buttons. |
 
@@ -133,7 +133,7 @@ can stay in `state` even after the player lets go.
 | `stale`       | No update arrived for half a second, so the devices keep their last state.                            |
 | `opening`     | The player's client is loading SDL3 and opening the devices, and none are listed yet.                 |
 | `unavailable` | The player's client cannot read controllers, and `reason` says why, such as SDL3's load error.        |
-| `none`        | No client streams the player's devices yet: none is linked, the link dropped, or it has not answered. |
+| `none`        | No client is streaming the player's devices (none is linked, the link dropped, or it has not answered). |
 
 The client responds as soon as you start watching. Within one frame, you
 should see `opening` or `unavailable` instead of `none`.
@@ -143,7 +143,7 @@ reconnects. You can also end all watches for that player and start a new
 one.
 
 In a flight or driving mod, treat any stream other than `live` as the pilot
-letting go: hold the craft's attitude and cut the throttle, as Modlock's
+letting go. Hold the craft's attitude and cut the throttle, as Modlock's
 `fpv-drone` example does.
 
 The client reads controllers through SDL3, preferring a copy beside the client

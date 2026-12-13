@@ -1,13 +1,10 @@
 ---
 title: Modlock
 description: Write custom game modes for Deadlock in TypeScript, JavaScript, Luau, Python or Go.
+full: true
 ---
 
-<Hero />
-
-In this example, when you type `/hello` in chat, only you see the reply.
-Choose a language to see how to register the command. Every Modlock
-library supports the same game calls and events.
+<Hero>
 
 <Samples>
 
@@ -52,54 +49,36 @@ func main() {}
 
 </Samples>
 
+Type `/hello` in chat. Only you see the reply.
+
+</Hero>
+
+<HomeRoutes />
+
 <Callout title="Early development">
-  Modlock is in early development, so the libraries may still change between
-  releases. In the current release you can write, run and publish mods in
-  TypeScript, JavaScript, Luau, Python and Go.
+  Library APIs may change between releases. All five supported languages
+  expose the same game calls and events.
 </Callout>
-
-## Where to start
-
-<Cards>
-  <Card icon={<Download />} title="Install" href="/start/install">
-    Install the `modlock` CLI.
-  </Card>
-  <Card icon={<Rocket />} title="Your first mod" href="/start/first-mod">
-    Change a chat command and try it without restarting the game.
-  </Card>
-  <Card icon={<GraduationCap />} title="Tutorial" href="/start/tutorial">
-    Build a small brawl with a countdown, a score, a HUD and a sign.
-  </Card>
-  <Card icon={<BookOpen />} title="Guides" href="/guides/events">
-    Learn how to work with players, timers, damage and the world.
-  </Card>
-  <Card icon={<Swords />} title="Mechanics" href="/mechanics/ready-up">
-    Add a countdown, score kills, or build a race or a king-of-the-hill mode.
-  </Card>
-  <Card icon={<SquareTerminal />} title="Reference" href="/reference/cli">
-    Look up CLI commands, manifest fields and how publishing works.
-  </Card>
-</Cards>
 
 ## Why WebAssembly
 
 <Cards>
-  <Card icon={<ShieldCheck />} title="Safe to share">
-    Each mod runs in a sandbox provided by [Wasmtime], a WebAssembly runtime.
-    Inside the sandbox a mod can access only its own files, and it cannot reach
-    the network. If a mod crashes or hangs, the server halts that mod and the
-    match continues.
+  <Card icon={<ShieldCheck />} title="Sandboxed">
+    Each mod runs in a [Wasmtime] sandbox with access only to its own files and
+    no network access. If a mod crashes or hangs, the server halts that mod and
+    the match continues.
   </Card>
-  <Card icon={<Languages />} title="Any language">
-    Write a mod in any language that compiles to WebAssembly.
+  <Card icon={<Languages />} title="Languages">
+    Write mods in TypeScript, JavaScript, Luau, Python, Go, or any language that
+    compiles to WebAssembly.
   </Card>
-  <Card icon={<Package />} title="Works after game updates">
-    The server looks up fields and inputs by name. If a game update changes
-    their memory offsets, your mod still works without a rebuild.
+  <Card icon={<Package />} title="Field lookups">
+    The server looks up entity fields and inputs by name. If a game update
+    changes their memory offsets, you don’t need to rebuild your mod.
   </Card>
-  <Card icon={<Zap />} title="Fast">
-    Wasmtime compiles the mod's WebAssembly to machine code ahead of time, and
-    the server invokes it directly inside the game frame.
+  <Card icon={<Zap />} title="Frame callbacks">
+    Wasmtime compiles WebAssembly to native machine code ahead of time and the
+    server invokes mod handlers directly inside the game frame.
   </Card>
 </Cards>
 
@@ -107,8 +86,6 @@ func main() {}
 
 ## Community
 
-If you have a question, an idea or a mod to show off,
-[join the Discord](https://discord.gg/DCErWrCFvh).
-
-Modlock is open source under the MIT license, and its source code is on
-[GitHub](https://github.com/paralin/modlock).
+Questions, ideas and mod releases are on
+[Discord](https://discord.gg/DCErWrCFvh). Modlock is MIT-licensed and developed
+on [GitHub](https://github.com/paralin/modlock).

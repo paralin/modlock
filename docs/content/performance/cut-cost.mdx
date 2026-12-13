@@ -15,9 +15,9 @@ look up game data every time.
 ## Act on changes, not every frame
 
 Reapplying a modifier every frame costs one host call per player per frame. Use
-`holdModifier` instead: it applies the modifier with no expiry and reapplies it
+`holdModifier` instead. It applies the modifier with no expiry and reapplies it
 automatically if removed or after respawn. Cache the last state you sent and
-call the host only when that state changes:
+call the host only when that state changes.
 
 <Samples>
 
@@ -81,9 +81,8 @@ func setBoost(player mod.Player, on bool) {
 
 When a player leaves, remove their slot from `boosted`. Otherwise a new player
 in that slot looks already boosted, so `setBoost` returns without calling
-`holdModifier` when you turn the boost on. Apply the same rule to other state
-the game keeps, such as a hero's abilities or model: set it once, and set it
-again only when something changes it.
+`holdModifier` when you turn the boost on. Apply the same rule to other state the game keeps, such as a hero's abilities
+or model. Set it once, and set it again only when something changes it.
 
 ## Query once per frame
 
@@ -92,7 +91,7 @@ Read a value once and pass it to the code that needs it. `player.pawn()` and
 entities. In Go, Luau, and Python, read each player's pawn once at the top of
 the frame, or call `pawns()` to fetch every player's pawn in a single call.
 
-The TypeScript library caches `player.pawn()` automatically within an event: it
+The TypeScript library caches `player.pawn()` automatically within an event. It
 reads the first player's pawn directly and fetches all others in a single
 `pawns()` call, serving subsequent reads from cache until a mutating host call
 (such as a teleport) invalidates it. When a pawn's state has not changed since
@@ -237,8 +236,7 @@ it into the mod's `data/` directory, and the host runs it in a second
 interpreter on another thread. A worker may log and read the mod's files, and
 nothing else. It answers one request at a time, and keeps its state between
 requests. When a request runs out of time or memory, the worker loses that
-state, and the next request starts the script again. The worker script passes
-the function that answers each request to `serve`:
+state, and the next request starts the script again. The worker script passes the function that answers each request to `serve`.
 
 <Samples>
 

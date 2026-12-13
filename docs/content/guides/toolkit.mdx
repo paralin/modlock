@@ -13,7 +13,7 @@ the other helpers from `modlock`.
 | ------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------- |
 | [`seat`](#seat-the-players)           | Gives a player a hero on a team, without a team or hero screen.                                | All        |
 | [`setFreeForAll`](#play-free-for-all) | Makes every hero an enemy of every other.                                                      | All        |
-| [`Cast`](#manage-the-roster-with-cast) | Tracks human players and maintains their assigned heroes, teams and respawn delays. | All        |
+| [`Cast`](#manage-the-roster-with-cast) | Tracks players and maintains their assigned heroes, teams and respawn delays. | All        |
 | [`Stragglers`](#clear-stragglers)     | Kicks players stuck joining and kills heroes left without a player.                            | TypeScript |
 | [`vector`](#vectors-and-hud-text)     | Measures and combines points, and turns heroes to face them.                                   | TypeScript |
 | [`format`](#vectors-and-hud-text)     | Writes numbers as a HUD shows them.                                                            | TypeScript |
@@ -59,7 +59,7 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 
 | Option | Takes                                                                                                                   |
 | ------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `hero` | A [hero name](/guides/players#heroes), an id, or `any`: the player's own hero, else a random one. `any` is the default. |
+| `hero` | A [hero name](/guides/players#heroes), an id, or `any` (the player's own hero, else a random one). `any` is the default. |
 | `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                            |
 
 The hero spawns on a later frame, so the library retries the assignment until
@@ -103,7 +103,7 @@ mod.SetRespawnDelay(3 * time.Second)
 ## Play free-for-all
 
 `setFreeForAll(true)` makes every hero an enemy of every other. New players do
-not get a hero picker, so seat them from the join handler:
+not get a hero picker, so seat them from the join handler.
 
 <Samples>
 
@@ -160,9 +160,9 @@ changes at the game's normal settings.
 
 ## Manage the roster with Cast
 
-Use `Cast` to keep track of each human player's hero, team and respawn
-delay. In this example, the mod welcomes each player, accepts any hero and
-respawns them three seconds after they die.
+Use `Cast` to keep track of each player's hero, team and respawn delay. In this
+example, the mod welcomes each player, accepts any hero and respawns them three
+seconds after they die.
 
 <Samples>
 
@@ -252,8 +252,8 @@ A player whose game stalls during loading can occupy a slot with `ready` set
 to `false` until the connection times out. Even after a player disconnects,
 the game can leave their hero in the world and respawn it on a timer.
 
-`Stragglers` handles both cases. It kicks a human player who hasn't finished
-joining within `connectSeconds` of the first sweep that saw them. Like
+`Stragglers` handles both cases. It kicks a player who has not finished joining
+within `connectSeconds` of the first sweep that saw them. Like
 [`Strays`](/mechanics/rotation#heroes-left-behind), it also kills heroes left
 behind by disconnected players.
 
@@ -269,7 +269,7 @@ onFrame(({ timeSeconds }) => stragglers.sweep(timeSeconds))
 ```
 
 `sweepStragglers(options?)` does the same in one line. The library then calls
-`sweep` each frame for as long as the mod runs:
+`sweep` each frame for as long as the mod runs.
 
 ```ts
 import { sweepStragglers } from 'modlock/kit'
@@ -279,7 +279,7 @@ sweepStragglers()
 
 | Option           | Default | Does                                                                                              |
 | ---------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `connectSeconds` | 120     | Kicks a human still joining this long after the sweep first saw them. Zero or less never kicks.   |
+| `connectSeconds` | 120     | Kicks a player still joining this long after the sweep first saw them. Zero or less never kicks.  |
 | `heroes`         | `true`  | Kills each hero that has been without a player for `strayGraceSeconds` and holds off its respawn. |
 
 The sweep checks once a second and kicks each connection once, by name, with
@@ -306,7 +306,7 @@ with positive pitch looking down.
 | `yawToward`, `level`, `aimAt`, `forward`                        | Turn a hero to face a point, or read where it looks. |
 
 `format` writes numbers the way players read them, because the game's scripts
-do not have locale data:
+do not have locale data.
 
 | Call                          | Result    |
 | ----------------------------- | --------- |
@@ -354,7 +354,7 @@ import { RaceGate, raceGateResources } from 'modlock/kit'
 onStart(() => precache({ resources: raceGateResources }))
 
 const gate = RaceGate.stand({ foot: ground(spot) ?? spot, yaw: 90 })
-gate.remove()
+// Remove it later with gate.remove().
 ```
 
 | Option            | Default    | Does                                                                                                                                  |
@@ -367,7 +367,7 @@ gate.remove()
 
 `frameClock` measures how much of a server frame your mod spends and breaks it
 down by named section. Call `begin` as a frame starts, `lap` with a name after
-each part, and `end` with the frame's tick:
+each part, and `end` with the frame's tick.
 
 ```ts
 import { frameClock, onFrame } from 'modlock'

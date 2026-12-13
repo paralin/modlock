@@ -19,14 +19,14 @@ capitalize the first letter.
 | `adjustAbilityPoints(points, unlocks)` | Gives or takes ability points and unlocks. The hero's `abilityPoints` and `abilityUnlocks` then show the new totals.                                                                                                              |
 | `abilityBarPresses(player, handler)`   | Reports each click on a slot's icon or pips as `(player, slot)`.                                                                                                                                                                  |
 | `abilityDisplay(viewer, rows)`         | Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.                                                                                                                  |
-| `setAbility`                           | Changes the first ability with a matching name: its upgrades, charges, timers and [cooldown length](#cooldown-length).                                                                                                            |
+| `setAbility`                           | Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length).                                                                                                    |
 | `restoreHero`                          | Gives a live hero a saved build, health and cooldowns over a few seconds. Each ability in the target specifies its definition ID and slot, so duplicate abilities are trained independently.                                      |
 
 ## Swapped abilities
 
 - The same ability definition can fill several main slots. Each copy is a
   separate ability entity.
-- The game trains and upgrades the main abilities by slot: a player holds the
+- The game trains and upgrades the main abilities by slot. A player holds the
   upgrade key and presses the slot's ability key. Training an untrained
   replacement costs an ability unlock.
 - A hero change or `resetHero` restores the hero's own abilities, so apply the

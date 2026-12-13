@@ -99,7 +99,7 @@ func closePicks(p mod.Player) {
 ## Calls
 
 The table gives each call's TypeScript name. Luau uses the same names, Python
-writes them in `snake_case`, and Go capitalizes them. Two Go names differ: a
+writes them in `snake_case`, and Go capitalizes them. Two Go names differ. A
 `toast` with seconds is `ToastFor`, and `uiSound` is `Sound`.
 
 | Call                                          | Effect                                                                                                                                                                                                                                                                                                          |
@@ -115,7 +115,7 @@ writes them in `snake_case`, and Go capitalizes them. Two Go names differ: a
 | `showSpeakers(options?)`                      | Show who each player hears on voice chat, as portraits and names at the left edge. TypeScript only.                                                                                                                                                                                                             |
 | `freeCursor(player, free)`                    | Show the mouse cursor, so the player can click without holding Tab. `false` gives the mouse back to aiming. See [The cursor](#the-cursor).                                                                                                                                                                      |
 | `abilityBarPresses(player, onPress?)`         | Call `onPress` for each click on the game's ability bar, by slot. See [Abilities](/guides/abilities).                                                                                                                                                                                                           |
-| `followAction(player, action, onPhase?)`      | Call `onPhase` on each use of a game action, `'scoreboard'` or `'extraInfo'`, on whichever key the player bound it to: `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action).                                                                                      |
+| `followAction(player, action, onPhase?)`      | Call `onPhase` on each use of `'scoreboard'` or `'extraInfo'` on whichever key the player bound it to, passing `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action). |
 | `followOverlay(player, onChange?)`            | Call `onChange` with which of the game's overlays has the player's input, such as `'chat'`, `'shop'` or `'escapeMenu'`, and with `'none'` once the game has the input back. See [Follow the stock overlays](#follow-the-stock-overlays).                                                                        |
 | `followPlacement(player, onPlace?)`           | Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Position panels on screen](#position-panels-on-screen).                                                                                                                                                   |
 | `inHudFrame(player, on)`                      | Draw the interface inside the HUD's frame. On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.                                                                                                                                                        |
@@ -202,7 +202,7 @@ screen is 1080 units tall at any resolution.
 On a 21:9 screen, the player can keep the game's HUD in the middle 16:9.
 `inHudFrame(player, true)` draws your interface in that same frame, so a panel
 aligned to the top right corner lines up with the game's own HUD on every
-screen:
+screen.
 
 ```ts
 inHudFrame(player, true)
@@ -256,7 +256,7 @@ are dimmer. A speaker's next line replaces their last one, and a long line
 wraps. A line sent to the team shows only to the speaker's team, and a line sent
 to all shows to everyone. A command such as `/help` does not show.
 
-`showChatLines` takes these options:
+`showChatLines` accepts these options.
 
 - `{ seconds }` sets how long a line stays, 6 unless you set it.
 - `{ lines }` sets how many lines show.
@@ -288,12 +288,12 @@ unhide any HUD parts.
 ## Style properties
 
 These style properties work on `panel`, `label`, `image`, `hero`, `button` and
-`layout`:
+`layout`.
 
 | Group  | Properties                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Layout | `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `x`, `y`, `zIndex`, `margin`, `padding`, `horizontalAlign`, `verticalAlign`, `flow` (`'down'`, `'right'`, `'downWrap'`, `'rightWrap'`), `overflow`, `overflowX`, `overflowY` (`'squish'`, `'clip'`, `'scroll'`, `'show'`)                                                                                                                                   |
-| Paint  | `background`, `gradient` (`{ shape, colors, at }`), `borderRadius`, `borderWidth`, `borderColor`, `boxShadow`, `opacity`, `tint`, `saturation`, `brightness`, `contrast`, `blur`, `clip` (a box `{ rect: [top, right, bottom, left] }` in percents, or a slice `{ center?, start, sweep }` in degrees, such as a cooldown ring; a change to `clip` jumps and does not ease)                                                      |
+| Paint  | `background`, `gradient` (`{ shape, colors, at }`), `borderRadius`, `borderWidth`, `borderColor`, `boxShadow`, `opacity`, `tint`, `saturation`, `brightness`, `contrast`, `blur`, `clip` (a box `{ rect: [top, right, bottom, left] }` in percents, or a slice `{ center?, start, sweep }` in degrees, such as a cooldown ring. A change to `clip` jumps and does not ease)                                                      |
 | Text   | `color`, `fontSize`, `face` (the game's `body`, `block` or `serif`), `bold`, `weight`, `italic`, `uppercase`, `letterSpacing`, `lineHeight`, `textAlign`, `noWrap`, `textOverflow` (`'ellipsis'`, `'shrink'`, `'clip'`), `decoration` (`'underline'`, `'strike'`), `shadow`, `textShadow`                                                                                                                                        |
 | Motion | `translate`, `scale`, `rotate`, `turn`, `origin`, `transition` (seconds or `{ seconds, delay, easing, curve }`). With a `transition`, a change to a property the game animates eases to its new value instead of jumping. `turn` eases the angle itself, so 0 to 720 spins twice, while `rotate` takes the short way round. `curve` is a cubic Bezier `[x1, y1, x2, y2]`, like CSS's `cubic-bezier`, and a `y` past 1 overshoots |
 
@@ -314,7 +314,7 @@ These style properties work on `panel`, `label`, `image`, `hero`, `button` and
 | `sound`, `disabled`     | `button`        | The game plays `sound` on each press, and drops presses while `disabled` is set.                                                                                                                                                                                                                           |
 | `scaling`               | `image`         | `'fit'`, `'cover'`, `'stretch'`, `'fitWidth'`, `'fitHeight'`, `'none'`.                                                                                                                                                                                                                                    |
 | `src`                   | `image`         | A game picture, or one of the mod's own pictures with `{addon}` in place of its addon, such as `'file://{images}/{addon}/mark.png'`.                                                                                                                                                                       |
-| `<hero hero={15} look>` |                 | The game's picture of a hero, in the `look` you pick: `small`, `card`, `icon`, `vertical`, `topBar` or `minimap`.                                                                                                                                                                                          |
+| `<hero hero={15} look>` |                 | The game's picture of a hero, with `look` set to `small`, `card`, `icon`, `vertical`, `topBar` or `minimap`.                                                                                                                                                                                              |
 | `token`, `variables`    | `label`         | The game's own text, such as `#Citadel_HeroName_Haze`, in the player's language.                                                                                                                                                                                                                           |
 | `clock`                 | `label`, `Text` | `{ seconds, up?, paused?, format?, run? }`. The player's game counts the time down to zero, or up, and shows it as `'minutes'`, `'seconds'` or `'tenths'`. The mod draws the clock once. A change to it, such as a new `run`, starts it again from `seconds`. With a `token`, the clock fills `{s:clock}`. |
 | `<avatar steamId>`      |                 | A player's Steam picture, for an entry of `players()`.                                                                                                                                                                                                                                                     |
@@ -323,7 +323,7 @@ An interface can load pages, styles and scripts only from the game.
 
 ## Inputs
 
-Each input passes every change to its `onChange(player, value)`:
+Each input passes every change to its `onChange(player, value)`.
 
 | Input        | Props                               | Value                                    |
 | ------------ | ----------------------------------- | ---------------------------------------- |
@@ -343,7 +343,7 @@ presses a button in the same interface. This guarantees that a Save or Apply
 button's `onPress` runs after every pending `onChange`.
 
 A range is a track with one to eight named handles, such as a minimum, a
-favored value and a maximum:
+favored value and a maximum.
 
 ```tsx
 <range
@@ -473,7 +473,7 @@ took its place. When no row has the selected key, no row shows as selected.
 
 A TypeScript `<menu>` gives the player a cursor to change settings or read a
 result, and gives the mouse back when they are done, without a round trip to
-the server. How it opens depends on its `mode`:
+the server. How it opens depends on its `mode`.
 
 - `mode="toggle"` opens the menu on one press of the game's scoreboard binding
   (Tab by default) and closes it on the next.
@@ -514,10 +514,10 @@ Otherwise, the mod gets exactly one callback. `onSubmit(player, text)`
 receives the complete document. If the transfer fails, `onFailure(player,
 failure)` tells you why.
 
-- `tooLarge`: the draft was past the limit.
-- `expired`: the transfer did not finish in time.
-- `cancelled`: the player closed the menu while the draft was sending.
-- `malformed`: frames were missing, or were not text.
+- `tooLarge` means the draft exceeded the 256 KiB limit.
+- `expired` means the transfer did not finish in time.
+- `cancelled` means the player closed the menu while the draft was sending.
+- `malformed` means frames were missing or were not valid text.
 
 A transfer has 20 seconds plus its sending time, which is about one second for
 each 14,400 bytes, so a full-size document has about 38 seconds. Show the player
@@ -535,7 +535,7 @@ example echoes back the text you give it, and does not save anything.
 ## The HUD kit
 
 The HUD kit has components that look like the game's own HUD. This sample
-draws a round's score across the top of the screen:
+draws a round's score across the top of the screen.
 
 <Samples>
 

@@ -15,24 +15,23 @@ the host performs at runtime, see [Entity calls](/internals/entity-calls).
 
 ## Four names for one entity
 
-An entity has four names, and each part of the system uses one:
+An entity has four names, and each part of the system uses one.
 
 | Name          | Example            | Where it comes from                | What uses it                         |
 | ------------- | ------------------ | ---------------------------------- | ------------------------------------ |
 | Designer name | `npc_trooper_boss` | The name a map places              | `createEntity`, `create`, inputs     |
-| Schema class  | `CNPC_TrooperBoss` | The C++ class the schema describes | Fields: `readField`, typed classes   |
+| Schema class  | `CNPC_TrooperBoss` | The C++ class the schema describes | Fields (`readField`, typed classes)  |
 | Subclass      | `npc_boss_tier1`   | A game data entry the entity reads | `EntityOptions.subclass`, `spawnNpc` |
 | Entity name   | `arena_spawn_red`  | The targetname a map gives it      | `findEntitiesByName`, `entityName`   |
 
 `entityClass(handle)` returns the designer name and the schema class of a live
-entity. The
-subclass selects the VData entry loaded at spawn (health, model, weapons); for
-example, lane Guardians and base Guardians share `CNPC_TrooperBoss` and differ
-only in subclass. The entity name is the `targetname` set by the map author, and
-a group of entities often shares one (unnamed entities return an empty string).
-Mods can set `targetname` through key values, and they can look up the named
-entities that a map author placed to mark positions with `findEntitiesByName`
-instead of hardcoding coordinates:
+entity. The subclass selects the VData entry loaded at spawn (health, model,
+weapons). For example, lane Guardians and base Guardians share
+`CNPC_TrooperBoss` and differ only in subclass. The entity name is the
+`targetname` set by the map author, and a group of entities often shares one
+(unnamed entities return an empty string). Mods can set `targetname` through
+key values, and they can look up the named entities that a map author placed to
+mark positions with `findEntitiesByName` instead of hardcoding coordinates.
 
 ```ts
 import { entityPosition, findEntitiesByName } from 'modlock'
@@ -59,9 +58,10 @@ comes from build 6905. The survey comes from build 6774.
 | `console.json`  | Console variables and commands with their types             | 3,194 variables, 953 commands (6905)                                          |
 | `survey.json`   | Results of spawning each entity on a dedicated server  | 1,236 constructions of 1,191 names (build 6774)                               |
 
-The first three files come from the game's own registries: the schema system,
-the entity factories with their data descriptions, and the console. Nothing in them is handwritten; regenerate the dump after a game update rather
-than editing them. `survey.json` comes from a separate run, described under
+The first three files come from the game's own registries (the schema system,
+the entity factories with their data descriptions, and the console). Nothing in
+them is handwritten. Regenerate the dump after a game update rather than editing
+them. `survey.json` comes from a separate run, described under
 [The survey](#the-survey).
 
 - **Schema classes.** `schemas.json` lists each class under its module, and the
@@ -94,10 +94,10 @@ that subclass, to learn whether the name needs one.
 
 | Result                | Names | Meaning                                                                                                                           |
 | --------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------- |
-| Lived                 |   578 | 543 alone; 35 only with their subclass: troopers, Guardians, Walkers, neutrals and the soul urn                                   |
+| Lived                 |   578 | 543 alone, and 35 only with their subclass (troopers, Guardians, Walkers, neutrals and the soul urn)                              |
 | Refused as an ability |   527 | Abilities, items and weapons, which only a hero holds                                                                             |
 | Failed                |    57 | Abstract bases the server cannot create, entities that removed themselves during spawn, nodes without an identity                 |
-| Crashed the server    |    26 | Player pawns, bot brains, path nodes, capture points and others; 25 are now [refused](/internals/entity-calls#what-fails-and-how) |
+| Crashed the server    |    26 | Player pawns, bot brains, path nodes, capture points and others. 25 are now [refused](/internals/entity-calls#what-fails-and-how) |
 | Vanished              |     3 | Created, then gone by the next frame                                                                                              |
 
 Passing the survey means the entity survived one frame with its default key
@@ -106,7 +106,7 @@ values. You'll still need to check how it looks and behaves in the game.
 ## Generated libraries
 
 `scripts/gen-entities.sh` runs `modlock-entitygen` over the dump and writes the
-typed libraries:
+typed libraries.
 
 | Language   | Classes and constructors                                                                                                                   | Console                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -137,7 +137,7 @@ update shows up as a readable diff of what the game changed.
 
 ## Updating for a new game build
 
-After a game update:
+Follow these steps after a game update.
 
 1. Run `modlock-host --dump data/dump` on a Windows server, or under Proton.
 2. Run the survey and replace `data/dump/survey.json`.

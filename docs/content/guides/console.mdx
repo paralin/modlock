@@ -52,8 +52,7 @@ value is a vector or a color does not have a typed setter, so set it with
 `apply(settings)` sets several variables in order and returns the names of any
 that the server rejected. For a custom game mode, start with `arena`, whose
 settings keep the server running with zero players and disable troopers,
-neutrals, practice bots, and zipline starts. Combine `arena` with your mode's
-overrides, and pass both to `apply`:
+neutrals, practice bots, and zipline starts. Combine `arena` with your mode's overrides and pass both to `apply`.
 
 <Samples>
 
@@ -176,7 +175,7 @@ servers, players cannot access the file directly, so ask for it in the
 Your mod can use console commands to configure game rules and bots, change or
 reload maps, kick players, quit, set time scale, and record SourceTV demos
 (`tv_enable` and `tv_record <name>` with names made of letters, digits, `-`, or
-`_`). Those commands cannot access:
+`_`). The server refuses commands in these areas.
 
 | Area                      | Refused                                                                                                                                                |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -22,7 +22,7 @@ provides helpers for each step.
 The rotation helpers are available only in TypeScript. Import them from
 `modlock/kit` (along with `holdBystander` and `Strays`), and import `Cast`,
 `playCamera`, `curve`, and `Roster` from `modlock`. Each rotation function is
-pure: your mod owns the queue and standings, and `js/test/rotation.test.ts`
+pure. Your mod owns the queue and standings, and `js/test/rotation.test.ts`
 exercises a full session without a running game server.
 
 ## The line and the standings
@@ -44,7 +44,7 @@ win streak for this session.
   fields, and it adds them to each new standing, such as a count of the matches
   played as each hero.
 
-This sample keeps the line and the standings:
+This sample keeps the line and the standings.
 
 ```ts
 import { Cast } from 'modlock'
@@ -81,8 +81,7 @@ Teleport the hero to its seat, facing the ring. Then call `playCamera` with a
 `target` track at the ring's center, which is the point the camera turns
 around, and a long `distance` track. The player circles that view with the
 mouse. Each track snaps back when its curve ends, so give each curve a duration
-longer than any wait. Clear the context
-when the player leaves the stands:
+longer than any wait. Clear the context when the player leaves the stands.
 
 ```ts
 import {
@@ -134,14 +133,14 @@ happens, respawn them and assign their seats again.
 ## The next match
 
 When it is time for the next fight, `nextMatch(line, size, standing)` selects
-and balances the fighters, where `standing` is a function that returns each
-entrant's standing. It works in two steps:
+and balances the fighters, where `standing` returns each entrant's standing. It
+works in two steps.
 
 1. It takes the `2 * size` players with the fewest matches played, breaking ties
    by queue order.
-2. It assigns them to teams by rating in snake order, to keep team ratings
-   close: from the highest rating down, the players go to the first team, the
-   second, the second and the first. In a 2v2, the highest-rated player pairs with the
+2. It assigns them to teams by rating in snake order to keep team ratings close.
+   From the highest rating down, the players go to the first team, the second,
+   the second, and the first. In a 2v2, the highest-rated player pairs with the
    lowest-rated against the middle two.
 
 If fewer than `2 * size` players are available, `nextMatch` returns `undefined`
@@ -176,12 +175,12 @@ fighter.standing.heroes[choice]++
 
 ## The result
 
-When the fight ends, these calls record the result and send the fighters to the
-back of the line:
+When the fight ends, record the result and send the fighters to the back of the
+line.
 
-| Call                       | Does                                                                                                                                                                    |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settle(winners, losers)`  | Moves both sides' ratings by the Elo step between their averages, larger for an upset; counts wins, losses and streaks; returns the change, for a banner such as `+16`. |
+| Call                       | Does                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `settle(winners, losers)`  | Moves both sides' ratings by the Elo step between their averages (larger for an upset), updates wins, losses and streaks, and returns the change for banners like `+16`. |
 | `ratingChange`             | The same step alone.                                                                                                                                                    |
 | `step` option              | Replaces `ratingStep` (32) for matches that should count more or less.                                                                                                  |
 | `afterMatch(line, fought)` | Sends the fighters to the back of the line, everyone else keeping their order.                                                                                          |

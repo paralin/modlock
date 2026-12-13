@@ -7,7 +7,7 @@ In this deathmatch, the first player to reach 10 kills wins. Defeated heroes
 return to the fight after 3 seconds.
 
 Use the kill event to schedule the victim's respawn. Award a point only when
-the attacker and victim are two different players.
+both attacker and victim have valid slots and are different.
 
 <Samples>
 
@@ -181,9 +181,10 @@ Look for the leader's name and score in the center of the screen after each
 point, for example `Ana: 4 / 10`. At 10 kills, everyone sees “_name_ wins”
 and the round resets.
 
-If a kill didn't count, check the attacker and victim in the kill event. A
-slot of `-1` indicates a non-player unit or an environmental hazard. If both
-players are the same, the kill was a suicide. Neither case earns a point.
+If a kill did not count, check the attacker and victim in the kill event. A
+slot of `-1` indicates a non-player unit or an environmental hazard. If
+attacker and victim are the same, the kill was a suicide. Neither case earns a
+point.
 
 ## Variations
 

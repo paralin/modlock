@@ -3,9 +3,9 @@ title: Players and heroes
 description: List the players, read their heroes and move them through the match.
 ---
 
-A player is a person or bot occupying a slot on the server. The slot number
-tells you where to find them, but another player can take the same slot later.
-A pawn represents the player's hero in the current frame.
+A `Player` handle identifies a player or bot occupying a slot on the server.
+The slot number tells you where to find them, but another player or bot can
+take the same slot later. A pawn represents their hero in the current frame.
 
 ## List the players
 
@@ -62,7 +62,7 @@ mod.Command("who", func(p mod.Player, args string) {
 
 A player's connection has their name, Steam ID, whether they are a bot and
 whether they finished joining. `player.connection()` returns it, or nothing when
-the slot is empty:
+the slot is empty.
 
 <Samples>
 
@@ -100,7 +100,7 @@ mod.Command("me", func(p mod.Player, args string) {
 
 </Samples>
 
-You can also find a connection from a Steam ID, and make a Player from a slot:
+You can also find a connection from a Steam ID, or make a `Player` from a slot.
 
 | Language   | Connection from a Steam ID                           | Player from a slot         |
 | ---------- | ---------------------------------------------------- | -------------------------- |
@@ -131,8 +131,8 @@ each mod.
 
 ## Keep a value for each player
 
-A Player works as a key in a map, table or dict, so your mod can keep a value
-for each player:
+A `Player` works as a key in a map, table or dict, so your mod can keep a value
+for each player or bot.
 
 <Samples>
 
@@ -377,14 +377,14 @@ mod.OnPlayerReturn(func(returned *mod.PlayerReturnedEvent) {
 
 `queryConvar` (`queryConvarLater` in Luau, `query_convar_later` in Python and
 `QueryConvarLater` in Go) reads any client console variable the same way. It
-ends once, either with the value as text or with a reason there is none:
-`timeout`, `left` when the player disconnected, `refused` when the client has
-no such variable, or `unavailable` when the host could not ask, as for a bot.
+ends once, either with the value as text or with a failure reason (`timeout`,
+`left` when the player disconnected, `refused` when the client has no such
+variable, or `unavailable` when the host could not ask, as for a bot).
 
 ## Spectate without leaving
 
 A player who is out of the round can watch it while keeping their hero, so the
-game still counts them as playing. `spectateFrom` does this in four steps:
+game still counts them as playing. `spectateFrom` does this in four steps.
 
 1. It holds the hero as a [bystander](/mechanics/rotation#the-stands).
 2. It hides the hero's model, health bar and minimap icon.
@@ -430,7 +430,8 @@ function bringBack(player: Player) {
 
 ## Add bots
 
-A bot is a player like any other, and it fills a seat for testing or play.
+A bot occupies a slot and uses the same `Player` handle, filling a seat for
+testing or play.
 
 <Samples>
 
@@ -471,8 +472,8 @@ Python spells each call in `snake_case`, and Go capitalizes it.
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `players()`                                                                                                                       | List the connected players and bots.                                                                                                                           |
 | `player.connection()`, `connection(x)`                                                                                            | Get one player's connection, or nothing for an empty slot.                                                                                                     |
-| `new Cast({ join, leave, bots })`, `cast.frame`, `members`, `want`, `pawn`                                                        | Keep one member per human and get them the hero they want.                                                                                                     |
-| `player.pawn()`                                                                                                                   | Read the hero: health, team, position, aim and stamina.                                                                                                        |
+| `new Cast({ join, leave, bots })`, `cast.frame`, `members`, `want`, `pawn`                                                        | Keep one member per player and assign their requested hero.                                                                                                    |
+| `player.pawn()`                                                                                                                   | Read the hero's health, team, position, aim and stamina.                                                                                                       |
 | `player.chat`, `centerText`, `announce`                                                                                           | Show text to one player.                                                                                                                                       |
 | `player.sound(sound, { volume, pitch, listeners })`, `adjustSound(id, volume, pitch)`, `stopSound(id)`                            | Play a sound on the hero, change it while it plays, or stop it.                                                                                                |
 | `player.selectHero`, `respawn`, `teleport`, `setVelocity`, `freeze`, `kill`                                                       | Move the hero through the match.                                                                                                                               |
@@ -481,31 +482,31 @@ Python spells each call in `snake_case`, and Go capitalizes it.
 | `player.watch(target, chase?)`, `freeCamera(position, facing)`, `unwatch()`                                                       | Watch a hero, chase it or fly freely, and return to the hero.                                                                                                  |
 | `spectateFrom(player, position, facing, park?)`                                                                                   | Park the hero out of sight and fly the free camera, until you call the function it returns.                                                                    |
 | `player.moveCamera(options)`, `clearCamera(context?)`                                                                             | Pull back, widen, offset or aim the camera, as abilities do.                                                                                                   |
-| `player.clearItems`, `giveItem(item, imbue?)`, `buyItem(item, imbue?, source?)`, `restoreStamina`, `setStamina`, `refreshAbility` | Change the hero's items and stamina, and refresh an ability; see [Abilities and items](/guides/abilities).                                                     |
-| `player.abilities()`, `setAbility`, `replaceAbility`, `trainAbility`, `giveModifier`, `holdModifier`                              | Read, change or train abilities, their timers and charges, modifiers.                                                                                          |
-| `abilityBarPresses`, `abilityDisplay`                                                                                             | Answer and redraw the ability bar; see [Abilities and items](/guides/abilities).                                                                               |
+| `player.clearItems`, `giveItem(item, imbue?)`, `buyItem(item, imbue?, source?)`, `restoreStamina`, `setStamina`, `refreshAbility` | Change the hero's items and stamina, and refresh an ability. See [Abilities and items](/guides/abilities).                                                     |
+| `player.abilities()`, `setAbility`, `replaceAbility`, `trainAbility`, `giveModifier`, `holdModifier`                              | Read, change or train abilities, their timers and charges, and modifiers.                                                                                      |
+| `abilityBarPresses`, `abilityDisplay`                                                                                             | Answer and redraw the ability bar. See [Abilities and items](/guides/abilities).                                                                               |
 | `player.setting`, `setSetting`, `settingOn(player, key)`, `settingNumber(player, key)`                                            | Read or change the player's settings.                                                                                                                          |
 | `player.addMetric(name, value, label?)`                                                                                           | Add to the player's total of a metric.                                                                                                                         |
 | `reportScore(enrolled, board, value, done, options?)`, `reportMatch(board, places, done, options?)`                               | Report a score or a match's places to a board.                                                                                                                 |
 | `readBoard(board, read, done)`                                                                                                    | Read a page of a board, such as its top five.                                                                                                                  |
 | `player.handoff(text)`, `handedOff()`                                                                                             | Hand the player's state to the next build, and read it back.                                                                                                   |
 | `player.watchMovement(true)`                                                                                                      | Add the hero's movement, landings and wall jumps to each frame.                                                                                                |
-| `playCamera(player, options)`, `cameraPulse`, `cameraShake`                                                                       | Play curves on the camera, TypeScript only; see [Camera moves](/guides/camera).                                                                                |
+| `playCamera(player, options)`, `cameraPulse`, `cameraShake`                                                                       | Play curves on the camera (TypeScript only). See [Camera moves](/guides/camera).                                                                               |
 | `setOrbitCamera(player, enabled)`                                                                                                 | Switch the hero to the hideout's zoom camera and HUD, or back.                                                                                                 |
-| `player.openEntityCamera(position, facing, ...)`, `player.moveEntityCamera`, `entityCamera(player, options)`                      | Show the player the world from a `point_camera` that moves and turns freely (6-DOF), with full roll, while they keep their hero; `player.unwatch()` closes it. |
-| `addBot(options)`, `player.removeBot()`                                                                                           | Add or remove a bot player.                                                                                                                                    |
+| `player.openEntityCamera(position, facing, ...)`, `player.moveEntityCamera`, `entityCamera(player, options)`                      | Show the player the world from a `point_camera` that moves and turns freely (6-DOF) with full roll while they keep their hero. Close with `player.unwatch()`.  |
+| `addBot(options)`, `player.removeBot()`                                                                                           | Add or remove a bot.                                                                                                                                           |
 
 ## Heroes
 
 You can use any of these names when you call `selectHero`, `addBot` or
 `precache`, or when you assign a hero with `Cast`.
 
-- the game's name, such as `hero_nano`;
-- that name without `hero_`, such as `nano`;
-- the title in any case, such as `Calico` or `lady geist`.
+- The game's name, such as `hero_nano`.
+- That name without `hero_`, such as `nano`.
+- The title in any case, such as `Calico` or `lady geist`.
 
 A command that takes a hero's name from chat matches it loosely with
-`findHero`, so a player can type part of a title, such as `geist`:
+`findHero`, so a player can type part of a title, such as `geist`.
 
 <Samples>
 
@@ -549,6 +550,6 @@ mod.Command("hero", func(p mod.Player, args string) {
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | `heroes`                  | The released heroes by title, each with its game name, title and fixed id. Python spells it `HEROES`.                                                                       | All        |
 | `heroNamed(name)`         | The hero whose name matches exactly, in any of the three forms listed above, or nothing. A misspelled name finds nothing, not a different hero.                             | All        |
-| `findHero(typed)`         | The hero a player typed: an exact name or title first, then the first title that starts with or contains it, such as `geist`.                                               | All        |
+| `findHero(typed)`         | Match typed input to a hero, checking exact name or title first, then prefix or substring matches such as `geist`.                                                           | All        |
 | `findTitled(list, typed)` | The same match over your own list of entries with `name` and `title`.                                                                                                       | TypeScript |
 | `Hook`                    | Watches one Bebop's hook. `update(player, now)` each frame reports the hero it holds and each new throw, keeps it fully upgraded and sets its cooldown. From `modlock/kit`. | TypeScript |

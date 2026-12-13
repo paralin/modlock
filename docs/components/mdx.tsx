@@ -13,7 +13,8 @@ import {
 } from 'lucide-react'
 import type { MDXComponents } from 'mdx/types'
 
-import { Hero } from './hero'
+import { Flow } from './flow'
+import { Hero, HomeRoutes } from './hero'
 import { Only, Sample, Samples } from './samples'
 
 /** icons are the icons a content page may put on a card. */
@@ -35,7 +36,9 @@ export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
     ...icons,
+    Flow,
     Hero,
+    HomeRoutes,
     Samples,
     Sample,
     Only,

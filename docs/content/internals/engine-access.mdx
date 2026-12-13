@@ -16,7 +16,7 @@ export with the requested registration name. Neither call loads, retains or
 unloads a module. Each returns an error when the module, the export or the
 registration is missing.
 
-On Windows, CMake selects the native implementation; on other platforms, it
+On Windows, CMake selects the native implementation. On other platforms, it
 selects a stub whose calls return errors, keeping the API identical across
 platforms. Windows ABI calls and inline detours stay behind guards wherever they
 need Windows types or SafetyHook, so portable parsing, callback dispatch, and
@@ -36,16 +36,16 @@ match resolves to, and the native shape.
   copy beside it, so pattern updates for a game patch do not require rebuilding
   the host. Malformed entries are logged and skipped, failing only the features
   that resolve their IDs.
-- **Resolving.** `ResolveSignature(image, id)` returns one of three addresses:
-  the match itself, the target of the `E8` call at a delta into the match, or
-  the RIP-relative operand of a seven-byte instruction at a delta. For a
-  relative target, it checks that the whole instruction fits before it reads the
-  signed displacement.
+- **Resolving.** `ResolveSignature(image, id)` returns the match itself, the
+  target of the `E8` call at a delta into the match, or the RIP-relative
+  operand of a seven-byte instruction at a delta. For a relative target, it
+  checks that the whole instruction fits before it reads the signed
+  displacement.
 - **Failing.** When the pattern matches nowhere or more than once, resolving the
   entry fails with the entry's id.
 
 After a game update, build `modlock-sigcheck` and run it against the Deadlock
-install:
+install.
 
 ```sh
 modlock-sigcheck <deadlock-dir> [--baseline <previous-deadlock-dir>] \
@@ -75,10 +75,9 @@ slot, and the feature that needs the slot stays off.
 
 `modlock-sigcheck` checks every slot the same way. A moved slot passes, and
 `modlock-sigcheck` prints its new index. Write that index into the data file, so
-the recorded index stays current. When a slot fails, `modlock-sigcheck` prints
-why: either the pattern matches none of the table's functions, or it matches
-several, and then it prints the index of each match. Re-derive or lengthen the
-pattern.
+the recorded index stays current. When a slot fails, `modlock-sigcheck` prints why. Either the pattern matches
+none of the table's functions, or it matches several, in which case it prints
+the index of each match. Re-derive or lengthen the pattern.
 
 An address shows only that a pattern matched. It does not prove that calling the
 function with any particular function type is safe, so callers must use the

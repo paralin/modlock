@@ -15,16 +15,16 @@ publish a mod.
 | `modlock play [MOD...]` | Play locally. Each `MOD` is a project or a built mod's directory, by default the current one. Only one of them can be a watched project.                                                                                                                                                                                          |
 | `modlock join CODE`     | Join another player's hosted session by join code or lobby link, and launch Deadlock into it. With `--no-game`, it prints the `connect` line to enter in a running game's console instead of launching Deadlock.                                                                                                               |
 | `modlock publish [DIR]` | Build and check the mod, then [publish it](/reference/publishing).                                                                                                                                                                                                                                                                |
-| `modlock editor`        | Install the Modlock extension, and in a mod project its language's extension, into VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium: the active terminal's editor, or all installed editors. `--editor` picks one: `code`, `code-insiders`, `cursor`, `windsurf` or `codium`.                                              |
+| `modlock editor`        | Install the Modlock extension (and in a mod project its language extension) into VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium, targeting the active terminal's editor or all installed editors. Use `--editor` to pick `code`, `code-insiders`, `cursor`, `windsurf` or `codium`. |
 | `modlock login`         | Sign in to hyperline.gg in the browser. `--host`, `join` and `publish` then use that sign-in.                                                                                                                                                                                                                                     |
 | `modlock logout`        | Remove the saved sign-in. `--host` and `join` then need `modlock login` again.                                                                                                                                                                                                                                                    |
-| `modlock update`        | Install the newest release over this `modlock`. `--check` only reports whether a newer release is out. `--release v0.1.9` installs that one. It installs from your [channel](#where-it-lives-and-how-it-updates): tagged releases, or builds of the `master` branch.                                                              |
+| `modlock update`        | Install the newest release over this `modlock`. `--check` only reports whether a newer release is out. `--release v0.1.9` installs that one. It installs from your [channel](#where-it-lives-and-how-it-updates) (tagged releases or `master` branch builds).                                                                       |
 | `modlock version`       | Print the version, as `modlock --version` does.                                                                                                                                                                                                                                                                                   |
 | `modlock config`        | List the settings. `modlock config set update-check off` disables update checks, and `modlock config set editor-offer off` disables the offer to install the Modlock extension in `new`, `dev`, and `play`.                                                                                                                       |
 | `modlock daemon`        | `status` shows the background daemon managing the local mod store and peer connections. `probe PEER` measures the link to another peer. `stop` stops the daemon.                                                                                                                                                                    |
 | `modlock lfs setup`     | Store this Git repository's LFS files in the local mod store so `git push` sends only LFS pointers.                                                                                                                                                                                                                                 |
 
-When Deadlock is not installed, `dev` and `play` run your mod in the sandbox instead. Both take these options:
+When Deadlock is not installed, `dev` and `play` run your mod in the sandbox instead. Both accept these options.
 
 | Option                | Effect                                                                                                            |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -61,7 +61,7 @@ the mod will keep running. Only Python mods support the REPL.
 
 [Playing together](/reference/play-together) explains `--lobby`, `--host` and `join`. `join` also takes `--ui-port` and `--ui-relay`. `login`, `join` and `publish` take `--origin`, to use a site other than `https://hyperline.gg`.
 
-`modlock` reads these environment variables:
+`modlock` reads these environment variables.
 
 | Variable                  | Use it when                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------ |
@@ -76,7 +76,7 @@ On Windows, the installer puts `modlock` in `%LOCALAPPDATA%\Programs\modlock` an
 
 At most once a day, `modlock` checks in the background for a newer release, and tells you when one is out. It skips the check in CI, when `MODLOCK_NO_UPDATE_CHECK` is set, and after `modlock config set update-check off`.
 
-`modlock update` installs from a channel, which is either `stable`, the tagged releases, or `master`, the builds of the master branch. It remembers the channel you choose, and the daily check uses that channel too:
+`modlock update` installs from a channel, which is either `stable` (tagged releases) or `master` (builds of the master branch). It remembers the channel you choose, and the daily check uses that channel too.
 
 | Command                             | Does                                                                                                              |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -105,19 +105,19 @@ These commands read and write the game's own file formats, and they work without
 
 A style sheet's `url()` can reference an image or another sheet in the game's files, written as `s2r://`, `file://{images}/` or `file://{resources}/`. The compiler rewrites the URL to the path of the resource the game loads, so `file://{images}/icons/mark.png` becomes `s2r://panorama/images/icons/mark_png.vtex`. For each referenced image, the compiler also records its dimensions, which the engine uses at runtime. The compiler reads the size from the compiled image in `DIR`, or, for one of the game's own images, from your Deadlock install. Without an install, the compiler omits the image size from the sheet, and the game reads it when the image loads. The compiler rejects any other URL and reports its line.
 
-`decompile`, `kv3` and `texture` take `--archive` to read `FILE` from inside an archive, including the game's split `game/citadel/pak01_dir.vpk`:
+`decompile`, `kv3` and `texture` take `--archive` to read `FILE` from inside an archive, including the game's split `game/citadel/pak01_dir.vpk`.
 
 ```sh
 modlock panorama decompile --archive pak01_dir.vpk panorama/layout/hud.vxml_c
 ```
 
-`modlock studio` prints a local address to open in a browser. Modlock Studio:
+`modlock studio` prints a local address to open in a browser. Modlock Studio provides these views.
 
-- lists every file in the installed game's archive,
-- draws models with their levels of detail, mesh groups and materials,
-- shows textures as the GPU stores them,
-- plays and downloads MP3 and PCM sounds,
-- shows other resources' KeyValues3.
+- Lists every file in the installed game's archive.
+- Draws models with their levels of detail, mesh groups and materials.
+- Shows textures as the GPU stores them.
+- Plays and downloads MP3 and PCM sounds.
+- Shows other resources' KeyValues3 data.
 
 Modlock does not bundle any game assets, so Studio reads them directly from your local Deadlock installation when you open them. `--port` serves Studio on another port, and setting `DEADLOCK_DIR` tells Studio where to find a game installed outside the Steam libraries.
 
@@ -129,7 +129,7 @@ with one path per line.
 Studio renders each model on its own in headless Chromium. The lights turn
 with the camera, and Studio crops the image to leave an even margin.
 
-A `--view NAME:YAW:PITCH` places the camera at `YAW` and `PITCH` degrees. Yaw 0 looks at the model's front, and positive yaw turns counterclockwise as seen from above, toward the model's left. The default views are `left:35:15` and `right:-35:15`. `--turntable N` adds `N` evenly spaced views, and `--size`, `--margin` and `--fov` set the picture's size, its margin and the camera's field of view. Pass Chromium's path with `--browser` when it is not on the `PATH`, or pass `--browser none` to open the printed address yourself:
+A `--view NAME:YAW:PITCH` places the camera at `YAW` and `PITCH` degrees. Yaw 0 looks at the model's front, and positive yaw turns counterclockwise as seen from above, toward the model's left. The default views are `left:35:15` and `right:-35:15`. `--turntable N` adds `N` evenly spaced views, and `--size`, `--margin` and `--fov` set the picture's size, its margin and the camera's field of view. Pass Chromium's path with `--browser` when it is not on the `PATH`, or pass `--browser none` to open the printed address yourself.
 
 ```sh
 modlock studio render --out props --turntable 8 crate=models/props/wooden_crate_a.vmdl_c

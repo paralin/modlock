@@ -241,9 +241,9 @@ Type `/start` and try to move. Your hero should stay frozen for five
 seconds. You can move again when the “Fight!” announcement appears with
 the message “The round is live.”
 
-The countdown applies to bots too, because `players()` includes every
-connected player. The mod calls `freeze` on each hero and schedules a single
-callback with `after`.
+The countdown applies to bots too, because `players()` returns both players
+and bots. The mod calls `freeze` on each hero and schedules a single callback
+with `after`.
 
 Try pausing the game halfway through the countdown. The timer uses game
 time, so it pauses too. When the five seconds are up, the callback sets
@@ -352,10 +352,10 @@ The game calls the damage handler before applying a hit. That's why you can
 block damage while `live` is false.
 
 After a lethal hit on a hero or unit, the game calls the kill handler before
-the next frame. It passes both the attacker and the victim. The example
-awards a point only if they're two different players. A slot of `-1` means a
-non-player unit or an environmental hazard was involved. If a hero dies from
-their own damage, the attacker and victim are the same.
+the next frame, passing both the attacker and the victim. The example awards a
+point only when both have non-negative slots and are different. A slot of `-1`
+means a non-player unit or an environmental hazard was involved. If a hero dies
+from their own damage, the attacker and victim are the same.
 
 The `defeats` map uses `Player` as its key, so if someone takes another
 player's slot, their score will start at zero. The previous player's score
@@ -474,7 +474,7 @@ func drawScore(p mod.Player, defeats int) {
 
 </Samples>
 
-Draw the HUD from the main module on every frame:
+Draw the HUD from the main module on every frame.
 
 <Samples>
 
@@ -691,7 +691,7 @@ total as a metric. Declare both in `mod.json` under `settings` and `metrics`.
 "metrics": [{ "name": "brawl.defeats", "kind": "KIND_COUNT" }]
 ```
 
-Read the player's setting in `drawScore` and use `corner` as the panel's horizontal alignment. Add to the metric in the kill handler, after the line that adds to `defeats`:
+Read the player's setting in `drawScore` and use `corner` as the panel's horizontal alignment. Add to the metric in the kill handler after the line that updates `defeats`.
 
 <Samples>
 

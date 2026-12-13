@@ -31,7 +31,7 @@ The host skips only frame handlers. Chat commands, damage hooks and other
 events still reach your mod. The game clock keeps advancing, so timers can
 fire late and movement can look jerky when the host skips several frames.
 
-At most once a minute, while the mod is skipping, the host logs a line such as:
+At most once a minute while the mod is skipping, the host logs a line like this.
 
 ```text
 [prophunt] skipped 2862 of 3906 frames to repay slow ones; the slowest took 258 ms: Frame took 230 ms, 59 ms of it in host calls, the slowest GiveModifier at 13 ms; hottest decode (mod.js:2), 1 of 9 samples

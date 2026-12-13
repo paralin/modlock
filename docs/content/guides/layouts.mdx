@@ -94,7 +94,7 @@ again from the top, so it should set up everything it needs there.
 
 The layout's script sends an action and its JSON payload back to the mod with
 `Modlock.press('buy', { item: 'boots' })`. Your mod's `onAction` handler
-receives them along with the authenticated player who sent them:
+receives them along with the authenticated player who sent them.
 
 ```tsx
 <layout
@@ -157,9 +157,8 @@ buy = { onPress = buy } }` and Go's `Layout.Bindings` take the same map.
 A property that a binding leaves unset keeps the layout's own value. When the
 mod stops setting a property, the property reverts to the layout's original
 value. Text, visibility, inline style and the classes a binding adds revert in
-this way, but the classes written in the layout file stay. `src` is the
-exception: the game cannot read an image path back, so the last image set by
-a binding persists until the layout reloads.
+this way, but the classes written in the layout file stay. `src` is the exception. The game cannot read an image path back, so the last
+image set by a binding persists until the layout reloads.
 
 When the layout loads, the renderer looks up the panels inside it and applies
 their bindings. On subsequent draws it applies only the changes.
@@ -194,7 +193,7 @@ element's `onPress` handler. The host clears the interface when the player
 leaves or the mod stops.
 
 The game draws interfaces with the renderer in
-[`panorama/`](https://github.com/paralin/modlock/tree/master/panorama):
+[`panorama/`](https://github.com/paralin/modlock/tree/master/panorama).
 
 - The renderer is the layout `panorama/layout/modlock/ui.xml` and its script,
   which a client content package installs as `scripts/modlock/ui.js`, beside

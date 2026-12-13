@@ -21,9 +21,9 @@ language.
 
 | Field         | Required | Value                                                                                                                                 |
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`        | yes      | Identifier: lowercase letters, digits and hyphens.                                                                                    |
+| `slug`        | yes      | Identifier made of lowercase letters, digits and hyphens.                                                                             |
 | `name`        | yes      | The name players see.                                                                                                                 |
-| `version`     | yes      | A semantic version: up to 64 letters, digits, `.`, `+` and `-`. Raise it for each publication.                                        |
+| `version`     | yes      | Semantic version (up to 64 letters, digits, `.`, `+` and `-`). Raise it for each publication.                                         |
 | `language`    | yes      | `LANGUAGE_TYPESCRIPT`, `LANGUAGE_JAVASCRIPT`, `LANGUAGE_LUAU`, `LANGUAGE_PYTHON` or `LANGUAGE_GO`.                                    |
 | `runtime`     |          | With `RUNTIME_WASM`, `modlock` publishes a TypeScript or JavaScript mod [compiled ahead of time](/languages/typescript#two-runtimes). |
 | `map`         |          | The [map](/reference/manifest#map) the mod plays on.                                                                                  |
@@ -63,7 +63,7 @@ for other players.
 
 | Field   | Value                                                                                                                                                                 |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model` | `MODEL_QUAKEWORLD`: heroes move by QuakeWorld's rules against the Quake collision in `maps/<map>.bsp`. `MODEL_STEP`: the mod's step module moves the heroes it takes. |
+| `model` | `MODEL_QUAKEWORLD` moves heroes by QuakeWorld's rules against the Quake collision in `maps/<map>.bsp`. `MODEL_STEP` lets the mod's step module move the heroes it takes. |
 | `scale` | Game units per Quake unit.                                                                                                                                            |
 | `step`  | For `MODEL_STEP`, the step module's path inside the build, such as `data/flight.wasm`. `modlock build` ships it from the project's `data/`.                           |
 
@@ -78,7 +78,7 @@ player switches mods, the new mod's movement takes effect on the next tick. When
 mods are nested (such as a lobby mod around individual game mods), the innermost
 mod with a movement model controls the player.
 
-Two configurations are unsupported: a second global movement mod fails to start
+Two configurations are unsupported. A second global movement mod fails to start
 while one is already running, and two partially overlapping mods (neither a
 subset of the other) log a warning and apply whichever model happens to win for
 shared players.
@@ -93,7 +93,8 @@ the command it follows, `failed`, with the reason, or nothing while the game
 moves the hero. Heroes the module moves and heroes the game moves play in the
 same game.
 
-A step module is a WebAssembly module that imports nothing and exports:
+A step module is a WebAssembly module that imports nothing and provides these
+exports.
 
 | Export    | Meaning                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------- |
@@ -102,7 +103,7 @@ A step module is a WebAssembly module that imports nothing and exports:
 | `step`    | Reads the command, the motion and the block from the region, and writes them back.            |
 | `view`    | Optional. Reads the region as a step left it and writes the camera pose the player sees from. |
 
-The region holds, little-endian:
+The exchange region uses little-endian layout.
 
 | Offset | Field                                                      |
 | ------ | ---------------------------------------------------------- |
@@ -111,7 +112,7 @@ The region holds, little-endian:
 | 16     | Buttons scrolled (u64)                                     |
 | 24     | Command number (i32)                                       |
 | 28     | Command duration in seconds (f32)                          |
-| 32     | View angles: pitch, yaw, roll in degrees (3 x f32)         |
+| 32     | View angles (pitch, yaw, roll in degrees, 3 x f32)         |
 | 44     | Forward, left and up input as sent (3 x f32)               |
 | 56     | Origin (3 x f32), written back                             |
 | 68     | Velocity in units per second (3 x f32), written back       |
@@ -128,7 +129,7 @@ before this filtering, so analog inputs (such as gamepad sticks) arrive intact
 and the module handles out-of-range values itself.
 
 Each command steps in a fresh instance, so nothing but the block carries over
-between commands, and a step is a pure function of its input: the same module
+between commands, and a step is a pure function of its input. The same module
 gives the same bytes on every machine. A step that traps, runs past its fuel of
 about a million instructions, returns a position that is not finite or a block
 over 256 bytes hands that hero back to the game's own movement and logs once.
@@ -138,9 +139,10 @@ sending `modlock_step_module <sha256-hex>`. When the hash matches the server's
 module, the server streams the hero's state block via the
 `CUserMsg_CustomGameEvent` user message `modlock_step_state` after each stepped
 command (and once with a released marker when returning to default movement).
-The payload is: command number (`i32`, the command the block follows or the
-first command handed back), kind (`u8`: `1` for running, `0` for released), and
-the block bytes. `modlock/step/step_channel.h` encodes and decodes this format.
+The payload contains the command number (`i32`, the command the block follows or
+the first command handed back), kind (`u8`, `1` for running or `0` for
+released), and the block bytes. `modlock/step/step_channel.h` encodes and
+decodes this format.
 
 When client-side prediction is active and the entity camera is open, the client
 positions the camera every frame using the pose written by `view` for the latest
@@ -202,7 +204,7 @@ tooltip.
 
 | Field        | Value                                                                                                                                                                                                          |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`       | `FILE_ABILITIES`, the default, for abilities and items; `FILE_HEROES` for heroes; `FILE_BOT_DIFFICULTY` for bot difficulties; `FILE_NPC_UNITS` for units and the bot brain; or `FILE_MODIFIERS` for modifiers. |
+| `file`       | `FILE_ABILITIES` (default) for abilities and items, `FILE_HEROES` for heroes, `FILE_BOT_DIFFICULTY` for bot difficulties, `FILE_NPC_UNITS` for units and the bot brain, or `FILE_MODIFIERS` for modifiers. |
 | `entry`      | The entry to change, such as `hero_priest`, `gunslinger_rocket_launcher`, `upgrade_colossus/modifier_colossus_active` or `k_ECitadelBotDifficulty_Hard`.                                                       |
 | `properties` | Ability properties and their new values, such as `AbilityCooldown`.                                                                                                                                            |
 | `fields`     | Float, range-float and modifier-level-float schema fields and their new values. Each key is a path of `Class.m_field` steps joined by `/`, such as `Class.m_field/Class.m_field`.                              |
@@ -334,7 +336,7 @@ A board ranks the scores your mod reports for players or teams.
 | `rating`            | `RATING_ELO` or `RATING_GLICKO2`, for a `KEEP_RATING` board.                                                                                                |
 | `partitions`        | Up to four partitions that split the board into separate rankings. Each partition may list allowed values.                                                  |
 | `windows`           | `WINDOW_ALL_TIME`, `WINDOW_DAY` and `WINDOW_WEEK`. Without `windows`, the board has only an all-time ranking. Windows follow UTC, and a week starts Monday. |
-| `tier`              | The least trusted server whose scores rank: `TIER_HOSTED`, `TIER_ADMITTED` or `TIER_DEDICATED`.                                                             |
+| `tier`              | The least trusted server whose scores rank (`TIER_HOSTED`, `TIER_ADMITTED` or `TIER_DEDICATED`).                                                            |
 | `lowest`, `highest` | The range of plausible values. A host holds a score outside them for review.                                                                                |
 | `version`           | Raise it to start a fresh ranking when the unit, order, keep rule, rating, partitions or team size change.                                                  |
 | `hud`               | With `HUD_END_CARD`, the host shows the player's place after each score.                                                                                    |
@@ -379,8 +381,7 @@ it. Your mod logs any score the host rejects.
 
 Declare each service the mod calls in `mod.json`. Services are required unless
 marked `optional: true`. If a required service lacks a provider, the sandbox and
-game host refuse to start the mod and report the missing service. If an optional
-service lacks a provider, the mod starts and calls to it fail. For example:
+game host refuse to start the mod and report the missing service. If an optional service lacks a provider, the mod starts and calls to it fail.
 
 ```json
 "services": [
@@ -459,7 +460,7 @@ KiB for those hosts.
 | `KIND_COUNT`  | A whole number from zero up.                                     | `add`, `set`               |
 | `KIND_NUMBER` | Any number.                                                      | `add`, `max`, `min`, `set` |
 | `KIND_MAX`    | The highest number it was given.                                 | `max`                      |
-| `KIND_STRING` | Text of up to `maxBytes` bytes: 64 unless declared, at most 256. | `set`                      |
+| `KIND_STRING` | Text of up to `maxBytes` bytes (64 by default, at most 256).     | `set`                      |
 | `KIND_TAGS`   | Up to 256 sorted tags of up to 32 bytes.                         | `insert`, `remove`         |
 
 Use `writers` to control who can change records of this type. Choose
@@ -512,7 +513,7 @@ that host. A slot number alone could identify the wrong player.
 "placement": "dedicatedOnly"
 ```
 
-`placement` is where the mod's games run on hyperline.gg:
+`placement` controls where the mod's games run on hyperline.gg.
 
 | Value              | Effect                                                                                                                                                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -553,10 +554,10 @@ games.
 | `length`       | How long a match runs, such as `"10 to 15 minutes"`.                                                                                                            |
 | `highlights`   | Up to 6 short lines on what makes the game worth playing.                                                                                                       |
 | `rules`        | Up to 8 lines on how the game plays, each under 200 characters.                                                                                                 |
-| `screenshots`  | Up to 8 images for the game's page; see [Page images](#page-images).                                                                                            |
-| `match`        | The sides of a team game, such as `{ "amberSize": 3, "sapphireSize": 3 }`. The lobby seats players on them.                                                     |
-| `seating`      | [Who seats the players](#seating): `GAME_SEATING_LOBBY`, the default, or `GAME_SEATING_ROTATION`.                                                               |
-| `heroes`       | Who picks each player's hero: `GAME_HEROES_PICKER`, the default, the player in the game's own picker, or `GAME_HEROES_MOD`, the mod's script with `selectHero`. |
+| `screenshots`  | Up to 8 images for the game's page. See [Page images](#page-images).                                                                                                |
+| `match`        | The sides of a team game, such as `{ "amberSize": 3, "sapphireSize": 3 }`. The lobby seats players on them.                                                         |
+| `seating`      | [Who seats the players](#seating) (`GAME_SEATING_LOBBY` by default, or `GAME_SEATING_ROTATION`).                                                                    |
+| `heroes`       | Who picks each player's hero (`GAME_HEROES_PICKER` by default for the game's own picker, or `GAME_HEROES_MOD` for the mod's script with `selectHero`).              |
 | `experimental` | With `true`, hyperline.gg badges the game as still in progress.                                                                                                 |
 | `unlisted`     | With `true`, hyperline.gg leaves the game out of the mod browser, for a game another page starts.                                                               |
 
@@ -567,11 +568,11 @@ rejects it.
 
 ### Page images
 
-A game's page on hyperline.gg shows the images in `screenshots`, in order:
+A game's page on hyperline.gg shows the images in `screenshots` in order.
 
 | Image     | Where it shows                                                                                  |
 | --------- | ----------------------------------------------------------------------------------------------- |
-| The first | The cover: the backdrop behind the game's name, summary and Play button at the top of its page. |
+| The first | The cover backdrop behind the game's name, summary and Play button at the top of its page.      |
 | The rest  | The gallery under the page's facts, each with its caption.                                      |
 
 ```json

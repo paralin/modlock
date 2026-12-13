@@ -3,15 +3,15 @@ title: Ready up and count down
 description: Start a three-second countdown once everyone has typed /ready.
 ---
 
-When someone types `/ready`, the mod checks how many other players it's
-waiting for. The countdown starts only when every connected human player
-has typed the command. Bots don't count.
+When someone types `/ready`, the mod checks how many other players it is
+waiting for. The countdown starts only when every connected player has typed
+the command. Bots do not count.
 
 The handlers use `phase` to tell whether the round has started.
 
 | Phase       | Players can     | Moves on when             |
 | ----------- | --------------- | ------------------------- |
-| `waiting`   | Type `/ready`   | Every human is ready.     |
+| `waiting`   | Type `/ready`   | Every player is ready.    |
 | `countdown` | Watch the count | The count reaches zero.   |
 | `live`      | Play            | Your mode ends the round. |
 
@@ -287,10 +287,10 @@ func main() {}
 To try it, save while `modlock dev` runs and type `/ready` in chat. When you
 play alone, nobody else is missing, so the count starts at once.
 
-With two players still to go, everyone should see `Waiting for 2 more` in
-the center of the screen. When the last player types `/ready`, the mod
-freezes the human players’ heroes and counts down from three, one second at a time. You can
-move again when “Fight!” appears.
+With two players still to go, everyone sees `Waiting for 2 more` in the center
+of the screen. When the last player types `/ready`, the mod freezes players'
+heroes and counts down from three, one second at a time. Movement resumes when
+“Fight!” appears.
 
 ## Variations
 

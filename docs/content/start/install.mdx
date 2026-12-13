@@ -3,15 +3,15 @@ title: Install
 description: Install the modlock CLI.
 ---
 
-Install the `modlock` CLI using the command for your operating system.
+Install the `modlock` CLI for your operating system.
 
-Windows, in PowerShell:
+On Windows, run this in PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/paralin/modlock/master/install.ps1 | iex
 ```
 
-macOS or Linux, in a terminal:
+On macOS or Linux, run this in a terminal.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/paralin/modlock/master/install.sh | sh
@@ -23,24 +23,23 @@ To keep Modlock local to an npm project, install it as a development dependency.
 npm install --save-dev @modlock/modlock
 ```
 
-If you installed Modlock in an npm project, put `npx` before each command.
-Create a mod with `npx modlock new my-mod`, then run `npx modlock dev` from
-the `my-mod` directory.
+With an npm install, prefix commands with `npx`, such as `npx modlock new my-mod`
+and `npx modlock dev` from `my-mod`.
 
-The CLI includes what you need for TypeScript, JavaScript, Luau and Python.
-To write a Go mod, install [Go](https://go.dev/dl/) too.
+The CLI includes the toolchains for TypeScript, JavaScript, Luau and Python.
+Go mods also require [Go](https://go.dev/dl/).
 
 On its first run, `modlock` downloads the game server. Run `modlock update` to
 upgrade later.
 
 <Callout title="modlock is not found">
-  On Windows, a terminal that was already open still uses the `PATH` it started
-  with. Close it and open a new one, or restart VS Code if you use its
-  integrated terminal. On macOS or Linux, if the install directory is not on
-  your `PATH`, the installer prints the line to add to your shell profile.
+  On Windows, an already-open terminal keeps the `PATH` it started with. Open a
+  new terminal or restart VS Code if you use its integrated terminal. On macOS
+  or Linux, if the install directory is not on your `PATH`, the installer prints
+  the export line to add to your shell profile.
 </Callout>
 
-Next: [make your first mod](/start/first-mod).
+Continue to [Your first mod](/start/first-mod).
 
 ## Manual download
 
@@ -57,14 +56,13 @@ to `modlock` (`modlock.exe` on Windows), and place it in a directory on your
 | Linux, x86-64         | `modlock-linux-amd64`       |
 | Linux, ARM64          | `modlock-linux-arm64`       |
 
-Windows SmartScreen and macOS Gatekeeper warn you when you run a binary that
-was downloaded through a browser, because the browser marks the file as
-quarantined. On macOS, clear the quarantine attribute with `xattr -c modlock`.
-The install commands at the top of this page do not download through a browser,
-so they do not trigger that warning.
+Windows SmartScreen and macOS Gatekeeper warn on browser-downloaded binaries
+because the browser marks them as quarantined. On macOS, clear the quarantine
+attribute with `xattr -c modlock`. The install commands above do not download
+through a browser and do not trigger that warning.
 
-Run `modlock` from a terminal, because double-clicking it only prints
-installation instructions.
+Run `modlock` from a terminal. Double-clicking it only prints installation
+instructions.
 
 To run Modlock from a source clone, see
 [Building Modlock](/internals/building#run-the-command-from-a-clone).

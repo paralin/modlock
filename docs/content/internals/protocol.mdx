@@ -9,7 +9,7 @@ call.
 
 | Name                                 | Direction   | Meaning                                                                                                                                                                                         |
 | ------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modlock.host_call(ptr, len) -> len` | mod to host | Hand the host an encoded `Call`; returns the length of the encoded `Reply`.                                                                                                                     |
+| `modlock.host_call(ptr, len) -> len` | mod to host | Hand the host an encoded `Call` and return the length of the encoded `Reply`.                                                                                                                   |
 | `modlock.host_read(ptr, len)`        | mod to host | Copy the host's pending message, a `Call` or a `Reply`, into mod memory.                                                                                                                        |
 | `modlock_event(len) -> i64`          | host to mod | Deliver a `Call` of `len` bytes, which the mod copies with `host_read`. Returns the address and length of the encoded `Reply`, packed as `address << 32 \| length`, or zero for an empty reply. |
 
@@ -60,7 +60,7 @@ beside `modlock-host` and passes the mod's source in the start event.
 
 The messages for each feature, such as players, are in a `.proto` file beside
 the code that implements that feature, in a package of its own named after its
-directory. For example, `src/wasm/players/players.proto` declares:
+directory. For example, `src/wasm/players/players.proto` declares these names.
 
 - the protobuf package `modlock.wasm.players`
 - the C++ namespace `modlock::wasm::players`
