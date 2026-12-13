@@ -12,7 +12,8 @@ export const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 export const repository = {
   user: 'paralin',
   repo: 'modlock',
-  branch: 'master',
+  /** Preview builds link to the same revision as the rendered pages. */
+  branch: process.env.DOCS_SOURCE_REF || 'master',
   /** contentDir is the content directory's path in the repository. */
   contentDir: 'docs/content',
 }

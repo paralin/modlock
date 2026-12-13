@@ -4,7 +4,6 @@ import {
   DocsPage,
   DocsTitle,
   MarkdownCopyButton,
-  ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page'
 import { createRelativeLink } from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
@@ -28,14 +27,13 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
     notFound()
   }
 
-  // The copy and view controls read the page's plain text copy, and the edit
-  // link opens its source on GitHub.
+  // Link to the exported Markdown and the source MDX on GitHub.
   const MDX = page.data.body
   const markdownUrl = [
     basePath + markdownRoute,
     ...markdownSegments(page),
   ].join('/')
-  const editUrl = `${repositoryUrl}/blob/${repository.branch}/${repository.contentDir}/${encodeURI(page.path)}`
+  const sourceUrl = `${repositoryUrl}/blob/${repository.branch}/${repository.contentDir}/${encodeURI(page.path)}`
 
   // The home page opens with its own hero in place of the title and controls.
   const home = page.slugs.length === 0
@@ -57,12 +55,14 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
             {page.data.description}
           </DocsDescription>
           {!pattern && (
-            <div className="flex flex-row items-center gap-2 border-b pb-6">
+            <div className="flex flex-wrap items-center gap-4 border-b pb-6 text-sm">
               <MarkdownCopyButton markdownUrl={markdownUrl} />
-              <ViewOptionsPopover
-                markdownUrl={markdownUrl}
-                githubUrl={editUrl}
-              />
+              <a className="py-1 hover:underline" href={markdownUrl}>
+                Open Markdown
+              </a>
+              <a className="py-1 hover:underline" href={sourceUrl}>
+                Open on GitHub
+              </a>
             </div>
           )}
         </>
