@@ -29,9 +29,9 @@ Build user interfaces with the `mod/ui`, `mod/hud` and `mod/theme` packages.
 
 ## Errors and tests
 
-Game calls return an `error`. In the first example, the mod can keep running
-even if the chat message never reaches the player, so it discards the error
-from `p.Chat` by assigning it to `_`.
+Calls to the game return an `error`. If your mod can continue without
+sending a chat message, you can ignore the error from `p.Chat` by assigning
+it to `_`, as in the first example.
 
 Keep your game logic in pure functions that do not call the engine, as in the
 [`race`](https://github.com/paralin/modlock/tree/master/examples/race) example,

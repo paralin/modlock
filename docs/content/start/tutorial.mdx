@@ -357,11 +357,13 @@ awards a point only if they're two different players. A slot of `-1` means a
 non-player unit or an environmental hazard was involved. If a hero dies from
 their own damage, the attacker and victim are the same.
 
-Why use `Player` as the key in `defeats`? If someone leaves and another
-player takes their slot, the new player starts at zero. The old score stays
-in the map, though. If players come and go often, delete their scores in the
-leave handler. You can still look them up there because the game hasn't
-removed them from the player list yet.
+The `defeats` map uses `Player` as its key, so if someone takes another
+player's slot, their score will start at zero. The previous player's score
+will remain in the map until you remove it.
+
+If players frequently join and leave, you can delete each player's score in
+the leave handler. The player will still be in the player list when the
+handler runs.
 
 To see who develops or tests the mod, check [`roles`](/guides/players#roles)
 on the connections you get from `players()`.
@@ -528,10 +530,10 @@ panel sets the position and the label displays the score. In TypeScript,
 write them as JSX in a `.tsx` file. In the other languages, use the `ui`
 library.
 
-Why call `drawScore` every frame if the score rarely changes? The handler
-reads each player's score from `defeats` and `drawScore` passes the panel to
-`show`. For each player, `show` compares the new tree with the last one it
-sent. If only the label changed, that's all it sends.
+On each frame, the handler reads each player's score from `defeats` and
+calls `drawScore`, which passes the panel to `show`. Although the panel is
+drawn every frame, `show` compares it with the last version sent to that
+player. If only the label has changed, only the label will be sent.
 
 If you add a button, its `onPress` handler receives the player who clicked it.
 

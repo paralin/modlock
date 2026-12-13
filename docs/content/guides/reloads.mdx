@@ -3,21 +3,25 @@ title: Reloads and failures
 description: Keep state across reloads and handle failed calls and slow events.
 ---
 
-Each time you save, `modlock dev` rebuilds your mod. If the build succeeds,
-the server loads the new version and resets the mod's variables. If the
-build fails, you can keep playing the previous version.
+Whenever you save a change, `modlock dev` rebuilds your mod. If the build
+succeeds, the new version will be loaded on the server and the mod's
+variables will be reset. If the build fails, the previous version will
+continue running.
 
-When a mod stops or reloads, the host removes the objects it placed,
-unfreezes heroes, releases modifier states and restores any input the mod
-blocked. A map change also removes the mod's objects.
+Any objects your mod placed in the world will be removed when the map
+changes or the mod stops or reloads. When the mod stops or reloads, the host
+also unfreezes heroes, releases modifier states and restores any input the
+mod blocked.
 
 ## Failed calls
 
-A failed call won't stop your mod. Modlock logs the error.
+If a call fails, an error will be logged and your mod will continue running.
+In TypeScript, functions will usually return `false` or `undefined` after an
+error occurs.
 
-For example, `fireInput` returns `false` if the entity doesn't support
-the input. If you're spawning the entity yourself, check that you got a
-handle before you send it any inputs.
+For example, `fireInput` returns `false` if the entity doesn't support the
+requested input. If you're creating the entity yourself, check that it was
+created successfully before sending it any inputs.
 
 | Language | If the entity type is unknown |
 | --- | --- |
@@ -50,14 +54,14 @@ frame handler. See [The frame budget](/performance/frame-budget).
 
 ## Restart a running mod
 
-If a mod slows down over a long match, call `WasmHost::Restart(mod)` to
-restart just that mod. The server keeps running. You can also use `Restart`
-to bring back a stopped mod.
+You can use `WasmHost::Restart(mod)` to restart a mod without restarting the
+server. This can be useful if a mod starts to slow down during a long match.
+You can also restart a mod that has already stopped.
 
-On the next frame, the host starts a fresh instance of the same build and
-sends it `onWorld` and `onPlayerJoin`. As with a reload, the mod keeps its
-handoff state, scope and player settings. Everything else it held in memory
-is lost.
+On the next frame, the host will start a new instance of the same build and
+send it `onWorld` and `onPlayerJoin` events. As with a reload, the mod's
+handoff state, scope and player settings will be preserved. Any other state
+held in memory will be lost.
 
 If the mod has [put reloads on hold](#hold-a-reload), the host waits until
 the first frame after the hold ends. While a restart is pending, calling

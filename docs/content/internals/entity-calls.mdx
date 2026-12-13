@@ -274,9 +274,10 @@ fields alone.
 
 ## What fails, and how
 
-A failed entity call won't stop the mod. Check the host log for one of the
-messages below. In TypeScript, look for `undefined` or `false`. In Luau,
-check for `nil` or `false`. Go returns an error.
+If an entity call fails, the error will be logged and the rest of the
+handler will continue running. Depending on the function, the return value
+will be `false` or `undefined` in TypeScript, or `false` or `nil` in Luau.
+In Go, the function will return an error.
 
 | Message                                       | Cause                                                        |
 | --------------------------------------------- | ------------------------------------------------------------ |

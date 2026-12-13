@@ -216,10 +216,14 @@ every class, its base and its fields in `schemas.json`.
 
 ## Create entities and send inputs
 
-To spawn a Guardian, pass its designer name, `npc_trooper_boss`, to
-`createEntity`. You can use the same spawn keys you'd set in a map. Here,
-`rendercolor` makes the Guardian red. You can also set fields that the game
-reads only at spawn time.
+To spawn a Guardian, set `designerName` to `npc_trooper_boss` and `subclass`
+to `npc_boss_tier1` in the options you pass to `createEntity`. The designer
+name is the entity type you'd select in the map editor. The subclass
+determines which game data will be used for that entity.
+
+You can use the same spawn keys you would in a map. In this example,
+`rendercolor` sets the Guardian's initial color to red. You can also set
+fields that the game reads only at spawn time.
 
 Once the Guardian spawns, use `fireInput` to trigger the same inputs you'd
 use in the map's I/O system. The example changes the Guardian's opacity and
@@ -304,10 +308,10 @@ if err == nil {
 
 </Samples>
 
-Why specify a `subclass` too? The game needs a data entry for the Guardian.
-Without `npc_boss_tier1`, it would look for an entry named
-`npc_trooper_boss`. That entry doesn't exist, so the host rejects the call
-and suggests a valid subclass to prevent a server crash.
+If you omit `subclass`, the game will look for a data entry with the same
+name as the entity type. There is no entry named `npc_trooper_boss`, so the
+host will reject the call and suggest a valid subclass to prevent a server
+crash.
 
 You must match the input type listed in `entities.json`. For example,
 `Alpha` accepts the integer `128`, but the game won't convert the string
@@ -315,11 +319,11 @@ You must match the input type listed in `entities.json`. For example,
 `0xRRGGBBAA`. In Go, use `int32` for integers, `float32` for numbers and
 `uint32` for colors.
 
-If the server doesn't support the designer name, `createEntity` returns no
-entity. Check the result before sending inputs. If the entity doesn't
-support an input, `fireInput` returns false. In both cases, the host logs
-the reason and your mod keeps running. In Go, both calls also return an
-error.
+If the server doesn't recognize the designer name, `createEntity` won't
+return a handle. If the entity exists but doesn't support the requested
+input, `fireInput` will return `false`. In either case, an error will be
+logged and your mod will continue running. In Go, both functions also return
+an error.
 
 Before creating an entity, the host checks its class. Abilities, items, and
 weapons require a hero owner and would crash the server if spawned standalone,

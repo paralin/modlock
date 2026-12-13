@@ -138,13 +138,13 @@ A player slot of `-1` means the target was a non-player unit.
 
 ## When to use `onPlayerJoin` and `onSpawn`
 
-Send a welcome message in `onPlayerJoin`. If you want to equip or teleport
-the hero, wait for `onSpawn`. The player may still be choosing a team or
-hero when they join, and even
-[`player.seat`](/guides/toolkit#seat-the-players) can take another frame to
-spawn the hero. A teleport will fail in the meantime.
+You can send a welcome message in `onPlayerJoin`, but the player may still
+be choosing a team or hero. Even if you use
+[`player.seat`](/guides/toolkit#seat-the-players), it may take another frame
+for the hero to spawn. Attempts to teleport the hero before then will fail.
 
-Remember that `onSpawn` runs on every respawn, too.
+If you want to equip or teleport the hero, use `onSpawn`. Your handler will
+run when the hero first spawns and again on each respawn.
 
 | Stage      | What is true                                                                                              | How the mod sees it                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -351,9 +351,8 @@ subscriptions. You can use any `EModifierEvent` name, with or without the
 used. If the game doesn't recognize the name, the host logs one warning and
 never calls the handler.
 
-Which entity does a modifier event describe? For `PLAYER_KILLED`, `caster` is
-the killer. For `KILLED`, it's the unit that died. Check the event name before
-interpreting the following fields.
+The meaning of `caster` depends on the event. For `PLAYER_KILLED`, it's the
+killer. For `KILLED`, it's the unit that died.
 
 - `caster` is the entity the event is about.
 - `player` is the player controlling the caster, or slot `-1` if there is none.
