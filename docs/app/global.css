@@ -436,14 +436,13 @@ html[data-lang='go'] .language-select [data-language='go'] {
 @container (min-width: 760px) {
   .home-hero-grid {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    align-items: start;
+    align-items: center;
     gap: var(--mk-space-6);
     padding: var(--mk-space-6);
   }
 }
 
 .home-eyebrow,
-.home-card-kicker,
 .home-routes-label {
   font-size: var(--mk-text-label);
   font-weight: 600;
@@ -599,10 +598,6 @@ html[data-lang='go'] .language-select [data-language='go'] {
   );
 }
 
-.home-card-kicker {
-  color: var(--mk-accent-text);
-}
-
 .home-card-title {
   display: flex;
   align-items: center;
@@ -630,21 +625,6 @@ html[data-lang='go'] .language-select [data-language='go'] {
   color: var(--color-fd-muted-foreground);
   font-size: var(--mk-text-ui);
   line-height: 1.55;
-}
-
-.home-card-keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 6px;
-}
-
-.home-card-keys code {
-  padding: 1px 6px;
-  background: var(--color-fd-background);
-  font-family: var(--font-mono);
-  font-size: var(--mk-text-label);
 }
 
 .home-routes-label {

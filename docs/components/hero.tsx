@@ -13,13 +13,13 @@ export function Hero({ children }: { children?: ReactNode }) {
     <section className="home-hero not-prose" aria-labelledby="home-title">
       <div className="home-hero-grid">
         <div className="home-hero-copy">
-          <p className="home-eyebrow">Open source · MIT · WebAssembly</p>
+          <p className="home-eyebrow">Open source · MIT</p>
           <h1 id="home-title" className="home-title">
             Custom game modes for Deadlock
           </h1>
           <p className="home-lead">
             Write a mod in TypeScript, JavaScript, Luau, Python or Go. The game
-            server runs it in a Wasmtime sandbox, and <code>modlock dev</code>{' '}
+            server runs it in a WASM sandbox, and <code>modlock dev</code>{' '}
             rebuilds and reloads on every save.
           </p>
           <div className="home-actions">
@@ -50,17 +50,13 @@ export function Hero({ children }: { children?: ReactNode }) {
 const primary = [
   {
     href: '/patterns',
-    kicker: 'Copy and adapt',
     title: 'Patterns',
-    body: 'Handle a slash command, list connected players or react to a button press.',
-    keys: ['command', 'players()', 'watchInput'],
+    body: 'Code examples for chat commands, player lists and button presses.',
   },
   {
     href: '/reference/game-types',
-    kicker: 'Look it up',
     title: 'Reference',
     body: 'Player fields, input masks and method signatures.',
-    keys: ['Player', 'Connection', 'Buttons'],
   },
 ]
 
@@ -98,17 +94,11 @@ export function HomeRoutes() {
         {primary.map((route) => (
           <li key={route.href}>
             <Link href={route.href} className="home-card">
-              <span className="home-card-kicker">{route.kicker}</span>
               <span className="home-card-title">
                 {route.title}
                 <ArrowRight aria-hidden="true" />
               </span>
               <span className="home-card-body">{route.body}</span>
-              <span className="home-card-keys">
-                {route.keys.map((key) => (
-                  <code key={key}>{key}</code>
-                ))}
-              </span>
             </Link>
           </li>
         ))}
