@@ -33,7 +33,7 @@ func TestLowerJSX(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			// Lower the case.
-			got, err := LowerJSX([]byte(c.in))
+			got, err := Lower([]byte(c.in), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,9 +56,57 @@ func TestLowerJSX(t *testing.T) {
 // TestLowerJSXErrors checks that malformed JSX fails with its line.
 func TestLowerJSXErrors(t *testing.T) {
 	for _, in := range []string{"f(\n<panel>", "<panel></label>", "<panel a=>"} {
-		if _, err := LowerJSX([]byte(in)); err == nil {
+		if _, err := Lower([]byte(in), true); err == nil {
 			t.Errorf("%q lowered without an error", in)
 		}
+	}
+}
+
+// TestLowerJSONImports checks which imports of a JSON module gain the type
+// attribute, and that each file keeps its lines.
+func TestLowerJSONImports(t *testing.T) {
+	const with = " with { type: 'json' }"
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"default import", "import table from '../data/table.json'\n", "import table from '../data/table.json'" + with + "\n"},
+		{"double quotes", `import table from "./table.json";`, `import table from "./table.json"` + with + ";"},
+		{"side effect", "import './table.json'\n", "import './table.json'" + with + "\n"},
+		{"re-export", "export { default as table } from './table.json'\n", "export { default as table } from './table.json'" + with + "\n"},
+		{"namespace", "import * as table from './table.json'", "import * as table from './table.json'" + with},
+		{"attributed", "import table from './table.json' with { type: 'json' }", "import table from './table.json' with { type: 'json' }"},
+		{"attributed on the next line", "import table from './table.json'\n  with { type: 'json' }", "import table from './table.json'\n  with { type: 'json' }"},
+		{"asserted", "import table from './table.json' assert { type: 'json' }", "import table from './table.json' assert { type: 'json' }"},
+		{"type only", "import type Table from './table.json'\nimport t from './t.json'", "import type Table from './table.json'\nimport t from './t.json'" + with},
+		{"not JSON", "import { a } from './a.js'\nimport b from './b.json.ts'", "import { a } from './a.js'\nimport b from './b.json.ts'"},
+		{"dynamic import", "const t = await import('./table.json')", "const t = await import('./table.json')"},
+		{"string, comment and template", "const f = 'x.json' // from 'y.json'\nlog(`from '${'z.json'}'`)", "const f = 'x.json' // from 'y.json'\nlog(`from '${'z.json'}'`)"},
+		{"generic call stays", "const m = new Map<string, number>()\nimport t from './t.json'", "const m = new Map<string, number>()\nimport t from './t.json'" + with},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := Lower([]byte(c.in), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != c.want {
+				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			}
+			if lines := strings.Count(string(got), "\n"); lines != strings.Count(c.in, "\n") {
+				t.Errorf("lowered to %d lines, want %d", lines, strings.Count(c.in, "\n"))
+			}
+		})
+	}
+
+	// A TSX file gains both the attribute and the jsx import.
+	got, err := Lower([]byte("import t from './t.json'\nconst a = <panel />"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := jsxImport + "import t from './t.json'" + with + "\nconst a = " + el("panel", "{}"); string(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
 

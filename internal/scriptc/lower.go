@@ -19,36 +19,53 @@ const jsxImport = "import { jsx as __modlockJsx, type JSX as __ModlockJSX } from
 // component's elements or a fragment's children.
 const fragmentType = `"fragment"`
 
-// LowerJSX rewrites the JSX in one TSX source file as calls to the modlock
-// library's jsx, since scriptc compiles TypeScript but not JSX. An element
-// becomes jsx(type, props, key). A component renders in place inside a
-// fragment, and a fragment element holds its children, as the library's jsx
-// builds them at run time, so both runtimes build the same tree. Each element
-// keeps the lines it spanned, so the code after it keeps its line numbers.
-func LowerJSX(source []byte) ([]byte, error) {
+// jsonAttribute is the import attribute a JSON module takes in an ES module.
+// TypeScript's bundler resolution imports a JSON module without it, but
+// scriptc compiles the program as Node runs it, and Node refuses such an
+// import with a TypeError when the program starts.
+const jsonAttribute = " with { type: 'json' }"
+
+// Lower prepares one TypeScript source file for scriptc, keeping every line
+// at its number. It gives each static import or re-export of a JSON module
+// that names no attributes the JSON type attribute, so the module loads as
+// it does under the mod's bundler resolution. In a TSX file (tsx) it also
+// rewrites the JSX as calls to the modlock library's jsx, since scriptc
+// compiles TypeScript but not JSX. An element becomes jsx(type, props, key).
+// A component renders in place inside a fragment, and a fragment element
+// holds its children, as the library's jsx builds them at run time, so both
+// runtimes build the same tree.
+func Lower(source []byte, tsx bool) ([]byte, error) {
 	// Lower the file's code, naming the line where it fails.
-	l := &lowerer{src: source}
+	l := &lowerer{src: source, jsx: tsx}
 	var out strings.Builder
 	if _, err := l.code(&out, false); err != nil {
 		return nil, errors.Wrapf(err, "line %d", l.line())
 	}
 
 	// Import jsx only into a file that calls it.
-	if !l.lowered {
+	switch {
+	case l.lowered:
+		return []byte(jsxImport + out.String()), nil
+	case l.attributed:
+		return []byte(out.String()), nil
+	default:
 		return source, nil
 	}
-	return []byte(jsxImport + out.String()), nil
 }
 
-// lowerer scans TypeScript source, copying it through and rewriting each JSX
-// element it meets.
+// lowerer scans TypeScript source, copying it through, giving each JSON
+// import its attribute and, in TSX, rewriting each JSX element it meets.
 type lowerer struct {
 	// src is the source being lowered.
 	src []byte
 	// pos is the offset of the next byte to read.
 	pos int
+	// jsx reports whether the source is TSX, whose elements are rewritten.
+	jsx bool
 	// lowered reports whether any element was rewritten.
 	lowered bool
+	// attributed reports whether any JSON import gained its attribute.
+	attributed bool
 }
 
 // line returns the line number of pos, for errors.
@@ -63,8 +80,13 @@ func (l *lowerer) line() int {
 //
 // Whether a slash or an angle bracket starts a regular expression or an
 // element depends on the token before it: after an operand it is an operator.
+//
+// At the top level, it notes the word before each string literal, so a
+// module specifier after import or from is known, and whether the
+// declaration it is in imports or exports types only.
 func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 	depth, operand, tokens := 0, false, false
+	previous, typesOnly := "", false
 	for l.pos < len(l.src) {
 		c := l.src[l.pos]
 
@@ -86,12 +108,19 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			return tokens, nil
 		}
 
-		// Copy one token, noting whether it ends an operand.
+		// Copy one token, noting whether it ends an operand and, at the
+		// top level, the word it is.
 		tokens = true
+		word := ""
 		switch {
 		case c == '"' || c == '\'':
+			start := l.pos
 			if err := l.quoted(out); err != nil {
 				return tokens, err
+			}
+			if !nested && depth == 0 && (previous == "import" || previous == "from") && !typesOnly && l.unattributedJSON(start) {
+				out.WriteString(jsonAttribute)
+				l.attributed = true
 			}
 			operand = true
 		case c == '`':
@@ -104,7 +133,7 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 				return tokens, err
 			}
 			operand = true
-		case c == '<' && !operand && l.startsElement():
+		case c == '<' && l.jsx && !operand && l.startsElement():
 			call, err := l.element()
 			if err != nil {
 				return tokens, err
@@ -122,9 +151,15 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			l.pos++
 			operand = c != '}'
 		case isWordByte(c):
-			word := l.word()
+			word = l.word()
 			out.WriteString(word)
 			operand = !expressionKeywords[word]
+			switch {
+			case word == "import" || word == "export":
+				typesOnly = false
+			case word == "type" && (previous == "import" || previous == "export"):
+				typesOnly = true
+			}
 		case c == '!' && operand:
 			// A non-null assertion leaves its operand an operand.
 			out.WriteByte(c)
@@ -134,6 +169,7 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			l.pos++
 			operand = false
 		}
+		previous = word
 	}
 	if nested {
 		return tokens, errors.New("unclosed expression")
@@ -147,6 +183,23 @@ var expressionKeywords = map[string]bool{
 	"await": true, "case": true, "default": true, "delete": true, "do": true,
 	"else": true, "in": true, "instanceof": true, "new": true, "of": true,
 	"return": true, "throw": true, "typeof": true, "void": true, "yield": true,
+}
+
+// unattributedJSON reports whether the string literal from start to pos names
+// a JSON module and no import attributes follow it.
+func (l *lowerer) unattributedJSON(start int) bool {
+	if !strings.HasSuffix(string(l.src[start+1:l.pos-1]), ".json") {
+		return false
+	}
+	// Strict code has no with statement, so a with after the specifier,
+	// even on the next line, starts its attributes.
+	rest := bytes.TrimLeft(l.src[l.pos:], " \t\r\n")
+	for _, keyword := range []string{"with", "assert"} {
+		if after, ok := bytes.CutPrefix(rest, []byte(keyword)); ok && (len(after) == 0 || !isWordByte(after[0])) {
+			return false
+		}
+	}
+	return true
 }
 
 // has reports whether the source at pos starts with prefix.

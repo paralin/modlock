@@ -9,7 +9,8 @@
 // panic through host_call and traps, makes _initialize run the init export,
 // and adds modlock_event, which packs the reply's address and length.
 //
-// LowerJSX prepares a mod's TSX sources for scriptc, which compiles no JSX.
+// Lower prepares a mod's TypeScript sources for scriptc: it gives JSON imports
+// the attribute Node requires and rewrites JSX, which scriptc does not compile.
 package scriptc
 
 import (

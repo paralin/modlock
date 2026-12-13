@@ -110,8 +110,10 @@ func (p *Project) writeScriptcConfig(dir, library string, own map[string][]strin
 // from compiling.
 //
 // scriptc compiles a mirror of the program's sources outside any
-// node_modules, with each TSX file's JSX lowered to calls: scriptc compiles
-// no JSX, and it judges a bare import as an npm package whenever a
+// node_modules, with each TSX file's JSX lowered to calls and each JSON
+// import given its type attribute: scriptc compiles no JSX, it runs a JSON
+// import without the attribute as Node does, by throwing when the mod
+// starts, and it judges a bare import as an npm package whenever a
 // node_modules beside the source holds its declarations, even when the
 // configuration maps it to source.
 func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, output io.Writer) ([]byte, []byte, error) {
@@ -303,7 +305,7 @@ func (p *Project) mirrorSources(ctx context.Context, tsgo, mirror string) (strin
 		}
 	}
 
-	// Copy each file, lowering TSX, with each WebAssembly module in place of
+	// Copy each file, lowering TypeScript, with each WebAssembly module in place of
 	// the module it stands in for. A replacer pair maps each lowered or
 	// standing-in file back to its source ahead of the pair for the whole
 	// mirror.
@@ -325,11 +327,14 @@ func (p *Project) mirrorSources(ctx context.Context, tsgo, mirror string) (strin
 		if err != nil {
 			return "", nil, errors.Wrap(err, "mirror the mod's sources")
 		}
-		if strings.HasSuffix(rel, ".tsx") {
-			if data, err = scriptc.LowerJSX(data); err != nil {
-				return "", nil, errors.Wrapf(err, "lower the JSX in %s", file)
+		if lowered(rel) {
+			tsx := strings.HasSuffix(rel, ".tsx")
+			if data, err = scriptc.Lower(data, tsx); err != nil {
+				return "", nil, errors.Wrapf(err, "prepare %s for scriptc", file)
 			}
-			rel = strings.TrimSuffix(rel, "x")
+			if tsx {
+				rel = strings.TrimSuffix(rel, "x")
+			}
 		}
 		target := filepath.Join(mirror, rel)
 		if rel != source {
@@ -350,6 +355,22 @@ func (p *Project) mirrorSources(ctx context.Context, tsgo, mirror string) (strin
 		return "", nil, errors.Wrap(err, "mirror the mod's sources")
 	}
 	return filepath.Join(mirror, rel), strings.NewReplacer(names...), nil
+}
+
+// lowered reports whether the mirror lowers the source file rel: TypeScript
+// code, which may import JSON or hold JSX, and not a declaration file.
+func lowered(rel string) bool {
+	for _, declaration := range []string{".d.ts", ".d.mts"} {
+		if strings.HasSuffix(rel, declaration) {
+			return false
+		}
+	}
+	for _, code := range []string{".ts", ".tsx", ".mts"} {
+		if strings.HasSuffix(rel, code) {
+			return true
+		}
+	}
+	return false
 }
 
 // wasmModule marks a module that stands in for its namesake in the scriptc

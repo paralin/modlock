@@ -3,6 +3,7 @@
     "target": "es2023",
     "module": "esnext",
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "lib": ["es2023"],
     "types": [],
     "strict": true,
