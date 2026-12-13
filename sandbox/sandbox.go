@@ -44,7 +44,8 @@ var player = &players.Connection{
 // and the frame clock, passes the player's commands and button presses to
 // it, and reports its logs, the messages it shows the player and its
 // interface as host events. Host calls that need the game answer empty,
-// except the roster and stand-in pawn calls a bot session uses.
+// except the roster, the stand-in pawn, the map's entities, and the
+// entities and objects a mod creates.
 type Sandbox struct {
 	// config describes the session.
 	config Config
@@ -74,9 +75,12 @@ type Sandbox struct {
 	// roster is the session's players: the stand-in human and every bot a
 	// mod has added.
 	roster *roster
-	// entities are the session map's entities, loaded from maps/<map>.vpk or
-	// data/sandbox-entities.json, or none.
+	// entities are the session's entities: the map's, loaded from
+	// maps/<map>.vpk or data/sandbox-entities.json, then any a mod creates.
 	entities *entityIndex
+	// objects are the models, particles, text and fog a mod places, by the
+	// ids CreateModel and its siblings return.
+	objects *objectTable
 	// binder vouches for the connections the scores service binds.
 	binder boards.Binder
 	// boards ranks each mod's scores for the session, by slug.
@@ -583,8 +587,11 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 		return s.answerPlayerCall(mod, call)
 	case "Teleport", "MovePlayer", "WatchMovement":
 		return s.answerWorldCall(call)
-	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField":
-		return s.answerEntityCall(call)
+	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField",
+		"ReadFieldList", "WriteField", "WriteFieldList", "CreateEntity", "RemoveEntity", "FireInput":
+		return s.answerEntityCall(build, call)
+	case "CreateModel", "CreateText", "CreateParticle", "CreateFog", "MoveObject", "SetText", "RemoveObject", "ObjectEntity":
+		return s.answerObjectCall(build, call)
 	case "PlayerSetting":
 		request := &settingspb.PlayerSettingRequest{}
 		if request.UnmarshalVT(call.GetRequest()) == nil {
