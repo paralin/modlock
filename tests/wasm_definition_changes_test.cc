@@ -5,7 +5,9 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <numeric>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "fake_schema_system.h"
@@ -103,6 +105,19 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
         .fields = weapon_fields.data(),
     });
 
+    // Declare CAbilityRocketLauncherVData, which derives from
+    // CitadelAbilityVData and adds a float past the base's 40 bytes.
+    launcher_fields = {
+        MakeSchemaField("m_flExplosionRadius", float_type, 40),
+    };
+    classes.push_back(schema::ClassInfo{
+        .name = "CAbilityRocketLauncherVData",
+        .size = 48,
+        .field_count = static_cast<uint16_t>(launcher_fields.size()),
+        .alignment = 8,
+        .fields = launcher_fields.data(),
+    });
+
     // Declare EModifierValue and EStatsType.
     modifier_values = {
         schema::Enumerator{.name = "MODIFIER_VALUE_MODEL_SCALE", .value = 42},
@@ -123,6 +138,15 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
         .enumerator_count = static_cast<uint16_t>(stat_values.size()),
         .enumerators = stat_values.data(),
     });
+
+    // Link the launcher to its base now that classes no longer grows.
+    for (auto& info : classes) {
+      if (std::string_view(info.name) == "CitadelAbilityVData") {
+        launcher_base.info = &info;
+      }
+    }
+    classes.back().base_count = 1;
+    classes.back().bases = &launcher_base;
     Seal();
   }
 
@@ -139,6 +163,8 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
   std::array<schema::Field, 1> hero_fields{};
   std::array<schema::Field, 1> ability_fields{};
   std::array<schema::Field, 3> weapon_fields{};
+  std::array<schema::Field, 1> launcher_fields{};
+  schema::BaseClass launcher_base{};
   std::array<schema::Enumerator, 2> modifier_values{};
   std::array<schema::Enumerator, 1> stat_values{};
 };
@@ -188,8 +214,8 @@ TEST(DefinitionChanges, WritesModifierFloatsScriptValuesCopiesAndRestoresUndo) {
       "CModifierVData_SetModelScale.m_strParticleStatusEffect";
 
   DefinitionUndo undo;
-  const auto problems =
-      ChangeDefinition(change, storage.data(), &schema.system, "server.dll", undo);
+  const auto problems = ChangeDefinition(change, {storage.data(), "CModifierVData_SetModelScale"},
+                                         &schema.system, "server.dll", undo);
   ASSERT_TRUE(problems.empty()) << problems.front();
 
   // Verify every element of every field was updated.
@@ -229,7 +255,8 @@ TEST(DefinitionChanges, WritesModifierFloatsScriptValuesCopiesAndRestoresUndo) {
   hero_change.set_entry("hero_priest");
   (*hero_change.mutable_fields())["CitadelHeroData_t.m_mapStartingStats[EStatsType.EMaxHealth]"] =
       1000.0f;
-  ASSERT_TRUE(ChangeDefinition(hero_change, hero_storage.data(), &schema.system, "server.dll", undo)
+  ASSERT_TRUE(ChangeDefinition(hero_change, {hero_storage.data(), "CitadelHeroData_t"},
+                               &schema.system, "server.dll", undo)
                   .empty());
 
   undo.ForgetWorld();
@@ -285,8 +312,8 @@ TEST(DefinitionChanges, WritesFieldsInsideAMapValueSelectedByName) {
       "CitadelAbilityVData.m_mapWeaponInfos[tertiary]/CCitadelWeaponInfo.m_flBulletSpeed";
   (*change.mutable_fields())[missing] = 1.0f;
   DefinitionUndo undo;
-  const auto problems =
-      ChangeDefinition(change, storage.data(), &schema.system, "server.dll", undo);
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
+                                         &schema.system, "server.dll", undo);
   EXPECT_EQ(problems, std::vector<std::string>{missing + ": no such map key"});
 
   // Only the primary weapon changed, and Restore puts it back.
@@ -323,12 +350,122 @@ TEST(DefinitionChanges, ReportsNonFloatAndMissingScriptValueKeys) {
   (*change.mutable_fields())[missing_key] = 500.0f;
 
   DefinitionUndo undo;
-  const auto problems =
-      ChangeDefinition(change, storage.data(), &schema.system, "server.dll", undo);
+  const auto problems = ChangeDefinition(change, {storage.data(), "CModifierVData_SetModelScale"},
+                                         &schema.system, "server.dll", undo);
   ASSERT_EQ(problems.size(), 2u);
   EXPECT_TRUE(std::ranges::contains(
       problems, "CModifierVData_SetModelScale.m_strParticleEffect: not a float"));
   EXPECT_TRUE(std::ranges::contains(problems, missing_key + ": no such map key"));
+}
+
+TEST(DefinitionChanges, AcceptsPathsThroughTheEntrysOwnClassAndItsAncestors) {
+  // A launcher entry is 48 bytes: the base's weapon map, then its own float.
+  FakeSchema schema;
+  const std::string primary = "primary";
+  constexpr size_t kNode = 16 + 8 + 24;
+  std::array<unsigned char, kNode> node{};
+  const int32_t left = -1;
+  const char* key = primary.c_str();
+  std::memcpy(node.data(), &left, sizeof(left));
+  std::memcpy(node.data() + 16, &key, sizeof(key));
+  std::array<unsigned char, 48> storage{};
+  const int32_t count = 1;
+  unsigned char* first = node.data();
+  std::memcpy(storage.data() + 8, &count, sizeof(count));
+  std::memcpy(storage.data() + 16, &first, sizeof(first));
+
+  // A step may name the entry's class or the base it derives from.
+  Definition change;
+  change.set_entry("gunslinger_rocket_launcher");
+  (*change.mutable_fields())["CAbilityRocketLauncherVData.m_flExplosionRadius"] = 12.0f;
+  (*change.mutable_fields())
+      ["CitadelAbilityVData.m_mapWeaponInfos[primary]/CCitadelWeaponInfo.m_flBulletSpeed"] = 40.0f;
+  DefinitionUndo undo;
+  const auto problems = ChangeDefinition(change, {storage.data(), "CAbilityRocketLauncherVData"},
+                                         &schema.system, "server.dll", undo);
+  ASSERT_TRUE(problems.empty()) << problems.front();
+  float radius = 0;
+  float speed = 0;
+  std::memcpy(&radius, storage.data() + 40, sizeof(radius));
+  std::memcpy(&speed, node.data() + 24 + 8, sizeof(speed));
+  EXPECT_FLOAT_EQ(radius, 12.0f);
+  EXPECT_FLOAT_EQ(speed, 40.0f);
+}
+
+TEST(DefinitionChanges, RefusesPathsThroughClassesTheDataIsNot) {
+  // The entry is a 40-byte CitadelAbilityVData at the front of a larger
+  // buffer, so a write past the entry would land in the bytes after it. Its
+  // weapon map holds one 24-byte CCitadelWeaponInfo, followed by guard bytes.
+  FakeSchema schema;
+  const std::string primary = "primary";
+  constexpr size_t kNode = 16 + 8 + 24;
+  std::array<unsigned char, kNode + 64> node{};
+  node.fill(0x6b);
+  const int32_t left = -1;
+  const char* key = primary.c_str();
+  std::memcpy(node.data(), &left, sizeof(left));
+  std::memcpy(node.data() + 16, &key, sizeof(key));
+  std::array<unsigned char, 128> storage{};
+  storage.fill(0x5a);
+  const int32_t count = 1;
+  unsigned char* first = node.data();
+  std::memcpy(storage.data() + 8, &count, sizeof(count));
+  std::memcpy(storage.data() + 16, &first, sizeof(first));
+  const auto snapshot = storage;
+  const auto node_snapshot = node;
+
+  // A first step through a class derived from the entry's, or unrelated to
+  // it, a later step through a class the map value or field is not, and a
+  // step into a field that holds no class each name storage the data lacks.
+  const std::string derived = "CAbilityRocketLauncherVData.m_flExplosionRadius";
+  const std::string unrelated = "CModifierVData_SetModelScale.m_strParticleStatusEffect";
+  const std::string wrong_value =
+      "CitadelAbilityVData.m_mapWeaponInfos[primary]/"
+      "CModifierVData_SetModelScale.m_flLingeringAssistWindow";
+  const std::string no_class =
+      "CitadelAbilityVData.m_mapWeaponInfos/CCitadelWeaponInfo.m_flBulletSpeed";
+  Definition change;
+  change.set_entry("ability_charged_shot");
+  (*change.mutable_fields())[derived] = 1.0f;
+  (*change.mutable_fields())[wrong_value] = 1.0f;
+  (*change.mutable_fields())[no_class] = 1.0f;
+  (*change.mutable_text_fields())[unrelated] = "particles/boom.vpcf";
+  (*change.mutable_copy_fields())[derived] = wrong_value;
+  DefinitionUndo undo;
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
+                                         &schema.system, "server.dll", undo);
+  EXPECT_EQ(problems.size(), 5u);
+  EXPECT_TRUE(std::ranges::contains(
+      problems,
+      derived + ": the data is a CitadelAbilityVData, not a CAbilityRocketLauncherVData"));
+  EXPECT_TRUE(std::ranges::contains(
+      problems,
+      wrong_value + ": the data is a CCitadelWeaponInfo, not a CModifierVData_SetModelScale"));
+  EXPECT_TRUE(std::ranges::contains(
+      problems,
+      unrelated + ": the data is a CitadelAbilityVData, not a CModifierVData_SetModelScale"));
+  EXPECT_EQ(storage, snapshot);
+  EXPECT_EQ(node, node_snapshot);
+
+  // Properties belong to abilities only, and a copy needs one type on both
+  // sides: a level float's 16 bytes are not a particle name's.
+  std::array<unsigned char, 88> modifier{};
+  std::iota(modifier.begin(), modifier.end(), static_cast<unsigned char>(1));
+  const auto modifier_snapshot = modifier;
+  Definition modifier_change;
+  modifier_change.set_file(Definition::FILE_MODIFIERS);
+  modifier_change.set_entry("modifier_test");
+  (*modifier_change.mutable_properties())["AbilityCooldown"] = 1.0f;
+  (*modifier_change.mutable_copy_fields())["CModifierVData_SetModelScale.m_strParticleEffect"] =
+      "CModifierVData_SetModelScale.m_flDuration";
+  const auto modifier_problems =
+      ChangeDefinition(modifier_change, {modifier.data(), "CModifierVData_SetModelScale"},
+                       &schema.system, "server.dll", undo);
+  EXPECT_EQ(modifier_problems, (std::vector<std::string>{
+                                   "only an ability has properties",
+                                   "CModifierVData_SetModelScale.m_strParticleEffect: cannot copy "
+                                   "CModifierVData_SetModelScale.m_flDuration"}));
+  EXPECT_EQ(modifier, modifier_snapshot);
 }
 
 }  // namespace

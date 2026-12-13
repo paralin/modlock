@@ -19,6 +19,7 @@
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/hero_definitions.h"
 #include "modlock/gameinterop/keyvalues.h"
+#include "modlock/gameinterop/virtual_slots.h"
 #include "wasm/entity_rules.h"
 #include "wasm/text_values.h"
 
@@ -53,6 +54,22 @@ bool ForEachMapNode(unsigned char* map, size_t element_size, Visit visit) {
     }
   }
   return true;
+}
+
+// IsA reports whether data of class held is also a named: named is held or
+// one of its ancestors through first bases, whose fields sit at the same
+// offsets in a held. A class the module does not declare is nothing.
+bool IsA(void* schema, const char* module, std::string_view held, std::string_view named) {
+  if (held.empty()) {
+    return false;
+  }
+  auto scope = gameinterop::FindTypeScopeOf(schema, module);
+  if (!scope) {
+    return false;
+  }
+  const std::string name(held);
+  auto info = gameinterop::FindDeclaredClassOf(*scope, name.c_str());
+  return info && gameinterop::SchemaClassDerivesFrom(*info, named);
 }
 
 // SetProperties replaces named values in an ability's parsed property map,
@@ -343,12 +360,19 @@ size_t FloatCount(std::string_view type, size_t size) {
 // the name of a symbol key such as [primary], and the next step reads the
 // selected value. A last step on a modifier's m_vecScriptValues list may end
 // in [EModifierValue.Value].
+//
+// root is the class of the entry's data. Each step's class must be the class
+// of the data the step stands on or one of its ancestors: root, then the type
+// of the field or map value the step before selected. So every offset the
+// path adds is one the data's own class declares, and the place stays inside
+// the entry or the map value that holds it.
 std::expected<Place, std::string> ResolvePath(void* schema, const char* module,
-                                              std::string_view path) {
+                                              std::string_view root, std::string_view path) {
   if (path.empty()) {
     return std::unexpected("field path is empty");
   }
   Place place;
+  std::string_view held = root;
   while (!path.empty()) {
     // Split off the next step and its key.
     const auto slash = path.find('/');
@@ -371,9 +395,21 @@ std::expected<Place, std::string> ResolvePath(void* schema, const char* module,
     }
     const std::string type(step.substr(0, dot));
     const std::string name(step.substr(dot + 1));
+    if (!IsA(schema, module, held, type)) {
+      return std::unexpected(held.empty()
+                                 ? "the data before " + type + " has no class"
+                                 : "the data is a " + std::string(held) + ", not a " + type);
+    }
     auto field = gameinterop::SchemaFieldOf(schema, module, type.c_str(), name.c_str());
     if (!field) {
       return std::unexpected(field.error());
+    }
+
+    // The field must lie inside the data that holds it.
+    const std::string holder(held);
+    auto room = gameinterop::SchemaClassSizeOf(schema, module, holder.c_str());
+    if (!room || field->offset > *room || field->size > *room - field->offset) {
+      return std::unexpected(name + " lies outside " + holder);
     }
     place.offset += field->offset;
     place.size = field->size;
@@ -381,6 +417,7 @@ std::expected<Place, std::string> ResolvePath(void* schema, const char* module,
     place.floats = FloatCount(place.type, place.size);
     const auto last_dot = name.rfind('.');
     place.leaf = last_dot == std::string::npos ? name : name.substr(last_dot + 1);
+    held = place.type;
     if (!key) {
       continue;
     }
@@ -412,6 +449,7 @@ std::expected<Place, std::string> ResolvePath(void* schema, const char* module,
     place.size = lookup->value_size;
     place.type = lookup->value_type;
     place.floats = FloatCount(place.type, place.size);
+    held = place.type;
     place.maps.push_back(std::move(*lookup));
   }
   return place;
@@ -560,8 +598,9 @@ class Entries {
   Entries(const gameinterop::ModuleImage& module, void* schema, const char* module_name)
       : module_(module), schema_(schema), module_name_(module_name) {}
 
-  // Find returns an entry's parsed data.
-  std::expected<unsigned char*, Missing> Find(const Definition& change) {
+  // Find returns an entry's parsed data and its class. A hero and a bot
+  // difficulty have one class each; a subclass entry names its own.
+  std::expected<DefinitionEntry, Missing> Find(const Definition& change) {
     switch (change.file()) {
       case Definition::FILE_HEROES: {
         if (!heroes_) {
@@ -574,7 +613,8 @@ class Entries {
         if (!hero) {
           return std::unexpected(Missing{.error = hero.error(), .later = true});
         }
-        return static_cast<unsigned char*>(hero->native_definition_pointer);
+        return DefinitionEntry{static_cast<unsigned char*>(hero->native_definition_pointer),
+                               "CitadelHeroData_t"};
       }
       case Definition::FILE_BOT_DIFFICULTY: {
         if (!bots_) {
@@ -595,7 +635,7 @@ class Entries {
         if (!*record) {
           return std::unexpected(Missing{.error = "the file has no such record", .later = false});
         }
-        return static_cast<unsigned char*>(*record);
+        return DefinitionEntry{static_cast<unsigned char*>(*record), "CBotDifficultyDefinition"};
       }
       case Definition::FILE_NPC_UNITS:
         return FindSubclass(units_, gameinterop::AbilityDefinitions::Scope::kNpcUnits, change);
@@ -610,10 +650,12 @@ class Entries {
   using Subclasses = std::optional<std::expected<gameinterop::AbilityDefinitions, std::string>>;
 
   // FindSubclass returns a subclass entry of one scope, resolving the scope's
-  // lookup on first use.
-  std::expected<unsigned char*, Missing> FindSubclass(Subclasses& subclasses,
-                                                      gameinterop::AbilityDefinitions::Scope scope,
-                                                      const Definition& change) {
+  // lookup on first use. The entry's class is the one its type information
+  // names, since a scope holds many classes; an entry that names none takes
+  // no change.
+  std::expected<DefinitionEntry, Missing> FindSubclass(Subclasses& subclasses,
+                                                       gameinterop::AbilityDefinitions::Scope scope,
+                                                       const Definition& change) {
     if (!subclasses) {
       subclasses = gameinterop::AbilityDefinitions::Resolve(module_, schema_, scope);
     }
@@ -624,7 +666,12 @@ class Entries {
     if (!entry) {
       return std::unexpected(Missing{.error = entry.error(), .later = true});
     }
-    return static_cast<unsigned char*>(entry->native_definition_pointer);
+    auto type = gameinterop::ObjectClassName(entry->native_definition_pointer);
+    if (type.empty()) {
+      return std::unexpected(Missing{.error = "the entry's class is unreadable", .later = false});
+    }
+    return DefinitionEntry{static_cast<unsigned char*>(entry->native_definition_pointer),
+                           std::move(type)};
   }
 
   const gameinterop::ModuleImage& module_;
@@ -659,16 +706,22 @@ void DefinitionUndo::ForgetWorld() {
   std::erase_if(saved_, [](const Saved& saved) { return saved.world; });
 }
 
-std::vector<std::string> ChangeDefinition(const Definition& change, unsigned char* definition,
+std::vector<std::string> ChangeDefinition(const Definition& change, const DefinitionEntry& entry,
                                           void* schema, const char* module_name,
                                           DefinitionUndo& undo, const DefinitionText& text) {
   // Apply properties, numeric fields, copied fields and text fields in turn.
+  // Only an ability has the property map.
   std::vector<std::string> problems;
+  auto* const definition = entry.data;
   const bool world = change.file() == Definition::FILE_HEROES;
-  SetProperties(definition, schema, module_name,
-                {change.properties().begin(), change.properties().end()}, undo, problems);
+  if (change.properties().empty() || IsA(schema, module_name, entry.type, "CitadelAbilityVData")) {
+    SetProperties(definition, schema, module_name,
+                  {change.properties().begin(), change.properties().end()}, undo, problems);
+  } else {
+    problems.push_back("only an ability has properties");
+  }
   for (const auto& [path, value] : change.fields()) {
-    auto place = ResolvePath(schema, module_name, path);
+    auto place = ResolvePath(schema, module_name, entry.type, path);
     auto* storage = place && place->floats ? Locate(definition, *place) : nullptr;
     if (!storage) {
       problems.push_back(path + ": " +
@@ -683,11 +736,16 @@ std::vector<std::string> ChangeDefinition(const Definition& change, unsigned cha
     std::memcpy(storage, values.data(), bytes);
   }
   for (const auto& [target, source] : change.copy_fields()) {
-    auto to = ResolvePath(schema, module_name, target);
-    auto from = ResolvePath(schema, module_name, source);
-    auto* to_storage = to ? Locate(definition, *to) : nullptr;
-    auto* from_storage = from ? Locate(definition, *from) : nullptr;
-    if (!to_storage || !from_storage || to->size != from->size || !to->size) {
+    // Copy only between fields of one type, so the copied bytes mean in the
+    // target what they meant in the source. Two script values are one type.
+    auto to = ResolvePath(schema, module_name, entry.type, target);
+    auto from = ResolvePath(schema, module_name, entry.type, source);
+    const bool alike = to && from && to->size == from->size && to->size != 0 &&
+                       to->type == from->type &&
+                       (!to->type.empty() || (to->script_values && from->script_values));
+    auto* to_storage = alike ? Locate(definition, *to) : nullptr;
+    auto* from_storage = alike ? Locate(definition, *from) : nullptr;
+    if (!to_storage || !from_storage) {
       problems.push_back(target + ": cannot copy " + source);
       continue;
     }
@@ -695,7 +753,7 @@ std::vector<std::string> ChangeDefinition(const Definition& change, unsigned cha
     std::memmove(to_storage, from_storage, to->size);
   }
   for (const auto& [path, value] : change.text_fields()) {
-    auto place = ResolvePath(schema, module_name, path);
+    auto place = ResolvePath(schema, module_name, entry.type, path);
     if (!place) {
       problems.push_back(path + ": " + place.error());
       continue;
@@ -716,7 +774,7 @@ std::expected<std::vector<std::string>, std::string> ChangeDefinitions(
   // partial change. An entry the module can never find is reported and
   // skipped.
   Entries entries(module, schema, module_name);
-  std::vector<unsigned char*> found;
+  std::vector<DefinitionEntry> found;
   std::vector<std::string> problems;
   for (const auto& change : definitions) {
     auto definition = entries.Find(change);
@@ -726,12 +784,12 @@ std::expected<std::vector<std::string>, std::string> ChangeDefinitions(
     if (!definition) {
       problems.push_back(change.entry() + ": " + definition.error().error);
     }
-    found.push_back(definition.value_or(nullptr));
+    found.push_back(definition ? std::move(*definition) : DefinitionEntry{});
   }
 
   // Change each entry, naming it in its problems.
   for (int index = 0; index < definitions.size(); ++index) {
-    if (!found[index]) {
+    if (!found[index].data) {
       continue;
     }
     for (auto& problem :

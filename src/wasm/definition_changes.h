@@ -53,12 +53,26 @@ struct DefinitionText {
   const char* (*intern_symbol)(const char*) = gameinterop::InternGlobalSymbol;
 };
 
+// DefinitionEntry is one entry's parsed data and the schema class that data
+// is, such as CitadelHeroData_t or CCitadelPlayerBotNPCBrainVData. The class
+// bounds every change: a field path starts at it, so a change reaches only
+// storage the data really has.
+struct DefinitionEntry {
+  unsigned char* data = nullptr;
+  std::string type;
+};
+
 // ChangeDefinition applies one definition's properties, fields, copies and
-// text fields to definition, keeping each overwritten value in undo, and
-// returns its problems.
-std::vector<std::string> ChangeDefinition(const wasm::Definition& change, unsigned char* definition,
-                                          void* schema, const char* module_name,
-                                          DefinitionUndo& undo, const DefinitionText& text = {});
+// text fields to entry, keeping each overwritten value in undo, and returns
+// its problems. Each Class.field step of a path must name the class of the
+// data it stands on or one of that class's ancestors: the entry's class, then
+// the type of the field or map value the step before selected. A copy needs
+// both fields to have the same type. Properties need an entry that is a
+// CitadelAbilityVData. A change that fails these is reported and not written.
+std::vector<std::string> ChangeDefinition(const wasm::Definition& change,
+                                          const DefinitionEntry& entry, void* schema,
+                                          const char* module_name, DefinitionUndo& undo,
+                                          const DefinitionText& text = {});
 
 // ChangeDefinitions writes a manifest's definition changes into one game
 // module's parsed definitions, keeping each value it overwrites in undo.
@@ -66,7 +80,10 @@ std::vector<std::string> ChangeDefinition(const wasm::Definition& change, unsign
 // hero definitions belong to the current world, so a caller applies the changes
 // again in each world. It fails without writing while an entry is not loaded yet, so
 // a caller retries later. An entry, property or field it can never resolve is
-// skipped and reported in the returned problems.
+// skipped and reported in the returned problems. A hero is a
+// CitadelHeroData_t and a bot difficulty a CBotDifficultyDefinition; an
+// ability, modifier or unit entry names its own class through its type
+// information, and one that names none is skipped.
 std::expected<std::vector<std::string>, std::string> ChangeDefinitions(
     const gameinterop::ModuleImage& module, void* schema, const char* module_name,
     const google::protobuf::RepeatedPtrField<wasm::Definition>& definitions, DefinitionUndo& undo,

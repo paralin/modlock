@@ -484,10 +484,13 @@ type Definition struct {
 	// and a final step can target a modifier script value (e.g.
 	// CModifierVData.m_vecScriptValues[EModifierValue.MODIFIER_VALUE_MODEL_SCALE]).
 	// A single float fills all levels of a level/script float and both bounds
-	// of a range.
+	// of a range. Each step's class must be the class of the data the step
+	// stands on or one of its base classes: the entry's own class for the first
+	// step, then the type of the field or map value before it. A path through
+	// any other class is reported and not applied.
 	Fields map[string]float32 `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"fixed32,2,opt,name=value,proto3"`
 	// CopyFields copies the field at each value's path over the field at its
-	// key's path; both must be the same size.
+	// key's path; both must have the same type.
 	CopyFields map[string]string `protobuf:"bytes,5,rep,name=copy_fields,json=copyFields,proto3" json:"copyFields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 	// TextFields writes text, symbol, sound event and Panorama image schema
 	// fields, named as a path of Class.field steps from the entry's data. Each

@@ -182,8 +182,8 @@ TEST(DefinitionTextFields, WritesTextFieldsExpandsAddonAndRestoresBytes) {
   text["CitadelAbilityVData.m_embedded/EmbeddedText_t.m_strTag"] = "nested_{addon}";
 
   DefinitionUndo undo;
-  const auto problems =
-      ChangeDefinition(change, storage.data(), &schema.system, "server.dll", undo, kGameText);
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
+                                         &schema.system, "server.dll", undo, kGameText);
   ASSERT_TRUE(problems.empty()) << problems.front();
 
   // Verify 8-byte symbol and CUtlString pointers.
@@ -239,8 +239,8 @@ TEST(DefinitionTextFields, WritesTextFieldsExpandsAddonAndRestoresBytes) {
   hero_change.set_file(Definition::FILE_HEROES);
   hero_change.set_entry("hero_priest");
   (*hero_change.mutable_text_fields())["CitadelHeroData_t.m_strHeroSortName"] = "warden";
-  ASSERT_TRUE(ChangeDefinition(hero_change, hero_storage.data(), &schema.system, "server.dll", undo,
-                               kGameText)
+  ASSERT_TRUE(ChangeDefinition(hero_change, {hero_storage.data(), "CitadelHeroData_t"},
+                               &schema.system, "server.dll", undo, kGameText)
                   .empty());
 
   undo.ForgetWorld();
@@ -271,8 +271,8 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
   text["CitadelAbilityVData.m_ExplosionParticle"] = "particles/boom.vpcf";
 
   DefinitionUndo undo;
-  const auto problems =
-      ChangeDefinition(change, storage.data(), &schema.system, "server.dll", undo);
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
+                                         &schema.system, "server.dll", undo);
   EXPECT_EQ(problems.size(), 4u);
   EXPECT_EQ(storage, snapshot);
 
@@ -284,8 +284,8 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
   hero_change.set_file(Definition::FILE_HEROES);
   hero_change.set_entry("hero_priest");
   (*hero_change.mutable_text_fields())[stat_path] = "1000";
-  const auto hero_problems =
-      ChangeDefinition(hero_change, hero_storage.data(), &schema.system, "server.dll", undo);
+  const auto hero_problems = ChangeDefinition(
+      hero_change, {hero_storage.data(), "CitadelHeroData_t"}, &schema.system, "server.dll", undo);
   EXPECT_EQ(hero_problems.size(), 1u);
   EXPECT_EQ(hero_storage, hero_snapshot);
 
@@ -298,7 +298,8 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
   (*native_change.mutable_text_fields())["CitadelAbilityVData.m_strCSSClass"] = "tower";
   (*native_change.mutable_text_fields())["CitadelAbilityVData.m_strAG2SourceName"] = "hero_warden";
   const auto native_problems =
-      ChangeDefinition(native_change, storage.data(), &schema.system, "server.dll", undo, kNoGame);
+      ChangeDefinition(native_change, {storage.data(), "CitadelAbilityVData"}, &schema.system,
+                       "server.dll", undo, kNoGame);
   EXPECT_EQ(native_problems.size(), 2u);
   EXPECT_EQ(storage, snapshot);
 }

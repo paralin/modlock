@@ -541,12 +541,15 @@ export interface Definition {
    * and a final step can target a modifier script value (e.g.
    * CModifierVData.m_vecScriptValues[EModifierValue.MODIFIER_VALUE_MODEL_SCALE]).
    * A single float fills all levels of a level/script float and both bounds
-   * of a range.
+   * of a range. Each step's class must be the class of the data the step
+   * stands on or one of its base classes: the entry's own class for the first
+   * step, then the type of the field or map value before it. A path through
+   * any other class is reported and not applied.
    */
   fields?: { [key: string]: number }
   /**
    * CopyFields copies the field at each value's path over the field at its
-   * key's path; both must be the same size.
+   * key's path; both must have the same type.
    */
   copyFields?: { [key: string]: string }
   /**
