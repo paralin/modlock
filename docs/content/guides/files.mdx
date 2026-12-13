@@ -13,9 +13,9 @@ file, the host checks that directory first. If the file is missing, it reads
 the default from the build's `data/` directory. Writes always go to the mod's
 own directory, leaving the bundled defaults intact.
 
-The sample below adds a `motd` command. With no argument, the command shows the
-message of the day, and with an argument, it saves that text as the new message
-in `motd.txt`.
+With the command below, typing `/motd Welcome to the arena!` in chat
+saves `Welcome to the arena!` in `motd.txt`. Type `/motd` on its own to
+read the current message.
 
 <Samples>
 

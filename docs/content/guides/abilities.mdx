@@ -12,10 +12,10 @@ capitalize the first letter.
 
 | Call                                   | Effect                                                                                                                                                                                                                            |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `replaceAbility(index, name, keep?)`   | Puts an ability in a main slot, 0 to 3, including an ultimate placed on another key. The new ability starts untrained, unless you pass `keep` to give it the training, upgrades, cooldown and charges of the ability it replaces. |
-| `trainAbility(slot)`                   | Trains or upgrades whatever ability the hero has in a main slot, through the game's path. It charges the unlock or the points, and returns false, spending nothing, when the game refuses.                                        |
-| `buyItem(item, imbue?, source?)`       | Buys through the game's shop, which applies its rules and charges the hero's souls. Returns false when the shop refuses.                                                                                                          |
-| `giveItem(item, imbue?)`               | Gives the hero an item, enabled and free. Does nothing if the hero already owns it.                                                                                                                                               |
+| `replaceAbility(index, name, keep?)`   | Replaces the ability in slot 0 to 3. You can put an ultimate in any of these slots. The new ability starts untrained unless you pass `keep` to transfer training, upgrades, cooldown and charges from the old ability. |
+| `trainAbility(slot)`                   | Trains or upgrades the ability in the specified main slot. Learning it costs one ability unlock. Upgrading it costs ability points. If the call fails, it returns `false` and you keep the unlock or points. |
+| `buyItem(item, imbue?, source?)`       | Buys an item with the hero’s souls. If the shop won’t allow the purchase, the call returns `false`. |
+| `giveItem(item, imbue?)`               | Gives the hero an enabled item for free. If the hero already owns it, nothing changes. |
 | `adjustAbilityPoints(points, unlocks)` | Gives or takes ability points and unlocks. The hero's `abilityPoints` and `abilityUnlocks` then show the new totals.                                                                                                              |
 | `abilityBarPresses(player, handler)`   | Reports each click on a slot's icon or pips as `(player, slot)`.                                                                                                                                                                  |
 | `abilityDisplay(viewer, rows)`         | Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.                                                                                                                  |
@@ -48,8 +48,6 @@ If the ability is already on cooldown, the current timer won't change. Use
 The override applies to that copy of the ability until the mod stops or
 reloads. Reapply it if the player changes heroes or you call
 `replaceAbility`.
-
-Each language sets a three-second cooldown like this:
 
 | Language   | Three-second cooldown                                                          |
 | ---------- | ------------------------------------------------------------------------------ |

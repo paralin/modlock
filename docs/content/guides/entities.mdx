@@ -3,8 +3,10 @@ title: Entities
 description: Read and write any field of a live entity, create entities and send them inputs.
 ---
 
-In any supported language, you can spawn entities by designer name, trigger
-inputs and access fields in the game schema.
+Heroes, buildings and many other objects in Deadlock are entities. You
+can change a hero's health by writing to a field on an existing entity,
+or [spawn a Guardian](#create-entities-and-send-inputs) and change its
+appearance by sending it inputs. Both examples work in all four languages.
 
 For typed classes, see the guides for [Luau](/languages/luau#typed-entities),
 [Python](/languages/python#typed-entities-and-the-console) and
@@ -216,27 +218,27 @@ every class, its base and its fields in `schemas.json`.
 
 ## Create entities and send inputs
 
-To spawn a Guardian, set `designerName` to `npc_trooper_boss` and `subclass`
-to `npc_boss_tier1` in the options you pass to `createEntity`. The designer
-name is the entity type you'd select in the map editor. The subclass
-determines which game data will be used for that entity.
+To spawn a Guardian, pass two names to `createEntity`. The map editor
+uses `npc_trooper_boss` for the entity type (`designerName`). The game
+uses `npc_boss_tier1` to look up the Guardian's data (`subclass`).
 
-You can use the same spawn keys you would in a map. In this example,
-`rendercolor` sets the Guardian's initial color to red. You can also set
-fields that the game reads only at spawn time.
+If you omit `subclass`, the game looks for data under the entity type's
+name. There's no entry for `npc_trooper_boss`. To prevent a server crash,
+the host rejects the call and suggests a valid subclass.
 
-Once the Guardian spawns, use `fireInput` to trigger the same inputs you'd
-use in the map's I/O system. The example changes the Guardian's opacity and
-color, then disables its shadow.
+You can pass the same spawn keys you'd use in a map, including values
+that the game reads only when the entity spawns. Here, `rendercolor`
+sets the Guardian's initial color to red.
 
-The host cleans up your mod's entities when the world ends or the mod stops
-or reloads. If you want the Guardian to stay visible, leave out the final
-`removeEntity` call. It despawns the Guardian immediately.
+Once the Guardian spawns, you can use `fireInput` to send it any input
+it accepts through the map's I/O system. The calls below run immediately,
+changing the opacity to 128, setting the color to green and disabling
+the shadow.
 
 <Samples>
 
 ```ts
-import { createEntity, fireInput, removeEntity } from 'modlock'
+import { createEntity, fireInput } from 'modlock'
 
 const guardian = createEntity({
   designerName: 'npc_trooper_boss',
@@ -249,7 +251,7 @@ if (guardian !== undefined) {
   fireInput(guardian, 'Alpha', { integer: 128 })
   fireInput(guardian, 'Color', { color: 0x00ff00ff })
   fireInput(guardian, 'DisableShadow')
-  removeEntity(guardian)
+  // removeEntity(guardian)
 }
 ```
 
@@ -265,7 +267,7 @@ if guardian then
 	modlock.fireInput(guardian, "Alpha", { integer = 128 })
 	modlock.fireInput(guardian, "Color", { color = 0x00ff00ff })
 	modlock.fireInput(guardian, "DisableShadow")
-	modlock.removeEntity(guardian)
+	-- modlock.removeEntity(guardian)
 end
 ```
 
@@ -283,7 +285,7 @@ if guardian is not None:
     modlock.fire_input(guardian, "Alpha", modlock.EntityValue(integer=128))
     modlock.fire_input(guardian, "Color", modlock.EntityValue(color=0x00FF00FF))
     modlock.fire_input(guardian, "DisableShadow")
-    modlock.remove_entity(guardian)
+    # modlock.remove_entity(guardian)
 ```
 
 ```go
@@ -302,16 +304,16 @@ if err == nil {
 	_, _ = mod.FireInput(guardian, "Alpha", int32(128), nil)
 	_, _ = mod.FireInput(guardian, "Color", uint32(0x00ff00ff), nil)
 	_, _ = mod.FireInput(guardian, "DisableShadow", nil, nil)
-	_, _ = mod.RemoveEntity(guardian)
+	// _, _ = mod.RemoveEntity(guardian)
 }
 ```
 
 </Samples>
 
-If you omit `subclass`, the game will look for a data entry with the same
-name as the entity type. There is no entry named `npc_trooper_boss`, so the
-host will reject the call and suggest a valid subclass to prevent a server
-crash.
+To despawn the Guardian immediately, uncomment the last call in your
+language's example. In TypeScript, also import `removeEntity` from
+`modlock`. When the world ends or your mod stops or reloads, Modlock
+removes any entities your mod left behind.
 
 You must match the input type listed in `entities.json`. For example,
 `Alpha` accepts the integer `128`, but the game won't convert the string

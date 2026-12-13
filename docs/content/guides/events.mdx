@@ -3,11 +3,13 @@ title: Events
 description: Engine events and how to register handlers for them.
 ---
 
-Register handlers when your mod loads. The server calls them as events occur,
-for example when a player joins, a frame begins or a hit is about to land.
+When a player joins, the server passes their connection details to your
+`onPlayerJoin` handler. Here the handler uses the name on the connection
+to log who joined. The player can then type `/hello` followed by a message
+in chat to have the mod repeat it back to them.
 
-This example logs three events (mod startup, world load and player join) and
-replies to the `/hello` chat command.
+Register your handlers when the mod loads. If someone is already in the
+game when your mod starts, `onPlayerJoin` will run for them too.
 
 <Samples>
 
@@ -98,6 +100,26 @@ func main() {}
 
 </Samples>
 
+## When to use `onPlayerJoin` and `onSpawn`
+
+You can send a welcome message in `onPlayerJoin`, but the player may still
+be choosing a team or hero. Even if you use
+[`player.seat`](/guides/toolkit#seat-the-players), it may take another frame
+for the hero to spawn. Attempts to teleport the hero before then will fail.
+
+If you want to equip or teleport the hero, use `onSpawn`. Your handler will
+run when the hero first spawns and again on each respawn.
+
+| Stage      | What is true                                                                                              | How the mod sees it                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Connecting | The player has a slot but can't see messages while the map loads.                     | In the [player list](/guides/players#list-the-players) with `ready` false. |
+| Joined     | The player finished loading. Chat, announcements and interfaces reach them. They may not have a hero yet. | `onPlayerJoin`, once. `ready` is true from then on.                        |
+| In play    | The player's hero is alive in the world, so the mod can move it, equip it and read it.                    | `onSpawn`, again on each respawn.                                          |
+| Away       | The connection dropped, and the game holds the seat, hero and team for the player's return.               | `onPlayerAway`, then `onPlayerReturn` if they come back. `away` is true.   |
+| Left       | The game released the player's slot or the mod stopped serving them.                                                  | `onPlayerLeave`, once for each join.                                       |
+
+Bots join as soon as you add them.
+
 ## Every event
 
 The table uses TypeScript names. For example, to run code when a player
@@ -119,9 +141,9 @@ A player slot of `-1` means the target was a non-player unit.
 | `onChat(handler)`                                   | On the frame after each chat line, with `all` for all chat.                                |
 | `onPing(handler)`                                   | Before each ping reaches anyone, to block it or mute its voice; see [Pings](#pings).       |
 | `onStart(handler)`                                  | When the server starts the mod, with the words after `--` on the command line.             |
-| `onWorld(handler)`                                  | As each world loads, with its map name, and at start if a world is already loaded.         |
+| `onWorld(handler)`                                  | When a world loads or the mod starts in an existing world. The handler receives the map name.         |
 | `onFrame(handler)`                                  | Once per server frame.                                                                     |
-| `onPlayerJoin(handler)`                             | As each player finishes joining, and at start for each player already joined.              |
+| `onPlayerJoin(handler)`                             | When a player finishes joining. Also runs once for each player already in the game when the mod starts.              |
 | `onSpawn(handler)`                                  | When a player's first hero enters play and on each respawn, with the hero.                 |
 | `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a player disconnects while the game holds their seat; when they reconnect.            |
 | `onPlayerLeave(handler)`                            | When the player leaves, before Modlock removes their hero.                                 |
@@ -135,26 +157,6 @@ A player slot of `-1` means the target was a non-player unit.
 | `onLanded(handler)`                                 | When a hero lands under the manifest's movement model.                                     |
 | `onSettingChanged(handler)`                         | When a player changes a setting outside the mod.                                           |
 | `watchProjectiles(options)`, `onLaunch`, `onImpact` | On a watched projectile's first frame, and on its impact.                                  |
-
-## When to use `onPlayerJoin` and `onSpawn`
-
-You can send a welcome message in `onPlayerJoin`, but the player may still
-be choosing a team or hero. Even if you use
-[`player.seat`](/guides/toolkit#seat-the-players), it may take another frame
-for the hero to spawn. Attempts to teleport the hero before then will fail.
-
-If you want to equip or teleport the hero, use `onSpawn`. Your handler will
-run when the hero first spawns and again on each respawn.
-
-| Stage      | What is true                                                                                              | How the mod sees it                                                        |
-| ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Connecting | The player has a slot but can't see messages while the map loads.                     | In the [player list](/guides/players#list-the-players) with `ready` false. |
-| Joined     | The player finished loading. Chat, announcements and interfaces reach them. They may not have a hero yet. | `onPlayerJoin`, once. `ready` is true from then on.                        |
-| In play    | The player's hero is alive in the world, so the mod can move it, equip it and read it.                    | `onSpawn`, again on each respawn.                                          |
-| Away       | The connection dropped, and the game holds the seat, hero and team for the player's return.               | `onPlayerAway`, then `onPlayerReturn` if they come back. `away` is true.   |
-| Left       | The game released the player's slot or the mod stopped serving them.                                                  | `onPlayerLeave`, once for each join.                                       |
-
-Bots join as soon as you add them.
 
 ## Joins and leaves
 

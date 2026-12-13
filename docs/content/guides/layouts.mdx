@@ -1,30 +1,28 @@
 ---
 title: Layouts
-description: How to draw the mod's own layouts and style sheets, and how the game draws interfaces.
+description: Load a custom shop panel, pass it data and share styles across your interface.
 ---
 
-`<layout src="shop.xml" data={stock} />` loads a layout from your mod's
-content addon. Only a layout can run code in the player's game.
+If your shop has its own client script, put the shop panel and its script
+in your mod's content addon. Only a layout can run code in the player's
+game. To open the shop with the current inventory, include
+`<layout src="shop.xml" data={stock} />` in your interface.
 
-For other elements, the game renders the typed tree defined in
-[`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
-When a player presses an element, the mod receives the event in that element's
-`onPress` handler. The host clears the interface when the player leaves or the
-mod stops.
+The [shop script](#pass-data-to-a-layout) can then use `Modlock.data` to
+redraw the panel whenever the inventory changes. If you see an empty
+panel, check the game console. The game logs a warning if it hasn't
+mounted the addon's content.
 
-- A layout whose content is not mounted draws an empty panel and logs a warning
-  to the game console.
-- The `modlock dev` preview page draws the layout from the mod's latest build,
-  with its panels, inline styles and style sheets, and runs its scripts,
-  snippets, tooltips and drags. Its sheets see the game's base `@define`
-  names from `citadel_base_styles.css`, such as `sans` and `goldColor`. The
-  preview server serves each layout at `/layout/<mod>/<path>`, where `<mod>`
-  is the mod's slug or full addon name and `<path>` matches the layout's game
-  path.
-- A host with its own interface script loads layouts by passing `Layouts` to
-  the `Drawing` in `panorama/src/draw.ts`. `AddonLayouts`, for example, loads
-  each layout from the `addon` that the screen's tree names. Modlock's own
-  renderer loads the layouts of the content its session mounted.
+## Preview a layout
+
+The `modlock dev` preview uses the latest build of your mod. It renders
+the panels, inline styles and style sheets and supports scripts, snippets,
+tooltips and dragging. You can use the game's `@define` names from
+`citadel_base_styles.css`, such as `sans` and `goldColor`, in your styles.
+
+To preview a layout on its own, open `/layout/<mod>/<path>` on the preview
+server. Use your mod's slug or full addon name for `<mod>` and the layout's
+in-game path for `<path>`.
 
 ## Style sheets
 
@@ -183,6 +181,17 @@ one binds a different panel, chosen by an `id` of up to 64 letters, digits, `_`,
 limits as an element's.
 
 ## The renderer
+
+Modlock loads layouts from the addons mounted for the current session.
+If your host uses a custom interface script, pass `Layouts` to `Drawing`
+in `panorama/src/draw.ts`. For example, `AddonLayouts` loads each layout
+from the `addon` specified in the screen's element tree.
+
+For other elements, the game renders the tree defined in
+[`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
+When a player presses an element, the mod receives the event in that
+element's `onPress` handler. The host clears the interface when the player
+leaves or the mod stops.
 
 The game draws interfaces with the renderer in
 [`panorama/`](https://github.com/paralin/modlock/tree/master/panorama):
