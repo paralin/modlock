@@ -192,6 +192,11 @@ figure.shiki pre {
   color: #974508;
 }
 
+/* The syntax theme uses the same gray for comments on both backgrounds. */
+.prose pre span[style*='#6A737D'] {
+  color: var(--color-fd-muted-foreground);
+}
+
 /* Tables: compact reference rows that scroll inside their frame on phones. */
 
 .prose table {
@@ -776,10 +781,12 @@ html :is(#nd-sidebar, circle) {
   }
 
   .api-pair [data-samples] {
-    position: sticky;
-    top: 64px;
     order: 0;
   }
+}
+
+.prose > .api-members {
+  max-width: 64ch;
 }
 
 .api-members > p {
@@ -796,7 +803,7 @@ html :is(#nd-sidebar, circle) {
   margin: 0;
 }
 
-.api-pair .api-members li {
+.prose .api-members li {
   margin: 0;
   padding: 12px 0;
   border-top: 1px solid var(--color-fd-border);

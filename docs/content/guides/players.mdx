@@ -514,77 +514,33 @@ if err == nil {
 <div className="api-pair">
 <div className="api-members">
 
-**Roster**
+**Ready players**
 
 <Only lang="ts">
 
 - `players(): Connection[]`
-- `player.connection(): Connection | undefined`
-- `connection(player: Player | number | bigint): Connection | undefined`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.players(): { Connection }`
-- `player:connection(): Connection?`
-- `modlock.connection(player: Player | number | string): Connection?`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.players() -> list[Connection]`
-- `player.connection() -> Connection | None`
-- `modlock.connection(player: Player | int) -> Connection | None`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.Players() ([]*Connection, error)`
-- `p.Connection() *Connection`
-- `mod.ConnectionOfSteamID(steamID uint64) *Connection`
 
 </Only>
 
-A reserved slot stays in the [roster](/reference/game-types#connection) while its owner is away. Bots are always ready.
-
-**Messages**
-
-<Only lang="ts">
-
-- `player.chat(text: string): boolean`
-- `player.centerText(text: string): boolean`
-- `player.announce(title: string, text: string): boolean`
-
-</Only>
-
-<Only lang="luau">
-
-- `player:chat(text: string): boolean`
-- `player:centerText(text: string): boolean`
-- `player:announce(title: string, text: string): boolean`
-
-</Only>
-
-<Only lang="python">
-
-- `player.chat(text: str) -> bool`
-- `player.center_text(text: str) -> bool`
-- `player.announce(title: str, text: str) -> bool`
-
-</Only>
-
-<Only lang="go">
-
-- `p.Chat(text string) error`
-- `p.CenterText(text string) error`
-- `p.Announce(title, text string) error`
-
-</Only>
-
-An empty string clears the center text.
+Bots are always ready. A reserved slot stays in the [roster](/reference/game-types#connection) while its owner is away.
 
 </div>
 
@@ -632,89 +588,158 @@ for _, c := range connections {
 <div className="api-pair">
 <div className="api-members">
 
-**Hero**
+**Round countdown**
+
+<Only lang="ts">
+
+- `player.centerText(text: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:centerText(text: string): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.center_text(text: str) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.CenterText(text string) error`
+
+</Only>
+
+An empty string clears the countdown.
+
+</div>
+
+<Samples>
+
+```ts
+player.centerText('3')
+```
+
+```luau
+player:centerText("3")
+```
+
+```python
+player.center_text("3")
+```
+
+```go
+_ = p.CenterText("3")
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Respawn a defeated hero**
 
 <Only lang="ts">
 
 - `player.pawn(): Pawn | undefined`
-- `player.selectHero(hero: string | number, team: number): number | undefined`
 - `player.respawn(): boolean`
-- `player.kill(): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `player:pawn(): Pawn?`
-- `player:selectHero(hero: (string | number), team: number): number?`
 - `player:respawn(): boolean`
-- `player:kill(): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `player.pawn() -> Pawn | None`
-- `player.select_hero(hero: str | int, team: int) -> int | None`
 - `player.respawn() -> bool`
-- `player.kill() -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `p.Pawn() (*Pawn, error)`
-- `p.SelectHero(hero any, team int32) (uint32, error)`
 - `p.Respawn() error`
-- `p.Kill() error`
 
 </Only>
 
-A slot can be occupied before its hero spawns. [Cast](/guides/toolkit#manage-the-roster-with-cast) retries hero selection across frames.
+A slot can be occupied before its hero spawns. Check for a pawn before reading health.
 
-**Movement**
+</div>
+
+<Samples>
+
+```ts
+const pawn = player.pawn()
+if (pawn && pawn.health <= 0) {
+  player.respawn()
+}
+```
+
+```luau
+local pawn = player:pawn()
+if pawn and pawn.health <= 0 then
+    player:respawn()
+end
+```
+
+```python
+pawn = player.pawn()
+if pawn is not None and pawn.health <= 0:
+    player.respawn()
+```
+
+```go
+pawn, err := p.Pawn()
+if err == nil && pawn != nil && pawn.GetHealth() <= 0 {
+    _ = p.Respawn()
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Freeze during the countdown**
 
 <Only lang="ts">
 
-- `player.teleport(position: Vector, facing: Angles, velocity?: Vector): boolean`
-- `player.setVelocity(velocity: Vector): boolean`
 - `player.freeze(frozen?: boolean): boolean`
-- `player.zipline(lane: Lane, facing?: Angles, near?: Vector, extraIntro?: number): boolean`
-- `player.watchMovement(watch: boolean): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `player:teleport(position: Vector, facing: Angles, velocity: Vector?): boolean`
-- `player:setVelocity(velocity: Vector): boolean`
 - `player:freeze(frozen: boolean?): boolean`
-- `player:zipline(lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?): boolean`
-- `player:watchMovement(watch: boolean): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `player.teleport(position: Vector, facing: Angles, velocity: Vector | None = None) -> bool`
-- `player.set_velocity(velocity: Vector) -> bool`
 - `player.freeze(frozen: bool | None = None) -> bool`
-- `player.zipline(lane: Lane, facing: Angles | None = None, near: Vector | None = None, extra_intro: float | None = None) -> bool`
-- `player.watch_movement(watch: bool) -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `p.Teleport(position *Vector, facing *Angles, velocity *Vector) error`
-- `p.SetVelocity(velocity *Vector) error`
 - `p.Freeze(frozen *bool) error`
-- `p.Zipline(lane Lane, facing *Angles, near *Vector, extraIntro *float32) error`
-- `p.WatchMovement(watch bool) error`
 
 </Only>
 
-On a zipline, facing determines the direction and the nearest point to the supplied position determines where the hero boards.
+Pass false when the round begins.
 
 </div>
 
@@ -744,13 +769,12 @@ _ = p.Freeze(&frozen)
 <div className="api-pair">
 <div className="api-members">
 
-**Sound**
+**Lower the volume of a sound**
 
 <Only lang="ts">
 
 - `player.sound(sound: string, options?: SoundOptions): number | undefined`
 - `adjustSound(id: number, volume?: number, pitch?: number): boolean`
-- `stopSound(id: number): boolean`
 
 </Only>
 
@@ -758,7 +782,6 @@ _ = p.Freeze(&frozen)
 
 - `player:sound(sound: string, options: SoundOptions?): number?`
 - `modlock.adjustSound(id: number, volume: number?, pitch: number?): boolean`
-- `modlock.stopSound(id: number): boolean`
 
 </Only>
 
@@ -766,7 +789,6 @@ _ = p.Freeze(&frozen)
 
 - `player.sound(sound: str, options: SoundOptions | None = None) -> int | None`
 - `modlock.adjust_sound(id: int, volume: float | None = None, pitch: float | None = None) -> bool`
-- `modlock.stop_sound(id: int) -> bool`
 
 </Only>
 
@@ -774,71 +796,10 @@ _ = p.Freeze(&frozen)
 
 - `p.Sound(sound string, options *SoundOptions) (uint32, error)`
 - `mod.AdjustSound(id uint32, volume, pitch *float32) error`
-- `mod.StopSound(id uint32) error`
 
 </Only>
 
-Keep the returned ID to change or stop the sound. The sound follows the hero.
-
-**Camera**
-
-<Only lang="ts">
-
-- `player.watch(target: number, chase?: boolean): boolean`
-- `player.freeCamera(position: Vector, facing: Angles): boolean`
-- `player.unwatch(): boolean`
-- `player.spectate(): boolean`
-- `player.moveCamera(options: CameraOptions): boolean`
-- `player.clearCamera(context?: string): boolean`
-- `player.openEntityCamera(position: Vector, facing: Angles, fov?: number, zNear?: number, zFar?: number, blend?: boolean, keepControls?: boolean): number | undefined`
-- `player.moveEntityCamera(position?: Vector, facing?: Angles, fov?: number): boolean`
-- `setOrbitCamera(player: Player, enabled: boolean): boolean`
-
-</Only>
-
-<Only lang="luau">
-
-- `player:watch(target: number, chase: boolean?): boolean`
-- `player:freeCamera(position: Vector, facing: Angles): boolean`
-- `player:unwatch(): boolean`
-- `player:spectate(): boolean`
-- `player:moveCamera(options: CameraOptions): boolean`
-- `player:clearCamera(context: string?): boolean`
-- `player:openEntityCamera(position: Vector, facing: Angles, fov: number?, zNear: number?, zFar: number?, blend: boolean?, keepControls: boolean?): number?`
-- `player:moveEntityCamera(position: Vector?, facing: Angles?, fov: number?): boolean`
-- `modlock.setOrbitCamera(player: Player, enabled: boolean): boolean`
-
-</Only>
-
-<Only lang="python">
-
-- `player.watch(target: int, chase: bool | None = None) -> bool`
-- `player.free_camera(position: Vector, facing: Angles) -> bool`
-- `player.unwatch() -> bool`
-- `player.spectate() -> bool`
-- `player.move_camera(options: CameraOptions) -> bool`
-- `player.clear_camera(context: str | None = None) -> bool`
-- `player.open_entity_camera(position: Vector, facing: Angles, fov: float | None = None, z_near: float | None = None, z_far: float | None = None, blend: bool | None = None, keep_controls: bool | None = None) -> int | None`
-- `player.move_entity_camera(position: Vector | None = None, facing: Angles | None = None, fov: float | None = None) -> bool`
-- `modlock.set_orbit_camera(player: Player, enabled: bool) -> bool`
-
-</Only>
-
-<Only lang="go">
-
-- `p.Watch(target uint32, chase *bool) error`
-- `p.FreeCamera(position *Vector, facing *Angles) error`
-- `p.Unwatch() error`
-- `p.Spectate() error`
-- `p.MoveCamera(options *CameraOptions) error`
-- `p.ClearCamera(context *string) error`
-- `p.OpenEntityCamera(position *Vector, facing *Angles, fov, zNear, zFar *float32, blend, keepControls *bool) (uint32, error)`
-- `p.MoveEntityCamera(position *Vector, facing *Angles, fov *float32) error`
-- `mod.SetOrbitCamera(player Player, enabled bool) error`
-
-</Only>
-
-Spectating removes the hero. [Free camera](#spectate-without-leaving) keeps the hero in the match.
+The sound follows the hero. Use the returned ID to adjust it.
 
 </div>
 
@@ -879,131 +840,171 @@ if err == nil {
 <div className="api-pair">
 <div className="api-members">
 
-**Bots**
+**Switch to a free camera**
+
+<Only lang="ts">
+
+- `player.freeCamera(position: Vector, facing: Angles): boolean`
+- `player.unwatch(): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:freeCamera(position: Vector, facing: Angles): boolean`
+- `player:unwatch(): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.free_camera(position: Vector, facing: Angles) -> bool`
+- `player.unwatch() -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.FreeCamera(position *Vector, facing *Angles) error`
+- `p.Unwatch() error`
+
+</Only>
+
+The hero stays in play. Return control when the player leaves camera mode.
+
+</div>
+
+<Samples>
+
+```ts
+if (watching) {
+  player.freeCamera(position, facing)
+} else {
+  player.unwatch()
+}
+```
+
+```luau
+if watching then
+    player:freeCamera(position, facing)
+else
+    player:unwatch()
+end
+```
+
+```python
+if watching:
+    player.free_camera(position, facing)
+else:
+    player.unwatch()
+```
+
+```go
+if watching {
+    _ = p.FreeCamera(position, facing)
+} else {
+    _ = p.Unwatch()
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Add a sparring partner**
 
 <Only lang="ts">
 
 - `addBot(options: BotOptions): Player | undefined`
-- `player.removeBot(): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.addBot(options: BotOptions): Player?`
-- `player:removeBot(): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.add_bot(options: BotOptions) -> Player | None`
-- `player.remove_bot() -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.AddBot(options *BotOptions) (Player, error)`
-- `p.RemoveBot() error`
 
 </Only>
 
-**Inventory**
+Keep the returned handle to remove this bot later.
+
+</div>
+
+<Samples>
+
+```ts
+const bot = addBot({
+  name: 'Sparring partner',
+  team: 3,
+})
+```
+
+```luau
+local bot = modlock.addBot({
+    name = "Sparring partner",
+    team = 3,
+})
+```
+
+```python
+bot = modlock.add_bot(modlock.BotOptions(
+    name="Sparring partner", team=3,
+))
+```
+
+```go
+bot, err := mod.AddBot(&mod.BotOptions{
+    Name: "Sparring partner",
+    Team: 3,
+})
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Refill stamina**
 
 <Only lang="ts">
 
-- `player.clearItems(): boolean`
-- `player.giveItem(item: string, imbue?: number): boolean`
-- `player.buyItem(item: string, imbue?: number, source?: number): boolean`
 - `player.restoreStamina(): boolean`
-- `player.setStamina(stamina: number): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `player:clearItems(): boolean`
-- `player:giveItem(item: string, imbue: number?): boolean`
-- `player:buyItem(item: string, imbue: number?, source: number?): boolean`
 - `player:restoreStamina(): boolean`
-- `player:setStamina(stamina: number): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `player.clear_items() -> bool`
-- `player.give_item(item: str, imbue: int | None = None) -> bool`
-- `player.buy_item(item: str, imbue: int | None = None, source: int | None = None) -> bool`
 - `player.restore_stamina() -> bool`
-- `player.set_stamina(stamina: float) -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `p.ClearItems() error`
-- `p.GiveItem(item string, imbue *uint32) error`
-- `p.BuyItem(item string, imbue, source *uint32) error`
 - `p.RestoreStamina() error`
-- `p.SetStamina(stamina float32) error`
 
 </Only>
-
-Buying spends souls. Granting an item bypasses the shop.
-
-**Abilities**
-
-<Only lang="ts">
-
-- `player.abilities(): Ability[]`
-- `player.setAbility(options: AbilityOptions): boolean`
-- `player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`
-- `player.trainAbility(slot: number): boolean`
-- `player.refreshAbility(ability: string): boolean`
-- `player.giveModifier(modifier: string, seconds: number): boolean`
-- `player.holdModifier(modifier: string, active?: boolean): boolean`
-
-</Only>
-
-<Only lang="luau">
-
-- `player:abilities(): { Ability }`
-- `player:setAbility(options: AbilityOptions): boolean`
-- `player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`
-- `player:trainAbility(slot: number): boolean`
-- `player:refreshAbility(ability: string): boolean`
-- `player:giveModifier(modifier: string, seconds: number): boolean`
-- `player:holdModifier(modifier: string, active: boolean?): boolean`
-
-</Only>
-
-<Only lang="python">
-
-- `player.abilities() -> list[Ability]`
-- `player.set_ability(options: AbilityOptions) -> bool`
-- `player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`
-- `player.train_ability(slot: int) -> bool`
-- `player.refresh_ability(ability: str) -> bool`
-- `player.give_modifier(modifier: str, seconds: float) -> bool`
-- `player.hold_modifier(modifier: str, active: bool | None = None) -> bool`
-
-</Only>
-
-<Only lang="go">
-
-- `p.Abilities() ([]*Ability, error)`
-- `p.SetAbility(options *AbilityOptions) error`
-- `p.ReplaceAbility(index uint32, ability string, keep *bool) error`
-- `p.TrainAbility(slot uint32) error`
-- `p.RefreshAbility(ability string) error`
-- `p.GiveModifier(modifier string, seconds float32) error`
-- `p.HoldModifier(modifier string, active *bool) error`
-
-</Only>
-
-[Ability slots and the ability bar](/guides/abilities)
 
 </div>
 
@@ -1032,43 +1033,117 @@ _ = p.RestoreStamina()
 <div className="api-pair">
 <div className="api-members">
 
-**Settings and scores**
+**Train the first ability**
+
+<Only lang="ts">
+
+- `player.trainAbility(slot: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:trainAbility(slot: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.train_ability(slot: int) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.TrainAbility(slot uint32) error`
+
+</Only>
+
+Main slots start at zero. Training costs an unlock. Upgrades cost ability points.
+
+</div>
+
+<Samples>
+
+```ts
+player.trainAbility(0)
+```
+
+```luau
+player:trainAbility(0)
+```
+
+```python
+player.train_ability(0)
+```
+
+```go
+_ = p.TrainAbility(0)
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Read the HUD layout**
 
 <Only lang="ts">
 
 - `player.setting(key: string): string | undefined`
-- `player.setSetting(key: string, value: string): boolean`
-- `player.addMetric(name: string, value: number, label?: string): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `player:setting(key: string): string?`
-- `player:setSetting(key: string, value: string): boolean`
-- `player:addMetric(name: string, value: number, label: string?): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `player.setting(key: str) -> str | None`
-- `player.set_setting(key: str, value: str) -> bool`
-- `player.add_metric(name: str, value: float, label: str | None = None) -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `p.Setting(key string) (string, error)`
-- `p.SetSetting(key, value string) error`
-- `p.AddMetric(name string, value float64, label *string) error`
 
 </Only>
 
-[Settings, metrics and scoreboards](/guides/data)
+Declare the layout key in [settings](/reference/manifest#settings).
 
-**Reloads**
+</div>
+
+<Samples>
+
+```ts
+const layout = player.setting('layout')
+```
+
+```luau
+local layout = player:setting("layout")
+```
+
+```python
+layout = player.setting("layout")
+```
+
+```go
+layout, err := p.Setting("layout")
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Keep a score across reloads**
 
 <Only lang="ts">
 
@@ -1098,29 +1173,405 @@ _ = p.RestoreStamina()
 
 </Only>
 
-[Pass state to the next build](/guides/reloads).
+Write the score when it changes. Read it in the next build. The host clears [player state](/guides/reloads) when the player leaves.
 
 </div>
 
 <Samples>
 
 ```ts
-const layout = player.setting('layout')
+// Before reload
+player.handoff(String(score))
+
+// In the new build
+const saved = player.handedOff()
 ```
 
 ```luau
-local layout = player:setting("layout")
+-- Before reload
+player:handoff(tostring(score))
+
+-- In the new build
+local saved = player:handedOff()
 ```
 
 ```python
-layout = player.setting("layout")
+# Before reload
+player.handoff(str(score))
+
+# In the new build
+saved = player.handed_off()
 ```
 
 ```go
-layout, err := p.Setting("layout")
+// Before reload
+_ = p.Handoff(strconv.Itoa(score))
+
+// In the new build
+saved, err := p.HandedOff()
 ```
 
 </Samples>
+
+</div>
+
+### Related methods
+
+<div className="api-members">
+
+**Roster**
+
+<Only lang="ts">
+
+- `player.connection(): Connection | undefined`
+- `connection(player: Player | number | bigint): Connection | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:connection(): Connection?`
+- `modlock.connection(player: Player | number | string): Connection?`
+
+</Only>
+
+<Only lang="python">
+
+- `player.connection() -> Connection | None`
+- `modlock.connection(player: Player | int) -> Connection | None`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Connection() *Connection`
+- `mod.ConnectionOfSteamID(steamID uint64) *Connection`
+
+</Only>
+
+**Messages**
+
+<Only lang="ts">
+
+- `player.chat(text: string): boolean`
+- `player.announce(title: string, text: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:chat(text: string): boolean`
+- `player:announce(title: string, text: string): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.chat(text: str) -> bool`
+- `player.announce(title: str, text: str) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Chat(text string) error`
+- `p.Announce(title, text string) error`
+
+</Only>
+
+**Hero**
+
+<Only lang="ts">
+
+- `player.selectHero(hero: string | number, team: number): number | undefined`
+- `player.kill(): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:selectHero(hero: (string | number), team: number): number?`
+- `player:kill(): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.select_hero(hero: str | int, team: int) -> int | None`
+- `player.kill() -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.SelectHero(hero any, team int32) (uint32, error)`
+- `p.Kill() error`
+
+</Only>
+
+**Movement**
+
+<Only lang="ts">
+
+- `player.teleport(position: Vector, facing: Angles, velocity?: Vector): boolean`
+- `player.setVelocity(velocity: Vector): boolean`
+- `player.zipline(lane: Lane, facing?: Angles, near?: Vector, extraIntro?: number): boolean`
+- `player.watchMovement(watch: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:teleport(position: Vector, facing: Angles, velocity: Vector?): boolean`
+- `player:setVelocity(velocity: Vector): boolean`
+- `player:zipline(lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?): boolean`
+- `player:watchMovement(watch: boolean): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.teleport(position: Vector, facing: Angles, velocity: Vector | None = None) -> bool`
+- `player.set_velocity(velocity: Vector) -> bool`
+- `player.zipline(lane: Lane, facing: Angles | None = None, near: Vector | None = None, extra_intro: float | None = None) -> bool`
+- `player.watch_movement(watch: bool) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Teleport(position *Vector, facing *Angles, velocity *Vector) error`
+- `p.SetVelocity(velocity *Vector) error`
+- `p.Zipline(lane Lane, facing *Angles, near *Vector, extraIntro *float32) error`
+- `p.WatchMovement(watch bool) error`
+
+</Only>
+
+On a zipline, facing determines the direction and the nearest point to the supplied position determines where the hero boards.
+
+**Sound**
+
+<Only lang="ts">
+
+- `stopSound(id: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.stopSound(id: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.stop_sound(id: int) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.StopSound(id uint32) error`
+
+</Only>
+
+**Camera**
+
+<Only lang="ts">
+
+- `player.watch(target: number, chase?: boolean): boolean`
+- `player.spectate(): boolean`
+- `player.moveCamera(options: CameraOptions): boolean`
+- `player.clearCamera(context?: string): boolean`
+- `player.openEntityCamera(position: Vector, facing: Angles, fov?: number, zNear?: number, zFar?: number, blend?: boolean, keepControls?: boolean): number | undefined`
+- `player.moveEntityCamera(position?: Vector, facing?: Angles, fov?: number): boolean`
+- `setOrbitCamera(player: Player, enabled: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:watch(target: number, chase: boolean?): boolean`
+- `player:spectate(): boolean`
+- `player:moveCamera(options: CameraOptions): boolean`
+- `player:clearCamera(context: string?): boolean`
+- `player:openEntityCamera(position: Vector, facing: Angles, fov: number?, zNear: number?, zFar: number?, blend: boolean?, keepControls: boolean?): number?`
+- `player:moveEntityCamera(position: Vector?, facing: Angles?, fov: number?): boolean`
+- `modlock.setOrbitCamera(player: Player, enabled: boolean): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.watch(target: int, chase: bool | None = None) -> bool`
+- `player.spectate() -> bool`
+- `player.move_camera(options: CameraOptions) -> bool`
+- `player.clear_camera(context: str | None = None) -> bool`
+- `player.open_entity_camera(position: Vector, facing: Angles, fov: float | None = None, z_near: float | None = None, z_far: float | None = None, blend: bool | None = None, keep_controls: bool | None = None) -> int | None`
+- `player.move_entity_camera(position: Vector | None = None, facing: Angles | None = None, fov: float | None = None) -> bool`
+- `modlock.set_orbit_camera(player: Player, enabled: bool) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Watch(target uint32, chase *bool) error`
+- `p.Spectate() error`
+- `p.MoveCamera(options *CameraOptions) error`
+- `p.ClearCamera(context *string) error`
+- `p.OpenEntityCamera(position *Vector, facing *Angles, fov, zNear, zFar *float32, blend, keepControls *bool) (uint32, error)`
+- `p.MoveEntityCamera(position *Vector, facing *Angles, fov *float32) error`
+- `mod.SetOrbitCamera(player Player, enabled bool) error`
+
+</Only>
+
+Spectating removes the hero. [Free camera](#spectate-without-leaving) keeps the hero in the match.
+
+**Bots**
+
+<Only lang="ts">
+
+- `player.removeBot(): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:removeBot(): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.remove_bot() -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.RemoveBot() error`
+
+</Only>
+
+**Inventory**
+
+<Only lang="ts">
+
+- `player.clearItems(): boolean`
+- `player.giveItem(item: string, imbue?: number): boolean`
+- `player.buyItem(item: string, imbue?: number, source?: number): boolean`
+- `player.setStamina(stamina: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:clearItems(): boolean`
+- `player:giveItem(item: string, imbue: number?): boolean`
+- `player:buyItem(item: string, imbue: number?, source: number?): boolean`
+- `player:setStamina(stamina: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.clear_items() -> bool`
+- `player.give_item(item: str, imbue: int | None = None) -> bool`
+- `player.buy_item(item: str, imbue: int | None = None, source: int | None = None) -> bool`
+- `player.set_stamina(stamina: float) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.ClearItems() error`
+- `p.GiveItem(item string, imbue *uint32) error`
+- `p.BuyItem(item string, imbue, source *uint32) error`
+- `p.SetStamina(stamina float32) error`
+
+</Only>
+
+Buying spends souls. Granting an item bypasses the shop.
+
+**Abilities**
+
+<Only lang="ts">
+
+- `player.abilities(): Ability[]`
+- `player.setAbility(options: AbilityOptions): boolean`
+- `player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`
+- `player.refreshAbility(ability: string): boolean`
+- `player.giveModifier(modifier: string, seconds: number): boolean`
+- `player.holdModifier(modifier: string, active?: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:abilities(): { Ability }`
+- `player:setAbility(options: AbilityOptions): boolean`
+- `player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`
+- `player:refreshAbility(ability: string): boolean`
+- `player:giveModifier(modifier: string, seconds: number): boolean`
+- `player:holdModifier(modifier: string, active: boolean?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.abilities() -> list[Ability]`
+- `player.set_ability(options: AbilityOptions) -> bool`
+- `player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`
+- `player.refresh_ability(ability: str) -> bool`
+- `player.give_modifier(modifier: str, seconds: float) -> bool`
+- `player.hold_modifier(modifier: str, active: bool | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Abilities() ([]*Ability, error)`
+- `p.SetAbility(options *AbilityOptions) error`
+- `p.ReplaceAbility(index uint32, ability string, keep *bool) error`
+- `p.RefreshAbility(ability string) error`
+- `p.GiveModifier(modifier string, seconds float32) error`
+- `p.HoldModifier(modifier string, active *bool) error`
+
+</Only>
+
+[Ability slots and the ability bar](/guides/abilities)
+
+**Settings and scores**
+
+<Only lang="ts">
+
+- `player.setSetting(key: string, value: string): boolean`
+- `player.addMetric(name: string, value: number, label?: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:setSetting(key: string, value: string): boolean`
+- `player:addMetric(name: string, value: number, label: string?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.set_setting(key: str, value: str) -> bool`
+- `player.add_metric(name: str, value: float, label: str | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.SetSetting(key, value string) error`
+- `p.AddMetric(name string, value float64, label *string) error`
+
+</Only>
+
+[Settings, metrics and scoreboards](/guides/data)
 
 </div>
 

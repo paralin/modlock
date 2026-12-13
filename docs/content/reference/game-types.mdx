@@ -82,6 +82,8 @@ for _, c := range connections {
 
 ## Connection
 
+Example roster entry for a bot in slot 3. [Add a bot](/guides/players#add-bots) to create one in a match.
+
 <div className="api-pair">
 <div className="api-members">
 
@@ -234,35 +236,55 @@ for _, c := range connections {
 <Samples>
 
 ```ts
-import { command } from 'modlock'
-
-command('me', (player) => {
-  player.chat(player.connection()?.name ?? 'Nobody')
-})
+const bot: Connection = {
+  player: Player.of(3),
+  name: 'Sparring partner',
+  ready: true,
+  bot: true,
+  away: false,
+  steamId: 0n,
+  generation: 1,
+  roles: [],
+}
 ```
 
 ```luau
-modlock.command("me", function(player)
-	local connection = player:connection()
-	player:chat(if connection then connection.name else "Nobody")
-end)
+local bot: modlock.Connection = {
+    player = modlock.Player.new(3),
+    name = "Sparring partner",
+    ready = true,
+    bot = true,
+    away = false,
+    steamId = "0",
+    generation = 1,
+    roles = {},
+}
 ```
 
 ```python
-@modlock.command("me")
-def me(player: modlock.Player, args: str) -> None:
-    connection = player.connection()
-    player.chat(connection.name if connection is not None else "Nobody")
+bot = modlock.Connection(
+    player=modlock.Player(3),
+    name="Sparring partner",
+    ready=True,
+    bot=True,
+    away=False,
+    steam_id=0,
+    generation=1,
+    roles=[],
+)
 ```
 
 ```go
-mod.Command("me", func(p mod.Player, args string) {
-	name := "Nobody"
-	if c := p.Connection(); c != nil {
-		name = c.GetName()
-	}
-	_ = p.Chat(name)
-})
+bot := &mod.Connection{
+    Player:     3,
+    Name:       "Sparring partner",
+    Ready:      true,
+    Bot:        true,
+    Away:       false,
+    SteamId:    0,
+    Generation: 1,
+    Roles:      nil,
+}
 ```
 
 </Samples>
@@ -341,29 +363,34 @@ A slot can change hands. Compare the connection generation before restoring stat
 <Samples>
 
 ```ts
+const c = player.connection()
 const pawn = player.pawn()
-if (pawn !== undefined && pawn.health > 0) {
-  player.centerText(`${pawn.health} / ${pawn.maxHealth}`)
+if (c && pawn) {
+  player.chat(`#${player.slot} ${c.name}: ${pawn.health} HP`)
 }
 ```
 
 ```luau
+local c = player:connection()
 local pawn = player:pawn()
-if pawn and pawn.health > 0 then
-	player:centerText(`{pawn.health} / {pawn.maxHealth}`)
+if c and pawn then
+    player:chat(`#{player.slot} {c.name}: {pawn.health} HP`)
 end
 ```
 
 ```python
+c = player.connection()
 pawn = player.pawn()
-if pawn is not None and pawn.health > 0:
-    player.center_text(f"{pawn.health} / {pawn.max_health}")
+if c and pawn:
+    player.chat(f"#{player.slot} {c.name}: {pawn.health} HP")
 ```
 
 ```go
+c := p.Connection()
 pawn, err := p.Pawn()
-if err == nil && pawn != nil && pawn.GetHealth() > 0 {
-	_ = p.CenterText(fmt.Sprintf("%d / %d", pawn.GetHealth(), pawn.GetMaxHealth()))
+if c != nil && err == nil && pawn != nil {
+    _ = p.Chat(fmt.Sprintf("#%d %s: %d HP",
+        p.Slot(), c.GetName(), pawn.GetHealth()))
 }
 ```
 
@@ -372,6 +399,8 @@ if err == nil && pawn != nil && pawn.GetHealth() > 0 {
 </div>
 
 ## Buttons
+
+Combine the buttons for each action into a mask to pass to the [input watcher](/patterns/input).
 
 <div className="api-pair">
 <div className="api-members">
@@ -503,53 +532,139 @@ The `mod` package exports `uint64` masks.
 <Samples>
 
 ```ts
-import { Buttons, onInput, onStart, watchInput } from 'modlock'
+const combat =
+  Buttons.attack
+  | Buttons.altFire
+  | Buttons.reload
+  | Buttons.melee
+  | Buttons.parry
 
-onStart(() => {
-  watchInput(Buttons.reload | Buttons.use)
-})
+const movement =
+  Buttons.jump
+  | Buttons.crouch
+  | Buttons.dash
 
-onInput((player, pressed) => {
-  if (pressed & Buttons.reload) {
-    player.centerText('Reloading!')
-  }
-})
+const interact = Buttons.use
+
+const abilities =
+  Buttons.ability1
+  | Buttons.ability2
+  | Buttons.ability3
+  | Buttons.ultimate
+
+const items =
+  Buttons.item1
+  | Buttons.item2
+  | Buttons.item3
+  | Buttons.item4
+
+const spectator =
+  Buttons.specNext
+  | Buttons.specPrev
+  | Buttons.specMode
+  | Buttons.specToggleTeam
 ```
 
 ```luau
-modlock.onStart(function()
-	modlock.watchInput(modlock.Buttons.reload + modlock.Buttons.use)
-end)
+local combat =
+  modlock.Buttons.attack
+  + modlock.Buttons.altFire
+  + modlock.Buttons.reload
+  + modlock.Buttons.melee
+  + modlock.Buttons.parry
 
-modlock.onInput(function(player, pressed)
-	if modlock.has(pressed, modlock.Buttons.reload) then
-		player:centerText("Reloading!")
-	end
-end)
+local movement =
+  modlock.Buttons.jump
+  + modlock.Buttons.crouch
+  + modlock.Buttons.dash
+
+local interact = modlock.Buttons.use
+
+local abilities =
+  modlock.Buttons.ability1
+  + modlock.Buttons.ability2
+  + modlock.Buttons.ability3
+  + modlock.Buttons.ultimate
+
+local items =
+  modlock.Buttons.item1
+  + modlock.Buttons.item2
+  + modlock.Buttons.item3
+  + modlock.Buttons.item4
+
+local spectator =
+  modlock.Buttons.specNext
+  + modlock.Buttons.specPrev
+  + modlock.Buttons.specMode
+  + modlock.Buttons.specToggleTeam
 ```
 
 ```python
-@modlock.on_start
-def watch(args: list[str]) -> None:
-    modlock.watch_input(modlock.Buttons.RELOAD | modlock.Buttons.USE)
+combat = (
+    modlock.Buttons.ATTACK
+    | modlock.Buttons.ALT_FIRE
+    | modlock.Buttons.RELOAD
+    | modlock.Buttons.MELEE
+    | modlock.Buttons.PARRY
+)
 
+movement = (
+    modlock.Buttons.JUMP
+    | modlock.Buttons.CROUCH
+    | modlock.Buttons.DASH
+)
 
-@modlock.on_input
-def pressed(player: modlock.Player, pressed: modlock.Buttons, released: modlock.Buttons) -> None:
-    if pressed & modlock.Buttons.RELOAD:
-        player.center_text("Reloading!")
+interact = modlock.Buttons.USE
+
+abilities = (
+    modlock.Buttons.ABILITY1
+    | modlock.Buttons.ABILITY2
+    | modlock.Buttons.ABILITY3
+    | modlock.Buttons.ULTIMATE
+)
+
+items = (
+    modlock.Buttons.ITEM1
+    | modlock.Buttons.ITEM2
+    | modlock.Buttons.ITEM3
+    | modlock.Buttons.ITEM4
+)
+
+spectator = (
+    modlock.Buttons.SPEC_NEXT
+    | modlock.Buttons.SPEC_PREV
+    | modlock.Buttons.SPEC_MODE
+    | modlock.Buttons.SPEC_TOGGLE_TEAM
+)
 ```
 
 ```go
-mod.OnStart(func([]string) {
-	_ = mod.WatchInput(mod.ButtonReload | mod.ButtonUse)
-})
+combat := mod.ButtonAttack |
+    mod.ButtonAltFire |
+    mod.ButtonReload |
+    mod.ButtonMelee |
+    mod.ButtonParry
 
-mod.OnInput(func(p mod.Player, pressed, released uint64) {
-	if pressed&mod.ButtonReload != 0 {
-		_ = p.CenterText("Reloading!")
-	}
-})
+movement := mod.ButtonJump |
+    mod.ButtonCrouch |
+    mod.ButtonDash
+
+interact := mod.ButtonUse
+
+abilities := mod.ButtonAbility1 |
+    mod.ButtonAbility2 |
+    mod.ButtonAbility3 |
+    mod.ButtonUltimate
+
+items := mod.ButtonItem1 |
+    mod.ButtonItem2 |
+    mod.ButtonItem3 |
+    mod.ButtonItem4
+
+spectator := mod.ButtonSpecNext |
+    mod.ButtonSpecPrev |
+    mod.ButtonSpecMode |
+    mod.ButtonSpecToggleTeam
 ```
 
 </Samples>

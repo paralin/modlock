@@ -32,31 +32,7 @@ description: Hold parry. You get one notice per press.
 
 </Only>
 
-Each call replaces the [button mask](/reference/game-types#buttons). To watch both parry and attack, combine them in one call.
-
-<Only lang="ts">
-
-- `Buttons.parry | Buttons.attack`
-
-</Only>
-
-<Only lang="luau">
-
-- `modlock.Buttons.parry + modlock.Buttons.attack`
-
-</Only>
-
-<Only lang="python">
-
-- `modlock.Buttons.PARRY | modlock.Buttons.ATTACK`
-
-</Only>
-
-<Only lang="go">
-
-- `mod.ButtonParry | mod.ButtonAttack`
-
-</Only>
+Each call replaces the [button mask](/reference/game-types#buttons). This example watches parry alone.
 
 **Input callback**
 

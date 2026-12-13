@@ -227,73 +227,33 @@ Pass particle IDs as decimal strings. Luau numbers cannot represent every 64-bit
 <div className="api-pair">
 <div className="api-members">
 
-**World objects**
+**Label the finish line**
 
 <Only lang="ts">
 
 - `createText(options: TextOptions): WorldObject | undefined`
-- `createModel(options: ModelOptions): WorldObject | undefined`
-- `createParticle(options: ParticleOptions): WorldObject | undefined`
-- `createFog(options: FogOptions): WorldObject | undefined`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.createText(options: TextOptions): WorldObject?`
-- `modlock.createModel(options: ModelOptions): WorldObject?`
-- `modlock.createParticle(options: ParticleOptions): WorldObject?`
-- `modlock.createFog(options: FogOptions): WorldObject?`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.create_text(options: TextOptions) -> WorldObject | None`
-- `modlock.create_model(options: ModelOptions) -> WorldObject | None`
-- `modlock.create_particle(options: ParticleOptions) -> WorldObject | None`
-- `modlock.create_fog(options: FogOptions) -> WorldObject | None`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.CreateText(options *TextOptions) (WorldObject, error)`
-- `mod.CreateModel(options *ModelOptions) (WorldObject, error)`
-- `mod.CreateParticle(options *ParticleOptions) (WorldObject, error)`
-- `mod.CreateFog(options *FogOptions) (WorldObject, error)`
 
 </Only>
 
-Keep the handle to update or remove an object. The host clears all objects on map change.
-
-**Assets**
-
-<Only lang="ts">
-
-- `precache(options: PrecacheOptions): boolean`
-
-</Only>
-
-<Only lang="luau">
-
-- `modlock.precache(options: PrecacheOptions): boolean`
-
-</Only>
-
-<Only lang="python">
-
-- `modlock.precache(options: PrecacheOptions) -> bool`
-
-</Only>
-
-<Only lang="go">
-
-- `mod.Precache(options *PrecacheOptions) error`
-
-</Only>
-
-Resources load with the next world.
+Keep the handle to change the label. The host removes it on map change.
 
 </div>
 
@@ -336,115 +296,198 @@ label, err := mod.CreateText(&mod.TextOptions{
 <div className="api-pair">
 <div className="api-members">
 
-**Entities**
+**Preload Haze**
 
 <Only lang="ts">
 
-- `moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean`
-- `pushEntity(entity: number, velocity: Vector, spin?: Vector): boolean`
-- `emitSound(entity: number, sound: string, options?: SoundOptions): number | undefined`
+- `precache(options: PrecacheOptions): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `modlock.moveEntity(entity: number, position: Vector?, facing: Angles?, velocity: Vector?): boolean`
-- `modlock.pushEntity(entity: number, velocity: Vector, spin: Vector?): boolean`
-- `modlock.emitSound(entity: number, sound: string, options: SoundOptions?): number?`
+- `modlock.precache(options: PrecacheOptions): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `modlock.move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool`
-- `modlock.push_entity(entity: int, velocity: Vector, spin: Vector | None = None) -> bool`
-- `modlock.emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None`
+- `modlock.precache(options: PrecacheOptions) -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `mod.MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error`
-- `mod.PushEntity(entity uint32, velocity, spin *Vector) error`
-- `mod.EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, error)`
+- `mod.Precache(options *PrecacheOptions) error`
 
 </Only>
 
-[Entity fields and classes](/guides/entities)
+Request resources before the next world loads.
 
-**Modifiers**
+</div>
+
+<Samples>
+
+```ts
+precache({ heroes: ['hero_haze'] })
+```
+
+```luau
+modlock.precache({ heroes = { "hero_haze" } })
+```
+
+```python
+modlock.precache(modlock.PrecacheOptions(
+    heroes=["hero_haze"],
+))
+```
+
+```go
+_ = mod.Precache(&mod.PrecacheOptions{
+    Heroes: []string{"hero_haze"},
+})
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Push an entity upward**
+
+<Only lang="ts">
+
+- `pushEntity(entity: number, velocity: Vector, spin?: Vector): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.pushEntity(entity: number, velocity: Vector, spin: Vector?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.push_entity(entity: int, velocity: Vector, spin: Vector | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.PushEntity(entity uint32, velocity, spin *Vector) error`
+
+</Only>
+
+</div>
+
+<Samples>
+
+```ts
+pushEntity(entity, { x: 0, y: 0, z: 300 })
+```
+
+```luau
+modlock.pushEntity(entity, { x = 0, y = 0, z = 300 })
+```
+
+```python
+modlock.push_entity(entity, modlock.Vector(z=300))
+```
+
+```go
+_ = mod.PushEntity(entity, &mod.Vector{Z: 300}, nil)
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Check for an active parry**
 
 <Only lang="ts">
 
 - `modifierState(entity: number, state: string): boolean`
-- `holdModifierState(entity: number, state: string, active?: boolean): boolean`
-- `giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
-- `holdEntityModifier(entity: number, modifier: string, active?: boolean): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.modifierState(entity: number, state: string): boolean`
-- `modlock.holdModifierState(entity: number, state: string, active: boolean?): boolean`
-- `modlock.giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
-- `modlock.holdEntityModifier(entity: number, modifier: string, active: boolean?): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.modifier_state(entity: int, state: str) -> bool`
-- `modlock.hold_modifier_state(entity: int, state: str, active: bool | None = None) -> bool`
-- `modlock.give_entity_modifier(entity: int, modifier: str, seconds: float) -> bool`
-- `modlock.hold_entity_modifier(entity: int, modifier: str, active: bool | None = None) -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.ModifierState(entity uint32, state string) (bool, error)`
-- `mod.HoldModifierState(entity uint32, state string, active *bool) error`
-- `mod.GiveEntityModifier(entity uint32, modifier string, seconds float32) error`
-- `mod.HoldEntityModifier(entity uint32, modifier string, active *bool) error`
 
 </Only>
 
-**Visibility and audio**
+</div>
+
+<Samples>
+
+```ts
+const parrying = modifierState(entity, 'MODIFIER_STATE_PARRY_ACTIVE')
+```
+
+```luau
+local parrying = modlock.modifierState(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+```python
+parrying = modlock.modifier_state(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+```go
+parrying, err := mod.ModifierState(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Clear hidden cues**
 
 <Only lang="ts">
 
 - `hideCues(rules?: readonly CueRule[]): boolean`
-- `silenceVoice(concepts?: readonly string[]): boolean`
-- `player.silenceVoice(concepts?: readonly string[]): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.hideCues(rules: { CueRule }?): boolean`
-- `modlock.silenceVoice(concepts: { string }?): boolean`
-- `player:silenceVoice(concepts: { string }?): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.hide_cues(rules: list[CueRule] | None = None) -> bool`
-- `modlock.silence_voice(concepts: list[str] | None = None) -> bool`
-- `player.silence_voice(concepts: list[str] | None = None) -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.HideCues(rules []*CueRule) error`
-- `mod.SilenceVoice(concepts []string) error`
-- `p.SilenceVoice(concepts []string) error`
 
 </Only>
 
-[Cue rules](#hide-effects-and-mute-sounds) replace the previous set.
+An empty list clears [cue rules](#hide-effects-and-mute-sounds) for future effects.
 
 </div>
 
@@ -473,41 +516,68 @@ _ = mod.HideCues(nil)
 <div className="api-pair">
 <div className="api-members">
 
-**Schema**
+**Read the schema class**
 
 <Only lang="ts">
 
 - `entityClass(entity: number): EntityClassName | undefined`
-- `readField(entity: number, className: string, field: string, type: FieldType): FieldValue | undefined`
-- `writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `modlock.entityClass(entity: number): EntityClassName?`
-- `modlock.readField(entity: number, className: string, field: string, type: FieldType): FieldValue?`
-- `modlock.writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `modlock.entity_class(entity: int) -> EntityClassName | None`
-- `modlock.read_field(entity: int, class_name: str, field: str, type: FieldType) -> FieldValue | None`
-- `modlock.write_field(entity: int, class_name: str, field: str, type: FieldType, value: FieldValue) -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `mod.EntityClass(entity uint32) (*EntityClassName, error)`
-- `mod.ReadField(entity uint32, className, field string, kind FieldType) (any, error)`
-- `mod.WriteField(entity uint32, className, field string, kind FieldType, value any) error`
 
 </Only>
 
-**Server console**
+Use the schema class when [reading fields](/guides/entities).
+
+</div>
+
+<Samples>
+
+```ts
+const name = entityClass(entity)?.className
+```
+
+```luau
+local info = modlock.entityClass(entity)
+local name = if info then info.className else nil
+```
+
+```python
+info = modlock.entity_class(entity)
+name = info.class_name if info else None
+```
+
+```go
+info, err := mod.EntityClass(entity)
+if err == nil {
+    name := info.GetClassName()
+    _ = name
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Keep an empty server running**
 
 <Only lang="ts">
 
@@ -540,28 +610,188 @@ _ = mod.HideCues(nil)
 <Samples>
 
 ```ts
-const name = entityClass(entity)?.className
+serverCommand('sv_hibernate_when_empty 0')
 ```
 
 ```luau
-local info = modlock.entityClass(entity)
-local name = if info then info.className else nil
+modlock.serverCommand("sv_hibernate_when_empty 0")
 ```
 
 ```python
-info = modlock.entity_class(entity)
-name = info.class_name if info else None
+modlock.server_command("sv_hibernate_when_empty 0")
 ```
 
 ```go
-info, err := mod.EntityClass(entity)
-if err == nil {
-    name := info.GetClassName()
-    _ = name
-}
+_ = mod.ServerCommand("sv_hibernate_when_empty 0")
 ```
 
 </Samples>
+
+</div>
+
+### Related methods
+
+<div className="api-members">
+
+**World objects**
+
+<Only lang="ts">
+
+- `createModel(options: ModelOptions): WorldObject | undefined`
+- `createParticle(options: ParticleOptions): WorldObject | undefined`
+- `createFog(options: FogOptions): WorldObject | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.createModel(options: ModelOptions): WorldObject?`
+- `modlock.createParticle(options: ParticleOptions): WorldObject?`
+- `modlock.createFog(options: FogOptions): WorldObject?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.create_model(options: ModelOptions) -> WorldObject | None`
+- `modlock.create_particle(options: ParticleOptions) -> WorldObject | None`
+- `modlock.create_fog(options: FogOptions) -> WorldObject | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.CreateModel(options *ModelOptions) (WorldObject, error)`
+- `mod.CreateParticle(options *ParticleOptions) (WorldObject, error)`
+- `mod.CreateFog(options *FogOptions) (WorldObject, error)`
+
+</Only>
+
+**Entities**
+
+<Only lang="ts">
+
+- `moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean`
+- `emitSound(entity: number, sound: string, options?: SoundOptions): number | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.moveEntity(entity: number, position: Vector?, facing: Angles?, velocity: Vector?): boolean`
+- `modlock.emitSound(entity: number, sound: string, options: SoundOptions?): number?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool`
+- `modlock.emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error`
+- `mod.EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, error)`
+
+</Only>
+
+[Entity fields and classes](/guides/entities)
+
+**Modifiers**
+
+<Only lang="ts">
+
+- `holdModifierState(entity: number, state: string, active?: boolean): boolean`
+- `giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
+- `holdEntityModifier(entity: number, modifier: string, active?: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.holdModifierState(entity: number, state: string, active: boolean?): boolean`
+- `modlock.giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
+- `modlock.holdEntityModifier(entity: number, modifier: string, active: boolean?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.hold_modifier_state(entity: int, state: str, active: bool | None = None) -> bool`
+- `modlock.give_entity_modifier(entity: int, modifier: str, seconds: float) -> bool`
+- `modlock.hold_entity_modifier(entity: int, modifier: str, active: bool | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.HoldModifierState(entity uint32, state string, active *bool) error`
+- `mod.GiveEntityModifier(entity uint32, modifier string, seconds float32) error`
+- `mod.HoldEntityModifier(entity uint32, modifier string, active *bool) error`
+
+</Only>
+
+**Visibility and audio**
+
+<Only lang="ts">
+
+- `silenceVoice(concepts?: readonly string[]): boolean`
+- `player.silenceVoice(concepts?: readonly string[]): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.silenceVoice(concepts: { string }?): boolean`
+- `player:silenceVoice(concepts: { string }?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.silence_voice(concepts: list[str] | None = None) -> bool`
+- `player.silence_voice(concepts: list[str] | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.SilenceVoice(concepts []string) error`
+- `p.SilenceVoice(concepts []string) error`
+
+</Only>
+
+**Schema**
+
+<Only lang="ts">
+
+- `readField(entity: number, className: string, field: string, type: FieldType): FieldValue | undefined`
+- `writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.readField(entity: number, className: string, field: string, type: FieldType): FieldValue?`
+- `modlock.writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.read_field(entity: int, class_name: str, field: str, type: FieldType) -> FieldValue | None`
+- `modlock.write_field(entity: int, class_name: str, field: str, type: FieldType, value: FieldValue) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.ReadField(entity uint32, className, field string, kind FieldType) (any, error)`
+- `mod.WriteField(entity uint32, className, field string, kind FieldType, value any) error`
+
+</Only>
 
 </div>
 
