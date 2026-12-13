@@ -264,6 +264,11 @@ func next(t *testing.T, lines *bufio.Scanner) *ui.Screen {
 	if !ok || sequence == "" {
 		t.Fatalf("not a packed line: %q", lines.Text())
 	}
+	// Relay pages send no title part for an empty packed frame, so even an
+	// empty screen must pack to at least one character.
+	if packed == "" {
+		t.Fatalf("the screen packed to nothing: %q", lines.Text())
+	}
 
 	// Unpack it into a screen.
 	var frame []byte

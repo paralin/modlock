@@ -102,6 +102,13 @@ func (r *Relay) admit(w http.ResponseWriter, request *http.Request) bool {
 	return true
 }
 
+// emptyScreen is an empty ui.Screen with paused written out as false. An
+// empty screen, as a player gets on leaving the server, marshals to no bytes,
+// and relay pages before the one that sends an empty frame as one empty part
+// send nothing for it, so the renderer kept the last screen. These two bytes
+// decode to the same empty screen and cross every relay page.
+var emptyScreen = []byte{2<<3 | 0, 0}
+
 // stream writes the player's screen, then each changed screen, and the
 // keepalive after each quiet Keepalive, until the page goes away.
 func (r *Relay) stream(w http.ResponseWriter, request *http.Request) {
@@ -120,6 +127,9 @@ func (r *Relay) stream(w http.ResponseWriter, request *http.Request) {
 			frame, err := screen.MarshalVT()
 			if err != nil {
 				return
+			}
+			if len(frame) == 0 {
+				frame = emptyScreen
 			}
 			line = panorama.AppendPackedLine(line[:0], sequence, frame)
 			sent, sequence = screen, sequence+1
