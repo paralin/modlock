@@ -314,8 +314,8 @@ if err == nil {
 
 To despawn the Guardian immediately, uncomment the last call in your
 language's example. In TypeScript, also import `removeEntity` from
-`modlock`. When the world ends or your mod stops or reloads, Modlock
-removes any entities your mod left behind.
+`modlock`. Modlock automatically removes entities your mod created when
+the map unloads or your mod stops or reloads.
 
 You must match the input type listed in `entities.json`. For example,
 `Alpha` accepts the integer `128`, but the game won't convert the string

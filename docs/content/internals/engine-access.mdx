@@ -6,7 +6,7 @@ description: How long plugins can use interfaces and entity views from the host.
 The host loads game modules and manages every native hook from installation
 to removal. Plugins borrow interfaces, function pointers and entity views
 through `PluginContext::engine`. A plugin must stop using each borrowed
-value before its module unloads or its world ends.
+value before the corresponding module or map unloads.
 
 ## Modules and interfaces
 
