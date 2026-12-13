@@ -3061,11 +3061,21 @@ test('reads screens in acknowledged parts', () => {
   expect(shown[0]?.trees?.[0]?.mod).toBe('arène')
   expect(decodeUtf8(new TextEncoder().encode('arène ✓'))).toBe('arène ✓')
 
-  // A part out of order is dropped, and a closed stream clears the screen.
+  // A part out of order is dropped.
   title(part(8, half, source.slice(half)))
   expect(shown.length).toBe(1)
+
+  // An empty screen, which the controller sends when the player leaves,
+  // packs to nothing and arrives as one empty part; it clears the trees.
+  title('modlock:frame:9:0:0:4:')
+  expect(state.url).toBe('https://relay/bridge.html#1')
+  expect(shown.length).toBe(2)
+  expect(shown[1]).not.toBeNull()
+  expect(shown[1]?.trees ?? []).toEqual([])
+
+  // A closed stream clears the screen.
   title('')
-  expect(shown).toEqual([shown[0]!, null])
+  expect(shown.slice(2)).toEqual([null])
 })
 
 test("acknowledges the relay's keepalive and reports it", () => {

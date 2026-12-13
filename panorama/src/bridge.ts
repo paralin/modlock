@@ -118,7 +118,9 @@ export class Bridge {
       const chunk = title.slice(
         titlePrefix.length + fields.join(':').length + 1,
       )
-      if (fields.length !== 4 || !id || !total) {
+      // A screen with nothing on it, as after the player leaves, packs to
+      // no characters and arrives as one empty part.
+      if (fields.length !== 4 || !id || total === undefined || !(total >= 0)) {
         throw new Error('a part of the screen is malformed')
       }
       if (offset === 0) {
