@@ -23,7 +23,7 @@ Build custom game modes for [Deadlock] in TypeScript, JavaScript, Luau, Python
 or Go. **Modlock** runs your code on the game server in a WebAssembly sandbox.
 All five languages use the same events and game calls, defined in a shared
 Protobuf schema. When you're ready to share your mod, `modlock publish`
-uploads it to [hyperline.gg] by default.
+uploads it to [hyperline.gg].
 
 [Deadlock]: https://store.steampowered.com/app/1422450/Deadlock/
 [hyperline.gg]: https://hyperline.gg
