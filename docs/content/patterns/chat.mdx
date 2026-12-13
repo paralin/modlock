@@ -17,14 +17,23 @@ command('echo', (player, args) => {
 
 </Samples>
 
-## Arguments
+## API
 
-| Name | Type | Value |
+```ts
+declare function command(
+  name: string,
+  handler: (player: Player, args: string) => void,
+): void
+```
+
+Register the name without the slash. The handler runs on the next server frame.
+
+| Callback parameter | Type | Value |
 | --- | --- | --- |
-| `name` | `string` | Command without the slash |
-| `player` | `Player` | Whoever typed the command |
-| `args` | `string` | Text after the name, trimmed |
-| `seconds` | `number` | Last argument to `toast`. Defaults to 4 |
+| `player` | [Player](../reference/game-types.mdx#player) | Sender |
+| `args` | `string` | Trimmed text after the command, or `''` |
+
+`toast(player: Player, text: string, seconds?: number): boolean` defaults to 4 seconds.
 
 ## Watch for
 

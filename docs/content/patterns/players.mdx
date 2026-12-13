@@ -1,24 +1,33 @@
 ---
-title: Handle connected players
-description: Type /count to see how many people have finished joining.
+title: List connected players
+description: Type /who to list ready human players in chat.
 ---
 
-> 4 occupied slots → 1 bot + 1 away + **2 ready humans**
+> `players()` → [Connection](../reference/game-types.mdx#connection) → `name`
 
 <Samples>
 
 ```ts
-import { command, players, toast } from 'modlock'
+import { command, players } from 'modlock'
 
-command('count', (player) => {
-  const humans = players().filter((c) => c.ready && !c.bot)
-  toast(player, `Ready humans: ${humans.length}`)
+command('who', (player) => {
+  for (const connection of players()) {
+    if (connection.ready && !connection.bot) {
+      player.chat(connection.name)
+    }
+  }
 })
 ```
 
 </Samples>
 
-## Roster fields
+## API
+
+```ts
+declare function players(): Connection[]
+```
+
+One [Connection](../reference/game-types.mdx#connection) per occupied slot, in slot order.
 
 | Connection | `ready` | `bot` |
 | --- | --- | --- |

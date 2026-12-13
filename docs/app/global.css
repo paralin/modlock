@@ -393,3 +393,10 @@ html[data-lang='go']
 html:has(.pattern) :is(#nd-sidebar, circle) {
   transition-property: opacity, transform, color;
 }
+
+/* Leave room for API names and types on narrow phones. */
+@media (max-width: 360px) {
+  .prose table :is(th, td) {
+    padding-inline: 4px;
+  }
+}

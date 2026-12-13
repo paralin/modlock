@@ -23,14 +23,23 @@ onInput((player, pressed) => {
 
 </Samples>
 
-## Arguments
+## API
 
-| Name | Type | Value |
+```ts
+declare function watchInput(buttons: bigint): boolean
+
+declare function onInput(
+  handler: (player: Player, pressed: bigint, released: bigint) => void,
+): void
+```
+
+Pass a [Buttons](../reference/game-types.mdx#buttons) mask to `watchInput`. The handler receives changes before the next frame.
+
+| Callback parameter | Type | Value |
 | --- | --- | --- |
-| `buttons` | `bigint` | Mask passed to `watchInput` |
-| `player` | `Player` | Whoever used the button |
+| `player` | [Player](../reference/game-types.mdx#player) | Source of the input |
 | `pressed` | `bigint` | Buttons that went down |
-| `released` | `bigint` | Third callback argument, buttons that went up |
+| `released` | `bigint` | Buttons that went up |
 
 ## Watch for
 

@@ -1,0 +1,55 @@
+---
+title: Player and input types
+description: TypeScript fields and return types for the game mode patterns.
+---
+
+## players()
+
+`players(): Connection[]` returns occupied slots in slot order, including bots and reserved seats.
+
+[List connected players](../patterns/players.mdx)
+
+## Connection
+
+Each entry in `players()` has these read-only fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `player` | [Player](#player) | Server player for this slot |
+| `name` | `string` | Display name |
+| `steamId` | `bigint` | Steam account ID or `0n` for a bot |
+| `bot` | `boolean` | A bot occupies this slot |
+| `ready` | `boolean` | Human finished joining, or a bot. False while away |
+| `away` | `boolean` | Disconnected client with a reserved seat |
+| `generation` | `number` | Changes when a different occupant takes the slot |
+| `roles` | `ModRole[]` | Permissions the host granted this player |
+
+`ModRole` can be `'developer'`, `'tester'`, `'leader'` or `'unspecified'`.
+
+## Player
+
+`readonly slot: number` identifies the server slot. A returning player keeps the same
+`generation` while the server holds their seat.
+
+| Selected methods | Returns | Use |
+| --- | --- | --- |
+| `connection()` | [Connection](#connection) or `undefined` | Look up the current occupant |
+| `chat(text: string)` | `boolean` | Send a private chat line |
+| `pawn()` | `Pawn` or `undefined` | Read the current hero |
+
+[Read a hero’s state](../guides/players.mdx) · [Handle a slash command](../patterns/chat.mdx)
+
+## Buttons
+
+Each field is a `bigint` mask. Combine masks with `|` and test them with `&`.
+
+| Action | Fields |
+| --- | --- |
+| Combat | `attack`, `altFire`, `reload`, `melee`, `parry` |
+| Movement | `jump`, `crouch`, `dash` |
+| Interact | `use` |
+| Abilities | `ability1`, `ability2`, `ability3`, `ultimate` |
+| Active items | `item1`, `item2`, `item3`, `item4` |
+| Spectating | `specNext`, `specPrev`, `specMode`, `specToggleTeam` |
+
+[Handle a button press](../patterns/input.mdx)
