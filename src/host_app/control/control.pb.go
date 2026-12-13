@@ -71,6 +71,7 @@ type ControlRequest struct {
 	//	*ControlRequest_Answer
 	//	*ControlRequest_Controllers
 	//	*ControlRequest_Command
+	//	*ControlRequest_Release
 	Body isControlRequest_Body `protobuf_oneof:"body"`
 }
 
@@ -136,6 +137,13 @@ func (x *ControlRequest) GetCommand() string {
 	return ""
 }
 
+func (x *ControlRequest) GetRelease() *ReleasePlayers {
+	if x, ok := x.GetBody().(*ControlRequest_Release); ok {
+		return x.Release
+	}
+	return nil
+}
+
 type isControlRequest_Body interface {
 	isControlRequest_Body()
 }
@@ -179,6 +187,13 @@ type ControlRequest_Command struct {
 	Command string `protobuf:"bytes,7,opt,name=command,proto3,oneof"`
 }
 
+type ControlRequest_Release struct {
+	// Release disconnects every human player before the host stops, so the
+	// server restores the console variables it changed on each of them. The
+	// host answers with a Released event.
+	Release *ReleasePlayers `protobuf:"bytes,8,opt,name=release,proto3,oneof"`
+}
+
 func (*ControlRequest_Reload) isControlRequest_Body() {}
 
 func (*ControlRequest_Roles) isControlRequest_Body() {}
@@ -192,6 +207,8 @@ func (*ControlRequest_Answer) isControlRequest_Body() {}
 func (*ControlRequest_Controllers) isControlRequest_Body() {}
 
 func (*ControlRequest_Command) isControlRequest_Body() {}
+
+func (*ControlRequest_Release) isControlRequest_Body() {}
 
 // CommandFailed reports a ControlRequest.command that no running mod took.
 type CommandFailed struct {
@@ -373,6 +390,7 @@ type HostEvent struct {
 	//	*HostEvent_ControllersWanted
 	//	*HostEvent_Paused
 	//	*HostEvent_CommandFailed
+	//	*HostEvent_Released
 	Body isHostEvent_Body `protobuf_oneof:"body"`
 }
 
@@ -508,6 +526,13 @@ func (x *HostEvent) GetCommandFailed() *CommandFailed {
 	return nil
 }
 
+func (x *HostEvent) GetReleased() *PlayersReleased {
+	if x, ok := x.GetBody().(*HostEvent_Released); ok {
+		return x.Released
+	}
+	return nil
+}
+
 type isHostEvent_Body interface {
 	isHostEvent_Body()
 }
@@ -606,6 +631,11 @@ type HostEvent_CommandFailed struct {
 	CommandFailed *CommandFailed `protobuf:"bytes,18,opt,name=command_failed,json=commandFailed,proto3,oneof"`
 }
 
+type HostEvent_Released struct {
+	// Released answers a Release request once every human is disconnected.
+	Released *PlayersReleased `protobuf:"bytes,19,opt,name=released,proto3,oneof"`
+}
+
 func (*HostEvent_Started) isHostEvent_Body() {}
 
 func (*HostEvent_Log) isHostEvent_Body() {}
@@ -639,6 +669,39 @@ func (*HostEvent_ControllersWanted) isHostEvent_Body() {}
 func (*HostEvent_Paused) isHostEvent_Body() {}
 
 func (*HostEvent_CommandFailed) isHostEvent_Body() {}
+
+func (*HostEvent_Released) isHostEvent_Body() {}
+
+// ReleasePlayers asks the host to disconnect every human player.
+type ReleasePlayers struct {
+	unknownFields []byte
+}
+
+func (x *ReleasePlayers) Reset() {
+	*x = ReleasePlayers{}
+}
+
+func (*ReleasePlayers) ProtoMessage() {}
+
+// PlayersReleased reports the humans a Release request disconnected.
+type PlayersReleased struct {
+	unknownFields []byte
+	// Count is the number of humans disconnected.
+	Count int32 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+}
+
+func (x *PlayersReleased) Reset() {
+	*x = PlayersReleased{}
+}
+
+func (*PlayersReleased) ProtoMessage() {}
+
+func (x *PlayersReleased) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
 
 // PlayerChat is a line a player said in chat, to everyone or to their team.
 type PlayerChat struct {
@@ -1466,6 +1529,19 @@ func (m *ControlRequest_Command) CloneOneofVT() isControlRequest_Body {
 	return m.CloneVT()
 }
 
+func (m *ControlRequest_Release) CloneVT() *ControlRequest_Release {
+	if m == nil {
+		return (*ControlRequest_Release)(nil)
+	}
+	r := new(ControlRequest_Release)
+	r.Release = protobuf_go_lite.CloneVTValue(m.Release)
+	return r
+}
+
+func (m *ControlRequest_Release) CloneOneofVT() isControlRequest_Body {
+	return m.CloneVT()
+}
+
 func (m *CommandFailed) CloneVT() *CommandFailed {
 	if m == nil {
 		return (*CommandFailed)(nil)
@@ -1774,6 +1850,50 @@ func (m *HostEvent_CommandFailed) CloneVT() *HostEvent_CommandFailed {
 }
 
 func (m *HostEvent_CommandFailed) CloneOneofVT() isHostEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *HostEvent_Released) CloneVT() *HostEvent_Released {
+	if m == nil {
+		return (*HostEvent_Released)(nil)
+	}
+	r := new(HostEvent_Released)
+	r.Released = protobuf_go_lite.CloneVTValue(m.Released)
+	return r
+}
+
+func (m *HostEvent_Released) CloneOneofVT() isHostEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *ReleasePlayers) CloneVT() *ReleasePlayers {
+	if m == nil {
+		return (*ReleasePlayers)(nil)
+	}
+	r := new(ReleasePlayers)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ReleasePlayers) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlayersReleased) CloneVT() *PlayersReleased {
+	if m == nil {
+		return (*PlayersReleased)(nil)
+	}
+	r := new(PlayersReleased)
+	r.Count = m.Count
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlayersReleased) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -2265,6 +2385,23 @@ func (this *ControlRequest_Command) EqualVT(thatIface isControlRequest_Body) boo
 	return true
 }
 
+func (this *ControlRequest_Release) EqualVT(thatIface isControlRequest_Body) bool {
+	that, ok := thatIface.(*ControlRequest_Release)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Release, that.Release, func() *ReleasePlayers { return &ReleasePlayers{} }) {
+		return false
+	}
+	return true
+}
+
 func (this *CommandFailed) EqualVT(that *CommandFailed) bool {
 	if this == that {
 		return true
@@ -2683,6 +2820,60 @@ func (this *HostEvent_CommandFailed) EqualVT(thatIface isHostEvent_Body) bool {
 		return false
 	}
 	return true
+}
+
+func (this *HostEvent_Released) EqualVT(thatIface isHostEvent_Body) bool {
+	that, ok := thatIface.(*HostEvent_Released)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Released, that.Released, func() *PlayersReleased { return &PlayersReleased{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *ReleasePlayers) EqualVT(that *ReleasePlayers) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ReleasePlayers) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ReleasePlayers)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlayersReleased) EqualVT(that *PlayersReleased) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Count != that.Count {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlayersReleased) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlayersReleased)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
 }
 
 func (this *PlayerChat) EqualVT(that *PlayerChat) bool {
@@ -3251,6 +3442,10 @@ func (x *ControlRequest) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("command")
 			s.WriteString(ov.Command)
+		case *ControlRequest_Release:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("release")
+			ov.Release.MarshalProtoJSON(s.WithField("release"))
 		}
 	}
 	s.WriteObjectEnd()
@@ -3329,6 +3524,15 @@ func (x *ControlRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			ov := &ControlRequest_Command{}
 			x.Body = ov
 			ov.Command = s.ReadString()
+		case "release":
+			ov := &ControlRequest_Release{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Release = nil
+				return
+			}
+			ov.Release = &ReleasePlayers{}
+			ov.Release.UnmarshalProtoJSON(s.WithField("release", true))
 		}
 	})
 }
@@ -3648,6 +3852,10 @@ func (x *HostEvent) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("commandFailed")
 			ov.CommandFailed.MarshalProtoJSON(s.WithField("commandFailed"))
+		case *HostEvent_Released:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("released")
+			ov.Released.MarshalProtoJSON(s.WithField("released"))
 		}
 	}
 	s.WriteObjectEnd()
@@ -3820,12 +4028,93 @@ func (x *HostEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.CommandFailed = &CommandFailed{}
 			ov.CommandFailed.UnmarshalProtoJSON(s.WithField("command_failed", true))
+		case "released":
+			ov := &HostEvent_Released{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Released = nil
+				return
+			}
+			ov.Released = &PlayersReleased{}
+			ov.Released.UnmarshalProtoJSON(s.WithField("released", true))
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the HostEvent from JSON.
 func (x *HostEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ReleasePlayers message to JSON.
+func (x *ReleasePlayers) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ReleasePlayers to JSON.
+func (x *ReleasePlayers) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ReleasePlayers message from JSON.
+func (x *ReleasePlayers) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		// no fields
+	})
+}
+
+// UnmarshalJSON unmarshals the ReleasePlayers from JSON.
+func (x *ReleasePlayers) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlayersReleased message to JSON.
+func (x *PlayersReleased) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Count != 0 || s.HasField("count") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("count")
+		s.WriteInt32(x.Count)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlayersReleased to JSON.
+func (x *PlayersReleased) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlayersReleased message from JSON.
+func (x *PlayersReleased) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "count":
+			s.AddField("count")
+			x.Count = s.ReadInt32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlayersReleased from JSON.
+func (x *PlayersReleased) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -5167,6 +5456,30 @@ func (m *ControlRequest_Command) MarshalToSizedBufferVT(dAtA []byte) (int, error
 	return len(dAtA) - i, nil
 }
 
+func (m *ControlRequest_Release) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ControlRequest_Release) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Release != nil {
+		size, err := m.Release.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x42
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x42
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *CommandFailed) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5808,6 +6121,103 @@ func (m *HostEvent_CommandFailed) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 		dAtA[i] = 0x1
 		i--
 		dAtA[i] = 0x92
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *HostEvent_Released) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HostEvent_Released) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Released != nil {
+		size, err := m.Released.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x9a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x9a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ReleasePlayers) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ReleasePlayers) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ReleasePlayers) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlayersReleased) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlayersReleased) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlayersReleased) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Count != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Count))
+		i--
+		dAtA[i] = 0x8
 	}
 	return len(dAtA) - i, nil
 }
@@ -6837,6 +7247,21 @@ func (m *ControlRequest_Command) SizeVT() (n int) {
 	return n
 }
 
+func (m *ControlRequest_Release) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Release != nil {
+		l = m.Release.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
 func (m *CommandFailed) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -7157,6 +7582,42 @@ func (m *HostEvent_CommandFailed) SizeVT() (n int) {
 	return n
 }
 
+func (m *HostEvent_Released) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Released != nil {
+		l = m.Released.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	} else {
+		n += 3
+	}
+	return n
+}
+
+func (m *ReleasePlayers) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlayersReleased) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Count)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *PlayerChat) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -7473,6 +7934,13 @@ func (x *ControlRequest) MarshalProtoText() string {
 	case *ControlRequest_Command:
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "command")
 		protobuf_go_lite.TextWriteString(&sb, body.Command)
+	case *ControlRequest_Release:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "release")
+		if body.Release == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &ReleasePlayers{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Release)
+		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -7707,11 +8175,48 @@ func (x *HostEvent) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.CommandFailed)
 		}
+	case *HostEvent_Released:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "released")
+		if body.Released == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlayersReleased{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Released)
+		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *HostEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ReleasePlayers) MarshalProtoText() string {
+	if x == nil {
+		return "ReleasePlayers {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	protobuf_go_lite.TextStartMessage(&sb, "ReleasePlayers")
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ReleasePlayers) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlayersReleased) MarshalProtoText() string {
+	if x == nil {
+		return "PlayersReleased {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlayersReleased")
+	if x.Count != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "count")
+		protobuf_go_lite.TextWriteInt(&sb, x.Count)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlayersReleased) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -8348,6 +8853,26 @@ func (m *ControlRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Body = &ControlRequest_Command{Command: v}
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Release", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*ControlRequest_Release); ok {
+				if err := oneof.Release.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &ReleasePlayers{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &ControlRequest_Release{Release: v}
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -9019,6 +9544,121 @@ func (m *HostEvent) UnmarshalVT(dAtA []byte) error {
 				m.Body = &HostEvent_CommandFailed{CommandFailed: v}
 			}
 			iNdEx = postIndex
+		case 19:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Released", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*HostEvent_Released); ok {
+				if err := oneof.Released.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlayersReleased{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &HostEvent_Released{Released: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ReleasePlayers) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ReleasePlayers: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ReleasePlayers: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlayersReleased) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlayersReleased: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlayersReleased: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Count", wireType)
+			}
+			m.Count = 0
+			m.Count, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

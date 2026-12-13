@@ -22,6 +22,7 @@
 #include "google/protobuf/io/coded_stream.h"
 #include "google/protobuf/arena.h"
 #include "google/protobuf/arenastring.h"
+#include "google/protobuf/generated_message_bases.h"
 #include "google/protobuf/generated_message_tctable_decl.h"
 #include "google/protobuf/generated_message_util.h"
 #include "google/protobuf/metadata_lite.h"
@@ -136,6 +137,14 @@ class PlayerMessage;
 struct PlayerMessageDefaultTypeInternal;
 extern PlayerMessageDefaultTypeInternal _PlayerMessage_default_instance_;
 extern const ::google::protobuf::internal::ClassDataFull PlayerMessage_class_data_;
+class PlayersReleased;
+struct PlayersReleasedDefaultTypeInternal;
+extern PlayersReleasedDefaultTypeInternal _PlayersReleased_default_instance_;
+extern const ::google::protobuf::internal::ClassDataFull PlayersReleased_class_data_;
+class ReleasePlayers;
+struct ReleasePlayersDefaultTypeInternal;
+extern ReleasePlayersDefaultTypeInternal _ReleasePlayers_default_instance_;
+extern const ::google::protobuf::internal::ClassDataFull ReleasePlayers_class_data_;
 class ReloadRequest;
 struct ReloadRequestDefaultTypeInternal;
 extern ReloadRequestDefaultTypeInternal _ReloadRequest_default_instance_;
@@ -276,7 +285,7 @@ class ServiceResult final : public ::google::protobuf::Message
     return *reinterpret_cast<const ServiceResult*>(
         &_ServiceResult_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 19;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(ServiceResult& a, ServiceResult& b) { a.Swap(&b); }
   inline void Swap(ServiceResult* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -488,7 +497,7 @@ class ServiceReply final : public ::google::protobuf::Message
     return *reinterpret_cast<const ServiceReply*>(
         &_ServiceReply_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 20;
   friend void swap(ServiceReply& a, ServiceReply& b) { a.Swap(&b); }
   inline void Swap(ServiceReply* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -768,7 +777,7 @@ class ServiceCall final : public ::google::protobuf::Message
     return *reinterpret_cast<const ServiceCall*>(
         &_ServiceCall_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 23;
+  static constexpr int kIndexInFileMessages = 25;
   friend void swap(ServiceCall& a, ServiceCall& b) { a.Swap(&b); }
   inline void Swap(ServiceCall* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1026,7 +1035,7 @@ class ServiceAnswer final : public ::google::protobuf::Message
     return *reinterpret_cast<const ServiceAnswer*>(
         &_ServiceAnswer_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 24;
+  static constexpr int kIndexInFileMessages = 26;
   friend void swap(ServiceAnswer& a, ServiceAnswer& b) { a.Swap(&b); }
   inline void Swap(ServiceAnswer* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1250,7 +1259,7 @@ class ServerReady final : public ::google::protobuf::Message
     return *reinterpret_cast<const ServerReady*>(
         &_ServerReady_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(ServerReady& a, ServerReady& b) { a.Swap(&b); }
   inline void Swap(ServerReady* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1585,6 +1594,330 @@ class ReloadRequest final : public ::google::protobuf::Message
 extern const ::google::protobuf::internal::ClassDataFull ReloadRequest_class_data_;
 // -------------------------------------------------------------------
 
+class ReleasePlayers final : public ::google::protobuf::internal::ZeroFieldsBase
+/* @@protoc_insertion_point(class_definition:modlock.host_app.control.ReleasePlayers) */ {
+ public:
+  inline ReleasePlayers() : ReleasePlayers(nullptr) {}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ReleasePlayers* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ReleasePlayers));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ReleasePlayers(::google::protobuf::internal::ConstantInitialized);
+
+  inline ReleasePlayers(const ReleasePlayers& from) : ReleasePlayers(nullptr, from) {}
+  inline ReleasePlayers(ReleasePlayers&& from) noexcept
+      : ReleasePlayers(nullptr, ::std::move(from)) {}
+  inline ReleasePlayers& operator=(const ReleasePlayers& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ReleasePlayers& operator=(ReleasePlayers&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ReleasePlayers& default_instance() {
+    return *reinterpret_cast<const ReleasePlayers*>(
+        &_ReleasePlayers_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 6;
+  friend void swap(ReleasePlayers& a, ReleasePlayers& b) { a.Swap(&b); }
+  inline void Swap(ReleasePlayers* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ReleasePlayers* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ReleasePlayers* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::internal::ZeroFieldsBase::DefaultConstruct<ReleasePlayers>(arena);
+  }
+  using ::google::protobuf::internal::ZeroFieldsBase::CopyFrom;
+  inline void CopyFrom(const ReleasePlayers& from) {
+    ::google::protobuf::internal::ZeroFieldsBase::CopyImpl(*this, from);
+  }
+  using ::google::protobuf::internal::ZeroFieldsBase::MergeFrom;
+  void MergeFrom(const ReleasePlayers& from) {
+    ::google::protobuf::internal::ZeroFieldsBase::MergeImpl(*this, from);
+  }
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.host_app.control.ReleasePlayers"; }
+
+  explicit ReleasePlayers(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ReleasePlayers(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ReleasePlayers& from);
+  ReleasePlayers(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ReleasePlayers&& from) noexcept
+      : ReleasePlayers(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  // @@protoc_insertion_point(class_scope:modlock.host_app.control.ReleasePlayers)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 0,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto;
+};
+
+extern const ::google::protobuf::internal::ClassDataFull ReleasePlayers_class_data_;
+// -------------------------------------------------------------------
+
+class PlayersReleased final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.host_app.control.PlayersReleased) */ {
+ public:
+  inline PlayersReleased() : PlayersReleased(nullptr) {}
+  ~PlayersReleased() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(PlayersReleased* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(PlayersReleased));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR PlayersReleased(::google::protobuf::internal::ConstantInitialized);
+
+  inline PlayersReleased(const PlayersReleased& from) : PlayersReleased(nullptr, from) {}
+  inline PlayersReleased(PlayersReleased&& from) noexcept
+      : PlayersReleased(nullptr, ::std::move(from)) {}
+  inline PlayersReleased& operator=(const PlayersReleased& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline PlayersReleased& operator=(PlayersReleased&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const PlayersReleased& default_instance() {
+    return *reinterpret_cast<const PlayersReleased*>(
+        &_PlayersReleased_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 7;
+  friend void swap(PlayersReleased& a, PlayersReleased& b) { a.Swap(&b); }
+  inline void Swap(PlayersReleased* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(PlayersReleased* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  PlayersReleased* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<PlayersReleased>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const PlayersReleased& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const PlayersReleased& from) { PlayersReleased::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(PlayersReleased* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.host_app.control.PlayersReleased"; }
+
+  explicit PlayersReleased(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  PlayersReleased(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const PlayersReleased& from);
+  PlayersReleased(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, PlayersReleased&& from) noexcept
+      : PlayersReleased(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kCountFieldNumber = 1,
+  };
+  // int32 count = 1;
+  void clear_count() ;
+  ::int32_t count() const;
+  void set_count(::int32_t value);
+
+  private:
+  ::int32_t _internal_count() const;
+  void _internal_set_count(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.host_app.control.PlayersReleased)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const PlayersReleased& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::int32_t count_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto;
+};
+
+extern const ::google::protobuf::internal::ClassDataFull PlayersReleased_class_data_;
+// -------------------------------------------------------------------
+
 class PlayerMessage final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.host_app.control.PlayerMessage) */ {
  public:
@@ -1640,7 +1973,7 @@ class PlayerMessage final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerMessage*>(
         &_PlayerMessage_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(PlayerMessage& a, PlayerMessage& b) { a.Swap(&b); }
   inline void Swap(PlayerMessage* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1893,7 +2226,7 @@ class PlayerLeft final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerLeft*>(
         &_PlayerLeft_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(PlayerLeft& a, PlayerLeft& b) { a.Swap(&b); }
   inline void Swap(PlayerLeft* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2083,7 +2416,7 @@ class PlayerJoined final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerJoined*>(
         &_PlayerJoined_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(PlayerJoined& a, PlayerJoined& b) { a.Swap(&b); }
   inline void Swap(PlayerJoined* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2331,7 +2664,7 @@ class PlayerChat final : public ::google::protobuf::Message
     return *reinterpret_cast<const PlayerChat*>(
         &_PlayerChat_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 8;
   friend void swap(PlayerChat& a, PlayerChat& b) { a.Swap(&b); }
   inline void Swap(PlayerChat* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2555,7 +2888,7 @@ class ModStarted final : public ::google::protobuf::Message
     return *reinterpret_cast<const ModStarted*>(
         &_ModStarted_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 9;
   friend void swap(ModStarted& a, ModStarted& b) { a.Swap(&b); }
   inline void Swap(ModStarted* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2762,7 +3095,7 @@ class ModLog final : public ::google::protobuf::Message
     return *reinterpret_cast<const ModLog*>(
         &_ModLog_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 10;
   friend void swap(ModLog& a, ModLog& b) { a.Swap(&b); }
   inline void Swap(ModLog* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2974,7 +3307,7 @@ class ModFailed final : public ::google::protobuf::Message
     return *reinterpret_cast<const ModFailed*>(
         &_ModFailed_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(ModFailed& a, ModFailed& b) { a.Swap(&b); }
   inline void Swap(ModFailed* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3695,7 +4028,7 @@ class GamePaused final : public ::google::protobuf::Message
     return *reinterpret_cast<const GamePaused*>(
         &_GamePaused_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(GamePaused& a, GamePaused& b) { a.Swap(&b); }
   inline void Swap(GamePaused* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3885,7 +4218,7 @@ class Forward final : public ::google::protobuf::Message
     return *reinterpret_cast<const Forward*>(
         &_Forward_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 21;
+  static constexpr int kIndexInFileMessages = 23;
   friend void swap(Forward& a, Forward& b) { a.Swap(&b); }
   inline void Swap(Forward* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4114,7 +4447,7 @@ class Fixture final : public ::google::protobuf::Message
     return *reinterpret_cast<const Fixture*>(
         &_Fixture_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 22;
   friend void swap(Fixture& a, Fixture& b) { a.Swap(&b); }
   inline void Swap(Fixture* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4589,7 +4922,7 @@ class Fixtures final : public ::google::protobuf::Message
     return *reinterpret_cast<const Fixtures*>(
         &_Fixtures_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 22;
+  static constexpr int kIndexInFileMessages = 24;
   friend void swap(Fixtures& a, Fixtures& b) { a.Swap(&b); }
   inline void Swap(Fixtures* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4805,7 +5138,7 @@ class ModCalls final : public ::google::protobuf::Message
     return *reinterpret_cast<const ModCalls*>(
         &_ModCalls_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 10;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(ModCalls& a, ModCalls& b) { a.Swap(&b); }
   inline void Swap(ModCalls* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5017,7 +5350,7 @@ class ModSlowFrame final : public ::google::protobuf::Message
     return *reinterpret_cast<const ModSlowFrame*>(
         &_ModSlowFrame_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(ModSlowFrame& a, ModSlowFrame& b) { a.Swap(&b); }
   inline void Swap(ModSlowFrame* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5237,6 +5570,7 @@ class ControlRequest final : public ::google::protobuf::Message
     kAnswer = 5,
     kControllers = 6,
     kCommand = 7,
+    kRelease = 8,
     BODY_NOT_SET = 0,
   };
   static constexpr int kIndexInFileMessages = 0;
@@ -5333,6 +5667,7 @@ class ControlRequest final : public ::google::protobuf::Message
     kAnswerFieldNumber = 5,
     kControllersFieldNumber = 6,
     kCommandFieldNumber = 7,
+    kReleaseFieldNumber = 8,
   };
   // .modlock.host_app.control.ReloadRequest reload = 1;
   bool has_reload() const;
@@ -5464,6 +5799,25 @@ class ControlRequest final : public ::google::protobuf::Message
   ::std::string* PROTOBUF_NONNULL _internal_mutable_command();
 
   public:
+  // .modlock.host_app.control.ReleasePlayers release = 8;
+  bool has_release() const;
+  private:
+  bool _internal_has_release() const;
+
+  public:
+  void clear_release() ;
+  const ::modlock::host_app::control::ReleasePlayers& release() const;
+  [[nodiscard]] ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE release_release();
+  ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NONNULL mutable_release();
+  void set_allocated_release(::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_release(::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE value);
+  ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE unsafe_arena_release_release();
+
+  private:
+  const ::modlock::host_app::control::ReleasePlayers& _internal_release() const;
+  ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NONNULL _internal_mutable_release();
+
+  public:
   void clear_body();
   BodyCase body_case() const;
   // @@protoc_insertion_point(class_scope:modlock.host_app.control.ControlRequest)
@@ -5476,11 +5830,12 @@ class ControlRequest final : public ::google::protobuf::Message
   void set_has_answer();
   void set_has_controllers();
   void set_has_command();
+  void set_has_release();
   inline bool has_body() const;
   inline void clear_has_body();
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<0, 7,
-                                   6, 55,
+  static const ::google::protobuf::internal::TcParseTable<0, 8,
+                                   7, 63,
                                    2>
       _table_;
 
@@ -5509,6 +5864,7 @@ class ControlRequest final : public ::google::protobuf::Message
       ::google::protobuf::Message* PROTOBUF_NULLABLE answer_;
       ::google::protobuf::Message* PROTOBUF_NULLABLE controllers_;
       ::google::protobuf::internal::ArenaStringPtr command_;
+      ::google::protobuf::Message* PROTOBUF_NULLABLE release_;
     } body_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::uint32_t _oneof_case_[1];
@@ -5576,7 +5932,7 @@ class UiChanged final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiChanged*>(
         &_UiChanged_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(UiChanged& a, UiChanged& b) { a.Swap(&b); }
   inline void Swap(UiChanged* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5818,6 +6174,7 @@ class HostEvent final : public ::google::protobuf::Message
     kControllersWanted = 15,
     kPaused = 17,
     kCommandFailed = 18,
+    kReleased = 19,
     BODY_NOT_SET = 0,
   };
   static constexpr int kIndexInFileMessages = 5;
@@ -5924,6 +6281,7 @@ class HostEvent final : public ::google::protobuf::Message
     kControllersWantedFieldNumber = 15,
     kPausedFieldNumber = 17,
     kCommandFailedFieldNumber = 18,
+    kReleasedFieldNumber = 19,
   };
   // .modlock.host_app.control.ModStarted started = 1;
   bool has_started() const;
@@ -6248,6 +6606,25 @@ class HostEvent final : public ::google::protobuf::Message
   ::modlock::host_app::control::CommandFailed* PROTOBUF_NONNULL _internal_mutable_command_failed();
 
   public:
+  // .modlock.host_app.control.PlayersReleased released = 19;
+  bool has_released() const;
+  private:
+  bool _internal_has_released() const;
+
+  public:
+  void clear_released() ;
+  const ::modlock::host_app::control::PlayersReleased& released() const;
+  [[nodiscard]] ::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE release_released();
+  ::modlock::host_app::control::PlayersReleased* PROTOBUF_NONNULL mutable_released();
+  void set_allocated_released(::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_released(::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE value);
+  ::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE unsafe_arena_release_released();
+
+  private:
+  const ::modlock::host_app::control::PlayersReleased& _internal_released() const;
+  ::modlock::host_app::control::PlayersReleased* PROTOBUF_NONNULL _internal_mutable_released();
+
+  public:
   void clear_body();
   BodyCase body_case() const;
   // @@protoc_insertion_point(class_scope:modlock.host_app.control.HostEvent)
@@ -6270,11 +6647,12 @@ class HostEvent final : public ::google::protobuf::Message
   void set_has_controllers_wanted();
   void set_has_paused();
   void set_has_command_failed();
+  void set_has_released();
   inline bool has_body() const;
   inline void clear_has_body();
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<0, 17,
-                                   17, 0,
+  static const ::google::protobuf::internal::TcParseTable<0, 18,
+                                   18, 0,
                                    2>
       _table_;
 
@@ -6313,6 +6691,7 @@ class HostEvent final : public ::google::protobuf::Message
       ::google::protobuf::Message* PROTOBUF_NULLABLE controllers_wanted_;
       ::google::protobuf::Message* PROTOBUF_NULLABLE paused_;
       ::google::protobuf::Message* PROTOBUF_NULLABLE command_failed_;
+      ::google::protobuf::Message* PROTOBUF_NULLABLE released_;
     } body_;
     ::google::protobuf::internal::CachedSize _cached_size_;
     ::uint32_t _oneof_case_[1];
@@ -6887,6 +7266,88 @@ inline void ControlRequest::set_allocated_command(::std::string* PROTOBUF_NULLAB
     _impl_.body_.command_.InitAllocated(value, GetArena());
   }
   // @@protoc_insertion_point(field_set_allocated:modlock.host_app.control.ControlRequest.command)
+}
+
+// .modlock.host_app.control.ReleasePlayers release = 8;
+inline bool ControlRequest::has_release() const {
+  return body_case() == kRelease;
+}
+inline bool ControlRequest::_internal_has_release() const {
+  return body_case() == kRelease;
+}
+inline void ControlRequest::set_has_release() {
+  _impl_._oneof_case_[0] = kRelease;
+}
+inline void ControlRequest::clear_release() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (body_case() == kRelease) {
+    if (GetArena() == nullptr) {
+      delete _impl_.body_.release_;
+    } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+      ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.body_.release_);
+    }
+    clear_has_body();
+  }
+}
+inline ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE ControlRequest::release_release() {
+  // @@protoc_insertion_point(field_release:modlock.host_app.control.ControlRequest.release)
+  if (body_case() == kRelease) {
+    clear_has_body();
+    auto* temp = reinterpret_cast<::modlock::host_app::control::ReleasePlayers*>(_impl_.body_.release_);
+    if (GetArena() != nullptr) {
+      temp = ::google::protobuf::internal::DuplicateIfNonNull(temp);
+    }
+    _impl_.body_.release_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline const ::modlock::host_app::control::ReleasePlayers& ControlRequest::_internal_release() const {
+  return body_case() == kRelease ? static_cast<const ::modlock::host_app::control::ReleasePlayers&>(*reinterpret_cast<::modlock::host_app::control::ReleasePlayers*>(_impl_.body_.release_))
+                     : reinterpret_cast<const ::modlock::host_app::control::ReleasePlayers&>(::modlock::host_app::control::_ReleasePlayers_default_instance_);
+}
+inline const ::modlock::host_app::control::ReleasePlayers& ControlRequest::release() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.host_app.control.ControlRequest.release)
+  return _internal_release();
+}
+inline ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE ControlRequest::unsafe_arena_release_release() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:modlock.host_app.control.ControlRequest.release)
+  if (body_case() == kRelease) {
+    clear_has_body();
+    auto* temp = reinterpret_cast<::modlock::host_app::control::ReleasePlayers*>(_impl_.body_.release_);
+    _impl_.body_.release_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline void ControlRequest::unsafe_arena_set_allocated_release(
+    ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE value) {
+  // We rely on the oneof clear method to free the earlier contents
+  // of this oneof. We can directly use the pointer we're given to
+  // set the new value.
+  clear_body();
+  if (value) {
+    set_has_release();
+    _impl_.body_.release_ = reinterpret_cast<::google::protobuf::Message*>(value);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.host_app.control.ControlRequest.release)
+}
+inline ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NONNULL ControlRequest::_internal_mutable_release() {
+  if (body_case() != kRelease) {
+    clear_body();
+    set_has_release();
+    _impl_.body_.release_ = reinterpret_cast<::google::protobuf::Message*>(
+        ::google::protobuf::Message::DefaultConstruct<::modlock::host_app::control::ReleasePlayers>(GetArena()));
+  }
+  return reinterpret_cast<::modlock::host_app::control::ReleasePlayers*>(_impl_.body_.release_);
+}
+inline ::modlock::host_app::control::ReleasePlayers* PROTOBUF_NONNULL ControlRequest::mutable_release()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::modlock::host_app::control::ReleasePlayers* _msg = _internal_mutable_release();
+  // @@protoc_insertion_point(field_mutable:modlock.host_app.control.ControlRequest.release)
+  return _msg;
 }
 
 inline bool ControlRequest::has_body() const {
@@ -9081,6 +9542,88 @@ inline ::modlock::host_app::control::CommandFailed* PROTOBUF_NONNULL HostEvent::
   return _msg;
 }
 
+// .modlock.host_app.control.PlayersReleased released = 19;
+inline bool HostEvent::has_released() const {
+  return body_case() == kReleased;
+}
+inline bool HostEvent::_internal_has_released() const {
+  return body_case() == kReleased;
+}
+inline void HostEvent::set_has_released() {
+  _impl_._oneof_case_[0] = kReleased;
+}
+inline void HostEvent::clear_released() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (body_case() == kReleased) {
+    if (GetArena() == nullptr) {
+      delete _impl_.body_.released_;
+    } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+      ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.body_.released_);
+    }
+    clear_has_body();
+  }
+}
+inline ::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE HostEvent::release_released() {
+  // @@protoc_insertion_point(field_release:modlock.host_app.control.HostEvent.released)
+  if (body_case() == kReleased) {
+    clear_has_body();
+    auto* temp = reinterpret_cast<::modlock::host_app::control::PlayersReleased*>(_impl_.body_.released_);
+    if (GetArena() != nullptr) {
+      temp = ::google::protobuf::internal::DuplicateIfNonNull(temp);
+    }
+    _impl_.body_.released_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline const ::modlock::host_app::control::PlayersReleased& HostEvent::_internal_released() const {
+  return body_case() == kReleased ? static_cast<const ::modlock::host_app::control::PlayersReleased&>(*reinterpret_cast<::modlock::host_app::control::PlayersReleased*>(_impl_.body_.released_))
+                     : reinterpret_cast<const ::modlock::host_app::control::PlayersReleased&>(::modlock::host_app::control::_PlayersReleased_default_instance_);
+}
+inline const ::modlock::host_app::control::PlayersReleased& HostEvent::released() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.host_app.control.HostEvent.released)
+  return _internal_released();
+}
+inline ::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE HostEvent::unsafe_arena_release_released() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:modlock.host_app.control.HostEvent.released)
+  if (body_case() == kReleased) {
+    clear_has_body();
+    auto* temp = reinterpret_cast<::modlock::host_app::control::PlayersReleased*>(_impl_.body_.released_);
+    _impl_.body_.released_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline void HostEvent::unsafe_arena_set_allocated_released(
+    ::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE value) {
+  // We rely on the oneof clear method to free the earlier contents
+  // of this oneof. We can directly use the pointer we're given to
+  // set the new value.
+  clear_body();
+  if (value) {
+    set_has_released();
+    _impl_.body_.released_ = reinterpret_cast<::google::protobuf::Message*>(value);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.host_app.control.HostEvent.released)
+}
+inline ::modlock::host_app::control::PlayersReleased* PROTOBUF_NONNULL HostEvent::_internal_mutable_released() {
+  if (body_case() != kReleased) {
+    clear_body();
+    set_has_released();
+    _impl_.body_.released_ = reinterpret_cast<::google::protobuf::Message*>(
+        ::google::protobuf::Message::DefaultConstruct<::modlock::host_app::control::PlayersReleased>(GetArena()));
+  }
+  return reinterpret_cast<::modlock::host_app::control::PlayersReleased*>(_impl_.body_.released_);
+}
+inline ::modlock::host_app::control::PlayersReleased* PROTOBUF_NONNULL HostEvent::mutable_released()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::modlock::host_app::control::PlayersReleased* _msg = _internal_mutable_released();
+  // @@protoc_insertion_point(field_mutable:modlock.host_app.control.HostEvent.released)
+  return _msg;
+}
+
 inline bool HostEvent::has_body() const {
   return body_case() != BODY_NOT_SET;
 }
@@ -9090,6 +9633,39 @@ inline void HostEvent::clear_has_body() {
 inline HostEvent::BodyCase HostEvent::body_case() const {
   return HostEvent::BodyCase(_impl_._oneof_case_[0]);
 }
+// -------------------------------------------------------------------
+
+// ReleasePlayers
+
+// -------------------------------------------------------------------
+
+// PlayersReleased
+
+// int32 count = 1;
+inline void PlayersReleased::clear_count() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.count_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::int32_t PlayersReleased::count() const {
+  // @@protoc_insertion_point(field_get:modlock.host_app.control.PlayersReleased.count)
+  return _internal_count();
+}
+inline void PlayersReleased::set_count(::int32_t value) {
+  _internal_set_count(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.host_app.control.PlayersReleased.count)
+}
+inline ::int32_t PlayersReleased::_internal_count() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.count_;
+}
+inline void PlayersReleased::_internal_set_count(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.count_ = value;
+}
+
 // -------------------------------------------------------------------
 
 // PlayerChat

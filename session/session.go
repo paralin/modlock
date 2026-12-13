@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/controllers"
@@ -52,6 +53,8 @@ type Session struct {
 	stopOnDone func() bool
 	// controlled is closed when the control link ends.
 	controlled chan struct{}
+	// released receives the host's answer to a release request.
+	released chan struct{}
 	// launched is set once the client launches or Stop begins, so the client
 	// launches at most once and never for a stopping session.
 	launched atomic.Bool
@@ -100,7 +103,7 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	}
 
 	// Stop the session when ctx ends, and pass the host's events on.
-	session := &Session{Executable: executable, control: link, host: host, controlled: make(chan struct{}), served: served, stopInterface: stopInterface}
+	session := &Session{Executable: executable, control: link, host: host, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
 	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
 	handle := session.handler(ctx, config, steam, screens)
 	go func() {
@@ -178,6 +181,14 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 		if call := event.GetServiceCall(); call != nil {
 			go answer(ctx, s.control, config.Answer, turns, call)
 			return
+		}
+
+		// Wake a Stop waiting for its players' release.
+		if event.GetReleased() != nil {
+			select {
+			case s.released <- struct{}{}:
+			default:
+			}
 		}
 
 		// Follow the event, launching the client at the first ready server.
@@ -265,13 +276,35 @@ func (s *Session) Wait() error {
 	return err
 }
 
-// Stop unmounts the mods from the player's game, then ends the host. The
-// unmount comes first because the game, once its server stops, holds
-// gameinfo.gi while it reloads its search paths; the running server and game
-// keep the package they loaded. A Ready event that arrives after Stop begins
-// launches no client, which would join a server about to end.
+// Stop unmounts the mods from the player's game, releases the players, then
+// ends the host. The unmount comes first because the game, once it leaves
+// the server, holds gameinfo.gi while it reloads its search paths; the
+// running server and game keep the package they loaded. The release lets the
+// server restore the console variables it changed on each player, which a
+// client keeps after the server is gone; Stop waits for it at most
+// releaseWait. A Ready event that arrives after Stop begins launches no
+// client, which would join a server about to end.
 func (s *Session) Stop() {
 	s.launched.Store(true)
 	s.stopInterface()
+	s.release()
 	s.host.Stop()
+}
+
+// releaseWait bounds how long Stop waits for the host to release its players.
+const releaseWait = time.Second
+
+// release asks the host to disconnect every human and waits for its answer,
+// the control link's end or releaseWait, whichever comes first.
+func (s *Session) release() {
+	ctx, cancel := context.WithTimeout(context.Background(), releaseWait)
+	defer cancel()
+	if s.control.Release(ctx) != nil {
+		return
+	}
+	select {
+	case <-s.released:
+	case <-s.controlled:
+	case <-ctx.Done():
+	}
 }

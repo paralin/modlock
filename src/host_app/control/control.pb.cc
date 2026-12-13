@@ -223,6 +223,49 @@ struct ReloadRequestDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ReloadRequestDefaultTypeInternal _ReloadRequest_default_instance_;
+template <typename>
+PROTOBUF_CONSTEXPR ReleasePlayers::ReleasePlayers(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(ReleasePlayers_class_data_.base()){}
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase() {
+}
+#endif  // PROTOBUF_CUSTOM_VTABLE
+struct ReleasePlayersDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR ReleasePlayersDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~ReleasePlayersDefaultTypeInternal() {}
+  union {
+    ReleasePlayers _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ReleasePlayersDefaultTypeInternal _ReleasePlayers_default_instance_;
+
+inline constexpr PlayersReleased::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        count_{0} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR PlayersReleased::PlayersReleased(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(PlayersReleased_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct PlayersReleasedDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR PlayersReleasedDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~PlayersReleasedDefaultTypeInternal() {}
+  union {
+    PlayersReleased _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 PlayersReleasedDefaultTypeInternal _PlayersReleased_default_instance_;
 
 inline constexpr PlayerMessage::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -820,6 +863,7 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::ControlRequest, _impl_.body_),
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::ControlRequest, _impl_.body_),
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::ControlRequest, _impl_.body_),
+        PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::ControlRequest, _impl_.body_),
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::CommandFailed, _impl_._has_bits_),
         5, // hasbit index offset
@@ -876,6 +920,13 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::HostEvent, _impl_.body_),
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::HostEvent, _impl_.body_),
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::HostEvent, _impl_.body_),
+        PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::HostEvent, _impl_.body_),
+        0x000, // bitmap
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::PlayersReleased, _impl_._has_bits_),
+        4, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::PlayersReleased, _impl_.count_),
+        0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::host_app::control::PlayerChat, _impl_._has_bits_),
         6, // hasbit index offset
@@ -1048,30 +1099,32 @@ const ::uint32_t
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::host_app::control::ControlRequest)},
-        {10, sizeof(::modlock::host_app::control::CommandFailed)},
-        {17, sizeof(::modlock::host_app::control::ModCall)},
-        {30, sizeof(::modlock::host_app::control::ModCallResult)},
-        {41, sizeof(::modlock::host_app::control::ReloadRequest)},
-        {46, sizeof(::modlock::host_app::control::HostEvent)},
-        {66, sizeof(::modlock::host_app::control::PlayerChat)},
-        {75, sizeof(::modlock::host_app::control::ModStarted)},
-        {82, sizeof(::modlock::host_app::control::ModLog)},
-        {89, sizeof(::modlock::host_app::control::ModFailed)},
-        {96, sizeof(::modlock::host_app::control::ModCalls)},
-        {103, sizeof(::modlock::host_app::control::ModSlowFrame)},
-        {110, sizeof(::modlock::host_app::control::PlayerJoined)},
-        {123, sizeof(::modlock::host_app::control::PlayerLeft)},
-        {128, sizeof(::modlock::host_app::control::PlayerMessage)},
-        {141, sizeof(::modlock::host_app::control::ServerReady)},
-        {146, sizeof(::modlock::host_app::control::UiChanged)},
-        {155, sizeof(::modlock::host_app::control::GamePaused)},
-        {160, sizeof(::modlock::host_app::control::ServiceReply)},
-        {175, sizeof(::modlock::host_app::control::ServiceResult)},
-        {182, sizeof(::modlock::host_app::control::Fixture)},
-        {195, sizeof(::modlock::host_app::control::Forward)},
-        {204, sizeof(::modlock::host_app::control::Fixtures)},
-        {211, sizeof(::modlock::host_app::control::ServiceCall)},
-        {224, sizeof(::modlock::host_app::control::ServiceAnswer)},
+        {11, sizeof(::modlock::host_app::control::CommandFailed)},
+        {18, sizeof(::modlock::host_app::control::ModCall)},
+        {31, sizeof(::modlock::host_app::control::ModCallResult)},
+        {42, sizeof(::modlock::host_app::control::ReloadRequest)},
+        {47, sizeof(::modlock::host_app::control::HostEvent)},
+        {68, sizeof(::modlock::host_app::control::ReleasePlayers)},
+        {69, sizeof(::modlock::host_app::control::PlayersReleased)},
+        {74, sizeof(::modlock::host_app::control::PlayerChat)},
+        {83, sizeof(::modlock::host_app::control::ModStarted)},
+        {90, sizeof(::modlock::host_app::control::ModLog)},
+        {97, sizeof(::modlock::host_app::control::ModFailed)},
+        {104, sizeof(::modlock::host_app::control::ModCalls)},
+        {111, sizeof(::modlock::host_app::control::ModSlowFrame)},
+        {118, sizeof(::modlock::host_app::control::PlayerJoined)},
+        {131, sizeof(::modlock::host_app::control::PlayerLeft)},
+        {136, sizeof(::modlock::host_app::control::PlayerMessage)},
+        {149, sizeof(::modlock::host_app::control::ServerReady)},
+        {154, sizeof(::modlock::host_app::control::UiChanged)},
+        {163, sizeof(::modlock::host_app::control::GamePaused)},
+        {168, sizeof(::modlock::host_app::control::ServiceReply)},
+        {183, sizeof(::modlock::host_app::control::ServiceResult)},
+        {190, sizeof(::modlock::host_app::control::Fixture)},
+        {203, sizeof(::modlock::host_app::control::Forward)},
+        {212, sizeof(::modlock::host_app::control::Fixtures)},
+        {219, sizeof(::modlock::host_app::control::ServiceCall)},
+        {232, sizeof(::modlock::host_app::control::ServiceAnswer)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::host_app::control::_ControlRequest_default_instance_._instance,
@@ -1080,6 +1133,8 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::host_app::control::_ModCallResult_default_instance_._instance,
     &::modlock::host_app::control::_ReloadRequest_default_instance_._instance,
     &::modlock::host_app::control::_HostEvent_default_instance_._instance,
+    &::modlock::host_app::control::_ReleasePlayers_default_instance_._instance,
+    &::modlock::host_app::control::_PlayersReleased_default_instance_._instance,
     &::modlock::host_app::control::_PlayerChat_default_instance_._instance,
     &::modlock::host_app::control::_ModStarted_default_instance_._instance,
     &::modlock::host_app::control::_ModLog_default_instance_._instance,
@@ -1110,7 +1165,7 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fho
     "s/players.proto\0329github.com/paralin/modl"
     "ock/src/wasm/profile/profile.proto\032/gith"
     "ub.com/paralin/modlock/src/wasm/ui/ui.pr"
-    "oto\"\205\003\n\016ControlRequest\0229\n\006reload\030\001 \001(\0132\'"
+    "oto\"\302\003\n\016ControlRequest\0229\n\006reload\030\001 \001(\0132\'"
     ".modlock.host_app.control.ReloadRequestH"
     "\000\0221\n\005roles\030\002 \001(\0132 .modlock.wasm.players."
     "RolesTableH\000\0229\n\007service\030\003 \001(\0132&.modlock."
@@ -1119,75 +1174,80 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fho
     "H\000\0229\n\006answer\030\005 \001(\0132\'.modlock.host_app.co"
     "ntrol.ServiceAnswerH\000\022A\n\013controllers\030\006 \001"
     "(\0132*.modlock.wasm.controllers.Controller"
-    "FramesH\000\022\021\n\007command\030\007 \001(\tH\000B\006\n\004body\"-\n\rC"
-    "ommandFailed\022\014\n\004line\030\001 \001(\t\022\016\n\006reason\030\002 \001"
-    "(\t\"T\n\007ModCall\022\013\n\003mod\030\001 \001(\t\022\017\n\007service\030\002 "
-    "\001(\t\022\016\n\006method\030\003 \001(\t\022\017\n\007payload\030\004 \001(\014\022\n\n\002"
-    "id\030\005 \001(\t\"H\n\rModCallResult\022\n\n\002id\030\001 \001(\t\022\013\n"
-    "\003mod\030\002 \001(\t\022\017\n\007payload\030\003 \001(\014\022\r\n\005error\030\004 \001"
-    "(\t\"\035\n\rReloadRequest\022\014\n\004path\030\001 \001(\t\"\374\007\n\tHo"
-    "stEvent\0227\n\007started\030\001 \001(\0132$.modlock.host_"
-    "app.control.ModStartedH\000\022/\n\003log\030\002 \001(\0132 ."
-    "modlock.host_app.control.ModLogH\000\0225\n\006fai"
-    "led\030\003 \001(\0132#.modlock.host_app.control.Mod"
-    "FailedH\000\0228\n\006joined\030\004 \001(\0132&.modlock.host_"
-    "app.control.PlayerJoinedH\000\0226\n\005ready\030\005 \001("
-    "\0132%.modlock.host_app.control.ServerReady"
-    "H\000\0221\n\002ui\030\006 \001(\0132#.modlock.host_app.contro"
-    "l.UiChangedH\000\0224\n\004left\030\007 \001(\0132$.modlock.ho"
-    "st_app.control.PlayerLeftH\000\022:\n\007message\030\010"
-    " \001(\0132\'.modlock.host_app.control.PlayerMe"
-    "ssageH\000\0224\n\004chat\030\t \001(\0132$.modlock.host_app"
-    ".control.PlayerChatH\000\0223\n\005calls\030\n \001(\0132\".m"
-    "odlock.host_app.control.ModCallsH\000\022<\n\nsl"
-    "ow_frame\030\013 \001(\0132&.modlock.host_app.contro"
-    "l.ModSlowFrameH\000\022B\n\017service_applied\030\014 \001("
-    "\0132\'.modlock.host_app.control.ServiceResu"
-    "ltH\000\0229\n\006called\030\r \001(\0132\'.modlock.host_app."
-    "control.ModCallResultH\000\022=\n\014service_call\030"
-    "\016 \001(\0132%.modlock.host_app.control.Service"
-    "CallH\000\022G\n\022controllers_wanted\030\017 \001(\0132).mod"
-    "lock.wasm.controllers.ControllerWantsH\000\022"
-    "6\n\006paused\030\021 \001(\0132$.modlock.host_app.contr"
-    "ol.GamePausedH\000\022A\n\016command_failed\030\022 \001(\0132"
-    "\'.modlock.host_app.control.CommandFailed"
-    "H\000B\006\n\004bodyJ\004\010\020\020\021\"6\n\nPlayerChat\022\014\n\004slot\030\001"
-    " \001(\005\022\014\n\004name\030\002 \001(\t\022\014\n\004text\030\003 \001(\t\"+\n\nModS"
-    "tarted\022\013\n\003mod\030\001 \001(\t\022\020\n\010reloaded\030\002 \001(\010\"#\n"
-    "\006ModLog\022\013\n\003mod\030\001 \001(\t\022\014\n\004text\030\002 \001(\t\"\'\n\tMo"
-    "dFailed\022\013\n\003mod\030\001 \001(\t\022\r\n\005error\030\002 \001(\t\"K\n\010M"
-    "odCalls\022\013\n\003mod\030\001 \001(\t\0222\n\007profile\030\002 \001(\0132!."
-    "modlock.wasm.profile.CallProfile\"L\n\014ModS"
-    "lowFrame\022\013\n\003mod\030\001 \001(\t\022/\n\006report\030\002 \001(\0132\037."
-    "modlock.wasm.profile.SlowFrame\"a\n\014Player"
-    "Joined\022\014\n\004slot\030\001 \001(\005\022\014\n\004name\030\002 \001(\t\022\020\n\010st"
-    "eam_id\030\003 \001(\006\022\022\n\ngeneration\030\004 \001(\r\022\017\n\007addr"
-    "ess\030\005 \001(\t\"\032\n\nPlayerLeft\022\014\n\004slot\030\001 \001(\005\"|\n"
-    "\rPlayerMessage\022\013\n\003mod\030\001 \001(\t\022\014\n\004slot\030\002 \001("
-    "\005\0223\n\004kind\030\003 \001(\0162%.modlock.host_app.contr"
-    "ol.MessageKind\022\r\n\005title\030\004 \001(\t\022\014\n\004text\030\005 "
-    "\001(\t\"\032\n\013ServerReady\022\013\n\003map\030\001 \001(\t\"O\n\tUiCha"
-    "nged\022\013\n\003mod\030\001 \001(\t\022\014\n\004slot\030\002 \001(\005\022\'\n\006chang"
-    "e\030\003 \001(\0132\027.modlock.wasm.ui.Change\"\034\n\nGame"
-    "Paused\022\016\n\006paused\030\001 \001(\010\"g\n\014ServiceReply\022\013"
+    "FramesH\000\022\021\n\007command\030\007 \001(\tH\000\022;\n\007release\030\010"
+    " \001(\0132(.modlock.host_app.control.ReleaseP"
+    "layersH\000B\006\n\004body\"-\n\rCommandFailed\022\014\n\004lin"
+    "e\030\001 \001(\t\022\016\n\006reason\030\002 \001(\t\"T\n\007ModCall\022\013\n\003mo"
+    "d\030\001 \001(\t\022\017\n\007service\030\002 \001(\t\022\016\n\006method\030\003 \001(\t"
+    "\022\017\n\007payload\030\004 \001(\014\022\n\n\002id\030\005 \001(\t\"H\n\rModCall"
+    "Result\022\n\n\002id\030\001 \001(\t\022\013\n\003mod\030\002 \001(\t\022\017\n\007paylo"
+    "ad\030\003 \001(\014\022\r\n\005error\030\004 \001(\t\"\035\n\rReloadRequest"
+    "\022\014\n\004path\030\001 \001(\t\"\273\010\n\tHostEvent\0227\n\007started\030"
+    "\001 \001(\0132$.modlock.host_app.control.ModStar"
+    "tedH\000\022/\n\003log\030\002 \001(\0132 .modlock.host_app.co"
+    "ntrol.ModLogH\000\0225\n\006failed\030\003 \001(\0132#.modlock"
+    ".host_app.control.ModFailedH\000\0228\n\006joined\030"
+    "\004 \001(\0132&.modlock.host_app.control.PlayerJ"
+    "oinedH\000\0226\n\005ready\030\005 \001(\0132%.modlock.host_ap"
+    "p.control.ServerReadyH\000\0221\n\002ui\030\006 \001(\0132#.mo"
+    "dlock.host_app.control.UiChangedH\000\0224\n\004le"
+    "ft\030\007 \001(\0132$.modlock.host_app.control.Play"
+    "erLeftH\000\022:\n\007message\030\010 \001(\0132\'.modlock.host"
+    "_app.control.PlayerMessageH\000\0224\n\004chat\030\t \001"
+    "(\0132$.modlock.host_app.control.PlayerChat"
+    "H\000\0223\n\005calls\030\n \001(\0132\".modlock.host_app.con"
+    "trol.ModCallsH\000\022<\n\nslow_frame\030\013 \001(\0132&.mo"
+    "dlock.host_app.control.ModSlowFrameH\000\022B\n"
+    "\017service_applied\030\014 \001(\0132\'.modlock.host_ap"
+    "p.control.ServiceResultH\000\0229\n\006called\030\r \001("
+    "\0132\'.modlock.host_app.control.ModCallResu"
+    "ltH\000\022=\n\014service_call\030\016 \001(\0132%.modlock.hos"
+    "t_app.control.ServiceCallH\000\022G\n\022controlle"
+    "rs_wanted\030\017 \001(\0132).modlock.wasm.controlle"
+    "rs.ControllerWantsH\000\0226\n\006paused\030\021 \001(\0132$.m"
+    "odlock.host_app.control.GamePausedH\000\022A\n\016"
+    "command_failed\030\022 \001(\0132\'.modlock.host_app."
+    "control.CommandFailedH\000\022=\n\010released\030\023 \001("
+    "\0132).modlock.host_app.control.PlayersRele"
+    "asedH\000B\006\n\004bodyJ\004\010\020\020\021\"\020\n\016ReleasePlayers\" "
+    "\n\017PlayersReleased\022\r\n\005count\030\001 \001(\005\"6\n\nPlay"
+    "erChat\022\014\n\004slot\030\001 \001(\005\022\014\n\004name\030\002 \001(\t\022\014\n\004te"
+    "xt\030\003 \001(\t\"+\n\nModStarted\022\013\n\003mod\030\001 \001(\t\022\020\n\010r"
+    "eloaded\030\002 \001(\010\"#\n\006ModLog\022\013\n\003mod\030\001 \001(\t\022\014\n\004"
+    "text\030\002 \001(\t\"\'\n\tModFailed\022\013\n\003mod\030\001 \001(\t\022\r\n\005"
+    "error\030\002 \001(\t\"K\n\010ModCalls\022\013\n\003mod\030\001 \001(\t\0222\n\007"
+    "profile\030\002 \001(\0132!.modlock.wasm.profile.Cal"
+    "lProfile\"L\n\014ModSlowFrame\022\013\n\003mod\030\001 \001(\t\022/\n"
+    "\006report\030\002 \001(\0132\037.modlock.wasm.profile.Slo"
+    "wFrame\"a\n\014PlayerJoined\022\014\n\004slot\030\001 \001(\005\022\014\n\004"
+    "name\030\002 \001(\t\022\020\n\010steam_id\030\003 \001(\006\022\022\n\ngenerati"
+    "on\030\004 \001(\r\022\017\n\007address\030\005 \001(\t\"\032\n\nPlayerLeft\022"
+    "\014\n\004slot\030\001 \001(\005\"|\n\rPlayerMessage\022\013\n\003mod\030\001 "
+    "\001(\t\022\014\n\004slot\030\002 \001(\005\0223\n\004kind\030\003 \001(\0162%.modloc"
+    "k.host_app.control.MessageKind\022\r\n\005title\030"
+    "\004 \001(\t\022\014\n\004text\030\005 \001(\t\"\032\n\013ServerReady\022\013\n\003ma"
+    "p\030\001 \001(\t\"O\n\tUiChanged\022\013\n\003mod\030\001 \001(\t\022\014\n\004slo"
+    "t\030\002 \001(\005\022\'\n\006change\030\003 \001(\0132\027.modlock.wasm.u"
+    "i.Change\"\034\n\nGamePaused\022\016\n\006paused\030\001 \001(\010\"g"
+    "\n\014ServiceReply\022\013\n\003mod\030\001 \001(\t\022\017\n\007service\030\002"
+    " \001(\t\022\016\n\006method\030\003 \001(\t\022\017\n\007payload\030\004 \001(\014\022\014\n"
+    "\004path\030\005 \001(\t\022\n\n\002id\030\006 \001(\t\"*\n\rServiceResult"
+    "\022\n\n\002id\030\001 \001(\t\022\r\n\005error\030\002 \001(\t\"X\n\007Fixture\022\013"
     "\n\003mod\030\001 \001(\t\022\017\n\007service\030\002 \001(\t\022\016\n\006method\030\003"
-    " \001(\t\022\017\n\007payload\030\004 \001(\014\022\014\n\004path\030\005 \001(\t\022\n\n\002i"
-    "d\030\006 \001(\t\"*\n\rServiceResult\022\n\n\002id\030\001 \001(\t\022\r\n\005"
-    "error\030\002 \001(\t\"X\n\007Fixture\022\013\n\003mod\030\001 \001(\t\022\017\n\007s"
-    "ervice\030\002 \001(\t\022\016\n\006method\030\003 \001(\t\022\017\n\007payload\030"
-    "\004 \001(\014\022\016\n\006source\030\005 \001(\t\"7\n\007Forward\022\013\n\003mod\030"
-    "\001 \001(\t\022\017\n\007service\030\002 \001(\t\022\016\n\006target\030\003 \001(\t\"t"
-    "\n\010Fixtures\0223\n\010fixtures\030\001 \003(\0132!.modlock.h"
-    "ost_app.control.Fixture\0223\n\010forwards\030\002 \003("
-    "\0132!.modlock.host_app.control.Forward\"X\n\013"
-    "ServiceCall\022\n\n\002id\030\001 \001(\004\022\013\n\003mod\030\002 \001(\t\022\017\n\007"
-    "service\030\003 \001(\t\022\016\n\006method\030\004 \001(\t\022\017\n\007payload"
-    "\030\005 \001(\014\";\n\rServiceAnswer\022\n\n\002id\030\001 \001(\004\022\017\n\007p"
-    "ayload\030\002 \001(\014\022\r\n\005error\030\003 \001(\t*\\\n\013MessageKi"
-    "nd\022\025\n\021MESSAGE_KIND_CHAT\020\000\022\027\n\023MESSAGE_KIN"
-    "D_CENTER\020\001\022\035\n\031MESSAGE_KIND_ANNOUNCEMENT\020"
-    "\002B9Z7github.com/paralin/modlock/src/host"
-    "_app/control;controlb\006proto3"
+    " \001(\t\022\017\n\007payload\030\004 \001(\014\022\016\n\006source\030\005 \001(\t\"7\n"
+    "\007Forward\022\013\n\003mod\030\001 \001(\t\022\017\n\007service\030\002 \001(\t\022\016"
+    "\n\006target\030\003 \001(\t\"t\n\010Fixtures\0223\n\010fixtures\030\001"
+    " \003(\0132!.modlock.host_app.control.Fixture\022"
+    "3\n\010forwards\030\002 \003(\0132!.modlock.host_app.con"
+    "trol.Forward\"X\n\013ServiceCall\022\n\n\002id\030\001 \001(\004\022"
+    "\013\n\003mod\030\002 \001(\t\022\017\n\007service\030\003 \001(\t\022\016\n\006method\030"
+    "\004 \001(\t\022\017\n\007payload\030\005 \001(\014\";\n\rServiceAnswer\022"
+    "\n\n\002id\030\001 \001(\004\022\017\n\007payload\030\002 \001(\014\022\r\n\005error\030\003 "
+    "\001(\t*\\\n\013MessageKind\022\025\n\021MESSAGE_KIND_CHAT\020"
+    "\000\022\027\n\023MESSAGE_KIND_CENTER\020\001\022\035\n\031MESSAGE_KI"
+    "ND_ANNOUNCEMENT\020\002B9Z7github.com/paralin/"
+    "modlock/src/host_app/control;controlb\006pr"
+    "oto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto_deps[4] = {
@@ -1200,13 +1260,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto = {
     false,
     false,
-    3428,
+    3604,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto,
     "github.com/paralin/modlock/src/host_app/control/control.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto_deps,
     4,
-    25,
+    27,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto::offsets,
@@ -1330,6 +1390,19 @@ void ControlRequest::clear_controllers() {
     clear_has_body();
   }
 }
+void ControlRequest::set_allocated_release(::modlock::host_app::control::ReleasePlayers* PROTOBUF_NULLABLE release) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_body();
+  if (release) {
+    ::google::protobuf::Arena* submessage_arena = release->GetArena();
+    if (message_arena != submessage_arena) {
+      release = ::google::protobuf::internal::GetOwnedMessage(message_arena, release, submessage_arena);
+    }
+    set_has_release();
+    _impl_.body_.release_ = release;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.host_app.control.ControlRequest.release)
+}
 ControlRequest::ControlRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
     : ::google::protobuf::Message(arena, ControlRequest_class_data_.base()) {
@@ -1383,6 +1456,9 @@ ControlRequest::ControlRequest(
         break;
       case kCommand:
         new (&_impl_.body_.command_) decltype(_impl_.body_.command_){arena, from._impl_.body_.command_};
+        break;
+      case kRelease:
+        _impl_.body_.release_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.body_.release_);
         break;
   }
 
@@ -1471,6 +1547,14 @@ void ControlRequest::clear_body() {
       _impl_.body_.command_.Destroy();
       break;
     }
+    case kRelease: {
+      if (GetArena() == nullptr) {
+        delete _impl_.body_.release_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.body_.release_);
+      }
+      break;
+    }
     case BODY_NOT_SET: {
       break;
     }
@@ -1522,17 +1606,17 @@ ControlRequest::GetClassData() const {
   return ControlRequest_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<0, 7, 6, 55, 2>
+const ::_pbi::TcParseTable<0, 8, 7, 63, 2>
 ControlRequest::_table_ = {
   {
     0,  // no _has_bits_
     0, // no _extensions_
-    7, 0,  // max_field_number, fast_idx_mask
+    8, 0,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967168,  // skipmap
+    4294967040,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    7,  // num_field_entries
-    6,  // num_aux_entries
+    8,  // num_field_entries
+    7,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     ControlRequest_class_data_.base(),
     nullptr,  // post_loop_handler
@@ -1559,6 +1643,8 @@ ControlRequest::_table_ = {
     {PROTOBUF_FIELD_OFFSET(ControlRequest, _impl_.body_.controllers_), _Internal::kOneofCaseOffset + 0, 5, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
     // string command = 7;
     {PROTOBUF_FIELD_OFFSET(ControlRequest, _impl_.body_.command_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // .modlock.host_app.control.ReleasePlayers release = 8;
+    {PROTOBUF_FIELD_OFFSET(ControlRequest, _impl_.body_.release_), _Internal::kOneofCaseOffset + 0, 6, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::ReloadRequest>()},
@@ -1567,9 +1653,10 @@ ControlRequest::_table_ = {
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::ModCall>()},
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::ServiceAnswer>()},
       {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::ControllerFrames>()},
+      {::_pbi::TcParser::GetTable<::modlock::host_app::control::ReleasePlayers>()},
   }},
   {{
-    "\47\0\0\0\0\0\0\7"
+    "\47\0\0\0\0\0\0\7\0\0\0\0\0\0\0\0"
     "modlock.host_app.control.ControlRequest"
     "command"
   }},
@@ -1647,6 +1734,12 @@ PROTOBUF_NOINLINE void ControlRequest::Clear() {
       target = stream->WriteStringMaybeAliased(7, _s, target);
       break;
     }
+    case kRelease: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          8, *this_._impl_.body_.release_, this_._impl_.body_.release_->GetCachedSize(), target,
+          stream);
+      break;
+    }
     default:
       break;
   }
@@ -1714,6 +1807,12 @@ PROTOBUF_NOINLINE void ControlRequest::Clear() {
     case kCommand: {
       total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
                                       this_._internal_command());
+      break;
+    }
+    // .modlock.host_app.control.ReleasePlayers release = 8;
+    case kRelease: {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.body_.release_);
       break;
     }
     case BODY_NOT_SET: {
@@ -1803,6 +1902,14 @@ void ControlRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
           _this->_impl_.body_.command_.InitDefault();
         }
         _this->_impl_.body_.command_.Set(from._internal_command(), arena);
+        break;
+      }
+      case kRelease: {
+        if (oneof_needs_init) {
+          _this->_impl_.body_.release_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.body_.release_);
+        } else {
+          _this->_impl_.body_.release_->MergeFrom(*from._impl_.body_.release_);
+        }
         break;
       }
       case BODY_NOT_SET:
@@ -3503,6 +3610,19 @@ void HostEvent::set_allocated_command_failed(::modlock::host_app::control::Comma
   }
   // @@protoc_insertion_point(field_set_allocated:modlock.host_app.control.HostEvent.command_failed)
 }
+void HostEvent::set_allocated_released(::modlock::host_app::control::PlayersReleased* PROTOBUF_NULLABLE released) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_body();
+  if (released) {
+    ::google::protobuf::Arena* submessage_arena = released->GetArena();
+    if (message_arena != submessage_arena) {
+      released = ::google::protobuf::internal::GetOwnedMessage(message_arena, released, submessage_arena);
+    }
+    set_has_released();
+    _impl_.body_.released_ = released;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.host_app.control.HostEvent.released)
+}
 HostEvent::HostEvent(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
     : ::google::protobuf::Message(arena, HostEvent_class_data_.base()) {
@@ -3586,6 +3706,9 @@ HostEvent::HostEvent(
         break;
       case kCommandFailed:
         _impl_.body_.command_failed_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.body_.command_failed_);
+        break;
+      case kReleased:
+        _impl_.body_.released_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.body_.released_);
         break;
   }
 
@@ -3758,6 +3881,14 @@ void HostEvent::clear_body() {
       }
       break;
     }
+    case kReleased: {
+      if (GetArena() == nullptr) {
+        delete _impl_.body_.released_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.body_.released_);
+      }
+      break;
+    }
     case BODY_NOT_SET: {
       break;
     }
@@ -3809,17 +3940,17 @@ HostEvent::GetClassData() const {
   return HostEvent_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<0, 17, 17, 0, 2>
+const ::_pbi::TcParseTable<0, 18, 18, 0, 2>
 HostEvent::_table_ = {
   {
     0,  // no _has_bits_
     0, // no _extensions_
-    18, 0,  // max_field_number, fast_idx_mask
+    19, 0,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294737920,  // skipmap
+    4294475776,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    17,  // num_field_entries
-    17,  // num_aux_entries
+    18,  // num_field_entries
+    18,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     HostEvent_class_data_.base(),
     nullptr,  // post_loop_handler
@@ -3866,6 +3997,8 @@ HostEvent::_table_ = {
     {PROTOBUF_FIELD_OFFSET(HostEvent, _impl_.body_.paused_), _Internal::kOneofCaseOffset + 0, 15, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
     // .modlock.host_app.control.CommandFailed command_failed = 18;
     {PROTOBUF_FIELD_OFFSET(HostEvent, _impl_.body_.command_failed_), _Internal::kOneofCaseOffset + 0, 16, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
+    // .modlock.host_app.control.PlayersReleased released = 19;
+    {PROTOBUF_FIELD_OFFSET(HostEvent, _impl_.body_.released_), _Internal::kOneofCaseOffset + 0, 17, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::ModStarted>()},
@@ -3885,6 +4018,7 @@ HostEvent::_table_ = {
       {::_pbi::TcParser::GetTable<::modlock::wasm::controllers::ControllerWants>()},
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::GamePaused>()},
       {::_pbi::TcParser::GetTable<::modlock::host_app::control::CommandFailed>()},
+      {::_pbi::TcParser::GetTable<::modlock::host_app::control::PlayersReleased>()},
   }},
   {{
   }},
@@ -4021,6 +4155,12 @@ PROTOBUF_NOINLINE void HostEvent::Clear() {
           stream);
       break;
     }
+    case kReleased: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          19, *this_._impl_.body_.released_, this_._impl_.body_.released_->GetCachedSize(), target,
+          stream);
+      break;
+    }
     default:
       break;
   }
@@ -4148,6 +4288,12 @@ PROTOBUF_NOINLINE void HostEvent::Clear() {
     case kCommandFailed: {
       total_size += 2 +
                     ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.body_.command_failed_);
+      break;
+    }
+    // .modlock.host_app.control.PlayersReleased released = 19;
+    case kReleased: {
+      total_size += 2 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.body_.released_);
       break;
     }
     case BODY_NOT_SET: {
@@ -4320,6 +4466,14 @@ void HostEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
         }
         break;
       }
+      case kReleased: {
+        if (oneof_needs_init) {
+          _this->_impl_.body_.released_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.body_.released_);
+        } else {
+          _this->_impl_.body_.released_->MergeFrom(*from._impl_.body_.released_);
+        }
+        break;
+      }
       case BODY_NOT_SET:
         break;
     }
@@ -4344,6 +4498,363 @@ void HostEvent::InternalSwap(HostEvent* PROTOBUF_RESTRICT PROTOBUF_NONNULL other
 }
 
 ::google::protobuf::Metadata HostEvent::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class ReleasePlayers::_Internal {
+ public:
+};
+
+ReleasePlayers::ReleasePlayers(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(arena, ReleasePlayers_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(arena_constructor:modlock.host_app.control.ReleasePlayers)
+}
+ReleasePlayers::ReleasePlayers(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const ReleasePlayers& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::internal::ZeroFieldsBase(arena, ReleasePlayers_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::internal::ZeroFieldsBase(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  ReleasePlayers* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+
+  // @@protoc_insertion_point(copy_constructor:modlock.host_app.control.ReleasePlayers)
+}
+
+inline void* PROTOBUF_NONNULL ReleasePlayers::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) ReleasePlayers(arena);
+}
+constexpr auto ReleasePlayers::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(ReleasePlayers),
+                                            alignof(ReleasePlayers));
+}
+constexpr auto ReleasePlayers::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_ReleasePlayers_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &ReleasePlayers::MergeImpl,
+          ::google::protobuf::internal::ZeroFieldsBase::GetNewImpl<ReleasePlayers>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &ReleasePlayers::SharedDtor,
+          ::google::protobuf::internal::ZeroFieldsBase::GetClearImpl<ReleasePlayers>(), &ReleasePlayers::ByteSizeLong,
+              &ReleasePlayers::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(ReleasePlayers, _impl_._cached_size_),
+          false,
+      },
+      &ReleasePlayers::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull ReleasePlayers_class_data_ =
+        ReleasePlayers::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+ReleasePlayers::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&ReleasePlayers_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(ReleasePlayers_class_data_.tc_table);
+  return ReleasePlayers_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 0, 0, 0, 2>
+ReleasePlayers::_table_ = {
+  {
+    0,  // no _has_bits_
+    0, // no _extensions_
+    0, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967295,  // skipmap
+    offsetof(decltype(_table_), field_names),  // no field_entries
+    0,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    ReleasePlayers_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::host_app::control::ReleasePlayers>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+  }}, {{
+    65535, 65535
+  }}, // no field_entries, or aux_entries
+  {{
+  }},
+};
+
+
+
+
+
+
+
+::google::protobuf::Metadata ReleasePlayers::GetMetadata() const {
+  return ::google::protobuf::internal::ZeroFieldsBase::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class PlayersReleased::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<PlayersReleased>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(PlayersReleased, _impl_._has_bits_);
+};
+
+PlayersReleased::PlayersReleased(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, PlayersReleased_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.host_app.control.PlayersReleased)
+}
+PlayersReleased::PlayersReleased(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const PlayersReleased& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, PlayersReleased_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE PlayersReleased::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void PlayersReleased::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.count_ = {};
+}
+PlayersReleased::~PlayersReleased() {
+  // @@protoc_insertion_point(destructor:modlock.host_app.control.PlayersReleased)
+  SharedDtor(*this);
+}
+inline void PlayersReleased::SharedDtor(MessageLite& self) {
+  PlayersReleased& this_ = static_cast<PlayersReleased&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL PlayersReleased::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) PlayersReleased(arena);
+}
+constexpr auto PlayersReleased::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(PlayersReleased),
+                                            alignof(PlayersReleased));
+}
+constexpr auto PlayersReleased::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_PlayersReleased_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &PlayersReleased::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<PlayersReleased>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &PlayersReleased::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<PlayersReleased>(), &PlayersReleased::ByteSizeLong,
+              &PlayersReleased::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(PlayersReleased, _impl_._cached_size_),
+          false,
+      },
+      &PlayersReleased::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fhost_5fapp_2fcontrol_2fcontrol_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull PlayersReleased_class_data_ =
+        PlayersReleased::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+PlayersReleased::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&PlayersReleased_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(PlayersReleased_class_data_.tc_table);
+  return PlayersReleased_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 1, 0, 0, 2>
+PlayersReleased::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(PlayersReleased, _impl_._has_bits_),
+    0, // no _extensions_
+    1, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967294,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    1,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    PlayersReleased_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::host_app::control::PlayersReleased>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // int32 count = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(PlayersReleased, _impl_.count_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(PlayersReleased, _impl_.count_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // int32 count = 1;
+    {PROTOBUF_FIELD_OFFSET(PlayersReleased, _impl_.count_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void PlayersReleased::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.host_app.control.PlayersReleased)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  _impl_.count_ = 0;
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL PlayersReleased::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const PlayersReleased& this_ = static_cast<const PlayersReleased&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL PlayersReleased::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const PlayersReleased& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.host_app.control.PlayersReleased)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // int32 count = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_count() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
+              stream, this_._internal_count(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.host_app.control.PlayersReleased)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t PlayersReleased::ByteSizeLong(const MessageLite& base) {
+  const PlayersReleased& this_ = static_cast<const PlayersReleased&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t PlayersReleased::ByteSizeLong() const {
+  const PlayersReleased& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.host_app.control.PlayersReleased)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+   {
+    // int32 count = 1;
+    cached_has_bits = this_._impl_._has_bits_[0];
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_count() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_count());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void PlayersReleased::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<PlayersReleased*>(&to_msg);
+  auto& from = static_cast<const PlayersReleased&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.host_app.control.PlayersReleased)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (from._internal_count() != 0) {
+      _this->_impl_.count_ = from._impl_.count_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void PlayersReleased::CopyFrom(const PlayersReleased& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.host_app.control.PlayersReleased)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void PlayersReleased::InternalSwap(PlayersReleased* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  swap(_impl_.count_, other->_impl_.count_);
+}
+
+::google::protobuf::Metadata PlayersReleased::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

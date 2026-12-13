@@ -96,6 +96,13 @@ func (c *Control) Command(ctx context.Context, line string) error {
 	return c.request(ctx, &control.ControlRequest{Body: &control.ControlRequest_Command{Command: line}})
 }
 
+// Release asks the host to disconnect every human, which restores the
+// console variables the server changed on each of them. The host answers
+// with a released event.
+func (c *Control) Release(ctx context.Context) error {
+	return c.request(ctx, &control.ControlRequest{Body: &control.ControlRequest_Release{Release: &control.ReleasePlayers{}}})
+}
+
 // request queues request for the call.
 func (c *Control) request(ctx context.Context, request *control.ControlRequest) error {
 	select {

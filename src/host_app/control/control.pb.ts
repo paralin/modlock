@@ -68,6 +68,7 @@ export interface ControlRequest {
     | { value: ServiceAnswer; case: 'answer' }
     | { value: ControllerFrames; case: 'controllers' }
     | { value: string; case: 'command' }
+    | { value: ReleasePlayers; case: 'release' }
 }
 
 export const ControlRequest: MessageType<ControlRequest> =
@@ -81,6 +82,7 @@ export const ControlRequest: MessageType<ControlRequest> =
       [5, 'answer', 11, 0, ServiceAnswer.codec, 'body'],
       [6, 'controllers', 11, 0, ControllerFrames.codec, 'body'],
       [7, 'command', 9, 0, 0, 'body'],
+      [8, 'release', 11, 0, ReleasePlayers.codec, 'body'],
     ],
     {
       decode: (
@@ -155,6 +157,16 @@ export const ControlRequest: MessageType<ControlRequest> =
             case 7:
               m.body = { case: 'command', value: r.string() }
               break
+            case 8:
+              m.body = {
+                case: 'release',
+                value: ReleasePlayers.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'release' ? m.body.value : {},
+                ),
+              }
+              break
             default:
               r.skip(t)
           }
@@ -196,6 +208,11 @@ export const ControlRequest: MessageType<ControlRequest> =
           const o = m.body
           if (o?.case === 'command' && o.value != null)
             w.uint32(58).string(o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'release' && o.value != null)
+            ReleasePlayers.writeField(w, 8, o.value)
         }
       },
     },
@@ -510,6 +527,7 @@ export interface HostEvent {
     | { value: ControllerWants; case: 'controllersWanted' }
     | { value: GamePaused; case: 'paused' }
     | { value: CommandFailed; case: 'commandFailed' }
+    | { value: PlayersReleased; case: 'released' }
 }
 
 export const HostEvent: MessageType<HostEvent> =
@@ -533,6 +551,7 @@ export const HostEvent: MessageType<HostEvent> =
       [15, 'controllers_wanted', 11, 0, ControllerWants.codec, 'body'],
       [17, 'paused', 11, 0, GamePaused.codec, 'body'],
       [18, 'command_failed', 11, 0, CommandFailed.codec, 'body'],
+      [19, 'released', 11, 0, PlayersReleased.codec, 'body'],
     ],
     {
       decode: (r: BinaryReader, end: number, m: HostEvent): HostEvent => {
@@ -710,6 +729,16 @@ export const HostEvent: MessageType<HostEvent> =
                 ),
               }
               break
+            case 19:
+              m.body = {
+                case: 'released',
+                value: PlayersReleased.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'released' ? m.body.value : {},
+                ),
+              }
+              break
             default:
               r.skip(t)
           }
@@ -801,6 +830,86 @@ export const HostEvent: MessageType<HostEvent> =
           const o = m.body
           if (o?.case === 'commandFailed' && o.value != null)
             CommandFailed.writeField(w, 18, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'released' && o.value != null)
+            PlayersReleased.writeField(w, 19, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * ReleasePlayers asks the host to disconnect every human player.
+ *
+ * @generated from message modlock.host_app.control.ReleasePlayers
+ */
+export interface ReleasePlayers {}
+
+export const ReleasePlayers: MessageType<ReleasePlayers> =
+  /* @__PURE__ */ createMessageType<ReleasePlayers>(
+    'modlock.host_app.control.ReleasePlayers',
+    () => [],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ReleasePlayers,
+      ): ReleasePlayers => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ReleasePlayers, w: Writer): void => {},
+    },
+  )
+
+/**
+ * PlayersReleased reports the humans a Release request disconnected.
+ *
+ * @generated from message modlock.host_app.control.PlayersReleased
+ */
+export interface PlayersReleased {
+  /**
+   * Count is the number of humans disconnected.
+   */
+  count?: number
+}
+
+export const PlayersReleased: MessageType<PlayersReleased> =
+  /* @__PURE__ */ createMessageType<PlayersReleased>(
+    'modlock.host_app.control.PlayersReleased',
+    () => [[1, 'count', 5]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlayersReleased,
+      ): PlayersReleased => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.count = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlayersReleased, w: Writer): void => {
+        {
+          const v = m.count
+          if (v) w.uint32(8).int32(v)
         }
       },
     },

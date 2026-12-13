@@ -43,6 +43,11 @@ message ControlRequest {
     // to running mods as if sent by the first connected human player. If
     // delivery fails, the host emits a CommandFailed event.
     string command = 7;
+
+    // Release disconnects every human player before the host stops, so the
+    // server restores the console variables it changed on each of them. The
+    // host answers with a Released event.
+    ReleasePlayers release = 8;
   }
 }
 
@@ -157,7 +162,19 @@ message HostEvent {
     // CommandFailed reports a command the controller sent that no running
     // mod took.
     CommandFailed command_failed = 18;
+
+    // Released answers a Release request once every human is disconnected.
+    PlayersReleased released = 19;
   }
+}
+
+// ReleasePlayers asks the host to disconnect every human player.
+message ReleasePlayers {}
+
+// PlayersReleased reports the humans a Release request disconnected.
+message PlayersReleased {
+  // Count is the number of humans disconnected.
+  int32 count = 1;
 }
 
 // PlayerChat is a line a player said in chat, to everyone or to their team.

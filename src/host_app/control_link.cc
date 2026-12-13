@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/engine_server.h"
 
 namespace modlock::host_app {
 namespace {
@@ -38,6 +39,27 @@ int32_t FirstHuman() {
     }
   }
   return -1;
+}
+
+// ReleaseHumans disconnects every human in the game with
+// NETWORK_DISCONNECT_SHUTDOWN, which restores the console variables the
+// server changed on each of them, and returns how many it disconnected. It
+// runs on the engine thread.
+int32_t ReleaseHumans() {
+  auto server = gameinterop::EngineServer::Resolve();
+  if (!server) {
+    std::cerr << "control: release players: " << server.error() << '\n';
+    return 0;
+  }
+  int32_t released = 0;
+  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+    const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+    if (state.occupied && !state.is_bot &&
+        server->DisconnectClient(slot, gameinterop::kDisconnectShutdown, "server stopping")) {
+      ++released;
+    }
+  }
+  return released;
 }
 
 #if defined(_WIN32)
@@ -338,6 +360,12 @@ void ControlLink::RunRequests(WasmHost& mods) {
           failed->set_reason(std::move(reason));
           Push(std::move(event));
         }
+        break;
+      }
+      case control::ControlRequest::kRelease: {
+        control::HostEvent event;
+        event.mutable_released()->set_count(ReleaseHumans());
+        Push(std::move(event));
         break;
       }
       default:
