@@ -10,9 +10,9 @@ publish a mod.
 | Command                 | Effect                                                                                                                                                                                                                                                                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `modlock new [DIR]`     | Create a mod project, prompting for its name and language, then offering to install the Modlock extension and open the project in VS Code. Pass `--name` and `--language` to skip prompts. Non-interactive runs (including `--json`) do not prompt, so they require `DIR` and default to TypeScript unless `--language` is given. |
-| `modlock build`         | Check the mod and write the built mod to `build/`.                                                                                                                                                                                                                                                                                |
 | `modlock dev [DIR]`     | Build the mod, run it in a local server, join it, and reload it on each save.                                                                                                                                                                                                                                                     |
 | `modlock play [MOD...]` | Play locally. Each `MOD` is a project or a built mod's directory, by default the current one. Only one of them can be a watched project.                                                                                                                                                                                          |
+| `modlock build`         | Check the mod and write the built mod to `build/`.                                                                                                                                                                                                                                                                                |
 | `modlock join CODE`     | Join another player's hosted session by join code or lobby link, and launch Deadlock into it. With `--no-game`, it prints the `connect` line to enter in a running game's console instead of launching Deadlock.                                                                                                               |
 | `modlock publish [DIR]` | Build and check the mod, then [publish it](/reference/publishing).                                                                                                                                                                                                                                                                |
 | `modlock editor`        | Install the Modlock extension (and in a mod project its language extension) into VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium, targeting the active terminal's editor or all installed editors. Use `--editor` to pick `code`, `code-insiders`, `cursor`, `windsurf` or `codium`. |
@@ -29,15 +29,15 @@ When Deadlock is not installed, `dev` and `play` run your mod in the sandbox ins
 | Option                | Effect                                                                                                            |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `--no-game`           | Run the server without launching Deadlock.                                                                        |
+| `--host`, `--lobby`   | `play` only. `--host` lets friends join with a join code, and `--lobby` lets them join through a Hyperline lobby. |
 | `--port PORT`         | Serve on a UDP port other than 27067.                                                                             |
 | `--sandbox`           | Run in the sandbox even when the game is installed.                                                               |
 | `--watch=false`       | Build once instead of reloading on each save. `play` then runs existing builds and can run several mods.          |
 | `--release`           | Build as `publish` does.                                                                                          |
-| `--host`, `--lobby`   | `play` only. `--host` lets friends join with a join code, and `--lobby` lets them join through a Hyperline lobby. |
+| `-- ARG...`           | Pass the words after `--` to the mods' `onStart` handlers, as in `modlock dev -- probe 4`.                        |
 | `--ui-port PORT`      | Serve the mods' interfaces to the game on a port other than 4320. `0` turns them off.                             |
 | `--ui-relay ORIGIN`   | Reach the interfaces through a site other than `https://hyperline.gg`.                                            |
 | `--preview-port PORT` | Serve the browser preview of the interface on a port other than 4322. `0` turns it off.                           |
-| `-- ARG...`           | Pass the words after `--` to the mods' `onStart` handlers, as in `modlock dev -- probe 4`.                        |
 
 When `dev` or `play` watches a project, each save triggers a rebuild and
 reload. The watcher ignores hidden files, `*.log` files and files under
