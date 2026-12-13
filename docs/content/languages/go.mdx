@@ -33,9 +33,7 @@ Calls to the game return an `error`. If your mod can continue without
 sending a chat message, you can ignore the error from `p.Chat` by assigning
 it to `_`, as in the first example.
 
-Keep your game logic in pure functions that do not call the engine, as in the
-[`race`](https://github.com/paralin/modlock/tree/master/examples/race) example,
-so you can test it with `go test`.
+Keep game logic independent of the engine so you can run `go test`. See the pure functions in the [`race`](https://github.com/paralin/modlock/tree/master/examples/race) example.
 
 ## Typed entities and the console
 

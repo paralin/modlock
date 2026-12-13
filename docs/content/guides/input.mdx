@@ -4,7 +4,9 @@ description: Track button presses, releases and held buttons. Block, simulate or
 ---
 
 Pass the buttons you want to track to `watchInput`. Only those buttons trigger
-events. Your `onInput` handler receives the player and two bitmasks, one for
+events.
+
+Your `onInput` handler receives the player and two bitmasks, one for
 presses and one for releases. Each button occupies one bit. Combine buttons
 with `|` (`+` in Luau).
 
@@ -68,7 +70,9 @@ release mask.
 
 Spectators control the camera. They use `specNext` and `specPrev` to switch
 players and `specMode` to change the camera mode. The jump key sends
-`specToggleTeam`. To supply your own spectator controls, block these inputs as
+`specToggleTeam`.
+
+To supply your own spectator controls, block these inputs as
 shown below.
 
 ## Block and press
@@ -114,6 +118,4 @@ mod.After(5*time.Second, func() { _ = mod.BlockInput(0) })
 
 </Samples>
 
-Each `blockInput` call replaces the entire set of blocked buttons, so include
-every button you want to keep blocked. Passing `0` (`0n` in TypeScript,
-`modlock.Buttons(0)` in Python) unblocks all buttons.
+Each `blockInput` call replaces the whole mask. Include every button you still want blocked. Pass `0` (`0n` in TypeScript, `modlock.Buttons(0)` in Python) to unblock them all.

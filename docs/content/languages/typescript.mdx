@@ -37,7 +37,9 @@ keeps builds fast. If frame handlers run too slowly, try setting `"runtime":
 
 With that setting, `modlock publish` compiles the mod to WebAssembly ahead of
 time using [scriptc](https://scriptc.dev). Modlock downloads the compiler on
-first use. The WebAssembly build runs about 2.5× faster than the QuickJS
+first use.
+
+The WebAssembly build runs about 2.5× faster than the QuickJS
 bundle, but compilation takes about a minute and uses a few gigabytes of
 memory. Try it locally with `modlock build --release` before publishing.
 
@@ -45,8 +47,7 @@ In the WebAssembly build, a file with `.wasm` before its extension overrides the
 module of the same name (`bench.wasm.ts` replaces `bench.ts`, and `hud.wasm.tsx`
 replaces `hud.tsx`).
 
-Use an override to stub out code that `scriptc` cannot
-compile and that the published mod does not execute, such as a test harness.
+Stub out code such as a test harness only if `scriptc` cannot compile it and the published mod never runs it.
 
 The override exports the same symbols from a smaller module, and the QuickJS bundle
 still uses the original module.

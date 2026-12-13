@@ -67,9 +67,7 @@ Each entry defines a game players can launch from hyperline.gg. If you omit
 mod, with ID `mod-<slug>`. Keep that ID when you add a list later to preserve
 the game's status and player results.
 
-When you include `games` in a release, the platform retires every existing
-game missing from the list. Omitting the field entirely preserves all existing
-games.
+If you supply `games`, the platform retires any game missing from the list. Omit `games` to keep them all.
 
 | Field          | Value                                                                                                                                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,7 +88,9 @@ games.
 
 Developers set the game's status (Draft, Live, Paused or Retired) on the mod's
 page at hyperline.gg. The site also manages placement on the Play page and
-contributor credits. If a `games` entry tries to set any of these, `publish`
+contributor credits.
+
+If a `games` entry tries to set any of these, `publish`
 rejects it.
 
 ### Page images
@@ -150,8 +150,7 @@ lobby.
 | `dedicatedAllowed` | The default. A lobby plays on its leader's PC, and the leader of a lobby of two or more may move it to one of Hyperline's game servers. A Draft game always plays on the leader's PC.                                    |
 | `dedicatedOnly`    | Every lobby, Draft ones too, plays on Hyperline's game servers, and the mod's code is never sent to players' PCs. Choose it when the mod keeps something from players, or needs the server to itself, such as to record. |
 
-Hyperline's administrators can still move the lobbies of one game, or of one
-player, without a release.
+Hyperline administrators can move lobbies for a single game or player without a new release.
 
 ## Metrics
 
@@ -175,13 +174,11 @@ for each value of something, such as one total per HUD layout, list the values
 in `labels`. Then pass the label as the third argument of
 `player.addMetric(name, value, label)`.
 
-The host keeps the totals in memory and passes them to its metrics service once,
-when the player leaves or the mod stops. When no service takes them, the mod
-logs them instead. Bots never get totals.
+The host keeps totals in memory for players only. When a player leaves or the mod stops, the host sends the totals once to the metrics service. If no service is available, the mod logs them.
 
 ## Settings
 
-Settings are choices each player makes about the mod.
+Players choose their own settings for the mod.
 
 ```json
 "settings": [
@@ -260,7 +257,9 @@ A board ranks the scores your mod reports for players or teams.
 | `KEEP_LATEST` | The latest value.                                  |
 | `KEEP_RATING` | A rating updated by `reportMatch` from finishing positions. |
 
-On a team board, each report identifies the scorer separately. The teammate
+On a team board, each report identifies the scorer separately.
+
+The teammate
 list must therefore contain `teamSize` minus one players. For a two-player
 co-op run, report one scorer and one teammate. Enroll each player with
 `bindScorePlayer`.
@@ -269,10 +268,7 @@ If Ana and Ben play as a pair, they share one row whether Ana or Ben reports
 the score. The order of the names doesn't matter. Either player can also
 compete on other teams.
 
-Each row lists the team members. To look up a row, pass the player and all
-their teammates while they're still connected. In `modlock dev`, the host
-rejects team scores with missing teammates and solo scores that include
-teammates.
+Each row lists a team. Look up a row with the player and all their teammates while they're still connected. In `modlock dev`, team scores must include every teammate and solo scores must include none.
 
 ```ts
 reportScore(enrolled, 'duo.waves', wavesCleared, done, { teammates: [partner] })
@@ -309,7 +305,9 @@ player across sessions.
 ```
 
 Declare the `persist` service and up to 8 record types. Each player gets one
-record per type. A type can have up to 32 fields, and each record can hold up
+record per type.
+
+A type can have up to 32 fields, and each record can hold up
 to 8 KB. Some hosts also limit the manifest size, so keep `mod.json` under 256
 KiB for those hosts.
 
@@ -336,9 +334,7 @@ was lower.
 
 `persist.update(player, 'stats', { roundsWon: { add: 1 }, longestHide: { max: 41 } }, { key: roundId })`
 
-The host applies all the changes together or rejects the entire update.
-Updates from two servers merge into the same record. If both servers use
-`set` on the same field, the later value wins.
+The host accepts or rejects the whole update. Updates from different servers merge. If two servers `set` the same field, the last write wins.
 
 **If a request times out**, the host may already have saved the changes.
 Retry with the same `key`. Otherwise, a second attempt could count the same
@@ -395,7 +391,9 @@ the call fails and prompts you to run `modlock login`.
 
 The origin must be https, or http on 127.0.0.1. A forwarded service answers only
 the calls started with `callServiceLater`, and at most 8 calls wait on the
-origin at once. When `modlock play` exits, the host fails the calls still
+origin at once.
+
+When `modlock play` exits, the host fails the calls still
 waiting.
 
 If a service needs time to reply, for example while it waits for a network
@@ -409,7 +407,9 @@ The host waits up to 30 seconds for a reply, or less if you set a shorter
 timeout. If the mod stops or reloads, the host drops any pending calls.
 
 Even if a fixture replies immediately, your callback runs on the next frame.
-Your mod can handle replies the same way regardless of the provider. If
+Your mod can handle replies the same way regardless of the provider.
+
+If
 you're implementing a host, use `WasmHost::ProvideLater` for a service that
 replies asynchronously.
 
@@ -475,16 +475,13 @@ tooltip.
 | `copyFields` | Each key is the path of the field to overwrite, and its value is the path of the field whose value is copied into it.                                                                                          |
 | `textFields` | Text, symbol, sound event and Panorama image schema fields by `Class.m_field/Class.m_field` path, with `{addon}` replaced by the mod's content addon.                                                          |
 
-A step whose field is a map (a field keyed by an enum or a name) can end in
-`[key]` to select one value.
+Append `[key]` to select one map entry by name or enum value.
 
 For a map keyed by an enum, such as a hero's starting stats, the key is `[Enum.Value]`. For a map
 keyed by name, such as an ability's `m_mapWeaponInfos[primary]`, it is the key's
 name.
 
-The next step then reads a field inside that value. On a modifier's
-`m_vecScriptValues` list, a last step that ends in `[EModifierValue.Value]`
-selects one entry.
+The next step reads a field from that value. To select a modifier's `m_vecScriptValues` entry, append `[EModifierValue.Value]` to the last step.
 
 Each step's class must be the class of the data the step stands on or one of its
 base classes. The first step stands on the entry, and each later step stands on
@@ -492,10 +489,7 @@ the type of the field or map value before it. `copyFields` needs both fields to
 have the same type, and `properties` apply only to an ability or item entry. The
 server reports a change that fails one of these rules and does not apply it.
 
-When you give a single value for a modifier-level-float field or a script value,
-the value fills every level, and for a range-float field it fills both bounds.
-The server writes the changes when it loads the definitions, and again each time
-it loads a new map.
+A single value sets every level of a modifier-level-float or script value. For a range-float, it sets both bounds. The server applies changes when it loads definitions and again on each map load.
 
 Each bot difficulty entry has the settings for one `ECitadelBotDifficulty`
 value. Every bot of that difficulty reads the changed record, including bots
@@ -585,7 +579,9 @@ The exchange region uses little-endian layout.
 
 The input axes contain the raw values sent by the client. Default movement zeros
 the forward and left axes unless their movement buttons are held, and clamps
-values ≥ 10 or non-finite values to 0. A step module receives the raw values
+values ≥ 10 or non-finite values to 0.
+
+A step module receives the raw values
 before this filtering, so analog inputs (such as gamepad sticks) arrive intact
 and the module handles out-of-range values itself.
 
@@ -611,5 +607,4 @@ predicted command, eliminating server round-trip lag for custom camera states
 (such as a drone's attitude). The server also positions the camera from `view`,
 so both sides stay in sync.
 
-Each time a hero lands, the mod's `onLanded` handler gets
-the player and anyone they landed on.
+`onLanded` receives the player who landed and anyone they landed on.

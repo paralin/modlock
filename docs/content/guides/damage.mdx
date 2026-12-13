@@ -7,8 +7,7 @@ Use `onDamage` to change or block a hit before the game applies it. To find
 out how much health the victim actually lost, use `onDamaged`. That handler
 receives the victim's health before the hit and the amount lost.
 
-Both events identify the attacker and victim by entity handle. Compare these
-handles with `pawn.entity` to identify a hero.
+Match the attacker's or victim's entity handle to `pawn.entity` to identify a hero in either event.
 
 ## Change a hit
 
@@ -120,8 +119,7 @@ func init() {
 
 ## React to a kill
 
-After each hit that kills a hero or a unit, the game calls your `onKill`
-handler and passes `attackerPlayer` and `victimPlayer`.
+When a hit kills a hero or unit, `onKill` receives `attackerPlayer` and `victimPlayer`.
 
 <Samples>
 
@@ -196,7 +194,7 @@ The player whose hero died, or slot -1 for a unit.
 <span data-only="python">`attacker`</span>
 <span data-only="go">`GetAttacker()`</span>
 
-The entity credited with the killing hit, or 0 for a hazard.
+The killer's entity handle, or 0 for a hazard.
 
 </div>
 

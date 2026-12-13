@@ -3,7 +3,9 @@ title: Entities
 description: Read and write any field of a live entity, create entities and send them inputs.
 ---
 
-Heroes, buildings and many other objects in Deadlock are entities. You
+Heroes, buildings and many other objects in Deadlock are entities.
+
+You
 can change a hero's health by writing to a field on an existing entity,
 or [spawn a Guardian](#create-entities-and-send-inputs) and change its
 appearance by sending it inputs. Both examples work in all four languages.
@@ -14,10 +16,7 @@ For typed classes, see the guides for [Luau](/languages/luau#typed-entities),
 
 ## Read and write fields
 
-To change a hero's health, look up `m_iHealth` on `CBaseEntity`, the class
-that declares it. Pass the entity handle, class name, field name and type to
-`readField` or `writeField`. This example reads the current health and sets
-it to 500.
+`CBaseEntity` declares the health field, `m_iHealth`. Pass the entity handle, class, field and type to `readField` or `writeField`. This example reads a hero's health, then sets it to 500.
 
 <Samples>
 
@@ -92,10 +91,10 @@ _ = mod.WriteField(prop, "CBaseAnimGraphController", "m_flSeqFixedCycle", mod.Fi
 </Samples>
 
 The sequence `hand_pose_aligned` and the cycle `1 / 6` suit the sample's model.
+
 For your own prop, choose a sequence and cycle from its model.
 
-Use `m_flSeqFixedCycle` to change the pose without moving the model. This
-works only on entities with an animation controller.
+On entities with an animation controller, `m_flSeqFixedCycle` changes the pose in place.
 
 The host checks the class before writing a field. You can pass the entity's
 class or one of its base classes. If you pass `CCitadelPlayerPawn` for a
@@ -104,8 +103,7 @@ The entity stays unchanged and your mod keeps running.
 
 After a successful write, the server sends the new value to players.
 
-Some fields matter only while an entity spawns, such as `m_iInitialTeamNum`.
-`spawnNpc` writes them before the entity spawns.
+`spawnNpc` sets fields such as `m_iInitialTeamNum` before spawning because the game reads them only at spawn time.
 
 <Samples>
 
@@ -179,8 +177,7 @@ The `entities` module gives you a type for each server entity class, with
 getters and setters for every field except strings. The examples below add
 50 health to a pawn.
 
-In Go, drop the `m_` prefix when you call a field's method. If the field
-belongs to a base class, convert the entity to that class first.
+In Go, omit the `m_` prefix. For inherited fields, convert the entity to the declaring class first.
 
 <Samples>
 

@@ -3,9 +3,7 @@ title: Publishing
 description: Release a mod for others to play.
 ---
 
-`modlock publish` builds your mod and checks that a host can load it. The
-module may import only Modlock and WASI functions. It must start and respond
-to its first event within the host's time limits.
+`modlock publish` builds your mod and tests whether the host can load it. The module can import only Modlock and WASI functions. Startup and the first event must finish within the host's time limits.
 
 Choose a destination with `--to`. The default is `hyperline`.
 
@@ -46,8 +44,7 @@ includes code, players can try it on Hyperline's game servers right away.
 They'll need to wait for review before running it on their own PCs. Releases
 from trusted creators can run in both places immediately.
 
-When your mod has its own layouts, models or sounds, `modlock publish` uploads
-them with the mod, as [client content](/guides/client-content) explains.
+`modlock publish` includes your mod's [layouts, models and sounds](/guides/client-content).
 
 ## Your team
 

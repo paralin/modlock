@@ -15,7 +15,9 @@ returns every value as text, including numbers and switches. Bots always get
 the default value.
 
 In TypeScript, use `settingOn` and `settingNumber` to convert the text. Go
-provides `SettingOn` and `SettingNumber`. In Luau and Python, compare the
+provides `SettingOn` and `SettingNumber`.
+
+In Luau and Python, compare the
 value with `"true"` or parse it as a number. The example reads three settings
 and sets `layout` to `full`.
 
@@ -275,9 +277,6 @@ Delivers a page of standings on a later frame. The default is all time.
 
 </div>
 
-If a player can finish several runs in one match, give each run its own
-`key`. Reuse that key if you retry the report after a lost reply or a
-reload. Otherwise the board could count the same run twice.
+Give each run in a match a unique `key`. If a reply gets lost or the mod reloads, retry with the same key so the board counts the run only once.
 
-Without a `key`, each report replaces the player's previous result on that
-board for the current match.
+Omit `key` to replace the player's previous result on this board in the same match.

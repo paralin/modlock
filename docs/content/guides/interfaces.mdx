@@ -197,7 +197,7 @@ Show who each player hears on voice chat, as portraits and names at the left edg
 <span data-only="python">`ui.free_cursor`</span>
 <span data-only="go">`ui.FreeCursor`</span>
 
-Show the mouse cursor, so the player can click without holding Tab. `false` gives the mouse back to aiming. See [The cursor](#the-cursor).
+Show the [cursor](#the-cursor) to let players click without holding Tab. Pass `false` to resume aiming.
 
 </div>
 
@@ -247,7 +247,9 @@ Call `onPlace` with the screen's size, the HUD's frame and the box of each eleme
 <span data-only="python">`ui.in_hud_frame`</span>
 <span data-only="go">`ui.InHudFrame`</span>
 
-Draw the interface inside the HUD's frame. On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.
+Draw the interface inside the HUD's frame.
+
+On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.
 
 </div>
 
@@ -320,12 +322,16 @@ their hero fires as usual.
 
 To prevent accidental shots, block the fire buttons with `player.blockInput`
 when you open the menu. Release them when you close it, as `openPicks` and
-`closePicks` do above. Either `hide(player)` or `freeCursor(player, false)`
+`closePicks` do above.
+
+Either `hide(player)` or `freeCursor(player, false)`
 hides the cursor.
 
 You can block other buttons too, including jump, crouch, dash, abilities and
 items. Players can still walk and turn the camera because the game reads
-movement and mouse input separately. To keep the hero in place, call
+movement and mouse input separately.
+
+To keep the hero in place, call
 `player.freeze(true)` and undo it with `player.freeze(false)` when the menu
 closes. A frozen hero also can't take damage.
 
@@ -386,6 +392,7 @@ gap from that edge. Sizes are in layout units, and the game scales them so the
 screen is 1080 units tall at any resolution.
 
 On a 21:9 screen, the player can keep the game's HUD in the middle 16:9.
+
 `inHudFrame(player, true)` draws your interface in that same frame, so a panel
 aligned to the top right corner lines up with the game's own HUD on every
 screen.
@@ -419,10 +426,7 @@ followPlacement(player, (player, { screen, hud, measured }) => {
 
 ## Replace the top bar
 
-If you hide the top bar to make room for your scoreboard, players lose the
-chat messages and voice indicators under each portrait. Call `showSpeakers`
-and `showChatLines` when your mod loads so players can still tell who's
-talking and read chat.
+Hiding the top bar for a scoreboard also hides chat and voice indicators under player portraits. Call `showSpeakers` and `showChatLines` when your mod loads to keep both visible.
 
 `showChatLines` displays subtitles just above the ability bar in the center
 of the screen. Each line includes a small portrait, the speaker's name in
@@ -468,8 +472,7 @@ calls to keep names and portraits consistent.
 Like toasts, chat and voice indicators each have their own layer over your
 interface. When a chat line expires, only the chat layer needs to redraw.
 
-Per-player `hideHud` calls add to `hideHudForAll`, and `hide(player)` does not
-unhide any HUD parts.
+`hideHud` adds to the parts hidden by `hideHudForAll`. Calling `hide(player)` leaves those parts hidden.
 
 ## Style properties
 
@@ -609,6 +612,7 @@ client cost as a 100-row list.
 Reuse the same `rows` array until the list changes. The library sorts the
 array once, in a single pass if it's already in order. On later draws it
 processes only the visible rows, even if you hid the list for a few frames.
+
 Pass a new array when the contents change.
 
 In TypeScript, declare the array as `ListRow[]`. If your rows have extra
@@ -659,7 +663,9 @@ took its place. When no row has the selected key, no row shows as selected.
 
 A TypeScript `<menu>` gives the player a cursor to change settings or read a
 result, and gives the mouse back when they are done, without a round trip to
-the server. How it opens depends on its `mode`.
+the server.
+
+How it opens depends on its `mode`.
 
 - `mode="toggle"` opens the menu on one press of the game's scoreboard binding
   (Tab by default) and closes it on the next.
@@ -669,7 +675,9 @@ the server. How it opens depends on its `mode`.
   positive number, increases.
 
 For a manual menu, keep the menu's JSX key the same between draws, and increase
-`openRequest` once for each new result, not on every redraw. If the shop, chat
+`openRequest` once for each new result, not on every redraw.
+
+If the shop, chat
 or another menu has the cursor when a request arrives, the request waits, and
 the menu opens once they close, unless your mod has stopped drawing it by then.
 Only one request waits at a time.
@@ -677,7 +685,9 @@ Only one request waits at a time.
 A menu's `priority` orders your own menus. A request waits while one of your
 menus with a higher priority is open, and otherwise it replaces the open menu.
 So an alert at priority 2 can interrupt a warning at priority 1, and the warning
-waits behind the alert. A request always waits while another mod's menu is
+waits behind the alert.
+
+A request always waits while another mod's menu is
 open, and the game's own interface always comes first. Put a `<menuClose>`
 inside a menu to give it a button that closes it. The menu also closes client-side—without notifying the mod—when the player
 presses Escape, a stock overlay takes focus, or its parent panel is removed.
@@ -693,8 +703,7 @@ while. Each player can have one document input and one document output for each
 mod. Each can contain at most 262,144 UTF-8 bytes (256 KiB), while an ordinary
 `<entry>` keeps its short limit.
 
-Keep the form on screen until the transfer finishes. If your mod removes or
-replaces it during a transfer, neither callback runs.
+Keep the form open during the transfer. Removing or replacing it cancels both callbacks.
 
 Otherwise, the mod gets exactly one callback. `onSubmit(player, text)`
 receives the complete document. If the transfer fails, `onFailure(player,
@@ -720,7 +729,9 @@ example echoes back the text you give it, and does not save anything.
 
 ## The HUD kit
 
-The HUD kit has components that look like the game's own HUD. This sample
+The HUD kit has components that look like the game's own HUD.
+
+This sample
 draws a round's score across the top of the screen.
 
 <Samples>
@@ -773,5 +784,6 @@ ui.Show(p, hud.TopStrip{Heading: "Round 2", Children: hud.Score{Points: [2]int{1
 
 `theme` contains the tokens for your mod's own panels, such as `theme.tones`
 and `theme.sizes`. Each entry in `heroes` has its small `portrait`.
+
 [Layouts](/guides/layouts) describes layouts from the mod's content, style
 sheets, and how the game draws an interface.

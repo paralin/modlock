@@ -23,8 +23,7 @@ To keep Modlock local to an npm project, install it as a development dependency.
 npm install --save-dev @modlock/modlock
 ```
 
-With an npm install, prefix commands with `npx`, such as `npx modlock new my-mod`
-and `npx modlock dev` from `my-mod`.
+With npm, run `npx modlock new my-mod`, then run `npx modlock dev` inside `my-mod`.
 
 The CLI includes the toolchains for TypeScript, JavaScript, Luau and Python.
 Go mods also require [Go](https://go.dev/dl/).
@@ -36,9 +35,7 @@ upgrade later.
   On Windows, an already-open terminal keeps the `PATH` it started with. Open a
   new terminal or restart VS Code if you use its integrated terminal.
 
-  On macOS
-  or Linux, if the install directory is not on your `PATH`, the installer prints
-  the export line to add to your shell profile.
+  On macOS and Linux, add the `export` line the installer prints to your shell profile.
 </Callout>
 
 Continue to [Your first mod](/start/first-mod).

@@ -84,9 +84,7 @@ find your checkout and build the [TypeScript
 library](https://github.com/paralin/modlock/tree/master/js), renderer and
 preview page from your local files. Rebuild the CLI after each `git pull`.
 
-If you used `go install`, the CLI builds those files from the Go module
-cache and caches the result. Release binaries already contain the library
-and extract it to your user cache the first time you run them.
+With `go install`, the CLI builds the files from the Go module cache and saves the result. Release binaries extract the bundled library to your user cache on first use.
 
 A CLI built from source cannot download a release host, so set `MODLOCK_HOST` to
 a `modlock-host.exe` binary (the sandbox also needs the interpreters beside it).

@@ -15,12 +15,16 @@ already loaded. `ResolveEngineInterface` calls that module's `CreateInterface`
 export with the requested registration name.
 
 Neither call loads, retains or
-unloads a module. Each returns an error when the module, the export or the
+unloads a module.
+
+Each returns an error when the module, the export or the
 registration is missing.
 
 On Windows, CMake selects the native implementation. On other platforms, it
 selects a stub whose calls return errors, keeping the API identical across
-platforms. Windows ABI calls and inline detours stay behind guards wherever they
+platforms.
+
+Windows ABI calls and inline detours stay behind guards wherever they
 need Windows types or SafetyHook, so portable parsing, callback dispatch, and
 fixture tests run without game modules.
 
@@ -31,9 +35,7 @@ signature is one entry in the game data file `data/game_signatures.txtpb`, a
 protobuf text file whose schema is
 `src/gameinterop/signatures/signatures.proto`.
 
-An entry has a stable id, the
-modules where the pattern matches exactly once, the pattern, which address the
-match resolves to, and the native shape.
+Each entry lists a stable ID, a pattern, the modules with exactly one match, the resolved address and the native shape.
 
 - **Loading.** The SDK embeds a build-time copy of this file. At startup,
   `modlock-host` loads the file passed via `--game-data`, or falls back to the
@@ -60,7 +62,9 @@ It resolves every entry in every module you pass it, and exits nonzero when any
 entry fails. Pass `--signatures` to check an edited game data file without a
 rebuild. When you also give it a copy of the previous Deadlock install as the
 baseline,
-`modlock-sigcheck` suggests a pattern for each failed entry. It decodes the old
+`modlock-sigcheck` suggests a pattern for each failed entry.
+
+It decodes the old
 match, turns its relative displacements and branch targets into wildcards, and
 prints the shortest instruction-aligned prefix that resolves once in the new
 build. Review each suggestion against the recorded shape before you replace the
@@ -93,13 +97,17 @@ recorded calling convention and layout. Schema offsets are resolved separately.
 
 `VtableSlotHook` patches one entry in the module's original dispatch table. It
 never copies the table or changes an object's table pointer, so every other slot
-in the table stays as it was. The caller passes a valid slot, and keeps the
+in the table stays as it was.
+
+The caller passes a valid slot, and keeps the
 table alive until the hook restores the slot. Remove hooks stacked on the same
 slot in the reverse of the order you installed them.
 
 `ThunkOwner` ties a slot hook to the cleanup of its callback. When a
 `ThunkOwner` is destroyed or move-assigned, it restores the old slot first, and
-then clears the callback state. Move-assignment transfers both cleanup duties to the new owner.
+then clears the callback state.
+
+Move-assignment transfers both cleanup duties to the new owner.
 
 A callback holder
 declares its `ThunkOwner` after the handler storage it borrows so C++ destroys

@@ -34,13 +34,13 @@ Type checkers read `pyrightconfig.json` only from the workspace root, so open
 the mod's directory directly. If you open a parent directory instead, you get
 `modlock` import errors.
 
-Modules import each other by name, such as `import round`. Mods run on Python
-3.14 and can import standard library modules such as `dataclasses`, `enum`,
-`json`, `math`, `random`, and `re`.
+Import modules by name with `import round`. Mods use Python 3.14 and can import standard modules including `dataclasses`, `enum`, `json`, `math`, `random` and `re`.
 
 ## Calls and types
 
-The Python library mirrors the TypeScript API using `snake_case` names. Each
+The Python library mirrors the TypeScript API using `snake_case` names.
+
+Each
 message is a dataclass, each enum is a set of string literals, and a 64-bit ID
 is a Python integer. Build interfaces with `modlock.ui`, `modlock.hud`, and
 `modlock.theme`.

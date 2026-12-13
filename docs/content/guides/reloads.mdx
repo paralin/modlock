@@ -8,20 +8,16 @@ succeeds, the new version will be loaded on the server and the mod's
 variables will be reset. If the build fails, the previous version will
 continue running.
 
-Any objects your mod placed in the world will be removed when the map
-changes or the mod stops or reloads. When the mod stops or reloads, the host
-also unfreezes heroes, releases modifier states and restores any input the
-mod blocked.
+The host removes your mod's objects when the map changes or the mod stops or reloads. On stop or reload, it also unfreezes heroes, releases modifier states and restores blocked input.
 
 ## Failed calls
 
 If a call fails, an error will be logged and your mod will continue running.
+
 In TypeScript, functions will usually return `false` or `undefined` after an
 error occurs.
 
-For example, `fireInput` returns `false` if the entity doesn't support the
-requested input. If you're creating the entity yourself, check that it was
-created successfully before sending it any inputs.
+`fireInput` returns `false` for unsupported inputs. If your mod creates the entity, check that creation succeeded before sending inputs.
 
 | Language | If the entity type is unknown |
 | --- | --- |
@@ -32,9 +28,7 @@ created successfully before sending it any inputs.
 
 ## Slow and stopped mods
 
-The host measures how much CPU time your handler uses, including time in
-game functions it calls. If the server has to wait for the operating system
-to read a page from disk, that wait doesn't count.
+The host counts CPU time in your handler and the game functions it calls. Disk waits don't count.
 
 If a handler uses more than 500 ms of CPU time, the host logs where it spent
 that time and warns players in chat. For the next five minutes, any player
@@ -78,8 +72,7 @@ the start of the run and `holdReload(false)` at the finish. If you save
 several builds during the run, the server loads only the newest one on the
 next frame after you release the hold.
 
-`WasmHost::Restart` also waits for the hold unless you force the restart.
-Stopping the mod releases the hold automatically.
+`WasmHost::Restart` waits for the hold unless forced. Stopping the mod releases it.
 
 <Samples>
 

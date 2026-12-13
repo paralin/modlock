@@ -60,7 +60,7 @@ One [Connection](/reference/game-types#connection) per occupied slot, in slot or
 
 </Only>
 
-Bots are always ready. Players joining or away are not.
+Bots are always ready. Joining and away players are never ready.
 
 </div>
 
@@ -126,6 +126,6 @@ func main() {}
 
 </div>
 
-A new occupant can take the same slot. Check the [connection generation](/reference/game-types#connection) before reusing saved state.
+Slots can change hands. Check the [connection generation](/reference/game-types#connection) before reusing saved state.
 
 [World Panel](https://github.com/paralin/modlock/blob/master/examples/world-panel/main.ts#L17-L20) uses this filter before placing a board beside each player.

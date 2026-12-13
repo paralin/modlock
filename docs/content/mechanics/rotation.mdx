@@ -21,7 +21,9 @@ provides helpers for each step.
 
 The rotation helpers are available only in TypeScript. Import them from
 `modlock/kit` (along with `holdBystander` and `Strays`), and import `Cast`,
-`playCamera`, `curve`, and `Roster` from `modlock`. Each rotation function is
+`playCamera`, `curve`, and `Roster` from `modlock`.
+
+Each rotation function is
 pure. Your mod owns the queue and standings, and `js/test/rotation.test.ts`
 exercises a full session without a running game server.
 
@@ -127,7 +129,9 @@ If the player has no active pawn yet, `playCamera` returns `undefined`. Retry
 `seat` on each frame until it returns `true`. Only then should you mark the
 seat as occupied.
 
-Bystanders can still die from falls or other environmental damage. When that
+Bystanders can still die from falls or other environmental damage.
+
+When that
 happens, respawn them and assign their seats again.
 
 ## The next match
@@ -195,10 +199,7 @@ line = afterMatch(line, [...winners, ...losers])
 
 ## The leaderboard
 
-Pass the same `standing` function to `leaderboard(players, standing, rows,
-viewer)`. It ranks players by wins, breaking ties by rating. If the viewer
-ranks outside the top `rows`, they take the last visible row so they can
-still see their own score.
+Pass `standing` to `leaderboard(players, standing, rows, viewer)` to rank players by wins, then by rating. If the viewer falls outside the top `rows`, the last row shows their own score.
 
 `Roster` shows each player's hero, avatar and `activity`. Use `groups` to
 add headings for teams. As players join, the rows shrink and then split into

@@ -64,8 +64,7 @@ map unloads or the mod stops or reloads.
 
 Both `spawnNpc` and `createPickup` use `createEntity` internally.
 
-For an NPC, pass a supported unit class and set `unit` to its subclass. You
-can also set health, maximum health and lane.
+Set `unit` to a subclass of the NPC's unit class. You can specify health, maximum health and lane.
 
 The host writes the lane to
 `m_iLane` before spawning the unit. If you specify a lane for a class
@@ -76,7 +75,9 @@ Use the returned `Npc` to check the unit's state, move it, heal it or remove
 it.
 
 For a soul urn or movement buff, `createPickup` chooses the designer name
-and subclass for you. Use `present()` on the returned `Pickup` to check
+and subclass for you.
+
+Use `present()` on the returned `Pickup` to check
 whether it's still in the world. If a player has already collected it,
 `remove()` returns false.
 
@@ -112,7 +113,7 @@ const health = readField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32')
 writeField(pawn.entity, 'CBaseEntity', 'm_iHealth', 'int32', 500)
 ```
 
-A typed class supplies the class, name and type for you.
+Typed access supplies the class, field and type.
 
 ```ts
 import { CCitadelPlayerPawn } from 'modlock/entities'
@@ -121,8 +122,7 @@ const hero = new CCitadelPlayerPawn(pawn.entity)
 hero.m_iHealth = (hero.m_iHealth ?? 0) + 50
 ```
 
-The typed `hero.m_iHealth` calls `readField` and `writeField` with the class
-that declares the field, `CBaseEntity`, so the two samples make the same calls.
+The typed `hero.m_iHealth` uses `readField` and `writeField` with `CBaseEntity`, which declares the field. Both samples make the same calls.
 
 The first time a mod uses a field, the host looks up its offset in the
 schema. All mods on the server share that cached offset until the server
@@ -133,11 +133,9 @@ specified class or a subclass. For example, if you pass a trooper's handle
 to `writeField` with the class `CCitadelPlayerPawn`, the host reports both
 class names and leaves the field unchanged.
 
-After a successful write, the host marks the field as changed so the server
-sends the new value to players.
+After a successful write, the host flags the field so the server sends its new value to players.
 
-A dotted field name reaches a field inside an embedded structure, such as the
-collision group of a model entity's collision property.
+Use a dotted name for nested fields, such as the collision group inside a model's collision property.
 
 ```ts
 writeField(prop, 'CBaseModelEntity', 'm_Collision.m_CollisionGroup', 'uint8', 2)
@@ -203,7 +201,9 @@ update.
 
 A field that holds a list of numbers, handles, booleans, vectors or text, such
 as the banned heroes or the neutral camp spawn times, reads as an array. Writing
-it replaces the whole array. When the new array is longer than the space the
+it replaces the whole array.
+
+When the new array is longer than the space the
 game allocated, the host grows the game's list. A mod cannot read or write a
 list of structures, such as the Mid Boss team states.
 
@@ -240,8 +240,7 @@ const boom = create('env_explosion', {
 boom?.inputExplode()
 ```
 
-The generated `input` methods call `fireInput` for you. For example,
-`shake?.inputStartShake()` passes `StartShake` as the input name.
+Generated input methods wrap `fireInput`. For instance, `shake?.inputStartShake()` sends `StartShake`.
 
 If the entity doesn't support the input, `fireInput` returns `false`. The
 host logs the entity's designer name and the input name. The rest of the
@@ -251,7 +250,9 @@ handler runs normally.
 
 `damage` deals ordinary damage through the engine, and `killEntity` forces a
 hero or unit to die. Both take a `victim`, an `attacker`, an `inflictor` and an
-optional `ability`. The `inflictor` defaults to the attacker. `damage` also
+optional `ability`.
+
+The `inflictor` defaults to the attacker. `damage` also
 takes an `amount`.
 
 - Handles encode the entity's generation, so a stale handle fails rather than
@@ -279,6 +280,7 @@ fields alone.
 If an entity call fails, the error will be logged and the rest of the
 handler will continue running. Depending on the function, the return value
 will be `false` or `undefined` in TypeScript, or `false` or `nil` in Luau.
+
 In Go, the function will return an error.
 
 | Message                                       | Cause                                                        |

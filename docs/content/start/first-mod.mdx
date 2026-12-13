@@ -43,7 +43,9 @@ The [manifest](/reference/manifest) in `mod.json` gives your mod its slug,
 name and version.
 
 The starter mod welcomes each player, [assigns them a team and
-hero](/guides/toolkit#seat-the-players), and replies to `/hello`. It allows
+hero](/guides/toolkit#seat-the-players), and replies to `/hello`.
+
+It allows
 duplicate hero picks, sets a three-second respawn timer, and disables lane
 troopers and jungle creeps. Remove any of those rules you do not need.
 
@@ -53,11 +55,15 @@ troopers and jungle creeps. Remove any of those rules you do not need.
 through Steam to connect. The terminal streams your mod's logs while it runs.
 
 Type `/hello` in chat. Now change the reply in your entry file, save it and
-type `/hello` again. You should see the new reply without restarting the
+type `/hello` again.
+
+You should see the new reply without restarting the
 game.
 
 If you still see the old reply, check the terminal for build errors. On
-every save, `modlock dev` rebuilds the mod and reloads it on the server. If
+every save, `modlock dev` rebuilds the mod and reloads it on the server.
+
+If
 the build fails, the server keeps running the last working version.
 
 On systems without Deadlock (such as macOS), `modlock dev` runs your mod in the
@@ -74,6 +80,4 @@ directly in the terminal.
 
 ## Next
 
-The [tutorial](/start/tutorial) grows the project into a small game mode, a few
-lines at a time. To play it with friends, see
-[Playing together](/reference/play-together).
+Follow the [tutorial](/start/tutorial) to build a game mode, then [play it with friends](/reference/play-together).

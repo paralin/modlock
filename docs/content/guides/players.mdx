@@ -5,6 +5,7 @@ description: List the players, read their heroes and move them through the match
 ---
 
 A `Player` handle identifies a player or bot occupying a slot on the server.
+
 The slot number tells you where to find them, but another player or bot can
 take the same slot later. A pawn represents their hero in the current frame.
 
@@ -63,7 +64,7 @@ mod.Command("who", func(p mod.Player, args string) {
 
 </Samples>
 
-A connection lookup returns nothing for an empty slot.
+An empty slot has no connection.
 
 <Samples>
 
@@ -143,8 +144,7 @@ each mod.
 
 ## Keep a value for each player
 
-A `Player` works as a key in a map, table or dict, so your mod can keep a value
-for each player or bot.
+Use a `Player` as a map, table or dict key to store a value for each player or bot.
 
 <Samples>
 
@@ -223,7 +223,9 @@ still in the roster.
 ## Read the hero
 
 A pawn has the hero's health, team, position, aim and souls. No pawn exists
-until the hero spawns, so check that there is one. A hero at zero health is
+until the hero spawns, so check that there is one.
+
+A hero at zero health is
 dead, so the sample also checks that the health is above zero.
 
 <Samples>
@@ -418,8 +420,7 @@ The request completes once with the value as text or a failure reason.
 
 ## Spectate without leaving
 
-A player who is out of the round can watch it while keeping their hero, so the
-game still counts them as playing.
+A spectator who keeps their hero still counts as an active player, even after leaving the round.
 
 <Only lang="ts">
 
@@ -673,7 +674,7 @@ _ = p.CenterText("3")
 
 </Only>
 
-A slot can be occupied before its hero spawns. Check for a pawn before reading health.
+Check for a pawn before reading health. A connected player has no pawn until their hero spawns.
 
 </div>
 
@@ -799,7 +800,7 @@ _ = p.Freeze(&frozen)
 
 </Only>
 
-The sound follows the hero. Use the returned ID to adjust it.
+The sound follows the hero. Adjust it by ID.
 
 </div>
 
@@ -1173,7 +1174,7 @@ layout, err := p.Setting("layout")
 
 </Only>
 
-Write the score when it changes. Read it in the next build. The host clears [player state](/guides/reloads) when the player leaves.
+Save the score whenever it changes and read it after reload. Leaving the match clears [player state](/guides/reloads).
 
 </div>
 
@@ -1517,7 +1518,7 @@ Spectating removes the hero. [Free camera](#spectate-without-leaving) keeps the 
 
 </Only>
 
-Buying spends souls. Granting an item bypasses the shop.
+Buying costs souls. Grants bypass the shop.
 
 </div>
 
@@ -1611,7 +1612,7 @@ Buying spends souls. Granting an item bypasses the shop.
 
 <Only lang="ts">
 
-[Camera moves](/guides/camera) cover `playCamera`, `cameraPulse` and `cameraShake`. Use `entityCamera` for a camera with full roll.
+See [camera moves](/guides/camera) for `playCamera`, `cameraPulse` and `cameraShake`. For full roll, use `entityCamera`.
 
 </Only>
 

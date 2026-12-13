@@ -27,9 +27,7 @@ handler takes, the more calls the host skips.
 | 15.6 ms, a whole frame   | every other frame        |
 | 100 ms, once             | the next six frames      |
 
-The host skips only frame handlers. Chat commands, damage hooks and other
-events still reach your mod. The game clock keeps advancing, so timers can
-fire late and movement can look jerky when the host skips several frames.
+The host skips frame handlers but still delivers chat commands, damage hooks and other events. Game time advances, so consecutive skips can delay timers and make movement look jerky.
 
 At most once a minute while the mod is skipping, the host logs a line like this.
 
@@ -46,8 +44,7 @@ At most once a minute while the mod is skipping, the host logs a line like this.
 | `the slowest GiveModifier at 13 ms` | The single game call that took longest.                                                            |
 | `hottest decode (mod.js:2)`         | The function the sampler caught most often, with its file and line.                                |
 
-A few skipped frames per minute are usually fine. In the example above, the
-host skips most frames, so the mod updates much less often than the game.
+A few skips per minute are fine. Here the mod misses most frames and falls behind the game.
 
 ## Events that run far over
 

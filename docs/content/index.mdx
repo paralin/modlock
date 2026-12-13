@@ -77,8 +77,8 @@ Type `/hello` in chat. Only you see the reply.
     changes their memory offsets, you don’t need to rebuild your mod.
   </Card>
   <Card icon={<Zap />} title="Frame callbacks">
-    Wasmtime compiles WebAssembly to native machine code ahead of time and the
-    server invokes mod handlers directly inside the game frame.
+    Wasmtime compiles mods to native code ahead of time. The server calls
+    frame handlers directly during each game frame.
   </Card>
 </Cards>
 

@@ -36,8 +36,7 @@ playCamera(player, {
 })
 ```
 
-With `relative: true`, each value is an offset from the player's usual
-setting. Both curves end at zero so the view returns to normal.
+With `relative: true`, offsets start from the player's usual settings. Both curves return to zero to restore the view.
 
 ## Circle a point
 
@@ -108,5 +107,6 @@ you'd have to set the player's view angles, which also changes their aim.
 
 To find out what the player is aiming at, trace a ray from
 `Pawn.cameraPosition` in the direction given by `Pawn.cameraAngles`.
+
 Check that `cameraPosition` is available first. It's missing for bots and
 on hosts that can't read player commands.

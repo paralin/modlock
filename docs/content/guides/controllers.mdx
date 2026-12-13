@@ -6,9 +6,7 @@ description: Read a player's gamepads, joysticks and radio transmitters.
 Call `watchControllers(true)` on a player to read the controllers connected to
 their PC. Each subsequent frame includes the devices in `frame.controllers`.
 
-The Modlock client opens gamepads, flight sticks and radio transmitters that
-act as USB joysticks. It sends the server every axis, button and hat switch,
-including inputs Deadlock itself doesn't forward.
+The Modlock client reads gamepads, flight sticks and radio transmitters that act as USB joysticks. It sends all axes, buttons and hat switches to the server, even those Deadlock omits.
 
 <Samples>
 
@@ -97,13 +95,13 @@ watched player's client sends nothing, the player still has an entry in
 
 ## Devices
 
-Look up the player in `frame.controllers`. Each watched player has one entry
+Look up the player in `frame.controllers`.
+
+Each watched player has one entry
 with three fields. `player` identifies them, `stream` tells you whether the
 input is live, and `controllers` lists their devices.
 
-For each device, `info` describes the hardware and stays the same until the
-player disconnects it. Read `state` each frame to see which buttons they're
-pressing and how far they've moved the sticks.
+Read `state` each frame for buttons and stick positions. Device `info` stays fixed until disconnect.
 
 | Field                       | Contains                                                                                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,8 +133,7 @@ can stay in `state` even after the player lets go.
 | `unavailable` | The player's client cannot read controllers, and `reason` says why, such as SDL3's load error.        |
 | `none`        | No client is streaming the player's devices (none is linked, the link dropped, or it has not answered). |
 
-The client responds as soon as you start watching. Within one frame, you
-should see `opening` or `unavailable` instead of `none`.
+Within one frame of starting the watch, `none` changes to `opening` or `unavailable`.
 
 If the controllers are `unavailable`, the client tries again when it
 reconnects. You can also end all watches for that player and start a new

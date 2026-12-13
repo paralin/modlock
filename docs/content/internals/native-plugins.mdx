@@ -18,7 +18,9 @@ target_compile_features(my_plugin PRIVATE cxx_std_23)
 ```
 
 Implement `modlock::Plugin` and export it with `MODLOCK_PLUGIN` so the host
-can load it. This example overrides `Start` and `Stop`. You can omit `Load`,
+can load it.
+
+This example overrides `Start` and `Stop`. You can omit `Load`,
 `Tick` and `Stop` if your plugin doesn't need them.
 
 ```cpp
@@ -62,6 +64,7 @@ MODLOCK_PLUGIN(Greeter)
 ```
 
 The example saves the `Subscription` in `command_` and resets it in `Stop`.
+
 See [Plugin contract](#plugin-contract) for when the host calls each method
 and what happens when a callback returns `true` or `false`.
 
@@ -69,7 +72,9 @@ and what happens when a callback returns `true` or `false`.
 is a complete plugin. It creates a world text entity, runs a console command,
 removes the entity before the world shuts down, and then exits. Build and run it
 against the SDK you installed. The ABI rule under Plugin contract explains why
-you build the host, the SDK and the plugin together. The shell variable `jobs`
+you build the host, the SDK and the plugin together.
+
+The shell variable `jobs`
 holds the number of parallel build jobs, as [Building
 Modlock](/internals/building) sets it. The first two commands build the example.
 The last two first check that the plugin loads, starts and stops without opening
@@ -138,7 +143,9 @@ fails, the host calls `Stop` in reverse order on every plugin whose `Start`
 began, including the plugin that failed.
 
 Remove live entities in `OnWorldEnding` before the engine tears down the
-world. In `OnWorld`, release views of the previous world.
+world.
+
+In `OnWorld`, release views of the previous world.
 
 After the engine returns, the host calls `Stop`. It destroys each plugin
 inside its own library before unloading that library. To load a new build of a

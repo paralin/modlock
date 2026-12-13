@@ -48,15 +48,16 @@ interface.
 
 For a value that only one layout needs, use the `data` prop on `<layout>`.
 If several layouts show the same score, call `route(player, 'scores',
-scores)` once. Every layout your mod shows that player can then read
+scores)` once.
+
+Every layout your mod shows that player can then read
 `scores`.
 
 Modlock sends values as JSON and updates the layout only when the value
 changes. To remove a route, call `route(player, name, undefined)`. In Go,
 `ui.Route` takes JSON text, and an empty string removes the route.
 
-In the layout's `<scripts>` block, load `scripts/modlock/layout.js` before
-your own script. Then register a handler for each value you need.
+In `<scripts>`, load `scripts/modlock/layout.js` before your script. Register one handler per value.
 
 ```xml
 <scripts>
@@ -77,7 +78,9 @@ When your mod sends a new value, the renderer writes it to an attribute of the
 layout's panel the next time it draws the screen. The attribute is
 `modlock_data` for the element's `data`, or `modlock_route_<name>` for a route.
 After a draw that changed any of these, the renderer plays the sound event
-`modlock_data_changed`. It uses a sound because the game does not deliver a
+`modlock_data_changed`.
+
+It uses a sound because the game does not deliver a
 custom event to a script, but it delivers `PlaySoundEffect` to every script. No
 sound has that name, so nothing plays. The library receives the event, rereads
 each attribute, and calls the handler for each changed value.
@@ -119,8 +122,7 @@ presses.
 exceeds 180 bytes, or the renderer did not register the layout. When the server
 rejects a press, it logs it. A layout can still run its own console commands.
 
-`modlock dev` and `modlock play` in the sandbox draw a layout's panels but run
-none of its scripts, so a press happens only in the game.
+The sandbox renders panels but skips scripts in both `modlock dev` and `modlock play`. Test clicks in the game.
 
 ## Bind named panels
 
@@ -163,10 +165,7 @@ image set by a binding persists until the layout reloads.
 When the layout loads, the renderer looks up the panels inside it and applies
 their bindings. On subsequent draws it applies only the changes.
 
-A script can create panels after the layout loads. Once the script reads the
-data for a draw, the renderer looks again for any panels it couldn't find. If
-the script rebuilt the panels, the renderer repeats the full lookup and
-reapplies every binding.
+Scripts can create panels after a layout loads. The renderer retries missing panels after the script reads the draw data. If the script rebuilt the panels, the renderer repeats the full lookup and reapplies all bindings.
 
 If a panel `id` doesn't match, the renderer logs one line in the game console.
 The other bindings still work.
@@ -188,6 +187,7 @@ from the `addon` specified in the screen's element tree.
 
 For other elements, the game renders the tree defined in
 [`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
+
 When a player presses an element, the mod receives the event in that
 element's `onPress` handler. The host clears the interface when the player
 leaves or the mod stops.

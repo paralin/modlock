@@ -5,6 +5,7 @@ description: Build a small brawl with a countdown, a score, a HUD and a sign.
 
 Start with the template from `modlock new` and build a small brawl with a
 countdown, a scoreboard on the heads-up display (HUD) and a sign in the arena.
+
 Run `modlock dev` to launch the server and the game. Leave them running as you
 work. Modlock reloads your changes whenever you save. For complete game modes
 you can play, see the [examples](/start/examples).
@@ -73,7 +74,9 @@ func init() {
 
 </Samples>
 
-Save, then type `/roll 20` in the game's chat. A notice slides in at the lower left with your roll, and it fades after four seconds.
+Save, then type `/roll 20` in the game's chat.
+
+A notice slides in at the lower left with your roll, and it fades after four seconds.
 
 `command` registers a handler for `/roll`. When you type `/roll 20`, the
 server passes the handler your player object and the text `20`. If the
@@ -246,7 +249,9 @@ and bots. The mod calls `freeze` on each hero and schedules a single callback
 with `after`.
 
 Try pausing the game halfway through the countdown. The timer uses game
-time, so it pauses too. When the five seconds are up, the callback sets
+time, so it pauses too.
+
+When the five seconds are up, the callback sets
 `live`, unfreezes the heroes and announces the round. You'll use `live` in
 the next step.
 
@@ -474,7 +479,7 @@ func drawScore(p mod.Player, defeats int) {
 
 </Samples>
 
-Draw the HUD from the main module on every frame.
+Draw the HUD each frame in the main module.
 
 <Samples>
 

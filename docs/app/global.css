@@ -138,10 +138,6 @@ h3 {
   max-width: var(--mk-measure);
 }
 
-.prose :where(p, dd) {
-  text-wrap: balance;
-}
-
 .prose :where(p, dd, li) > code:not(.api-members li code) {
   display: inline-block;
   max-width: 100%;
@@ -314,7 +310,26 @@ figure.shiki pre {
   box-shadow: none;
 }
 
+/* Keep the icon and title together even when the neighboring card is taller. */
+[data-card]:has(> div:first-child > svg) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--mk-space-2);
+  align-content: start;
+  align-items: center;
+}
+
+[data-card] > div:first-child:has(> svg) + h3 {
+  margin: 0;
+}
+
+[data-card] > div:first-child:has(> svg) ~ div {
+  grid-column: 1 / -1;
+}
+
 [data-card] > div:first-child:has(> svg) {
+  margin: 0;
+  padding: 0;
   @apply text-fd-primary shadow-none;
   background: transparent;
   border: 0;

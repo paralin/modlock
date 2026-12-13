@@ -19,7 +19,7 @@ modlock dev
 <dt>`modlock build`</dt>
 <dd>Check the project and write the mod to `build/`.</dd>
 <dt>`modlock play [MOD...]`</dt>
-<dd>Run projects or built mods locally. Defaults to the current directory. Only one project can reload on save.</dd>
+<dd>Run projects or built mods locally. Defaults to the current directory. To reload a project on save, run it alone.</dd>
 <dt>`modlock publish [DIR]`</dt>
 <dd>Check, build and [publish the mod](/reference/publishing).</dd>
 </dl>
@@ -155,7 +155,7 @@ At most once a day, `modlock` checks in the background for a newer release, and 
 
 ## Game files
 
-These commands read and write the game's own file formats, and they work without the game or Valve's tools installed.
+These tools read and write game files without a Deadlock or Valve tools installation.
 
 <dl className="cli-list">
 <dt>`modlock panorama compile DIR`</dt>
@@ -204,7 +204,9 @@ Modlock does not bundle any game assets, so Studio reads them directly from your
 
 Use `modlock studio render` to save a separate `NAME-VIEW.png` for each
 model and view. For `MODEL`, give an archive path or a pattern such as
-`models/props_street/*.vmdl_c`. To include more models, pass `--list` a file
+`models/props_street/*.vmdl_c`.
+
+To include more models, pass `--list` a file
 with one path per line.
 
 Studio renders each model on its own in headless Chromium. The lights turn
@@ -218,6 +220,6 @@ modlock studio render --out props --turntable 8 crate=models/props/wooden_crate_
 
 ### Git LFS
 
-To keep large Git LFS files (such as VPKs) out of your Git remote, run `modlock lfs setup` once after `git lfs track`. Git LFS then delegates storage to `modlock`'s content-addressed local store, deduplicating files shared across repositories.
+Run `modlock lfs setup` after `git lfs track` to keep large files such as VPKs out of your Git remote. Modlock stores them locally by content, so repositories share a single copy of each file.
 
 In a fresh clone, run `modlock lfs setup` before `git lfs pull`. Because files remain local, clones on other machines can only pull them from their own local stores.

@@ -63,11 +63,15 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 | `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                            |
 
 The hero spawns on a later frame, so the library retries the assignment until
-it takes effect. If the player changes heroes, the library restores the
+it takes effect.
+
+If the player changes heroes, the library restores the
 assigned hero. Calling `seat` again replaces the assignment. It expires when
 the player leaves.
 
-Each call affects one player and returns `false` for an empty slot. To split
+Each call affects one player and returns `false` for an empty slot.
+
+To split
 players between teams, choose the team for each player in the join handler.
 
 `seat` uses [`Cast`](#manage-the-roster-with-cast) internally. Use `Cast`
@@ -154,7 +158,9 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 | `setFreeForAll(false)`   | Restores the stock teams, but players keep the team they are on.                                                           |
 
 `"freeForAll": true` in [`mod.json`](/reference/manifest) starts the mod in
-free-for-all. `setTeamSeating(true)` also seats new players on the smaller team,
+free-for-all.
+
+`setTeamSeating(true)` also seats new players on the smaller team,
 without a team screen or hero picker, but it leaves friendly fire and team
 changes at the game's normal settings.
 
@@ -236,8 +242,7 @@ avoid a second game call. If the hero, team or respawn delay still differs
 from the requested value, `Cast` retries the assignment at most once per
 second.
 
-The host sends join and leave events, so `Cast` can skip scanning the player
-list on frames when membership hasn't changed.
+`Cast` uses join and leave events to avoid scanning the roster on frames when nobody joins or leaves.
 
 | TypeScript and Luau | Python      | Go        | Returns                                   |
 | ------------------- | ----------- | --------- | ----------------------------------------- |
@@ -268,8 +273,7 @@ const stragglers = new Stragglers({ connectSeconds: 120 })
 onFrame(({ timeSeconds }) => stragglers.sweep(timeSeconds))
 ```
 
-`sweepStragglers(options?)` does the same in one line. The library then calls
-`sweep` each frame for as long as the mod runs.
+`sweepStragglers(options?)` calls `sweep` every frame until the mod stops.
 
 ```ts
 import { sweepStragglers } from 'modlock/kit'
@@ -292,8 +296,7 @@ Handle ordinary disconnects in
 true, the game removes the player from its list. Remove them from your teams
 and rounds in the same handler.
 
-`Stragglers` sees only occupied slots. A pending connection with ID `65535` in
-`status` has no slot yet, so a mod cannot kick it.
+A connection marked `65535` in `status` has no slot yet, so `Stragglers` can't kick it.
 
 ## Vectors and HUD text
 

@@ -3,14 +3,15 @@ title: Files
 description: Read and write files on the host, and include their defaults in your mod.
 ---
 
-Put default files in your project's `data/` directory. `modlock build` bundles
+Put default files in your project's `data/` directory.
+
+`modlock build` bundles
 them with the mod, and `modlock publish` uploads them.
 
 - Reads check the mod's directory on the host first, then fall back to the bundled file.
 - Writes go to the host directory. The bundled defaults stay intact.
 
-Type `/motd Welcome to the arena!` to save a message in `motd.txt`.
-Type `/motd` to read it back.
+Use `/motd Welcome!` to write `motd.txt` and `/motd` to read it.
 
 <Samples>
 
@@ -126,9 +127,7 @@ a default in `data/` or handle the missing file in your code.
 
 ## Structured files
 
-When you call `readFile`, you get the contents as a string. Bundle a parser
-for the format you choose. For example, this TypeScript mod uses the `yaml`
-package to read the areas players have drawn.
+`readFile` returns a string. Bundle a parser such as `yaml` to read player-drawn areas in TypeScript.
 
 ```ts
 import { parse, stringify } from 'yaml'

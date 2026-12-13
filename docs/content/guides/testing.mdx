@@ -16,11 +16,7 @@ a chat message from the stand-in player. The terminal shows your mod's log and
 everything the mod sends to players. Calls that need the game, such as reading
 a hero's position, return nothing.
 
-The preview page at `http://127.0.0.1:4322/` draws the screens your mod shows
-that player, the way the game would. On the page you can press the player's
-buttons, send chat commands and pick a screenshot of the game as the backdrop.
-The page also shows the progress of a build, the errors from a failed build, and
-the reason your mod stopped.
+Open `http://127.0.0.1:4322/` to preview that player's screens. Try the buttons, send chat commands or use a game screenshot as the backdrop. The preview also shows build progress, build errors and why the mod stopped.
 
 | Flag             | Does                                                                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -35,7 +31,9 @@ as Python inside the running mod, as the
 
 A test can call your handlers and game rules directly, with events it builds
 itself. Build each event with its type's `of()` helper, which defaults omitted fields to
-zero, empty strings, or empty lists—just as the host does. Tests written this
+zero, empty strings, or empty lists—just as the host does.
+
+Tests written this
 way keep compiling when new Modlock releases add event fields, and handlers can
 read every field without null checks.
 

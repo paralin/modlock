@@ -4,9 +4,7 @@ title: The world
 description: Place text, models and effects, and load what they need.
 ---
 
-When you place text, a model, an effect or fog in the world, the call returns
-an object you can move, update or remove. The host removes everything your mod
-placed when a new map loads or the mod stops or reloads.
+Text, models, effects and fog each return an object you can move, update or remove. The host removes these objects when the map changes or the mod stops or reloads.
 
 [World API](#world-api) · [Spots](#spots)
 
@@ -86,8 +84,7 @@ If an effect turns white when you tint it, check the channel range. `color`
 and `tintPoint` use values from 0 to 255. An effect that expects values
 between 0 and 1 will treat most of those values as full intensity.
 
-For those effects, use `point` instead. Set `x`, `y` and `z` to the red,
-green and blue values, each between 0 and 1.
+For those effects, set `point` to the RGB color. Each component (`x`, `y`, `z`) ranges from 0 to 1.
 
 <Samples>
 
@@ -212,7 +209,9 @@ _ = mod.HideCues([]*mod.CueRule{
 
 </Samples>
 
-Each call replaces the rules. An empty list restores future cues. A hidden
+Each call replaces the rules. An empty list restores future cues.
+
+A hidden
 particle stays hidden until the game releases it. The server cannot
 suppress a cue the client predicts locally, such as its own parry.
 
@@ -811,7 +810,7 @@ _ = mod.ServerCommand("sv_hibernate_when_empty 0")
 
 <Only lang="ts">
 
-Import `loadSpot` and `Dropper` from `modlock/kit`. Use `encodeSpot` and `decodeSpot` to save and restore a [spot](#spots).
+Import `loadSpot` and `Dropper` from `modlock/kit`. Use `encodeSpot` to serialize a [spot](#spots) for storage and `decodeSpot` to load it again.
 
 </Only>
 

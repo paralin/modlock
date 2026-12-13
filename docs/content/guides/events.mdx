@@ -107,7 +107,9 @@ be choosing a team or hero. Even if you use
 [`player.seat`](/guides/toolkit#seat-the-players), it may take another frame
 for the hero to spawn. Attempts to teleport the hero before then will fail.
 
-If you want to equip or teleport the hero, use `onSpawn`. Your handler will
+If you want to equip or teleport the hero, use `onSpawn`.
+
+Your handler will
 run when the hero first spawns and again on each respawn.
 
 | Stage      | What is true                                                                                              | How the mod sees it                                                        |
@@ -150,7 +152,7 @@ On the frame after a player types `/name` in chat.
 <span data-only="python">`@modlock.on_chat`</span>
 <span data-only="go">`mod.OnChat(handler)`</span>
 
-On the frame after each chat line, with `all` for all chat.
+The frame after a chat message. `all` marks all-chat messages.
 
 </div>
 
@@ -180,7 +182,7 @@ When the server starts the mod, with the words after `--` on the command line.
 <span data-only="python">`@modlock.on_world`</span>
 <span data-only="go">`mod.OnWorld(handler)`</span>
 
-When a world loads or the mod starts in an existing world. The handler receives the map name.
+Receives the map name when a map loads or the mod starts on a loaded map.
 
 </div>
 
@@ -200,7 +202,7 @@ Once per server frame.
 <span data-only="python">`@modlock.on_player_join`</span>
 <span data-only="go">`mod.OnPlayerJoin(handler)`</span>
 
-When a player finishes joining. Also runs once for each player already in the game when the mod starts.
+Runs when a player joins and once per connected player when the mod starts.
 
 </div>
 
@@ -300,7 +302,7 @@ After each melee swing, and after each parry that catches one.
 <span data-only="python">`@modlock.on_modifier_event(name)`</span>
 <span data-only="go">`mod.OnModifierEvent(name, handler)`</span>
 
-Each time the game fires the named modifier event.
+Whenever the named modifier event fires.
 
 </div>
 
@@ -330,19 +332,20 @@ When a player changes a setting outside the mod.
 <span data-only="python">`modlock.watch_projectiles(options), @modlock.on_launch, @modlock.on_impact`</span>
 <span data-only="go">`mod.WatchProjectiles(options), mod.OnLaunch(handler), mod.OnImpact(handler)`</span>
 
-On a watched projectile's first frame, and on its impact.
+On the first frame and impact of each watched projectile.
 
 </div>
 
 ## Joins and leaves
 
 If a player loses their connection, the game reserves their slot, hero and
-team for five minutes. A player who reconnects in time keeps the same `Player`
+team for five minutes.
+
+A player who reconnects in time keeps the same `Player`
 object. Modlock suspends UI updates while they're away and restores them on
 return.
 
-For example, if someone disconnects during a ready check, you can pause the
-check in `onPlayerAway` and resume it in `onPlayerReturn`.
+If a player disconnects during a ready check, pause it in `onPlayerAway` and resume it in `onPlayerReturn`.
 
 `onPlayerLeave` runs exactly once for each join. It runs when the player
 leaves the game, the mod stops serving them, another player takes their
@@ -444,8 +447,7 @@ The game calls `onAbilityCast` when an ability takes effect. If a hero spends
 two seconds casting a spell, your handler runs at the end of those two
 seconds. You get the same event when a player activates an item.
 
-You can also listen for a specific game event by name. The second handler
-below uses `onModifierEvent` to log who is about to heal whom.
+The second handler listens for a named event with `onModifierEvent`. It logs who will heal whom.
 
 <Samples>
 
@@ -612,10 +614,7 @@ mod.OnLevelChange(func(change *mod.LevelEvent) {
 The heal handler checks `targetPlayer.slot >= 0` so it logs heals only for
 players and bots. A slot of `-1` means a non-player unit was healed.
 
-Use `onHeal` to measure health restored by a burst heal from an ability, an
-item or lifesteal. The handler won't run if the target is already at full
-health, if a mod calls `heal()` or if the target regenerates health passively
-(including Siphon Life).
+`onHeal` reports the health restored by a burst heal from an ability, item or lifesteal. It skips targets at full health, mod calls to `heal()` and passive regeneration (including Siphon Life).
 
 To detect regeneration, subscribe to the [`PRE_UNIT_HEALED` modifier
 event](#casts-and-modifier-events). It tells you when healing is about to
@@ -641,10 +640,7 @@ happen, but it doesn't report the amount.
 
 ## Pings
 
-`onPing` runs before the game delivers a ping from the comms wheel, quick ping
-key, minimap or an ability. If you block the ping, nobody sees the marker or
-chat message, and nobody hears the sound or voice line. That includes the
-sender.
+`onPing` runs before the game delivers a ping from the comms wheel, quick ping key, minimap or an ability. Blocking the ping suppresses its marker, chat message, sound and voice line for everyone, including the sender.
 
 In this example, a player can type `/quiet` to block all their outgoing comms
 wheel pings.

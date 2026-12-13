@@ -27,7 +27,9 @@ The Luau library mirrors the TypeScript API using method syntax, such as
 integer, 64-bit IDs (such as Steam IDs) are passed as decimal strings.
 
 You can compare two `Player` values with `==` or use a `Player` as a table
-key. Luau gives you the same object for as long as that player holds the
+key.
+
+Luau gives you the same object for as long as that player holds the
 slot. If someone else takes the slot, they get a new object, so they won't
 inherit the previous player's score.
 
@@ -39,6 +41,7 @@ Select Luau in the sidebar to see Luau examples throughout the
 ## Typed entities
 
 With `@modlock/entities` you read and write entity fields and create entities.
+
 Give each entity a type so the analyzer checks the fields and inputs you use.
 
 ```luau

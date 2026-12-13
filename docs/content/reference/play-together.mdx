@@ -51,7 +51,7 @@ If `modlock play --lobby` can't open a lobby, it explains why. To get a join
 code in that case, include `--host` as well. The sandbox runs locally and
 never hosts a session.
 
-## What each way to join needs
+## Joining requirements
 
 | Way to join         | The host runs          | The friend needs                                     | Connection        |
 | ------------------- | ---------------------- | ---------------------------------------------------- | ----------------- |
@@ -59,10 +59,21 @@ never hosts a session.
 | `modlock join LINK` | `modlock play --lobby` | To be the host's friend, Modlock and `modlock login` | Direct or relayed |
 | `modlock join CODE` | `modlock play --host`  | The code, Modlock and `modlock login`                | Direct only       |
 
-## Which mods play
+## Run multiple mods
 
-`modlock play` watches one source project, and rebuilds and reloads it each
-time you save. It also runs any number of built mods as they are.
+Run a project on its own and `modlock play` rebuilds and reloads it on each save.
+To run it with other mods, turn off automatic reloading with `--watch=false`.
 
-To play several source projects together, pass `--watch=false`. Then each project plays
-from its existing build, and a project without a build is built first.
+Try Arena and World Panel together from the repository's `examples/` directory.
+
+```sh
+modlock play --watch=false ./arena ./world-panel
+```
+
+Modlock reuses each project's last build. It builds a project only if the output is missing.
+
+If you already have both builds, pass their directories directly.
+
+```sh
+modlock play ./arena/build ./world-panel/build
+```
