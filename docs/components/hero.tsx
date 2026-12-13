@@ -4,8 +4,6 @@ import type { ReactNode } from 'react'
 
 import { repositoryUrl } from '@/lib/site'
 
-import { Flow } from './flow'
-
 /**
  * Hero opens the home page: what Modlock is and where to start on the left,
  * and the source example it wraps, with its language tabs, on the right.
@@ -41,11 +39,6 @@ export function Hero({ children }: { children?: ReactNode }) {
               <ArrowUpRight aria-hidden="true" />
             </a>
           </div>
-          <Flow
-            className="home-flow"
-            label="How a mod runs"
-            steps={['Your mod', 'Wasmtime sandbox', 'Game server', 'Match']}
-          />
         </div>
         {children && <div className="home-hero-code">{children}</div>}
       </div>

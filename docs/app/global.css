@@ -81,17 +81,11 @@
   --mk-measure: 72ch;
   --mk-radius-sm: 6px;
   --mk-radius: 8px;
-  --mk-radius-lg: 12px;
   --mk-control: 28px;
   --mk-accent-wash: color-mix(
     in oklab,
     var(--color-fd-primary) 9%,
     transparent
-  );
-  --mk-accent-line: color-mix(
-    in oklab,
-    var(--color-fd-primary) 45%,
-    var(--color-fd-border)
   );
   --mk-accent-text: color-mix(
     in oklab,
@@ -232,23 +226,18 @@ figure.shiki pre {
 /* Cards. */
 
 [data-card] {
-  border-radius: var(--mk-radius);
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
-  transition: border-color 0.15s;
 }
 
-a[data-card]:hover {
-  border-color: var(--mk-accent-line);
-}
-
-/* A card's icon tile takes the accent. */
 [data-card] > div:first-child:has(> svg) {
   @apply text-fd-primary shadow-none;
-  background: color-mix(in oklab, var(--color-fd-primary) 12%, transparent);
-  border-color: color-mix(in oklab, var(--color-fd-primary) 30%, transparent);
+  background: transparent;
+  border: 0;
 }
 
-/* Navigation: dense groups under small capital labels, an ember bar on the page. */
+/* Navigation: dense groups under small capital labels. */
 
 :is(#nd-sidebar, #nd-sidebar-mobile) {
   font-size: var(--mk-text-ui);
@@ -266,13 +255,10 @@ a[data-card]:hover {
 
 :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active] {
   padding-block: 6px;
-  border-start-start-radius: 2px;
-  border-end-start-radius: 2px;
 }
 
 :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active='true'] {
   color: var(--mk-accent-text);
-  box-shadow: inset 2px 0 0 var(--color-fd-primary);
   font-weight: 500;
 }
 
@@ -433,61 +419,11 @@ html[data-lang='go'] .language-select [data-language='go'] {
   @apply flex-1 px-1;
 }
 
-/* A flow: steps as chips joined by drawn arrows, the last one lit. */
-
-.flow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 0;
-  margin: var(--mk-space-4) 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-mono);
-  font-size: var(--mk-text-label);
-}
-
-.flow > li {
-  position: relative;
-  padding: 3px var(--mk-space-2);
-  border: 1px solid var(--color-fd-border);
-  border-radius: var(--mk-radius-sm);
-  background: var(--color-fd-background);
-  color: var(--color-fd-foreground);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.flow > li + li {
-  margin-inline-start: 32px;
-}
-
-.flow > li + li::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: -27px;
-  top: 50%;
-  width: 20px;
-  height: 8px;
-  translate: 0 -50%;
-  background-color: var(--color-fd-muted-foreground);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8'%3E%3Cpath d='M1 4h17M14.5 1 18 4l-3.5 3' fill='none' stroke='%23000' stroke-width='1.25'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-}
-
-.flow > li:last-child {
-  border-color: var(--mk-accent-line);
-  background: var(--mk-accent-wash);
-}
-
 /* The home page. */
 
 .home-hero {
   container-type: inline-size;
   margin-bottom: var(--mk-space-6);
-  border: 1px solid var(--color-fd-border);
-  border-top: 2px solid var(--color-fd-primary);
-  border-radius: var(--mk-radius-lg);
   background: var(--color-fd-card);
 }
 
@@ -567,13 +503,11 @@ html[data-lang='go'] .language-select [data-language='go'] {
   color: var(--color-fd-foreground);
   font-size: var(--mk-text-ui);
   font-weight: 600;
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
+  transition: background-color 0.15s;
 }
 
 .home-button:hover {
-  border-color: var(--mk-accent-line);
+  background: var(--color-fd-muted);
 }
 
 .home-button[data-variant='primary'] {
@@ -598,10 +532,6 @@ html[data-lang='go'] .language-select [data-language='go'] {
 :is(.home-button, .home-card, .home-link):focus-visible {
   outline: 2px solid var(--color-fd-ring);
   outline-offset: 2px;
-}
-
-.home-flow {
-  margin: var(--mk-space-5) 0 0;
 }
 
 .home-hero-code {
@@ -650,23 +580,18 @@ html[data-lang='go'] .language-select [data-language='go'] {
   display: flex;
   flex-direction: column;
   height: 100%;
-  border: 1px solid var(--color-fd-border);
   background: var(--color-fd-card);
   color: var(--color-fd-foreground);
-  transition:
-    border-color 0.15s,
-    background-color 0.15s;
+  transition: background-color 0.15s;
 }
 
 .home-card {
   gap: 6px;
   padding: var(--mk-space-4) 18px;
-  border-radius: var(--mk-radius-lg);
 }
 
 .home-card:hover,
 .home-link:hover {
-  border-color: var(--mk-accent-line);
   background: color-mix(
     in oklab,
     var(--color-fd-card),
@@ -717,8 +642,6 @@ html[data-lang='go'] .language-select [data-language='go'] {
 
 .home-card-keys code {
   padding: 1px 6px;
-  border: 1px solid var(--color-fd-border);
-  border-radius: var(--mk-radius-sm);
   background: var(--color-fd-background);
   font-family: var(--font-mono);
   font-size: var(--mk-text-label);
@@ -732,7 +655,6 @@ html[data-lang='go'] .language-select [data-language='go'] {
 .home-link {
   gap: 2px;
   padding: 10px 14px;
-  border-radius: var(--mk-radius);
 }
 
 .home-link-title {

@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import type { MDXComponents } from 'mdx/types'
 
-import { Flow } from './flow'
 import { Hero, HomeRoutes } from './hero'
 import { Only, Sample, Samples } from './samples'
 
@@ -36,7 +35,6 @@ export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
     ...icons,
-    Flow,
     Hero,
     HomeRoutes,
     Samples,
