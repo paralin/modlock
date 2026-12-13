@@ -71,6 +71,14 @@ import {
 } from './ui.js'
 export * as vector from './vector.js'
 
+export {
+  type AtmosphereOptions,
+  packColor,
+  setAtmosphere,
+  setMaterialGroup,
+  setRenderAlpha,
+  setRenderColor,
+} from './atmosphere.js'
 export { Buttons, Layers } from './bits.js'
 export { callServiceLater, type ServiceDone } from './service-later.js'
 export { after, every, sequence, type Timer } from './timer.js'
