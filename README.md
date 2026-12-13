@@ -1,23 +1,23 @@
-<div align="center">
-
-<h1>Modlock</h1>
-
-<p><b>Custom game modes for Deadlock, in a language you already know.</b></p>
-
-<a href="https://discord.gg/DCErWrCFvh"><img alt="Join the Discord" src="https://img.shields.io/badge/Join_the_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-<a href="#getting-started"><img alt="Install" src="https://img.shields.io/badge/Install-2b2b2b?style=for-the-badge&logo=github&logoColor=white"></a>
-<a href="https://hyperline.gg"><img alt="Publish on hyperline.gg" src="https://img.shields.io/badge/Publish_on-hyperline.gg-e4572e?style=for-the-badge"></a>
-
-<p>
-<img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
-<img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black">
-<img alt="Luau" src="https://img.shields.io/badge/Luau-00A2FF?style=flat-square&logo=lua&logoColor=white">
-<img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white">
-<img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white">
-<img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-green?style=flat-square">
+<p align="center">
+  <img src=".github/assets/hyperline-mark.svg" alt="Hyperline" width="112">
 </p>
 
-</div>
+<h1 align="center">Hyperline Modlock</h1>
+
+<p align="center">
+  <strong>Custom game modes for Deadlock, in a language you already know.</strong><br>
+  TypeScript, JavaScript, Luau, Python or Go, sandboxed on the game server.
+</p>
+
+<p align="center">
+  <a href="#getting-started">Install</a> ·
+  <a href="https://paralin.github.io/modlock/">Documentation</a> ·
+  <a href="examples">Examples</a> ·
+  <a href="https://discord.gg/DCErWrCFvh">Discord</a> ·
+  <a href="https://hyperline.gg">hyperline.gg</a>
+</p>
+
+---
 
 Build custom game modes for [Deadlock] in TypeScript, JavaScript, Luau, Python
 or Go. **Modlock** runs your code on the game server in a WebAssembly sandbox.
@@ -39,11 +39,14 @@ command('hello', (player) => {
 ```
 
 > **Modlock is in early development.** APIs may change without notice between
-> releases. You can already build, run and publish mods in
-> [TypeScript, JavaScript](https://paralin.github.io/modlock/languages/typescript),
-> [Luau](https://paralin.github.io/modlock/languages/luau),
-> [Python](https://paralin.github.io/modlock/languages/python) and
-> [Go](https://paralin.github.io/modlock/languages/go).
+> releases.
+
+| Language               | Guide                                                                | Example                                           |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------- |
+| TypeScript, JavaScript | [TypeScript](https://paralin.github.io/modlock/languages/typescript) | [`arena`](examples/arena)                         |
+| Luau                   | [Luau](https://paralin.github.io/modlock/languages/luau)             | [`bounty`](examples/bounty)                       |
+| Python                 | [Python](https://paralin.github.io/modlock/languages/python)         | [`hero-build-python`](examples/hero-build-python) |
+| Go                     | [Go](https://paralin.github.io/modlock/languages/go)                 | [`race`](examples/race)                           |
 
 ## Getting started
 
@@ -101,14 +104,14 @@ Choose a language in the [documentation](https://paralin.github.io/modlock/).
 The site remembers your choice as you move between pages and shows samples in
 that language where available.
 
-| Section                                                             | What you'll find                                                          |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [Start](https://paralin.github.io/modlock/start/install)            | Install Modlock and build your first game mode.                           |
-| [Languages](https://paralin.github.io/modlock/languages/typescript) | Set up your editor and use each language's library.                       |
-| [Guides](https://paralin.github.io/modlock/guides/events)           | Handle events, manage players, schedule timers and place objects.         |
-| [Mechanics](https://paralin.github.io/modlock/mechanics/ready-up)   | Adapt a countdown, a scoring system or a race for your own mode.          |
-| [Reference](https://paralin.github.io/modlock/reference/cli)        | Look up commands, manifest fields and publishing options.                 |
-| [Internals](https://paralin.github.io/modlock/internals/protocol)   | Explore the protocol, build from source or write a native plugin.         |
+| Section                                                             | What you'll find                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Start](https://paralin.github.io/modlock/start/install)            | Install Modlock and build your first game mode.                   |
+| [Languages](https://paralin.github.io/modlock/languages/typescript) | Set up your editor and use each language's library.               |
+| [Guides](https://paralin.github.io/modlock/guides/events)           | Handle events, manage players, schedule timers and place objects. |
+| [Mechanics](https://paralin.github.io/modlock/mechanics/ready-up)   | Adapt a countdown, a scoring system or a race for your own mode.  |
+| [Reference](https://paralin.github.io/modlock/reference/cli)        | Look up commands, manifest fields and publishing options.         |
+| [Internals](https://paralin.github.io/modlock/internals/protocol)   | Explore the protocol, build from source or write a native plugin. |
 
 The site's source is in [`docs`](docs). To serve the site locally, run
 `bun install` and `bun run dev` there.
@@ -144,10 +147,7 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-<div align="center">
-
-<b>Questions, ideas or a mod to show off?</b>
-
-<a href="https://discord.gg/DCErWrCFvh"><img alt="Join the Discord" src="https://img.shields.io/badge/Join_the_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-
-</div>
+<p align="center">
+  Questions, ideas or a mod to show off? Join us on
+  <a href="https://discord.gg/DCErWrCFvh">Discord</a>.
+</p>
