@@ -147,7 +147,7 @@ func TestContent(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, ContentDir, "notes.txt")); err != nil {
 		t.Fatal(err)
 	}
-	for _, source := range []string{"content/models/pawn.vmdl", "content/maps/arena.vmap"} {
+	for _, source := range []string{"content/models/pawn.vmdl", "content/maps/arena.vmap", "content/shaders/cloud.vfx"} {
 		write(source, "source")
 		if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), source) {
 			t.Errorf("got %v, want an error naming %s", err, source)

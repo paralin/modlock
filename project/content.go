@@ -40,6 +40,10 @@ var resourceSource = regexp.MustCompile(`^\.v[a-z0-9]+$`)
 // images, or a resource's source anywhere. A content addon carries only what a
 // player's game reads, since each new addon is a new mount in every game.
 func uncompiled(kind, rest string) bool {
+	if kind == "shaders" {
+		ext := path.Ext(rest)
+		return ext != ".vcs" && ext != ".ini"
+	}
 	if slices.Contains(check.AssetDirs, kind) || kind == "images" {
 		return !strings.HasSuffix(rest, "_c")
 	}
@@ -118,7 +122,16 @@ func (p *Project) buildContent() error {
 			data = addonToken.ReplaceAll(data, []byte("${1}"+addon+"/"))
 		}
 		place := path.Join(check.ContentDir, src.kind, addon, src.rest)
-		if src.kind == "materials" && p.Manifest.GetSlug() != "" {
+		if src.kind == "shaders" {
+			// Compiled .vmat_c materials reference fixed shader paths, so
+			// compiled .vcs shaders mount under shaders/vfx/<slug>/ when the
+			// manifest has a slug, or shaders/vfx/<addon>/ otherwise.
+			scope := addon
+			if p.Manifest.GetSlug() != "" {
+				scope = p.Manifest.GetSlug()
+			}
+			place = path.Join(src.kind, "vfx", scope, src.rest)
+		} else if src.kind == "materials" && p.Manifest.GetSlug() != "" {
 			// Compiled .vmdl_c models embed fixed material paths, so materials
 			// mount under the mod's stable slug rather than the content digest.
 			place = path.Join(src.kind, p.Manifest.GetSlug(), src.rest)

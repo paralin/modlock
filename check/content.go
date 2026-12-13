@@ -62,7 +62,7 @@ func Map(dist fs.FS, name string) error {
 // its content addon carries beside the Panorama content, each under the
 // addon's name, as models/<addon>/pawn.vmdl_c. A mod names them with {addon}
 // in the path, such as models/{addon}/pawn.vmdl.
-var AssetDirs = []string{"models", "materials", "particles"}
+var AssetDirs = []string{"models", "materials", "particles", "shaders"}
 
 // AddonDirs returns every directory of a built mod that goes into its content
 // addon: the Panorama content and the asset directories.
@@ -155,12 +155,17 @@ func ContentName(name string) (string, error) {
 		return "", nil
 	}
 
-	// The addon's name follows the kind below panorama, and the asset
-	// directory itself elsewhere, and a file follows the addon.
+	// The addon's name follows the kind below panorama and vfx below shaders,
+	// and the asset directory itself elsewhere, and a file follows the addon.
 	parts := strings.Split(name, "/")
 	depth := 1
 	switch {
 	case parts[0] == ContentDir:
+		depth = 2
+	case parts[0] == "shaders":
+		if len(parts) < 4 || parts[1] != "vfx" {
+			return "", errors.Errorf("%s is outside a shader addon directory; compiled shaders go in shaders/vfx/<addon>/", name)
+		}
 		depth = 2
 	case !slices.Contains(AssetDirs, parts[0]):
 		return "", errors.Errorf("%s is outside the content directories, %s", name, strings.Join(AddonDirs(), ", "))

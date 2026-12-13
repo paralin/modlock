@@ -105,8 +105,9 @@ func TestContentName(t *testing.T) {
 	for name, addon := range map[string]string{
 		"panorama/layout/arena-0123abcd/hud.vxml_c": "arena-0123abcd",
 		"models/arena-0123abcd/pawn.vmdl_c":         "arena-0123abcd",
-		"materials/arena-0.1.0/a/b.vmat_c":          "arena-0.1.0",
-		"maps/hl_arena.vpk":                         "",
+		"materials/arena-0.1.0/a/b.vmat_c":              "arena-0.1.0",
+		"shaders/vfx/arena-0123abcd/cloud_pc_50_ps.vcs": "arena-0123abcd",
+		"maps/hl_arena.vpk":                             "",
 	} {
 		if got, err := ContentName(name); err != nil || got != addon {
 			t.Errorf("%s: got %q, %v, want %q", name, got, err, addon)
@@ -128,6 +129,8 @@ func TestContentName(t *testing.T) {
 		"maps/hl_arena.bsp",
 		"pak01_dir.vpk",
 		"scripts/vscripts/x.lua",
+		"shaders/vfx/sky_pc_50_ps.vcs",
+		"shaders/arena-0123abcd/cloud_pc_50_ps.vcs",
 		"panorama/layout/arena-0123abcd/a\x00.vxml_c",
 	} {
 		if _, err := ContentName(name); err == nil {
