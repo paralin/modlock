@@ -163,8 +163,14 @@ func ContentName(name string) (string, error) {
 	case parts[0] == ContentDir:
 		depth = 2
 	case parts[0] == "shaders":
+		// Source 2 loads custom shaders flat under shaders/vfx/<name>_*.vcs.
+		// No stock shader holds a hyphen, so requiring a hyphenated mod slug
+		// prefix prevents replacing any stock shader.
+		if len(parts) == 3 && parts[1] == "vfx" && strings.Contains(parts[2], "-") {
+			return parts[2], nil
+		}
 		if len(parts) < 4 || parts[1] != "vfx" {
-			return "", errors.Errorf("%s is outside a shader addon directory; compiled shaders go in shaders/vfx/<addon>/", name)
+			return "", errors.Errorf("%s is outside a shader addon directory; compiled shaders go in shaders/vfx/<slug>_<name>.vcs", name)
 		}
 		depth = 2
 	case !slices.Contains(AssetDirs, parts[0]):
@@ -193,7 +199,8 @@ func Content(dist fs.FS, addon string) error {
 				return err
 			}
 			got, err := ContentName(name)
-			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug)) {
+			shaderPrefixed := dir == "shaders" && slug != "" && (strings.HasPrefix(got, slug+"-") || strings.HasPrefix(got, slug+"_"))
+			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {
 				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
 			}
 			return nil

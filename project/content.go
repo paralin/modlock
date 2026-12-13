@@ -123,14 +123,14 @@ func (p *Project) buildContent() error {
 		}
 		place := path.Join(check.ContentDir, src.kind, addon, src.rest)
 		if src.kind == "shaders" {
-			// Compiled .vmat_c materials reference fixed shader paths, so
-			// compiled .vcs shaders mount under shaders/vfx/<slug>/ when the
-			// manifest has a slug, or shaders/vfx/<addon>/ otherwise.
-			scope := addon
-			if p.Manifest.GetSlug() != "" {
-				scope = p.Manifest.GetSlug()
+			// Source 2 resolves compiled shaders flat under shaders/vfx/.
+			// Prefix shader filenames with the mod's hyphenated slug so they
+			// cannot collide with stock shaders.
+			base := src.rest
+			if slug := p.Manifest.GetSlug(); slug != "" && !strings.HasPrefix(base, slug+"_") && !strings.HasPrefix(base, slug+"-") {
+				base = slug + "_" + base
 			}
-			place = path.Join(src.kind, "vfx", scope, src.rest)
+			place = path.Join(src.kind, "vfx", base)
 		} else if src.kind == "materials" && p.Manifest.GetSlug() != "" {
 			// Compiled .vmdl_c models embed fixed material paths, so materials
 			// mount under the mod's stable slug rather than the content digest.
