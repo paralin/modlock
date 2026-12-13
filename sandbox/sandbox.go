@@ -44,7 +44,8 @@ var player = &players.Connection{
 // and the frame clock, passes the player's commands and button presses to
 // it, and reports its logs, the messages it shows the player and its
 // interface as host events. Host calls that need the game answer empty,
-// except the roster and stand-in pawn calls a bot session uses.
+// except the roster, the stand-in pawn, the map's entities, and the
+// entities and objects a mod creates.
 type Sandbox struct {
 	// config describes the session.
 	config Config
@@ -74,9 +75,12 @@ type Sandbox struct {
 	// roster is the session's players: the stand-in human and every bot a
 	// mod has added.
 	roster *roster
-	// entities are the session map's entities, loaded from maps/<map>.vpk or
-	// data/sandbox-entities.json, or none.
+	// entities are the session's entities: the map's, loaded from
+	// maps/<map>.vpk or data/sandbox-entities.json, then any a mod creates.
 	entities *entityIndex
+	// worlds holds what each mod placed in the world, by slug: the entities
+	// it created and its models, particles, text and fog.
+	worlds map[string]*modWorld
 	// binder vouches for the connections the scores service binds.
 	binder boards.Binder
 	// boards ranks each mod's scores for the session, by slug.
@@ -351,14 +355,17 @@ func (s *Sandbox) load(ctx context.Context, path string) {
 		return
 	}
 
-	// Drop this mod's earlier bots before the new instance starts, so it
-	// can take the same slots. Restore them if the new build fails, and
-	// keep the running instance as it is.
+	// Drop this mod's earlier bots and world before the new instance
+	// starts, as the host clears an unloading mod, so it can take the same
+	// slots and finds only its own entities. Restore them if the new build
+	// fails, and keep the running instance as it is.
 	snapshot := s.roster.take(name)
+	world := s.takeWorld(name)
 
 	// Load its module and start it in the world.
 	run, err := s.start(ctx, name, build)
 	if err != nil {
+		s.restoreWorld(name, world)
 		s.roster.restore(snapshot)
 		fail(err)
 		return
@@ -384,7 +391,7 @@ func (s *Sandbox) load(ctx context.Context, path string) {
 }
 
 // start loads build's module, starts it and gives it the world. A failure
-// takes back the bots the instance added.
+// takes back the bots the instance added and what it placed in the world.
 func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*running, error) {
 	// Choose the module: the mod's own, or the interpreter for its source.
 	module, source, err := s.module(ctx, build)
@@ -420,6 +427,7 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 	}
 	if err != nil {
 		s.roster.take(name)
+		s.takeWorld(name)
 		_ = run.mod.Close(ctx)
 		return nil, err
 	}
@@ -583,8 +591,11 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 		return s.answerPlayerCall(mod, call)
 	case "Teleport", "MovePlayer", "WatchMovement":
 		return s.answerWorldCall(call)
-	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField":
-		return s.answerEntityCall(call)
+	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField",
+		"ReadFieldList", "WriteField", "WriteFieldList", "CreateEntity", "RemoveEntity", "FireInput":
+		return s.answerEntityCall(build, call)
+	case "CreateModel", "CreateText", "CreateParticle", "CreateFog", "MoveObject", "SetText", "RemoveObject", "ObjectEntity":
+		return s.answerObjectCall(build, call)
 	case "PlayerSetting":
 		request := &settingspb.PlayerSettingRequest{}
 		if request.UnmarshalVT(call.GetRequest()) == nil {
