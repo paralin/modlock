@@ -78,7 +78,7 @@
   --mk-text-h3: 17px;
   --mk-text-h2: 20px;
   --mk-leading: 1.65;
-  --mk-measure: 72ch;
+  --mk-measure: 80ch;
   --mk-radius-sm: 6px;
   --mk-radius: 8px;
   --mk-control: 28px;
@@ -129,8 +129,24 @@ h3 {
   line-height: var(--mk-leading);
 }
 
-.prose :where(p, ul, ol, blockquote, dl):not(:where([class~='not-prose'] *)) {
+/* Standard pages use the same column for prose, tables and code. Only
+ * pages without the right sidebar need an additional reading limit. */
+.prose:has(.api-group, .api-pair)
+  :where(p, ul, ol, blockquote, dl, div:has(> table)):not(
+    :where([class~='not-prose'] *)
+  ) {
   max-width: var(--mk-measure);
+}
+
+.prose :where(p, dd) {
+  text-wrap: balance;
+}
+
+.prose :where(p, dd, li) > code:not(.api-members li code) {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
 }
 
 .prose :where(h2):not(:where([class~='not-prose'] *)) {
@@ -880,6 +896,11 @@ html :is(#nd-sidebar, circle) {
   border-top: 1px solid var(--color-fd-border);
 }
 
+.prose > .api-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
 .prose .api-group > :is(h2, h3) {
   align-self: start;
   padding: 0;
@@ -1092,15 +1113,14 @@ html[data-lang='go']
 /* Keep command names aligned and stack descriptions below them on phones. */
 .prose .cli-list {
   display: grid;
-  max-width: none;
   grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);
   column-gap: 0;
   margin-block: var(--mk-space-4);
-  font-size: var(--mk-text-ui);
   line-height: 1.55;
 }
 
 .prose .cli-list > :is(dt, dd) {
+  font-size: var(--mk-text-ui);
   margin: 0;
   padding: var(--mk-space-3) 0;
   border-top: 1px solid var(--color-fd-border);

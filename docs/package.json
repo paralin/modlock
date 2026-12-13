@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:prose": "node check-prose.ts",
     "start": "serve out",
     "typecheck": "next typegen && tsc --noEmit"
   },
@@ -27,6 +28,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "mdast-util-mdx-jsx": "^3.2.0",
+    "playwright": "1.63.0",
     "postcss": "^8.5.32",
     "serve": "^14.2.7",
     "tailwindcss": "^4.3.5",

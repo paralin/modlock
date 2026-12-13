@@ -65,7 +65,9 @@ world ends or the mod stops or reloads.
 Both `spawnNpc` and `createPickup` use `createEntity` internally.
 
 For an NPC, pass a supported unit class and set `unit` to its subclass. You
-can also set health, maximum health and lane. The host writes the lane to
+can also set health, maximum health and lane.
+
+The host writes the lane to
 `m_iLane` before spawning the unit. If you specify a lane for a class
 without that field, such as `npc_yakuza_gangster`, the error identifies the
 class.

@@ -7,8 +7,7 @@ description: Release a mod for others to play.
 module may import only Modlock and WASI functions. It must start and respond
 to its first event within the host's time limits.
 
-If those checks pass, Modlock uploads the release to the destination you
-chose with `--to`.
+Choose a destination with `--to`. The default is `hyperline`.
 
 | `--to`      | Effect                                                                                           |
 | ----------- | ------------------------------------------------------------------------------------------------ |
@@ -16,26 +15,23 @@ chose with `--to`.
 | `archive`   | Write `SLUG-VERSION.zip` to `--out` containing the mod, `modlock.exe` and `Play.cmd` to run it on Windows. |
 | `github`    | Attach that zip to the GitHub release `SLUG-vVERSION`, creating the release if needed.           |
 
-On your first upload to hyperline.gg, the command opens your browser to sign
-in, as `modlock login` does, and saves the sign-in for later commands. During
-the alpha, you can publish to hyperline.gg only once you have access. Ask for
-access in the [Hyperline Discord](https://discord.gg/DCErWrCFvh). To publish to
-another service that offers the same API as hyperline.gg, pass that service's
-address with `--origin`.
+## Publish to Hyperline
 
-The `github` destination publishes using the [`gh`](https://cli.github.com)
-CLI with your existing `gh` authentication.
+During the alpha, request publishing access in the [Hyperline Discord](https://discord.gg/DCErWrCFvh).
+Your first upload opens a browser for sign-in. Modlock saves the session, just as
+`modlock login` does.
 
-The build copies every field that Modlock itself does not read, such as a
-description for a store, into the built `mod.json`, and the destination reads
-those fields there.
+- Increment `version` in `mod.json` before each release. Hyperline accepts each version once.
+- Use `--notes` to show release notes on each game's page.
+- Use `--origin` to publish to another server that implements the Hyperline API.
 
-hyperline.gg accepts each version only once, so raise `version` in `mod.json`
-before you publish again.
+For GitHub releases, Modlock uses your existing [GitHub CLI](https://cli.github.com)
+sign-in and attaches the release notes to the release.
 
-Pass `--notes` to say what changed. hyperline.gg shows the notes on the page of
-each game in the mod, and the `github` destination puts them on the new
-release.
+Modlock preserves extra fields in the built `mod.json`, so a store can read
+its own metadata, such as a description.
+
+## Prereleases
 
 `--prerelease` publishes a version such as `0.2.0-pre.1` to hyperline.gg for the
 mod's testers only (see Your team below). Existing lobbies keep playing the

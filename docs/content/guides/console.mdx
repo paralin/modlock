@@ -50,7 +50,9 @@ value is a vector or a color does not have a typed setter, so set it with
 ## Set up a mode
 
 `apply(settings)` sets several variables in order and returns the names of any
-that the server rejected. For a custom game mode, start with `arena`, whose
+that the server rejected.
+
+For a custom game mode, start with `arena`, whose
 settings keep the server running with zero players and disable troopers,
 neutrals, practice bots, and zipline starts. Combine `arena` with your mode's overrides and pass both to `apply`.
 
@@ -87,7 +89,9 @@ console.Apply(append(console.Arena(), console.CitadelAllowDuplicateHeroes.To(tru
 ## Record a replay
 
 Hyperline doesn't record matches automatically. To save a replay, enable
-SourceTV and start recording. Use a unique name for each recording so you
+SourceTV and start recording.
+
+Use a unique name for each recording so you
 don't overwrite a previous match. For example, combine the mod's slug with
 the round number. Names can contain letters, digits, `-` and `_`.
 
@@ -165,8 +169,9 @@ Give the lobby leader a setting to turn recording on. Start recording only
 if they enable it.
 
 The recording is saved as `citadel/<name>.dem` on the host running the match.
-For a lobby hosted on the leader's PC, the leader has the file. For a
-`dedicatedOnly` [placement](/reference/manifest#placement) running on Hyperline's
+For a lobby hosted on the leader's PC, the leader has the file.
+
+For a `dedicatedOnly` [placement](/reference/manifest#placement) running on Hyperline's
 servers, players cannot access the file directly, so ask for it in the
 [Hyperline Discord](https://discord.gg/DCErWrCFvh) after the session.
 

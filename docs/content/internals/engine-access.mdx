@@ -12,7 +12,9 @@ value before its module unloads or its world ends.
 
 `MappedModuleImage::ForModule` borrows the address and bytes of a module that is
 already loaded. `ResolveEngineInterface` calls that module's `CreateInterface`
-export with the requested registration name. Neither call loads, retains or
+export with the requested registration name.
+
+Neither call loads, retains or
 unloads a module. Each returns an error when the module, the export or the
 registration is missing.
 
@@ -27,7 +29,9 @@ fixture tests run without game modules.
 `ParseSignature` and `SignatureScan` work on borrowed byte spans. Every game
 signature is one entry in the game data file `data/game_signatures.txtpb`, a
 protobuf text file whose schema is
-`src/gameinterop/signatures/signatures.proto`. An entry has a stable id, the
+`src/gameinterop/signatures/signatures.proto`.
+
+An entry has a stable id, the
 modules where the pattern matches exactly once, the pattern, which address the
 match resolves to, and the native shape.
 
@@ -75,7 +79,9 @@ slot, and the feature that needs the slot stays off.
 
 `modlock-sigcheck` checks every slot the same way. A moved slot passes, and
 `modlock-sigcheck` prints its new index. Write that index into the data file, so
-the recorded index stays current. When a slot fails, `modlock-sigcheck` prints why. Either the pattern matches
+the recorded index stays current.
+
+When a slot fails, `modlock-sigcheck` prints why. Either the pattern matches
 none of the table's functions, or it matches several, in which case it prints
 the index of each match. Re-derive or lengthen the pattern.
 
@@ -93,7 +99,9 @@ slot in the reverse of the order you installed them.
 
 `ThunkOwner` ties a slot hook to the cleanup of its callback. When a
 `ThunkOwner` is destroyed or move-assigned, it restores the old slot first, and
-then clears the callback state. Move-assignment transfers both cleanup duties to the new owner. A callback holder
+then clears the callback state. Move-assignment transfers both cleanup duties to the new owner.
+
+A callback holder
 declares its `ThunkOwner` after the handler storage it borrows so C++ destroys
 the owner first, restoring the slot before freeing the storage.
 

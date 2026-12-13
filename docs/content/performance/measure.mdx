@@ -54,7 +54,9 @@ where a slow frame on a server spends its time, reproduce the frame with
 In TypeScript, [`frameClock`](/guides/toolkit#time-your-frames) times named
 parts of your frame handler. Once a minute, it logs the median and slowest
 frame, each part's mean and slowest time, and the parts that cost the most in
-the slowest frame. Use it when the sampler shows time spread across many
+the slowest frame.
+
+Use it when the sampler shows time spread across many
 functions, or when you want to compare the cost before and after a change.
 
 ## Check before you publish

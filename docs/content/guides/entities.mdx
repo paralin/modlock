@@ -51,7 +51,9 @@ an `int64` even when the field is narrower, as the 32-bit `m_iHealth` is. A
 plain `500` is an `int`, and `WriteField` returns an error for it.
 
 For an animated prop, the host finds the `CBaseAnimGraphController` fields
-through the prop's body component. This sample sets a sequence that does not
+through the prop's body component.
+
+This sample sets a sequence that does not
 use the animation graph, stops the prop's own playback, and holds the sequence
 at one authored pose without restarting it.
 

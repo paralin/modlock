@@ -3,19 +3,14 @@ title: Files
 description: Read and write files on the host, and include their defaults in your mod.
 ---
 
-Store configuration or player-created data, such as the boundaries of an area
-drawn in the game, in text files on the host. To supply defaults, put a copy
-of each file in your project's `data/` directory. `modlock build` includes the
-directory in the build and `modlock publish` uploads it.
+Put default files in your project's `data/` directory. `modlock build` bundles
+them with the mod, and `modlock publish` uploads them.
 
-The host keeps a separate directory for each mod's files. When you read a
-file, the host checks that directory first. If the file is missing, it reads
-the default from the build's `data/` directory. Writes always go to the mod's
-own directory, leaving the bundled defaults intact.
+- Reads check the mod's directory on the host first, then fall back to the bundled file.
+- Writes go to the host directory. The bundled defaults stay intact.
 
-With the command below, typing `/motd Welcome to the arena!` in chat
-saves `Welcome to the arena!` in `motd.txt`. Type `/motd` on its own to
-read the current message.
+Type `/motd Welcome to the arena!` to save a message in `motd.txt`.
+Type `/motd` to read it back.
 
 <Samples>
 

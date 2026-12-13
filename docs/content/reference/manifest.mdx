@@ -476,10 +476,13 @@ tooltip.
 | `textFields` | Text, symbol, sound event and Panorama image schema fields by `Class.m_field/Class.m_field` path, with `{addon}` replaced by the mod's content addon.                                                          |
 
 A step whose field is a map (a field keyed by an enum or a name) can end in
-`[key]` to select one value. For a map keyed by an
-enum, such as a hero's starting stats, the key is `[Enum.Value]`. For a map
+`[key]` to select one value.
+
+For a map keyed by an enum, such as a hero's starting stats, the key is `[Enum.Value]`. For a map
 keyed by name, such as an ability's `m_mapWeaponInfos[primary]`, it is the key's
-name. The next step then reads a field inside that value. On a modifier's
+name.
+
+The next step then reads a field inside that value. On a modifier's
 `m_vecScriptValues` list, a last step that ends in `[EModifierValue.Value]`
 selects one entry.
 

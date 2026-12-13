@@ -218,4 +218,6 @@ modlock studio render --out props --turntable 8 crate=models/props/wooden_crate_
 
 ### Git LFS
 
-To keep large Git LFS files (such as VPKs) out of your Git remote, run `modlock lfs setup` once after `git lfs track`. Git LFS then delegates storage to `modlock`'s content-addressed local store, deduplicating files shared across repositories. In a fresh clone, run `modlock lfs setup` before `git lfs pull`. Because files remain local, clones on other machines can only pull them from their own local stores.
+To keep large Git LFS files (such as VPKs) out of your Git remote, run `modlock lfs setup` once after `git lfs track`. Git LFS then delegates storage to `modlock`'s content-addressed local store, deduplicating files shared across repositories.
+
+In a fresh clone, run `modlock lfs setup` before `git lfs pull`. Because files remain local, clones on other machines can only pull them from their own local stores.
