@@ -51,12 +51,12 @@
   {
     "query": "createFog",
     "kind": "exact",
-    "expect": "/guides/world#related-methods"
+    "expect": "/guides/world#world-objects"
   },
   {
     "query": "holdEntityModifier",
     "kind": "exact",
-    "expect": "/guides/world#related-methods"
+    "expect": "/guides/world#modifiers"
   },
   {
     "query": "citadel_ability_hornet_snipe",
@@ -112,7 +112,7 @@
   {
     "query": "holdEntity",
     "kind": "prefix",
-    "expect": "/guides/world#related-methods"
+    "expect": "/guides/world#modifiers"
   },
   {
     "query": "citadel_ability_hor",
@@ -164,7 +164,7 @@
   {
     "query": "EntityModifier",
     "kind": "part",
-    "expect": "/guides/world#related-methods"
+    "expect": "/guides/world#modifiers"
   },
   {
     "query": "replaceAbilty",

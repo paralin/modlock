@@ -807,8 +807,36 @@ html :is(#nd-sidebar, circle) {
   }
 }
 
-.prose > .api-members {
-  max-width: 64ch;
+/* A category and its signatures share a row. Notes follow the signatures. */
+.api-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mk-space-2);
+  padding-block: var(--mk-space-4);
+  border-top: 1px solid var(--color-fd-border);
+}
+
+.prose .api-group > h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.prose .api-group > p {
+  margin: 0;
+  font-size: var(--mk-text-ui);
+  color: var(--color-fd-muted-foreground);
+}
+
+@container (min-width: 660px) {
+  .api-group {
+    grid-template-columns: 21% minmax(0, 1fr);
+    column-gap: var(--mk-space-5);
+  }
+
+  .api-group > :not(h3) {
+    grid-column: 2;
+  }
 }
 
 .api-members > p {
@@ -882,16 +910,36 @@ html :is(#nd-sidebar, circle) {
 }
 
 /* A signature is one line of code, set tight under its title without a rule. */
-.prose .api-pair .api-members li:has(> code:only-child) {
+.prose .api-members li:has(> code:only-child) {
   margin-top: var(--mk-space-1);
   padding: 0;
   border-top: 0;
   line-height: 1.5;
 }
 
-.api-pair .api-members li > code:only-child {
+.api-members li > code:only-child {
   font-size: var(--mk-text-small);
   line-height: 1.5;
+}
+
+.prose .api-group li:first-child:has(> code:only-child) {
+  margin-top: 0;
+}
+
+.api-group li > code:only-child {
+  display: block;
+  max-width: 78ch;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+
+.api-members code > b {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+}
+
+.api-members code:has(> b) {
+  color: var(--color-fd-muted-foreground);
 }
 
 /*
