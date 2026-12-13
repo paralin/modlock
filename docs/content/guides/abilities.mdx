@@ -7,20 +7,97 @@ You can swap, train or upgrade abilities, change a hero's ability points, buy
 or grant items, and refresh the ability bar. The game enforces its usual rules
 and costs for each operation.
 
-The table uses TypeScript and Luau names. In Python, use `snake_case`. In Go,
-capitalize the first letter.
+## Abilities and inventory
 
-| Call                                   | Effect                                                                                                                                                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `replaceAbility(index, name, keep?)`   | Replaces the ability in slot 0 to 3. You can put an ultimate in any of these slots. The new ability starts untrained unless you pass `keep` to transfer training, upgrades, cooldown and charges from the old ability. |
-| `trainAbility(slot)`                   | Trains or upgrades the ability in the specified main slot. Learning it costs one ability unlock. Upgrading it costs ability points. If the call fails, it returns `false` and you keep the unlock or points. |
-| `buyItem(item, imbue?, source?)`       | Buys an item with the hero’s souls. If the shop won’t allow the purchase, the call returns `false`. |
-| `giveItem(item, imbue?)`               | Gives the hero an enabled item for free. If the hero already owns it, nothing changes. |
-| `adjustAbilityPoints(points, unlocks)` | Gives or takes ability points and unlocks. The hero's `abilityPoints` and `abilityUnlocks` then show the new totals.                                                                                                              |
-| `abilityBarPresses(player, handler)`   | Reports each click on a slot's icon or pips as `(player, slot)`.                                                                                                                                                                  |
-| `abilityDisplay(viewer, rows)`         | Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.                                                                                                                  |
-| `setAbility`                           | Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length).                                                                                                    |
-| `restoreHero`                          | Gives a live hero a saved build, health and cooldowns over a few seconds. Each ability in the target specifies its definition ID and slot, so duplicate abilities are trained independently.                                      |
+<div className="api-entry">
+<span data-only="ts">`player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`</span>
+<span data-only="luau">`player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`</span>
+<span data-only="python">`player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`</span>
+<span data-only="go">`p.ReplaceAbility(index uint32, ability string, keep *bool) error`</span>
+
+Replaces the ability in slot 0 to 3. You can put an ultimate in any of these slots. The new ability starts untrained unless you pass `keep` to transfer training, upgrades, cooldown and charges from the old ability.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.trainAbility(slot: number): boolean`</span>
+<span data-only="luau">`player:trainAbility(slot: number): boolean`</span>
+<span data-only="python">`player.train_ability(slot: int) -> bool`</span>
+<span data-only="go">`p.TrainAbility(slot uint32) error`</span>
+
+Trains or upgrades the ability in the specified main slot. Learning it costs one ability unlock. Upgrading it costs ability points. A failed upgrade costs no points or unlocks.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.buyItem(item: string, imbue?: number, source?: number): boolean`</span>
+<span data-only="luau">`player:buyItem(item: string, imbue: number?, source: number?): boolean`</span>
+<span data-only="python">`player.buy_item(item: str, imbue: int | None = None, source: int | None = None) -> bool`</span>
+<span data-only="go">`p.BuyItem(item string, imbue, source *uint32) error`</span>
+
+Buys an item with the hero’s souls. The usual shop restrictions apply.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.giveItem(item: string, imbue?: number): boolean`</span>
+<span data-only="luau">`player:giveItem(item: string, imbue: number?): boolean`</span>
+<span data-only="python">`player.give_item(item: str, imbue: int | None = None) -> bool`</span>
+<span data-only="go">`p.GiveItem(item string, imbue *uint32) error`</span>
+
+Gives the hero an enabled item for free. If the hero already owns it, nothing changes.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.adjustAbilityPoints(points: number, unlocks: number): boolean`</span>
+<span data-only="luau">`player:adjustAbilityPoints(points: number, unlocks: number): boolean`</span>
+<span data-only="python">`player.adjust_ability_points(points: int, unlocks: int) -> bool`</span>
+<span data-only="go">`p.AdjustAbilityPoints(points, unlocks int32) error`</span>
+
+Gives or takes ability points and unlocks. Read the new totals from the hero.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityBarPresses`</span>
+<span data-only="luau">`ui.abilityBarPresses`</span>
+<span data-only="python">`ui.ability_bar_presses`</span>
+<span data-only="go">`ui.AbilityBarPresses`</span>
+
+Reports each click on a slot's icon or pips as `(player, slot)`.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityDisplay`</span>
+<span data-only="luau">`ui.abilityDisplay`</span>
+<span data-only="python">`ui.ability_display`</span>
+<span data-only="go">`ui.AbilityDisplay`</span>
+
+Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.setAbility(options: AbilityOptions): boolean`</span>
+<span data-only="luau">`player:setAbility(options: AbilityOptions): boolean`</span>
+<span data-only="python">`player.set_ability(options: AbilityOptions) -> bool`</span>
+<span data-only="go">`p.SetAbility(options *AbilityOptions) error`</span>
+
+Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`restoreHero(player: Player, snapshot: HeroSnapshot, done?: (error?: string) => void): boolean`</span>
+<span data-only="luau">`player:restoreHero(target: HeroTarget): boolean`</span>
+<span data-only="python">`player.restore_hero(target: HeroTarget) -> bool`</span>
+<span data-only="go">`p.RestoreHero(target *HeroTarget) error`</span>
+
+Gives a live hero a saved build, health and cooldowns over a few seconds. Each ability in the target specifies its definition ID and slot, so duplicate abilities are trained independently.
+
+</div>
 
 ## Swapped abilities
 

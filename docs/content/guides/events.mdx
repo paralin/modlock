@@ -120,43 +120,219 @@ run when the hero first spawns and again on each respawn.
 
 Bots join as soon as you add them.
 
-## Every event
+## Event handlers
 
-The table uses TypeScript names. For example, to run code when a player
-joins, register your handler with `onPlayerJoin` in TypeScript,
-`modlock.onPlayerJoin` in Luau or `mod.OnPlayerJoin` in Go.
+<Only lang="go">
 
-In Python, use the `@modlock.on_player_join` decorator. If an event requires a
-name, pass it to the decorator, as in
-`@modlock.on_modifier_event("PRE_UNIT_HEALED")`. Python uses `snake_case` for
-both handlers and fields.
+Event fields identify players by slot. A slot of `-1` means the target was a non-player unit.
 
-In Go, player fields contain slot numbers. For example,
-`heal.GetTargetPlayer()` returns the slot of the player who received the heal.
-A player slot of `-1` means the target was a non-player unit.
+</Only>
 
-| Call                                                | Runs the handler                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `command(name, handler)`                            | On the frame after a player types `/name` in chat.                                         |
-| `onChat(handler)`                                   | On the frame after each chat line, with `all` for all chat.                                |
-| `onPing(handler)`                                   | Before each ping reaches anyone, to block it or mute its voice. See [Pings](#pings).       |
-| `onStart(handler)`                                  | When the server starts the mod, with the words after `--` on the command line.             |
-| `onWorld(handler)`                                  | When a world loads or the mod starts in an existing world. The handler receives the map name. |
-| `onFrame(handler)`                                  | Once per server frame.                                                                     |
-| `onPlayerJoin(handler)`                             | When a player finishes joining. Also runs once for each player already in the game when the mod starts. |
-| `onSpawn(handler)`                                  | When a player's first hero enters play and on each respawn, with the hero.                 |
-| `onPlayerAway(handler)`, `onPlayerReturn(handler)`  | When a player disconnects while the game holds their seat, and when they reconnect.        |
-| `onPlayerLeave(handler)`                            | When the player leaves, before Modlock removes their hero.                                 |
-| `onDamage(handler)`, `onDamaged(handler)`           | Before each hit lands (to block or change it) and after it lands.                          |
-| `onKill(handler)`                                   | After each hit that kills a hero or a unit. See [Damage](/guides/damage#react-to-a-kill).  |
-| `onAbilityCast(handler)`                            | When an ability or activated item takes effect.                                            |
-| `onHeal(handler)`                                   | After a burst heal. See [Heals, levels and melee](#heals-levels-and-melee).                |
-| `onLevelChange(handler)`                            | As each hero reaches a new level.                                                          |
-| `onMelee(handler)`, `onParry(handler)`              | After each melee swing, and after each parry that catches one.                             |
-| `onModifierEvent(name, handler)`                    | Each time the game fires the named modifier event.                                         |
-| `onLanded(handler)`                                 | When a hero lands under the manifest's movement model.                                     |
-| `onSettingChanged(handler)`                         | When a player changes a setting outside the mod.                                           |
-| `watchProjectiles(options)`, `onLaunch`, `onImpact` | On a watched projectile's first frame, and on its impact.                                  |
+<Only lang="python">
+
+Pass the event name to the decorator, for example `@modlock.on_modifier_event("PRE_UNIT_HEALED")`.
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`command(name, handler)`</span>
+<span data-only="luau">`modlock.command(name, handler)`</span>
+<span data-only="python">`@modlock.command(name)`</span>
+<span data-only="go">`mod.Command(name, handler)`</span>
+
+On the frame after a player types `/name` in chat.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onChat(handler)`</span>
+<span data-only="luau">`modlock.onChat(handler)`</span>
+<span data-only="python">`@modlock.on_chat`</span>
+<span data-only="go">`mod.OnChat(handler)`</span>
+
+On the frame after each chat line, with `all` for all chat.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onPing(handler)`</span>
+<span data-only="luau">`modlock.onPing(handler)`</span>
+<span data-only="python">`@modlock.on_ping`</span>
+<span data-only="go">`mod.OnPing(handler)`</span>
+
+Before each ping reaches anyone, to block it or mute its voice. See [Pings](#pings).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onStart(handler)`</span>
+<span data-only="luau">`modlock.onStart(handler)`</span>
+<span data-only="python">`@modlock.on_start`</span>
+<span data-only="go">`mod.OnStart(handler)`</span>
+
+When the server starts the mod, with the words after `--` on the command line.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onWorld(handler)`</span>
+<span data-only="luau">`modlock.onWorld(handler)`</span>
+<span data-only="python">`@modlock.on_world`</span>
+<span data-only="go">`mod.OnWorld(handler)`</span>
+
+When a world loads or the mod starts in an existing world. The handler receives the map name.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onFrame(handler)`</span>
+<span data-only="luau">`modlock.onFrame(handler)`</span>
+<span data-only="python">`@modlock.on_frame`</span>
+<span data-only="go">`mod.OnFrame(handler)`</span>
+
+Once per server frame.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onPlayerJoin(handler)`</span>
+<span data-only="luau">`modlock.onPlayerJoin(handler)`</span>
+<span data-only="python">`@modlock.on_player_join`</span>
+<span data-only="go">`mod.OnPlayerJoin(handler)`</span>
+
+When a player finishes joining. Also runs once for each player already in the game when the mod starts.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onSpawn(handler)`</span>
+<span data-only="luau">`modlock.onSpawn(handler)`</span>
+<span data-only="python">`@modlock.on_spawn`</span>
+<span data-only="go">`mod.OnSpawn(handler)`</span>
+
+When a player's first hero enters play and on each respawn, with the hero.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onPlayerAway(handler), onPlayerReturn(handler)`</span>
+<span data-only="luau">`modlock.onPlayerAway(handler), modlock.onPlayerReturn(handler)`</span>
+<span data-only="python">`@modlock.on_player_away, @modlock.on_player_return`</span>
+<span data-only="go">`mod.OnPlayerAway(handler), mod.OnPlayerReturn(handler)`</span>
+
+When a player disconnects while the game holds their seat, and when they reconnect.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onPlayerLeave(handler)`</span>
+<span data-only="luau">`modlock.onPlayerLeave(handler)`</span>
+<span data-only="python">`@modlock.on_player_leave`</span>
+<span data-only="go">`mod.OnPlayerLeave(handler)`</span>
+
+When the player leaves, before Modlock removes their hero.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onDamage(handler), onDamaged(handler)`</span>
+<span data-only="luau">`modlock.onDamage(handler), modlock.onDamaged(handler)`</span>
+<span data-only="python">`@modlock.on_damage, @modlock.on_damaged`</span>
+<span data-only="go">`mod.OnDamage(handler), mod.OnDamaged(handler)`</span>
+
+Before each hit lands (to block or change it) and after it lands.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onKill(handler)`</span>
+<span data-only="luau">`modlock.onKill(handler)`</span>
+<span data-only="python">`@modlock.on_kill`</span>
+<span data-only="go">`mod.OnKill(handler)`</span>
+
+After each hit that kills a hero or a unit. See [Damage](/guides/damage#react-to-a-kill).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onAbilityCast(handler)`</span>
+<span data-only="luau">`modlock.onAbilityCast(handler)`</span>
+<span data-only="python">`@modlock.on_ability_cast`</span>
+<span data-only="go">`mod.OnAbilityCast(handler)`</span>
+
+When an ability or activated item takes effect.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onHeal(handler)`</span>
+<span data-only="luau">`modlock.onHeal(handler)`</span>
+<span data-only="python">`@modlock.on_heal`</span>
+<span data-only="go">`mod.OnHeal(handler)`</span>
+
+After a burst heal. See [Heals, levels and melee](#heals-levels-and-melee).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onLevelChange(handler)`</span>
+<span data-only="luau">`modlock.onLevelChange(handler)`</span>
+<span data-only="python">`@modlock.on_level_change`</span>
+<span data-only="go">`mod.OnLevelChange(handler)`</span>
+
+As each hero reaches a new level.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onMelee(handler), onParry(handler)`</span>
+<span data-only="luau">`modlock.onMelee(handler), modlock.onParry(handler)`</span>
+<span data-only="python">`@modlock.on_melee, @modlock.on_parry`</span>
+<span data-only="go">`mod.OnMelee(handler), mod.OnParry(handler)`</span>
+
+After each melee swing, and after each parry that catches one.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onModifierEvent(name, handler)`</span>
+<span data-only="luau">`modlock.onModifierEvent(name, handler)`</span>
+<span data-only="python">`@modlock.on_modifier_event(name)`</span>
+<span data-only="go">`mod.OnModifierEvent(name, handler)`</span>
+
+Each time the game fires the named modifier event.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onLanded(handler)`</span>
+<span data-only="luau">`modlock.onLanded(handler)`</span>
+<span data-only="python">`@modlock.on_landed`</span>
+<span data-only="go">`mod.OnLanded(handler)`</span>
+
+When a hero lands under the manifest's movement model.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`onSettingChanged(handler)`</span>
+<span data-only="luau">`modlock.onSettingChanged(handler)`</span>
+<span data-only="python">`@modlock.on_setting_changed`</span>
+<span data-only="go">`mod.OnSettingChanged(handler)`</span>
+
+When a player changes a setting outside the mod.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`watchProjectiles(options), onLaunch(handler), onImpact(handler)`</span>
+<span data-only="luau">`modlock.watchProjectiles(options), modlock.onLaunch(handler), modlock.onImpact(handler)`</span>
+<span data-only="python">`modlock.watch_projectiles(options), @modlock.on_launch, @modlock.on_impact`</span>
+<span data-only="go">`mod.WatchProjectiles(options), mod.OnLaunch(handler), mod.OnImpact(handler)`</span>
+
+On a watched projectile's first frame, and on its impact.
+
+</div>
 
 ## Joins and leaves
 

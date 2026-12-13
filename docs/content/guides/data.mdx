@@ -229,12 +229,51 @@ mod.Command("top", func(p mod.Player, args string) {
 
 </Samples>
 
-| Call                                                  | Does                                                                    |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| `bindScorePlayer(connection)`                         | Enrolls the live player so the game can report after they leave.        |
-| `reportScore(enrolled, board, value, done, options?)` | Reports one result and delivers acceptance or refusal on a later frame. |
-| `reportMatch(board, places, done, options?)`          | Reports the enrolled players' places together. Ties share a place.      |
-| `readBoard(board, read, done)`                        | Delivers a page of standings on a later frame. The default is all time. |
+<Only lang="python">
+
+Pass optional arguments by keyword.
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`bindScorePlayer(connection)`</span>
+<span data-only="luau">`modlock.bindScorePlayer(connection)`</span>
+<span data-only="python">`modlock.bind_score_player(player)`</span>
+<span data-only="go">`mod.BindScorePlayer(player *Connection) (*ScoreConnection, error)`</span>
+
+Enrolls the live player so the game can report after they leave.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`reportScore(enrolled, board, value, done, options?)`</span>
+<span data-only="luau">`modlock.reportScore(enrolled, board, value, done, options?)`</span>
+<span data-only="python">`modlock.report_score(player, board, value, done)`</span>
+<span data-only="go">`mod.ReportScore(player *ScoreConnection, report *ScoreReport, done func(error))`</span>
+
+Reports one result and delivers acceptance or refusal on a later frame.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`reportMatch(board, places, done, options?)`</span>
+<span data-only="luau">`modlock.reportMatch(board, places, done, options?)`</span>
+<span data-only="python">`modlock.report_match(board, places, done)`</span>
+<span data-only="go">`mod.ReportMatch(report *MatchReport, done func(error))`</span>
+
+Reports the enrolled players' places together. Ties share a place.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`readBoard(board, read, done)`</span>
+<span data-only="luau">`modlock.readBoard(board, read, done)`</span>
+<span data-only="python">`modlock.read_board(board, done)`</span>
+<span data-only="go">`mod.ReadBoard(query *BoardQuery, viewer *Connection, done func(*BoardPage, error))`</span>
+
+Delivers a page of standings on a later frame. The default is all time.
+
+</div>
 
 If a player can finish several runs in one match, give each run its own
 `key`. Reuse that key if you retry the report after a lost reply or a
@@ -242,8 +281,3 @@ reload. Otherwise the board could count the same run twice.
 
 Without a `key`, each report replaces the player's previous result on that
 board for the current match.
-
-In Python these calls are written in `snake_case` and take their options as
-keyword arguments. In Go they are written `Player.ReportScore`, `ReportMatch`
-and `ReadBoard`, and they return the host's error where the other languages
-return false.

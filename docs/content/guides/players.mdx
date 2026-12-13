@@ -1,4 +1,5 @@
 ---
+full: true
 title: Players and heroes
 description: List the players, read their heroes and move them through the match.
 ---
@@ -6,6 +7,8 @@ description: List the players, read their heroes and move them through the match
 A `Player` handle identifies a player or bot occupying a slot on the server.
 The slot number tells you where to find them, but another player or bot can
 take the same slot later. A pawn represents their hero in the current frame.
+
+[Player API](#player-api) · [Connection fields](/reference/game-types#connection) · [Hero names](#heroes)
 
 ## List the players
 
@@ -60,9 +63,7 @@ mod.Command("who", func(p mod.Player, args string) {
 
 </Samples>
 
-A player's connection has their name, Steam ID, whether they are a bot and
-whether they finished joining. `player.connection()` returns it, or nothing when
-the slot is empty.
+A connection lookup returns nothing for an empty slot.
 
 <Samples>
 
@@ -100,18 +101,29 @@ mod.Command("me", func(p mod.Player, args string) {
 
 </Samples>
 
-You can also find a connection from a Steam ID, or make a `Player` from a slot.
+<Only lang="ts">
 
-| Language   | Connection from a Steam ID                           | Player from a slot         |
-| ---------- | ---------------------------------------------------- | -------------------------- |
-| TypeScript | `connection(steamId)`, with a bigint                 | `Player.of(slot)`          |
-| Luau       | `modlock.connection(steamId)`, with a string         | `modlock.Player.new(slot)` |
-| Python     | `modlock.connection(steam_id)`, a number above 65535 | `modlock.Player(slot)`     |
-| Go         | `mod.ConnectionOfSteamID(steamID)`                   | `mod.PlayerOf(slot)`       |
+Look up a Steam ID with `connection(steamId)` using a `bigint`. For a server slot, use `Player.of(slot)`.
 
-Each lookup returns the current holder of that slot. In Go, the zero
-`mod.Player` represents no player. `connection()` also accepts a `Player` or
-slot.
+</Only>
+
+<Only lang="luau">
+
+Look up a Steam ID with `modlock.connection(steamId)` using a string. For a server slot, use `modlock.Player.new(slot)`.
+
+</Only>
+
+<Only lang="python">
+
+Use `modlock.connection(steam_id)`. Values above 65535 identify Steam accounts. For a server slot, use `modlock.Player(slot)`.
+
+</Only>
+
+<Only lang="go">
+
+Use `mod.ConnectionOfSteamID(steamID)` for an account and `mod.PlayerOf(slot)` for a slot. The zero value of `mod.Player` represents nobody.
+
+</Only>
 
 ### Roles
 
@@ -198,12 +210,15 @@ func init() {
 
 </Samples>
 
-Key by `connection.player` rather than `connection`, because `Connection`
-objects are not hashable in Python and may be recreated on each `players()` call
-in other languages. A new player taking a vacated slot gets a new `Player`
-value, so they never collide with the previous occupant's entry. Delete entries
-in `onPlayerLeave` (which fires before the player is removed from `players()`)
-to prevent the map from leaking.
+Use the player handle as the key. A new occupant of the same slot gets a
+different handle. Remove their entry on leave, while the connection is
+still in the roster.
+
+<Only lang="python">
+
+`Connection` objects are not hashable. Use `connection.player`.
+
+</Only>
 
 ## Read the hero
 
@@ -294,18 +309,13 @@ _ = p.Heal(250)
 
 ## Use the player's preferred hero
 
-Deadlock's hero picker defaults to the last hero the player chose in the
-hideout. To use the same default when assigning heroes directly, call
-`preferredHero` from both `onPlayerJoin` and `onPlayerReturn`. It asks the
-client for the hero ID.
+On join or return, ask the client which hero the player last chose in the
+hideout. Check for a hero again when the reply arrives. The player may
+have picked one while waiting or reconnected to an existing hero.
 
-While you wait, the player might choose a different hero. A returning player
-might already have one. Check `player.pawn()` again when you get the ID. Call
-`selectHero` only if the player still has no hero.
-
-If the player disconnects or the client doesn't respond within 10 seconds,
-`preferredHero` returns no ID. Let the player choose manually in that case. In
-these examples, `team` is the team the player will join.
+If the player disconnects or the client takes more than 10 seconds to
+respond, leave the choice to the player. The example assumes you already
+picked a team.
 
 <Samples>
 
@@ -375,16 +385,45 @@ mod.OnPlayerReturn(func(returned *mod.PlayerReturnedEvent) {
 
 </Samples>
 
-`queryConvar` (`queryConvarLater` in Luau, `query_convar_later` in Python and
-`QueryConvarLater` in Go) reads any client console variable the same way. It
-ends once, either with the value as text or with a failure reason (`timeout`,
-`left` when the player disconnected, `refused` when the client has no such
-variable, or `unavailable` when the host could not ask, as for a bot).
+<Only lang="ts">
+
+Use `queryConvar` to read other client console variables.
+
+</Only>
+
+<Only lang="luau">
+
+Use `modlock.queryConvarLater` to read other client console variables.
+
+</Only>
+
+<Only lang="python">
+
+Use `modlock.query_convar_later` to read other client console variables.
+
+</Only>
+
+<Only lang="go">
+
+Use `p.QueryConvarLater` to read other client console variables.
+
+</Only>
+
+The request completes once with the value as text or a failure reason.
+
+- `timeout` — the client did not reply in time.
+- `left` — the player disconnected.
+- `refused` — the client has no such variable.
+- `unavailable` — the host could not ask, as for a bot.
 
 ## Spectate without leaving
 
 A player who is out of the round can watch it while keeping their hero, so the
-game still counts them as playing. `spectateFrom` does this in four steps.
+game still counts them as playing.
+
+<Only lang="ts">
+
+Use `spectateFrom` from `modlock/kit`.
 
 1. It holds the hero as a [bystander](/mechanics/rotation#the-stands).
 2. It hides the hero's model, health bar and minimap icon.
@@ -401,10 +440,6 @@ If your mod has already moved or respawned the hero, pass `false` to the
 returned function to keep the new position. To choose where the hero waits
 while the player spectates, pass that position as the fourth argument to
 `spectateFrom`.
-
-`spectateFrom` exists only in TypeScript, imported from `modlock/kit`. In the
-other languages, compose it from `holdModifierState`, `teleport`, `freeze`,
-`freeCamera` and `unwatch`.
 
 ```ts
 import { type Player } from 'modlock'
@@ -427,6 +462,16 @@ function bringBack(player: Player) {
   player.respawn()
 }
 ```
+
+</Only>
+
+<Only lang="luau python go">
+
+Hold the hero as a [bystander](/mechanics/rotation#the-stands), hide and
+freeze it out of play, then switch to the [free camera](#player-api).
+Restore the original position and release the hold when play resumes.
+
+</Only>
 
 ## Add bots
 
@@ -464,49 +509,636 @@ if err == nil {
 
 </Samples>
 
-## Every call
+## Player API
 
-Python spells each call in `snake_case`, and Go capitalizes it.
+<div className="api-pair">
+<div className="api-members">
 
-| Call                                                                                                                              | Effect                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `players()`                                                                                                                       | List the connected players and bots.                                                                                                                           |
-| `player.connection()`, `connection(x)`                                                                                            | Get one player's connection, or nothing for an empty slot.                                                                                                     |
-| `new Cast({ join, leave, bots })`, `cast.frame`, `members`, `want`, `pawn`                                                        | Keep one member per player and assign their requested hero.                                                                                                    |
-| `player.pawn()`                                                                                                                   | Read the hero's health, team, position, aim and stamina.                                                                                                       |
-| `player.chat`, `centerText`, `announce`                                                                                           | Show text to one player.                                                                                                                                       |
-| `player.sound(sound, { volume, pitch, listeners })`, `adjustSound(id, volume, pitch)`, `stopSound(id)`                            | Play a sound on the hero, change it while it plays, or stop it.                                                                                                |
-| `player.selectHero`, `respawn`, `teleport`, `setVelocity`, `freeze`, `kill`                                                       | Move the hero through the match.                                                                                                                               |
-| `player.zipline(lane, facing?, near?, extraIntro?)`                                                                               | Put the hero on the yellow, green, blue or purple lane's zipline, riding the way `facing` points, getting on near `near`.                                      |
-| `player.spectate()`                                                                                                               | Move the player to the spectators, without a hero.                                                                                                             |
-| `player.watch(target, chase?)`, `freeCamera(position, facing)`, `unwatch()`                                                       | Watch a hero, chase it or fly freely, and return to the hero.                                                                                                  |
-| `spectateFrom(player, position, facing, park?)`                                                                                   | Park the hero out of sight and fly the free camera, until you call the function it returns.                                                                    |
-| `player.moveCamera(options)`, `clearCamera(context?)`                                                                             | Pull back, widen, offset or aim the camera, as abilities do.                                                                                                   |
-| `player.clearItems`, `giveItem(item, imbue?)`, `buyItem(item, imbue?, source?)`, `restoreStamina`, `setStamina`, `refreshAbility` | Change the hero's items and stamina, and refresh an ability. See [Abilities and items](/guides/abilities).                                                     |
-| `player.abilities()`, `setAbility`, `replaceAbility`, `trainAbility`, `giveModifier`, `holdModifier`                              | Read, change or train abilities, their timers and charges, and modifiers.                                                                                      |
-| `abilityBarPresses`, `abilityDisplay`                                                                                             | Answer and redraw the ability bar. See [Abilities and items](/guides/abilities).                                                                               |
-| `player.setting`, `setSetting`, `settingOn(player, key)`, `settingNumber(player, key)`                                            | Read or change the player's settings.                                                                                                                          |
-| `player.addMetric(name, value, label?)`                                                                                           | Add to the player's total of a metric.                                                                                                                         |
-| `reportScore(enrolled, board, value, done, options?)`, `reportMatch(board, places, done, options?)`                               | Report a score or a match's places to a board.                                                                                                                 |
-| `readBoard(board, read, done)`                                                                                                    | Read a page of a board, such as its top five.                                                                                                                  |
-| `player.handoff(text)`, `handedOff()`                                                                                             | Hand the player's state to the next build, and read it back.                                                                                                   |
-| `player.watchMovement(true)`                                                                                                      | Add the hero's movement, landings and wall jumps to each frame.                                                                                                |
-| `playCamera(player, options)`, `cameraPulse`, `cameraShake`                                                                       | Play curves on the camera (TypeScript only). See [Camera moves](/guides/camera).                                                                               |
-| `setOrbitCamera(player, enabled)`                                                                                                 | Switch the hero to the hideout's zoom camera and HUD, or back.                                                                                                 |
-| `player.openEntityCamera(position, facing, ...)`, `player.moveEntityCamera`, `entityCamera(player, options)`                      | Show the player the world from a `point_camera` that moves and turns freely (6-DOF) with full roll while they keep their hero. Close with `player.unwatch()`.  |
-| `addBot(options)`, `player.removeBot()`                                                                                           | Add or remove a bot.                                                                                                                                           |
+**Roster**
+
+<Only lang="ts">
+
+- `players(): Connection[]`
+- `player.connection(): Connection | undefined`
+- `connection(player: Player | number | bigint): Connection | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.players(): { Connection }`
+- `player:connection(): Connection?`
+- `modlock.connection(player: Player | number | string): Connection?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.players() -> list[Connection]`
+- `player.connection() -> Connection | None`
+- `modlock.connection(player: Player | int) -> Connection | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Players() ([]*Connection, error)`
+- `p.Connection() *Connection`
+- `mod.ConnectionOfSteamID(steamID uint64) *Connection`
+
+</Only>
+
+A reserved slot stays in the [roster](/reference/game-types#connection) while its owner is away. Bots are always ready.
+
+**Messages**
+
+<Only lang="ts">
+
+- `player.chat(text: string): boolean`
+- `player.centerText(text: string): boolean`
+- `player.announce(title: string, text: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:chat(text: string): boolean`
+- `player:centerText(text: string): boolean`
+- `player:announce(title: string, text: string): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.chat(text: str) -> bool`
+- `player.center_text(text: str) -> bool`
+- `player.announce(title: str, text: str) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Chat(text string) error`
+- `p.CenterText(text string) error`
+- `p.Announce(title, text string) error`
+
+</Only>
+
+An empty string clears the center text.
+
+</div>
+
+<Samples>
+
+```ts
+for (const c of players()) {
+  if (c.ready && !c.bot) {
+    c.player.chat(c.name)
+  }
+}
+```
+
+```luau
+for _, c in modlock.players() do
+    if c.ready and not c.bot then
+        c.player:chat(c.name)
+    end
+end
+```
+
+```python
+for c in modlock.players():
+    if c.ready and not c.bot:
+        c.player.chat(c.name)
+```
+
+```go
+connections, err := mod.Players()
+if err != nil {
+    return
+}
+for _, c := range connections {
+    if c.GetReady() && !c.GetBot() {
+        p := mod.PlayerOf(c.GetPlayer())
+        _ = p.Chat(c.GetName())
+    }
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Hero**
+
+<Only lang="ts">
+
+- `player.pawn(): Pawn | undefined`
+- `player.selectHero(hero: string | number, team: number): number | undefined`
+- `player.respawn(): boolean`
+- `player.kill(): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:pawn(): Pawn?`
+- `player:selectHero(hero: (string | number), team: number): number?`
+- `player:respawn(): boolean`
+- `player:kill(): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.pawn() -> Pawn | None`
+- `player.select_hero(hero: str | int, team: int) -> int | None`
+- `player.respawn() -> bool`
+- `player.kill() -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Pawn() (*Pawn, error)`
+- `p.SelectHero(hero any, team int32) (uint32, error)`
+- `p.Respawn() error`
+- `p.Kill() error`
+
+</Only>
+
+A slot can be occupied before its hero spawns. [Cast](/guides/toolkit#manage-the-roster-with-cast) retries hero selection across frames.
+
+**Movement**
+
+<Only lang="ts">
+
+- `player.teleport(position: Vector, facing: Angles, velocity?: Vector): boolean`
+- `player.setVelocity(velocity: Vector): boolean`
+- `player.freeze(frozen?: boolean): boolean`
+- `player.zipline(lane: Lane, facing?: Angles, near?: Vector, extraIntro?: number): boolean`
+- `player.watchMovement(watch: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:teleport(position: Vector, facing: Angles, velocity: Vector?): boolean`
+- `player:setVelocity(velocity: Vector): boolean`
+- `player:freeze(frozen: boolean?): boolean`
+- `player:zipline(lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?): boolean`
+- `player:watchMovement(watch: boolean): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.teleport(position: Vector, facing: Angles, velocity: Vector | None = None) -> bool`
+- `player.set_velocity(velocity: Vector) -> bool`
+- `player.freeze(frozen: bool | None = None) -> bool`
+- `player.zipline(lane: Lane, facing: Angles | None = None, near: Vector | None = None, extra_intro: float | None = None) -> bool`
+- `player.watch_movement(watch: bool) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Teleport(position *Vector, facing *Angles, velocity *Vector) error`
+- `p.SetVelocity(velocity *Vector) error`
+- `p.Freeze(frozen *bool) error`
+- `p.Zipline(lane Lane, facing *Angles, near *Vector, extraIntro *float32) error`
+- `p.WatchMovement(watch bool) error`
+
+</Only>
+
+On a zipline, facing determines the direction and the nearest point to the supplied position determines where the hero boards.
+
+</div>
+
+<Samples>
+
+```ts
+player.freeze(true)
+```
+
+```luau
+player:freeze(true)
+```
+
+```python
+player.freeze(True)
+```
+
+```go
+frozen := true
+_ = p.Freeze(&frozen)
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Sound**
+
+<Only lang="ts">
+
+- `player.sound(sound: string, options?: SoundOptions): number | undefined`
+- `adjustSound(id: number, volume?: number, pitch?: number): boolean`
+- `stopSound(id: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:sound(sound: string, options: SoundOptions?): number?`
+- `modlock.adjustSound(id: number, volume: number?, pitch: number?): boolean`
+- `modlock.stopSound(id: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.sound(sound: str, options: SoundOptions | None = None) -> int | None`
+- `modlock.adjust_sound(id: int, volume: float | None = None, pitch: float | None = None) -> bool`
+- `modlock.stop_sound(id: int) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Sound(sound string, options *SoundOptions) (uint32, error)`
+- `mod.AdjustSound(id uint32, volume, pitch *float32) error`
+- `mod.StopSound(id uint32) error`
+
+</Only>
+
+Keep the returned ID to change or stop the sound. The sound follows the hero.
+
+**Camera**
+
+<Only lang="ts">
+
+- `player.watch(target: number, chase?: boolean): boolean`
+- `player.freeCamera(position: Vector, facing: Angles): boolean`
+- `player.unwatch(): boolean`
+- `player.spectate(): boolean`
+- `player.moveCamera(options: CameraOptions): boolean`
+- `player.clearCamera(context?: string): boolean`
+- `player.openEntityCamera(position: Vector, facing: Angles, fov?: number, zNear?: number, zFar?: number, blend?: boolean, keepControls?: boolean): number | undefined`
+- `player.moveEntityCamera(position?: Vector, facing?: Angles, fov?: number): boolean`
+- `setOrbitCamera(player: Player, enabled: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:watch(target: number, chase: boolean?): boolean`
+- `player:freeCamera(position: Vector, facing: Angles): boolean`
+- `player:unwatch(): boolean`
+- `player:spectate(): boolean`
+- `player:moveCamera(options: CameraOptions): boolean`
+- `player:clearCamera(context: string?): boolean`
+- `player:openEntityCamera(position: Vector, facing: Angles, fov: number?, zNear: number?, zFar: number?, blend: boolean?, keepControls: boolean?): number?`
+- `player:moveEntityCamera(position: Vector?, facing: Angles?, fov: number?): boolean`
+- `modlock.setOrbitCamera(player: Player, enabled: boolean): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.watch(target: int, chase: bool | None = None) -> bool`
+- `player.free_camera(position: Vector, facing: Angles) -> bool`
+- `player.unwatch() -> bool`
+- `player.spectate() -> bool`
+- `player.move_camera(options: CameraOptions) -> bool`
+- `player.clear_camera(context: str | None = None) -> bool`
+- `player.open_entity_camera(position: Vector, facing: Angles, fov: float | None = None, z_near: float | None = None, z_far: float | None = None, blend: bool | None = None, keep_controls: bool | None = None) -> int | None`
+- `player.move_entity_camera(position: Vector | None = None, facing: Angles | None = None, fov: float | None = None) -> bool`
+- `modlock.set_orbit_camera(player: Player, enabled: bool) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Watch(target uint32, chase *bool) error`
+- `p.FreeCamera(position *Vector, facing *Angles) error`
+- `p.Unwatch() error`
+- `p.Spectate() error`
+- `p.MoveCamera(options *CameraOptions) error`
+- `p.ClearCamera(context *string) error`
+- `p.OpenEntityCamera(position *Vector, facing *Angles, fov, zNear, zFar *float32, blend, keepControls *bool) (uint32, error)`
+- `p.MoveEntityCamera(position *Vector, facing *Angles, fov *float32) error`
+- `mod.SetOrbitCamera(player Player, enabled bool) error`
+
+</Only>
+
+Spectating removes the hero. [Free camera](#spectate-without-leaving) keeps the hero in the match.
+
+</div>
+
+<Samples>
+
+```ts
+const id = player.sound('Damage.Send.Crit')
+if (id !== undefined) {
+  adjustSound(id, 0.5)
+}
+```
+
+```luau
+local id = player:sound("Damage.Send.Crit")
+if id then
+    modlock.adjustSound(id, 0.5)
+end
+```
+
+```python
+sound = player.sound("Damage.Send.Crit")
+if sound is not None:
+    modlock.adjust_sound(sound, 0.5)
+```
+
+```go
+id, err := p.Sound("Damage.Send.Crit", nil)
+if err == nil {
+    volume := float32(0.5)
+    _ = mod.AdjustSound(id, &volume, nil)
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Bots**
+
+<Only lang="ts">
+
+- `addBot(options: BotOptions): Player | undefined`
+- `player.removeBot(): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.addBot(options: BotOptions): Player?`
+- `player:removeBot(): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.add_bot(options: BotOptions) -> Player | None`
+- `player.remove_bot() -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.AddBot(options *BotOptions) (Player, error)`
+- `p.RemoveBot() error`
+
+</Only>
+
+**Inventory**
+
+<Only lang="ts">
+
+- `player.clearItems(): boolean`
+- `player.giveItem(item: string, imbue?: number): boolean`
+- `player.buyItem(item: string, imbue?: number, source?: number): boolean`
+- `player.restoreStamina(): boolean`
+- `player.setStamina(stamina: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:clearItems(): boolean`
+- `player:giveItem(item: string, imbue: number?): boolean`
+- `player:buyItem(item: string, imbue: number?, source: number?): boolean`
+- `player:restoreStamina(): boolean`
+- `player:setStamina(stamina: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.clear_items() -> bool`
+- `player.give_item(item: str, imbue: int | None = None) -> bool`
+- `player.buy_item(item: str, imbue: int | None = None, source: int | None = None) -> bool`
+- `player.restore_stamina() -> bool`
+- `player.set_stamina(stamina: float) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.ClearItems() error`
+- `p.GiveItem(item string, imbue *uint32) error`
+- `p.BuyItem(item string, imbue, source *uint32) error`
+- `p.RestoreStamina() error`
+- `p.SetStamina(stamina float32) error`
+
+</Only>
+
+Buying spends souls. Granting an item bypasses the shop.
+
+**Abilities**
+
+<Only lang="ts">
+
+- `player.abilities(): Ability[]`
+- `player.setAbility(options: AbilityOptions): boolean`
+- `player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`
+- `player.trainAbility(slot: number): boolean`
+- `player.refreshAbility(ability: string): boolean`
+- `player.giveModifier(modifier: string, seconds: number): boolean`
+- `player.holdModifier(modifier: string, active?: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:abilities(): { Ability }`
+- `player:setAbility(options: AbilityOptions): boolean`
+- `player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`
+- `player:trainAbility(slot: number): boolean`
+- `player:refreshAbility(ability: string): boolean`
+- `player:giveModifier(modifier: string, seconds: number): boolean`
+- `player:holdModifier(modifier: string, active: boolean?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.abilities() -> list[Ability]`
+- `player.set_ability(options: AbilityOptions) -> bool`
+- `player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`
+- `player.train_ability(slot: int) -> bool`
+- `player.refresh_ability(ability: str) -> bool`
+- `player.give_modifier(modifier: str, seconds: float) -> bool`
+- `player.hold_modifier(modifier: str, active: bool | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Abilities() ([]*Ability, error)`
+- `p.SetAbility(options *AbilityOptions) error`
+- `p.ReplaceAbility(index uint32, ability string, keep *bool) error`
+- `p.TrainAbility(slot uint32) error`
+- `p.RefreshAbility(ability string) error`
+- `p.GiveModifier(modifier string, seconds float32) error`
+- `p.HoldModifier(modifier string, active *bool) error`
+
+</Only>
+
+[Ability slots and the ability bar](/guides/abilities)
+
+</div>
+
+<Samples>
+
+```ts
+player.restoreStamina()
+```
+
+```luau
+player:restoreStamina()
+```
+
+```python
+player.restore_stamina()
+```
+
+```go
+_ = p.RestoreStamina()
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Settings and scores**
+
+<Only lang="ts">
+
+- `player.setting(key: string): string | undefined`
+- `player.setSetting(key: string, value: string): boolean`
+- `player.addMetric(name: string, value: number, label?: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:setting(key: string): string?`
+- `player:setSetting(key: string, value: string): boolean`
+- `player:addMetric(name: string, value: number, label: string?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.setting(key: str) -> str | None`
+- `player.set_setting(key: str, value: str) -> bool`
+- `player.add_metric(name: str, value: float, label: str | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Setting(key string) (string, error)`
+- `p.SetSetting(key, value string) error`
+- `p.AddMetric(name string, value float64, label *string) error`
+
+</Only>
+
+[Settings, metrics and scoreboards](/guides/data)
+
+**Reloads**
+
+<Only lang="ts">
+
+- `player.handoff(text: string): boolean`
+- `player.handedOff(): string | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:handoff(text: string): boolean`
+- `player:handedOff(): string?`
+
+</Only>
+
+<Only lang="python">
+
+- `player.handoff(text: str) -> bool`
+- `player.handed_off() -> str | None`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Handoff(text string) error`
+- `p.HandedOff() (string, error)`
+
+</Only>
+
+[Pass state to the next build](/guides/reloads).
+
+</div>
+
+<Samples>
+
+```ts
+const layout = player.setting('layout')
+```
+
+```luau
+local layout = player:setting("layout")
+```
+
+```python
+layout = player.setting("layout")
+```
+
+```go
+layout, err := p.Setting("layout")
+```
+
+</Samples>
+
+</div>
+
+<Only lang="ts">
+
+[Camera moves](/guides/camera) cover `playCamera`, `cameraPulse` and `cameraShake`. Use `entityCamera` for a camera with full roll.
+
+</Only>
 
 ## Heroes
 
-You can use any of these names when you call `selectHero`, `addBot` or
-`precache`, or when you assign a hero with `Cast`.
+Hero selection, bots and resource loading accept these names.
 
 - The game's name, such as `hero_nano`.
 - That name without `hero_`, such as `nano`.
 - The title in any case, such as `Calico` or `lady geist`.
 
-A command that takes a hero's name from chat matches it loosely with
-`findHero`, so a player can type part of a title, such as `geist`.
+For chat input, try an exact match first, then a prefix or substring such as `geist`.
 
 <Samples>
 
@@ -546,10 +1178,43 @@ mod.Command("hero", func(p mod.Player, args string) {
 
 </Samples>
 
-| Call                      | Returns                                                                                                                                                                     | Languages  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `heroes`                  | The released heroes by title, each with its game name, title and fixed id. Python spells it `HEROES`.                                                                       | All        |
-| `heroNamed(name)`         | The hero whose name matches exactly, in any of the three forms listed above, or nothing. A misspelled name finds nothing, not a different hero.                             | All        |
-| `findHero(typed)`         | Match typed input to a hero, checking exact name or title first, then prefix or substring matches such as `geist`.                                                           | All        |
-| `findTitled(list, typed)` | The same match over your own list of entries with `name` and `title`.                                                                                                       | TypeScript |
-| `Hook`                    | Watches one Bebop's hook. `update(player, now)` each frame reports the hero it holds and each new throw, keeps it fully upgraded and sets its cooldown. From `modlock/kit`. | TypeScript |
+<Only lang="ts">
+
+- `heroes` lists released heroes by title.
+- `heroNamed(name)` requires an exact match.
+- `findHero(typed)` also checks prefixes and substrings.
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.heroes` lists released heroes by title.
+- `modlock.heroNamed(name)` requires an exact match.
+- `modlock.findHero(typed)` also checks prefixes and substrings.
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.HEROES` lists released heroes by title.
+- `modlock.hero_named(name)` requires an exact match.
+- `modlock.find_hero(typed)` also checks prefixes and substrings.
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Heroes` lists released heroes by title.
+- `mod.HeroNamed(name)` requires an exact match.
+- `mod.FindHero(typed)` also checks prefixes and substrings.
+
+</Only>
+
+<Only lang="ts">
+
+Use `findTitled(list, typed)` to search your own entries with `name` and `title`.
+
+For Bebop, `Hook` from `modlock/kit` tracks throws and the hero caught.
+Call `update(player, now)` each frame to keep the hook upgraded and set its cooldown.
+
+</Only>

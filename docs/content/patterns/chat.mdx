@@ -3,7 +3,68 @@ title: Handle a slash command
 description: Type /echo Good game in chat. Only you see the notice.
 ---
 
-> `/echo Good game` → `args` → **Good game**
+<div className="api-pair">
+<div className="api-members">
+
+**Command**
+
+<Only lang="ts">
+
+- `command(name: string, handler: (player: Player, args: string) => void): void`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.command(name: string, handler: (player: Player, args: string) -> ())`
+
+</Only>
+
+<Only lang="python">
+
+- `@modlock.command(name: str)`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Command(name string, handler func(p mod.Player, args string))`
+
+</Only>
+
+Register the name without the slash. The handler runs on the next server frame.
+
+**Arguments**
+
+The first argument is the [sender](/reference/game-types#player). The second is the text after the command, trimmed. For `/echo Good game`, the handler receives `Good game`.
+
+**Notice**
+
+<Only lang="ts">
+
+- `toast(player: Player, text: string, seconds?: number): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `ui.toast(player: Player, text: string, seconds: number?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `toast(player: Player, text: str, seconds: float = 4) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `ui.ToastFor(p mod.Player, text string, seconds float64) bool`
+
+</Only>
+
+</div>
 
 <Samples>
 
@@ -15,27 +76,48 @@ command('echo', (player, args) => {
 })
 ```
 
-</Samples>
+```luau
+local modlock = require("@modlock")
+local ui = require("@modlock/ui")
 
-## API
-
-```ts
-declare function command(
-  name: string,
-  handler: (player: Player, args: string) => void,
-): void
+modlock.command("echo", function(player, args)
+    local text = if args == "" then "Try /echo Good game" else args
+    ui.toast(player, text, 3)
+end)
 ```
 
-Register the name without the slash. The handler runs on the next server frame.
+```python
+import modlock
+from modlock.ui import toast
 
-| Callback parameter | Type | Value |
-| --- | --- | --- |
-| `player` | [Player](../reference/game-types.mdx#player) | Sender |
-| `args` | `string` | Trimmed text after the command, or `''` |
+@modlock.command("echo")
+def echo(player: modlock.Player, args: str) -> None:
+    toast(player, args or "Try /echo Good game", 3)
+```
 
-`toast(player: Player, text: string, seconds?: number): boolean` defaults to 4 seconds.
+```go
+package main
 
-## Watch for
+import (
+    "github.com/paralin/modlock/mod"
+    "github.com/paralin/modlock/mod/ui"
+)
+
+func init() {
+    mod.Command("echo", func(p mod.Player, args string) {
+        if args == "" {
+            args = "Try /echo Good game"
+        }
+        ui.ToastFor(p, args, 3)
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
 
 - `/ECHO` and `/echo` call the same handler.
 - Registering the same name twice replaces the first handler.

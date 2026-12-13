@@ -1,55 +1,557 @@
 ---
 title: Player and input types
-description: TypeScript fields and return types for the game mode patterns.
+description: Roster entries, player handles and button masks.
+full: true
 ---
 
-## players()
+## Roster [#players]
 
-`players(): Connection[]` returns occupied slots in slot order, including bots and reserved seats.
+<div className="api-pair">
+<div className="api-members">
 
-[List connected players](../patterns/players.mdx)
+<Only lang="ts">
+
+- `players(): Connection[]`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.players(): { Connection }`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.players() -> list[Connection]`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Players() ([]*Connection, error)`
+
+</Only>
+
+Occupied slots in slot order, including bots and reserved seats.
+
+[List connected players](/patterns/players)
+
+</div>
+
+<Samples>
+
+```ts
+for (const c of players()) {
+  if (c.ready && !c.bot) {
+    c.player.chat(c.name)
+  }
+}
+```
+
+```luau
+for _, c in modlock.players() do
+    if c.ready and not c.bot then
+        c.player:chat(c.name)
+    end
+end
+```
+
+```python
+for c in modlock.players():
+    if c.ready and not c.bot:
+        c.player.chat(c.name)
+```
+
+```go
+connections, err := mod.Players()
+if err != nil {
+    return
+}
+for _, c := range connections {
+    if c.GetReady() && !c.GetBot() {
+        p := mod.PlayerOf(c.GetPlayer())
+        _ = p.Chat(c.GetName())
+    }
+}
+```
+
+</Samples>
+
+</div>
 
 ## Connection
 
-Each entry in `players()` has these read-only fields.
+<div className="api-pair">
+<div className="api-members">
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `player` | [Player](#player) | Handle for the player or bot in this slot |
-| `name` | `string` | Display name |
-| `steamId` | `bigint` | Steam account ID or `0n` for a bot |
-| `bot` | `boolean` | A bot occupies this slot |
-| `ready` | `boolean` | True for players who finished joining and for all bots. False while away |
-| `away` | `boolean` | Disconnected client with a reserved seat |
-| `generation` | `number` | Changes when a different occupant takes the slot |
-| `roles` | `ModRole[]` | Permissions the host granted this player |
+<Only lang="ts">
 
-`ModRole` can be `'developer'`, `'tester'`, `'leader'` or `'unspecified'`.
+- `player` *Player*
+
+  Handle for this slot.
+
+- `name` *string*
+
+  Display name.
+
+- `ready` *boolean*
+
+  True after joining and always true for bots.
+
+- `bot` *boolean*
+
+  The slot belongs to a bot.
+
+- `away` *boolean*
+
+  The client disconnected. Its seat is reserved and ready is false.
+
+- `steamId` *bigint*
+
+  Steam account ID. Bots use zero.
+
+- `generation` *number*
+
+  Changes when someone else takes the slot. A returning player keeps the same generation.
+
+- `roles` *ModRole\[\]*
+
+  Host permissions for this mod. [Role checks](/guides/players#roles) control which features appear.
+
+</Only>
+
+<Only lang="luau">
+
+- `player` *Player*
+
+  Handle for this slot.
+
+- `name` *string*
+
+  Display name.
+
+- `ready` *boolean*
+
+  True after joining and always true for bots.
+
+- `bot` *boolean*
+
+  The slot belongs to a bot.
+
+- `away` *boolean*
+
+  The client disconnected. Its seat is reserved and ready is false.
+
+- `steamId` *string*
+
+  Steam account ID. Bots use zero.
+
+- `generation` *number*
+
+  Changes when someone else takes the slot. A returning player keeps the same generation.
+
+- `roles` *&#123; ModRole &#125;*
+
+  Host permissions for this mod. [Role checks](/guides/players#roles) control which features appear.
+
+</Only>
+
+<Only lang="python">
+
+- `player` *Player*
+
+  Handle for this slot.
+
+- `name` *str*
+
+  Display name.
+
+- `ready` *bool*
+
+  True after joining and always true for bots.
+
+- `bot` *bool*
+
+  The slot belongs to a bot.
+
+- `away` *bool*
+
+  The client disconnected. Its seat is reserved and ready is false.
+
+- `steam_id` *int*
+
+  Steam account ID. Bots use zero.
+
+- `generation` *int*
+
+  Changes when someone else takes the slot. A returning player keeps the same generation.
+
+- `roles` *list[ModRole]*
+
+  Host permissions for this mod. [Role checks](/guides/players#roles) control which features appear.
+
+</Only>
+
+<Only lang="go">
+
+- `GetPlayer()` *int32*
+
+  Server slot. Pass it to `mod.PlayerOf` to get the handle.
+
+- `GetName()` *string*
+
+  Display name.
+
+- `GetReady()` *bool*
+
+  True after joining and always true for bots.
+
+- `GetBot()` *bool*
+
+  The slot belongs to a bot.
+
+- `GetAway()` *bool*
+
+  The client disconnected. Its seat is reserved and ready is false.
+
+- `GetSteamId()` *uint64*
+
+  Steam account ID. Bots use zero.
+
+- `GetGeneration()` *uint32*
+
+  Changes when someone else takes the slot. A returning player keeps the same generation.
+
+- `GetRoles()` *\[\]ModRole*
+
+  Host permissions for this mod. [Role checks](/guides/players#roles) control which features appear.
+
+</Only>
+
+</div>
+
+<Samples>
+
+```ts
+import { command } from 'modlock'
+
+command('me', (player) => {
+  player.chat(player.connection()?.name ?? 'Nobody')
+})
+```
+
+```luau
+modlock.command("me", function(player)
+	local connection = player:connection()
+	player:chat(if connection then connection.name else "Nobody")
+end)
+```
+
+```python
+@modlock.command("me")
+def me(player: modlock.Player, args: str) -> None:
+    connection = player.connection()
+    player.chat(connection.name if connection is not None else "Nobody")
+```
+
+```go
+mod.Command("me", func(p mod.Player, args string) {
+	name := "Nobody"
+	if c := p.Connection(); c != nil {
+		name = c.GetName()
+	}
+	_ = p.Chat(name)
+})
+```
+
+</Samples>
+
+</div>
 
 ## Player
 
-`readonly slot: number` identifies the server slot. A returning player keeps the same
-`generation` while the server holds their seat.
+<div className="api-pair">
+<div className="api-members">
 
-| Selected methods | Returns | Use |
-| --- | --- | --- |
-| `connection()` | [Connection](#connection) or `undefined` | Look up the current occupant |
-| `chat(text: string)` | `boolean` | Send a private chat line |
-| `pawn()` | `Pawn` or `undefined` | Read the current hero |
+<Only lang="ts">
 
-[Read a hero’s state](../guides/players.mdx) · [Handle a slash command](../patterns/chat.mdx)
+- `readonly slot: number`
+
+</Only>
+
+<Only lang="luau">
+
+- `player.slot: number`
+
+</Only>
+
+<Only lang="python">
+
+- `player.slot: int`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Slot() int32`
+
+</Only>
+
+A slot can change hands. Compare the connection generation before restoring state saved by slot.
+
+**Methods**
+
+<Only lang="ts">
+
+- `player.connection(): Connection | undefined`
+- `player.chat(text: string): boolean`
+- `player.pawn(): Pawn | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:connection(): Connection?`
+- `player:chat(text: string): boolean`
+- `player:pawn(): Pawn?`
+
+</Only>
+
+<Only lang="python">
+
+- `player.connection() -> Connection | None`
+- `player.chat(text: str) -> bool`
+- `player.pawn() -> Pawn | None`
+
+</Only>
+
+<Only lang="go">
+
+- `p.Connection() *Connection`
+- `p.Chat(text string) error`
+- `p.Pawn() (*Pawn, error)`
+
+</Only>
+
+[Player API](/guides/players#player-api) · [Handle a slash command](/patterns/chat)
+
+</div>
+
+<Samples>
+
+```ts
+const pawn = player.pawn()
+if (pawn !== undefined && pawn.health > 0) {
+  player.centerText(`${pawn.health} / ${pawn.maxHealth}`)
+}
+```
+
+```luau
+local pawn = player:pawn()
+if pawn and pawn.health > 0 then
+	player:centerText(`{pawn.health} / {pawn.maxHealth}`)
+end
+```
+
+```python
+pawn = player.pawn()
+if pawn is not None and pawn.health > 0:
+    player.center_text(f"{pawn.health} / {pawn.max_health}")
+```
+
+```go
+pawn, err := p.Pawn()
+if err == nil && pawn != nil && pawn.GetHealth() > 0 {
+	_ = p.CenterText(fmt.Sprintf("%d / %d", pawn.GetHealth(), pawn.GetMaxHealth()))
+}
+```
+
+</Samples>
+
+</div>
 
 ## Buttons
 
-Each field is a `bigint` mask. Combine masks with `|` and test them with `&`.
+<div className="api-pair">
+<div className="api-members">
 
-| Action | Fields |
-| --- | --- |
-| Combat | `attack`, `altFire`, `reload`, `melee`, `parry` |
-| Movement | `jump`, `crouch`, `dash` |
-| Interact | `use` |
-| Abilities | `ability1`, `ability2`, `ability3`, `ultimate` |
-| Active items | `item1`, `item2`, `item3`, `item4` |
-| Spectating | `specNext`, `specPrev`, `specMode`, `specToggleTeam` |
+<Only lang="ts">
 
-[Handle a button press](../patterns/input.mdx)
+`Buttons` fields are `bigint` masks.
+
+- **Combat**
+
+  `attack`, `altFire`, `reload`, `melee`, `parry`
+
+- **Movement**
+
+  `jump`, `crouch`, `dash`
+
+- **Interact**
+
+  `use`
+
+- **Abilities**
+
+  `ability1`, `ability2`, `ability3`, `ultimate`
+
+- **Active items**
+
+  `item1`, `item2`, `item3`, `item4`
+
+- **Spectating**
+
+  `specNext`, `specPrev`, `specMode`, `specToggleTeam`
+
+</Only>
+
+<Only lang="luau">
+
+`modlock.Buttons` fields are numbers. Use `modlock.has` to test a bit.
+
+- **Combat**
+
+  `attack`, `altFire`, `reload`, `melee`, `parry`
+
+- **Movement**
+
+  `jump`, `crouch`, `dash`
+
+- **Interact**
+
+  `use`
+
+- **Abilities**
+
+  `ability1`, `ability2`, `ability3`, `ultimate`
+
+- **Active items**
+
+  `item1`, `item2`, `item3`, `item4`
+
+- **Spectating**
+
+  `specNext`, `specPrev`, `specMode`, `specToggleTeam`
+
+</Only>
+
+<Only lang="python">
+
+`modlock.Buttons` is an `IntFlag`.
+
+- **Combat**
+
+  `ATTACK`, `ALT_FIRE`, `RELOAD`, `MELEE`, `PARRY`
+
+- **Movement**
+
+  `JUMP`, `CROUCH`, `DASH`
+
+- **Interact**
+
+  `USE`
+
+- **Abilities**
+
+  `ABILITY1`, `ABILITY2`, `ABILITY3`, `ULTIMATE`
+
+- **Active items**
+
+  `ITEM1`, `ITEM2`, `ITEM3`, `ITEM4`
+
+- **Spectating**
+
+  `SPEC_NEXT`, `SPEC_PREV`, `SPEC_MODE`, `SPEC_TOGGLE_TEAM`
+
+</Only>
+
+<Only lang="go">
+
+The `mod` package exports `uint64` masks.
+
+- **Combat**
+
+  `ButtonAttack`, `ButtonAltFire`, `ButtonReload`, `ButtonMelee`, `ButtonParry`
+
+- **Movement**
+
+  `ButtonJump`, `ButtonCrouch`, `ButtonDash`
+
+- **Interact**
+
+  `ButtonUse`
+
+- **Abilities**
+
+  `ButtonAbility1`, `ButtonAbility2`, `ButtonAbility3`, `ButtonUltimate`
+
+- **Active items**
+
+  `ButtonItem1`, `ButtonItem2`, `ButtonItem3`, `ButtonItem4`
+
+- **Spectating**
+
+  `ButtonSpecNext`, `ButtonSpecPrev`, `ButtonSpecMode`, `ButtonSpecToggleTeam`
+
+</Only>
+
+[Handle a button press](/patterns/input)
+
+</div>
+
+<Samples>
+
+```ts
+import { Buttons, onInput, onStart, watchInput } from 'modlock'
+
+onStart(() => {
+  watchInput(Buttons.reload | Buttons.use)
+})
+
+onInput((player, pressed) => {
+  if (pressed & Buttons.reload) {
+    player.centerText('Reloading!')
+  }
+})
+```
+
+```luau
+modlock.onStart(function()
+	modlock.watchInput(modlock.Buttons.reload + modlock.Buttons.use)
+end)
+
+modlock.onInput(function(player, pressed)
+	if modlock.has(pressed, modlock.Buttons.reload) then
+		player:centerText("Reloading!")
+	end
+end)
+```
+
+```python
+@modlock.on_start
+def watch(args: list[str]) -> None:
+    modlock.watch_input(modlock.Buttons.RELOAD | modlock.Buttons.USE)
+
+
+@modlock.on_input
+def pressed(player: modlock.Player, pressed: modlock.Buttons, released: modlock.Buttons) -> None:
+    if pressed & modlock.Buttons.RELOAD:
+        player.center_text("Reloading!")
+```
+
+```go
+mod.OnStart(func([]string) {
+	_ = mod.WatchInput(mod.ButtonReload | mod.ButtonUse)
+})
+
+mod.OnInput(func(p mod.Player, pressed, released uint64) {
+	if pressed&mod.ButtonReload != 0 {
+		_ = p.CenterText("Reloading!")
+	}
+})
+```
+
+</Samples>
+
+</div>

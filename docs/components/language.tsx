@@ -123,7 +123,7 @@ export function LanguageButtons({
 export function LanguageSelect() {
   return (
     <div className="language-select">
-      <span className="language-select-label">Samples in</span>
+      <span className="language-select-label">Language</span>
       <LanguageButtons />
     </div>
   )

@@ -1,32 +1,48 @@
 [
-  { "query": "replaceAbility", "kind": "exact", "expect": "/guides/abilities" },
-  { "query": "trainAbility", "kind": "exact", "expect": "/guides/abilities" },
+  {
+    "query": "replaceAbility",
+    "kind": "exact",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
+  {
+    "query": "trainAbility",
+    "kind": "exact",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
   {
     "query": "adjustAbilityPoints",
     "kind": "exact",
-    "expect": "/guides/abilities"
+    "expect": "/guides/abilities#abilities-and-inventory"
   },
   {
     "query": "abilityBarPresses",
     "kind": "exact",
-    "expect": "/guides/abilities"
+    "expect": "/guides/abilities#abilities-and-inventory"
   },
-  { "query": "abilityDisplay", "kind": "exact", "expect": "/guides/abilities" },
-  { "query": "setAbility", "kind": "exact", "expect": "/guides/abilities" },
+  {
+    "query": "abilityDisplay",
+    "kind": "exact",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
+  {
+    "query": "setAbility",
+    "kind": "exact",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
   {
     "query": "onAbilityCast",
     "kind": "exact",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "onModifierEvent",
     "kind": "exact",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "watchProjectiles",
     "kind": "exact",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   { "query": "heroNamed", "kind": "exact", "expect": "/guides/players#heroes" },
   { "query": "findHero", "kind": "exact", "expect": "/guides/players#heroes" },
@@ -35,12 +51,12 @@
   {
     "query": "createFog",
     "kind": "exact",
-    "expect": "/guides/world#every-call"
+    "expect": "/guides/world#world-api"
   },
   {
     "query": "holdEntityModifier",
     "kind": "exact",
-    "expect": "/guides/world#every-call"
+    "expect": "/guides/world#world-api"
   },
   {
     "query": "citadel_ability_hornet_snipe",
@@ -65,12 +81,12 @@
   {
     "query": "replaceability",
     "kind": "lowercase",
-    "expect": "/guides/abilities"
+    "expect": "/guides/abilities#abilities-and-inventory"
   },
   {
     "query": "onabilitycast",
     "kind": "lowercase",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "heronamed",
@@ -78,17 +94,25 @@
     "expect": "/guides/players#heroes"
   },
   { "query": "racegate", "kind": "lowercase", "expect": "/guides/toolkit" },
-  { "query": "replaceAb", "kind": "prefix", "expect": "/guides/abilities" },
+  {
+    "query": "replaceAb",
+    "kind": "prefix",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
   {
     "query": "onAbility",
     "kind": "prefix",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
-  { "query": "adjustAbil", "kind": "prefix", "expect": "/guides/abilities" },
+  {
+    "query": "adjustAbil",
+    "kind": "prefix",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
   {
     "query": "holdEntity",
     "kind": "prefix",
-    "expect": "/guides/world#every-call"
+    "expect": "/guides/world#world-api"
   },
   {
     "query": "citadel_ability_hor",
@@ -98,13 +122,17 @@
   {
     "query": "replace ability",
     "kind": "words",
-    "expect": "/guides/abilities"
+    "expect": "/guides/abilities#abilities-and-inventory"
   },
-  { "query": "train ability", "kind": "words", "expect": "/guides/abilities" },
+  {
+    "query": "train ability",
+    "kind": "words",
+    "expect": "/guides/abilities#abilities-and-inventory"
+  },
   {
     "query": "ability cast",
     "kind": "words",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "hero named",
@@ -131,22 +159,22 @@
   {
     "query": "AbilityCast",
     "kind": "part",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "EntityModifier",
     "kind": "part",
-    "expect": "/guides/world#every-call"
+    "expect": "/guides/world#world-api"
   },
   {
     "query": "replaceAbilty",
     "kind": "misspelt",
-    "expect": "/guides/abilities"
+    "expect": "/guides/abilities#abilities-and-inventory"
   },
   {
     "query": "onAbiltyCast",
     "kind": "misspelt",
-    "expect": "/guides/events#every-event"
+    "expect": "/guides/events#event-handlers"
   },
   {
     "query": "heroNamd",

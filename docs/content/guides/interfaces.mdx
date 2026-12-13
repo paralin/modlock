@@ -96,35 +96,221 @@ func closePicks(p mod.Player) {
 
 </Samples>
 
-## Calls
+## Interface API
 
-The table gives each call's TypeScript name. Luau uses the same names, Python
-writes them in `snake_case`, and Go capitalizes them. Two Go names differ. A
-`toast` with seconds is `ToastFor`, and `uiSound` is `Sound`.
+<div className="api-entry">
+<span data-only="ts">`show, hide`</span>
+<span data-only="luau">`ui.show, ui.hide`</span>
+<span data-only="python">`ui.show, ui.hide`</span>
+<span data-only="go">`ui.Show, ui.Hide`</span>
 
-| Call                                          | Effect                                                                                                                                                                                                                                                                                                          |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `show(player, element)`, `hide(player)`       | Show a player an interface written in JSX, or remove it.                                                                                                                                                                                                                                                        |
-| `toast(player, text, seconds?)`               | Show a player a short notice that fades away.                                                                                                                                                                                                                                                                   |
-| `uiSound(player, sound, { seconds? })`        | Play a game sound event once to one player, whether or not they have a hero. `seconds` cuts the sound short. For a run of sounds, such as a wheel's ticks, use `playTimeline`.                                                                                                                                  |
-| `playTimeline(player, id, { clock?, steps })` | Play a timed list of steps. Each step starts `at` a number of seconds from the start. It gives a `class` and a `style` to the elements listed in its `measure`, and plays its `sound`. Playing a timeline again starts it over. With `clock: 'game'` it waits while the game is paused.                         |
-| `cancelTimeline(player, id)`                  | Stop a timeline. Its elements lose the classes and styles its steps gave them, and its sounds still to come do not play.                                                                                                                                                                                        |
-| `hideHud(player, parts)`                      | Hide parts of the game's HUD, such as `'topBar'`, `'minimap'`, `'minimapPlayers'`, `'inventory'`, `'quickbuy'`, `'crosshair'`, `'castFailed'`, `'eventIndicators'`, `'statusIndicators'`, `'killFeed'`, `'objectives'`, `'hints'`, `'unitMarkers'`, `'testingTools'` or `'all'`. Passing `[]` shows them again. |
-| `hideHudForAll(parts)`                        | Hide parts of the game's HUD from every player, including players who join later. TypeScript only.                                                                                                                                                                                                              |
-| `showChatLines(options?)`                     | Show chat lines as subtitles above the ability bar, with the speaker's portrait and name. TypeScript only.                                                                                                                                                                                                      |
-| `showSpeakers(options?)`                      | Show who each player hears on voice chat, as portraits and names at the left edge. TypeScript only.                                                                                                                                                                                                             |
-| `freeCursor(player, free)`                    | Show the mouse cursor, so the player can click without holding Tab. `false` gives the mouse back to aiming. See [The cursor](#the-cursor).                                                                                                                                                                      |
-| `abilityBarPresses(player, onPress?)`         | Call `onPress` for each click on the game's ability bar, by slot. See [Abilities](/guides/abilities).                                                                                                                                                                                                           |
-| `followAction(player, action, onPhase?)`      | Call `onPhase` on each use of `'scoreboard'` or `'extraInfo'` on whichever key the player bound it to, passing `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action). |
-| `followOverlay(player, onChange?)`            | Call `onChange` with which of the game's overlays has the player's input, such as `'chat'`, `'shop'` or `'escapeMenu'`, and with `'none'` once the game has the input back. See [Follow the stock overlays](#follow-the-stock-overlays).                                                                        |
-| `followPlacement(player, onPlace?)`           | Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Position panels on screen](#position-panels-on-screen).                                                                                                                                                   |
-| `inHudFrame(player, on)`                      | Draw the interface inside the HUD's frame. On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.                                                                                                                                                        |
-| `abilityDisplay(viewer, rows?)`               | Show a viewer the abilities you list for each player on the Tab screen and the viewer's ability bar, where the game would show a replaced ability as the one it replaced. Calling it without rows brings back the game's own.                                                                                   |
-| `cursorFree(player)`                          | Read whether the player's cursor is up now, whether your mod or the player put it there.                                                                                                                                                                                                                        |
-| `items`, `item(name)`                         | The shop's items, each with its id, slot, tier, active, imbue and icon. TypeScript only.                                                                                                                                                                                                                        |
-| `player.screenEffect(effect, timing?)`        | Play `'black'`, `'killed'`, `'blinded'`, `'darkness'` or `'matchIntro'` over the player's view.                                                                                                                                                                                                                 |
-| `player.clearScreenEffect(effect)`            | End an effect, such as lifting a black screen when a round starts.                                                                                                                                                                                                                                              |
-| `route(player, name, value)`                  | Pass `value` under `name` to every layout of the mod. See [Layouts](/guides/layouts).                                                                                                                                                                                                                           |
+Show a player an interface, or remove it.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`toast`</span>
+<span data-only="luau">`ui.toast`</span>
+<span data-only="python">`ui.toast`</span>
+<span data-only="go">`ui.Toast, ui.ToastFor`</span>
+
+Show a player a short notice that fades away.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`uiSound`</span>
+<span data-only="luau">`ui.uiSound`</span>
+<span data-only="python">`ui.ui_sound`</span>
+<span data-only="go">`ui.Sound`</span>
+
+Play a game sound event once to one player, whether or not they have a hero. `seconds` cuts the sound short. For a run of sounds, such as a wheel's ticks, use a timeline.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`playTimeline`</span>
+<span data-only="luau">`ui.playTimeline`</span>
+<span data-only="python">`ui.play_timeline`</span>
+<span data-only="go">`ui.PlayTimeline`</span>
+
+Play a timed list of steps. Each step starts `at` a number of seconds from the start. It gives a `class` and a `style` to the elements listed in its `measure`, and plays its `sound`. Playing a timeline again starts it over. With `clock: 'game'` it waits while the game is paused.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`cancelTimeline`</span>
+<span data-only="luau">`ui.cancelTimeline`</span>
+<span data-only="python">`ui.cancel_timeline`</span>
+<span data-only="go">`ui.CancelTimeline`</span>
+
+Stop a timeline. Its elements lose the classes and styles its steps gave them, and its sounds still to come do not play.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`hideHud`</span>
+<span data-only="luau">`ui.hideHud`</span>
+<span data-only="python">`ui.hide_hud`</span>
+<span data-only="go">`ui.HideHud`</span>
+
+Hide parts of the game's HUD, such as `'topBar'`, `'minimap'`, `'minimapPlayers'`, `'inventory'`, `'quickbuy'`, `'crosshair'`, `'castFailed'`, `'eventIndicators'`, `'statusIndicators'`, `'killFeed'`, `'objectives'`, `'hints'`, `'unitMarkers'`, `'testingTools'` or `'all'`. An empty list shows them again.
+
+</div>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`hideHudForAll(parts)`</span>
+
+Hide parts of the game's HUD from every player, including players who join later.
+
+</div>
+
+</Only>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`showChatLines(options?)`</span>
+
+Show chat lines as subtitles above the ability bar, with the speaker's portrait and name.
+
+</div>
+
+</Only>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`showSpeakers(options?)`</span>
+
+Show who each player hears on voice chat, as portraits and names at the left edge.
+
+</div>
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`freeCursor`</span>
+<span data-only="luau">`ui.freeCursor`</span>
+<span data-only="python">`ui.free_cursor`</span>
+<span data-only="go">`ui.FreeCursor`</span>
+
+Show the mouse cursor, so the player can click without holding Tab. `false` gives the mouse back to aiming. See [The cursor](#the-cursor).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityBarPresses`</span>
+<span data-only="luau">`ui.abilityBarPresses`</span>
+<span data-only="python">`ui.ability_bar_presses`</span>
+<span data-only="go">`ui.AbilityBarPresses`</span>
+
+Call `onPress` for each click on the game's ability bar, by slot. See [Abilities](/guides/abilities).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followAction`</span>
+<span data-only="luau">`ui.followAction`</span>
+<span data-only="python">`ui.follow_action`</span>
+<span data-only="go">`ui.FollowAction`</span>
+
+Call `onPhase` on each use of `'scoreboard'` or `'extraInfo'` on whichever key the player bound it to, passing `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followOverlay`</span>
+<span data-only="luau">`ui.followOverlay`</span>
+<span data-only="python">`ui.follow_overlay`</span>
+<span data-only="go">`ui.FollowOverlay`</span>
+
+Call `onChange` with which of the game's overlays has the player's input, such as `'chat'`, `'shop'` or `'escapeMenu'`, and with `'none'` once the game has the input back. See [Follow the stock overlays](#follow-the-stock-overlays).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followPlacement`</span>
+<span data-only="luau">`ui.followPlacement`</span>
+<span data-only="python">`ui.follow_placement`</span>
+<span data-only="go">`ui.FollowPlacement`</span>
+
+Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Position panels on screen](#position-panels-on-screen).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`inHudFrame`</span>
+<span data-only="luau">`ui.inHudFrame`</span>
+<span data-only="python">`ui.in_hud_frame`</span>
+<span data-only="go">`ui.InHudFrame`</span>
+
+Draw the interface inside the HUD's frame. On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityDisplay`</span>
+<span data-only="luau">`ui.abilityDisplay`</span>
+<span data-only="python">`ui.ability_display`</span>
+<span data-only="go">`ui.AbilityDisplay`</span>
+
+Show a viewer the abilities you list for each player on the Tab screen and the viewer's ability bar, where the game would show a replaced ability as the one it replaced. Calling it without rows brings back the game's own.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`cursorFree`</span>
+<span data-only="luau">`ui.cursorFree`</span>
+<span data-only="python">`ui.cursor_free`</span>
+<span data-only="go">`ui.CursorFree`</span>
+
+Read whether the player's cursor is up now, whether your mod or the player put it there.
+
+</div>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`items`, `item(name)`</span>
+
+The shop's items, each with its id, slot, tier, active, imbue and icon.
+
+</div>
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`player.screenEffect(effect: ScreenEffect, timing?: ScreenTiming): boolean`</span>
+<span data-only="luau">`player:screenEffect(effect: ScreenEffect, timing: ScreenTiming?): boolean`</span>
+<span data-only="python">`player.screen_effect(effect: ScreenEffect, timing: ScreenTiming | None = None) -> bool`</span>
+<span data-only="go">`p.ScreenEffect(effect ScreenEffect, timing *ScreenTiming) error`</span>
+
+Play `'black'`, `'killed'`, `'blinded'`, `'darkness'` or `'matchIntro'` over the player's view.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.clearScreenEffect(effect: ScreenEffect): boolean`</span>
+<span data-only="luau">`player:clearScreenEffect(effect: ScreenEffect): boolean`</span>
+<span data-only="python">`player.clear_screen_effect(effect: ScreenEffect) -> bool`</span>
+<span data-only="go">`p.ClearScreenEffect(effect ScreenEffect) error`</span>
+
+End an effect, such as lifting a black screen when a round starts.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`route`</span>
+<span data-only="luau">`ui.route`</span>
+<span data-only="python">`ui.route`</span>
+<span data-only="go">`ui.Route`</span>
+
+Pass `value` under `name` to every layout of the mod. See [Layouts](/guides/layouts).
+
+</div>
 
 ## The cursor
 

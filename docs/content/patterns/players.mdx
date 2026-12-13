@@ -3,7 +3,66 @@ title: List connected players
 description: Type /who to list ready players in chat.
 ---
 
-> `players()` → [Connection](../reference/game-types.mdx#connection) → `name`
+<div className="api-pair">
+<div className="api-members">
+
+**Roster**
+
+<Only lang="ts">
+
+- `players(): Connection[]`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.players(): { Connection }`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.players() -> list[Connection]`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Players() ([]*Connection, error)`
+
+</Only>
+
+One [Connection](/reference/game-types#connection) per occupied slot, in slot order. Slots reserved for disconnected players stay in the list.
+
+**Filter**
+
+<Only lang="ts">
+
+- `connection.ready && !connection.bot`
+
+</Only>
+
+<Only lang="luau">
+
+- `connection.ready and not connection.bot`
+
+</Only>
+
+<Only lang="python">
+
+- `connection.ready and not connection.bot`
+
+</Only>
+
+<Only lang="go">
+
+- `c.GetReady() && !c.GetBot()`
+
+</Only>
+
+Bots are always ready. Players joining or away are not.
+
+</div>
 
 <Samples>
 
@@ -19,25 +78,54 @@ command('who', (player) => {
 })
 ```
 
-</Samples>
+```luau
+local modlock = require("@modlock")
 
-## API
-
-```ts
-declare function players(): Connection[]
+modlock.command("who", function(player)
+    for _, c in modlock.players() do
+        if c.ready and not c.bot then
+            player:chat(c.name)
+        end
+    end
+end)
 ```
 
-One [Connection](../reference/game-types.mdx#connection) per occupied slot, in slot order.
+```python
+import modlock
 
-| Connection | `ready` | `bot` |
-| --- | --- | --- |
-| Joined player | true | false |
-| Joining or away | false | false |
-| Bot | true | true |
+@modlock.command("who")
+def who(player: modlock.Player, args: str) -> None:
+    for c in modlock.players():
+        if c.ready and not c.bot:
+            player.chat(c.name)
+```
 
-## Watch for
+```go
+package main
 
-- Bots occupy slots. Their `steamId` is `0n`.
-- A new player can take the same slot. Check `generation` before reusing state saved by slot.
+import "github.com/paralin/modlock/mod"
 
-[World Panel](https://github.com/paralin/modlock/blob/master/examples/world-panel/main.ts#L17-L20) uses the same filter before placing a board beside each player.
+func init() {
+    mod.Command("who", func(p mod.Player, args string) {
+        connections, err := mod.Players()
+        if err != nil {
+            return
+        }
+        for _, c := range connections {
+            if c.GetReady() && !c.GetBot() {
+                _ = p.Chat(c.GetName())
+            }
+        }
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
+
+A new occupant can take the same slot. Check the [connection generation](/reference/game-types#connection) before reusing saved state.
+
+[World Panel](https://github.com/paralin/modlock/blob/master/examples/world-panel/main.ts#L17-L20) uses this filter before placing a board beside each player.
