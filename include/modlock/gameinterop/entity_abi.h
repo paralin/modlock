@@ -250,14 +250,18 @@ enum class SchemaStorage : uint8_t {
 // SchemaField is one resolved schema field: its byte offset and bounded
 // storage span inside the entity, whether the game networks it, and what its
 // storage holds. A list field is a CUtlVector whose elements hold storage.
-// type is the schema's name for the field's type, static data of the
-// declaring module.
+// element_size is the byte width of one element of a list, the stride of the
+// list's buffer; it is zero for a field that is not a list and for a list
+// whose element width the schema does not give, which a caller must not read
+// or write by element. type is the schema's name for the field's type, static
+// data of the declaring module.
 struct SchemaField {
   size_t offset;
   size_t size;
   bool networked;
   SchemaStorage storage = SchemaStorage::kOpaque;
   bool list = false;
+  size_t element_size = 0;
   const char* type = nullptr;
 };
 

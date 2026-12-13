@@ -1,6 +1,7 @@
 #include "modlock/gameinterop/entity_abi.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -8,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -447,24 +449,54 @@ std::optional<std::string_view> TemplateArgument(std::string_view type, std::str
   return type.substr(name.size() + 2, type.size() - name.size() - 4);
 }
 
+// Stored is what one value of a type holds and the bytes it spans. A size of
+// zero is a width the schema does not give.
+struct Stored {
+  SchemaStorage storage = SchemaStorage::kOpaque;
+  size_t size = 0;
+};
+
 // NamedStorageOf classifies a builtin or engine type by its name, or answers
 // nothing for a name it does not know. A fixed array reads as its first
-// element, and a Color, four bytes of red, green, blue and alpha, as a uint32.
-std::optional<SchemaStorage> NamedStorageOf(std::string_view type) {
-  static constexpr std::array<std::string_view, 14> kNumbers{
-      "bool",   "int8",   "int16",   "int32",   "int64",         "uint8",           "uint16",
-      "uint32", "uint64", "float32", "float64", "CEntityHandle", "CUtlStringToken", "Color"};
-  if (std::ranges::find(kNumbers, type) != kNumbers.end() || TemplateArgument(type, "CHandle")) {
-    return SchemaStorage::kNumber;
+// element and has no width of its own, since no one value spans it. A Color,
+// four bytes of red, green, blue and alpha, reads as a uint32.
+std::optional<Stored> NamedStorageOf(std::string_view type) {
+  static constexpr std::array<std::pair<std::string_view, size_t>, 14> kNumbers{{
+      {"bool", 1},
+      {"int8", 1},
+      {"int16", 2},
+      {"int32", 4},
+      {"int64", 8},
+      {"uint8", 1},
+      {"uint16", 2},
+      {"uint32", 4},
+      {"uint64", 8},
+      {"float32", 4},
+      {"float64", 8},
+      {"CEntityHandle", 4},
+      {"CUtlStringToken", 4},
+      {"Color", 4},
+  }};
+  const auto number =
+      std::ranges::find(kNumbers, type, &std::pair<std::string_view, size_t>::first);
+  if (number != kNumbers.end()) {
+    return Stored{SchemaStorage::kNumber, number->second};
+  }
+  if (TemplateArgument(type, "CHandle")) {
+    return Stored{SchemaStorage::kNumber, 4};
   }
   if (type == "Vector" || type == "VectorWS" || type == "QAngle") {
-    return SchemaStorage::kVector;
+    return Stored{SchemaStorage::kVector, 12};
   }
   if (type == "CUtlString" || type == "CUtlSymbolLarge") {
-    return SchemaStorage::kText;
+    return Stored{SchemaStorage::kText, 8};
   }
   if (type.ends_with(']')) {
-    return NamedStorageOf(type.substr(0, type.rfind('[')));
+    auto first = NamedStorageOf(type.substr(0, type.rfind('[')));
+    if (first) {
+      first->size = 0;
+    }
+    return first;
   }
   return std::nullopt;
 }
@@ -485,13 +517,18 @@ bool IsBoxed(const schema::ClassInfo& info) {
 }
 
 // BoxedStorageOf classifies a declared class: a boxed number reads as its
-// number, any other class is opaque.
-SchemaStorage BoxedStorageOf(const schema::ClassInfo& info) {
+// number, any other class is opaque. The box has a width only when the class
+// is exactly as large as the number it wraps.
+Stored BoxedStorageOf(const schema::ClassInfo& info) {
   const auto* type = info.fields == nullptr ? nullptr : info.fields->type;
   if (!IsBoxed(info) || type == nullptr || type->name == nullptr) {
-    return SchemaStorage::kOpaque;
+    return {};
   }
-  return NamedStorageOf(type->name).value_or(SchemaStorage::kOpaque);
+  auto boxed = NamedStorageOf(type->name).value_or(Stored{});
+  if (info.size <= 0 || static_cast<size_t>(info.size) != boxed.size) {
+    boxed.size = 0;
+  }
+  return boxed;
 }
 
 // DeclaredStorageOf classifies a type that declares an enum or a class from
@@ -515,29 +552,33 @@ SchemaStorage DeclaredStorageOf(const schema::Type* type) {
   if (category == schema::TypeCategory::kDeclaredEnum) {
     return SchemaStorage::kNumber;
   }
-  return BoxedStorageOf(*info);
+  return BoxedStorageOf(*info).storage;
 }
 
 // ElementStorageOf classifies a list's element type, which its list's record
 // names but does not declare, by name and then in the module's type scope. A
-// type the scope does not declare is opaque.
-SchemaStorage ElementStorageOf(void* schema_system, const char* module_name,
-                               std::string_view element) {
+// type the scope does not declare is opaque. The element's size is the list
+// buffer's stride: a named type's own width, a boxed class's, or the storage
+// size an enum declares.
+Stored ElementStorageOf(void* schema_system, const char* module_name, std::string_view element) {
   if (auto named = NamedStorageOf(element)) {
     return *named;
   }
   if (element.empty() || element.find_first_of("<>*[]: ") != std::string_view::npos) {
-    return SchemaStorage::kOpaque;
+    return {};
   }
   auto scope = FindTypeScopeOf(schema_system, module_name);
   if (!scope) {
-    return SchemaStorage::kOpaque;
+    return {};
   }
   const std::string name(element);
   if (auto info = FindDeclaredClassOf(*scope, name.c_str())) {
     return BoxedStorageOf(*static_cast<const schema::ClassInfo*>(*info));
   }
-  return FindDeclaredEnumOf(*scope, name.c_str()) ? SchemaStorage::kNumber : SchemaStorage::kOpaque;
+  if (auto info = FindDeclaredEnumOf(*scope, name.c_str())) {
+    return Stored{SchemaStorage::kNumber, static_cast<const schema::EnumInfo*>(*info)->size};
+  }
+  return {};
 }
 
 // Classify fills field's storage from its schema type.
@@ -549,13 +590,15 @@ void Classify(void* schema_system, const char* module_name, const schema::Type* 
   field.type = type->name;
   for (const auto list : {"CUtlVector", "CNetworkUtlVectorBase"}) {
     if (auto element = TemplateArgument(type->name, list)) {
+      const auto stored = ElementStorageOf(schema_system, module_name, *element);
       field.list = true;
-      field.storage = ElementStorageOf(schema_system, module_name, *element);
+      field.storage = stored.storage;
+      field.element_size = stored.size;
       return;
     }
   }
   auto named = NamedStorageOf(type->name);
-  field.storage = named ? *named : DeclaredStorageOf(type);
+  field.storage = named ? named->storage : DeclaredStorageOf(type);
 }
 
 }  // namespace

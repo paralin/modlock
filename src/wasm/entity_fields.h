@@ -9,6 +9,7 @@
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "src/wasm/fields/fields.pb.h"
+#include "wasm/field_storage.h"
 
 // Entity field access reads and writes a live entity's schema fields, as the
 // host's field calls and the world's spawn preparation do. Each function finds
@@ -19,9 +20,6 @@
 namespace modlock::wasm {
 
 class GameServices;
-
-// Size returns the bytes a field type occupies in the entity.
-size_t Size(fields::FieldType type);
 
 // Decode converts the bytes of one field to its value.
 std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
@@ -39,15 +37,6 @@ std::expected<std::array<unsigned char, 12>, std::string> Encode(fields::FieldTy
 std::expected<fields::FieldResponse, std::string> ReadValue(const unsigned char* address,
                                                             fields::FieldType type,
                                                             const std::string& name);
-
-// Holds checks that field's storage holds a value of type, or a list of them
-// when list is set, as the schema declares it, so a mod reads and writes only
-// the values the game keeps there and never a pointer or a structure. A
-// refusal names the field as class_name.field_name.
-std::expected<void, std::string> Holds(const gameinterop::SchemaField& field,
-                                       fields::FieldType type, bool list,
-                                       const std::string& class_name,
-                                       const std::string& field_name);
 
 // FieldAddress resolves a schema field of entity whose storage holds a
 // value of type, or a list of them when list is set, refusing an entity

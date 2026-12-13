@@ -217,6 +217,7 @@ add_library(modlock_sdk SHARED
   ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc
   src/wasm/match.cc
   src/wasm/entity_fields.cc
+  src/wasm/field_storage.cc
   src/wasm/modifier_masks.cc
   src/wasm/roster.cc
   src/wasm/world.cc
@@ -636,6 +637,7 @@ if(BUILD_TESTING)
     tests/team_seating_test.cc
     tests/wasm_definition_changes_test.cc
     tests/wasm_definition_text_fields_test.cc
+    tests/wasm_field_storage_test.cc
     tests/wasm_files_test.cc
     tests/wasm_frame_pacer_test.cc
     tests/wasm_hero_picks_test.cc
@@ -649,6 +651,7 @@ if(BUILD_TESTING)
     src/wasm/console_lines.cc
     src/wasm/definition_changes.cc
     src/wasm/entity_rules.cc
+    src/wasm/field_storage.cc
     src/wasm/files.cc
     src/wasm/hero_restore.cc
     src/wasm/metrics.cc

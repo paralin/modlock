@@ -6,7 +6,9 @@
 // independently encoded layout.
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -20,6 +22,7 @@ using modlock::gameinterop::SchemaField;
 
 const size_t kNetworkStateChanged = FindVirtualSlot("entity.network-state-changed")->index;
 const size_t kFindDeclaredClass = FindVirtualSlot("schema-type-scope.find-declared-class")->index;
+const size_t kFindDeclaredEnum = FindVirtualSlot("schema-type-scope.find-declared-enum")->index;
 const size_t kFindTypeScope = FindVirtualSlot("schema-system.find-type-scope")->index;
 
 TEST(NotifyEntityStateChanged, PublishesFullChangeThroughTheCurrentEntityAbi) {
@@ -415,6 +418,20 @@ void NamedScopeEntry(void* /*self*/, void* out_handle, const char* class_name) {
   *static_cast<void**>(out_handle) = found;
 }
 
+// g_enums maps each enum name to its info for NamedEnumEntry.
+std::vector<std::pair<std::string, void*>> g_enums;
+
+// NamedEnumEntry finds an enum by name in g_enums, or nothing.
+void NamedEnumEntry(void* /*self*/, void* out_handle, const char* enum_name) {
+  void* found = nullptr;
+  for (const auto& [name, info] : g_enums) {
+    if (name == enum_name) {
+      found = info;
+    }
+  }
+  *static_cast<void**>(out_handle) = found;
+}
+
 TEST(SchemaFieldOfPaths, DottedPathReachesInsideAnEmbeddedStructure) {
   // A schema type is a vtable, then its name.
   struct Type {
@@ -488,7 +505,8 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
     const void* declaration;
   };
 
-  // A boxed time wraps one float32; an enum record points at itself.
+  // A boxed time wraps one float32 and is as large as it; an enum record
+  // points at itself and stores one byte.
   const Type float_type{nullptr, "float32", nullptr, 0, nullptr};
   std::array<unsigned char, 0x68> boxed{};
   std::array<unsigned char, kFieldStride> boxed_field{};
@@ -499,6 +517,8 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   const char* boxed_name = "GameTime_t";
   std::memcpy(boxed.data(), &boxed_self, sizeof(boxed_self));
   std::memcpy(boxed.data() + 0x08, &boxed_name, sizeof(boxed_name));
+  const int32_t boxed_size = 4;
+  std::memcpy(boxed.data() + 0x20, &boxed_size, sizeof(boxed_size));
   const uint16_t one = 1;
   std::memcpy(boxed.data() + 0x24, &one, sizeof(one));
   std::memcpy(boxed.data() + 0x26, &one, sizeof(one));
@@ -509,6 +529,8 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   std::array<const void*, 4> state_enum{};
   state_enum[0] = state_enum.data();
   state_enum[1] = "EGameState";
+  const uint8_t enum_size = 1;
+  std::memcpy(&state_enum[3], &enum_size, sizeof(enum_size));
 
   // An embedded structure is a declared class that is not boxed.
   std::array<unsigned char, 0x68> collision{};
@@ -518,7 +540,7 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   std::memcpy(collision.data() + 0x08, &collision_name, sizeof(collision_name));
 
   // One field of each kind, 0x20 bytes apart.
-  const std::array<Type, 9> types{{
+  const std::array<Type, 15> types{{
       {nullptr, "CHandle< CBaseEntity >", nullptr, 4, nullptr},
       {nullptr, "CBaseEntity*", nullptr, 1, nullptr},
       {nullptr, "VectorWS", nullptr, 4, nullptr},
@@ -528,11 +550,18 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
       {nullptr, "CCollisionProperty", nullptr, 5, collision.data()},
       {nullptr, "CUtlVector< CUtlVector< int32 > >", nullptr, 4, nullptr},
       {nullptr, "CUtlVector< GameTime_t >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< uint8 >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< uint64 >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< Vector >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< EGameState >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< float32[2] >", nullptr, 4, nullptr},
+      {nullptr, "CUtlVector< CCollisionProperty >", nullptr, 4, nullptr},
   }};
-  const std::array<const char*, 9> names{"m_hOwner",    "m_pOwner", "m_vecOrigin",
-                                         "m_hList",     "m_flTime", "m_eGameState",
-                                         "m_Collision", "m_nested", "m_times"};
-  std::array<unsigned char, 9 * kFieldStride> fields{};
+  const std::array<const char*, 15> names{"m_hOwner", "m_pOwner",     "m_vecOrigin", "m_hList",
+                                          "m_flTime", "m_eGameState", "m_Collision", "m_nested",
+                                          "m_times",  "m_bytes",      "m_ids",       "m_points",
+                                          "m_states", "m_pairs",      "m_parts"};
+  std::array<unsigned char, 15 * kFieldStride> fields{};
   for (size_t i = 0; i < names.size(); ++i) {
     const Type* type = &types[i];
     const int offset = static_cast<int>(0x10 + 0x20 * i);
@@ -545,40 +574,72 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   entity.set_field_count(static_cast<uint16_t>(names.size()));
   entity.set_fields_pointer(fields.data());
 
-  // A schema system finds the class, and the boxed time by name for a list.
+  // A schema system finds the class, and for a list its element by name: the
+  // boxed time and the embedded structure as classes, the state as an enum.
   alignas(16) void* system_table[16];
   std::memset(system_table, 0, sizeof(system_table));
   system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
   FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
+  alignas(16) void* scope_table[16];
   std::memset(scope_table, 0, sizeof(scope_table));
+  ASSERT_LT(kFindDeclaredClass, std::size(scope_table));
+  ASSERT_LT(kFindDeclaredEnum, std::size(scope_table));
   scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&NamedScopeEntry);
+  scope_table[kFindDeclaredEnum] = reinterpret_cast<void*>(&NamedEnumEntry);
   FakeTypeScope type_scope{scope_table};
   g_persistent_scope = &type_scope;
-  g_classes = {{"CBaseEntity", entity.info.data()}, {"GameTime_t", boxed.data()}};
+  g_classes = {{"CBaseEntity", entity.info.data()},
+               {"GameTime_t", boxed.data()},
+               {"CCollisionProperty", collision.data()}};
+  g_enums = {{"EGameState", state_enum.data()}};
 
-  // Each field's storage and list form follow its type.
-  const std::array<std::pair<SchemaStorage, bool>, 9> want{{
-      {SchemaStorage::kNumber, false},
-      {SchemaStorage::kOpaque, false},
-      {SchemaStorage::kVector, false},
-      {SchemaStorage::kNumber, true},
-      {SchemaStorage::kNumber, false},
-      {SchemaStorage::kNumber, false},
-      {SchemaStorage::kOpaque, false},
-      {SchemaStorage::kOpaque, true},
-      {SchemaStorage::kNumber, true},
+  // Each field's storage and list form follow its type. A list also gives the
+  // width of one element, or zero when no single value spans the element.
+  struct Want {
+    SchemaStorage storage;
+    bool list;
+    size_t element_size;
+  };
+
+  const std::array<Want, 15> want{{
+      {SchemaStorage::kNumber, false, 0},
+      {SchemaStorage::kOpaque, false, 0},
+      {SchemaStorage::kVector, false, 0},
+      {SchemaStorage::kNumber, true, 4},
+      {SchemaStorage::kNumber, false, 0},
+      {SchemaStorage::kNumber, false, 0},
+      {SchemaStorage::kOpaque, false, 0},
+      {SchemaStorage::kOpaque, true, 0},
+      {SchemaStorage::kNumber, true, 4},
+      {SchemaStorage::kNumber, true, 1},
+      {SchemaStorage::kNumber, true, 8},
+      {SchemaStorage::kVector, true, 12},
+      {SchemaStorage::kNumber, true, 1},
+      {SchemaStorage::kNumber, true, 0},
+      {SchemaStorage::kOpaque, true, 0},
   }};
   for (size_t i = 0; i < names.size(); ++i) {
     auto field =
         modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseEntity", names[i]);
     ASSERT_TRUE(field.has_value()) << names[i] << ": " << field.error();
-    EXPECT_EQ(field->storage, want[i].first) << names[i];
-    EXPECT_EQ(field->list, want[i].second) << names[i];
+    EXPECT_EQ(field->storage, want[i].storage) << names[i];
+    EXPECT_EQ(field->list, want[i].list) << names[i];
+    EXPECT_EQ(field->element_size, want[i].element_size) << names[i];
     EXPECT_STREQ(field->type, types[i].name);
   }
+
+  // A boxed class larger than the number it wraps has no element width.
+  const int32_t padded_size = 8;
+  std::memcpy(boxed.data() + 0x20, &padded_size, sizeof(padded_size));
+  auto padded =
+      modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseEntity", "m_times");
+  ASSERT_TRUE(padded.has_value()) << padded.error();
+  EXPECT_EQ(padded->storage, SchemaStorage::kNumber);
+  EXPECT_EQ(padded->element_size, 0U);
+
   g_persistent_scope = nullptr;
   g_classes.clear();
+  g_enums.clear();
 }
 
 TEST(SchemaFieldOfPaths, ZeroSizedStorageSpanIsAnError) {
