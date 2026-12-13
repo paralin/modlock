@@ -179,13 +179,7 @@ export function setAtmosphere(options: AtmosphereOptions): void {
     for (const fog of findEntities('env_gradient_fog')) {
       if (options.gradientFogColor !== undefined) {
         const [r, g, b] = options.gradientFogColor
-        writeField(
-          fog,
-          'CGradientFog',
-          'm_fogColor',
-          'color',
-          packColor(r, g, b, 255),
-        )
+        fireInput(fog, 'SetFogColor', { color: packColor(r, g, b, 255) })
       }
       if (options.gradientFogStart !== undefined) {
         writeField(
