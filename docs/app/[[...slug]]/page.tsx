@@ -3,7 +3,6 @@ import {
   DocsDescription,
   DocsPage,
   DocsTitle,
-  MarkdownCopyButton,
 } from 'fumadocs-ui/layouts/docs/page'
 import { createRelativeLink } from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
@@ -45,6 +44,8 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
   return (
     <DocsPage
       toc={page.data.toc}
+      tableOfContent={{ style: 'block', single: true }}
+      tableOfContentPopover={{ style: 'block' }}
       full={pattern || page.data.full}
       className={pattern ? 'pattern' : undefined}
     >
@@ -56,7 +57,6 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
           </DocsDescription>
           {!pattern && (
             <div className="flex flex-wrap items-center gap-4 border-b pb-6 text-sm">
-              <MarkdownCopyButton markdownUrl={markdownUrl} />
               <a className="py-1 hover:underline" href={markdownUrl}>
                 Open Markdown
               </a>

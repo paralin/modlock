@@ -197,7 +197,7 @@ figure.shiki pre {
   color: var(--color-fd-muted-foreground);
 }
 
-/* Tables: compact reference rows that scroll inside their frame on phones. */
+/* Keep identifiers intact where space permits. Stack columns on phones. */
 
 .prose table {
   font-size: var(--mk-text-ui);
@@ -221,6 +221,73 @@ figure.shiki pre {
 
 .prose :where(td:first-child) {
   font-weight: 500;
+  min-width: 10ch;
+}
+
+.prose table td:first-child code {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@media (max-width: 640px) {
+  .prose table thead {
+    @apply sr-only;
+  }
+
+  .prose table,
+  .prose table tbody,
+  .prose table tr,
+  .prose table td {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .prose table tbody tr {
+    padding-block: var(--mk-space-3);
+    border-bottom: 1px solid var(--color-fd-border);
+  }
+
+  .prose table tbody td {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .prose table tbody td:empty {
+    display: none;
+  }
+
+  .prose table tbody td:first-child {
+    margin-bottom: var(--mk-space-1);
+    font-weight: 600;
+  }
+
+  .prose table tbody td[data-column]:not([data-column='Value'])::before {
+    content: attr(data-column) ' · ';
+    color: var(--color-fd-muted-foreground);
+  }
+
+  .prose table tbody td:first-child code {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+
+  figure.shiki pre {
+    width: 100%;
+  }
+
+  figure.shiki pre,
+  figure.shiki pre code,
+  figure.shiki pre code .line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-samples] pre code > .line::before {
+    display: none;
+  }
 }
 
 /* Cards. */
@@ -260,6 +327,10 @@ figure.shiki pre {
 :is(#nd-sidebar, #nd-sidebar-mobile) a[data-active='true'] {
   color: var(--mk-accent-text);
   font-weight: 500;
+}
+
+#nd-toc a[data-active='true'] {
+  color: var(--mk-accent-text);
 }
 
 #nd-toc {
@@ -742,13 +813,6 @@ html :is(#nd-sidebar, circle) {
   }
 }
 
-/* Leave room for API names and types on narrow phones. */
-@media (max-width: 360px) {
-  .prose table :is(th, td) {
-    padding-inline: 4px;
-  }
-}
-
 /*
  * API rows. Each .api-pair is one row of a reference: the call on the left and
  * its example on the right. One hairline separates rows, so a section reads as
@@ -1023,4 +1087,63 @@ html[data-lang='go']
 
 .prose h3 > a {
   min-height: 24px;
+}
+
+/* Keep command names aligned and stack descriptions below them on phones. */
+.prose .cli-list {
+  display: grid;
+  max-width: none;
+  grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);
+  column-gap: 0;
+  margin-block: var(--mk-space-4);
+  font-size: var(--mk-text-ui);
+  line-height: 1.55;
+}
+
+.prose .cli-list > :is(dt, dd) {
+  margin: 0;
+  padding: var(--mk-space-3) 0;
+  border-top: 1px solid var(--color-fd-border);
+}
+
+.prose .cli-list > :nth-child(-n + 2) {
+  border: 0;
+  padding-top: 0;
+}
+
+.prose .cli-list dt {
+  padding-right: var(--mk-space-4);
+}
+
+.prose .cli-list dt code,
+.prose table code {
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.prose .cli-list dt code {
+  font-size: var(--mk-text-small);
+  font-weight: 600;
+}
+
+.prose .cli-list dd {
+  color: var(--color-fd-muted-foreground);
+}
+
+@media (max-width: 760px), (min-width: 1024px) and (max-width: 1120px) {
+  .prose .cli-list {
+    display: block;
+  }
+
+  .prose .cli-list dt {
+    padding-bottom: var(--mk-space-1);
+  }
+
+  .prose .cli-list dd {
+    padding-top: 0;
+    border: 0;
+  }
 }
