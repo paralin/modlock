@@ -35,6 +35,9 @@ func TestContent(t *testing.T) {
 	write("content/styles/panel.css", ".Mark { background-image: url('file://{images}/{addon}/mark.png'); }")
 	write("content/layout/.panel.xml.swp", "swap")
 	write("content/models/pawn.vmdl_c", "compiled")
+	write("content/maps/board.vmap_c", "scene map")
+	write("content/maps/board/world.vwrld_c", "scene world")
+	write("build/maps/hl_arena.vpk", "played map")
 	manifest := &wasm.Manifest{Slug: "parry", Version: "1.2.0", Language: wasm.Manifest_LANGUAGE_TYPESCRIPT}
 	p := &Project{Dir: dir, Manifest: manifest}
 
@@ -72,6 +75,17 @@ func TestContent(t *testing.T) {
 	}
 	if model, err := os.ReadFile(filepath.Join(p.Output(), "models", addon, "pawn.vmdl_c")); err != nil || string(model) != "compiled" {
 		t.Errorf("model %q, %v; want the compiled resource as written under models/%s", model, err, addon)
+	}
+	// A scene panel's map goes under the slug's scene maps, beside the played
+	// map, which the content build leaves alone.
+	for name, want := range map[string]string{
+		"maps/scene-parry/board.vmap_c":        "scene map",
+		"maps/scene-parry/board/world.vwrld_c": "scene world",
+		"maps/hl_arena.vpk":                    "played map",
+	} {
+		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || string(got) != want {
+			t.Errorf("%s %q, %v; want %q", name, got, err, want)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(built, "layout", addon, ".panel.xml.swp")); err == nil {
 		t.Error("a hidden file shipped")
@@ -165,6 +179,9 @@ func TestContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range check.AddonDirs() {
+		if dir == check.MapsDir {
+			dir = filepath.Join(dir, check.SceneMaps("parry"))
+		}
 		if _, err := os.Stat(filepath.Join(p.Output(), dir)); !os.IsNotExist(err) {
 			t.Errorf("%s remains: %v", dir, err)
 		}

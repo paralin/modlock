@@ -22,7 +22,9 @@ import (
 // mod's content addon, without the addon's name. A file at
 // content/<kind>/<path>, such as content/layout/inventory.xml, builds to
 // panorama/<kind>/<addon>/<path> in the built mod, and one in an asset kind,
-// such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c.
+// such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c. A scene
+// panel's compiled map, content/maps/board.vmap_c and its content/maps/board/
+// directory, builds to maps/scene-<slug>/board.vmap_c.
 const ContentDir = "content"
 
 // addonToken matches a path to one of the addon's own files, which a layout,
@@ -135,6 +137,10 @@ func (p *Project) buildContent() error {
 			// Compiled .vmdl_c models embed fixed material paths, so materials
 			// mount under the mod's stable slug rather than the content digest.
 			place = path.Join(src.kind, p.Manifest.GetSlug(), src.rest)
+		} else if src.kind == check.MapsDir {
+			// A compiled map embeds its own path too, so a scene panel's
+			// maps mount under the slug's scene maps directory.
+			place = path.Join(src.kind, check.SceneMaps(p.Manifest.GetSlug()), src.rest)
 		} else if slices.Contains(check.AssetDirs, src.kind) {
 			place = path.Join(src.kind, addon, src.rest)
 		}
@@ -161,12 +167,23 @@ func (p *Project) buildContent() error {
 		}
 	}
 	for _, dir := range check.AddonDirs() {
-		final := filepath.Join(p.Output(), dir)
+		// The maps directory also holds the played map, which shipMap owns,
+		// so only the scene maps are replaced there.
+		if dir == check.MapsDir {
+			dir = path.Join(dir, check.SceneMaps(p.Manifest.GetSlug()))
+		}
+		final := filepath.Join(p.Output(), filepath.FromSlash(dir))
 		if err := os.RemoveAll(final); err != nil {
 			return errors.Wrap(err, "write the content")
 		}
-		err := fileretry.Rename(filepath.Join(staged, dir), final)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		from := filepath.Join(staged, filepath.FromSlash(dir))
+		if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
+			return errors.Wrap(err, "write the content")
+		}
+		if err := fileretry.Rename(from, final); err != nil {
 			return errors.Wrap(err, "write the content")
 		}
 	}

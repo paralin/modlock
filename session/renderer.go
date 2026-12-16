@@ -312,11 +312,12 @@ func addContent(files fstest.MapFS, dir string) error {
 	built := os.DirFS(dir)
 	for _, kind := range check.AddonDirs() {
 		err := fs.WalkDir(built, kind, func(name string, entry fs.DirEntry, err error) error {
-			// Skip a missing addon directory and anything but a regular file.
+			// Skip a missing addon directory, anything but a regular file,
+			// and the played map's files, which the archives below cover.
 			switch {
 			case name == kind && errors.Is(err, fs.ErrNotExist):
 				return nil
-			case err != nil || !entry.Type().IsRegular():
+			case err != nil || !entry.Type().IsRegular() || check.MapArchive(name):
 				return err
 			}
 

@@ -61,8 +61,31 @@ func Map(dist fs.FS, name string) error {
 // AssetDirs are the built mod's directories of compiled game resources that
 // its content addon carries beside the Panorama content, each under the
 // addon's name, as models/<addon>/pawn.vmdl_c. A mod names them with {addon}
-// in the path, such as models/{addon}/pawn.vmdl.
-var AssetDirs = []string{"models", "materials", "particles", "shaders"}
+// in the path, such as models/{addon}/pawn.vmdl. The maps directory carries
+// only the scene maps, under SceneMaps; the map the mod plays on stays a
+// separate archive at the directory's root.
+var AssetDirs = []string{"models", "materials", "particles", "shaders", MapsDir}
+
+// sceneMapsPrefix starts the name of a mod's scene maps directory.
+const sceneMapsPrefix = "scene-"
+
+// SceneMaps returns the directory below maps/ that holds the maps the
+// Panorama scene panels of the mod slug draw, as maps/scene-<slug>/board.vmap_c.
+// A compiled map embeds its own path, so the directory is named by the slug,
+// which no release changes, rather than by the addon's digest. The prefix's
+// hyphen keeps it apart from every stock map and every played map, whose
+// names start dl_ or hl_, and from a stock directory, none of which holds a
+// hyphen.
+func SceneMaps(slug string) string {
+	return sceneMapsPrefix + slug
+}
+
+// MapArchive reports whether name is a file at the root of the maps
+// directory, the map the mod plays on, rather than one of its scene maps.
+func MapArchive(name string) bool {
+	rest, ok := strings.CutPrefix(name, MapsDir+"/")
+	return ok && !strings.Contains(rest, "/")
+}
 
 // AddonDirs returns every directory of a built mod that goes into its content
 // addon: the Panorama content and the asset directories.
@@ -139,9 +162,10 @@ var addonPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*-[0-9A-Za-z][0-9A-
 
 // ContentName checks that name is a file a content addon may carry: a name
 // files.Name accepts, inside an addon's directory, panorama/<kind>/<addon>/
-// or <asset dir>/<addon>/, or the archive of a map a mod ships,
-// maps/hl_<map>.vpk. It returns the addon the file belongs to, or "" for a
-// map. Content that comes from another host or a publisher meets this before
+// or <asset dir>/<addon>/, inside a mod's scene maps, maps/scene-<slug>/, or
+// the archive of a map a mod ships, maps/hl_<map>.vpk. It returns the addon
+// the file belongs to, the scene maps directory, or "" for a map archive.
+// Content that comes from another host or a publisher meets this before
 // any of it reaches a disk or a mount, so it neither leaves its package nor
 // replaces a file of the game's or of another addon.
 func ContentName(name string) (string, error) {
@@ -149,7 +173,14 @@ func ContentName(name string) (string, error) {
 		return "", err
 	}
 	if rest, ok := strings.CutPrefix(name, MapsDir+"/"); ok {
-		if !strings.HasPrefix(rest, ModMapPrefix) || strings.Contains(rest, "/") || path.Ext(rest) != ".vpk" {
+		dir, file, scene := strings.Cut(rest, "/")
+		slug, prefixed := strings.CutPrefix(dir, sceneMapsPrefix)
+		switch {
+		case scene && prefixed && Slug(slug) == nil && file != "":
+			return dir, nil
+		case scene:
+			return "", errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s<slug>/", name, MapsDir, sceneMapsPrefix)
+		case !strings.HasPrefix(rest, ModMapPrefix) || path.Ext(rest) != ".vpk":
 			return "", errors.Errorf("%s is not a mod's map; a mod ships its map as %s/%s<name>.vpk", name, MapsDir, ModMapPrefix)
 		}
 		return "", nil
@@ -198,7 +229,15 @@ func Content(dist fs.FS, addon string) error {
 			if err != nil || entry.IsDir() {
 				return err
 			}
+			// The played map's files are Map's to check; the maps directory
+			// otherwise holds only the mod's own scene maps.
+			if MapArchive(name) {
+				return nil
+			}
 			got, err := ContentName(name)
+			if err == nil && dir == MapsDir && got == SceneMaps(slug) {
+				return nil
+			}
 			shaderPrefixed := dir == "shaders" && slug != "" && (strings.HasPrefix(got, slug+"-") || strings.HasPrefix(got, slug+"_"))
 			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {
 				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)

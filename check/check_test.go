@@ -108,6 +108,8 @@ func TestContentName(t *testing.T) {
 		"materials/arena-0.1.0/a/b.vmat_c":              "arena-0.1.0",
 		"shaders/vfx/arena-0123abcd/cloud_pc_50_ps.vcs": "arena-0123abcd",
 		"maps/hl_arena.vpk":                             "",
+		"maps/scene-arena/board.vmap_c":                 "scene-arena",
+		"maps/scene-arena/board/world.vwrld_c":          "scene-arena",
 	} {
 		if got, err := ContentName(name); err != nil || got != addon {
 			t.Errorf("%s: got %q, %v, want %q", name, got, err, addon)
@@ -127,6 +129,10 @@ func TestContentName(t *testing.T) {
 		"maps/dl_midtown.vpk",
 		"maps/hl_arena/x.vpk",
 		"maps/hl_arena.bsp",
+		"maps/dl_midtown/world.vwrld_c",
+		"maps/scene-Arena/board.vmap_c",
+		"maps/scene-/board.vmap_c",
+		"maps/scene-arena/",
 		"pak01_dir.vpk",
 		"scripts/vscripts/x.lua",
 		"shaders/vfx/sky_pc_50_ps.vcs",
@@ -136,5 +142,23 @@ func TestContentName(t *testing.T) {
 		if _, err := ContentName(name); err == nil {
 			t.Errorf("%q passed", name)
 		}
+	}
+}
+
+// TestContentMaps passes the played map's files and the mod's own scene maps
+// in the maps directory, and refuses another mod's scene maps.
+func TestContentMaps(t *testing.T) {
+	dist := fstest.MapFS{
+		"maps/hl_arena.vpk":                    {Data: []byte("archive")},
+		"maps/hl_arena.bsp":                    {Data: []byte("collision")},
+		"maps/scene-arena/board.vmap_c":        {Data: []byte("map")},
+		"maps/scene-arena/board/world.vwrld_c": {Data: []byte("world")},
+	}
+	if err := Content(dist, "arena-0123abcd"); err != nil {
+		t.Fatal(err)
+	}
+	dist["maps/scene-other/board.vmap_c"] = &fstest.MapFile{Data: []byte("map")}
+	if err := Content(dist, "arena-0123abcd"); err == nil {
+		t.Fatal("passed another mod's scene maps")
 	}
 }

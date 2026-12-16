@@ -261,3 +261,28 @@ func TestPackTarIncludesSymbolSidecarsButFilesExcludesThem(t *testing.T) {
 		t.Fatalf("packTar missing sidecars: %v", got)
 	}
 }
+
+// TestFilesListsMapsOnce lists the played map's files once and the scene
+// maps beside them, which the content addon carries.
+func TestFilesListsMapsOnce(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"mod.json", "mod.js", "maps/hl_arena.vpk", "maps/hl_arena.bsp", "maps/scene-demo/board.vmap_c"} {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mod := &Mod{Dir: dir, Manifest: &wasm.Manifest{Slug: "demo", Version: "0.1.0", Entry: "mod.js", Map: "hl_arena"}}
+	shipped, err := mod.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(shipped)
+	want := []string{"maps/hl_arena.bsp", "maps/hl_arena.vpk", "maps/scene-demo/board.vmap_c", "mod.js", "mod.json"}
+	if !slices.Equal(shipped, want) {
+		t.Fatalf("Files() = %v, want %v", shipped, want)
+	}
+}

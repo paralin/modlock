@@ -50,7 +50,8 @@ func (m *Mod) Files() ([]string, error) {
 				return nil
 			case err != nil:
 				return err
-			case entry.Type().IsRegular():
+			case entry.Type().IsRegular() && !check.MapArchive(name):
+				// The played map's files are listed above.
 				files = append(files, name)
 			}
 			return nil
