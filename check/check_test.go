@@ -108,8 +108,8 @@ func TestContentName(t *testing.T) {
 		"materials/arena-0.1.0/a/b.vmat_c":              "arena-0.1.0",
 		"shaders/vfx/arena-0123abcd/cloud_pc_50_ps.vcs": "arena-0123abcd",
 		"maps/hl_arena.vpk":                             "",
-		"maps/scene-arena/board.vmap_c":                 "scene-arena",
-		"maps/scene-arena/board/world.vwrld_c":          "scene-arena",
+		"maps/scene-arena/board.vpk":                    "scene-arena",
+		"maps/scene-arena/pieces/board_2.vpk":           "scene-arena",
 	} {
 		if got, err := ContentName(name); err != nil || got != addon {
 			t.Errorf("%s: got %q, %v, want %q", name, got, err, addon)
@@ -130,8 +130,13 @@ func TestContentName(t *testing.T) {
 		"maps/hl_arena/x.vpk",
 		"maps/hl_arena.bsp",
 		"maps/dl_midtown/world.vwrld_c",
-		"maps/scene-Arena/board.vmap_c",
-		"maps/scene-/board.vmap_c",
+		"maps/scene-arena/board.vmap_c",
+		"maps/scene-arena/board/world.vwrld_c",
+		"maps/scene-arena/Board.vpk",
+		"maps/scene-arena/.vpk",
+		"maps/scene-arena/pieces/.vpk",
+		"maps/scene-Arena/board.vpk",
+		"maps/scene-/board.vpk",
 		"maps/scene-arena/",
 		"pak01_dir.vpk",
 		"scripts/vscripts/x.lua",
@@ -145,20 +150,50 @@ func TestContentName(t *testing.T) {
 	}
 }
 
-// TestContentMaps passes the played map's files and the mod's own scene maps
-// in the maps directory, and refuses another mod's scene maps.
+// TestContentMaps passes the played map's files and the mod's own scene map
+// archives in the maps directory, and refuses loose scene files and another
+// mod's scene maps.
 func TestContentMaps(t *testing.T) {
 	dist := fstest.MapFS{
-		"maps/hl_arena.vpk":                    {Data: []byte("archive")},
-		"maps/hl_arena.bsp":                    {Data: []byte("collision")},
-		"maps/scene-arena/board.vmap_c":        {Data: []byte("map")},
-		"maps/scene-arena/board/world.vwrld_c": {Data: []byte("world")},
+		"maps/hl_arena.vpk":                  {Data: []byte("archive")},
+		"maps/hl_arena.bsp":                  {Data: []byte("collision")},
+		"maps/scene-arena/board.vpk":         {Data: []byte("archive")},
+		"maps/scene-arena/pieces/hotels.vpk": {Data: []byte("archive")},
 	}
 	if err := Content(dist, "arena-0123abcd"); err != nil {
 		t.Fatal(err)
 	}
-	dist["maps/scene-other/board.vmap_c"] = &fstest.MapFile{Data: []byte("map")}
-	if err := Content(dist, "arena-0123abcd"); err == nil {
-		t.Fatal("passed another mod's scene maps")
+	for _, bad := range []string{
+		"maps/scene-other/board.vpk",
+		"maps/scene-arena/board.vmap_c",
+	} {
+		broken := fstest.MapFS{
+			"maps/hl_arena.vpk":          {Data: []byte("archive")},
+			"maps/scene-arena/board.vpk": {Data: []byte("archive")},
+			bad:                          {Data: []byte("bad")},
+		}
+		if err := Content(broken, "arena-0123abcd"); err == nil {
+			t.Errorf("passed %s", bad)
+		}
+	}
+}
+
+// TestSceneMap parses valid scene map archive paths and rejects invalid ones.
+func TestSceneMap(t *testing.T) {
+	for _, test := range []struct {
+		name, slug, mapName string
+		ok                  bool
+	}{
+		{"maps/scene-arena/board.vpk", "arena", "scene-arena/board", true},
+		{"maps/scene-my-mod/pieces/board_2.vpk", "my-mod", "scene-my-mod/pieces/board_2", true},
+		{"maps/hl_arena.vpk", "", "", false},
+		{"maps/scene-arena/board.vmap_c", "", "", false},
+		{"maps/scene-arena/Board.vpk", "", "", false},
+		{"maps/scene-arena/.vpk", "", "", false},
+	} {
+		slug, mapName, ok := SceneMap(test.name)
+		if ok != test.ok || slug != test.slug || mapName != test.mapName {
+			t.Errorf("SceneMap(%q) = (%q, %q, %v), want (%q, %q, %v)", test.name, slug, mapName, ok, test.slug, test.mapName, test.ok)
+		}
 	}
 }

@@ -247,9 +247,17 @@ func writePackage(dir string, files fstest.MapFS) error {
 	return nil
 }
 
-// isMapArchive reports whether name in a content addon is a map's archive.
+// isMapArchive reports whether name in a content addon is a map archive (a
+// played map or a scene panel map) that must sit loose beside pak01_dir.vpk.
 func isMapArchive(name string) bool {
-	return path.Dir(name) == check.MapsDir && path.Ext(name) == ".vpk"
+	if path.Ext(name) != ".vpk" {
+		return false
+	}
+	if path.Dir(name) == check.MapsDir {
+		return true
+	}
+	_, _, ok := check.SceneMap(name)
+	return ok
 }
 
 // rendererFiles compiles the renderer's files: the installed news layout

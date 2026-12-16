@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/source2/panorama"
+	"github.com/paralin/modlock/source2/vpk/vpktest"
 	"github.com/paralin/modlock/src/wasm"
 )
 
@@ -35,8 +37,10 @@ func TestContent(t *testing.T) {
 	write("content/styles/panel.css", ".Mark { background-image: url('file://{images}/{addon}/mark.png'); }")
 	write("content/layout/.panel.xml.swp", "swap")
 	write("content/models/pawn.vmdl_c", "compiled")
-	write("content/maps/board.vmap_c", "scene map")
-	write("content/maps/board/world.vwrld_c", "scene world")
+	boardVPK := vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")
+	piecesVPK := vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")
+	write("content/maps/board.vpk", string(boardVPK))
+	write("content/maps/pieces/hotel.vpk", string(piecesVPK))
 	write("build/maps/hl_arena.vpk", "played map")
 	manifest := &wasm.Manifest{Slug: "parry", Version: "1.2.0", Language: wasm.Manifest_LANGUAGE_TYPESCRIPT}
 	p := &Project{Dir: dir, Manifest: manifest}
@@ -76,15 +80,16 @@ func TestContent(t *testing.T) {
 	if model, err := os.ReadFile(filepath.Join(p.Output(), "models", addon, "pawn.vmdl_c")); err != nil || string(model) != "compiled" {
 		t.Errorf("model %q, %v; want the compiled resource as written under models/%s", model, err, addon)
 	}
-	// A scene panel's map goes under the slug's scene maps, beside the played
-	// map, which the content build leaves alone.
-	for name, want := range map[string]string{
-		"maps/scene-parry/board.vmap_c":        "scene map",
-		"maps/scene-parry/board/world.vwrld_c": "scene world",
-		"maps/hl_arena.vpk":                    "played map",
+
+	// A scene panel's compiled map archives go under the slug's scene maps,
+	// beside the played map, which the content build leaves alone.
+	for name, want := range map[string][]byte{
+		"maps/scene-parry/board.vpk":        boardVPK,
+		"maps/scene-parry/pieces/hotel.vpk": piecesVPK,
+		"maps/hl_arena.vpk":                 []byte("played map"),
 	} {
-		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || string(got) != want {
-			t.Errorf("%s %q, %v; want %q", name, got, err, want)
+		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("%s %d bytes, %v; want %d bytes", name, len(got), err, len(want))
 		}
 	}
 	if _, err := os.Stat(filepath.Join(built, "layout", addon, ".panel.xml.swp")); err == nil {
@@ -161,12 +166,22 @@ func TestContent(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, ContentDir, "notes.txt")); err != nil {
 		t.Fatal(err)
 	}
-	for _, source := range []string{"content/models/pawn.vmdl", "content/maps/arena.vmap", "content/shaders/cloud.vfx"} {
-		write(source, "source")
-		if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), source) {
-			t.Errorf("got %v, want an error naming %s", err, source)
+	for _, bad := range []struct {
+		path string
+		data []byte
+	}{
+		{"content/models/pawn.vmdl", []byte("source")},
+		{"content/maps/arena.vmap", []byte("source")},
+		{"content/maps/loose.vmap_c", []byte("loose")},
+		{"content/maps/BadCase.vpk", vpktest.Archive("maps/scene-parry/BadCase.vmap_c")},
+		{"content/maps/wrong_path.vpk", vpktest.Archive("maps/wrong_path.vmap_c")},
+		{"content/shaders/cloud.vfx", []byte("source")},
+	} {
+		write(bad.path, string(bad.data))
+		if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), bad.path) {
+			t.Errorf("got %v, want an error naming %s", err, bad.path)
 		}
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(source))); err != nil {
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(bad.path))); err != nil {
 			t.Fatal(err)
 		}
 	}

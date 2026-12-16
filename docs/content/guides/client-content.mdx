@@ -25,7 +25,7 @@ path containing `{addon}`.
 | Style sheets                          | `content/styles/`                                                         | `file://{resources}/styles/{addon}/scoreboard.css` |
 | Images, compiled as `.vtex_c`         | `content/images/`                                                         | `file://{images}/{addon}/mark.png`                 |
 | Compiled models, materials, particles | `content/models/`, `content/materials/`, `content/particles/`             | `models/{addon}/pawn.vmdl`                         |
-| Compiled maps for scene panels        | `content/maps/`                                                           | `maps/scene-SLUG/board.vmap`                       |
+| Compiled map archives for scene panels | `content/maps/` (`.vpk` archives)                                         | `scene-SLUG/board`                                 |
 
 For example, `content/layout/scoreboard.xml` builds to
 `build/panorama/layout/SLUG-DIGEST/scoreboard.vxml_c`, and a model under
@@ -43,15 +43,28 @@ Code-only updates keep the addon name and paths. Clients can still use resources
 ## Draw a map in a scene panel
 
 A Panorama scene panel can draw a map of its own, such as a board for its
-pieces. Put the compiled map in `content/maps/`: `board.vmap_c` and its
-`board/` directory. The build places them in `maps/scene-SLUG/`, named by the
-mod's slug rather than the addon's digest. A compiled map refers to its own
-files by the path it was compiled at, and that path must not change from one
-release to the next.
+pieces. Source 2 opens every map from its own `.vpk` archive on the search path
+rather than from `pak01_dir.vpk`, so ship the compiled `.vpk` archive in
+`content/maps/`, such as `content/maps/board.vpk` (or in a subdirectory such as
+`content/maps/pieces/board.vpk`).
 
-So save the map's source as `maps/scene-SLUG/board.vmap` before you compile it.
-The scene panel then loads `maps/scene-SLUG/board.vmap`. Only the map a mod
-plays on goes in the project's `maps/hl_<name>.vpk`.
+The build places it at `maps/scene-SLUG/board.vpk`, named by the mod's slug
+rather than the addon's digest, and mounts it loose beside the addon archive. A
+compiled map refers to its own files by the path it was compiled at, and that
+path must not change from one release to the next.
+
+1. Save the map's source as `maps/scene-SLUG/board.vmap` before you compile it
+   in Hammer.
+2. Put the compiled `board.vpk` archive in `content/maps/board.vpk`. The build
+   checks that the archive holds `maps/scene-SLUG/board.vmap_c`.
+3. Load it from a Panorama scene panel as `map="scene-SLUG/board"` (or
+   `map="scene-SLUG/board.vmap"`):
+
+```xml
+<CitadelScenePanel id="BoardScene" map="scene-SLUG/board" camera="board_camera" />
+```
+
+Only the map a mod plays on goes in the project's `maps/hl_<name>.vpk`.
 
 ## Draw a layout in the world
 

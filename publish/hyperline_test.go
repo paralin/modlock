@@ -266,7 +266,7 @@ func TestPackTarIncludesSymbolSidecarsButFilesExcludesThem(t *testing.T) {
 // maps beside them, which the content addon carries.
 func TestFilesListsMapsOnce(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"mod.json", "mod.js", "maps/hl_arena.vpk", "maps/hl_arena.bsp", "maps/scene-demo/board.vmap_c"} {
+	for _, name := range []string{"mod.json", "mod.js", "maps/hl_arena.vpk", "maps/hl_arena.bsp", "maps/scene-demo/board.vpk"} {
 		file := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
@@ -281,7 +281,7 @@ func TestFilesListsMapsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(shipped)
-	want := []string{"maps/hl_arena.bsp", "maps/hl_arena.vpk", "maps/scene-demo/board.vmap_c", "mod.js", "mod.json"}
+	want := []string{"maps/hl_arena.bsp", "maps/hl_arena.vpk", "maps/scene-demo/board.vpk", "mod.js", "mod.json"}
 	if !slices.Equal(shipped, want) {
 		t.Fatalf("Files() = %v, want %v", shipped, want)
 	}

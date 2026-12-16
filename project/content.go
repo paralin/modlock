@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
@@ -15,6 +16,7 @@ import (
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/source2/panorama"
+	"github.com/paralin/modlock/source2/vpk"
 	"github.com/pkg/errors"
 )
 
@@ -23,8 +25,9 @@ import (
 // content/<kind>/<path>, such as content/layout/inventory.xml, builds to
 // panorama/<kind>/<addon>/<path> in the built mod, and one in an asset kind,
 // such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c. A scene
-// panel's compiled map, content/maps/board.vmap_c and its content/maps/board/
-// directory, builds to maps/scene-<slug>/board.vmap_c.
+// panel's compiled map archive, content/maps/board.vpk, builds to
+// maps/scene-<slug>/board.vpk, which sits loose beside the addon archive on
+// the game's search path.
 const ContentDir = "content"
 
 // addonToken matches a path to one of the addon's own files, which a layout,
@@ -39,17 +42,44 @@ var resourceSource = regexp.MustCompile(`^\.v[a-z0-9]+$`)
 
 // uncompiled reports whether the content file rest of kind is a source the
 // game never loads: anything but a compiled resource among the assets and
-// images, or a resource's source anywhere. A content addon carries only what a
-// player's game reads, since each new addon is a new mount in every game.
+// images, anything but a compiled map archive under maps/, or a resource's
+// source anywhere. A content addon carries only what a player's game reads,
+// since each new addon is a new mount in every game.
 func uncompiled(kind, rest string) bool {
 	if kind == "shaders" {
 		ext := path.Ext(rest)
 		return ext != ".vcs" && ext != ".ini"
 	}
+	if kind == check.MapsDir {
+		return path.Ext(rest) != ".vpk"
+	}
 	if slices.Contains(check.AssetDirs, kind) || kind == "images" {
 		return !strings.HasSuffix(rest, "_c")
 	}
 	return resourceSource.MatchString(path.Ext(rest))
+}
+
+// checkSceneMapArchive verifies that a scene panel map placed at
+// content/maps/<rest> has a valid scene map path for slug and is a VPK
+// compiled at maps/scene-<slug>/<name>.vmap_c.
+func checkSceneMapArchive(slug, rest string, data []byte) error {
+	// Check the target path under maps/scene-<slug>/.
+	place := path.Join(check.MapsDir, check.SceneMaps(slug), rest)
+	_, mapName, ok := check.SceneMap(place)
+	if !ok {
+		return errors.Errorf("%s/%s/%s: name scene panel maps with lowercase letters, digits, underscores or hyphens ending in .vpk", ContentDir, check.MapsDir, rest)
+	}
+
+	// Check the VPK directory tree for the map compiled at its scene path.
+	paths, err := vpk.Paths(bytes.NewReader(data))
+	if err != nil {
+		return errors.Wrapf(err, "read %s/%s/%s", ContentDir, check.MapsDir, rest)
+	}
+	compiled := path.Join(check.MapsDir, mapName+".vmap_c")
+	if _, ok := paths[compiled]; !ok {
+		return errors.Errorf("%s/%s/%s has no %s; save the map source as %s/%s.vmap before compiling it", ContentDir, check.MapsDir, rest, compiled, check.MapsDir, mapName)
+	}
+	return nil
 }
 
 // buildContent compiles the project's content directory into the built mod's,
@@ -65,6 +95,7 @@ func (p *Project) buildContent() error {
 	var read []source
 	root := filepath.Join(p.Dir, ContentDir)
 	err := filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		// Skip missing roots, dotfiles and non-regular entries.
 		switch {
 		case file == root && errors.Is(err, fs.ErrNotExist):
 			return nil
@@ -79,6 +110,8 @@ func (p *Project) buildContent() error {
 		case !entry.Type().IsRegular():
 			return nil
 		}
+
+		// Parse the content kind and refuse uncompiled sources.
 		name, err := filepath.Rel(root, file)
 		if err != nil {
 			return err
@@ -89,11 +122,21 @@ func (p *Project) buildContent() error {
 			return errors.Errorf("%s/%s: put it in a directory for its kind, such as %s/layout/ or %s/models/", ContentDir, name, ContentDir, ContentDir)
 		}
 		if uncompiled(kind, rest) {
+			if kind == check.MapsDir {
+				return errors.Errorf("%s/%s: ship a scene panel map as a compiled .vpk archive compiled from %s/%s/<name>.vmap, not loose files", ContentDir, name, check.MapsDir, check.SceneMaps(p.Manifest.GetSlug()))
+			}
 			return errors.Errorf("%s/%s is a source the game cannot load: ship it compiled, as a _c resource, and keep sources such as a Hammer map's outside %s/", ContentDir, name, ContentDir)
 		}
+
+		// Read the file and verify scene map archives match their scene path.
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return errors.Wrap(err, "read the content")
+		}
+		if kind == check.MapsDir {
+			if err := checkSceneMapArchive(p.Manifest.GetSlug(), rest, data); err != nil {
+				return err
+			}
 		}
 		read = append(read, source{kind, rest, data})
 		return nil

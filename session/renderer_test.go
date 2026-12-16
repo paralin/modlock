@@ -23,10 +23,12 @@ func TestMountRendererCarriesMaps(t *testing.T) {
 	stock := "\"GameInfo\"\n{\n\tFileSystem\n\t{\n\t\tSearchPaths\n\t\t{\n\t\t\tGame\t\t\t\tcitadel\n\t\t}\n\t}\n}\n"
 	mod := t.TempDir()
 	arena := []byte("map archive")
+	scene := []byte("scene map archive")
 	for name, data := range map[string][]byte{
 		info: []byte(stock),
 		filepath.Join(mod, "maps", "hl_arena.vpk"):                       arena,
 		filepath.Join(mod, "maps", "hl_arena.bsp"):                       []byte("quake collision"),
+		filepath.Join(mod, "maps", "scene-arena", "board.vpk"):           scene,
 		filepath.Join(mod, "materials", "arena-0123abcd", "turf.vmat_c"): []byte("material"),
 	} {
 		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
@@ -46,6 +48,7 @@ func TestMountRendererCarriesMaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Verify the played and scene map archives sit loose beside pak01_dir.vpk.
 	found, _ := filepath.Glob(filepath.Join(devmount.Path(gameDir), "*", "maps", "hl_arena.vpk"))
 	if len(found) != 1 {
 		t.Fatalf("map archives beside the package: %v", found)
@@ -54,14 +57,20 @@ func TestMountRendererCarriesMaps(t *testing.T) {
 	if got, err := os.ReadFile(mapped); err != nil || !bytes.Equal(got, arena) {
 		t.Fatalf("map archive beside the package: %q, %v", got, err)
 	}
-	pak, err := vpk.OpenArchive(filepath.Join(filepath.Dir(filepath.Dir(mapped)), "pak01_dir.vpk"))
+	pkgDir := filepath.Dir(filepath.Dir(mapped))
+	if got, err := os.ReadFile(filepath.Join(pkgDir, "maps", "scene-arena", "board.vpk")); err != nil || !bytes.Equal(got, scene) {
+		t.Fatalf("scene map archive beside the package: %q, %v", got, err)
+	}
+
+	// Verify pak01_dir.vpk holds only non-map assets.
+	pak, err := vpk.OpenArchive(filepath.Join(pkgDir, "pak01_dir.vpk"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pak.ReadFile("materials/arena-0123abcd/turf.vmat_c"); err != nil {
 		t.Fatalf("material in the package: %v", err)
 	}
-	for _, name := range []string{"maps/hl_arena.vpk", "maps/hl_arena.bsp"} {
+	for _, name := range []string{"maps/hl_arena.vpk", "maps/hl_arena.bsp", "maps/scene-arena/board.vpk"} {
 		if _, err := pak.ReadFile(name); err == nil {
 			t.Fatalf("%s is inside the package", name)
 		}

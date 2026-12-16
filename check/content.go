@@ -69,15 +69,52 @@ var AssetDirs = []string{"models", "materials", "particles", "shaders", MapsDir}
 // sceneMapsPrefix starts the name of a mod's scene maps directory.
 const sceneMapsPrefix = "scene-"
 
-// SceneMaps returns the directory below maps/ that holds the maps the
-// Panorama scene panels of the mod slug draw, as maps/scene-<slug>/board.vmap_c.
-// A compiled map embeds its own path, so the directory is named by the slug,
-// which no release changes, rather than by the addon's digest. The prefix's
-// hyphen keeps it apart from every stock map and every played map, whose
-// names start dl_ or hl_, and from a stock directory, none of which holds a
-// hyphen.
+// sceneMapSegment matches one path segment of a scene panel map's name beneath
+// maps/scene-<slug>/. Lowercase keeps Windows and VPK paths in agreement.
+var sceneMapSegment = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// SceneMaps returns the directory below maps/ that holds the compiled map
+// archives the Panorama scene panels of the mod slug draw, as
+// maps/scene-<slug>/board.vpk. A compiled map embeds its own path, so the
+// directory is named by the slug, which no release changes, rather than by the
+// addon's digest. The prefix's hyphen keeps it apart from every stock map and
+// every played map, whose names start dl_ or hl_, and from a stock directory,
+// none of which holds a hyphen.
 func SceneMaps(slug string) string {
 	return sceneMapsPrefix + slug
+}
+
+// SceneMap parses name when it is a scene panel map archive,
+// maps/scene-<slug>/<path>.vpk, returning the mod's slug and the map name
+// Source 2 loads (scene-<slug>/<path>). Subdirectories beneath scene-<slug>/
+// are allowed, and every segment must use lowercase letters, digits,
+// underscores or hyphens.
+func SceneMap(name string) (slug, mapName string, ok bool) {
+	// Require a clean relative path under maps/scene-<slug>/.
+	if files.Name(name) != nil {
+		return "", "", false
+	}
+	rest, prefixed := strings.CutPrefix(name, MapsDir+"/")
+	if !prefixed {
+		return "", "", false
+	}
+	dir, rel, found := strings.Cut(rest, "/")
+	slug, hasPrefix := strings.CutPrefix(dir, sceneMapsPrefix)
+	if !found || !hasPrefix || Slug(slug) != nil {
+		return "", "", false
+	}
+
+	// Require a .vpk archive whose relative segments are lowercase map names.
+	stem, isVPK := strings.CutSuffix(rel, ".vpk")
+	if !isVPK || stem == "" {
+		return "", "", false
+	}
+	for segment := range strings.SplitSeq(stem, "/") {
+		if !sceneMapSegment.MatchString(segment) {
+			return "", "", false
+		}
+	}
+	return slug, dir + "/" + stem, true
 }
 
 // MapArchive reports whether name is a file at the root of the maps
@@ -162,25 +199,26 @@ var addonPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*-[0-9A-Za-z][0-9A-
 
 // ContentName checks that name is a file a content addon may carry: a name
 // files.Name accepts, inside an addon's directory, panorama/<kind>/<addon>/
-// or <asset dir>/<addon>/, inside a mod's scene maps, maps/scene-<slug>/, or
-// the archive of a map a mod ships, maps/hl_<map>.vpk. It returns the addon
-// the file belongs to, the scene maps directory, or "" for a map archive.
-// Content that comes from another host or a publisher meets this before
-// any of it reaches a disk or a mount, so it neither leaves its package nor
-// replaces a file of the game's or of another addon.
+// or <asset dir>/<addon>/, a scene panel map archive under
+// maps/scene-<slug>/<name>.vpk, or the archive of a map a mod ships,
+// maps/hl_<map>.vpk. It returns the addon the file belongs to, the scene maps
+// directory, or "" for a played map archive. Content that comes from another
+// host or a publisher meets this before any of it reaches a disk or a mount,
+// so it neither leaves its package nor replaces a file of the game's or of
+// another addon.
 func ContentName(name string) (string, error) {
+	// Reject unsafe paths, and validate map archives under maps/.
 	if err := files.Name(name); err != nil {
 		return "", err
 	}
 	if rest, ok := strings.CutPrefix(name, MapsDir+"/"); ok {
-		dir, file, scene := strings.Cut(rest, "/")
-		slug, prefixed := strings.CutPrefix(dir, sceneMapsPrefix)
-		switch {
-		case scene && prefixed && Slug(slug) == nil && file != "":
-			return dir, nil
-		case scene:
-			return "", errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s<slug>/", name, MapsDir, sceneMapsPrefix)
-		case !strings.HasPrefix(rest, ModMapPrefix) || path.Ext(rest) != ".vpk":
+		if slug, _, ok := SceneMap(name); ok {
+			return SceneMaps(slug), nil
+		}
+		if strings.Contains(rest, "/") {
+			return "", errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s<slug>/<name>.vpk", name, MapsDir, sceneMapsPrefix)
+		}
+		if !strings.HasPrefix(rest, ModMapPrefix) || path.Ext(rest) != ".vpk" {
 			return "", errors.Errorf("%s is not a mod's map; a mod ships its map as %s/%s<name>.vpk", name, MapsDir, ModMapPrefix)
 		}
 		return "", nil
