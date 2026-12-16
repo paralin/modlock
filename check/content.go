@@ -22,10 +22,9 @@ import (
 const ContentDir = "panorama"
 
 // MapsDir is the directory of a project, and of its built mod, that holds the
-// maps the mod ships: maps/hl_<name>.vpk for the map it plays on and for any
-// map a Panorama scene panel draws, each of which the session mounts beside
-// the content addon, and maps/<map>.bsp for the Quake collision the played
-// map's movement model walks on.
+// map the mod plays on when the mod ships its own: maps/<map>.vpk, which the
+// session mounts beside the content addon, and maps/<map>.bsp for the Quake
+// collision its movement model walks on.
 const MapsDir = "maps"
 
 // ModMapPrefix starts the name of every map a mod ships. Hyperline plays any

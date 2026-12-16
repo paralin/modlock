@@ -172,40 +172,19 @@ func TestContent(t *testing.T) {
 
 	// The build ships the project's map, keeps the copy while the map is
 	// unchanged, and replaces it when the map changes.
-	manifest.Map = "hl_arena"
-	shipped := func(name, want string) {
+	manifest.Map = "arena"
+	shipped := func(want string) {
 		t.Helper()
 		if err := p.shipMap(); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := os.ReadFile(filepath.Join(p.Output(), check.MapsDir, name)); err != nil || string(got) != want {
-			t.Errorf("%s %q, %v; want %q", name, got, err, want)
+		if got, err := os.ReadFile(filepath.Join(p.Output(), check.MapsDir, "arena.vpk")); err != nil || string(got) != want {
+			t.Errorf("map %q, %v; want %q", got, err, want)
 		}
 	}
-	write("maps/hl_arena.vpk", "first")
-	shipped("hl_arena.vpk", "first")
-	shipped("hl_arena.vpk", "first")
-	write("maps/hl_arena.vpk", "second map")
-	shipped("hl_arena.vpk", "second map")
-
-	// It ships every other map archive too, such as a map a scene panel
-	// draws, and removes one the project drops.
-	write("maps/hl_board.vpk", "board")
-	shipped("hl_board.vpk", "board")
-	shipped("hl_arena.vpk", "second map")
-	if err := os.Remove(filepath.Join(dir, "maps/hl_board.vpk")); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.shipMap(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(p.Output(), check.MapsDir, "hl_board.vpk")); !os.IsNotExist(err) {
-		t.Errorf("dropped map remains: %v", err)
-	}
-
-	// It refuses an archive that is not a mod's map.
-	write("maps/dl_midtown.vpk", "stock")
-	if err := p.shipMap(); err == nil {
-		t.Error("shipped a stock map's archive")
-	}
+	write("maps/arena.vpk", "first")
+	shipped("first")
+	shipped("first")
+	write("maps/arena.vpk", "second map")
+	shipped("second map")
 }

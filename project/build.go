@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"time"
 
@@ -141,49 +140,12 @@ func (p *Project) buildGo(ctx context.Context, output io.Writer) error {
 	return p.writeBuiltManifest(wasm.Manifest_RUNTIME_WASM, Entry)
 }
 
-// shipMap copies the project's map archives into the built mod: every
-// maps/hl_<name>.vpk, both the map the mod plays on and any map a Panorama
-// scene panel draws, and maps/<map>.bsp, the Quake collision of the map the
-// manifest plays. It removes a shipped map file the project no longer has, so
-// the build carries exactly the project's maps. It refuses an archive that is
-// not a mod's map, which every player's game would refuse to mount.
+// shipMap copies the map files the manifest names from the project's maps
+// directory into the built mod. A mod that plays a stock map has none.
 func (p *Project) shipMap() error {
-	// List the files to ship: each archive, and the played map's collision.
-	archives, err := filepath.Glob(filepath.Join(p.Dir, check.MapsDir, "*.vpk"))
-	if err != nil {
-		return errors.Wrap(err, "list the maps")
-	}
-	names := make([]string, 0, len(archives)+1)
-	for _, archive := range archives {
-		name := filepath.Base(archive)
-		if _, err := check.ContentName(path.Join(check.MapsDir, name)); err != nil {
+	for _, extension := range []string{".vpk", ".bsp"} {
+		if err := p.shipMapFile(p.Manifest.GetMap() + extension); err != nil {
 			return err
-		}
-		names = append(names, name)
-	}
-	if played := p.Manifest.GetMap(); played != "" && filepath.IsLocal(played) {
-		names = append(names, played+".bsp")
-	}
-
-	// Copy each, then remove the map files the project dropped.
-	shipped := map[string]bool{}
-	for _, name := range names {
-		ok, err := p.shipMapFile(name)
-		if err != nil {
-			return err
-		}
-		shipped[name] = ok
-	}
-	built, err := filepath.Glob(filepath.Join(p.Output(), check.MapsDir, "*"))
-	if err != nil {
-		return errors.Wrap(err, "list the shipped maps")
-	}
-	for _, file := range built {
-		name := filepath.Base(file)
-		if ext := filepath.Ext(name); (ext == ".vpk" || ext == ".bsp") && !shipped[name] {
-			if err := os.Remove(file); err != nil {
-				return errors.Wrap(err, "remove a dropped map")
-			}
 		}
 	}
 	return nil
@@ -222,16 +184,18 @@ func (p *Project) shipDir(dir string) error {
 	return errors.Wrap(fileretry.Rename(staged, final), "copy "+dir)
 }
 
-// shipMapFile copies one map file, when the project has it, and reports
-// whether it did.
-func (p *Project) shipMapFile(name string) (bool, error) {
+// shipMapFile copies one map file, when the project has it.
+func (p *Project) shipMapFile(name string) error {
 	// Open the project's map file; a stock map has none.
+	if p.Manifest.GetMap() == "" || !filepath.IsLocal(name) {
+		return nil
+	}
 	source, err := os.Open(filepath.Join(p.Dir, check.MapsDir, name))
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return nil
 	}
 	if err != nil {
-		return false, errors.Wrap(err, "read the map")
+		return errors.Wrap(err, "read the map")
 	}
 	defer source.Close()
 
@@ -241,38 +205,37 @@ func (p *Project) shipMapFile(name string) (bool, error) {
 	dir := filepath.Join(p.Output(), check.MapsDir)
 	from, err := source.Stat()
 	if err != nil {
-		return false, errors.Wrap(err, "read the map")
+		return errors.Wrap(err, "read the map")
 	}
 	if to, err := os.Stat(filepath.Join(dir, name)); err == nil && to.Size() == from.Size() && to.ModTime().Equal(from.ModTime()) {
-		return true, nil
+		return nil
 	}
 
 	// Stage the copy so a failed one leaves the previous map in place.
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return false, errors.Wrap(err, "create the maps directory")
+		return errors.Wrap(err, "create the maps directory")
 	}
 	staged, err := os.CreateTemp(dir, name+".*.tmp")
 	if err != nil {
-		return false, errors.Wrap(err, "copy the map")
+		return errors.Wrap(err, "copy the map")
 	}
 	defer os.Remove(staged.Name())
 	if _, err := io.Copy(staged, source); err != nil {
 		staged.Close()
-		return false, errors.Wrap(err, "copy the map")
+		return errors.Wrap(err, "copy the map")
 	}
 
 	// CreateTemp makes the file private; a shipped map is readable like the
 	// rest of the build.
 	if err := staged.Chmod(0o644); err != nil {
 		staged.Close()
-		return false, errors.Wrap(err, "copy the map")
+		return errors.Wrap(err, "copy the map")
 	}
 	if err := staged.Close(); err != nil {
-		return false, errors.Wrap(err, "copy the map")
+		return errors.Wrap(err, "copy the map")
 	}
 	if err := os.Chtimes(staged.Name(), time.Time{}, from.ModTime()); err != nil {
-		return false, errors.Wrap(err, "copy the map")
+		return errors.Wrap(err, "copy the map")
 	}
-	err = fileretry.Rename(staged.Name(), filepath.Join(dir, name))
-	return err == nil, errors.Wrap(err, "copy the map")
+	return errors.Wrap(fileretry.Rename(staged.Name(), filepath.Join(dir, name)), "copy the map")
 }

@@ -32,17 +32,13 @@ func (m *Mod) Files() ([]string, error) {
 	// Every release holds the manifest and its entry.
 	files := []string{check.ManifestFile, m.Manifest.GetEntry()}
 
-	// Add the map files the build shipped: every map archive, including the
-	// maps a Panorama scene panel draws, and the played map's collision.
-	maps, err := fs.Glob(os.DirFS(m.Dir), path.Join(check.MapsDir, "*.vpk"))
-	if err != nil {
-		return nil, errors.Wrap(err, "list the shipped maps")
-	}
-	files = append(files, maps...)
+	// Add the map files the mod ships.
 	if name := m.Manifest.GetMap(); name != "" {
-		collision := path.Join(check.MapsDir, name+".bsp")
-		if _, err := os.Stat(filepath.Join(m.Dir, filepath.FromSlash(collision))); err == nil {
-			files = append(files, collision)
+		for _, extension := range []string{".vpk", ".bsp"} {
+			shipped := path.Join("maps", name+extension)
+			if _, err := os.Stat(filepath.Join(m.Dir, filepath.FromSlash(shipped))); err == nil {
+				files = append(files, shipped)
+			}
 		}
 	}
 
