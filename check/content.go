@@ -273,8 +273,11 @@ func Content(dist fs.FS, addon string) error {
 				return nil
 			}
 			got, err := ContentName(name)
-			if err == nil && dir == MapsDir && got == SceneMaps(slug) {
-				return nil
+			if dir == MapsDir {
+				if err == nil && slug != "" && got == SceneMaps(slug) {
+					return nil
+				}
+				return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
 			}
 			shaderPrefixed := dir == "shaders" && slug != "" && (strings.HasPrefix(got, slug+"-") || strings.HasPrefix(got, slug+"_"))
 			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {

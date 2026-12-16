@@ -176,6 +176,10 @@ func TestContentMaps(t *testing.T) {
 			t.Errorf("passed %s", bad)
 		}
 	}
+	// A mod whose slug starts with scene- cannot claim another mod's scene maps.
+	if err := Content(fstest.MapFS{"maps/scene-arena/board.vpk": {Data: []byte("archive")}}, "scene-arena-0123abcd"); err == nil {
+		t.Error("mod scene-arena claimed arena's scene maps")
+	}
 }
 
 // TestSceneMap parses valid scene map archive paths and rejects invalid ones.
