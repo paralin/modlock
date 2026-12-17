@@ -9,6 +9,8 @@
 #include <utility>
 #include <wasmtime.hh>
 
+#include "wasm/module_cache.h"
+
 namespace modlock::step {
 namespace {
 
@@ -41,7 +43,6 @@ wasmtime::Config StepConfig(Traps traps) {
   config.memory_reservation(kMemoryBytes);
   config.memory_reservation_for_growth(0);
   config.memory_guard_size(0);
-  static_cast<void>(config.cache_load_default());
 
   // Each step instantiates the module afresh, so instances come from a pool
   // that keeps their memory mapped. The pool holds kPoolSlots instances at
@@ -207,10 +208,15 @@ class Instance {
 
 struct StepEngine::Impl {
   wasmtime::Engine engine;
+  // cache maps or compiles every module of engine.
+  wasm::ModuleCache cache;
 };
 
-StepEngine::StepEngine(Traps traps)
-    : impl_(std::make_unique<Impl>(Impl{.engine = wasmtime::Engine(StepConfig(traps))})) {}
+StepEngine::StepEngine(Traps traps) {
+  wasmtime::Engine engine(StepConfig(traps));
+  wasm::ModuleCache cache(engine, wasm::ModuleCache::DefaultDirectory());
+  impl_ = std::make_unique<Impl>(Impl{.engine = std::move(engine), .cache = std::move(cache)});
+}
 
 StepEngine::StepEngine(StepEngine&&) noexcept = default;
 StepEngine& StepEngine::operator=(StepEngine&&) noexcept = default;
@@ -232,14 +238,14 @@ StepModule::~StepModule() = default;
 
 std::expected<StepModule, std::string> StepModule::Load(const StepEngine& engine,
                                                         std::span<const uint8_t> bytes) {
-  // Compile the module; it may import nothing, so it reads only its input.
+  // Map or compile the module; it may import nothing, so it reads only its
+  // input.
   wasmtime::Engine handle = engine.impl_->engine;
-  auto compiled = wasmtime::Module::compile(
-      handle, wasmtime::Span<uint8_t>(const_cast<uint8_t*>(bytes.data()), bytes.size()));
+  auto compiled = engine.impl_->cache.Load(bytes);
   if (!compiled) {
-    return std::unexpected("the step module does not compile: " + compiled.err().message());
+    return std::unexpected("the step module does not compile: " + compiled.error());
   }
-  if (compiled.ok_ref().imports().size() != 0) {
+  if (compiled->module.imports().size() != 0) {
     return std::unexpected("the step module imports functions or memory");
   }
 
@@ -248,7 +254,7 @@ std::expected<StepModule, std::string> StepModule::Load(const StepEngine& engine
   wasmtime::Store store(handle);
   auto context = store.context();
   static_cast<void>(context.set_fuel(kFuel));
-  auto instance = wasmtime::Instance::create(context, compiled.ok_ref(), {});
+  auto instance = wasmtime::Instance::create(context, compiled->module, {});
   if (!instance) {
     return std::unexpected("the step module does not start: " + instance.err().message());
   }
@@ -257,7 +263,7 @@ std::expected<StepModule, std::string> StepModule::Load(const StepEngine& engine
     return std::unexpected(exports.error());
   }
   return StepModule(std::make_unique<Impl>(Impl{.engine = std::move(handle),
-                                                .module = std::move(compiled.ok_ref()),
+                                                .module = std::move(compiled->module),
                                                 .digest = DigestOf(bytes),
                                                 .has_view = exports->view.has_value()}));
 }

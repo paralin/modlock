@@ -12,6 +12,8 @@
 #include <thread>
 #include <wasmtime.hh>
 
+#include "wasm/module_cache.h"
+
 namespace modlock::wasm {
 
 // kEpochTick is how often the runtime advances the engine epoch; instance
@@ -37,7 +39,7 @@ class Runtime {
   // content: while anyone holds the module for identical bytes, those bytes
   // are not compiled again, a call that finds the same bytes compiling on
   // another thread waits for that compile instead of starting its own, and
-  // across processes Wasmtime's on-disk cache answers bytes it compiled
+  // across processes the runtime's ModuleCache maps bytes it compiled
   // before.
   [[nodiscard]] Compiled Compile(std::span<const uint8_t> bytes);
 
@@ -53,6 +55,9 @@ class Runtime {
   };
 
   wasmtime::Engine engine_;
+  // cache_ maps or compiles every module of engine_, in
+  // ModuleCache::DefaultDirectory.
+  ModuleCache cache_;
   // mu_ guards modules_, which maps module bytes to their entry; Compile
   // erases the entries that expired.
   std::mutex mu_;

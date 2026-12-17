@@ -208,6 +208,7 @@ add_library(modlock_sdk SHARED
   src/step/digest.cc
   src/step/step_module.cc
   src/wasm/instance.cc
+  src/wasm/module_cache.cc
   src/wasm/stack_samples.cc
   src/wasm/runtime.cc
   src/wasm/definition_changes.cc
@@ -643,6 +644,7 @@ if(BUILD_TESTING)
     tests/wasm_hero_picks_test.cc
     tests/wasm_hero_restore_test.cc
     tests/wasm_metrics_test.cc
+    tests/wasm_module_cache_test.cc
     tests/wasm_npc_restore_test.cc
     tests/wasm_settings_test.cc
     tests/wasm_ui_test.cc
@@ -655,6 +657,7 @@ if(BUILD_TESTING)
     src/wasm/files.cc
     src/wasm/hero_restore.cc
     src/wasm/metrics.cc
+    src/wasm/module_cache.cc
     src/wasm/npc_restore.cc
     src/wasm/settings.cc
     src/wasm/ui.cc
@@ -663,7 +666,7 @@ if(BUILD_TESTING)
   target_include_directories(modlock_tests PRIVATE src)
   target_compile_definitions(modlock_tests PRIVATE
     MODLOCK_GAME_SIGNATURES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/game_signatures.txtpb")
-  target_link_libraries(modlock_tests PRIVATE modlock::sdk gtest_main)
+  target_link_libraries(modlock_tests PRIVATE modlock::sdk wasmtime::wasmtime gtest_main)
   gtest_discover_tests(modlock_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
 
   # modlock_mod_tests holds the cases that run built mods: the Go example and
@@ -701,6 +704,7 @@ if(BUILD_TESTING)
     src/wasm/attendance.cc
     src/wasm/controller_table.cc
     src/wasm/instance.cc
+    src/wasm/module_cache.cc
     src/wasm/player_scope.cc
     src/wasm/runtime.cc
     src/wasm/stack_samples.cc)

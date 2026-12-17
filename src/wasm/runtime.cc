@@ -12,23 +12,17 @@ namespace modlock::wasm {
 namespace {
 
 // EpochEngine returns an engine whose stores can carry an epoch deadline and
-// whose modules may throw, as the Luau runtime does. Its compiled modules
-// stay in Wasmtime's cache directory, keyed by the module, the engine's
-// settings and Wasmtime's version, so a restarted server loads each
-// interpreter and mod without compiling it again. Without a usable cache
-// directory every start compiles, as before.
+// whose modules may throw, as the Luau runtime does.
 wasmtime::Engine EpochEngine() {
-  // Interrupt by epoch and cache compiled modules.
   wasmtime::Config config;
   config.epoch_interruption(true);
   config.wasm_exceptions(true);
-  static_cast<void>(config.cache_load_default());
   return wasmtime::Engine(std::move(config));
 }
 
 }  // namespace
 
-Runtime::Runtime() : engine_(EpochEngine()) {
+Runtime::Runtime() : engine_(EpochEngine()), cache_(engine_, ModuleCache::DefaultDirectory()) {
   // Advance the epoch so a running call meets its deadline.
   ticker_ = std::jthread([engine = engine_](std::stop_token stop) mutable {
     // Tick the epoch until the host stops.
@@ -71,12 +65,11 @@ Runtime::Compiled Runtime::Compile(std::span<const uint8_t> bytes) {
     return compiling.get();
   }
 
-  // Compile the bytes outside the lock; Wasmtime only reads them.
-  auto result = wasmtime::Module::compile(
-      engine_, wasmtime::Span<uint8_t>(const_cast<uint8_t*>(bytes.data()), bytes.size()));
+  // Map or compile the bytes outside the lock; Wasmtime only reads them.
+  auto loaded = cache_.Load(bytes);
   Compiled compiled =
-      result ? Compiled(std::make_shared<const wasmtime::Module>(std::move(result.ok_ref())))
-             : std::unexpected("cannot compile the mod: " + result.err().message());
+      loaded ? Compiled(std::make_shared<const wasmtime::Module>(std::move(loaded->module)))
+             : std::unexpected("cannot compile the mod: " + loaded.error());
 
   // Publish the module, or forget the bytes so a later call tries again, and
   // wake the callers that joined.
