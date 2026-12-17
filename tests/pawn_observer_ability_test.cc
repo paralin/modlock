@@ -224,6 +224,82 @@ TEST(PawnObserver, ReadsOwnedAbilitiesAndRejectsIncompleteOrStaleLoadouts) {
   EXPECT_FALSE(observer.CurrentAbilitiesForSlot(0));
 }
 
+TEST(PawnObserver, RefusesAnObserverPawnAndTornAbilityVectors) {
+  // Seat a spectator whose active pawn is an observer pawn.
+  Fixture fixture;
+  fixture.occupied = true;
+  const uint32_t pawn_handle = HandleOf(2, 7);
+  fixture.controller = MakeController(pawn_handle);
+  fixture.controller[kTeamField] = 1;
+  Instance pawn{}, body{}, scene{};
+  WritePointer(pawn.data() + kBodyComponentField, body.data());
+  WritePointer(body.data() + kSceneNodeField, scene.data());
+  fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
+  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  fixture.observer_pawn = pawn.data();
+
+  // Past the observer pawn's end lies whatever the allocator put there: here,
+  // a vector from a recorded crash whose data pointer is not canonical.
+  const auto plant = [&pawn](int32_t count, uint64_t data, uint32_t capacity) {
+    std::memcpy(pawn.data() + 0xc0, &count, sizeof(count));
+    std::memcpy(pawn.data() + 0xc8, &data, sizeof(data));
+    std::memcpy(pawn.data() + 0xd0, &capacity, sizeof(capacity));
+  };
+  plant(3, 0xbfff000000083ac0, 4);
+
+  // Observe with movement, which reads the abilities of the pawn it observes.
+  auto seams = HeroSeamsFor(fixture);
+  seams.ability_layout = []() -> std::expected<modlock::gameinterop::AbilityLayout, std::string> {
+    return modlock::gameinterop::AbilityLayout{.handles = 0xc0,
+                                               .owner = 0x30,
+                                               .subclass = 0x34,
+                                               .slot = 0x38,
+                                               .upgrade_info = 0x3c,
+                                               .charges = 0x40,
+                                               .cooldown_end = 0x44,
+                                               .cooldown_start = 0x48,
+                                               .charge_recharge_start = 0x4c,
+                                               .charge_recharge_end = 0x50};
+  };
+  seams.layout = []() -> std::expected<EntityLayout, std::string> {
+    auto layout = MovementFixtureLayout();
+    layout.hero_pawn_handle = kHeroHandleField;
+    return layout;
+  };
+  PawnObserver observer{std::move(seams), true};
+
+  // The observer pawn is no hero: no frame, no abilities and no pawn.
+  EXPECT_FALSE(observer.Observe());
+  const auto refused = observer.CurrentAbilitiesForSlot(0);
+  ASSERT_FALSE(refused);
+  EXPECT_EQ(refused.error(), "player pawn is not a hero pawn");
+  EXPECT_EQ(observer.PawnForSlot(0), nullptr);
+
+  // A hero pawn with any of the recorded torn vectors observes without its
+  // abilities, whose read reports the vector.
+  fixture.observer_pawn = nullptr;
+
+  const struct {
+    int32_t count;
+    uint64_t data;
+    uint32_t capacity;
+  } torn[] = {{3, 0xbfff000000083ac0, 4},
+              {3, 0xa21a139f070847bd, 4},
+              {18, 0xffffffffffffffff, 18},
+              {0xd3, 0xd6000000d5, 0xd3}};
+
+  for (const auto& vector : torn) {
+    plant(vector.count, vector.data, vector.capacity);
+    const auto observed = observer.Observe();
+    ASSERT_TRUE(observed);
+    ASSERT_TRUE(observed->movement);
+    EXPECT_FALSE(observed->movement->jump_ability_handle);
+    const auto abilities = observer.CurrentAbilitiesForSlot(0);
+    ASSERT_FALSE(abilities);
+    EXPECT_EQ(abilities.error(), "invalid ability handle vector");
+  }
+}
+
 TEST(PawnObserver, GrantsAnItemOnceAndPreservesTheExistingLoadout) {
   // Observe a pawn that has room for a granted item.
   ItemFixture fixture;

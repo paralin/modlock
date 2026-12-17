@@ -113,6 +113,9 @@ struct Fixture {
   // The engine-reported xuid the lifecycle seam returns while occupied.
   uint64_t xuid = 1000;
   uint32_t generation = 0;
+  // observer_pawn is the one pawn the hero seam refuses, as the game's class
+  // binding refuses a spectator's observer pawn.
+  const void* observer_pawn = nullptr;
 };
 
 inline modlock::gameinterop::ScoreLayout FixtureScore() {
@@ -171,6 +174,9 @@ inline PawnObserver::Seams SeamsFor(Fixture& fixture) {
   };
   seams.layout = []() -> std::expected<EntityLayout, std::string> {
     return FixtureLayout();
+  };
+  seams.hero_pawn = [&fixture](void* pawn) {
+    return pawn != fixture.observer_pawn;
   };
   return seams;
 }

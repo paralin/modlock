@@ -30,6 +30,13 @@ void Trace(std::format_string<Args...> format, Args&&... args) {
   std::fflush(stderr);
 }
 
+// ReadMapped copies memory of a pawn the serial proof found live, or of the
+// engine's class tables, which stay mapped while the server module is loaded.
+bool ReadMapped(const void* source, void* out, size_t size) {
+  std::memcpy(out, source, size);
+  return true;
+}
+
 // ReadUint32 reads the unsigned integer at offset from base.
 uint32_t ReadUint32(const unsigned char* base, size_t offset) {
   uint32_t value = 0;
@@ -388,6 +395,13 @@ PawnObserver::Seams PawnObserver::LiveSeams(bool movement_enabled) {
 #endif
   };
 
+  // A hero pawn is a CCitadelPlayerPawn. Its first base is the shared pawn
+  // base that the spectator's CCitadelObserverPawn extends with no fields.
+  seams.hero_pawn = [](void* pawn) {
+    const auto schema = SchemaClassOfEntity(pawn, ReadMapped);
+    return schema && SchemaClassDerivesFrom(*schema, "CCitadelPlayerPawn");
+  };
+
   // Resolve the native lookups ahead of the first observation.
   seams.prepare = [] {
     static_cast<void>(ResolveVirtualSlot("entity.max-health"));
@@ -443,6 +457,25 @@ uint32_t PawnObserver::ObservedPawnHandle(const void* controller) const {
   uint32_t handle = 0;
   std::memcpy(&handle, bytes + field, sizeof(handle));
   return handle;
+}
+
+std::expected<void*, const char*> PawnObserver::HeroPawnOf(unsigned char* entity_list,
+                                                           uint32_t handle) const {
+  // Resolve the live pawn through the serial proof.
+  auto* identity = IdentityOfHandle(entity_list, handle);
+  if (identity == nullptr) {
+    return std::unexpected("player pawn failed the serial proof");
+  }
+  void* pawn = InstanceOf(identity);
+  if (pawn == nullptr) {
+    return std::unexpected("player pawn identity carries no instance");
+  }
+
+  // Only a hero pawn carries the fields its readers expect.
+  if (!seams_.hero_pawn || !seams_.hero_pawn(pawn)) {
+    return std::unexpected("player pawn is not a hero pawn");
+  }
+  return pawn;
 }
 
 std::optional<PawnObserver::Sample> PawnObserver::Observe(int32_t slot) {
@@ -512,21 +545,15 @@ std::optional<PawnObserver::Sample> PawnObserver::Observe(int32_t slot) {
           pawn_handle, EntityIndexOf(pawn_handle), pawn_handle >> kSerialShift);
   }
 
-  // Resolve the pawn and its origin, tracing each failure.
-  auto* pawn_identity = IdentityOfHandle(entity_list, pawn_handle);
-  if (pawn_identity == nullptr) {
+  // Resolve the hero pawn and its origin, tracing each failure.
+  const auto hero = HeroPawnOf(entity_list, pawn_handle);
+  if (!hero) {
     if (trace_now) {
-      Trace("observe trace: pawn identity failed the serial proof");
+      Trace("observe trace: {}", hero.error());
     }
     return std::nullopt;
   }
-  void* pawn = InstanceOf(pawn_identity);
-  if (pawn == nullptr) {
-    if (trace_now) {
-      Trace("observe trace: pawn identity carries no instance");
-    }
-    return std::nullopt;
-  }
+  void* pawn = *hero;
   const float* origin = AbsOriginOf(layout_, pawn);
   if (origin == nullptr) {
     if (trace_now) {
@@ -640,14 +667,13 @@ std::expected<PawnObserver::Located, std::string> PawnObserver::Locate(int32_t s
     return std::unexpected("player controller unavailable");
   }
 
-  // Resolve the pawn it selects through the serial proof.
+  // Resolve the hero pawn it selects.
   const uint32_t handle = ObservedPawnHandle(controller);
-  auto* pawn_identity = IdentityOfHandle(list, handle);
-  void* pawn = pawn_identity ? InstanceOf(pawn_identity) : nullptr;
+  const auto pawn = HeroPawnOf(list, handle);
   if (!pawn) {
-    return std::unexpected("player pawn is not live");
+    return std::unexpected(pawn.error());
   }
-  return Located{pawn, list, handle, connection.generation};
+  return Located{*pawn, list, handle, connection.generation};
 }
 
 std::expected<PawnObserver::Located, std::string> PawnObserver::Relocate(

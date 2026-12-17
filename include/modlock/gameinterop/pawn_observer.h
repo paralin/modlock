@@ -366,6 +366,11 @@ class MODLOCK_API PawnObserver {
     // otherwise find in the server module: its max health slot and its
     // upgrade bonus layout.
     std::function<void()> prepare;
+    // HeroPawn reports whether a live pawn is a hero pawn, the class that
+    // carries every hero field the observer reads. A spectator's observer
+    // pawn ends where the shared pawn base does, so those fields lie past
+    // it. Without this seam no pawn is a hero.
+    std::function<bool(void*)> hero_pawn;
   };
 
   // LiveSeams builds the production seams against the mapped game modules;
@@ -738,7 +743,8 @@ class MODLOCK_API PawnObserver {
   std::expected<void, std::string> ResolveLayout();
   // ObservedPawnHandle returns the handle of the pawn a frame observes for
   // controller: the hero, which stays the player's while the active pawn is a
-  // camera, or the active pawn of a spectator.
+  // camera, or the active pawn of a spectator, which is usually an observer
+  // pawn that HeroPawnOf refuses.
   uint32_t ObservedPawnHandle(const void* controller) const;
 
   // Located is the pawn a slot's controller selects, with the entity list
@@ -750,8 +756,11 @@ class MODLOCK_API PawnObserver {
     uint32_t generation;
   };
 
-  // Locate walks from slot's controller to the pawn Observe would select,
-  // through the serial proof, without tracing or caching anything.
+  // HeroPawnOf resolves the pawn handle names through the serial proof and
+  // returns it when it is a hero pawn, or why it is not.
+  std::expected<void*, const char*> HeroPawnOf(unsigned char* entity_list, uint32_t handle) const;
+  // Locate walks from slot's controller to the hero pawn Observe would
+  // select, through HeroPawnOf, without tracing or caching anything.
   std::expected<Located, std::string> Locate(int32_t slot) const;
   // Relocate locates slot again after an engine call and requires the same
   // connection and pawn as before.
