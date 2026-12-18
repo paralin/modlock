@@ -376,6 +376,11 @@ type sessionServer struct {
 // whole screen first, then at most one frame of changes, presence and new
 // chat lines each FrameGap. Comparing screens instead of queuing the mods'
 // changes means a slow guest gets the newest screen, never a backlog.
+//
+// Access is gated solely by the session join-code secret (req.GetSession() ==
+// s.session); peer IDs in standalone P2P sessions are not bound to Steam IDs,
+// so per-player screens are not confidential between peers who share a join
+// code.
 func (s *sessionServer) Watch(req *WatchRequest, strm SRPCSession_WatchStream) error {
 	// Refuse a guest without the join code.
 	ctx := strm.Context()
