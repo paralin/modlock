@@ -70,6 +70,8 @@ type Registry struct {
 	landeds []func(*LandedEvent)
 	// settings holds its callbacks in registration order.
 	settings []func(p Player, key, value string)
+	// languageChanges holds its callbacks in registration order.
+	languageChanges []func(p Player, language string)
 	// presses holds its callbacks in registration order.
 	presses []func(event *UiPressEvent)
 	// changes holds its callbacks in registration order.
@@ -296,6 +298,12 @@ func (r *Registry) OnLanded(handler func(landing *LandedEvent)) {
 // do not reach it.
 func (r *Registry) OnSettingChanged(handler func(p Player, key, value string)) {
 	r.settings = append(r.settings, handler)
+}
+
+// OnPlayerLanguageChanged calls handler when a player's effective language tag
+// changes mid-session.
+func (r *Registry) OnPlayerLanguageChanged(handler func(p Player, language string)) {
+	r.languageChanges = append(r.languageChanges, handler)
 }
 
 // OnUiPress calls handler with each press a player makes in the mod's
@@ -647,6 +655,14 @@ func (h *Registry) Landed(event *LandedEvent) error { return each(h.landeds, eve
 func (h *Registry) SettingChanged(event *SettingChangedEvent) error {
 	for _, handler := range h.settings {
 		handler(PlayerOf(event.GetPlayer()), event.GetKey(), event.GetValue())
+	}
+	return nil
+}
+
+// PlayerLanguageChanged runs the language change handlers.
+func (h *Registry) PlayerLanguageChanged(event *PlayerLanguageChangedEvent) error {
+	for _, handler := range h.languageChanges {
+		handler(PlayerOf(event.GetPlayer()), event.GetLanguage())
 	}
 	return nil
 }

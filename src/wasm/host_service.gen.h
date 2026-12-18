@@ -93,6 +93,11 @@ class PluginCalls {
   // write.
   virtual std::expected<void, std::string> WriteFile(const WriteFileRequest& request) = 0;
 
+  // Localize resolves a translation key from the mod's optional locales/*.json
+  // catalog for the player's effective language (exact -> base -> en ->
+  // fallback) with {name} and {s:name} placeholder interpolation.
+  virtual std::expected<LocalizeResponse, std::string> Localize(const LocalizeRequest& request) = 0;
+
   // HoldReload keeps the running build through a reload while held is true,
   // such as while a player is partway through something a new build would
   // lose. A reload that arrives meanwhile waits, and the newest one applies
@@ -1103,6 +1108,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the WriteFile request is malformed");
          }
          return detail::Answer(calls.plugin->WriteFile(request));
+       }},
+      {"Localize",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.plugin == nullptr) {
+           return detail::Absent(calls.absent, "Localize");
+         }
+         LocalizeRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the Localize request is malformed");
+         }
+         return detail::Answer(calls.plugin->Localize(request));
        }},
       {"HoldReload",
        [](const HostCalls& calls, const std::string& bytes) {
@@ -2770,6 +2786,13 @@ class ModClient {
   // so a mod lists players without a call.
   std::expected<void, std::string> PlayersChanged(const players::PlayersChangedEvent& event) {
     return Send<void>("PlayersChanged", event);
+  }
+
+  // PlayerLanguageChanged reports a player's effective language changing
+  // mid-session.
+  std::expected<void, std::string> PlayerLanguageChanged(
+      const players::PlayerLanguageChangedEvent& event) {
+    return Send<void>("PlayerLanguageChanged", event);
   }
 
  private:

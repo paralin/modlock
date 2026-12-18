@@ -71,6 +71,7 @@ declare const $: {
   CancelScheduled(handle: number): void
   DispatchEvent(event: string, ...args: unknown[]): void
   Localize(token: string, panel?: object): string
+  Language?(): string
 }
 
 /** PlayUISoundEvent plays one of the game's interface sound events. */

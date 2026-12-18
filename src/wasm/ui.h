@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "src/wasm/ui/ui.pb.h"
+#include "wasm/locales.h"
 
 namespace modlock::wasm {
 
@@ -70,11 +71,21 @@ class UiDocuments {
 // the next player a partial tree. It runs on the engine thread.
 class UiTrees {
  public:
+  // SetLocales attaches the mod's immutable localization catalog for resolving
+  // mod-scoped #tokens during Apply and Relocalize. Null or empty disables it.
+  void SetLocales(const LocaleCatalog* locales) { locales_ = locales; }
+
   // Apply checks change and applies it to slot's tree. A change that breaks
   // a limit, or that does not reset a departed player's slot, leaves the
   // tree as it was.
-  [[nodiscard]] std::expected<void, std::string> Apply(
-      int32_t slot, const ui::Change& change, std::optional<ui::Change>* stamped = nullptr);
+  [[nodiscard]] std::expected<void, std::string> Apply(int32_t slot, const ui::Change& change,
+                                                       std::optional<ui::Change>* stamped = nullptr,
+                                                       std::string_view language = "en");
+
+  // Relocalize re-projects every node in slot's active tree that carries a
+  // mod catalog token for language, returning a non-reset delta or nullopt
+  // when no node in slot's tree uses the mod's catalog.
+  std::optional<ui::Change> Relocalize(int32_t slot, std::string_view language) const;
 
   // DocumentControl is the host-issued lifetime of the slot's enabled form.
   uint64_t DocumentControl(int32_t slot) const;
@@ -222,6 +233,10 @@ class UiTrees {
     std::vector<std::string> rows;
     std::string held_focus;
     size_t window_bytes = 0;
+    // localized_source stores the original node only when it references at
+    // least one key in locales_, so Relocalize can re-project on language
+    // switch without a WASM round trip.
+    std::optional<ui::Node> localized_source;
   };
 
   // Keep returns what the host keeps of node.
@@ -262,6 +277,8 @@ class UiTrees {
 
   // placements_ maps each slot whose game reported a placement to its boxes.
   std::map<int32_t, Reported> placements_;
+  // locales_ points to the owning mod's immutable LocaleCatalog, or nullptr.
+  const LocaleCatalog* locales_ = nullptr;
 };
 
 }  // namespace modlock::wasm

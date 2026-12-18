@@ -166,6 +166,13 @@ service Host {
   // write.
   rpc WriteFile(modlock.wasm.WriteFileRequest) returns (Empty);
 
+  // Localize resolves a translation key from the mod's optional locales/*.json
+  // catalog for the player's effective language (exact -> base -> en ->
+  // fallback) with {name} and {s:name} placeholder interpolation.
+  rpc Localize(modlock.wasm.LocalizeRequest) returns (modlock.wasm.LocalizeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // HoldReload keeps the running build through a reload while held is true,
   // such as while a player is partway through something a new build would
   // lose. A reload that arrives meanwhile waits, and the newest one applies
@@ -1029,6 +1036,10 @@ service Mod {
   // whenever a player joins, finishes joining, goes away, returns or leaves,
   // so a mod lists players without a call.
   rpc PlayersChanged(modlock.wasm.players.PlayersChangedEvent) returns (Empty);
+
+  // PlayerLanguageChanged reports a player's effective language changing
+  // mid-session.
+  rpc PlayerLanguageChanged(modlock.wasm.players.PlayerLanguageChangedEvent) returns (Empty);
 }
 
 // StartEvent describes the server the mod starts in.

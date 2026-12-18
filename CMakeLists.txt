@@ -255,6 +255,7 @@ add_library(modlock_sdk SHARED
   src/wasm/metrics.cc
   src/wasm/file_settings.cc
   src/wasm/files.cc
+  src/wasm/locales.cc
   src/wasm/build.cc
   src/wasm/player_scope.cc
   src/wasm/step_table.cc
@@ -643,6 +644,7 @@ if(BUILD_TESTING)
     tests/wasm_frame_pacer_test.cc
     tests/wasm_hero_picks_test.cc
     tests/wasm_hero_restore_test.cc
+    tests/wasm_locales_test.cc
     tests/wasm_metrics_test.cc
     tests/wasm_module_cache_test.cc
     tests/wasm_npc_restore_test.cc
@@ -655,6 +657,7 @@ if(BUILD_TESTING)
     src/wasm/entity_rules.cc
     src/wasm/field_storage.cc
     src/wasm/files.cc
+  src/wasm/locales.cc
     src/wasm/hero_restore.cc
     src/wasm/metrics.cc
     src/wasm/module_cache.cc

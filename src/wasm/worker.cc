@@ -94,6 +94,10 @@ class WorkerHost : public PluginCalls {
 
   std::expected<void, std::string> WriteFile(const WriteFileRequest&) override { return Refused(); }
 
+  std::expected<LocalizeResponse, std::string> Localize(const LocalizeRequest&) override {
+    return Refused();
+  }
+
   std::expected<void, std::string> HoldReload(const abilities::HoldReloadRequest&) override {
     return Refused();
   }

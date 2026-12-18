@@ -738,6 +738,32 @@ export function onSettingChanged(
 }
 
 /**
+ * onPlayerLanguageChanged calls handler when a player's effective language tag
+ * changes mid-session (such as from modlocklang or a client override).
+ */
+export function onPlayerLanguageChanged(
+  handler: (player: Player, language: string) => void,
+): void {
+  languageChanges.push(handler)
+}
+
+/**
+ * t resolves a translation key from this mod's optional locales/*.json catalog
+ * for player's effective language (exact -> base -> en -> fallback).
+ */
+export function t(
+  player: Player,
+  key: string,
+  variables?: Record<string, string>,
+  fallback?: string,
+): string {
+  const entries = variables
+    ? Object.entries(variables).map(([k, v]) => ({ key: k, value: v }))
+    : undefined
+  return player.localize(key, entries, fallback) ?? fallback ?? key
+}
+
+/**
  * settingOn returns the player's value of a switch setting the manifest
  * declares, or undefined when the host refuses the read.
  */
@@ -799,6 +825,7 @@ const impacts: ((impact: ImpactEvent) => void)[] = []
 const landeds: ((landing: LandedEvent) => void)[] = []
 const settingChanges: ((player: Player, key: string, value: string) => void)[] =
   []
+const languageChanges: ((player: Player, language: string) => void)[] = []
 
 /** handlers delivers each event to the handlers the mod registered. */
 const handlers: ModHandlers = {
@@ -1067,6 +1094,12 @@ const handlers: ModHandlers = {
   settingChanged(event) {
     for (const handler of settingChanges) {
       handler(event.player, event.key, event.value)
+    }
+  },
+
+  playerLanguageChanged(event) {
+    for (const handler of languageChanges) {
+      handler(event.player, event.language)
     }
   },
 

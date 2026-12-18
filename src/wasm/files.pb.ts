@@ -202,3 +202,192 @@ export const WriteFileRequest: MessageType<WriteFileRequest> =
       },
     },
   )
+
+/**
+ * LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+ * template string.
+ *
+ * @generated from message modlock.wasm.LocalizeVariable
+ */
+export interface LocalizeVariable {
+  /**
+   * Key is the placeholder name without braces.
+   */
+  key?: string
+  /**
+   * Value is the replacement text.
+   */
+  value?: string
+}
+
+export const LocalizeVariable: MessageType<LocalizeVariable> =
+  /* @__PURE__ */ createMessageType<LocalizeVariable>(
+    'modlock.wasm.LocalizeVariable',
+    () => [
+      [1, 'key', 9],
+      [2, 'value', 9],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: LocalizeVariable,
+      ): LocalizeVariable => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.key = r.string()
+              break
+            case 2:
+              m.value = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LocalizeVariable, w: Writer): void => {
+        {
+          const v = m.key
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.value
+          if (v) w.uint32(18).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * LocalizeRequest resolves a key from the mod's optional locales/*.json
+ * catalog for player's effective language.
+ *
+ * @generated from message modlock.wasm.LocalizeRequest
+ */
+export interface LocalizeRequest {
+  /**
+   * Player is the player's server slot; negative uses "en".
+   */
+  player?: number
+  /**
+   * Key names an entry in locales/*.json (with or without a leading '#').
+   */
+  key?: string
+  /**
+   * Variables fill {name} and {s:name} placeholders in the template.
+   */
+  variables?: LocalizeVariable[]
+  /**
+   * Fallback is returned when neither the player's language nor "en" defines
+   * key. Empty or unset falls back to key.
+   */
+  fallback?: string
+}
+
+export const LocalizeRequest: MessageType<LocalizeRequest> =
+  /* @__PURE__ */ createMessageType<LocalizeRequest>(
+    'modlock.wasm.LocalizeRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'key', 9],
+      [3, 'variables', 11, 1, LocalizeVariable.codec],
+      [4, 'fallback', 9, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: LocalizeRequest,
+      ): LocalizeRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.key = r.string()
+              break
+            case 3:
+              ;(m.variables ??= []).push(
+                LocalizeVariable.decode(r, r.delimited(), {}),
+              )
+              break
+            case 4:
+              m.fallback = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LocalizeRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.key
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const a = m.variables
+          if (a != null) for (const e of a) LocalizeVariable.writeField(w, 3, e)
+        }
+        {
+          const v = m.fallback
+          if (v != null) w.uint32(34).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * LocalizeResponse holds the resolved localized text.
+ *
+ * @generated from message modlock.wasm.LocalizeResponse
+ */
+export interface LocalizeResponse {
+  /**
+   * Text is the resolved string with placeholders interpolated.
+   */
+  text?: string
+}
+
+export const LocalizeResponse: MessageType<LocalizeResponse> =
+  /* @__PURE__ */ createMessageType<LocalizeResponse>(
+    'modlock.wasm.LocalizeResponse',
+    () => [[1, 'text', 9]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: LocalizeResponse,
+      ): LocalizeResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.text = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LocalizeResponse, w: Writer): void => {
+        {
+          const v = m.text
+          if (v) w.uint32(10).string(v)
+        }
+      },
+    },
+  )

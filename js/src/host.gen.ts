@@ -1982,6 +1982,17 @@ function toEntityValue(value: EntityValue): entitiesPb.EntityValue {
   return { value: { case: 'color', value: value.color } }
 }
 
+/**
+ * LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+ * template string.
+ */
+export interface LocalizeVariable {
+  /** key is the placeholder name without braces. */
+  key: string
+  /** value is the replacement text. */
+  value: string
+}
+
 /** InputEvent is one player's watched buttons that went down or up. */
 export interface InputEvent {
   /** player is the player who pressed. */
@@ -3401,6 +3412,11 @@ export interface Connection {
    * holds their seat for them to return.
    */
   readonly away: boolean
+  /**
+   * language is the player's normalized BCP-47 language tag (such as "en",
+   * "es", "es-419", or "ja"), defaulting to "en".
+   */
+  readonly language: string
 }
 
 /** fromConnection decodes a Connection. */
@@ -3414,6 +3430,7 @@ function fromConnection(message: playersPb.Connection): Connection {
     generation: message.generation ?? 0,
     roles: known(message.roles, (v) => modRoleNames[v]),
     away: message.away ?? false,
+    language: message.language ?? '',
   }
 }
 
@@ -3425,6 +3442,37 @@ export const Connection = {
    */
   of(fields: Partial<Connection> = {}): Connection {
     return { ...fromConnection({}), ...fields }
+  },
+}
+
+/**
+ * PlayerLanguageChangedEvent reports a player's effective language changing
+ * mid-session, such as when their client reports its language or they select
+ * a manual override.
+ */
+export interface PlayerLanguageChangedEvent {
+  /** player is the player's server slot. */
+  readonly player: Player
+  /** language is the player's new normalized BCP-47 language tag. */
+  readonly language: string
+}
+
+/** fromPlayerLanguageChangedEvent decodes a PlayerLanguageChangedEvent. */
+function fromPlayerLanguageChangedEvent(message: playersPb.PlayerLanguageChangedEvent): PlayerLanguageChangedEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    language: message.language ?? '',
+  }
+}
+
+/** PlayerLanguageChangedEvent holds the constructor of a PlayerLanguageChangedEvent. */
+export const PlayerLanguageChangedEvent = {
+  /**
+   * of returns a PlayerLanguageChangedEvent with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<PlayerLanguageChangedEvent> = {}): PlayerLanguageChangedEvent {
+    return { ...fromPlayerLanguageChangedEvent({}), ...fields }
   },
 }
 
@@ -4924,6 +4972,18 @@ export class Player {
    */
   addMetric(name: string, value: number, label?: string): boolean {
     return call('AddMetric', metricsPb.AddMetricRequest.toBinary({ player: this.slot, name, value, label })) !== undefined
+  }
+
+  /**
+   * localize resolves a translation key from the mod's optional locales/*.json
+   * catalog for the player's effective language (exact -> base -> en ->
+   * fallback) with {name} and {s:name} placeholder interpolation.
+   */
+  localize(key: string, variables?: readonly LocalizeVariable[], fallback?: string): string | undefined {
+    const reply = callRead('Localize', filesPb.LocalizeRequest.toBinary({ player: this.slot, key, variables: variables?.slice(), fallback }))
+    if (reply === undefined) return undefined
+    const response = filesPb.LocalizeResponse.fromBinary(reply)
+    return response.text ?? ''
   }
 
   /**
@@ -6457,6 +6517,11 @@ export interface ModHandlers {
    * so a mod lists players without a call.
    */
   playersChanged(event: PlayersChangedEvent): void
+  /**
+   * playerLanguageChanged reports a player's effective language changing
+   * mid-session.
+   */
+  playerLanguageChanged(event: PlayerLanguageChangedEvent): void
 }
 
 /**
@@ -6573,6 +6638,9 @@ export function serveMod(handlers: ModHandlers, bytes: Uint8Array): Uint8Array {
         return reply()
       case 'PlayersChanged':
         handlers.playersChanged(fromPlayersChangedEvent(playersPb.PlayersChangedEvent.fromBinary(input)))
+        return reply()
+      case 'PlayerLanguageChanged':
+        handlers.playerLanguageChanged(fromPlayerLanguageChangedEvent(playersPb.PlayerLanguageChangedEvent.fromBinary(input)))
         return reply()
     }
   } catch (error) {

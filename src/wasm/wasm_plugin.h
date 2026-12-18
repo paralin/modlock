@@ -31,6 +31,7 @@
 #include "wasm/frame_pacer.h"
 #include "wasm/game.h"
 #include "wasm/instance.h"
+#include "wasm/locales.h"
 #include "wasm/metrics.h"
 #include "wasm/player_scope.h"
 #include "wasm/runtime.h"
@@ -95,6 +96,19 @@ struct Mods {
   // every mod without its own, and roles_revision counts their changes.
   std::map<std::string, players::RolesTable, std::less<>> roles;
   uint64_t roles_revision = 0;
+  // languages maps each player slot to its normalized BCP-47 language tag
+  // reported via modlocklang (defaulting to "en"), and languages_revision
+  // counts their changes.
+  std::map<int32_t, std::string> languages;
+  uint64_t languages_revision = 0;
+
+  // Language returns slot's effective normalized BCP-47 language tag ("en"
+  // when none has been reported).
+  std::string_view Language(int32_t slot) const {
+    const auto it = languages.find(slot);
+    return it == languages.end() || it->second.empty() ? std::string_view("en")
+                                                       : std::string_view(it->second);
+  }
 
   // Notify calls report with each observer. An observer may stop observing
   // from its callback.
@@ -151,6 +165,8 @@ class PluginGame final : public wasm::Game, public wasm::PluginCalls {
   std::expected<wasm::ReadFileBytesResponse, std::string> ReadFileBytes(
       const wasm::ReadFileRequest& request) override;
   std::expected<void, std::string> WriteFile(const wasm::WriteFileRequest& request) override;
+  std::expected<wasm::LocalizeResponse, std::string> Localize(
+      const wasm::LocalizeRequest& request) override;
   void Impacted(const wasm::combat::ImpactEvent& event) override;
 
   // plugin_ owns the game; host_ holds the players' roles.
@@ -206,9 +222,26 @@ class WasmPlugin final : public Plugin {
     collision_ = std::move(build.collision);
     game_.UseStepModule(std::move(build.step));
     data_ = std::move(build.data);
+    if (!data_.empty()) {
+      if (auto loaded = LocaleCatalog::Load(data_.parent_path()); loaded) {
+        locales_ = std::move(*loaded);
+      } else {
+        locales_ = LocaleCatalog();
+      }
+    } else {
+      locales_ = LocaleCatalog();
+    }
+    ui_.SetLocales(&locales_);
     tuned_ = false;
     Withdraw();
   }
+
+  // Locales returns this mod's immutable localization catalog.
+  const LocaleCatalog& Locales() const { return locales_; }
+
+  // OnPlayerLanguageChanged re-projects slot's active HUD for language and
+  // notifies the running instance.
+  void OnPlayerLanguageChanged(int32_t slot, std::string_view language);
 
   // Reload replaces the running instance with build and starts it once the
   // old instance's bots have left, or keeps build for the first frame after
@@ -536,6 +569,8 @@ class WasmPlugin final : public Plugin {
   wasm::DefinitionUndo untuned_;
   // data_ is the running build's data/ directory.
   std::filesystem::path data_;
+  // locales_ holds the running build's optional locales/*.json catalogs.
+  LocaleCatalog locales_;
   // clock_error_ is the last reason the server clock could not be read, so
   // each new reason is logged once.
   std::string clock_error_;
@@ -593,7 +628,7 @@ class WasmPlugin final : public Plugin {
   // the running instance last heard, or nullopt before it heard them.
   wasm::ModClient mod_;
   bool sending_ = false;
-  std::optional<std::pair<uint64_t, uint64_t>> reported_;
+  std::optional<std::tuple<uint64_t, uint64_t, uint64_t>> reported_;
   // attendance_ is the players the running instance heard join, and
   // deferred_leaves_ the leaves that came during one of its events, which
   // the next report delivers.

@@ -214,6 +214,12 @@ func OnSettingChanged(handler func(p Player, key, value string)) {
 	defaultRegistry.OnSettingChanged(handler)
 }
 
+// OnPlayerLanguageChanged calls handler when a player's effective language tag
+// changes mid-session.
+func OnPlayerLanguageChanged(handler func(p Player, language string)) {
+	defaultRegistry.OnPlayerLanguageChanged(handler)
+}
+
 // OnUiPress calls handler with each press a player makes in the mod's
 // interface, with the next server frame: a button's, or a layout's with the
 // action its bound panel or its script names. Package ui registers it to run

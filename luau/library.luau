@@ -351,6 +351,7 @@ local launches: { (projectile: LaunchEvent) -> () } = {}
 local impacts: { (impact: ImpactEvent) -> () } = {}
 local landeds: { (landing: LandedEvent) -> () } = {}
 local settingChanges: { (player: Player, key: string, value: string) -> () } = {}
+local languageChanges: { (player: Player, language: string) -> () } = {}
 
 -- roster is the player list the host last reported, or nil before one.
 local roster: { Connection }? = nil
@@ -1589,6 +1590,12 @@ function modlock.onSettingChanged(handler: (player: Player, key: string, value: 
 	table.insert(settingChanges, handler)
 end
 
+-- onPlayerLanguageChanged calls handler when a player's effective language tag
+-- changes mid-session.
+function modlock.onPlayerLanguageChanged(handler: (player: Player, language: string) -> ())
+	table.insert(languageChanges, handler)
+end
+
 -- handlers delivers each event to the handlers the mod registered.
 local handlers: ModHandlers = {
 	start = function(event)
@@ -1890,6 +1897,11 @@ local handlers: ModHandlers = {
 	settingChanged = function(event)
 		for _, handler in settingChanges do
 			handler(event.player, event.key, event.value)
+		end
+	end,
+	playerLanguageChanged = function(event)
+		for _, handler in languageChanges do
+			handler(event.player, event.language)
 		end
 	end,
 

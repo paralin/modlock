@@ -184,6 +184,11 @@ export interface Panorama {
    * dialog variables panel holds. Without it, a label shows its token.
    */
   Localize?(token: string, panel: Panel): string
+  /**
+   * Language returns the game's active language name (such as "english",
+   * "spanish", or "japanese"). Without it, the server keeps its default.
+   */
+  Language?(): string
 }
 
 /**

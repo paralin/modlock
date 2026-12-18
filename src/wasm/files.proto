@@ -34,3 +34,36 @@ message WriteFileRequest {
   // Text is the file's new UTF-8 text.
   string text = 2;
 }
+
+// LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+// template string.
+message LocalizeVariable {
+  // Key is the placeholder name without braces.
+  string key = 1;
+
+  // Value is the replacement text.
+  string value = 2;
+}
+
+// LocalizeRequest resolves a key from the mod's optional locales/*.json
+// catalog for player's effective language.
+message LocalizeRequest {
+  // Player is the player's server slot; negative uses "en".
+  int32 player = 1;
+
+  // Key names an entry in locales/*.json (with or without a leading '#').
+  string key = 2;
+
+  // Variables fill {name} and {s:name} placeholders in the template.
+  repeated LocalizeVariable variables = 3;
+
+  // Fallback is returned when neither the player's language nor "en" defines
+  // key. Empty or unset falls back to key.
+  optional string fallback = 4;
+}
+
+// LocalizeResponse holds the resolved localized text.
+message LocalizeResponse {
+  // Text is the resolved string with placeholders interpolated.
+  string text = 1;
+}

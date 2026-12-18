@@ -897,7 +897,7 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "Failure\022\030\n\024SERVICE_FAILURE_NONE\020\000\022\033\n\027SER"
     "VICE_FAILURE_REFUSED\020\001\022\033\n\027SERVICE_FAILUR"
     "E_TIMEOUT\020\002\022\037\n\033SERVICE_FAILURE_UNAVAILAB"
-    "LE\020\0032\300W\n\004Host\0224\n\003Log\022\030.modlock.wasm.LogR"
+    "LE\020\0032\220X\n\004Host\0224\n\003Log\022\030.modlock.wasm.LogR"
     "equest\032\023.modlock.wasm.Empty\022H\n\rServerCom"
     "mand\022\".modlock.wasm.ServerCommandRequest"
     "\032\023.modlock.wasm.Empty\022>\n\004Chat\022!.modlock."
@@ -925,7 +925,9 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\001\022X\n\rReadFileBytes\022\035.modlock.wasm.ReadFi"
     "leRequest\032#.modlock.wasm.ReadFileBytesRe"
     "sponse\"\003\220\002\001\022@\n\tWriteFile\022\036.modlock.wasm."
-    "WriteFileRequest\032\023.modlock.wasm.Empty\022L\n"
+    "WriteFileRequest\032\023.modlock.wasm.Empty\022N\n"
+    "\010Localize\022\035.modlock.wasm.LocalizeRequest"
+    "\032\036.modlock.wasm.LocalizeResponse\"\003\220\002\001\022L\n"
     "\nHoldReload\022).modlock.wasm.abilities.Hol"
     "dReloadRequest\032\023.modlock.wasm.Empty\022<\n\007H"
     "andoff\022\034.modlock.wasm.HandoffRequest\032\023.m"
@@ -1177,7 +1179,7 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "ifierRequest\032\023.modlock.wasm.Empty\022\\\n\022Giv"
     "eEntityModifier\0221.modlock.wasm.abilities"
     ".GiveEntityModifierRequest\032\023.modlock.was"
-    "m.Empty2\355\023\n\003Mod\022<\n\005Start\022\030.modlock.wasm."
+    "m.Empty2\315\024\n\003Mod\022<\n\005Start\022\030.modlock.wasm."
     "StartEvent\032\031.modlock.wasm.StartResult\0226\n"
     "\005Frame\022\030.modlock.wasm.FrameEvent\032\023.modlo"
     "ck.wasm.Empty\022B\n\007Command\022\032.modlock.wasm."
@@ -1240,9 +1242,11 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "layerLeft\022%.modlock.wasm.players.PlayerL"
     "eftEvent\032\023.modlock.wasm.Empty\022P\n\016Players"
     "Changed\022).modlock.wasm.players.PlayersCh"
-    "angedEvent\032\023.modlock.wasm.EmptyB*Z(githu"
-    "b.com/paralin/modlock/src/wasm;wasmb\006pro"
-    "to3"
+    "angedEvent\032\023.modlock.wasm.Empty\022^\n\025Playe"
+    "rLanguageChanged\0220.modlock.wasm.players."
+    "PlayerLanguageChangedEvent\032\023.modlock.was"
+    "m.EmptyB*Z(github.com/paralin/modlock/sr"
+    "c/wasm;wasmb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto_deps[17] = {
@@ -1268,7 +1272,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto = {
     false,
     false,
-    16523,
+    16699,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto,
     "github.com/paralin/modlock/src/wasm/wasm.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto_once,

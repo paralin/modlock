@@ -17,6 +17,7 @@ import {
   windowCommand,
 } from './draw.js'
 import { readScreenHud } from './hud.js'
+import { languageCommand, normalizeLanguage } from './language.js'
 import type { MenuHost } from './menu.js'
 import { overlayCommand, OverlayFollow } from './overlay.js'
 import { PlacementFollow } from './placement.js'
@@ -46,6 +47,11 @@ export interface InterfacesHost {
   menuHost?: MenuHost
   /** pressed runs as a press leaves, so the host can sound it. */
   pressed?: () => void
+  /**
+   * language returns the player's effective language tag or Steam language
+   * name (override or $.Language()). When omitted, panorama.Language is read.
+   */
+  language?: () => string
 }
 
 /**
@@ -57,12 +63,18 @@ export class Interfaces {
   private readonly drawing: Drawing
   private readonly overlays: OverlayFollow
   private readonly placing: PlacementFollow
+  private readonly send: Command
+  private readonly readLanguage: () => string
+  private lastLanguage = ''
 
   constructor(host: InterfacesHost) {
     // Every command leaves through the one sink.
     const send = (line: string) => {
       if (line) host.command(line)
     }
+    this.send = send
+    this.readLanguage =
+      host.language ?? (() => host.panorama.Language?.() ?? '')
     const schedule = (seconds: number, callback: () => void) => {
       host.panorama.Schedule(seconds, callback)
     }
@@ -93,6 +105,29 @@ export class Interfaces {
       send,
       schedule,
     )
+    this.syncLanguage()
+  }
+
+  /**
+   * syncLanguage reports the player's normalized language to the game server
+   * whenever it changes.
+   */
+  syncLanguage(): void {
+    const tag = normalizeLanguage(this.readLanguage())
+    if (!tag || tag === this.lastLanguage) return
+    this.lastLanguage = tag
+    this.send(languageCommand(tag))
+  }
+
+  /**
+   * setLanguage reports an explicit language change to the game server right
+   * away without waiting for the next draw.
+   */
+  setLanguage(raw: string): void {
+    const tag = normalizeLanguage(raw)
+    if (!tag || tag === this.lastLanguage) return
+    this.lastLanguage = tag
+    this.send(languageCommand(tag))
   }
 
   /**
@@ -100,6 +135,8 @@ export class Interfaces {
    * its roots ask. Placement is read after the draw, which made the boxes.
    */
   draw(screen: Screen | null): void {
+    // Sync language if the host override changed, then draw and follow HUD state.
+    this.syncLanguage()
     const hud = readScreenHud(screen)
     this.overlays.follow(hud.overlayMods)
     this.drawing.draw(screen)

@@ -942,6 +942,11 @@ export interface Connection {
    * holds their seat for them to return.
    */
   away?: boolean
+  /**
+   * Language is the player's normalized BCP-47 language tag (such as "en",
+   * "es", "es-419", or "ja"), defaulting to "en".
+   */
+  language?: string
 }
 
 export const Connection: MessageType<Connection> =
@@ -956,6 +961,7 @@ export const Connection: MessageType<Connection> =
       [6, 'generation', 13],
       [7, 'roles', 14, 3, ModRole_Enum],
       [8, 'away', 8],
+      [9, 'language', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Connection): Connection => {
@@ -987,6 +993,9 @@ export const Connection: MessageType<Connection> =
               break
             case 8:
               m.away = r.bool()
+              break
+            case 9:
+              m.language = r.string()
               break
             default:
               r.skip(t)
@@ -1030,6 +1039,70 @@ export const Connection: MessageType<Connection> =
         {
           const v = m.away
           if (v) w.uint32(64).bool(v)
+        }
+        {
+          const v = m.language
+          if (v) w.uint32(74).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlayerLanguageChangedEvent reports a player's effective language changing
+ * mid-session, such as when their client reports its language or they select
+ * a manual override.
+ *
+ * @generated from message modlock.wasm.players.PlayerLanguageChangedEvent
+ */
+export interface PlayerLanguageChangedEvent {
+  /**
+   * Player is the player's server slot.
+   */
+  player?: number
+  /**
+   * Language is the player's new normalized BCP-47 language tag.
+   */
+  language?: string
+}
+
+export const PlayerLanguageChangedEvent: MessageType<PlayerLanguageChangedEvent> =
+  /* @__PURE__ */ createMessageType<PlayerLanguageChangedEvent>(
+    'modlock.wasm.players.PlayerLanguageChangedEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'language', 9],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlayerLanguageChangedEvent,
+      ): PlayerLanguageChangedEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.language = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlayerLanguageChangedEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.language
+          if (v) w.uint32(18).string(v)
         }
       },
     },

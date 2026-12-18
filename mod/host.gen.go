@@ -664,6 +664,10 @@ type EntityOptions = entitiespb.EntityOptions
 // KeyValue is one spawn key value.
 type KeyValue = entitiespb.KeyValue
 
+// LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+// template string.
+type LocalizeVariable = wasmpb.LocalizeVariable
+
 // InputEvent is one player's watched buttons that went down or up.
 type InputEvent = wasmpb.InputEvent
 
@@ -809,6 +813,11 @@ type PlayerLeftEvent = playerspb.PlayerLeftEvent
 
 // Connection is one occupied player slot.
 type Connection = playerspb.Connection
+
+// PlayerLanguageChangedEvent reports a player's effective language changing
+// mid-session, such as when their client reports its language or they select
+// a manual override.
+type PlayerLanguageChangedEvent = playerspb.PlayerLanguageChangedEvent
 
 // PlayerPawn is one player's pawn.
 type PlayerPawn = playerspb.PlayerPawn
@@ -1239,6 +1248,18 @@ func ReadFileBytes(path string) ([]byte, error) {
 // write.
 func WriteFile(path, text string) error {
 	return invoke("WriteFile", &wasmpb.WriteFileRequest{Path: path, Text: text}, nil)
+}
+
+// Localize resolves a translation key from the mod's optional locales/*.json
+// catalog for the player's effective language (exact -> base -> en ->
+// fallback) with {name} and {s:name} placeholder interpolation.
+func (p Player) Localize(key string, variables []*LocalizeVariable, fallback *string) (string, error) {
+	request := &wasmpb.LocalizeRequest{Player: p.Slot(), Key: key, Variables: variables, Fallback: fallback}
+	response := &wasmpb.LocalizeResponse{}
+	if err := invoke("Localize", request, response); err != nil {
+		return "", err
+	}
+	return response.GetText(), nil
 }
 
 // HoldReload keeps the running build through a reload while held is true,
@@ -2521,6 +2542,9 @@ type modHandlers interface {
 	// whenever a player joins, finishes joining, goes away, returns or leaves,
 	// so a mod lists players without a call.
 	PlayersChanged(event *PlayersChangedEvent) error
+	// PlayerLanguageChanged reports a player's effective language changing
+	// mid-session.
+	PlayerLanguageChanged(event *PlayerLanguageChangedEvent) error
 }
 
 // serveMod runs call on handlers and returns its reply.
@@ -2748,6 +2772,12 @@ func serveMod(handlers modHandlers, call *wasmpb.Call) *wasmpb.Reply {
 			return &wasmpb.Reply{Error: err.Error()}
 		}
 		return answer(nil, handlers.PlayersChanged(event))
+	case "PlayerLanguageChanged":
+		event := &PlayerLanguageChangedEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.PlayerLanguageChanged(event))
 	}
 	return &wasmpb.Reply{Error: "the mod has no method " + call.GetMethod()}
 }

@@ -760,8 +760,45 @@ std::vector<int32_t> UiDocuments::Expire(Clock::time_point now,
   return expired;
 }
 
+// HasModLocaleToken reports whether node references any key defined in
+// locales (in its token, tooltip, or layout bindings).
+bool HasModLocaleToken(const ui::Node& node, const LocaleCatalog& locales) {
+  if (!node.token().empty() && locales.HasKey(node.token())) {
+    return true;
+  }
+  if (node.tooltip().starts_with('#') && locales.HasKey(node.tooltip())) {
+    return true;
+  }
+  for (const auto& binding : node.bindings()) {
+    if (binding.has_token() && !binding.token().empty() && locales.HasKey(binding.token())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ResolveNodeLocales rewrites every mod-catalog token in node for language,
+// leaving stock game tokens (such as #Citadel_*) untouched for Panorama.
+void ResolveNodeLocales(ui::Node& node, const LocaleCatalog& locales, std::string_view language) {
+  if (!node.token().empty() && locales.HasKey(node.token())) {
+    node.set_text(locales.Resolve(language, node.token(), node.variables(), node.text()));
+    node.clear_token();
+  }
+  if (node.tooltip().starts_with('#') && locales.HasKey(node.tooltip())) {
+    node.set_tooltip(locales.Resolve(language, node.tooltip(), node.variables()));
+  }
+  for (auto& binding : *node.mutable_bindings()) {
+    if (binding.has_token() && !binding.token().empty() && locales.HasKey(binding.token())) {
+      const std::string_view fallback = binding.has_text() ? binding.text() : std::string_view{};
+      binding.set_text(locales.Resolve(language, binding.token(), binding.variables(), fallback));
+      binding.clear_token();
+    }
+  }
+}
+
 std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& change,
-                                                std::optional<ui::Change>* stamped) {
+                                                std::optional<ui::Change>* stamped,
+                                                std::string_view language) {
   // The slot must be a player's; a player who left must reset.
   if (slot < 0 || slot > kMaxSlot) {
     return std::unexpected("no player has slot " + std::to_string(slot));
@@ -780,10 +817,16 @@ std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& 
   if (auto found = trees_.find(slot); found != trees_.end() && !change.reset()) {
     tree = found->second;
   }
+  const bool has_locales = locales_ != nullptr && !locales_->Empty();
+  bool any_localized = false;
   for (const auto& node : change.set()) {
     auto kept = Keep(node);
     if (node.kind() == ui::KIND_DOCUMENT_INPUT && !node.disabled()) {
       kept.document_control = NextDocumentControl();
+    }
+    if (has_locales && HasModLocaleToken(node, *locales_)) {
+      kept.localized_source = node;
+      any_localized = true;
     }
     tree[node.id()] = std::move(kept);
   }
@@ -845,17 +888,19 @@ std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& 
       return std::unexpected("the document input is not reachable from the root");
     }
   }
-  if (stamped && std::ranges::any_of(change.set(), [](const ui::Node& node) {
-        return node.kind() == ui::KIND_DOCUMENT_INPUT;
-      })) {
+  const bool needs_document_stamp = std::ranges::any_of(
+      change.set(), [](const ui::Node& node) { return node.kind() == ui::KIND_DOCUMENT_INPUT; });
+  if (stamped && (needs_document_stamp || any_localized)) {
     auto& outgoing = stamped->emplace(change);
     for (auto& node : *outgoing.mutable_set()) {
-      if (node.kind() != ui::KIND_DOCUMENT_INPUT) {
-        continue;
+      if (node.kind() == ui::KIND_DOCUMENT_INPUT) {
+        const auto found = tree.find(node.id());
+        node.mutable_document_input()->set_control(
+            found == tree.end() ? 0 : found->second.document_control);
       }
-      const auto found = tree.find(node.id());
-      node.mutable_document_input()->set_control(
-          found == tree.end() ? 0 : found->second.document_control);
+      if (any_localized && HasModLocaleToken(node, *locales_)) {
+        ResolveNodeLocales(node, *locales_, language);
+      }
     }
   }
   const auto control = form ? tree.find(*form)->second.document_control : 0;
@@ -873,6 +918,29 @@ std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& 
     trees_[slot] = std::move(tree);
   }
   return {};
+}
+
+std::optional<ui::Change> UiTrees::Relocalize(int32_t slot, std::string_view language) const {
+  if (!locales_ || locales_->Empty()) {
+    return std::nullopt;
+  }
+  const auto found = trees_.find(slot);
+  if (found == trees_.end()) {
+    return std::nullopt;
+  }
+  ui::Change diff;
+  for (const auto& [id, shown] : found->second) {
+    if (!shown.localized_source) {
+      continue;
+    }
+    auto* node = diff.add_set();
+    *node = *shown.localized_source;
+    ResolveNodeLocales(*node, *locales_, language);
+  }
+  if (diff.set_size() == 0) {
+    return std::nullopt;
+  }
+  return diff;
 }
 
 std::expected<ui::UiWindowEvent, std::string> UiTrees::Window(int32_t slot,

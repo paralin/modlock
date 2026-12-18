@@ -134,6 +134,7 @@ _launches: list[Callable[[LaunchEvent], object]] = []
 _impacts: list[Callable[[ImpactEvent], object]] = []
 _landeds: list[Callable[[LandedEvent], object]] = []
 _setting_changes: list[Callable[[Player, str, str], object]] = []
+_language_changes: list[Callable[[Player, str], object]] = []
 
 _spawns: list[Callable[[Player, Pawn], object]] = []
 
@@ -1405,6 +1406,16 @@ def on_setting_changed[F: Callable[[Player, str, str], object]](handler: F) -> F
     return handler
 
 
+def on_player_language_changed(
+    handler: Callable[[Player, str], object],
+) -> Callable[[Player, str], object]:
+    """on_player_language_changed calls handler when a player's effective
+    language tag changes mid-session.
+    """
+    _language_changes.append(handler)
+    return handler
+
+
 def _start(event: StartEvent) -> StartResult:
     for handler in _starts:
         handler(event.args)
@@ -1722,6 +1733,11 @@ def _setting_changed(event: SettingChangedEvent) -> None:
         handler(event.player, event.key, event.value)
 
 
+def _player_language_changed(event: PlayerLanguageChangedEvent) -> None:
+    for handler in _language_changes:
+        handler(event.player, event.language)
+
+
 # _generations holds each slot's connection generation in the last player
 # list, so a new connection in a slot gets a new Player.
 _generations: dict[int, int] = {}
@@ -1812,6 +1828,7 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "impact": _impact,
     "landed": _landed,
     "setting_changed": _setting_changed,
+    "player_language_changed": _player_language_changed,
     "players_changed": _players_changed,
     "player_joined": _player_joined,
     "player_away": _player_away,

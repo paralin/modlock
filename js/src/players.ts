@@ -96,6 +96,7 @@ export function players(): Connection[] {
       ready: c.ready ?? false,
       generation: c.generation ?? 0,
       away: c.away ?? false,
+      language: c.language ?? 'en',
       roles: (c.roles ?? []).flatMap((role) => roleNames[role] ?? []),
     })),
   )

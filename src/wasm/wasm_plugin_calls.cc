@@ -51,6 +51,10 @@ constexpr std::string_view kPlacementCommand = "modlockplacement ";
 // <node> <first> <count>", as UiTrees::Window reads the rest.
 constexpr std::string_view kWindowCommand = "modlockwindow ";
 
+// kLanguageCommand starts the console command a player's game sends when
+// reporting its normalized BCP-47 language tag: "modlocklang <tag>".
+constexpr std::string_view kLanguageCommand = "modlocklang ";
+
 // kHandoffLimit is the most bytes of handoff state a mod holds for the game
 // or for one player.
 constexpr size_t kHandoffLimit = 64 * 1024;
@@ -109,7 +113,8 @@ void WasmPlugin::ReportPlayers() {
   if (!GameOpen() || !instance_) {
     return;
   }
-  const auto revision = std::pair(gameinterop::ConnectionTracker::Revision(), host_.roles_revision);
+  const auto revision = std::tuple(gameinterop::ConnectionTracker::Revision(), host_.roles_revision,
+                                   host_.languages_revision);
   if (reported_ == revision) {
     return;
   }
@@ -254,6 +259,21 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
     }
     if (auto refused = Window(slot, sent.substr(space + 1)); !refused) {
       Log(refused.error());
+    }
+    return true;
+  }
+
+  if (line.starts_with(kLanguageCommand)) {
+    // A language report applies to the player across every running mod.
+    const auto tag = NormalizeLocale(line.substr(kLanguageCommand.size()));
+    if (!tag.empty() && host_.Language(slot) != tag) {
+      host_.languages[slot] = tag;
+      ++host_.languages_revision;
+      for (const auto& [name, plugin] : host_.plugins) {
+        if (plugin) {
+          plugin->OnPlayerLanguageChanged(slot, tag);
+        }
+      }
     }
     return true;
   }
@@ -428,11 +448,24 @@ wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
   return reply;
 }
 
+void WasmPlugin::OnPlayerLanguageChanged(int32_t slot, std::string_view language) {
+  if (auto diff = ui_.Relocalize(slot, language); diff.has_value()) {
+    ShowUi(slot, *diff);
+  }
+  if (!instance_ || !GameOpen()) {
+    return;
+  }
+  wasm::players::PlayerLanguageChangedEvent event;
+  event.set_player(slot);
+  event.set_language(std::string(language));
+  static_cast<void>(mod_.PlayerLanguageChanged(event));
+}
+
 std::expected<void, std::string> WasmPlugin::ApplyUi(const wasm::ui::UiRequest& request) {
   const auto slot = request.player();
   const auto previous = ui_.DocumentControl(slot);
   std::optional<ui::Change> stamped;
-  if (auto applied = ui_.Apply(slot, request.change(), &stamped); !applied) {
+  if (auto applied = ui_.Apply(slot, request.change(), &stamped, host_.Language(slot)); !applied) {
     return applied;
   }
   if (previous != ui_.DocumentControl(slot)) {
@@ -691,6 +724,11 @@ wasm::HostCalls PluginGame::Calls(bool game_open) {
 }
 
 void PluginGame::Describe(wasm::players::PlayersResponse& players) {
+  // Stamp every player's normalized language tag before applying roles.
+  for (auto& connection : *players.mutable_players()) {
+    connection.set_language(std::string(host_.Language(connection.player())));
+  }
+
   // Give each human the roles this mod's table lists for its connection, or
   // the humans' roles when it lists none. A stale entry gives nothing.
   auto table = host_.roles.find(plugin_.Slug());
@@ -820,6 +858,21 @@ std::expected<wasm::ReadFileBytesResponse, std::string> PluginGame::ReadFileByte
 
 std::expected<void, std::string> PluginGame::WriteFile(const wasm::WriteFileRequest& request) {
   return plugin_.Files().Write(request.path(), request.text());
+}
+
+std::expected<wasm::LocalizeResponse, std::string> PluginGame::Localize(
+    const wasm::LocalizeRequest& request) {
+  const auto lang =
+      request.player() >= 0 ? host_.Language(request.player()) : std::string_view("en");
+  const std::string_view fallback =
+      request.has_fallback() ? std::string_view(request.fallback()) : std::string_view{};
+  std::map<std::string, std::string> vars;
+  for (const auto& entry : request.variables()) {
+    vars.emplace(entry.key(), entry.value());
+  }
+  wasm::LocalizeResponse response;
+  response.set_text(plugin_.Locales().Resolve(lang, request.key(), vars, fallback));
+  return response;
 }
 
 void PluginGame::Impacted(const wasm::combat::ImpactEvent& event) {

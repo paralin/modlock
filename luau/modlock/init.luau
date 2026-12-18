@@ -1541,6 +1541,15 @@ export type KeyValue = {
 -- for Color) and do not coerce strings.
 export type EntityValue = { boolean: boolean } | { integer: number } | { number: number } | { text: string } | { vector: Vector } | { color: number }
 
+-- LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+-- template string.
+export type LocalizeVariable = {
+	-- key is the placeholder name without braces.
+	key: string,
+	-- value is the replacement text.
+	value: string,
+}
+
 -- InputEvent is one player's watched buttons that went down or up.
 export type InputEvent = {
 	-- player is the player who pressed.
@@ -2602,6 +2611,9 @@ export type Connection = {
 	-- away is true while the player's client is disconnected and the server
 	-- holds their seat for them to return.
 	away: boolean,
+	-- language is the player's normalized BCP-47 language tag (such as "en",
+	-- "es", "es-419", or "ja"), defaulting to "en".
+	language: string,
 }
 
 -- Connection holds the constructor of a Connection.
@@ -2617,8 +2629,35 @@ modlock.Connection = {
 		generation: number?,
 		roles: { ModRole }?,
 		away: boolean?,
+		language: string?,
 	}?): Connection
 		local value = wire.decode(schema, "Connection", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
+-- PlayerLanguageChangedEvent reports a player's effective language changing
+-- mid-session, such as when their client reports its language or they select
+-- a manual override.
+export type PlayerLanguageChangedEvent = {
+	-- player is the player's server slot.
+	player: Player,
+	-- language is the player's new normalized BCP-47 language tag.
+	language: string,
+}
+
+-- PlayerLanguageChangedEvent holds the constructor of a PlayerLanguageChangedEvent.
+modlock.PlayerLanguageChangedEvent = {
+	-- of returns a PlayerLanguageChangedEvent with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		player: Player?,
+		language: string?,
+	}?): PlayerLanguageChangedEvent
+		local value = wire.decode(schema, "PlayerLanguageChangedEvent", "")
 		for name, field in (fields or {}) :: { [string]: any } do
 			value[name] = field
 		end
@@ -3696,6 +3735,10 @@ export type Player = {
 	-- The host keeps each player's totals in memory and hands them on once,
 	-- when the player leaves or the mod stops; a bot keeps none.
 	addMetric: (self: Player, name: string, value: number, label: string?) -> boolean,
+	-- localize resolves a translation key from the mod's optional locales/*.json
+	-- catalog for the player's effective language (exact -> base -> en ->
+	-- fallback) with {name} and {s:name} placeholder interpolation.
+	localize: (self: Player, key: string, variables: { LocalizeVariable }?, fallback: string?) -> string?,
 	-- handoff replaces the handoff state for the player, such as the
 	-- panels their HUD shows. It lasts only through a reload of the mod in the
 	-- same game, in memory, as the game's does, and ends early when the player
@@ -4022,6 +4065,17 @@ end
 -- when the player leaves or the mod stops; a bot keeps none.
 function Player.addMetric(self: Player, name: string, value: number, label: string?): boolean
 	return call("AddMetric", "AddMetricRequest", { player = self, name = name, value = value, label = label }) ~= nil
+end
+
+-- localize resolves a translation key from the mod's optional locales/*.json
+-- catalog for the player's effective language (exact -> base -> en ->
+-- fallback) with {name} and {s:name} placeholder interpolation.
+function Player.localize(self: Player, key: string, variables: { LocalizeVariable }?, fallback: string?): string?
+	local response = call("Localize", "LocalizeRequest", { player = self, key = key, variables = variables, fallback = fallback }, "LocalizeResponse")
+	if response == nil then
+		return nil
+	end
+	return response.text
 end
 
 -- handoff replaces the handoff state for the player, such as the
@@ -5425,6 +5479,19 @@ schema.WriteFileRequest = {
 	{ number = 1, name = "path", kind = "string" },
 	{ number = 2, name = "text", kind = "string" },
 }
+schema.LocalizeVariable = {
+	{ number = 1, name = "key", kind = "string" },
+	{ number = 2, name = "value", kind = "string" },
+}
+schema.LocalizeRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "key", kind = "string" },
+	{ number = 3, name = "variables", kind = "message", repeated = true, message = "LocalizeVariable" },
+	{ number = 4, name = "fallback", kind = "string", optional = true },
+}
+schema.LocalizeResponse = {
+	{ number = 1, name = "text", kind = "string" },
+}
 schema.InputEvent = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "pressed", kind = "uint64" },
@@ -5845,6 +5912,11 @@ schema.Connection = {
 	{ number = 6, name = "generation", kind = "uint32" },
 	{ number = 7, name = "roles", kind = "enum", repeated = true, enum = ModRole },
 	{ number = 8, name = "away", kind = "bool" },
+	{ number = 9, name = "language", kind = "string" },
+}
+schema.PlayerLanguageChangedEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "language", kind = "string" },
 }
 schema.PawnResponse = {
 	{ number = 1, name = "pawn", kind = "message", optional = true, message = "Pawn" },
@@ -7354,6 +7426,9 @@ export type ModHandlers = {
 	-- whenever a player joins, finishes joining, goes away, returns or leaves,
 	-- so a mod lists players without a call.
 	playersChanged: (event: PlayersChangedEvent) -> (),
+	-- playerLanguageChanged reports a player's effective language changing
+	-- mid-session.
+	playerLanguageChanged: (event: PlayerLanguageChangedEvent) -> (),
 }
 
 -- events holds each Mod method's request, response and handler.
@@ -7395,6 +7470,7 @@ local events: { [string]: { request: string, response: string, handler: string }
 	PlayerReturned = { request = "PlayerReturnedEvent", response = "Empty", handler = "playerReturned" },
 	PlayerLeft = { request = "PlayerLeftEvent", response = "Empty", handler = "playerLeft" },
 	PlayersChanged = { request = "PlayersChangedEvent", response = "Empty", handler = "playersChanged" },
+	PlayerLanguageChanged = { request = "PlayerLanguageChangedEvent", response = "Empty", handler = "playerLanguageChanged" },
 }
 
 -- serveMod runs the encoded Call in bytes on handlers and returns the encoded
@@ -7771,6 +7847,7 @@ local launches: { (projectile: LaunchEvent) -> () } = {}
 local impacts: { (impact: ImpactEvent) -> () } = {}
 local landeds: { (landing: LandedEvent) -> () } = {}
 local settingChanges: { (player: Player, key: string, value: string) -> () } = {}
+local languageChanges: { (player: Player, language: string) -> () } = {}
 
 -- roster is the player list the host last reported, or nil before one.
 local roster: { Connection }? = nil
@@ -9009,6 +9086,12 @@ function modlock.onSettingChanged(handler: (player: Player, key: string, value: 
 	table.insert(settingChanges, handler)
 end
 
+-- onPlayerLanguageChanged calls handler when a player's effective language tag
+-- changes mid-session.
+function modlock.onPlayerLanguageChanged(handler: (player: Player, language: string) -> ())
+	table.insert(languageChanges, handler)
+end
+
 -- handlers delivers each event to the handlers the mod registered.
 local handlers: ModHandlers = {
 	start = function(event)
@@ -9310,6 +9393,11 @@ local handlers: ModHandlers = {
 	settingChanged = function(event)
 		for _, handler in settingChanges do
 			handler(event.player, event.key, event.value)
+		end
+	end,
+	playerLanguageChanged = function(event)
+		for _, handler in languageChanges do
+			handler(event.player, event.language)
 		end
 	end,
 

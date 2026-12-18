@@ -824,6 +824,9 @@ type Connection struct {
 	// Away is true while the player's client is disconnected and the server
 	// holds their seat for them to return.
 	Away bool `protobuf:"varint,8,opt,name=away,proto3" json:"away,omitempty"`
+	// Language is the player's normalized BCP-47 language tag (such as "en",
+	// "es", "es-419", or "ja"), defaulting to "en".
+	Language string `protobuf:"bytes,9,opt,name=language,proto3" json:"language,omitempty"`
 }
 
 func (x *Connection) Reset() {
@@ -886,6 +889,44 @@ func (x *Connection) GetAway() bool {
 		return x.Away
 	}
 	return false
+}
+
+func (x *Connection) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+// PlayerLanguageChangedEvent reports a player's effective language changing
+// mid-session, such as when their client reports its language or they select
+// a manual override.
+type PlayerLanguageChangedEvent struct {
+	unknownFields []byte
+	// Player is the player's server slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Language is the player's new normalized BCP-47 language tag.
+	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+}
+
+func (x *PlayerLanguageChangedEvent) Reset() {
+	*x = PlayerLanguageChangedEvent{}
+}
+
+func (*PlayerLanguageChangedEvent) ProtoMessage() {}
+
+func (x *PlayerLanguageChangedEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *PlayerLanguageChangedEvent) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
 }
 
 // RolesTable gives each connected player their roles in one mod. Each table
@@ -2993,6 +3034,7 @@ func (m *Connection) CloneVT() *Connection {
 	r.Ready = m.Ready
 	r.Generation = m.Generation
 	r.Away = m.Away
+	r.Language = m.Language
 	r.Roles = protobuf_go_lite.CloneSlice(m.Roles)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -3001,6 +3043,23 @@ func (m *Connection) CloneVT() *Connection {
 }
 
 func (m *Connection) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlayerLanguageChangedEvent) CloneVT() *PlayerLanguageChangedEvent {
+	if m == nil {
+		return (*PlayerLanguageChangedEvent)(nil)
+	}
+	r := new(PlayerLanguageChangedEvent)
+	r.Player = m.Player
+	r.Language = m.Language
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlayerLanguageChangedEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -4098,11 +4157,37 @@ func (this *Connection) EqualVT(that *Connection) bool {
 	if this.Away != that.Away {
 		return false
 	}
+	if this.Language != that.Language {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
 func (this *Connection) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*Connection)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlayerLanguageChangedEvent) EqualVT(that *PlayerLanguageChangedEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Language != that.Language {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlayerLanguageChangedEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlayerLanguageChangedEvent)
 	if !ok {
 		return false
 	}
@@ -6109,6 +6194,11 @@ func (x *Connection) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("away")
 		s.WriteBool(x.Away)
 	}
+	if x.Language != "" || s.HasField("language") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("language")
+		s.WriteString(x.Language)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -6158,12 +6248,65 @@ func (x *Connection) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "away":
 			s.AddField("away")
 			x.Away = s.ReadBool()
+		case "language":
+			s.AddField("language")
+			x.Language = s.ReadString()
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the Connection from JSON.
 func (x *Connection) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlayerLanguageChangedEvent message to JSON.
+func (x *PlayerLanguageChangedEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Language != "" || s.HasField("language") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("language")
+		s.WriteString(x.Language)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlayerLanguageChangedEvent to JSON.
+func (x *PlayerLanguageChangedEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlayerLanguageChangedEvent message from JSON.
+func (x *PlayerLanguageChangedEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "language":
+			s.AddField("language")
+			x.Language = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlayerLanguageChangedEvent from JSON.
+func (x *PlayerLanguageChangedEvent) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -9604,6 +9747,11 @@ func (m *Connection) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Language) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Language)
+		i--
+		dAtA[i] = 0x4a
+	}
 	if m.Away {
 		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Away)
 		i--
@@ -9638,6 +9786,48 @@ func (m *Connection) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.SteamId))
 		i--
 		dAtA[i] = 0x10
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlayerLanguageChangedEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlayerLanguageChangedEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlayerLanguageChangedEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Language) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Language)
+		i--
+		dAtA[i] = 0x12
 	}
 	if m.Player != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
@@ -12109,6 +12299,19 @@ func (m *Connection) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Generation)
 	n += protobuf_go_lite.SizeVarintPacked(1, m.Roles)
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.Away)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Language)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlayerLanguageChangedEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Language)
 	n += len(m.unknownFields)
 	return n
 }
@@ -13122,10 +13325,35 @@ func (x *Connection) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "away")
 		protobuf_go_lite.TextWriteBool(&sb, x.Away)
 	}
+	if x.Language != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "language")
+		protobuf_go_lite.TextWriteString(&sb, x.Language)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *Connection) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlayerLanguageChangedEvent) MarshalProtoText() string {
+	if x == nil {
+		return "PlayerLanguageChangedEvent {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlayerLanguageChangedEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Language != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "language")
+		protobuf_go_lite.TextWriteString(&sb, x.Language)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlayerLanguageChangedEvent) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -14979,6 +15207,78 @@ func (m *Connection) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Away = bool(v)
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Language", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Language = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlayerLanguageChangedEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlayerLanguageChangedEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlayerLanguageChangedEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Language", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Language = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

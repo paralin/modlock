@@ -89,6 +89,7 @@ const interfaces = new Interfaces({
       $.Schedule(seconds, callback)
     },
     Localize: (token: string, panel: object) => $.Localize(token, panel),
+    Language: () => (typeof $.Language === 'function' ? $.Language() : ''),
   },
   layer: root,
   command: (line) => $.DispatchEvent('CitadelConCommand', line),

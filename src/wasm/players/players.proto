@@ -265,6 +265,21 @@ message Connection {
   // Away is true while the player's client is disconnected and the server
   // holds their seat for them to return.
   bool away = 8;
+
+  // Language is the player's normalized BCP-47 language tag (such as "en",
+  // "es", "es-419", or "ja"), defaulting to "en".
+  string language = 9;
+}
+
+// PlayerLanguageChangedEvent reports a player's effective language changing
+// mid-session, such as when their client reports its language or they select
+// a manual override.
+message PlayerLanguageChangedEvent {
+  // Player is the player's server slot.
+  int32 player = 1;
+
+  // Language is the player's new normalized BCP-47 language tag.
+  string language = 2;
 }
 
 // ModRole identifies a player's role for running mods.

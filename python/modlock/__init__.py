@@ -1918,6 +1918,18 @@ class EntityValue:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class LocalizeVariable:
+    """LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+    template string.
+    """
+
+    # key is the placeholder name without braces.
+    key: str = ""
+    # value is the replacement text.
+    value: str = ""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class InputEvent:
     """InputEvent is one player's watched buttons that went down or up."""
 
@@ -2831,6 +2843,9 @@ class Connection:
     # away is true while the player's client is disconnected and the server
     # holds their seat for them to return.
     away: bool = False
+    # language is the player's normalized BCP-47 language tag (such as "en",
+    # "es", "es-419", or "ja"), defaulting to "en".
+    language: str = ""
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
@@ -2838,6 +2853,26 @@ class Connection:
         value it has when the host's message omits it.
         """
         return dataclasses.replace(wire.decode(_SCHEMA, "Connection", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class PlayerLanguageChangedEvent:
+    """PlayerLanguageChangedEvent reports a player's effective language changing
+    mid-session, such as when their client reports its language or they select
+    a manual override.
+    """
+
+    # player is the player's server slot.
+    player: Player
+    # language is the player's new normalized BCP-47 language tag.
+    language: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a PlayerLanguageChangedEvent with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "PlayerLanguageChangedEvent", b""), **fields)
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -3798,6 +3833,16 @@ class Player:
         when the player leaves or the mod stops; a bot keeps none.
         """
         return _call("AddMetric", "AddMetricRequest", {"player": self, "name": name, "value": value, "label": label}) is not None
+
+    def localize(self, key: str, variables: list[LocalizeVariable] | None = None, fallback: str | None = None) -> str | None:
+        """localize resolves a translation key from the mod's optional locales/*.json
+        catalog for the player's effective language (exact -> base -> en ->
+        fallback) with {name} and {s:name} placeholder interpolation.
+        """
+        response = _call("Localize", "LocalizeRequest", {"player": self, "key": key, "variables": variables, "fallback": fallback}, "LocalizeResponse")
+        if response is None:
+            return None
+        return response["text"]
 
     def handoff(self, text: str) -> bool:
         """handoff replaces the handoff state for the player, such as the
@@ -5127,6 +5172,28 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "text", "string"),
         ],
     ),
+    "LocalizeVariable": (
+        LocalizeVariable,
+        [
+            wire.Field(1, "key", "string"),
+            wire.Field(2, "value", "string"),
+        ],
+    ),
+    "LocalizeRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "key", "string"),
+            wire.Field(3, "variables", "message", repeated=True, message="LocalizeVariable"),
+            wire.Field(4, "fallback", "string", optional=True),
+        ],
+    ),
+    "LocalizeResponse": (
+        None,
+        [
+            wire.Field(1, "text", "string"),
+        ],
+    ),
     "InputEvent": (
         InputEvent,
         [
@@ -5783,6 +5850,14 @@ _SCHEMA: wire.Schema = {
             wire.Field(6, "generation", "uint32"),
             wire.Field(7, "roles", "enum", repeated=True, enum=_ModRole),
             wire.Field(8, "away", "bool"),
+            wire.Field(9, "language", "string"),
+        ],
+    ),
+    "PlayerLanguageChangedEvent": (
+        PlayerLanguageChangedEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "language", "string"),
         ],
     ),
     "PawnResponse": (
@@ -7603,6 +7678,7 @@ _EVENTS: dict[str, tuple[str, str, str]] = {
     "PlayerReturned": ("PlayerReturnedEvent", "Empty", "player_returned"),
     "PlayerLeft": ("PlayerLeftEvent", "Empty", "player_left"),
     "PlayersChanged": ("PlayersChangedEvent", "Empty", "players_changed"),
+    "PlayerLanguageChanged": ("PlayerLanguageChangedEvent", "Empty", "player_language_changed"),
 }
 
 
@@ -7758,6 +7834,7 @@ _launches: list[Callable[[LaunchEvent], object]] = []
 _impacts: list[Callable[[ImpactEvent], object]] = []
 _landeds: list[Callable[[LandedEvent], object]] = []
 _setting_changes: list[Callable[[Player, str, str], object]] = []
+_language_changes: list[Callable[[Player, str], object]] = []
 
 _spawns: list[Callable[[Player, Pawn], object]] = []
 
@@ -8994,6 +9071,16 @@ def on_setting_changed[F: Callable[[Player, str, str], object]](handler: F) -> F
     return handler
 
 
+def on_player_language_changed(
+    handler: Callable[[Player, str], object],
+) -> Callable[[Player, str], object]:
+    """on_player_language_changed calls handler when a player's effective
+    language tag changes mid-session.
+    """
+    _language_changes.append(handler)
+    return handler
+
+
 def _start(event: StartEvent) -> StartResult:
     for handler in _starts:
         handler(event.args)
@@ -9311,6 +9398,11 @@ def _setting_changed(event: SettingChangedEvent) -> None:
         handler(event.player, event.key, event.value)
 
 
+def _player_language_changed(event: PlayerLanguageChangedEvent) -> None:
+    for handler in _language_changes:
+        handler(event.player, event.language)
+
+
 # _generations holds each slot's connection generation in the last player
 # list, so a new connection in a slot gets a new Player.
 _generations: dict[int, int] = {}
@@ -9401,6 +9493,7 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "impact": _impact,
     "landed": _landed,
     "setting_changed": _setting_changed,
+    "player_language_changed": _player_language_changed,
     "players_changed": _players_changed,
     "player_joined": _player_joined,
     "player_away": _player_away,
