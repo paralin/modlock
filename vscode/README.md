@@ -8,7 +8,7 @@ runs it in a sandbox. This extension puts the whole loop in the editor: make a
 mod, play it, see what players see, and publish it.
 
 [Deadlock]: https://store.steampowered.com/app/1422450/Deadlock/
-[Modlock]: https://paralin.github.io/modlock/
+[Modlock]: https://docs.hyperline.gg/
 
 ## Make a mod
 

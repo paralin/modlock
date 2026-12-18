@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#getting-started">Install</a> ·
-  <a href="https://paralin.github.io/modlock/">Documentation</a> ·
+  <a href="https://docs.hyperline.gg/">Documentation</a> ·
   <a href="examples">Examples</a> ·
   <a href="https://discord.gg/DCErWrCFvh">Discord</a> ·
   <a href="https://hyperline.gg">hyperline.gg</a>
@@ -43,10 +43,10 @@ command('hello', (player) => {
 
 | Language               | Guide                                                                | Example                                           |
 | ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------- |
-| TypeScript, JavaScript | [TypeScript](https://paralin.github.io/modlock/languages/typescript) | [`arena`](examples/arena)                         |
-| Luau                   | [Luau](https://paralin.github.io/modlock/languages/luau)             | [`bounty`](examples/bounty)                       |
-| Python                 | [Python](https://paralin.github.io/modlock/languages/python)         | [`hero-build-python`](examples/hero-build-python) |
-| Go                     | [Go](https://paralin.github.io/modlock/languages/go)                 | [`race`](examples/race)                           |
+| TypeScript, JavaScript | [TypeScript](https://docs.hyperline.gg/languages/typescript) | [`arena`](examples/arena)                         |
+| Luau                   | [Luau](https://docs.hyperline.gg/languages/luau)             | [`bounty`](examples/bounty)                       |
+| Python                 | [Python](https://docs.hyperline.gg/languages/python)         | [`hero-build-python`](examples/hero-build-python) |
+| Go                     | [Go](https://docs.hyperline.gg/languages/go)                 | [`race`](examples/race)                           |
 
 ## Getting started
 
@@ -75,7 +75,7 @@ npm install --save-dev @modlock/modlock
 
 With a local npm install, prefix each Modlock command with `npx`, as in
 `npx modlock new`. For manual downloads or help with your `PATH`, see
-[Install](https://paralin.github.io/modlock/start/install).
+[Install](https://docs.hyperline.gg/start/install).
 
 ### Run your first mod
 
@@ -93,25 +93,25 @@ through Steam. Type `/hello` in chat, change the reply in your editor and save.
 Type `/hello` again to see your change without restarting the game. On a
 computer without Deadlock, you can try the command in the terminal instead.
 
-[Your first mod](https://paralin.github.io/modlock/start/first-mod) explains
+[Your first mod](https://docs.hyperline.gg/start/first-mod) explains
 the generated files and how live reload works. For a complete game mode, try
 [`arena`](examples/arena) in TypeScript, [`bounty`](examples/bounty) in Luau or
 [`race`](examples/race) in Go. You'll find more in [`examples`](examples).
 
 ## Documentation
 
-Choose a language in the [documentation](https://paralin.github.io/modlock/).
+Choose a language in the [documentation](https://docs.hyperline.gg/).
 The site remembers your choice as you move between pages and shows samples in
 that language where available.
 
 | Section                                                             | What you'll find                                                  |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [Start](https://paralin.github.io/modlock/start/install)            | Install Modlock and build your first game mode.                   |
-| [Languages](https://paralin.github.io/modlock/languages/typescript) | Set up your editor and use each language's library.               |
-| [Guides](https://paralin.github.io/modlock/guides/events)           | Handle events, manage players, schedule timers and place objects. |
-| [Mechanics](https://paralin.github.io/modlock/mechanics/ready-up)   | Adapt a countdown, a scoring system or a race for your own mode.  |
-| [Reference](https://paralin.github.io/modlock/reference/cli)        | Look up commands, manifest fields and publishing options.         |
-| [Internals](https://paralin.github.io/modlock/internals/protocol)   | Explore the protocol, build from source or write a native plugin. |
+| [Start](https://docs.hyperline.gg/start/install)            | Install Modlock and build your first game mode.                   |
+| [Languages](https://docs.hyperline.gg/languages/typescript) | Set up your editor and use each language's library.               |
+| [Guides](https://docs.hyperline.gg/guides/events)           | Handle events, manage players, schedule timers and place objects. |
+| [Mechanics](https://docs.hyperline.gg/mechanics/ready-up)   | Adapt a countdown, a scoring system or a race for your own mode.  |
+| [Reference](https://docs.hyperline.gg/reference/cli)        | Look up commands, manifest fields and publishing options.         |
+| [Internals](https://docs.hyperline.gg/internals/protocol)   | Explore the protocol, build from source or write a native plugin. |
 
 The site's source is in [`docs`](docs). To serve the site locally, run
 `bun install` and `bun run dev` there.

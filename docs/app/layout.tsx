@@ -8,14 +8,21 @@ import { LanguageSelect } from '@/components/language'
 import { Logo } from '@/components/logo'
 import { Provider } from '@/components/provider'
 import { defaultLanguage, restoreScript } from '@/lib/language'
-import { repositoryUrl, siteDescription, siteName } from '@/lib/site'
+import {
+  homeTitle,
+  repositoryUrl,
+  siteDescription,
+  siteName,
+  siteUrl,
+} from '@/lib/site'
 import { source } from '@/lib/source'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-code' })
 
 export const metadata: Metadata = {
-  title: { default: siteName, template: `%s | ${siteName}` },
+  metadataBase: new URL(siteUrl),
+  title: { default: homeTitle, template: `%s | ${siteName}` },
   description: siteDescription,
 }
 

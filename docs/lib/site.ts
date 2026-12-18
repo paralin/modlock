@@ -1,6 +1,12 @@
 /** siteName is the product's name, shown in the navigation and page titles. */
 export const siteName = 'Modlock'
 
+/** homeTitle is the home page title shown in search results and browser tabs. */
+export const homeTitle = 'Make Deadlock mods with Modlock'
+
+/** siteUrl is the canonical origin where the documentation is served. */
+export const siteUrl = 'https://docs.hyperline.gg'
+
 /** siteDescription is the one-line summary search engines show. */
 export const siteDescription =
   'Custom game modes for Deadlock, in a language you already know.'

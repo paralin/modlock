@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation'
 import { getMDXComponents } from '@/components/mdx'
 import {
   basePath,
+  homeTitle,
   markdownRoute,
   markdownSegments,
   repository,
@@ -83,10 +84,16 @@ export function generateStaticParams() {
 export async function generateMetadata(
   props: PageProps<'/[[...slug]]'>,
 ): Promise<Metadata> {
+  // Resolve the requested page and emit its title and canonical URL.
   const { slug } = await props.params
   const page = source.getPage(slug)
   if (!page) {
     notFound()
   }
-  return { title: page.data.title, description: page.data.description }
+  const home = page.slugs.length === 0
+  return {
+    title: home ? { absolute: homeTitle } : page.data.title,
+    description: page.data.description,
+    alternates: { canonical: page.url },
+  }
 }
