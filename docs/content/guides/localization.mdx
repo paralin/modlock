@@ -1,0 +1,148 @@
+---
+title: Localization
+description: Add optional multi-language support to your mod with locales/*.json catalogs.
+---
+
+Multi-language support in Modlock is optional. Mods without a `locales/`
+directory build, check, and run unchanged with zero overhead.
+
+To localize a mod, add UTF-8 JSON catalogs under `locales/` named by canonical
+BCP-47 language tag (for example `locales/en.json`, `locales/es.json`, and
+`locales/ja.json`). Each file is a flat JSON object mapping keys to template
+strings:
+
+```json
+{
+  "welcome.heading": "Welcome",
+  "welcome.step": "Step {step} of {total}"
+}
+```
+
+`modlock build` validates `locales/` and ships it in `build/locales/` without
+creating a client content addon. Missing keys in secondary locales are allowed:
+at runtime, lookups follow the silent fallback chain:
+
+1. Exact player language (for example `es-419`)
+2. Base language subtag (`es`)
+3. English (`en`)
+4. The caller's inline fallback text (or the raw key if omitted)
+
+## Resolving strings in code
+
+Use `t` (TypeScript) or `localize` (Go, TypeScript, Luau, Python) to format
+strings for a player's language, and `onPlayerLanguageChanged` to react if a
+player switches language mid-session.
+
+<Samples>
+
+```ts
+import { onPlayerJoined, onPlayerLanguageChanged, t } from 'modlock'
+
+onPlayerJoined((event) => {
+  const player = event.connection.player
+  player.chat(t(player, 'welcome.step', { step: '1', total: '3' }, 'Step 1 of 3'))
+})
+
+onPlayerLanguageChanged((player, language) => {
+  player.chat(t(player, 'welcome.heading', undefined, 'Welcome'))
+})
+```
+
+```luau
+local modlock = require("modlock")
+
+modlock.onPlayerJoined(function(event)
+	local player = event.connection.player
+	local text = player:localize("welcome.step", {
+		{ key = "step", value = "1" },
+		{ key = "total", value = "3" },
+	}, "Step 1 of 3")
+	if text then
+		player:chat(text)
+	end
+end)
+
+modlock.onPlayerLanguageChanged(function(player, language)
+	local text = player:localize("welcome.heading", nil, "Welcome")
+	if text then
+		player:chat(text)
+	end
+end)
+```
+
+```python
+import modlock
+
+@modlock.on_player_joined
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    player = event.connection.player
+    text = player.localize(
+        "welcome.step",
+        [
+            modlock.LocalizeVariable(key="step", value="1"),
+            modlock.LocalizeVariable(key="total", value="3"),
+        ],
+        "Step 1 of 3",
+    )
+    if text:
+        player.chat(text)
+
+@modlock.on_player_language_changed
+def language_changed(player: modlock.Player, language: str) -> None:
+    text = player.localize("welcome.heading", None, "Welcome")
+    if text:
+        player.chat(text)
+```
+
+```go
+package main
+
+import "github.com/paralin/modlock/mod"
+
+func init() {
+	mod.OnPlayerJoined(func(event *mod.PlayerJoinedEvent) {
+		player := mod.PlayerOf(event.GetConnection().GetPlayer())
+		fallback := "Step 1 of 3"
+		text, err := player.Localize("welcome.step", []*mod.LocalizeVariable{
+			{Key: "step", Value: "1"},
+			{Key: "total", Value: "3"},
+		}, &fallback)
+		if err == nil {
+			_ = player.Chat(text)
+		}
+	})
+
+	mod.OnPlayerLanguageChanged(func(player mod.Player, language string) {
+		fallback := "Welcome"
+		if text, err := player.Localize("welcome.heading", nil, &fallback); err == nil {
+			_ = player.Chat(text)
+		}
+	})
+}
+```
+
+</Samples>
+
+## Declarative UI tokens and stock precedence
+
+When a UI `Node` (or `LayoutBinding`) sets `token` (such as
+`"#welcome.heading"`) and `variables`, the Modlock host checks whether the mod's
+`locales/` catalog defines that key:
+
+- **Mod catalog key:** Resolved on the server for that player's language. When
+  the player switches language mid-session, the host re-projects active HUD
+  nodes immediately without waiting on the mod.
+- **Stock game token:** Tokens not in the mod's catalog (such as
+  `#Citadel_HeroName_Haze`) pass through untouched to Panorama's `$.Localize`.
+
+## Checking and scaffolding catalogs
+
+Use `modlock locales` to check coverage, catch placeholder mismatches, and keep
+target catalogs in sync with `locales/en.json`:
+
+```sh
+modlock locales init es        # create locales/es.json from locales/en.json
+modlock locales check          # report coverage, missing/extra keys, and placeholder mismatches
+modlock locales check --strict # also fail on missing keys (for CI)
+modlock locales sync ja        # add new keys from locales/en.json into locales/ja.json
+```

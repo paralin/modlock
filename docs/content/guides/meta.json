@@ -17,6 +17,7 @@
     "layouts",
     "client-content",
     "files",
+    "localization",
     "camera",
     "controllers"
   ]
