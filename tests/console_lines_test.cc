@@ -64,6 +64,18 @@ TEST(ConsoleLines, ModsChangeTheGameButNotWhatSurroundsIt) {
             "test_randomchance is an engine process control, which a mod may not run");
   EXPECT_EQ(RefuseConsoleLine("script_reload_code x"),
             "script_reload_code is a script VM control, which a mod may not run");
+  EXPECT_EQ(RefuseConsoleLine("script print(1)"),
+            "script is a script VM control, which a mod may not run");
+
+  // Control whitespace and mid-token quotes cannot hide a refused command name.
+  EXPECT_EQ(RefuseConsoleLine("\fexec server.cfg"),
+            "a console line may not contain control characters");
+  EXPECT_EQ(RefuseConsoleLine("\vexec server.cfg"),
+            "a console line may not contain control characters");
+  EXPECT_EQ(RefuseConsoleLine("ent_create\"point_servercommand\""),
+            "ent_create is an entity command outside a mod's checks, which a mod may not run");
+  EXPECT_EQ(RefuseConsoleLine("host_writeconfig\"out.cfg\""),
+            "host_writeconfig is an engine file control, which a mod may not run");
 
   // A setter is refused when the variable it names is, and give when the
   // entity it names is; with an allowed name each runs.

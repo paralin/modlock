@@ -86,7 +86,10 @@ Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
       limits_(limits),
       host_call_(std::move(host_call)),
       store_(runtime.Engine()) {
-  store_.limiter(limits_.memory_bytes, -1, -1, -1, -1);
+  // Bound linear memory, table elements, instances, tables and memories so a
+  // mod cannot exceed limits_.memory_bytes via multiple linear memories or
+  // unbounded table growth.
+  store_.limiter(limits_.memory_bytes, 65536, 1, 16, 1);
 
   // The epoch deadline arrives no sooner than the budget can be spent, since
   // the thread uses at most one second of processor time per second. A call

@@ -139,6 +139,7 @@ constexpr auto kRules = std::to_array<Rule>({
     {"ent_call", false, Family::kEntities},
     {"firetarget", false, Family::kEntities},
     // The script VM: script files and the debugger.
+    {"script", false, Family::kScripts},
     {"script_", true, Family::kScripts},
 });
 
@@ -196,7 +197,7 @@ ConsoleCommand Command(std::string_view text) {
     }
     return {text.substr(1, close - 1), Trim(text.substr(close + 1))};
   }
-  auto end = kBreaks.contains(text.front()) ? 1 : text.find_first_of(" \t{}()':");
+  auto end = kBreaks.contains(text.front()) ? 1 : text.find_first_of(" \t{}()':\"");
   end = std::min(end, text.size());
   return {text.substr(0, end), Trim(text.substr(end))};
 }
@@ -244,6 +245,11 @@ std::vector<ConsoleCommand> SplitConsoleLine(std::string_view line) {
 }
 
 std::string RefuseConsoleLine(std::string_view line) {
+  for (unsigned char c : line) {
+    if ((c < 0x20 && c != '\t' && c != '\r' && c != '\n') || c == 0x7f) {
+      return "a console line may not contain control characters";
+    }
+  }
   for (const auto& command : SplitConsoleLine(line)) {
     const auto name = Lower(command.name);
     if (name == "tv_record" && !BareName(command.arguments)) {

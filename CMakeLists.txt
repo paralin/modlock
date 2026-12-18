@@ -466,12 +466,12 @@ else()
 endif()
 string(REPLACE arm64 aarch64 wasmtime_cli_platform ${wasi_sdk_platform})
 set(wasmtime_cli_hashes
-  aarch64-linux ca14988c6da3d92512bd9c3bad6cbd06b1f5743b6911a9e709f1a6fa30637d7f
-  aarch64-macos ea5a79261caa39819b863fd850879428cf90548353e1e5cf9bcbcc4e7addf2c1
-  aarch64-windows e3a5cf6a18b9af5e922f5e3434711278311b58da010765d9bb5b7885a1bf2095
-  x86_64-linux a4d6e9e3a5a60f527cf7793d674c48930c80c2e8977995b8a275cad3254b9322
-  x86_64-macos b24513efff6a5dbeb196e2a01097ba632a8b0ea1563ba297ada26ceb3aa067d9
-  x86_64-windows c95a3925acde6398808baabe5ad13d0b1df02b004bc256c00cf8e2a36daccea8)
+  aarch64-linux ad5dae562d7463387d55d68222604c8e3f36f8aa3496d8f9d032dabd46059c57
+  aarch64-macos 5f277605d254c4592847412eb0d48ddc33e9b098508d9308c745d962874ccb5c
+  aarch64-windows 8762c2f2450e4b21034130f158b2ad0a569d57451173f2b732b56257df202e64
+  x86_64-linux 867b5220e10a53ede88101008873b8c3904cd17e09190b564e97bd83e1550d8d
+  x86_64-macos d6d008feeef8ceb2fd879fd34aef328411d41f69b328fc586c407e8545dcebfc
+  x86_64-windows 8b576915ba7ad4dda44ecb9dbba85de86a1c5c2f30f879d5d3324eb8949469e4)
 list(FIND wasmtime_cli_hashes ${wasmtime_cli_platform} wasmtime_cli_index)
 math(EXPR wasmtime_cli_index "${wasmtime_cli_index} + 1")
 list(GET wasmtime_cli_hashes ${wasmtime_cli_index} wasmtime_cli_hash)

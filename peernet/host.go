@@ -560,9 +560,22 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 // while a large map that keeps arriving takes as long as it needs.
 const contentQuiet = time.Minute
 
-// errContentName reports content from a host with a file name
-// check.ContentName refuses.
-var errContentName = errors.New("the host's content has a file outside an addon")
+// maxContentBytes, maxContentFileBytes, and maxContentFiles cap the RAM an
+// untrusted host's Content stream can allocate in FetchContent.
+const (
+	maxContentBytes     uint64 = 1 << 30
+	maxContentFileBytes uint64 = 512 << 20
+	maxContentFiles            = 4096
+)
+
+var (
+	// errContentName reports content from a host with a file name
+	// check.ContentName refuses.
+	errContentName = errors.New("the host's content has a file outside an addon")
+	// errContentLimit reports content from a host that exceeds FetchContent's
+	// byte or file count caps.
+	errContentLimit = errors.New("the host's content exceeds the size limit")
+)
 
 // FetchContent returns the content addons of the session the host serves, as
 // session.ReadContent read them on the host: each mod's compiled Panorama
@@ -600,14 +613,21 @@ func FetchContent(ctx context.Context, host SRPCSessionClient, session uint64, p
 		quiet.Reset(contentQuiet)
 		file := files[part.GetPath()]
 		if file == nil {
+			if len(files) >= maxContentFiles {
+				return nil, errContentLimit
+			}
 			if _, err := check.ContentName(part.GetPath()); err != nil {
 				return nil, errors.Wrap(errContentName, err.Error())
 			}
 			file = &fstest.MapFile{Mode: 0o644}
 			files[part.GetPath()] = file
 		}
+		chunk := uint64(len(part.GetData()))
+		if uint64(len(file.Data))+chunk > maxContentFileBytes || received+chunk > maxContentBytes {
+			return nil, errContentLimit
+		}
 		file.Data = append(file.Data, part.GetData()...)
-		received += uint64(len(part.GetData()))
+		received += chunk
 		if progress != nil {
 			progress(received)
 		}

@@ -8,6 +8,8 @@ import (
 	"embed"
 	"net/http"
 	"os"
+
+	"github.com/paralin/modlock/session"
 )
 
 // webSources keeps Studio's page and protocol together when vendoring.
@@ -27,5 +29,11 @@ func Handler(page string, assets *Assets, render *Render) http.Handler {
 		render.routes(mux)
 	}
 	mux.Handle("GET /", http.FileServerFS(os.DirFS(page)))
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if !session.Loopback(req) || !session.SameOrigin(req) {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
 }

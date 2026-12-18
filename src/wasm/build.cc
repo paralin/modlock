@@ -54,20 +54,48 @@ const step::StepEngine& Steps() {
   return engine;
 }
 
+// ContainedPath resolves relative inside root, rejecting empty names, root
+// prefixes (including Windows drive-relative and root-relative paths), ".."
+// segments, and symlink escapes outside root.
+std::expected<std::filesystem::path, std::string> ContainedPath(const std::filesystem::path& root,
+                                                                std::string_view name,
+                                                                std::string_view label) {
+  if (name.empty()) {
+    return std::unexpected("the manifest names no " + std::string(label));
+  }
+  const std::filesystem::path relative(name);
+  if (relative.is_absolute() || relative.has_root_name() || relative.has_root_directory() ||
+      std::ranges::find(relative, std::filesystem::path("..")) != relative.end()) {
+    return std::unexpected("the " + std::string(label) + " " + std::string(name) +
+                           " lies outside the build");
+  }
+  std::error_code ec;
+  const auto base = std::filesystem::weakly_canonical(root, ec);
+  if (ec) {
+    return std::unexpected("cannot resolve build root: " + ec.message());
+  }
+  const auto target = std::filesystem::weakly_canonical(base / relative, ec);
+  if (ec) {
+    return std::unexpected("cannot resolve " + std::string(label) + ": " + ec.message());
+  }
+  const auto [base_it, target_it] =
+      std::mismatch(base.begin(), base.end(), target.begin(), target.end());
+  if (base_it != base.end() || target_it == target.end()) {
+    return std::unexpected("the " + std::string(label) + " " + std::string(name) +
+                           " lies outside the build");
+  }
+  return target;
+}
+
 // ReadStep compiles the step module at the relative path name inside the
 // build at path.
 std::expected<step::StepModule, std::string> ReadStep(const std::filesystem::path& path,
                                                       const std::string& name) {
-  // The module must lie inside the build.
-  const std::filesystem::path relative(name);
-  if (name.empty()) {
-    return std::unexpected("the manifest's movement names no step module");
+  auto target = ContainedPath(path, name, "step module");
+  if (!target) {
+    return std::unexpected(target.error());
   }
-  if (relative.is_absolute() ||
-      std::ranges::find(relative, std::filesystem::path("..")) != relative.end()) {
-    return std::unexpected("the step module " + name + " lies outside the build");
-  }
-  auto bytes = ReadFile(path / relative);
+  auto bytes = ReadFile(*target);
   if (!bytes) {
     return std::unexpected(bytes.error());
   }
@@ -125,13 +153,21 @@ std::expected<Build, std::string> ReadBuild(const std::filesystem::path& path,
   if (!IsSlug(manifest.slug())) {
     return std::unexpected(manifest_path.string() + ": invalid slug");
   }
-  auto entry = ReadFile(path / manifest.entry());
+  auto entry_path = ContainedPath(path, manifest.entry(), "entry");
+  if (!entry_path) {
+    return std::unexpected(entry_path.error());
+  }
+  auto entry = ReadFile(*entry_path);
   if (!entry) {
     return std::unexpected(entry.error());
   }
   Build build{.name = manifest.slug(), .path = path, .data = path / "data"};
   if (manifest.movement().model() == wasm::Movement::MODEL_QUAKEWORLD) {
-    auto collision = ReadFile(path / "maps" / (manifest.map() + ".bsp"));
+    auto map_path = ContainedPath(path / "maps", manifest.map() + ".bsp", "map");
+    if (!map_path) {
+      return std::unexpected(map_path.error());
+    }
+    auto collision = ReadFile(*map_path);
     if (!collision) {
       return std::unexpected(collision.error());
     }

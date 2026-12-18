@@ -66,6 +66,9 @@ func (r *Render) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/render/shot/{index}", r.shot)
 }
 
+// maxShotBytes caps one rendered shot payload accepted by POST /api/render/shot/{index}.
+const maxShotBytes = 64 << 20
+
 // shot saves one shot's answer.
 func (r *Render) shot(w http.ResponseWriter, req *http.Request) {
 	// Read which shot and its answer.
@@ -74,7 +77,7 @@ func (r *Render) shot(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "no such shot", http.StatusNotFound)
 		return
 	}
-	body, err := io.ReadAll(req.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxShotBytes))
 	result := &ShotResult{}
 	if err == nil {
 		err = result.UnmarshalVT(body)
