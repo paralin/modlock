@@ -72,6 +72,7 @@ func main() {
 			versionCommand(),
 		}, tools(
 			studioCommand(out),
+			localesCommand(),
 			panoramaCommand(out),
 			vpkCommand(out),
 			kv3Command(),

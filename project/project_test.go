@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/src/wasm"
 )
 
@@ -66,5 +67,45 @@ func TestManifestRoundTrip(t *testing.T) {
 	}
 	if strings.Contains(string(built), "language") {
 		t.Fatalf("built %s names the language", built)
+	}
+}
+
+// TestShipDirLocales checks that locales/ is optional (absent leaves no
+// build/locales/) and ships unchanged into build/locales/ when present.
+func TestShipDirLocales(t *testing.T) {
+	dir := t.TempDir()
+	p := &Project{Dir: dir, Manifest: &wasm.Manifest{Slug: "demo", Version: "0.1.0", Language: wasm.Manifest_LANGUAGE_TYPESCRIPT}}
+	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.shipDir(check.LocalesDir); err != nil {
+		t.Fatalf("shipDir on absent locales failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(p.Output(), check.LocalesDir)); !os.IsNotExist(err) {
+		t.Fatalf("expected no build/locales when source locales/ is absent, got err=%v", err)
+	}
+
+	// Add optional en, es, and partial ja catalogs and verify shipping and validation.
+	srcLocales := filepath.Join(dir, check.LocalesDir)
+	if err := os.MkdirAll(srcLocales, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"en.json": `{"title": "Welcome", "step": "Step {step}"}`,
+		"es.json": `{"title": "Bienvenido", "step": "Paso {step}"}`,
+		"ja.json": `{"title": "ようこそ"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(srcLocales, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := check.Locales(os.DirFS(dir)); err != nil {
+		t.Fatalf("check.Locales failed: %v", err)
+	}
+	if err := p.shipDir(check.LocalesDir); err != nil {
+		t.Fatalf("shipDir failed: %v", err)
+	}
+	if err := check.Locales(os.DirFS(p.Output())); err != nil {
+		t.Fatalf("check.Locales on built output failed: %v", err)
 	}
 }

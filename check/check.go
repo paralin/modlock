@@ -34,7 +34,7 @@ const NativeDir = "native"
 
 // ShippedDirs are the project directories a build copies into the built mod
 // unchanged, and a release carries.
-var ShippedDirs = []string{DataDir, NativeDir}
+var ShippedDirs = []string{DataDir, NativeDir, LocalesDir}
 
 // slugPattern matches a valid slug.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -80,6 +80,9 @@ func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
 		return nil, err
 	}
 	if err := persist.Validate(m); err != nil {
+		return nil, err
+	}
+	if err := Locales(dist); err != nil {
 		return nil, err
 	}
 

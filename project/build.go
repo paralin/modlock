@@ -73,6 +73,9 @@ func (p *Project) Build(ctx context.Context, output io.Writer, mode Mode) error 
 	if err := persist.Validate(p.Manifest); err != nil {
 		return err
 	}
+	if err := check.Locales(os.DirFS(p.Dir)); err != nil {
+		return err
+	}
 	if err := p.shipMap(); err != nil {
 		return err
 	}
