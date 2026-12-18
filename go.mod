@@ -1,6 +1,6 @@
 module github.com/paralin/modlock
 
-go 1.27.4
+go 1.27.5
 
 replace (
 	github.com/cloudflare/circl => github.com/aperturerobotics/circl v1.6.4-0.20261026102657-7415ab3046b7
