@@ -94,7 +94,7 @@ func Read(blocks []resource.Block) (*Physics, error) {
 // Attributes returns the collision attributes shapes refer to.
 func (p *Physics) Attributes() []Attribute {
 	var out []Attribute
-	for _, item := range list(p.data["m_collisionAttributes"]) {
+	for _, item := range kv3.List(p.data["m_collisionAttributes"]) {
 		attr, _ := item.(map[string]any)
 		group, _ := attr["m_CollisionGroupString"].(string)
 		out = append(out, Attribute{
@@ -111,7 +111,7 @@ func (p *Physics) Attributes() []Attribute {
 // returns how many it passed. A shape it cannot read is left out. fn may
 // keep the shape; Shapes builds a new one for each call.
 func (p *Physics) Shapes(fn func(Shape)) int {
-	poses := list(p.data["m_bindPose"])
+	poses := kv3.List(p.data["m_bindPose"])
 	count := 0
 	emit := func(s *Shape) {
 		if len(s.Triangles) != 0 {
@@ -119,7 +119,7 @@ func (p *Physics) Shapes(fn func(Shape)) int {
 			count++
 		}
 	}
-	for index, part := range list(p.data["m_parts"]) {
+	for index, part := range kv3.List(p.data["m_parts"]) {
 		part, _ := part.(map[string]any)
 		shape, _ := part["m_rnShape"].(map[string]any)
 		var pose []float64
@@ -130,40 +130,40 @@ func (p *Physics) Shapes(fn func(Shape)) int {
 		}
 
 		// The part's own shapes, each wrapping its geometry in a named field.
-		for _, item := range list(shape["m_spheres"]) {
+		for _, item := range kv3.List(shape["m_spheres"]) {
 			sphere := field(item, "m_Sphere")
 			center := readVec3(sphere["m_vCenter"])
-			emit(capsule(attribute(item), pose, center, center, number(sphere["m_flRadius"])))
+			emit(capsule(attribute(item), pose, center, center, kv3.Number(sphere["m_flRadius"])))
 		}
-		for _, item := range list(shape["m_capsules"]) {
+		for _, item := range kv3.List(shape["m_capsules"]) {
 			emit(capsuleOf(attribute(item), pose, field(item, "m_Capsule")))
 		}
-		for _, item := range list(shape["m_hulls"]) {
+		for _, item := range kv3.List(shape["m_hulls"]) {
 			emit(hull(attribute(item), pose, field(item, "m_Hull")))
 		}
-		for _, item := range list(shape["m_meshes"]) {
+		for _, item := range kv3.List(shape["m_meshes"]) {
 			emit(mesh(attribute(item), pose, field(item, "m_Mesh")))
 		}
 
 		// Each compound's shapes share the compound's attribute and hold their
 		// geometry directly.
-		for _, item := range list(shape["m_compounds"]) {
+		for _, item := range kv3.List(shape["m_compounds"]) {
 			attr := attribute(item)
 			compound := field(item, "m_Compound")
-			for _, sphere := range list(compound["m_Spheres"]) {
+			for _, sphere := range kv3.List(compound["m_Spheres"]) {
 				sphere, _ := sphere.(map[string]any)
 				center := readVec3(sphere["m_vCenter"])
-				emit(capsule(attr, pose, center, center, number(sphere["m_flRadius"])))
+				emit(capsule(attr, pose, center, center, kv3.Number(sphere["m_flRadius"])))
 			}
-			for _, c := range list(compound["m_Capsules"]) {
+			for _, c := range kv3.List(compound["m_Capsules"]) {
 				c, _ := c.(map[string]any)
 				emit(capsuleOf(attr, pose, c))
 			}
-			for _, h := range list(compound["m_Hulls"]) {
+			for _, h := range kv3.List(compound["m_Hulls"]) {
 				h, _ := h.(map[string]any)
 				emit(hull(attr, pose, h))
 			}
-			for _, m := range list(compound["m_Meshes"]) {
+			for _, m := range kv3.List(compound["m_Meshes"]) {
 				m, _ := m.(map[string]any)
 				emit(mesh(attr, pose, m))
 			}
@@ -176,7 +176,7 @@ func (p *Physics) Shapes(fn func(Shape)) int {
 func attribute(item any) int {
 	object, _ := item.(map[string]any)
 	if value, ok := object["m_nCollisionAttributeIndex"]; ok {
-		return int(number(value))
+		return int(kv3.Number(value))
 	}
 	return -1
 }
@@ -202,11 +202,11 @@ func (b *builder) point(p Vec3) uint32 {
 
 // capsuleOf reads a capsule's two centers and radius.
 func capsuleOf(attr int, pose []float64, c map[string]any) *Shape {
-	centers := list(c["m_vCenter"])
+	centers := kv3.List(c["m_vCenter"])
 	if len(centers) != 2 {
 		return &Shape{}
 	}
-	return capsule(attr, pose, readVec3(centers[0]), readVec3(centers[1]), number(c["m_flRadius"]))
+	return capsule(attr, pose, readVec3(centers[0]), readVec3(centers[1]), kv3.Number(c["m_flRadius"]))
 }
 
 // capsule tessellates a capsule between two centers, or a sphere when they
@@ -331,8 +331,8 @@ func readVec3(value any) Vec3 {
 // numbers returns a decoded KeyValues3 list of numbers.
 func numbers(value any) []float64 {
 	var out []float64
-	for _, item := range list(value) {
-		out = append(out, number(item))
+	for _, item := range kv3.List(value) {
+		out = append(out, kv3.Number(item))
 	}
 	return out
 }
@@ -340,7 +340,7 @@ func numbers(value any) []float64 {
 // texts returns a decoded KeyValues3 list of strings.
 func texts(value any) []string {
 	var out []string
-	for _, item := range list(value) {
+	for _, item := range kv3.List(value) {
 		if s, ok := item.(string); ok {
 			out = append(out, s)
 		}
@@ -359,23 +359,4 @@ func field(value any, key string) map[string]any {
 func blob(value any) []byte {
 	b, _ := value.(kv3.Blob)
 	return b.Data
-}
-
-// list returns value as a list, or nil.
-func list(value any) []any {
-	items, _ := value.([]any)
-	return items
-}
-
-// number returns a decoded KeyValues3 number as a float.
-func number(value any) float64 {
-	switch v := value.(type) {
-	case int64:
-		return float64(v)
-	case uint64:
-		return float64(v)
-	case float64:
-		return v
-	}
-	return 0
 }

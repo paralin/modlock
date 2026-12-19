@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/resource"
 	"github.com/pkg/errors"
 )
@@ -35,10 +36,10 @@ func readSound(data []byte) (*Sound, []byte, error) {
 			return out, nil, nil
 		}
 		out.Format, _ = sound["m_nFormat"].(string)
-		out.SampleRate = uint32(number(sound["m_nRate"]))
-		out.Channels = uint32(number(sound["m_nChannels"]))
-		out.Duration = float32(number(sound["m_flDuration"]))
-		size = uint32(number(sound["m_nStreamingSize"]))
+		out.SampleRate = uint32(kv3.Number(sound["m_nRate"]))
+		out.Channels = uint32(kv3.Number(sound["m_nChannels"]))
+		out.Duration = float32(kv3.Number(sound["m_flDuration"]))
+		size = uint32(kv3.Number(sound["m_nStreamingSize"]))
 	} else {
 		// Older resources keep a packed header followed by loop and stream fields.
 		header, ok := resource.Find(blocks, "DATA")

@@ -263,9 +263,9 @@ func meshes(blocks []resource.Block) ([]mesh, error) {
 	// DATA holds each mesh's level of detail and mesh group masks, by mesh
 	// index. A mesh without them draws at the finest level in every group.
 	data, _ := decodeTag(blocks, "DATA")
-	lods, groups := list(data["m_refLODGroupMasks"]), list(data["m_refMeshGroupMasks"])
+	lods, groups := kv3.List(data["m_refLODGroupMasks"]), kv3.List(data["m_refMeshGroupMasks"])
 	var out []mesh
-	for _, item := range list(ctrl["embedded_meshes"]) {
+	for _, item := range kv3.List(ctrl["embedded_meshes"]) {
 		desc, _ := item.(map[string]any)
 		if desc == nil {
 			continue
@@ -276,10 +276,10 @@ func meshes(blocks []resource.Block) ([]mesh, error) {
 		}
 		m.desc.LodMask, m.desc.GroupMask = 1, ^uint64(0)
 		if meshIndex < len(lods) {
-			m.desc.LodMask = uint64(number(lods[meshIndex]))
+			m.desc.LodMask = uint64(kv3.Number(lods[meshIndex]))
 		}
 		if meshIndex < len(groups) {
-			m.desc.GroupMask = uint64(number(groups[meshIndex]))
+			m.desc.GroupMask = uint64(kv3.Number(groups[meshIndex]))
 		}
 		mdat, err := decodeBlock(blocks, dataBlock)
 		if err != nil {
@@ -300,14 +300,14 @@ func readMesh(blocks []resource.Block, desc map[string]any) (mesh, int, int, boo
 	if desc["vbib_block"] != nil {
 		name, _ := desc["name"].(string)
 		m := mesh{desc: &Mesh{Name: name}}
-		index := int(number(desc["vbib_block"]))
+		index := int(kv3.Number(desc["vbib_block"]))
 		if index < 0 || index >= len(blocks) || desc["data_block"] == nil {
 			return mesh{}, 0, 0, false
 		}
 		if err := readVBIB(blocks[index].Data, &m); err != nil {
 			return mesh{}, 0, 0, false
 		}
-		return m, int(number(desc["data_block"])), int(number(desc["mesh_index"])), true
+		return m, int(kv3.Number(desc["data_block"])), int(kv3.Number(desc["mesh_index"])), true
 	}
 
 	// KV3 layout: each buffer in its own block.
@@ -318,31 +318,31 @@ func readMesh(blocks []resource.Block, desc map[string]any) (mesh, int, int, boo
 	m := mesh{desc: &Mesh{Name: name}}
 	m.desc.VertexBuffers, m.vertex = kv3Buffers(blocks, desc["m_vertexBuffers"])
 	m.desc.IndexBuffers, m.index = kv3Buffers(blocks, desc["m_indexBuffers"])
-	return m, int(number(desc["m_nDataBlock"])), int(number(desc["m_nMeshIndex"])), true
+	return m, int(kv3.Number(desc["m_nDataBlock"])), int(kv3.Number(desc["m_nMeshIndex"])), true
 }
 
 // drawCalls reads every draw call of a mesh's scene objects from its MDAT
 // block.
 func drawCalls(mdat map[string]any) []*DrawCall {
 	var out []*DrawCall
-	for _, object := range list(mdat["m_sceneObjects"]) {
+	for _, object := range kv3.List(mdat["m_sceneObjects"]) {
 		calls, _ := object.(map[string]any)
-		for _, item := range list(calls["m_drawCalls"]) {
+		for _, item := range kv3.List(calls["m_drawCalls"]) {
 			call, _ := item.(map[string]any)
 			material, _ := call["m_material"].(string)
 			var vertex []uint32
-			for _, b := range list(call["m_vertexBuffers"]) {
+			for _, b := range kv3.List(call["m_vertexBuffers"]) {
 				buffer, _ := b.(map[string]any)
-				vertex = append(vertex, uint32(number(buffer["m_hBuffer"])))
+				vertex = append(vertex, uint32(kv3.Number(buffer["m_hBuffer"])))
 			}
 			index, _ := call["m_indexBuffer"].(map[string]any)
 			out = append(out, &DrawCall{
 				Material:      material,
 				VertexBuffers: vertex,
-				IndexBuffer:   uint32(number(index["m_hBuffer"])),
-				StartIndex:    uint32(number(call["m_nStartIndex"])),
-				IndexCount:    uint32(number(call["m_nIndexCount"])),
-				BaseVertex:    int32(number(call["m_nBaseVertex"])),
+				IndexBuffer:   uint32(kv3.Number(index["m_hBuffer"])),
+				StartIndex:    uint32(kv3.Number(call["m_nStartIndex"])),
+				IndexCount:    uint32(kv3.Number(call["m_nIndexCount"])),
+				BaseVertex:    int32(kv3.Number(call["m_nBaseVertex"])),
 			})
 		}
 	}
@@ -353,28 +353,28 @@ func drawCalls(mdat map[string]any) []*DrawCall {
 func kv3Buffers(blocks []resource.Block, value any) ([]*Buffer, []storedBuffer) {
 	var descs []*Buffer
 	var stored []storedBuffer
-	for _, item := range list(value) {
+	for _, item := range kv3.List(value) {
 		// Describe the buffer and find its block.
 		desc, _ := item.(map[string]any)
 		buffer := &Buffer{
-			Count:   uint32(number(desc["m_nElementCount"])),
-			Stride:  uint32(number(desc["m_nElementSizeInBytes"])),
+			Count:   uint32(kv3.Number(desc["m_nElementCount"])),
+			Stride:  uint32(kv3.Number(desc["m_nElementSizeInBytes"])),
 			Meshopt: desc["m_bMeshoptCompressed"] == true,
 		}
 		s := storedBuffer{zstd: desc["m_bCompressedZSTD"] == true}
-		if index := int(number(desc["m_nBlockIndex"])); index >= 0 && index < len(blocks) {
+		if index := int(kv3.Number(desc["m_nBlockIndex"])); index >= 0 && index < len(blocks) {
 			s.data = blocks[index].Data
 		}
 
 		// Read its vertex attributes.
-		for _, f := range list(desc["m_inputLayoutFields"]) {
+		for _, f := range kv3.List(desc["m_inputLayoutFields"]) {
 			field, _ := f.(map[string]any)
 			semantic, _ := field["m_pSemanticName"].(string)
 			buffer.Fields = append(buffer.Fields, &Field{
 				Semantic: strings.ToUpper(semantic),
-				Index:    uint32(number(field["m_nSemanticIndex"])),
-				Format:   uint32(number(field["m_Format"])),
-				Offset:   uint32(number(field["m_nOffset"])),
+				Index:    uint32(kv3.Number(field["m_nSemanticIndex"])),
+				Format:   uint32(kv3.Number(field["m_Format"])),
+				Offset:   uint32(kv3.Number(field["m_nOffset"])),
 			})
 		}
 		descs, stored = append(descs, buffer), append(stored, s)
@@ -527,11 +527,11 @@ func (a *Assets) model(w http.ResponseWriter, r *http.Request) {
 	// Describe the meshes and count the levels of detail.
 	data, _ := decodeTag(blocks, "DATA")
 	out := &Model{
-		DefaultGroups: uint64(number(data["m_nDefaultMeshGroupMask"])),
+		DefaultGroups: uint64(kv3.Number(data["m_nDefaultMeshGroupMask"])),
 		Lods:          1,
 		Materials:     map[string]*Material{},
 	}
-	for _, group := range list(data["m_meshGroups"]) {
+	for _, group := range kv3.List(data["m_meshGroups"]) {
 		group, _ := group.(string)
 		out.Groups = append(out.Groups, group)
 	}
@@ -570,7 +570,7 @@ func (a *Assets) material(name string) *Material {
 		return out
 	}
 	out.Shader, _ = data["m_shaderName"].(string)
-	for _, item := range list(data["m_textureParams"]) {
+	for _, item := range kv3.List(data["m_textureParams"]) {
 		param, _ := item.(map[string]any)
 		key, _ := param["m_name"].(string)
 		if value, _ := param["m_pValue"].(string); key != "" && value != "" {
@@ -580,20 +580,20 @@ func (a *Assets) material(name string) *Material {
 
 	// Read its features and numbers.
 	params := func(field string, set func(key string, param map[string]any)) {
-		for _, item := range list(data[field]) {
+		for _, item := range kv3.List(data[field]) {
 			param, _ := item.(map[string]any)
 			if key, _ := param["m_name"].(string); key != "" {
 				set(key, param)
 			}
 		}
 	}
-	params("m_intParams", func(key string, p map[string]any) { out.Ints[key] = int64(number(p["m_nValue"])) })
-	params("m_floatParams", func(key string, p map[string]any) { out.Floats[key] = float32(number(p["m_flValue"])) })
+	params("m_intParams", func(key string, p map[string]any) { out.Ints[key] = int64(kv3.Number(p["m_nValue"])) })
+	params("m_floatParams", func(key string, p map[string]any) { out.Floats[key] = float32(kv3.Number(p["m_flValue"])) })
 	params("m_vectorParams", func(key string, p map[string]any) {
-		v := list(p["m_value"])
+		v := kv3.List(p["m_value"])
 		at := func(i int) float32 {
 			if i < len(v) {
-				return float32(number(v[i]))
+				return float32(kv3.Number(v[i]))
 			}
 			return 0
 		}
@@ -724,25 +724,6 @@ func (a *Assets) resource(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Json = string(text)
 	writeMessage(w, out)
-}
-
-// list returns value as a list, or nil.
-func list(value any) []any {
-	items, _ := value.([]any)
-	return items
-}
-
-// number returns a decoded KeyValues3 number as a float.
-func number(value any) float64 {
-	switch v := value.(type) {
-	case int64:
-		return float64(v)
-	case uint64:
-		return float64(v)
-	case float64:
-		return v
-	}
-	return 0
 }
 
 // writeMessage writes message as the response in the protobuf binary

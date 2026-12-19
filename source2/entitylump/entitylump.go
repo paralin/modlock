@@ -23,7 +23,7 @@ const maxDepth = 8
 // decoded DATA block lists. The world names each lump without its _c.
 func Lumps(world map[string]any) []string {
 	var names []string
-	for _, item := range list(world["m_entityLumps"]) {
+	for _, item := range kv3.List(world["m_entityLumps"]) {
 		if name, _ := item.(string); name != "" {
 			names = append(names, compiled(name))
 		}
@@ -52,7 +52,7 @@ func walk(read func(string) ([]byte, error), name string, visit func(map[string]
 	}
 
 	// Visit its entities, then descend into its children.
-	for _, item := range list(data["m_entityKeyValues"]) {
+	for _, item := range kv3.List(data["m_entityKeyValues"]) {
 		entity, _ := item.(map[string]any)
 		stored, _ := entity["keyValues3Data"].(map[string]any)
 		if values, _ := stored["values"].(map[string]any); values != nil {
@@ -60,7 +60,7 @@ func walk(read func(string) ([]byte, error), name string, visit func(map[string]
 		}
 	}
 	var first error
-	for _, item := range list(data["m_childLumps"]) {
+	for _, item := range kv3.List(data["m_childLumps"]) {
 		if child, _ := item.(string); child != "" {
 			if err := walk(read, compiled(child), visit, depth+1); err != nil && first == nil {
 				first = err
@@ -101,14 +101,9 @@ func Number(value any) float64 {
 			return 1
 		}
 		return 0
-	case int64:
-		return float64(v)
-	case uint64:
-		return float64(v)
-	case float64:
-		return v
+	default:
+		return kv3.Number(value)
 	}
-	return 0
 }
 
 // compiled is the compiled resource name of a lump name, which a world or
@@ -118,10 +113,4 @@ func compiled(name string) string {
 		return name
 	}
 	return name + "_c"
-}
-
-// list returns a decoded KeyValues3 array, or nil for any other value.
-func list(value any) []any {
-	items, _ := value.([]any)
-	return items
 }

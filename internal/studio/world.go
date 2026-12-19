@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/paralin/modlock/source2/kv3"
 )
 
 // world answers a compiled map's World: every model its world nodes place,
@@ -24,7 +26,7 @@ func (a *Assets) world(w http.ResponseWriter, r *http.Request) {
 	// Place each node's scene objects and aggregates; a node that cannot be
 	// read is left out.
 	b := worldBuilder{assets: a, out: &World{Materials: map[string]*Material{}}, models: map[string]uint32{}}
-	for _, item := range list(data["m_worldNodes"]) {
+	for _, item := range kv3.List(data["m_worldNodes"]) {
 		node, _ := item.(map[string]any)
 		prefix, _ := node["m_worldNodePrefix"].(string)
 		if prefix == "" {
@@ -65,7 +67,7 @@ func (b *worldBuilder) model(name string) uint32 {
 // node adds one world node's placements.
 func (b *worldBuilder) node(data map[string]any) {
 	// Scene objects draw a whole model at a transform.
-	objects := list(data["m_sceneObjects"])
+	objects := kv3.List(data["m_sceneObjects"])
 	placed := make([]*Placement, len(objects))
 	for i, item := range objects {
 		object, _ := item.(map[string]any)
@@ -82,9 +84,9 @@ func (b *worldBuilder) node(data map[string]any) {
 	}
 
 	// Material overrides name a scene object's draw call.
-	for _, item := range list(data["m_materialOverrides"]) {
+	for _, item := range kv3.List(data["m_materialOverrides"]) {
 		override, _ := item.(map[string]any)
-		index := int(number(override["m_nSceneObjectIndex"]))
+		index := int(kv3.Number(override["m_nSceneObjectIndex"]))
 		material, _ := override["m_pMaterial"].(string)
 		if index < 0 || index >= len(placed) || placed[index] == nil || material == "" {
 			continue
@@ -92,14 +94,14 @@ func (b *worldBuilder) node(data map[string]any) {
 		if placed[index].Materials == nil {
 			placed[index].Materials = map[uint32]string{}
 		}
-		placed[index].Materials[uint32(number(override["m_nDrawCallIndex"]))] = material
+		placed[index].Materials[uint32(kv3.Number(override["m_nDrawCallIndex"]))] = material
 		if _, ok := b.out.Materials[material]; !ok {
 			b.out.Materials[material] = b.assets.material(material)
 		}
 	}
 
 	// Aggregates draw chosen draw calls of one merged model.
-	for _, item := range list(data["m_aggregateSceneObjects"]) {
+	for _, item := range kv3.List(data["m_aggregateSceneObjects"]) {
 		aggregate, _ := item.(map[string]any)
 		if name, _ := aggregate["m_renderableModel"].(string); name != "" {
 			b.aggregate(name, aggregate)
@@ -112,12 +114,12 @@ func (b *worldBuilder) node(data map[string]any) {
 // the meshes that have one.
 func (b *worldBuilder) aggregate(name string, aggregate map[string]any) {
 	placement := &Placement{Model: b.model(name)}
-	transforms := list(aggregate["m_fragmentTransforms"])
+	transforms := kv3.List(aggregate["m_fragmentTransforms"])
 	next := 0
-	for _, item := range list(aggregate["m_aggregateMeshes"]) {
+	for _, item := range kv3.List(aggregate["m_aggregateMeshes"]) {
 		m, _ := item.(map[string]any)
 		fragment := &Fragment{
-			DrawCall: uint32(number(m["m_nDrawCallIndex"])),
+			DrawCall: uint32(kv3.Number(m["m_nDrawCallIndex"])),
 			Tint:     floats(m["m_vTintColor"], 255),
 		}
 		if m["m_bHasTransform"] == true && next < len(transforms) {
@@ -125,7 +127,7 @@ func (b *worldBuilder) aggregate(name string, aggregate map[string]any) {
 			next++
 		}
 		// A zero mask draws at every level of detail.
-		if lods := uint64(number(m["m_nLODGroupMask"])); lods == 0 || lods&1 != 0 {
+		if lods := uint64(kv3.Number(m["m_nLODGroupMask"])); lods == 0 || lods&1 != 0 {
 			placement.Fragments = append(placement.Fragments, fragment)
 		}
 	}
@@ -138,7 +140,7 @@ func (b *worldBuilder) aggregate(name string, aggregate map[string]any) {
 // nil for the identity or a malformed matrix.
 func rows(value any) []float32 {
 	var out []float32
-	for _, row := range list(value) {
+	for _, row := range kv3.List(value) {
 		out = append(out, floats(row, 1)...)
 	}
 	identity := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}
@@ -151,11 +153,11 @@ func rows(value any) []float32 {
 // floats returns a decoded list of numbers divided by scale, or nil for an
 // empty list or one of nothing but scale, which tints white.
 func floats(value any, scale float64) []float32 {
-	items := list(value)
+	items := kv3.List(value)
 	out := make([]float32, len(items))
 	white := true
 	for i, item := range items {
-		out[i] = float32(number(item) / scale)
+		out[i] = float32(kv3.Number(item) / scale)
 		white = white && out[i] == 1
 	}
 	if white {

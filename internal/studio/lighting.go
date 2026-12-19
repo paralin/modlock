@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/source2/entitylump"
+	"github.com/paralin/modlock/source2/kv3"
 )
 
 // directDynamic is a light's directlight value when the game draws its
@@ -21,7 +22,7 @@ func (a *Assets) lighting(data map[string]any) *Lighting {
 		return nil
 	}
 	out := &Lighting{UvScale: vector(info["m_vLightmapUvScale"])}
-	for _, item := range list(info["m_lightMaps"]) {
+	for _, item := range kv3.List(info["m_lightMaps"]) {
 		name, _ := item.(string)
 		switch {
 		case strings.HasSuffix(name, "/directional_irradiance_sh2_dc.vtex"):
@@ -69,7 +70,7 @@ func stationary(values map[string]any) *Light {
 	}
 
 	// The color is sRGB bytes, scaled by the brightness.
-	color := list(values["color"])
+	color := kv3.List(values["color"])
 	brightness := entitylump.Number(values["brightness"]) * entityNumberOr(values["brightnessscale"], 1)
 	for i := range min(3, len(color)) {
 		light.Color = append(light.Color, float32(linear(entitylump.Number(color[i])/255)*brightness))
@@ -110,7 +111,7 @@ func linear(c float64) float64 {
 
 // vector returns a decoded list of numbers as floats.
 func vector(value any) []float32 {
-	items := list(value)
+	items := kv3.List(value)
 	out := make([]float32, len(items))
 	for i, item := range items {
 		out[i] = float32(entitylump.Number(item))
