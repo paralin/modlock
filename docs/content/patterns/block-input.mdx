@@ -1,0 +1,200 @@
+---
+title: Coordinate blocked buttons
+description: Combine button masks in one owner per player so features never overwrite each other.
+---
+
+<div className="api-pair">
+<div className="api-members">
+
+**Block buttons**
+
+<Only lang="ts">
+
+- `player.blockInput(buttons: bigint): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `player:blockInput(buttons: number): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `player.block_input(buttons: int) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `p.BlockInput(buttons uint64) error`
+
+</Only>
+
+Each call replaces that player's entire [button mask](/reference/game-types#buttons). Passing `0` clears every blocked button for that slot.
+
+**Single owner**
+
+Track one mask per reason, combine them into a single total, and write to the host only when the combined mask changes. When an entry is missing from the cache, treat it as unknown so the next write always runs.
+
+</div>
+
+<Samples>
+
+```ts
+import { type Player } from 'modlock'
+
+const reasons = new Map<number, Map<string, bigint>>()
+const applied = new Map<number, bigint>()
+
+export function setBlocked(player: Player, reason: string, mask: bigint): void {
+  const slot = player.slot
+  let byReason = reasons.get(slot)
+  if (!byReason) {
+    byReason = new Map()
+    reasons.set(slot, byReason)
+  }
+  if (mask === 0n) byReason.delete(reason)
+  else byReason.set(reason, mask)
+
+  let total = 0n
+  for (const bits of byReason.values()) total |= bits
+  if (applied.get(slot) === total) return
+  if (player.blockInput(total)) {
+    applied.set(slot, total)
+  }
+}
+
+export function clearBlocked(player: Player): void {
+  reasons.delete(player.slot)
+  applied.delete(player.slot)
+  player.blockInput(0n)
+}
+
+// Example: block attacks during a freeze without clearing another feature's mask.
+// setBlocked(player, 'freeze', Buttons.attack | Buttons.melee)
+```
+
+```luau
+local modlock = require("@modlock")
+
+local shift32 = 2 ^ 32
+local reasons: { [number]: { [string]: number } } = {}
+local applied: { [number]: number } = {}
+
+local function unionBits(a: number, b: number): number
+    local lo = bit32.bor(a % shift32, b % shift32)
+    local hi = bit32.bor(a // shift32, b // shift32)
+    return hi * shift32 + lo
+end
+
+local function setBlocked(player: modlock.Player, reason: string, mask: number)
+    local slot = player.slot
+    local byReason = reasons[slot]
+    if not byReason then
+        byReason = {}
+        reasons[slot] = byReason
+    end
+    byReason[reason] = if mask == 0 then nil else mask
+
+    local total = 0
+    for _, bits in byReason do
+        total = unionBits(total, bits)
+    end
+    if applied[slot] == total then
+        return
+    end
+    if player:blockInput(total) then
+        applied[slot] = total
+    end
+end
+
+local function clearBlocked(player: modlock.Player)
+    reasons[player.slot] = nil
+    applied[player.slot] = nil
+    player:blockInput(0)
+end
+
+return { setBlocked = setBlocked, clearBlocked = clearBlocked }
+```
+
+```python
+import modlock
+
+reasons: dict[int, dict[str, int]] = {}
+applied: dict[int, int] = {}
+
+
+def set_blocked(player: modlock.Player, reason: str, mask: int) -> None:
+    slot = player.slot
+    by_reason = reasons.setdefault(slot, {})
+    if mask == 0:
+        by_reason.pop(reason, None)
+    else:
+        by_reason[reason] = mask
+
+    total = 0
+    for bits in by_reason.values():
+        total |= bits
+    if applied.get(slot) == total:
+        return
+    if player.block_input(total):
+        applied[slot] = total
+
+
+def clear_blocked(player: modlock.Player) -> None:
+    reasons.pop(player.slot, None)
+    applied.pop(player.slot, None)
+    player.block_input(0)
+```
+
+```go
+package main
+
+import "github.com/paralin/modlock/mod"
+
+var (
+    reasons = map[int32]map[string]uint64{}
+    applied = map[int32]uint64{}
+)
+
+func setBlocked(p mod.Player, reason string, mask uint64) {
+    slot := p.Slot()
+    byReason := reasons[slot]
+    if byReason == nil {
+        byReason = map[string]uint64{}
+        reasons[slot] = byReason
+    }
+    if mask == 0 {
+        delete(byReason, reason)
+    } else {
+        byReason[reason] = mask
+    }
+
+    var total uint64
+    for _, bits := range byReason {
+        total |= bits
+    }
+    if prev, ok := applied[slot]; ok && prev == total {
+        return
+    }
+    if p.BlockInput(total) == nil {
+        applied[slot] = total
+    }
+}
+
+func clearBlocked(p mod.Player) {
+    delete(reasons, p.Slot())
+    delete(applied, p.Slot())
+    _ = p.BlockInput(0)
+}
+```
+
+</Samples>
+
+</div>
+
+- Calling `clearBlocked` on `onPlayerLeave` prevents a mod switch from leaving a player with disabled buttons.
+- Only cache `total` after `blockInput` succeeds, so a transient failure retries on the next call.
+- See [Input](/guides/input#block-and-press) for watching buttons while blocking their stock actions.

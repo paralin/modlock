@@ -1,0 +1,161 @@
+---
+title: Keep enemies visible
+description: Hold MODIFIER_STATE_VISIBLE_TO_ENEMY on each pawn so custom modes bypass lane vision.
+---
+
+<div className="api-pair">
+<div className="api-members">
+
+**Hold modifier state**
+
+<Only lang="ts">
+
+- `holdModifierState(entity: number, state: string, active?: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.holdModifierState(entity: number, state: string, active: boolean?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.hold_modifier_state(entity: int, state: str, active: bool | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.HoldModifierState(entity uint32, state string, active *bool) error`
+
+</Only>
+
+Holds a modifier state on an entity until you release it or the entity ends. Omitting `active` enables it.
+
+**Track respawns**
+
+The hold ends when a hero dies and respawns as a new entity. Remember the last entity handle you revealed for each slot and re-apply the hold whenever `pawn.entity` changes.
+
+</div>
+
+<Samples>
+
+```ts
+import { holdModifierState, onFrame, onWorld, players } from 'modlock'
+
+const state = 'MODIFIER_STATE_VISIBLE_TO_ENEMY'
+const revealed = new Map<number, number>()
+
+onWorld(() => {
+  revealed.clear()
+})
+
+onFrame(() => {
+  for (const c of players()) {
+    const pawn = c.player.pawn()
+    if (!pawn) continue
+    if (revealed.get(c.player.slot) === pawn.entity) continue
+    if (holdModifierState(pawn.entity, state)) {
+      revealed.set(c.player.slot, pawn.entity)
+    }
+  }
+})
+```
+
+```luau
+local modlock = require("@modlock")
+
+local state = "MODIFIER_STATE_VISIBLE_TO_ENEMY"
+local revealed: { [number]: number } = {}
+
+modlock.onWorld(function()
+    table.clear(revealed)
+end)
+
+modlock.onFrame(function()
+    for _, c in modlock.players() do
+        local pawn = c.player:pawn()
+        if not pawn then
+            continue
+        end
+        if revealed[c.player.slot] == pawn.entity then
+            continue
+        end
+        if modlock.holdModifierState(pawn.entity, state) then
+            revealed[c.player.slot] = pawn.entity
+        end
+    end
+end)
+```
+
+```python
+import modlock
+
+STATE = "MODIFIER_STATE_VISIBLE_TO_ENEMY"
+revealed: dict[int, int] = {}
+
+
+@modlock.on_world
+def on_world(map_name: str) -> None:
+    revealed.clear()
+
+
+@modlock.on_frame
+def on_frame(frame: modlock.FrameEvent) -> None:
+    for c in modlock.players():
+        pawn = c.player.pawn()
+        if pawn is None:
+            continue
+        if revealed.get(c.player.slot) == pawn.entity:
+            continue
+        if modlock.hold_modifier_state(pawn.entity, STATE):
+            revealed[c.player.slot] = pawn.entity
+```
+
+```go
+package main
+
+import "github.com/paralin/modlock/mod"
+
+const visibleState = "MODIFIER_STATE_VISIBLE_TO_ENEMY"
+
+var revealed = map[int32]uint32{}
+
+func init() {
+    mod.OnWorld(func(mapName string) {
+        clear(revealed)
+    })
+
+    mod.OnFrame(func(f *mod.FrameEvent) {
+        connections, err := mod.Players()
+        if err != nil {
+            return
+        }
+        for _, c := range connections {
+            p := mod.PlayerOf(c.GetPlayer())
+            pawn, err := p.Pawn()
+            if err != nil || pawn == nil {
+                continue
+            }
+            if revealed[p.Slot()] == pawn.GetEntity() {
+                continue
+            }
+            if mod.HoldModifierState(pawn.GetEntity(), visibleState, nil) == nil {
+                revealed[p.Slot()] = pawn.GetEntity()
+            }
+        }
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
+
+- Outside normal lane vision, enemy heroes and bots can disappear from clients even though projectiles and hits still register.
+- Clear the tracking map in `onWorld` and pass `false` as `active` if you want to hide a specific pawn again before it respawns.
+- Only record the entity handle after `holdModifierState` succeeds, so a failed write retries automatically.

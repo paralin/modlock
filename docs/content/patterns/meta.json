@@ -1,1 +1,18 @@
-{ "pages": ["index", "chat", "players", "input"] }
+{
+  "pages": [
+    "index",
+    "chat",
+    "players",
+    "connections",
+    "input",
+    "block-input",
+    "world-reset",
+    "frame-clock",
+    "reload-hold",
+    "damage-index",
+    "enemy-visibility",
+    "hero-restore",
+    "attached-label",
+    "projectiles"
+  ]
+}

@@ -1,0 +1,222 @@
+---
+title: Schedule work on real time
+description: Clamp elapsed seconds and compare tick gaps instead of using modulo on frame ticks.
+---
+
+<div className="api-pair">
+<div className="api-members">
+
+**Frame event**
+
+<Only lang="ts">
+
+- `frame.tick: bigint`
+- `frame.timeSeconds: number`
+
+</Only>
+
+<Only lang="luau">
+
+- `frame.tick: number`
+- `frame.timeSeconds: number`
+
+</Only>
+
+<Only lang="python">
+
+- `frame.tick: int`
+- `frame.time_seconds: float`
+
+</Only>
+
+<Only lang="go">
+
+- `f.GetTick() uint64`
+- `f.GetTimeSeconds() float64`
+
+</Only>
+
+Loaded servers can run slower than 64 ticks per second, repeat a tick, or skip ticks between frames.
+
+**Two clocks**
+
+Use clamped `timeSeconds` deltas for countdowns and physics so timers stay accurate during stalls. Use `tick - lastTick >= interval` for periodic upkeep so a skipped tick never drops a run.
+
+</div>
+
+<Samples>
+
+```ts
+import { onFrame, onWorld } from 'modlock'
+
+const maxStep = 0.1
+const sweepTicks = 64n
+
+let lastTime: number | undefined
+let lastSweep = 0n
+let remaining = 30
+
+onWorld(() => {
+  lastTime = undefined
+  lastSweep = 0n
+})
+
+onFrame((frame) => {
+  const dt =
+    lastTime === undefined
+      ? 0
+      : Math.min(maxStep, Math.max(0, frame.timeSeconds - lastTime))
+  lastTime = frame.timeSeconds
+
+  if (remaining > 0) {
+    remaining = Math.max(0, remaining - dt)
+  }
+
+  // Handle a map restart where the server tick jumps backward.
+  if (frame.tick < lastSweep) {
+    lastSweep = frame.tick
+  }
+  if (frame.tick - lastSweep >= sweepTicks) {
+    lastSweep = frame.tick
+    runPeriodicSweep()
+  }
+})
+
+function runPeriodicSweep(): void {}
+```
+
+```luau
+local modlock = require("@modlock")
+
+local maxStep = 0.1
+local sweepTicks = 64
+
+local lastTime: number? = nil
+local lastSweep = 0
+local remaining = 30
+
+local function runPeriodicSweep() end
+
+modlock.onWorld(function()
+    lastTime = nil
+    lastSweep = 0
+end)
+
+modlock.onFrame(function(frame)
+    local dt = if lastTime == nil then 0 else math.clamp(frame.timeSeconds - lastTime, 0, maxStep)
+    lastTime = frame.timeSeconds
+
+    if remaining > 0 then
+        remaining = math.max(0, remaining - dt)
+    end
+
+    -- Handle a map restart where the server tick jumps backward.
+    if frame.tick < lastSweep then
+        lastSweep = frame.tick
+    end
+    if frame.tick - lastSweep >= sweepTicks then
+        lastSweep = frame.tick
+        runPeriodicSweep()
+    end
+end)
+```
+
+```python
+import modlock
+
+MAX_STEP = 0.1
+SWEEP_TICKS = 64
+
+last_time: float | None = None
+last_sweep = 0
+remaining = 30.0
+
+
+def run_periodic_sweep() -> None:
+    pass
+
+
+@modlock.on_world
+def on_world(map_name: str) -> None:
+    global last_time, last_sweep
+    last_time = None
+    last_sweep = 0
+
+
+@modlock.on_frame
+def on_frame(frame: modlock.FrameEvent) -> None:
+    global last_time, last_sweep, remaining
+    dt = 0.0 if last_time is None else min(MAX_STEP, max(0.0, frame.time_seconds - last_time))
+    last_time = frame.time_seconds
+
+    if remaining > 0:
+        remaining = max(0.0, remaining - dt)
+
+    # Handle a map restart where the server tick jumps backward.
+    if frame.tick < last_sweep:
+        last_sweep = frame.tick
+    if frame.tick - last_sweep >= SWEEP_TICKS:
+        last_sweep = frame.tick
+        run_periodic_sweep()
+```
+
+```go
+package main
+
+import "github.com/paralin/modlock/mod"
+
+const (
+    maxStep    = 0.1
+    sweepTicks = 64
+)
+
+var (
+    hasTime   bool
+    lastTime  float64
+    lastSweep uint64
+    remaining = 30.0
+)
+
+func runPeriodicSweep() {}
+
+func init() {
+    mod.OnWorld(func(mapName string) {
+        hasTime = false
+        lastSweep = 0
+    })
+
+    mod.OnFrame(func(f *mod.FrameEvent) {
+        now := f.GetTimeSeconds()
+        dt := 0.0
+        if hasTime {
+            dt = max(0, min(maxStep, now-lastTime))
+        }
+        hasTime = true
+        lastTime = now
+
+        if remaining > 0 {
+            remaining = max(0, remaining-dt)
+        }
+
+        // Handle a map restart where the server tick jumps backward.
+        tick := f.GetTick()
+        if tick < lastSweep {
+            lastSweep = tick
+        }
+        if tick-lastSweep >= sweepTicks {
+            lastSweep = tick
+            runPeriodicSweep()
+        }
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
+
+- Avoid `tick % interval === 0`. If the server skips that exact tick under load, the job waits a full cycle or misses entirely.
+- Reset `lastTime` and `lastSweep` in `onWorld` so a new map never produces a negative or oversized delta.
+- For one-shot delays or repeating callbacks driven by the match clock, see [Timers](/guides/timers).

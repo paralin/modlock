@@ -1,0 +1,244 @@
+---
+title: Track projectile launches and impacts
+description: Correlate onLaunch and onImpact by entity handle without scanning entities every frame.
+---
+
+<div className="api-pair">
+<div className="api-members">
+
+**Watch projectiles**
+
+<Only lang="ts">
+
+- `watchProjectiles(options: ProjectileOptions): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.watchProjectiles(options: ProjectileOptions): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.watch_projectiles(options: ProjectileOptions) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.WatchProjectiles(options *ProjectileOptions) error`
+
+</Only>
+
+Call `watchProjectiles` in `onStart` with the designer names to observe.
+
+**Callbacks**
+
+<Only lang="ts">
+
+- `onLaunch(handler: (projectile: LaunchEvent) => void): void`
+- `onImpact(handler: (impact: ImpactEvent) => void): void`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.onLaunch(handler: (projectile: LaunchEvent) -> ())`
+- `modlock.onImpact(handler: (impact: ImpactEvent) -> ())`
+
+</Only>
+
+<Only lang="python">
+
+- `@modlock.on_launch`
+- `@modlock.on_impact`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.OnLaunch(handler func(projectile *LaunchEvent))`
+- `mod.OnImpact(handler func(impact *ImpactEvent))`
+
+</Only>
+
+Match each impact back to its launch with `entity`. Delete the entry as soon as the impact arrives so repeated callbacks never score twice.
+
+</div>
+
+<Samples>
+
+```ts
+import { log, onImpact, onLaunch, onStart, onWorld, watchProjectiles, type Vector } from 'modlock'
+
+interface Flight {
+  name: string
+  origin: Vector
+}
+
+const flights = new Map<number, Flight>()
+
+onStart(() => {
+  watchProjectiles({ names: ['rocket_launcher_rocket_projectile'] })
+})
+
+onWorld(() => {
+  flights.clear()
+})
+
+onLaunch((projectile) => {
+  flights.set(projectile.entity, {
+    name: projectile.name,
+    origin: projectile.position,
+  })
+})
+
+onImpact((impact) => {
+  const flight = flights.get(impact.entity)
+  if (!flight) return
+  flights.delete(impact.entity)
+  const dx = impact.position.x - flight.origin.x
+  const dy = impact.position.y - flight.origin.y
+  const dz = impact.position.z - flight.origin.z
+  log(`${flight.name} traveled ${Math.round(Math.hypot(dx, dy, dz))} units`)
+})
+```
+
+```luau
+local modlock = require("@modlock")
+
+type Flight = {
+    name: string,
+    origin: modlock.Vector,
+}
+
+local flights: { [number]: Flight } = {}
+
+modlock.onStart(function()
+    modlock.watchProjectiles({ names = { "rocket_launcher_rocket_projectile" } })
+end)
+
+modlock.onWorld(function()
+    table.clear(flights)
+end)
+
+modlock.onLaunch(function(projectile)
+    flights[projectile.entity] = {
+        name = projectile.name,
+        origin = projectile.position,
+    }
+end)
+
+modlock.onImpact(function(impact)
+    local flight = flights[impact.entity]
+    if not flight then
+        return
+    end
+    flights[impact.entity] = nil
+    local dx = impact.position.x - flight.origin.x
+    local dy = impact.position.y - flight.origin.y
+    local dz = impact.position.z - flight.origin.z
+    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    modlock.log(`{flight.name} traveled {math.round(dist)} units`)
+end)
+```
+
+```python
+import dataclasses
+import math
+import modlock
+
+
+@dataclasses.dataclass
+class Flight:
+    name: str
+    origin: modlock.Vector
+
+
+flights: dict[int, Flight] = {}
+
+
+@modlock.on_start
+def start(args: list[str]) -> None:
+    modlock.watch_projectiles(modlock.ProjectileOptions(names=["rocket_launcher_rocket_projectile"]))
+
+
+@modlock.on_world
+def on_world(map_name: str) -> None:
+    flights.clear()
+
+
+@modlock.on_launch
+def launched(projectile: modlock.LaunchEvent) -> None:
+    flights[projectile.entity] = Flight(name=projectile.name, origin=projectile.position)
+
+
+@modlock.on_impact
+def impacted(impact: modlock.ImpactEvent) -> None:
+    flight = flights.pop(impact.entity, None)
+    if flight is None:
+        return
+    dx = impact.position.x - flight.origin.x
+    dy = impact.position.y - flight.origin.y
+    dz = impact.position.z - flight.origin.z
+    modlock.log(f"{flight.name} traveled {round(math.sqrt(dx * dx + dy * dy + dz * dz))} units")
+```
+
+```go
+package main
+
+import (
+    "fmt"
+    "math"
+
+    "github.com/paralin/modlock/mod"
+)
+
+type flight struct {
+    name   string
+    origin *mod.Vector
+}
+
+var flights = map[uint32]flight{}
+
+func init() {
+    mod.OnStart(func([]string) {
+        _ = mod.WatchProjectiles(&mod.ProjectileOptions{
+            Names: []string{"rocket_launcher_rocket_projectile"},
+        })
+    })
+
+    mod.OnWorld(func(mapName string) {
+        clear(flights)
+    })
+
+    mod.OnLaunch(func(p *mod.LaunchEvent) {
+        flights[p.GetEntity()] = flight{name: p.GetName(), origin: p.GetPosition()}
+    })
+
+    mod.OnImpact(func(impact *mod.ImpactEvent) {
+        f, ok := flights[impact.GetEntity()]
+        if !ok {
+            return
+        }
+        delete(flights, impact.GetEntity())
+        pos := impact.GetPosition()
+        dx := pos.GetX() - f.origin.GetX()
+        dy := pos.GetY() - f.origin.GetY()
+        dz := pos.GetZ() - f.origin.GetZ()
+        mod.Log(fmt.Sprintf("%s traveled %.0f units", f.name, math.Sqrt(dx*dx+dy*dy+dz*dz)))
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
+
+- Clear `flights` in `onWorld` so entity handles reused on a new map never match an earlier throw.
+- Deleting the entry on the first impact ignores stray or repeated impact callbacks for the same projectile.
+- Set `keepMomentum` in `ProjectileOptions` when you want to cancel default blast knockback and apply your own.
