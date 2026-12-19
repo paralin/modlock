@@ -24,26 +24,12 @@ func (m *module) rewriteNameSection(r *reader) ([]byte, bool, error) {
 		name  string
 	}
 	var entries []entry
-	for !r.done() && r.err == nil {
-		subID := r.byte()
-		subLen := int(r.u32())
-		sub := &reader{data: r.bytes(subLen)}
-		if subID != nameSubFunction {
-			continue
+	walkFunctionNames(r, func(oldIdx uint32, name string) {
+		if m.hasPanic && oldIdx == m.panic {
+			return
 		}
-		count := sub.u32()
-		for range count {
-			oldIdx := sub.u32()
-			name := sub.name()
-			if sub.err != nil {
-				break
-			}
-			if m.hasPanic && oldIdx == m.panic {
-				continue
-			}
-			entries = append(entries, entry{index: m.function(oldIdx), name: name})
-		}
-	}
+		entries = append(entries, entry{index: m.function(oldIdx), name: name})
+	})
 	if len(entries) == 0 {
 		return nil, false, nil
 	}
@@ -86,7 +72,9 @@ func ExtractNames(wasm []byte) (map[uint32]string, []byte, error) {
 		if id == sectionCustom {
 			cr := &reader{data: payload}
 			if cr.name() == "name" && cr.err == nil {
-				parseFunctionNames(cr, names)
+				walkFunctionNames(cr, func(idx uint32, name string) {
+					names[idx] = name
+				})
 				continue
 			}
 		}
@@ -100,24 +88,32 @@ func ExtractNames(wasm []byte) (map[uint32]string, []byte, error) {
 	return names, out, nil
 }
 
-// parseFunctionNames decodes subsection 1 (function names) from the remainder
-// of a "name" custom section into out.
-func parseFunctionNames(r *reader, out map[uint32]string) {
+// walkFunctionNames decodes every complete (index, name) entry from
+// subsection 1 (function names) of a "name" custom section. Non-function
+// subsections are skipped; a truncated subsection or entry stops the walk.
+func walkFunctionNames(r *reader, yield func(index uint32, name string)) {
 	for !r.done() && r.err == nil {
 		subID := r.byte()
 		subLen := int(r.u32())
-		sub := &reader{data: r.bytes(subLen)}
+		data := r.bytes(subLen)
+		if r.err != nil {
+			return
+		}
 		if subID != nameSubFunction {
 			continue
 		}
+		sub := &reader{data: data}
 		count := sub.u32()
+		if sub.err != nil {
+			return
+		}
 		for range count {
 			idx := sub.u32()
 			name := sub.name()
 			if sub.err != nil {
 				return
 			}
-			out[idx] = name
+			yield(idx, name)
 		}
 	}
 }
