@@ -46,7 +46,7 @@ var resourceSource = regexp.MustCompile(`^\.v[a-z0-9]+$`)
 // source anywhere. A content addon carries only what a player's game reads,
 // since each new addon is a new mount in every game.
 func uncompiled(kind, rest string) bool {
-	if kind == "shaders" {
+	if kind == check.ShadersDir {
 		ext := path.Ext(rest)
 		return ext != ".vcs" && ext != ".ini"
 	}
@@ -166,27 +166,7 @@ func (p *Project) buildContent() error {
 		case ".xml", ".js", ".css":
 			data = addonToken.ReplaceAll(data, []byte("${1}"+addon+"/"))
 		}
-		place := path.Join(check.ContentDir, src.kind, addon, src.rest)
-		if src.kind == "shaders" {
-			// Source 2 resolves compiled shaders flat under shaders/vfx/.
-			// Prefix shader filenames with the mod's hyphenated slug so they
-			// cannot collide with stock shaders.
-			base := src.rest
-			if slug := p.Manifest.GetSlug(); slug != "" && !strings.HasPrefix(base, slug+"_") && !strings.HasPrefix(base, slug+"-") {
-				base = slug + "_" + base
-			}
-			place = path.Join(src.kind, "vfx", base)
-		} else if src.kind == "materials" && p.Manifest.GetSlug() != "" {
-			// Compiled .vmdl_c models embed fixed material paths, so materials
-			// mount under the mod's stable slug rather than the content digest.
-			place = path.Join(src.kind, p.Manifest.GetSlug(), src.rest)
-		} else if src.kind == check.MapsDir {
-			// A compiled map embeds its own path too, so a scene panel's
-			// maps mount under the slug's scene maps directory.
-			place = path.Join(src.kind, check.SceneMaps(p.Manifest.GetSlug()), src.rest)
-		} else if slices.Contains(check.AssetDirs, src.kind) {
-			place = path.Join(src.kind, addon, src.rest)
-		}
+		place := check.ContentPath(src.kind, p.Manifest.GetSlug(), addon, src.rest)
 		sources[place] = &fstest.MapFile{Data: data}
 	}
 	compiled, err := panorama.CompileTree(addon, sources, p.Stock)

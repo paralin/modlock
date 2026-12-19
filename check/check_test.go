@@ -201,3 +201,51 @@ func TestSceneMap(t *testing.T) {
 		}
 	}
 }
+
+// TestContentPathRoundTrip verifies that every content kind placed by
+// ContentPath passes Content validation and that cross-mod or unprefixed
+// placements are refused.
+func TestContentPathRoundTrip(t *testing.T) {
+	// Place every content kind and verify Content accepts the built tree.
+	const slug = "my-mod"
+	const addon = "my-mod-0123abcd"
+	cases := []struct {
+		kind, rest, want string
+	}{
+		{"layout", "hud.vxml_c", "panorama/layout/my-mod-0123abcd/hud.vxml_c"},
+		{"images", "mark.vtex_c", "panorama/images/my-mod-0123abcd/mark.vtex_c"},
+		{"models", "pawn.vmdl_c", "models/my-mod-0123abcd/pawn.vmdl_c"},
+		{"materials", "pawn.vmat_c", "materials/my-mod/pawn.vmat_c"},
+		{"particles", "spark.vpcf_c", "particles/my-mod-0123abcd/spark.vpcf_c"},
+		{"shaders", "sky_pc_50_ps.vcs", "shaders/vfx/my-mod_sky_pc_50_ps.vcs"},
+		{"shaders", "my-mod-water_pc_50_ps.vcs", "shaders/vfx/my-mod-water_pc_50_ps.vcs"},
+		{"maps", "board.vpk", "maps/scene-my-mod/board.vpk"},
+	}
+	dist := fstest.MapFS{}
+	for _, tc := range cases {
+		got := ContentPath(tc.kind, slug, addon, tc.rest)
+		if got != tc.want {
+			t.Errorf("ContentPath(%q, %q, %q, %q) = %q, want %q", tc.kind, slug, addon, tc.rest, got, tc.want)
+		}
+		dist[got] = &fstest.MapFile{Data: []byte("ok")}
+	}
+	if err := Content(dist, addon); err != nil {
+		t.Fatalf("Content rejected round-trip dist: %v", err)
+	}
+
+	// Refuse cross-mod placements, unprefixed shaders, and path traversal.
+	for _, bad := range []string{
+		ContentPath("models", "other-mod", "other-mod-0123abcd", "pawn.vmdl_c"),
+		ContentPath("materials", "other-mod", "other-mod-0123abcd", "pawn.vmat_c"),
+		ContentPath("shaders", "other-mod", "other-mod-0123abcd", "sky_pc_50_ps.vcs"),
+		ContentPath("maps", "other-mod", "other-mod-0123abcd", "board.vpk"),
+		"shaders/vfx/sky_pc_50_ps.vcs",
+	} {
+		if err := Content(fstest.MapFS{bad: {Data: []byte("bad")}}, addon); err == nil {
+			t.Errorf("Content unexpectedly accepted %q for %s", bad, addon)
+		}
+	}
+	if _, err := ContentName("materials/my-mod/../other/pawn.vmat_c"); err == nil {
+		t.Error("ContentName accepted traversal path")
+	}
+}

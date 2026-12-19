@@ -58,13 +58,53 @@ func Map(dist fs.FS, name string) error {
 	return nil
 }
 
+// MaterialsDir is the built mod's directory of compiled materials.
+const MaterialsDir = "materials"
+
+// ShadersDir is the built mod's directory of compiled shaders, mounted flat
+// beneath shaderVFXDir.
+const (
+	ShadersDir   = "shaders"
+	shaderVFXDir = "vfx"
+)
+
 // AssetDirs are the built mod's directories of compiled game resources that
 // its content addon carries beside the Panorama content, each under the
 // addon's name, as models/<addon>/pawn.vmdl_c. A mod names them with {addon}
 // in the path, such as models/{addon}/pawn.vmdl. The maps directory carries
 // only the scene maps, under SceneMaps; the map the mod plays on stays a
 // separate archive at the directory's root.
-var AssetDirs = []string{"models", "materials", "particles", "shaders", MapsDir}
+var AssetDirs = []string{"models", MaterialsDir, "particles", ShadersDir, MapsDir}
+
+// ShaderPrefixed reports whether a compiled shader filename already carries
+// the mod's slug prefix (<slug>_ or <slug>-).
+func ShaderPrefixed(name, slug string) bool {
+	return slug != "" && (strings.HasPrefix(name, slug+"_") || strings.HasPrefix(name, slug+"-"))
+}
+
+// ContentPath returns the built archive path for a project content source
+// content/<kind>/<rest> belonging to slug and addon. Shaders mount flat under
+// shaders/vfx/ prefixed by slug, materials under materials/<slug>/, scene maps
+// under maps/scene-<slug>/, other asset kinds under <kind>/<addon>/, and
+// Panorama sources under panorama/<kind>/<addon>/.
+func ContentPath(kind, slug, addon, rest string) string {
+	switch {
+	case kind == ShadersDir:
+		base := rest
+		if slug != "" && !ShaderPrefixed(base, slug) {
+			base = slug + "_" + base
+		}
+		return path.Join(ShadersDir, shaderVFXDir, base)
+	case kind == MaterialsDir && slug != "":
+		return path.Join(MaterialsDir, slug, rest)
+	case kind == MapsDir:
+		return path.Join(MapsDir, SceneMaps(slug), rest)
+	case slices.Contains(AssetDirs, kind):
+		return path.Join(kind, addon, rest)
+	default:
+		return path.Join(ContentDir, kind, addon, rest)
+	}
+}
 
 // sceneMapsPrefix starts the name of a mod's scene maps directory.
 const sceneMapsPrefix = "scene-"
@@ -231,14 +271,14 @@ func ContentName(name string) (string, error) {
 	switch {
 	case parts[0] == ContentDir:
 		depth = 2
-	case parts[0] == "shaders":
+	case parts[0] == ShadersDir:
 		// Source 2 loads custom shaders flat under shaders/vfx/<name>_*.vcs.
 		// No stock shader holds a hyphen, so requiring a hyphenated mod slug
 		// prefix prevents replacing any stock shader.
-		if len(parts) == 3 && parts[1] == "vfx" && strings.Contains(parts[2], "-") {
+		if len(parts) == 3 && parts[1] == shaderVFXDir && strings.Contains(parts[2], "-") {
 			return parts[2], nil
 		}
-		if len(parts) < 4 || parts[1] != "vfx" {
+		if len(parts) < 4 || parts[1] != shaderVFXDir {
 			return "", errors.Errorf("%s is outside a shader addon directory; compiled shaders go in shaders/vfx/<slug>_<name>.vcs", name)
 		}
 		depth = 2
@@ -279,7 +319,7 @@ func Content(dist fs.FS, addon string) error {
 				}
 				return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
 			}
-			shaderPrefixed := dir == "shaders" && slug != "" && (strings.HasPrefix(got, slug+"-") || strings.HasPrefix(got, slug+"_"))
+			shaderPrefixed := dir == ShadersDir && ShaderPrefixed(got, slug)
 			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {
 				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
 			}
