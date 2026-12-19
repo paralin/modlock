@@ -138,22 +138,30 @@ func runLocalesCheck(dir string, strict bool, out *os.File) error {
 	return nil
 }
 
-func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
-	tag := check.NormalizeLocale(rawTag)
+// loadBaseLocale normalizes rawTag and reads the base locales/en.json catalog
+// alongside the target locale file path.
+func loadBaseLocale(dir, rawTag string) (tag, targetPath string, base map[string]string, err error) {
+	// Normalize the requested locale tag before reading the base catalog.
+	tag = check.NormalizeLocale(rawTag)
 	if tag == "" {
-		return errors.Errorf("invalid locale tag %q", rawTag)
+		return "", "", nil, errors.Errorf("invalid locale tag %q", rawTag)
 	}
-	basePath := filepath.Join(dir, check.LocalesDir, "en.json")
-	baseData, err := os.ReadFile(basePath)
+	baseData, err := os.ReadFile(filepath.Join(dir, check.LocalesDir, "en.json"))
 	if err != nil {
-		return errors.Wrap(err, "read locales/en.json")
+		return "", "", nil, errors.Wrap(err, "read locales/en.json")
 	}
-	base, err := check.ParseLocaleCatalog(baseData)
+	base, err = check.ParseLocaleCatalog(baseData)
 	if err != nil {
-		return errors.Wrap(err, "locales/en.json")
+		return "", "", nil, errors.Wrap(err, "locales/en.json")
 	}
+	return tag, filepath.Join(dir, check.LocalesDir, tag+".json"), base, nil
+}
 
-	targetPath := filepath.Join(dir, check.LocalesDir, tag+".json")
+func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
+	tag, targetPath, base, err := loadBaseLocale(dir, rawTag)
+	if err != nil {
+		return err
+	}
 	if !force {
 		if _, err := os.Stat(targetPath); err == nil {
 			return errors.Errorf("%s already exists (use --force to overwrite or `modlock locales sync %s` to add missing keys)", targetPath, tag)
@@ -167,20 +175,11 @@ func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
 }
 
 func runLocalesSync(dir, rawTag string, out *os.File) error {
-	tag := check.NormalizeLocale(rawTag)
-	if tag == "" {
-		return errors.Errorf("invalid locale tag %q", rawTag)
-	}
-	baseData, err := os.ReadFile(filepath.Join(dir, check.LocalesDir, "en.json"))
+	_, targetPath, base, err := loadBaseLocale(dir, rawTag)
 	if err != nil {
-		return errors.Wrap(err, "read locales/en.json")
-	}
-	base, err := check.ParseLocaleCatalog(baseData)
-	if err != nil {
-		return errors.Wrap(err, "locales/en.json")
+		return err
 	}
 
-	targetPath := filepath.Join(dir, check.LocalesDir, tag+".json")
 	targetData, err := os.ReadFile(targetPath)
 	if err != nil {
 		return errors.Wrapf(err, "read %s", targetPath)
