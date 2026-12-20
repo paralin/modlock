@@ -1,5 +1,5 @@
 {
- "build": "6905",
+ "build": "6915",
  "classes": [
   {
    "name": "AnimationDecodeDebugDumpElement_t",
@@ -138210,7 +138210,7 @@
   {
    "name": "CCitadel_Destroyable_Building",
    "module": "server",
-   "size": 4272,
+   "size": 4288,
    "alignment": 16,
    "bases": [
     {
@@ -138306,22 +138306,22 @@
     {
      "name": "m_backdoorProtectionTrigger",
      "type": "CUtlSymbolLarge",
-     "offset": 3480
+     "offset": 3488
     },
     {
      "name": "m_strTrooperApproach",
      "type": "CUtlSymbolLarge",
-     "offset": 3496
+     "offset": 3504
     },
     {
      "name": "m_CCitadelAbilityComponent",
      "type": "CCitadelAbilityComponent",
-     "offset": 3536
+     "offset": 3544
     },
     {
      "name": "m_vecWeakPoints",
      "type": "CUtlVectorEmbeddedNetworkVar\u003c WeakPoint_t \u003e",
-     "offset": 4160,
+     "offset": 4168,
      "metadata": [
       "MNotSaved"
      ]
@@ -138329,7 +138329,7 @@
     {
      "name": "m_bDestroyed",
      "type": "bool",
-     "offset": 4264,
+     "offset": 4272,
      "metadata": [
       "MNotSaved"
      ]
@@ -138337,7 +138337,7 @@
     {
      "name": "m_bActive",
      "type": "bool",
-     "offset": 4265,
+     "offset": 4273,
      "metadata": [
       "MNotSaved"
      ]
@@ -138345,7 +138345,7 @@
     {
      "name": "m_bFinal",
      "type": "bool",
-     "offset": 4266
+     "offset": 4274
     }
    ]
   },
@@ -141398,13 +141398,6 @@
     {
      "name": "CCitadel_Item",
      "module": "server"
-    }
-   ],
-   "fields": [
-    {
-     "name": "m_tAttackWindowStart",
-     "type": "GameTime_t",
-     "offset": 5296
     }
    ]
   },
@@ -224368,6 +224361,11 @@
      ]
     },
     {
+     "name": "m_bNotPurchasable",
+     "type": "bool",
+     "offset": 4322
+    },
+    {
      "name": "m_CorruptedItemInfo",
      "type": "CorruptedItemInfo_t",
      "offset": 4328,
@@ -261338,6 +261336,52 @@
     {
      "name": "k_eEventActionScoreMode_Min",
      "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "EEventPointAuditAction",
+   "module": "server",
+   "size": 4,
+   "enumerators": [
+    {
+     "name": "eEventAudit_DevGrant"
+    },
+    {
+     "name": "eEventAudit_SupportGrant",
+     "value": "1"
+    },
+    {
+     "name": "eEventAudit_Reward",
+     "value": "2"
+    },
+    {
+     "name": "eEventAudit_ClaimAction",
+     "value": "3"
+    },
+    {
+     "name": "eEventAudit_ClaimActionPointCost",
+     "value": "4"
+    },
+    {
+     "name": "eEventAudit_ClaimActionPremiumPointCost",
+     "value": "5"
+    },
+    {
+     "name": "eEventAudit_ItemConsumed",
+     "value": "6"
+    },
+    {
+     "name": "eEventAudit_MatchPlayed",
+     "value": "8"
+    },
+    {
+     "name": "eEventAudit_MatchWon",
+     "value": "9"
+    },
+    {
+     "name": "eEventAudit_Count",
+     "value": "10"
     }
    ]
   },

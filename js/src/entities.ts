@@ -25329,14 +25329,7 @@ export class CCitadel_Item_ShadowStep extends CCitadel_Item {
   }
 }
 
-export class CCitadel_Item_ShadowStrike extends CCitadel_Item {
-  get m_tAttackWindowStart(): number | undefined {
-    return readField(this.handle, 'CCitadel_Item_ShadowStrike', 'm_tAttackWindowStart', 'float32') as number | undefined
-  }
-  set m_tAttackWindowStart(value: number | undefined) {
-    put(this, 'CCitadel_Item_ShadowStrike', 'm_tAttackWindowStart', 'float32', value)
-  }
-}
+export class CCitadel_Item_ShadowStrike extends CCitadel_Item {}
 
 export class CCitadel_Item_SingleTargetStun extends CCitadel_Item {}
 

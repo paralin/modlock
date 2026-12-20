@@ -11330,12 +11330,8 @@ describe("CCitadel_Item_ShadowStep", "CCitadel_Item", {
 	m_flLastTickTime = "float32",
 })
 
-export type CCitadel_Item_ShadowStrike = CCitadel_Item & {
-	m_tAttackWindowStart: number?,
-}
-describe("CCitadel_Item_ShadowStrike", "CCitadel_Item", {
-	m_tAttackWindowStart = "float32",
-})
+export type CCitadel_Item_ShadowStrike = CCitadel_Item
+describe("CCitadel_Item_ShadowStrike", "CCitadel_Item", {})
 
 export type CCitadel_Item_SingleTargetStun = CCitadel_Item
 describe("CCitadel_Item_SingleTargetStun", "CCitadel_Item", {})

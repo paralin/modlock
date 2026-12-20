@@ -11878,10 +11878,7 @@ class CCitadel_Item_ShadowStep(CCitadel_Item):
 
 
 class CCitadel_Item_ShadowStrike(CCitadel_Item):
-    m_tAttackWindowStart: float | None
-    _fields = {
-        "m_tAttackWindowStart": "float32",
-    }
+    pass
 
 
 class CCitadel_Item_SingleTargetStun(CCitadel_Item):

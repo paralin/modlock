@@ -6588,14 +6588,6 @@ func (e CCitadel_Item_ShadowStep) FlLastTickTime() Number[float32] {
 
 type CCitadel_Item_ShadowStrike CEntityInstance
 
-func (e CCitadel_Item_ShadowStrike) field(name string) Field {
-	return Field{e.Handle, "CCitadel_Item_ShadowStrike", name}
-}
-
-func (e CCitadel_Item_ShadowStrike) TAttackWindowStart() Number[float32] {
-	return Number[float32]{e.field("m_tAttackWindowStart")}
-}
-
 type CCitadel_Item_SingleTargetStun CEntityInstance
 
 type CCitadel_Item_TechCleave CEntityInstance
