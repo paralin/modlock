@@ -10,8 +10,8 @@ const (
 	ButtonJump uint64 = 1 << 48
 	// ButtonCrouch is the crouch key, Ctrl by default.
 	ButtonCrouch uint64 = 1 << 2
-	// ButtonDash is the dash key, Shift by default.
-	ButtonDash uint64 = 1 << 16
+	// ButtonDash is the dash key, Shift by default (IN_INNATE_1).
+	ButtonDash uint64 = 1 << 44
 	// ButtonUse is the interact key.
 	ButtonUse uint64 = 1 << 5
 	// ButtonAltFire is the zoom and alternate fire button, right mouse by

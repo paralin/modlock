@@ -41,8 +41,8 @@ class Buttons(enum.IntFlag):
     JUMP = 1 << 48
     # CROUCH is the crouch key, Ctrl by default.
     CROUCH = 1 << 2
-    # DASH is the dash key, Shift by default.
-    DASH = 1 << 16
+    # DASH is the dash key, Shift by default (IN_INNATE_1).
+    DASH = 1 << 44
     # USE is the interact key.
     USE = 1 << 5
     # ALT_FIRE is the zoom and alternate fire button, right mouse by default.

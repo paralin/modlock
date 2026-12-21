@@ -12,8 +12,8 @@ export const Buttons = {
   jump: 1n << 48n,
   /** crouch is the crouch key, Ctrl by default. */
   crouch: 1n << 2n,
-  /** dash is the dash key, Shift by default. */
-  dash: 1n << 16n,
+  /** dash is the dash key, Shift by default (IN_INNATE_1). */
+  dash: 1n << 44n,
   /** use is the interact key. */
   use: 1n << 5n,
   /** altFire is the zoom and alternate fire button, right mouse by default. */

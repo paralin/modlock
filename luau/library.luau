@@ -26,8 +26,8 @@ modlock.Buttons = {
 	jump = 2 ^ 48,
 	-- crouch is the crouch key, Ctrl by default.
 	crouch = 2 ^ 2,
-	-- dash is the dash key, Shift by default.
-	dash = 2 ^ 16,
+	-- dash is the dash key, Shift by default (IN_INNATE_1).
+	dash = 2 ^ 44,
 	-- use is the interact key.
 	use = 2 ^ 5,
 	-- altFire is the zoom and alternate fire button, right mouse by default.
