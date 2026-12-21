@@ -138,9 +138,14 @@ h3 {
   max-width: var(--mk-measure);
 }
 
+/* The margin cancels the pill's padding and border, so a line that holds code
+ * keeps the paragraph's leading. */
 .prose :where(p, dd, li) > code:not(.api-members li code) {
   display: inline-block;
   max-width: 100%;
+  margin-block: -2px;
+  padding: 1px var(--mk-space-1);
+  line-height: 1.35;
   overflow-wrap: anywhere;
   vertical-align: baseline;
 }
@@ -972,6 +977,7 @@ html :is(#nd-sidebar, circle) {
   background: transparent;
   border: 0;
   font: 500 0.875rem/1.6 var(--font-mono);
+  font-variant-ligatures: none;
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -1020,20 +1026,19 @@ html :is(#nd-sidebar, circle) {
   line-height: 1.5;
 }
 
+/* As a block, the code sets its own line height, so the name and its arguments
+ * share a baseline. A wrapped line hangs under the name. */
 .api-members li > code:only-child {
+  display: block;
+  max-width: 78ch;
+  padding-left: 2ch;
   font-size: var(--mk-text-small);
   line-height: 1.5;
+  text-indent: -2ch;
 }
 
 .prose .api-group li:first-child:has(> code:only-child) {
   margin-top: 0;
-}
-
-.api-group li > code:only-child {
-  display: block;
-  max-width: 78ch;
-  padding-left: 2ch;
-  text-indent: -2ch;
 }
 
 /* Wrap between arguments before breaking an individual argument. */
