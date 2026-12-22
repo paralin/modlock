@@ -15,7 +15,7 @@
 signatures {
   id: "ability.accepts-imbue"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 0F B6 41 ?? 48 8B FA FE C8 48 8B D9 3C 01 77 ?? 8B 82"
+  pattern: "48 89 74 24 18 57 48 83 EC ?? 0F B6 41 ?? 48 8B FA FE C8 48 8B F1 3C 01 0F 87"
   shape: "bool AcceptsImbue(CitadelAbilityVData* ability, CitadelAbilityVData* item)"
 }
 
@@ -71,7 +71,7 @@ signatures {
 signatures {
   id: "ability.select-slot"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 5C 24 08 48 89 6C 24 18 56 57 41 56 48 83 EC ?? 41 0F B7 F0 48 8B F9 48 85 D2 0F 84 ?? ?? ?? ?? 66 41 83 F8 17 0F 84"
+  pattern: "48 89 5C 24 08 48 89 6C 24 18 56 57 41 56 48 83 EC ?? 41 0F B7 F0 48 8B F9 48 85 D2 0F 84"
   shape: "int32 SelectAbilitySlot(CCitadelAbilityComponent*, definition, uint16 requested)"
 }
 
@@ -92,14 +92,14 @@ signatures {
 signatures {
   id: "ability.swap-item-slots"
   modules: GAME_MODULE_SERVER
-  pattern: "66 41 3B D0 0F 84 ?? ?? ?? ?? 66 44 89 44 24 18 66 89 54 24 10 55 57 41 56"
+  pattern: "66 41 3B D0 0F 84 ?? ?? ?? ?? 66 44 89 44 24 18 66 89 54 24 10"
   shape: "void SwapItemSlots(CCitadelAbilityComponent*, uint16, uint16)"
 }
 
 signatures {
   id: "ability.think"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 4C 24 08 55 53 57 41 54 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 C7 45 ?? ?? ?? 00 00 48 89 45"
+  pattern: "48 89 4C 24 08 55 53 57 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 C7 45 ?? ?? ?? 00 00 48 89 45"
   shape: "void CCitadelPlayerPawn::ProcessKeysForAbilities(CCitadelPlayerPawn*); opens the ProcessKeysForAbilities profiler scope, then reads the pawn's ability keys"
 }
 
@@ -381,7 +381,7 @@ signatures {
   id: "game-rules.precache-call"
   modules: GAME_MODULE_SERVER
   pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B 02"
-  call_at: 0x382
+  call_at: 0x3D4
   shape: "hero precache helper called by the manifest builder"
 }
 
@@ -390,7 +390,7 @@ signatures {
   id: "game-rules.precache-global"
   modules: GAME_MODULE_SERVER
   pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B 02"
-  rip_relative_at: 0x377
+  rip_relative_at: 0x3CD
   shape: "hero precache context loaded by the manifest builder"
 }
 
@@ -494,7 +494,7 @@ signatures {
 signatures {
   id: "pawn.buy-item"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 48 89 54 24 10 55 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 45 0F B6 F1 45 8B E8 48 8B DA 48 8B F9 E8"
+  pattern: "48 89 5C 24 08 44 89 44 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 45 0F B6 F1 45 8B F8 48 8B DA 48 8B F9 E8"
   shape: "CCitadelBaseAbility* CCitadelPlayerPawn::BuyItem(const char* name, uint32 flags, uint8 source)"
 }
 
@@ -562,7 +562,7 @@ signatures {
 signatures {
   id: "pawn.select-hero-internal"
   modules: GAME_MODULE_SERVER
-  pattern: "40 55 41 54 41 55 41 56 48 8D AC 24"
+  pattern: "40 55 41 54 41 55 41 56 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B E1 4C 8B EA"
   shape: "void SelectHeroInternal(CCitadelPlayerPawn*, CHeroDefinition*)"
 }
 
@@ -597,7 +597,7 @@ signatures {
 signatures {
   id: "pickup.complete"
   modules: GAME_MODULE_SERVER
-  pattern: "40 55 53 56 48 8B EC 48 83 EC 60 48 8B 81 20 03 00 00"
+  pattern: "40 55 56 41 54 41 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B 81 ?? ?? ?? ?? 45 33 E4 4C 8B F2"
   shape: "void CompletePickup(CCitadel_Pickup* pickup, CBaseEntity* collector)"
 }
 
