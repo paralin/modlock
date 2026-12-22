@@ -14,6 +14,12 @@ const (
 	FormatDXT5 Format = 2
 	// FormatRGBA8888 stores four bytes per texel, red first.
 	FormatRGBA8888 Format = 4
+	// FormatPNG stores each image as a PNG, which the game decodes to
+	// RGBA8888 when it loads the texture.
+	FormatPNG Format = 16
+	// FormatPNGDXT5 stores each image as a PNG, which the game compresses to
+	// DXT5 when it loads the texture.
+	FormatPNGDXT5 Format = 18
 	// FormatBC6H is half-float color in 16 byte blocks.
 	FormatBC6H Format = 19
 	// FormatBC7 is 8-bit color and alpha in 16 byte blocks.
@@ -31,6 +37,8 @@ var formatNames = map[Format]string{
 	FormatDXT1:     "DXT1",
 	FormatDXT5:     "DXT5",
 	FormatRGBA8888: "RGBA8888",
+	FormatPNG:      "PNG",
+	FormatPNGDXT5:  "PNG as DXT5",
 	FormatBC6H:     "BC6H",
 	FormatBC7:      "BC7",
 	FormatATI2N:    "BC5",

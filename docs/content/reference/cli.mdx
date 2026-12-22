@@ -180,7 +180,7 @@ These tools read and write game files without a Deadlock or Valve tools installa
 
 ### Panorama
 
-`panorama compile` copies every other file in `DIR` into the archive unchanged, so compiled assets such as images can sit beside the layouts. `-o` writes to a different archive or directory.
+`panorama compile` also compiles PNG and SVG images, and copies every other file in `DIR` into the archive unchanged. The game loads `mark.png` as `mark_png.vtex` and `mark.svg` as `mark.vsvg`. `-o` writes to a different archive or directory.
 
 A style sheet's `url()` can reference an image or another sheet in the game's files, written as `s2r://`, `file://{images}/` or `file://{resources}/`. The compiler rewrites the URL to the path of the resource the game loads, so `file://{images}/icons/mark.png` becomes `s2r://panorama/images/icons/mark_png.vtex`. For each referenced image, the compiler also records its dimensions, which the engine uses at runtime. The compiler reads the size from the compiled image in `DIR`, or, for one of the game's own images, from your Deadlock install. Without an install, the compiler omits the image size from the sheet, and the game reads it when the image loads. The compiler rejects any other URL and reports its line.
 

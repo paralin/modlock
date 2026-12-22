@@ -11,22 +11,13 @@ import (
 
 // CompileTree compiles the addon content directory tree, such as
 // content/citadel_addons/<addon>, into the addon's game files: each layout,
-// script and style sheet under panorama/ becomes its compiled resource, and
-// every other file is kept as it is, so already compiled resources, such as
-// images, ship beside them. Each style sheet under panorama/styles/<dir>/ also
-// gets its sheet layout (see SheetLayout). game reads a file from the game's
-// own archive, such as panorama/images/x_png.vtex_c, so a sheet that names a
-// stock image records its size as the game's sheets do; nil reads none.
+// script, style sheet and image under panorama/ becomes its compiled resource,
+// and every other file is kept as it is, so already compiled resources ship
+// beside them. Each style sheet under panorama/styles/<dir>/ also gets its
+// sheet layout (see SheetLayout). game reads a file from the game's own
+// archive, such as panorama/images/x_png.vtex_c, so a sheet that names a stock
+// image records its size as the game's sheets do; nil reads none.
 func CompileTree(addon string, tree fs.FS, game func(name string) ([]byte, error)) (fstest.MapFS, error) {
-	// A sheet's images are the addon's own compiled images, then the game's.
-	read := func(name string) ([]byte, error) {
-		data, err := fs.ReadFile(tree, name)
-		if err == nil || game == nil {
-			return data, err
-		}
-		return game(name)
-	}
-
 	// Collect the output, refusing a name written twice.
 	out := fstest.MapFS{}
 	add := func(name string, data []byte) error {
@@ -36,10 +27,28 @@ func CompileTree(addon string, tree fs.FS, game func(name string) ([]byte, error
 		out[name] = &fstest.MapFile{Data: data, Mode: 0o644}
 		return nil
 	}
+
+	// A sheet's images are the addon's own compiled images, then the game's.
+	read := func(name string) ([]byte, error) {
+		data, err := fs.ReadFile(out, name)
+		if err == nil || game == nil {
+			return data, err
+		}
+		return game(name)
+	}
+
+	// Compile everything but the sheets, which wait for the images they name.
+	var sheets []string
 	err := fs.WalkDir(tree, ".", func(name string, entry fs.DirEntry, err error) error {
-		// Read each regular file.
+		// Read each regular file, leaving the sheets for last.
 		if err != nil || !entry.Type().IsRegular() {
 			return err
+		}
+		compiled, ok := Compiled(name)
+		ok = ok && strings.HasPrefix(name, "panorama/")
+		if ok && strings.HasSuffix(name, ".css") {
+			sheets = append(sheets, name)
+			return nil
 		}
 		data, err := fs.ReadFile(tree, name)
 		if err != nil {
@@ -47,29 +56,44 @@ func CompileTree(addon string, tree fs.FS, game func(name string) ([]byte, error
 		}
 
 		// Keep everything outside Panorama's sources as it is.
-		compiled, ok := Compiled(name)
-		if !strings.HasPrefix(name, "panorama/") || !ok {
+		if !ok {
 			return add(name, data)
 		}
-
-		// Compile the source, and a sheet's layout beside a sheet.
-		if data, err = Compile(addon, name, data, read); err != nil {
+		if data, err = Compile(addon, name, data, nil); err != nil {
 			return err
 		}
+		return add(compiled, data)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Compile each sheet, and the layout beside it.
+	for _, name := range sheets {
+		data, err := fs.ReadFile(tree, name)
+		if err != nil {
+			return nil, err
+		}
+		if data, err = Compile(addon, name, data, read); err != nil {
+			return nil, err
+		}
+		compiled, _ := Compiled(name)
 		if err := add(compiled, data); err != nil {
-			return err
+			return nil, err
 		}
 		wrapper, source, ok := SheetLayout(name)
 		if !ok {
-			return nil
+			continue
 		}
-		if data, err = Compile(addon, wrapper, source, read); err != nil {
-			return err
+		if data, err = Compile(addon, wrapper, source, nil); err != nil {
+			return nil, err
 		}
 		compiled, _ = Compiled(wrapper)
-		return add(compiled, data)
-	})
-	return out, err
+		if err := add(compiled, data); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // SheetLayout returns the layout the build writes beside the style sheet at

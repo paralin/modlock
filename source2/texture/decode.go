@@ -1,7 +1,10 @@
 package texture
 
 import (
+	"bytes"
 	"image"
+	"image/draw"
+	"image/png"
 
 	"github.com/pkg/errors"
 )
@@ -23,6 +26,11 @@ var blockDecoders = map[Format]blockDecoder{
 // Image decodes the top mip's first face or slice, cropped to the visible
 // size. BC4 decodes to gray and BC5 to red and green.
 func (t *Texture) Image() (*image.NRGBA, error) {
+	// A PNG format's one mip is a whole file, whose size the header omits.
+	if t.Format == FormatPNG || t.Format == FormatPNGDXT5 {
+		return t.decodePNG()
+	}
+
 	// The top mip is the last one stored, and its first face leads it.
 	stored, err := t.Stored(0)
 	if err != nil {
@@ -49,6 +57,20 @@ func (t *Texture) Image() (*image.NRGBA, error) {
 		decodeBlocks(img, src, decode, t.Format.BlockBytes())
 	}
 	return img.SubImage(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight)).(*image.NRGBA), nil
+}
+
+// decodePNG decodes the PNG a PNG format stores, which has one mip.
+func (t *Texture) decodePNG() (*image.NRGBA, error) {
+	if t.Mips != 1 {
+		return nil, errors.Errorf("%s textures with %d mips are not supported", t.Format, t.Mips)
+	}
+	decoded, err := png.Decode(bytes.NewReader(t.Pixels))
+	if err != nil {
+		return nil, errors.Wrap(err, "decode the texture's PNG")
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight))
+	draw.Draw(img, img.Rect, decoded, decoded.Bounds().Min, draw.Src)
+	return img, nil
 }
 
 // decodeBlocks decodes src, stored as rows of 4x4 blocks, into img. Edge

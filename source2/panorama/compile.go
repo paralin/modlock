@@ -1,5 +1,5 @@
-// Package panorama compiles Panorama layouts, scripts and style sheets into
-// the resources the game loads, without Valve's resource compiler, and
+// Package panorama compiles Panorama layouts, scripts, style sheets and images
+// into the resources the game loads, without Valve's resource compiler, and
 // decompiles layouts back to XML and style sheets back to CSS. The output
 // follows what the resource compiler writes, so the game reads it the same way
 // on every platform.
@@ -21,7 +21,7 @@ import (
 // whether Compile builds that kind of source.
 func Compiled(source string) (string, bool) {
 	switch path.Ext(source) {
-	case ".xml", ".js", ".css":
+	case ".xml", ".js", ".css", ".svg", ".png":
 		return compiledName(source) + "_c", true
 	default:
 		return "", false
@@ -31,8 +31,9 @@ func Compiled(source string) (string, bool) {
 // Compile builds the source at path, such as panorama/layout/hud.xml,
 // panorama/scripts/hud.js or panorama/styles/hud.css inside the addon named
 // addon, into its compiled resource. A layout is parsed into the tree the game
-// reads, a style sheet is minified with its paths rewritten, and a script is
-// stored as it is. read returns a compiled resource by its path, such as
+// reads, a style sheet is minified with its paths rewritten, a script and a
+// vector image are stored as they are, and a PNG becomes a texture. read
+// returns a compiled resource by its path, such as
 // panorama/images/x_png.vtex_c, so a sheet records the size of each image it
 // names; a nil read records none, which the game accepts.
 func Compile(addon, path string, source []byte, read func(name string) ([]byte, error)) ([]byte, error) {
@@ -43,8 +44,12 @@ func Compile(addon, path string, source []byte, read func(name string) ([]byte, 
 		return script(addon, path, source)
 	case strings.HasSuffix(path, ".css"):
 		return style(addon, path, source, read)
+	case strings.HasSuffix(path, ".svg"):
+		return vectorImage(addon, path, source)
+	case strings.HasSuffix(path, ".png"):
+		return rasterImage(addon, path, source)
 	default:
-		return nil, errors.Errorf("%s is not a Panorama layout, script or style sheet", path)
+		return nil, errors.Errorf("%s is not a Panorama layout, script, style sheet, .svg or .png", path)
 	}
 }
 

@@ -41,7 +41,8 @@ var addonToken = regexp.MustCompile(`(\{resources\}/[\w.-]+/|\{images\}/)\{addon
 var resourceSource = regexp.MustCompile(`^\.v[a-z0-9]+$`)
 
 // uncompiled reports whether the content file rest of kind is a source the
-// game never loads: anything but a compiled resource among the assets and
+// game never loads and the build does not compile: anything but a compiled
+// resource among the assets, anything but one, a .png or an .svg among the
 // images, anything but a compiled map archive under maps/, or a resource's
 // source anywhere. A content addon carries only what a player's game reads,
 // since each new addon is a new mount in every game.
@@ -53,7 +54,12 @@ func uncompiled(kind, rest string) bool {
 	if kind == check.MapsDir {
 		return path.Ext(rest) != ".vpk"
 	}
-	if slices.Contains(check.AssetDirs, kind) || kind == "images" {
+	if kind == "images" {
+		if ext := path.Ext(rest); ext == ".png" || ext == ".svg" {
+			return false
+		}
+	}
+	if kind == "images" || slices.Contains(check.AssetDirs, kind) {
 		return !strings.HasSuffix(rest, "_c")
 	}
 	return resourceSource.MatchString(path.Ext(rest))
