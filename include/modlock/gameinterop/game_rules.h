@@ -54,6 +54,20 @@ class MODLOCK_API KothRules {
 MODLOCK_API std::expected<void* const*, std::string> ResolveCurrentGameRules(
     const ModuleImage& server);
 
+// NativeGameMode is the engine's ECitadelGameMode, as far as mods use it.
+enum class NativeGameMode : uint32_t {
+  kStreetBrawl = 4,
+};
+
+// SetGameMode makes the current world's match play in mode. Call it on the
+// engine thread on a world's first frame: its rules exist by then, and its match,
+// which sets up a mode's lanes and structures, has not started. The mode ends
+// with the world. It writes the rules' networked m_eGameMode, which clients read too. The
+// replicated citadel_gamemode_streetbrawl_enabled starts the same match, but
+// the game's handler for a change to it reads the rules, so it crashes a server
+// without a world and every client that joins.
+MODLOCK_API std::expected<void, std::string> SetGameMode(NativeGameMode mode);
+
 // GamePause uses the native game-rules pause operation, including its pause
 // modifier and replication. Calls run on the engine thread; the mapped server
 // module owns the current rules and callback for this object's lifetime.

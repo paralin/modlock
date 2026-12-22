@@ -7,6 +7,7 @@
 #include <iostream>
 
 #include "modlock/gameinterop/entity_abi.h"
+#include "modlock/gameinterop/mapped_module_image.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -155,6 +156,52 @@ std::expected<void* const*, std::string> ResolveCurrentGameRules(const ModuleIma
     return std::unexpected("game-rules current pointer leaves server module");
   }
   return reinterpret_cast<void* const*>(address);
+}
+
+std::expected<void, std::string> SetGameMode(NativeGameMode mode) {
+  // Find the current rules and the mode's field.
+  auto image = MappedModuleImage::ForModule(L"server.dll");
+  if (!image) {
+    return std::unexpected(image.error());
+  }
+  auto current = ResolveCurrentGameRules(*image);
+  if (!current) {
+    return std::unexpected(current.error());
+  }
+  auto schema = ResolveSchemaSystem();
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
+  auto field = SchemaFieldOf(*schema, "server.dll", "CCitadelGameRules", "m_eGameMode");
+  if (!field) {
+    return std::unexpected(field.error());
+  }
+  if (field->size != sizeof(mode)) {
+    return std::unexpected("m_eGameMode is not an ECitadelGameMode");
+  }
+
+  // Find the proxy entity that sends the rules' fields, before writing one.
+  void* rules = nullptr;
+  std::memcpy(&rules, *current, sizeof(rules));
+  if (!rules) {
+    return std::unexpected("the game rules are not active");
+  }
+  auto entities = ResolveLiveEntitySystem();
+  if (!entities) {
+    return std::unexpected(entities.error());
+  }
+  const auto instances = EntityInstances(*entities);
+  const auto proxy = std::ranges::find(instances, "citadel_gamerules", DesignerName);
+  if (proxy == instances.end()) {
+    return std::unexpected("the game has no rules entity");
+  }
+
+  // Write the mode and send it.
+  std::memcpy(static_cast<unsigned char*>(rules) + field->offset, &mode, sizeof(mode));
+  if (!NotifyEntityStateChanged(*proxy)) {
+    return std::unexpected("the game mode was set but not sent to players");
+  }
+  return {};
 }
 
 std::expected<GamePause, std::string> GamePause::Resolve(const ModuleImage& server,

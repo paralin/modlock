@@ -432,26 +432,18 @@ int main(int argc, char** argv) {
     dump_world = std::move(*subscribed);
   }
 
-  // Set the game mode as each world is ready, before its match starts.
-  modlock::Subscription mode_world;
-  if (options.game_mode != modlock::wasm::Manifest::GAME_MODE_NORMAL) {
-    auto subscribed = engine.OnWorld({}, [mode = options.game_mode](std::string_view) {
-      auto server = modlock::gameinterop::EngineServer::Resolve();
-      const std::string line(modlock::wasm::GameModeConfig(mode));
-      if (!server || !server->ServerCommand(line.c_str())) {
-        std::cerr << "[modlock] the game mode was not set: "
-                  << (server ? "the server console is unavailable" : server.error()) << '\n';
-      }
-    });
-    if (!subscribed) {
-      std::cerr << subscribed.error() << '\n';
-      return 1;
-    }
-    mode_world = std::move(*subscribed);
+  // Name the game mode of each world.
+  modlock::wasm::WorldGameMode game_mode;
+  auto mode_world = engine.OnWorld(
+      {}, [&game_mode, mode = options.game_mode](std::string_view) { game_mode.WorldReady(mode); });
+  if (!mode_world) {
+    std::cerr << mode_world.error() << '\n';
+    return 1;
   }
 
-  // Tick the mods each frame.
-  auto frames = engine.OnFrame([&plugins, &mods, &link] {
+  // Set a new world's game mode, then tick the mods, each frame.
+  auto frames = engine.OnFrame([&game_mode, &plugins, &mods, &link] {
+    game_mode.Frame();
     if (link) {
       link->RunRequests(mods);
     }
@@ -466,7 +458,7 @@ int main(int argc, char** argv) {
   auto result = engine.Run(options.launch);
   frames->Reset();
   dump_world.Reset();
-  mode_world.Reset();
+  mode_world->Reset();
   plugins.StopAll();
   if (!result) {
     std::cerr << result.error() << '\n';
