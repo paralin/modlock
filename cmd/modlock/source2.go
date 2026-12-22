@@ -22,7 +22,7 @@ import (
 
 // archiveFlag reads an input from inside an archive, such as the game's
 // pak01_dir.vpk, instead of from a file.
-var archiveFlag = &cli.StringFlag{Name: "archive", Usage: "read `PATH` from inside this archive, such as Deadlock's game/citadel/pak01_dir.vpk"}
+var archiveFlag = &cli.StringFlag{Name: "archive", Usage: "read the input from inside this `ARCHIVE`, such as Deadlock's game/citadel/pak01_dir.vpk"}
 
 // panoramaCommand compiles and decompiles Panorama interface files.
 func panoramaCommand(out *printer) *cli.Command {
