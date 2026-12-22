@@ -45,16 +45,19 @@ class FakeModuleImage : public ModuleImage {
     std::memcpy(bytes_.data() + site + 1, &rel, sizeof(rel));
   }
 
-  // PatchRelativeLea writes a seven-byte REX.W LEA at id's offset + lea_delta
-  // whose disp32 decodes to exactly `target` for this image's base.
+  // PatchRelativeLea points a seven-byte REX.W LEA at id's offset + lea_delta
+  // at exactly `target` for this image's base. An LEA the pattern laid there
+  // keeps its register, which the pattern matches; other bytes become a LEA.
   void PatchRelativeLea(std::string_view id, size_t lea_delta, void* target) {
     // Encode a RIP-relative LEA from the site to the target.
     const size_t site = offsets_[std::string(id)] + lea_delta;
     const auto rel = static_cast<std::int32_t>(reinterpret_cast<std::uintptr_t>(target) -
                                                (base_ + static_cast<std::uintptr_t>(site) + 7));
-    bytes_[site] = 0x48;
-    bytes_[site + 1] = 0x8D;
-    bytes_[site + 2] = 0x05;
+    if (bytes_[site] != 0x48 || bytes_[site + 1] != 0x8D) {
+      bytes_[site] = 0x48;
+      bytes_[site + 1] = 0x8D;
+      bytes_[site + 2] = 0x05;
+    }
     std::memcpy(bytes_.data() + site + 3, &rel, sizeof(rel));
   }
 
