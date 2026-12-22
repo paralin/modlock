@@ -1,6 +1,10 @@
 package session
 
-import "io"
+import (
+	"io"
+
+	"github.com/paralin/modlock/src/wasm"
+)
 
 // HostConfig describes one modlock-host run.
 type HostConfig struct {
@@ -16,6 +20,8 @@ type HostConfig struct {
 	Port uint16
 	// Map is the map the server starts, or empty for the host's default.
 	Map string
+	// GameMode is the game mode the server loads its maps in.
+	GameMode wasm.Manifest_GameMode
 	// Args are passed to each mod's start handlers.
 	Args []string
 	// Settings is the file path for persistent player settings, or empty for

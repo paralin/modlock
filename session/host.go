@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strconv"
 
+	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
 
@@ -78,12 +79,20 @@ func hostArguments(config HostConfig, path func(string) string) []string {
 		"--engine-args", hostEngineArgs,
 	}
 
+	// The host plays the standard match unless told another mode, which a host
+	// older than game modes does not take.
+	var gameMode string
+	if config.GameMode != wasm.Manifest_GAME_MODE_NORMAL {
+		gameMode = config.GameMode.String()
+	}
+
 	// Pass each optional setting that is set, naming paths as the host does.
 	optional := []struct {
 		flag, value string
 		isPath      bool
 	}{
 		{"--map", config.Map, false},
+		{"--game-mode", gameMode, false},
 		{"--control", config.Control, false},
 		{"--settings", config.Settings, true},
 		{"--files", config.Files, true},

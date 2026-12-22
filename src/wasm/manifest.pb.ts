@@ -104,6 +104,12 @@ export interface Manifest {
    * host's persist service, such as stats or unlocks, up to 8.
    */
   persist?: RecordType[]
+  /**
+   * GameMode is the game mode the mod plays on; unset plays the standard
+   * match. The game sets up a mode's lanes and structures as the match begins,
+   * so the mode belongs to the world and never changes under a running match.
+   */
+  gameMode?: Manifest_GameMode
 }
 
 export const Manifest: MessageType<Manifest> =
@@ -126,6 +132,7 @@ export const Manifest: MessageType<Manifest> =
       [14, 'boards', 11, 1, Board.codec],
       [15, 'services', 11, 1, Service.codec],
       [16, 'persist', 11, 1, RecordType.codec],
+      [17, 'game_mode', 14, 0, Manifest_GameMode_Enum],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Manifest): Manifest => {
@@ -182,6 +189,9 @@ export const Manifest: MessageType<Manifest> =
               break
             case 16:
               ;(m.persist ??= []).push(RecordType.decode(r, r.delimited(), {}))
+              break
+            case 17:
+              m.gameMode = r.int32()
               break
             default:
               r.skip(t)
@@ -253,6 +263,10 @@ export const Manifest: MessageType<Manifest> =
         {
           const a = m.persist
           if (a != null) for (const e of a) RecordType.writeField(w, 16, e)
+        }
+        {
+          const v = m.gameMode
+          if (v) w.uint32(136).int32(v)
         }
       },
     },
@@ -347,6 +361,33 @@ export const Manifest_Language_Enum = /* @__PURE__ */ createEnumType(
     [3, 'LANGUAGE_JAVASCRIPT'],
     [4, 'LANGUAGE_LUAU'],
     [5, 'LANGUAGE_PYTHON'],
+  ],
+)
+
+/**
+ * GameMode is one of Deadlock's own game modes, which a world's
+ * match plays.
+ *
+ * @generated from enum modlock.wasm.Manifest.GameMode
+ */
+export enum Manifest_GameMode {
+  /**
+   * GAME_MODE_NORMAL is the standard match.
+   */
+  NORMAL = 0,
+
+  /**
+   * GAME_MODE_STREET_BRAWL is Street Brawl: rounds on one lane, each with a
+   * buy phase, which the game itself runs and scores.
+   */
+  STREET_BRAWL = 1,
+}
+
+export const Manifest_GameMode_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.Manifest.GameMode',
+  [
+    [0, 'GAME_MODE_NORMAL'],
+    [1, 'GAME_MODE_STREET_BRAWL'],
   ],
 )
 

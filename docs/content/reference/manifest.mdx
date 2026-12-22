@@ -21,6 +21,7 @@ Create `mod.json` in the project root. Only four fields are required.
 | `version`     | yes      | Bump the semantic version on publish. Use up to 64 letters, digits or `.+-`.                                         |
 | `language`    | yes      | `LANGUAGE_TYPESCRIPT`, `LANGUAGE_JAVASCRIPT`, `LANGUAGE_LUAU`, `LANGUAGE_PYTHON` or `LANGUAGE_GO`.                                    |
 | `map`         |          | The [map](/reference/manifest#map) the mod plays on.                                                                                  |
+| `gameMode`    |          | The Deadlock [game mode](/reference/manifest#game-mode) the mod plays on.                                                             |
 | `games`       |          | The [games](/reference/manifest#games) players start from hyperline.gg, and how each seats its players.                               |
 | `placement`   |          | [Where](/reference/manifest#placement) the mod's games run on hyperline.gg.                                                           |
 | `metrics`     |          | Running [totals](/reference/manifest#metrics) for each player, which the mod adds to.                                                 |
@@ -49,6 +50,24 @@ a custom map, name it `hl_<name>` and place the compiled map in
 `modlock publish` rejects a build that lacks it. The build rejects any other map
 name because a map present only in your local `citadel/maps` would fail to load
 for other players.
+
+## Game mode
+
+```json
+"gameMode": "GAME_MODE_STREET_BRAWL"
+```
+
+`gameMode` chooses which of Deadlock's own game modes the server loads the map
+in, both locally and on hyperline.gg.
+
+| Value                    | Effect                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `GAME_MODE_NORMAL`       | The default. The standard match.                                                                            |
+| `GAME_MODE_STREET_BRAWL` | Street Brawl. The game runs its rounds, buy phases and score on one lane, and the mod plays on top of them. |
+
+The game sets up a mode's lanes and structures as the match begins, so the
+mode never changes under a running match. After you change `gameMode`, restart
+`modlock dev`. The browser sandbox does not simulate game modes.
 
 ## Games
 

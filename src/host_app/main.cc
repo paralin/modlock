@@ -25,6 +25,7 @@
 #include "modlock/host.h"
 #include "modlock/host_app/stdio_guard.h"
 #include "modlock/plugin_library.h"
+#include "modlock/wasm_game_mode.h"
 #include "modlock/wasm_host.h"
 
 namespace {
@@ -38,6 +39,8 @@ void Help() {
                "  --game-dir PATH     Deadlock installation (or DEADLOCK_DIR)\n"
                "  --hostport PORT     Server UDP port (default 27067)\n"
                "  --map NAME          Startup map (default dl_midtown)\n"
+               "  --game-mode MODE    Game mode, as mod.json's gameMode names it (default\n"
+               "                      GAME_MODE_NORMAL)\n"
                "  --engine-args ARGS  Append engine command-line arguments\n"
                "  --settings PATH     Keep players' mod settings in the JSON file PATH\n"
                "  --files DIRECTORY   Keep the files mods write in DIRECTORY, one\n"
@@ -124,6 +127,7 @@ struct Options {
   std::filesystem::path dump_directory;
   std::filesystem::path game_data;
   modlock::net::LaunchConfig launch;
+  modlock::wasm::Manifest::GameMode game_mode = modlock::wasm::Manifest::GAME_MODE_NORMAL;
   bool check_only = false;
   int plugin_argc = 0;
   const char* const* plugin_argv = nullptr;
@@ -166,13 +170,20 @@ std::expected<void, ExitCode> SetOption(Options& options, std::string_view argum
     return {};
   }
 
-  // Check the map, and parse the port.
+  // Check the map, and parse the game mode and the port.
   if (argument == "--map") {
     if (!OnlyCharacters(value, kMapCharacters)) {
       std::cerr << "The map must be a Source 2 map name.\n";
       return std::unexpected(2);
     }
     options.launch.map = value;
+  } else if (argument == "--game-mode") {
+    auto mode = modlock::wasm::ParseGameMode(value);
+    if (!mode) {
+      std::cerr << "The game mode must be one mod.json's gameMode takes.\n";
+      return std::unexpected(2);
+    }
+    options.game_mode = *mode;
   } else if (argument == "--hostport") {
     auto port = Port(value);
     if (!port) {
@@ -225,9 +236,9 @@ std::expected<Options, ExitCode> ParseOptions(int argc, char** argv) {
 
     // Every other option takes one.
     if (argument != "--plugin" && argument != "--game-dir" && argument != "--hostport" &&
-        argument != "--map" && argument != "--engine-args" && argument != "--control" &&
-        argument != "--settings" && argument != "--files" && argument != "--fixtures" &&
-        argument != "--dump" && argument != "--game-data") {
+        argument != "--map" && argument != "--game-mode" && argument != "--engine-args" &&
+        argument != "--control" && argument != "--settings" && argument != "--files" &&
+        argument != "--fixtures" && argument != "--dump" && argument != "--game-data") {
       std::cerr << "Unknown option: " << argument << ". Use --help for usage.\n";
       return std::unexpected(2);
     }
@@ -421,6 +432,24 @@ int main(int argc, char** argv) {
     dump_world = std::move(*subscribed);
   }
 
+  // Set the game mode as each world is ready, before its match starts.
+  modlock::Subscription mode_world;
+  if (options.game_mode != modlock::wasm::Manifest::GAME_MODE_NORMAL) {
+    auto subscribed = engine.OnWorld({}, [mode = options.game_mode](std::string_view) {
+      auto server = modlock::gameinterop::EngineServer::Resolve();
+      const std::string line(modlock::wasm::GameModeConfig(mode));
+      if (!server || !server->ServerCommand(line.c_str())) {
+        std::cerr << "[modlock] the game mode was not set: "
+                  << (server ? "the server console is unavailable" : server.error()) << '\n';
+      }
+    });
+    if (!subscribed) {
+      std::cerr << subscribed.error() << '\n';
+      return 1;
+    }
+    mode_world = std::move(*subscribed);
+  }
+
   // Tick the mods each frame.
   auto frames = engine.OnFrame([&plugins, &mods, &link] {
     if (link) {
@@ -437,6 +466,7 @@ int main(int argc, char** argv) {
   auto result = engine.Run(options.launch);
   frames->Reset();
   dump_world.Reset();
+  mode_world.Reset();
   plugins.StopAll();
   if (!result) {
     std::cerr << result.error() << '\n';

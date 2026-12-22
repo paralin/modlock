@@ -21,6 +21,7 @@ import (
 	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/src/host_app/control"
+	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
 
@@ -147,19 +148,24 @@ type server interface {
 	Stop()
 }
 
-// startSession starts mods on the first map a mod names: in a local server
-// that writes its console to logPath, or in the sandbox when this computer
-// cannot run the game or --sandbox asks for it.
+// startSession starts mods on the first map a mod names, in the first game
+// mode a mod names other than the standard match: in a local server that
+// writes its console to logPath, or in the sandbox when this computer cannot
+// run the game or --sandbox asks for it.
 func startSession(c *cli.Context, out *printer, mods []string, logPath string) (server, error) {
-	// Load the first map a mod names.
+	// Load the first map and the first game mode a mod names.
 	var mapName string
+	var gameMode wasm.Manifest_GameMode
 	for _, mod := range mods {
 		manifest, err := project.ReadManifest(mod)
 		if err != nil {
 			return nil, err
 		}
-		if mapName = manifest.GetMap(); mapName != "" {
-			break
+		if mapName == "" {
+			mapName = manifest.GetMap()
+		}
+		if gameMode == wasm.Manifest_GAME_MODE_NORMAL {
+			gameMode = manifest.GetGameMode()
 		}
 	}
 
@@ -168,7 +174,7 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 	events := locateFrames(mods, out.host)
 	reason := "--sandbox asked for it"
 	if !c.Bool("sandbox") {
-		running, err := startServer(c, out, events, mods, mapName, logPath)
+		running, err := startServer(c, out, events, mods, mapName, gameMode, logPath)
 		if err == nil {
 			return running, nil
 		}
@@ -219,9 +225,9 @@ func projectFixtures(path string) string {
 	return filepath.Join(dir, sandbox.FixtureDir)
 }
 
-// startServer starts a local server with mods on mapName, writing its console
-// to logPath and passing the host's events to events.
-func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), mods []string, mapName, logPath string) (*session.Session, error) {
+// startServer starts a local server with mods on mapName in gameMode, writing
+// its console to logPath and passing the host's events to events.
+func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
 	// Keep the server's console in a file; the mods' own lines arrive as
 	// events.
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
@@ -276,6 +282,7 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 		Mods:       mods,
 		Port:       uint16(c.Uint("port")),
 		Map:        mapName,
+		GameMode:   gameMode,
 		Args:       startArgs(c.Context),
 		Settings:   configPath("settings.json"),
 		Files:      configPath("files"),

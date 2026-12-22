@@ -120,6 +120,44 @@ func (x Manifest_Language) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// GameMode is one of Deadlock's own game modes, which a world's
+// match plays.
+type Manifest_GameMode int32
+
+const (
+	// GAME_MODE_NORMAL is the standard match.
+	Manifest_GAME_MODE_NORMAL Manifest_GameMode = 0
+	// GAME_MODE_STREET_BRAWL is Street Brawl: rounds on one lane, each with a
+	// buy phase, which the game itself runs and scores.
+	Manifest_GAME_MODE_STREET_BRAWL Manifest_GameMode = 1
+)
+
+// Enum value maps for Manifest_GameMode.
+var (
+	Manifest_GameMode_name = map[int32]string{
+		0: "GAME_MODE_NORMAL",
+		1: "GAME_MODE_STREET_BRAWL",
+	}
+	Manifest_GameMode_value = map[string]int32{
+		"GAME_MODE_NORMAL":       0,
+		"GAME_MODE_STREET_BRAWL": 1,
+	}
+)
+
+func (x Manifest_GameMode) Enum() *Manifest_GameMode {
+	p := new(Manifest_GameMode)
+	*p = x
+	return p
+}
+
+func (x Manifest_GameMode) String() string {
+	name, valid := Manifest_GameMode_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // Model is a movement model the host runs every tick.
 type Movement_Model int32
 
@@ -272,6 +310,10 @@ type Manifest struct {
 	// Persist are the record types the mod keeps for each player through the
 	// host's persist service, such as stats or unlocks, up to 8.
 	Persist []*persist.RecordType `protobuf:"bytes,16,rep,name=persist,proto3" json:"persist,omitempty"`
+	// GameMode is the game mode the mod plays on; unset plays the standard
+	// match. The game sets up a mode's lanes and structures as the match begins,
+	// so the mode belongs to the world and never changes under a running match.
+	GameMode Manifest_GameMode `protobuf:"varint,17,opt,name=game_mode,json=gameMode,proto3" json:"gameMode,omitempty"`
 }
 
 func (x *Manifest) Reset() {
@@ -390,6 +432,13 @@ func (x *Manifest) GetPersist() []*persist.RecordType {
 		return x.Persist
 	}
 	return nil
+}
+
+func (x *Manifest) GetGameMode() Manifest_GameMode {
+	if x != nil {
+		return x.GameMode
+	}
+	return Manifest_GAME_MODE_NORMAL
 }
 
 // Service names one service a mod calls.
@@ -664,6 +713,7 @@ func (m *Manifest) CloneVT() *Manifest {
 	r.Map = m.Map
 	r.FreeForAll = m.FreeForAll
 	r.ContentAddon = m.ContentAddon
+	r.GameMode = m.GameMode
 	r.Movement = protobuf_go_lite.CloneVTValue(m.Movement)
 	r.Definitions = protobuf_go_lite.CloneVTSlice(m.Definitions)
 	r.Settings = protobuf_go_lite.CloneVTSlice(m.Settings)
@@ -789,6 +839,9 @@ func (this *Manifest) EqualVT(that *Manifest) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualVTSliceImplicit(this.Persist, that.Persist, func() *persist.RecordType { return &persist.RecordType{} }) {
+		return false
+	}
+	if this.GameMode != that.GameMode {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -966,6 +1019,46 @@ func (x *Manifest_Language) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the Manifest_GameMode to JSON.
+func (x Manifest_GameMode) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), Manifest_GameMode_name)
+}
+
+// MarshalText marshals the Manifest_GameMode to text.
+func (x Manifest_GameMode) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), Manifest_GameMode_name)), nil
+}
+
+// MarshalJSON marshals the Manifest_GameMode to JSON.
+func (x Manifest_GameMode) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Manifest_GameMode from JSON.
+func (x *Manifest_GameMode) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(Manifest_GameMode_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read GameMode enum: %v", err)
+		return
+	}
+	*x = Manifest_GameMode(v)
+}
+
+// UnmarshalText unmarshals the Manifest_GameMode from text.
+func (x *Manifest_GameMode) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), Manifest_GameMode_value)
+	if err != nil {
+		return err
+	}
+	*x = Manifest_GameMode(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the Manifest_GameMode from JSON.
+func (x *Manifest_GameMode) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 // MarshalProtoJSON marshals the Manifest message to JSON.
 func (x *Manifest) MarshalProtoJSON(s *json.MarshalState) {
 	if x == nil {
@@ -1089,6 +1182,11 @@ func (x *Manifest) MarshalProtoJSON(s *json.MarshalState) {
 			element.MarshalProtoJSON(s.WithField("persist"))
 		}
 		s.WriteArrayEnd()
+	}
+	if x.GameMode != 0 || s.HasField("gameMode") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gameMode")
+		x.GameMode.MarshalProtoJSON(s)
 	}
 	s.WriteObjectEnd()
 }
@@ -1249,6 +1347,9 @@ func (x *Manifest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				}
 				x.Persist = append(x.Persist, v)
 			})
+		case "game_mode", "gameMode":
+			s.AddField("game_mode")
+			x.GameMode.UnmarshalProtoJSON(s)
 		}
 	})
 }
@@ -1817,6 +1918,13 @@ func (m *Manifest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.GameMode != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.GameMode))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x88
+	}
 	if len(m.Persist) > 0 {
 		for iNdEx := len(m.Persist) - 1; iNdEx >= 0; iNdEx-- {
 			size, err := m.Persist[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
@@ -2183,6 +2291,7 @@ func (m *Manifest) SizeVT() (n int) {
 		l = e.SizeVT()
 		n += protobuf_go_lite.SizeMessage(2, l)
 	}
+	n += protobuf_go_lite.SizeVarintNonZero(2, m.GameMode)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2253,6 +2362,10 @@ func (x Manifest_Runtime) MarshalProtoText() string {
 }
 
 func (x Manifest_Language) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x Manifest_GameMode) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -2373,6 +2486,10 @@ func (x *Manifest) MarshalProtoText() string {
 			}
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.GameMode != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "game_mode")
+		protobuf_go_lite.TextWriteStringer(&sb, Manifest_GameMode(x.GameMode))
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -2789,6 +2906,17 @@ func (m *Manifest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 17:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GameMode", wireType)
+			}
+			m.GameMode = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.GameMode = Manifest_GameMode(_v)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/paralin/modlock/src/host_app/control"
+	"github.com/paralin/modlock/src/wasm"
 )
 
 // Config describes a play session.
@@ -18,6 +19,8 @@ type Config struct {
 	Port uint16
 	// Map is the map the server starts, or empty for the default.
 	Map string
+	// GameMode is the game mode the server loads its maps in.
+	GameMode wasm.Manifest_GameMode
 	// Args are passed to each mod's start handlers.
 	Args []string
 	// Settings is the file path for persistent player settings, or empty for

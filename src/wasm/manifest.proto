@@ -52,6 +52,17 @@ message Manifest {
     LANGUAGE_PYTHON = 5;
   }
 
+  // GameMode is one of Deadlock's own game modes, which a world's
+  // match plays.
+  enum GameMode {
+    // GAME_MODE_NORMAL is the standard match.
+    GAME_MODE_NORMAL = 0;
+
+    // GAME_MODE_STREET_BRAWL is Street Brawl: rounds on one lane, each with a
+    // buy phase, which the game itself runs and scores.
+    GAME_MODE_STREET_BRAWL = 1;
+  }
+
   // Slug identifies the mod: lowercase letters, digits and hyphens.
   string slug = 1;
 
@@ -117,6 +128,11 @@ message Manifest {
   // Persist are the record types the mod keeps for each player through the
   // host's persist service, such as stats or unlocks, up to 8.
   repeated modlock.wasm.persist.RecordType persist = 16;
+
+  // GameMode is the game mode the mod plays on; unset plays the standard
+  // match. The game sets up a mode's lanes and structures as the match begins,
+  // so the mode belongs to the world and never changes under a running match.
+  GameMode game_mode = 17;
 }
 
 // Service names one service a mod calls.

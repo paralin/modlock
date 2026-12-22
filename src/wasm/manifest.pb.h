@@ -67,6 +67,8 @@ namespace modlock {
 namespace wasm {
 enum Definition_File : int;
 extern const uint32_t Definition_File_internal_data_[];
+enum Manifest_GameMode : int;
+extern const uint32_t Manifest_GameMode_internal_data_[];
 enum Manifest_Language : int;
 extern const uint32_t Manifest_Language_internal_data_[];
 enum Manifest_Runtime : int;
@@ -112,6 +114,9 @@ namespace protobuf {
 template <>
 internal::EnumTraitsT<::modlock::wasm::Definition_File_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::Definition_File>;
+template <>
+internal::EnumTraitsT<::modlock::wasm::Manifest_GameMode_internal_data_>
+    internal::EnumTraitsImpl::value<::modlock::wasm::Manifest_GameMode>;
 template <>
 internal::EnumTraitsT<::modlock::wasm::Manifest_Language_internal_data_>
     internal::EnumTraitsImpl::value<::modlock::wasm::Manifest_Language>;
@@ -203,6 +208,42 @@ inline const ::std::string& Manifest_Language_Name(Manifest_Language value) {
 inline bool Manifest_Language_Parse(
     ::absl::string_view name, Manifest_Language* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<Manifest_Language>(Manifest_Language_descriptor(), name,
+                                           value);
+}
+enum Manifest_GameMode : int {
+  Manifest_GameMode_GAME_MODE_NORMAL = 0,
+  Manifest_GameMode_GAME_MODE_STREET_BRAWL = 1,
+  Manifest_GameMode_Manifest_GameMode_INT_MIN_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::min(),
+  Manifest_GameMode_Manifest_GameMode_INT_MAX_SENTINEL_DO_NOT_USE_ =
+      ::std::numeric_limits<::int32_t>::max(),
+};
+
+extern const uint32_t Manifest_GameMode_internal_data_[];
+inline constexpr Manifest_GameMode Manifest_GameMode_GameMode_MIN =
+    static_cast<Manifest_GameMode>(0);
+inline constexpr Manifest_GameMode Manifest_GameMode_GameMode_MAX =
+    static_cast<Manifest_GameMode>(1);
+inline bool Manifest_GameMode_IsValid(int value) {
+  return 0 <= value && value <= 1;
+}
+inline constexpr int Manifest_GameMode_GameMode_ARRAYSIZE = 1 + 1;
+const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL Manifest_GameMode_descriptor();
+template <typename T>
+const ::std::string& Manifest_GameMode_Name(T value) {
+  static_assert(::std::is_same<T, Manifest_GameMode>::value ||
+                    ::std::is_integral<T>::value,
+                "Incorrect type passed to GameMode_Name().");
+  return Manifest_GameMode_Name(static_cast<Manifest_GameMode>(value));
+}
+template <>
+inline const ::std::string& Manifest_GameMode_Name(Manifest_GameMode value) {
+  return ::google::protobuf::internal::NameOfDenseEnum<Manifest_GameMode_descriptor, 0, 1>(
+      static_cast<int>(value));
+}
+inline bool Manifest_GameMode_Parse(
+    ::absl::string_view name, Manifest_GameMode* PROTOBUF_NONNULL value) {
+  return ::google::protobuf::internal::ParseNamedEnum<Manifest_GameMode>(Manifest_GameMode_descriptor(), name,
                                            value);
 }
 enum Movement_Model : int {
@@ -1386,6 +1427,26 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
       ::absl::string_view name, Language* PROTOBUF_NONNULL value) {
     return Manifest_Language_Parse(name, value);
   }
+  using GameMode = Manifest_GameMode;
+  static constexpr GameMode GAME_MODE_NORMAL = Manifest_GameMode_GAME_MODE_NORMAL;
+  static constexpr GameMode GAME_MODE_STREET_BRAWL = Manifest_GameMode_GAME_MODE_STREET_BRAWL;
+  static inline bool GameMode_IsValid(int value) {
+    return Manifest_GameMode_IsValid(value);
+  }
+  static constexpr GameMode GameMode_MIN = Manifest_GameMode_GameMode_MIN;
+  static constexpr GameMode GameMode_MAX = Manifest_GameMode_GameMode_MAX;
+  static constexpr int GameMode_ARRAYSIZE = Manifest_GameMode_GameMode_ARRAYSIZE;
+  static inline const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL GameMode_descriptor() {
+    return Manifest_GameMode_descriptor();
+  }
+  template <typename T>
+  static inline const ::std::string& GameMode_Name(T value) {
+    return Manifest_GameMode_Name(value);
+  }
+  static inline bool GameMode_Parse(
+      ::absl::string_view name, GameMode* PROTOBUF_NONNULL value) {
+    return Manifest_GameMode_Parse(name, value);
+  }
 
   // accessors -------------------------------------------------------
   enum : int {
@@ -1405,6 +1466,7 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
     kLanguageFieldNumber = 4,
     kRuntimeFieldNumber = 5,
     kFreeForAllFieldNumber = 12,
+    kGameModeFieldNumber = 17,
   };
   // repeated .modlock.wasm.Definition definitions = 9;
   int definitions_size() const;
@@ -1643,11 +1705,21 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
   void _internal_set_free_for_all(bool value);
 
   public:
+  // .modlock.wasm.Manifest.GameMode game_mode = 17;
+  void clear_game_mode() ;
+  ::modlock::wasm::Manifest_GameMode game_mode() const;
+  void set_game_mode(::modlock::wasm::Manifest_GameMode value);
+
+  private:
+  ::modlock::wasm::Manifest_GameMode _internal_game_mode() const;
+  void _internal_set_game_mode(::modlock::wasm::Manifest_GameMode value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.Manifest)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<4, 16,
+  static const ::google::protobuf::internal::TcParseTable<5, 17,
                                    7, 82,
                                    2>
       _table_;
@@ -1685,6 +1757,7 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
     int language_;
     int runtime_;
     bool free_for_all_;
+    int game_mode_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -2585,6 +2658,31 @@ Manifest::_internal_mutable_persist() {
   return &_impl_.persist_;
 }
 
+// .modlock.wasm.Manifest.GameMode game_mode = 17;
+inline void Manifest::clear_game_mode() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.game_mode_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00010000U);
+}
+inline ::modlock::wasm::Manifest_GameMode Manifest::game_mode() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.game_mode)
+  return _internal_game_mode();
+}
+inline void Manifest::set_game_mode(::modlock::wasm::Manifest_GameMode value) {
+  _internal_set_game_mode(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00010000U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.game_mode)
+}
+inline ::modlock::wasm::Manifest_GameMode Manifest::_internal_game_mode() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return static_cast<::modlock::wasm::Manifest_GameMode>(_impl_.game_mode_);
+}
+inline void Manifest::_internal_set_game_mode(::modlock::wasm::Manifest_GameMode value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.game_mode_ = value;
+}
+
 // -------------------------------------------------------------------
 
 // Service
@@ -3051,6 +3149,12 @@ struct is_proto_enum<::modlock::wasm::Manifest_Language> : std::true_type {};
 template <>
 inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::Manifest_Language>() {
   return ::modlock::wasm::Manifest_Language_descriptor();
+}
+template <>
+struct is_proto_enum<::modlock::wasm::Manifest_GameMode> : std::true_type {};
+template <>
+inline const EnumDescriptor* PROTOBUF_NONNULL GetEnumDescriptor<::modlock::wasm::Manifest_GameMode>() {
+  return ::modlock::wasm::Manifest_GameMode_descriptor();
 }
 template <>
 struct is_proto_enum<::modlock::wasm::Movement_Model> : std::true_type {};

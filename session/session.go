@@ -161,6 +161,7 @@ func hostConfig(config Config, executable, gameDir, control string, steam *Steam
 		Control:    control,
 		Port:       config.Port,
 		Map:        config.Map,
+		GameMode:   config.GameMode,
 		Args:       config.Args,
 		Settings:   config.Settings,
 		Files:      config.Files,
