@@ -376,21 +376,22 @@ signatures {
   shape: "CCitadelGameRules::BuildGameSessionManifest"
 }
 
-# CCitadelGameRules::BuildGameSessionManifest.
+# The hero precache call inside CCitadelGameRules::BuildGameSessionManifest,
+# matched at the call because edits elsewhere in the function move its offset.
 signatures {
   id: "game-rules.precache-call"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B 02"
-  call_at: 0x3D4
+  pattern: "48 8B 48 20 48 8D 15 ?? ?? ?? ?? 48 85 C9 4C 8D 44 24 ?? 48 0F 45 D1 48 8D 0D ?? ?? ?? ?? E8"
+  call_at: 0x1E
   shape: "hero precache helper called by the manifest builder"
 }
 
-# CCitadelGameRules::BuildGameSessionManifest.
+# The precache context that the same call passes.
 signatures {
   id: "game-rules.precache-global"
   modules: GAME_MODULE_SERVER
-  pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B 02"
-  rip_relative_at: 0x3CD
+  pattern: "48 8B 48 20 48 8D 15 ?? ?? ?? ?? 48 85 C9 4C 8D 44 24 ?? 48 0F 45 D1 48 8D 0D ?? ?? ?? ?? E8"
+  rip_relative_at: 0x17
   shape: "hero precache context loaded by the manifest builder"
 }
 
