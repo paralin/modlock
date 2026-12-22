@@ -81,6 +81,8 @@ class HeroRestore {
     // ready_timers returns the owned abilities with full charges and no
     // cooldowns.
     std::function<std::expected<std::vector<Ability>, std::string>(int32_t)> ready_timers;
+    // slots are the running build's ability and item slot numbers.
+    gameinterop::AbilitySlotNumbers slots;
   };
 
   // Create checks target and fences the restore to the hero in pawn.

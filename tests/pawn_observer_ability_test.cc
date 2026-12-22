@@ -42,7 +42,7 @@ TEST(PawnObserver, ReadsOwnedAbilitiesAndRejectsIncompleteOrStaleLoadouts) {
 
   // Give the ability its subclass, slot and wall jump count.
   const uint32_t subclass = 0xf1234567;
-  const uint16_t slot = 12;
+  const uint16_t slot = 13;
   ability[0x3A] = 2;
   std::memcpy(ability.data() + 0x34, &subclass, sizeof(subclass));
   std::memcpy(ability.data() + 0x38, &slot, sizeof(slot));
@@ -551,7 +551,7 @@ TEST(PawnObserver, ReconcilesMissingAuxiliaryAbilityThroughItsNativeOwner) {
   ASSERT_TRUE(observer.Observe());
   modlock::gameinterop::AbilityDefinitions definitions(ItemFixture::Lookup,
                                                        ItemFixture::kAbilityScope);
-  const std::array targets{modlock::gameinterop::AbilityUpgrade{100, 8, 65537}};
+  const std::array targets{modlock::gameinterop::AbilityUpgrade{100, 9, 65537}};
 
   // The native owner creates the hero ability in its slot.
   const auto create = +[](void* component, void* definition, uint16_t slot, uint64_t upgrade,
@@ -560,7 +560,7 @@ TEST(PawnObserver, ReconcilesMissingAuxiliaryAbilityThroughItsNativeOwner) {
     auto& fixture = *ItemFixture::current;
     EXPECT_EQ(component, fixture.pawn.data() + 0x48);
     EXPECT_EQ(definition, fixture.definition.data());
-    EXPECT_EQ(slot, 8);
+    EXPECT_EQ(slot, 9);
     EXPECT_EQ(upgrade, 0u);
     EXPECT_TRUE(flag);
     EXPECT_EQ(extra, nullptr);
@@ -588,7 +588,7 @@ TEST(PawnObserver, ReconcilesMissingAuxiliaryAbilityThroughItsNativeOwner) {
   const auto abilities = observer.CurrentAbilitiesForSlot(0);
   ASSERT_TRUE(abilities);
   ASSERT_EQ(abilities->size(), 1u);
-  EXPECT_EQ(abilities->front().slot, 8);
+  EXPECT_EQ(abilities->front().slot, 9);
   EXPECT_EQ(abilities->front().upgrade_info, 65537u);
   EXPECT_EQ(fixture.adds, 2);
 
@@ -597,16 +597,16 @@ TEST(PawnObserver, ReconcilesMissingAuxiliaryAbilityThroughItsNativeOwner) {
   EXPECT_EQ(fixture.adds, 2);
 
   // A different subclass in the slot is refused.
-  const std::array conflict{modlock::gameinterop::AbilityUpgrade{201, 8, 65537}};
+  const std::array conflict{modlock::gameinterop::AbilityUpgrade{201, 9, 65537}};
   EXPECT_FALSE(observer.ReconcileAbilities(0, conflict, definitions, create, set_bits));
   EXPECT_EQ(fixture.adds, 2);
 
   // Abilities that share an unbound slot are left alone.
-  fixture.InitAbility(fixture.hero, 100, 23);
-  fixture.InitAbility(fixture.item, 101, 23);
+  fixture.InitAbility(fixture.hero, 100, 24);
+  fixture.InitAbility(fixture.item, 101, 24);
   fixture.SetCount(2);
-  const std::array unbound{modlock::gameinterop::AbilityUpgrade{100, 23, 65537},
-                           modlock::gameinterop::AbilityUpgrade{101, 23, 65537}};
+  const std::array unbound{modlock::gameinterop::AbilityUpgrade{100, 24, 65537},
+                           modlock::gameinterop::AbilityUpgrade{101, 24, 65537}};
   EXPECT_TRUE(observer.ReconcileAbilities(0, unbound, definitions, create, set_bits));
   EXPECT_EQ(fixture.adds, 2);
 

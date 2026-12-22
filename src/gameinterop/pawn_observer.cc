@@ -173,20 +173,21 @@ std::optional<PawnObserver::Sample::Stamina> ReadStamina(const EntityLayout& lay
 // ApplyMovementAbilities copies the mantle, slide and jump abilities' state
 // into movement. The jump state is copied only from a unique jump ability.
 void ApplyMovementAbilities(PawnObserver::Sample::MovementState& movement,
+                            const AbilitySlotNumbers& slots,
                             std::span<const PawnObserver::Ability> abilities) {
   // Mantle and slide read from their slots; find the jump ability.
   const PawnObserver::Ability* jump = nullptr;
   bool ambiguous = false;
   for (const auto& ability : abilities) {
-    if (ability.slot == kMantleSlot) {
+    if (ability.slot == slots.mantle) {
       movement.mantling = ability.channeling;
       movement.mantle_ability_handle = ability.handle;
       movement.mantle_start_time = ability.mantle_start_time;
     }
-    if (ability.slot == kSlideSlot) {
+    if (ability.slot == slots.slide) {
       movement.sliding = ability.sliding;
     }
-    if (ability.slot == kJumpSlot) {
+    if (ability.slot == slots.jump) {
       ambiguous = jump != nullptr;
       jump = &ability;
     }
@@ -603,7 +604,7 @@ std::optional<PawnObserver::Sample> PawnObserver::Observe(int32_t slot) {
   if (movement) {
     const Located here{pawn, entity_list, pawn_handle, slot_state.generation};
     if (const auto abilities = AbilitiesOf(here)) {
-      ApplyMovementAbilities(*movement, *abilities);
+      ApplyMovementAbilities(*movement, ability_layout_->slots, *abilities);
     }
   }
   return Sample{.slot = slot,

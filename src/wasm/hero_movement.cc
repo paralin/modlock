@@ -94,12 +94,16 @@ std::expected<void, std::string> HeroMovement::Zipline(const movement::ZiplineRe
   if (!pawn) {
     return std::unexpected(pawn.error());
   }
+  const auto slots = players_.Observer().SlotNumbers();
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
   auto owned = players_.Observer().CurrentAbilitiesForSlot(request.player());
   if (!owned) {
     return std::unexpected(owned.error());
   }
-  const auto zipline = std::ranges::find(*owned, gameinterop::kZipLineSlot,
-                                         &gameinterop::PawnObserver::Ability::slot);
+  const auto zipline =
+      std::ranges::find(*owned, slots->zip_line, &gameinterop::PawnObserver::Ability::slot);
   void* ability = zipline == owned->end()
                       ? nullptr
                       : players_.Observer().AbilityInstance(request.player(), zipline->handle);

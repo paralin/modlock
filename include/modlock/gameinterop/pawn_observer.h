@@ -184,6 +184,30 @@ struct EntityLayout {
   std::optional<StaminaLayout> stamina;
 };
 
+// AbilitySlotNumbers are the numbers the running build gives a hero's ability and
+// item slots, its EAbilitySlots_t. A game update can move them, so a host reads
+// them from the schema by name; the defaults are game build 6938's. The movement
+// abilities sit in fixed slots, active items fill a range, and every passive
+// item and triggered ability shares one unbound slot.
+struct AbilitySlotNumbers {
+  uint16_t first_active_item = 4;
+  uint16_t last_active_item = 8;
+  uint16_t zip_line = 10;
+  uint16_t mantle = 11;
+  uint16_t jump = 13;
+  uint16_t slide = 14;
+  uint16_t unbound = 24;
+
+  // IsActiveItem reports whether slot holds an active item.
+  constexpr bool IsActiveItem(uint16_t slot) const {
+    return slot >= first_active_item && slot <= last_active_item;
+  }
+};
+
+// kLastSignatureSlot is the last of the hero's four ability keys, which start
+// at slot 0.
+inline constexpr uint16_t kLastSignatureSlot = 3;
+
 struct AbilityLayout {
   size_t component = 0;
   size_t handles = 0;  // Inline pawn component plus m_vecAbilities.
@@ -205,24 +229,8 @@ struct AbilityLayout {
   size_t cooldown_start = 0;
   size_t charge_recharge_start = 0;
   size_t charge_recharge_end = 0;
+  AbilitySlotNumbers slots;
 };
-
-// The game numbers each hero's ability and item slots. The movement abilities
-// sit in fixed slots, active items fill four slots, and every passive item and
-// triggered ability shares one unbound slot.
-inline constexpr uint16_t kLastSignatureSlot = 3;
-inline constexpr uint16_t kZipLineSlot = 9;
-inline constexpr uint16_t kMantleSlot = 0xA;
-inline constexpr uint16_t kJumpSlot = 0xC;
-inline constexpr uint16_t kSlideSlot = 0xD;
-inline constexpr uint16_t kFirstActiveItemSlot = 4;
-inline constexpr uint16_t kLastActiveItemSlot = 7;
-inline constexpr uint16_t kUnboundSlot = 23;
-
-// IsActiveItemSlot reports whether slot holds an active item.
-constexpr bool IsActiveItemSlot(uint16_t slot) {
-  return slot >= kFirstActiveItemSlot && slot <= kLastActiveItemSlot;
-}
 
 struct AbilityUpgrade {
   uint32_t subclass_id;
@@ -625,6 +633,10 @@ class MODLOCK_API PawnObserver {
   // Missing schema or incomplete ownership returns an error, never a partial
   // loadout. Empty handle slots are omitted; no engine pointer escapes.
   std::expected<std::vector<Ability>, std::string> CurrentAbilitiesForSlot(int32_t slot);
+
+  // SlotNumbers returns the running build's ability and item slot numbers, resolving
+  // them on the first call.
+  std::expected<AbilitySlotNumbers, std::string> SlotNumbers();
 
   // Validates every target against the pawn's owned handles before applying.
   // The engine setter owns upgrade effects and replication. Its ABI writes

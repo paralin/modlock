@@ -329,6 +329,10 @@ std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
   if (targets.size() > 64) {
     return std::unexpected("too many replay items");
   }
+  const auto slots = SlotNumbers();
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
   std::vector<std::string> names;
   std::vector<uint16_t> active_slots;
   for (const auto& target : targets) {
@@ -343,8 +347,8 @@ std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
     if (std::find(names.begin(), names.end(), definition->name) != names.end()) {
       return std::unexpected("duplicate replay item definition");
     }
-    if (target.slot && *target.slot != kUnboundSlot) {
-      if (!IsActiveItemSlot(*target.slot)) {
+    if (target.slot && *target.slot != slots->unbound) {
+      if (!slots->IsActiveItem(*target.slot)) {
         return std::unexpected("invalid replay item slot");
       }
       if (!functions.swap_slots) {
@@ -490,7 +494,7 @@ std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
     if (found->slot == *target.slot) {
       continue;
     }
-    if (!IsActiveItemSlot(found->slot) || *target.slot == kUnboundSlot) {
+    if (!slots->IsActiveItem(found->slot) || *target.slot == slots->unbound) {
       return std::unexpected("item active/passive slot class differs from replay");
     }
     const auto handle = found->handle;

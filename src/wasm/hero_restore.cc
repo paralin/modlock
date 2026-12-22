@@ -78,9 +78,12 @@ std::expected<HeroRestore, std::string> HeroRestore::Create(const Sample& pawn,
                              &gameinterop::ItemTarget::subclass_id) > 1) {
         return std::unexpected("the target repeats an item");
       }
-      if (item.slot && *item.slot != gameinterop::kUnboundSlot &&
-          !gameinterop::IsActiveItemSlot(*item.slot)) {
-        return std::unexpected("an item slot must be 4 to 7 or 23");
+      if (item.slot && *item.slot != engine.slots.unbound &&
+          !engine.slots.IsActiveItem(*item.slot)) {
+        return std::unexpected("an item slot must be " +
+                               std::to_string(engine.slots.first_active_item) + " to " +
+                               std::to_string(engine.slots.last_active_item) + " or " +
+                               std::to_string(engine.slots.unbound));
       }
     }
   }

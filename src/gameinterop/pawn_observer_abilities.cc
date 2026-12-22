@@ -151,13 +151,13 @@ void ReadMovementSlotState(const AbilityLayout& layout, const unsigned char* ent
   if (layout.channeling) {
     ability.channeling = entity[*layout.channeling] == 1;
   }
-  if (ability.slot == kMantleSlot) {
+  if (ability.slot == layout.slots.mantle) {
     ability.mantle_start_time = ReadFinite(entity, layout.mantle_start_time);
   }
-  if (ability.slot == kSlideSlot && layout.sliding) {
+  if (ability.slot == layout.slots.slide && layout.sliding) {
     ability.sliding = entity[*layout.sliding] == 1;
   }
-  if (ability.slot != kJumpSlot) {
+  if (ability.slot != layout.slots.jump) {
     return;
   }
 
@@ -240,8 +240,7 @@ std::expected<std::vector<PawnObserver::Ability>, std::string> PawnObserver::Pin
   return AbilitiesOf(*here);
 }
 
-std::expected<std::vector<PawnObserver::Ability>, std::string> PawnObserver::AbilitiesOf(
-    const Located& here) {
+std::expected<AbilitySlotNumbers, std::string> PawnObserver::SlotNumbers() {
   // Resolve the ability layout once.
   if (!ability_layout_) {
     if (!seams_.ability_layout) {
@@ -252,6 +251,15 @@ std::expected<std::vector<PawnObserver::Ability>, std::string> PawnObserver::Abi
       return std::unexpected(layout.error());
     }
     ability_layout_ = *layout;
+  }
+  return ability_layout_->slots;
+}
+
+std::expected<std::vector<PawnObserver::Ability>, std::string> PawnObserver::AbilitiesOf(
+    const Located& here) {
+  // The slots resolve with the layout.
+  if (const auto slots = SlotNumbers(); !slots) {
+    return std::unexpected(slots.error());
   }
   const auto& layout = *ability_layout_;
 
@@ -330,15 +338,20 @@ std::expected<CreateAbility, std::string> ResolveCreateAbility(const ModuleImage
 std::expected<void, std::string> PawnObserver::ReconcileAbilities(
     int32_t slot, std::span<const AbilityUpgrade> targets, const AbilityDefinitions& definitions,
     CreateAbility create, SetUpgradeBits set_bits) {
+  const auto slots = SlotNumbers();
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
+
   // Each bound slot is unique; unbound abilities are distinct by definition.
   for (size_t i = 0; i < targets.size(); ++i) {
     const auto& target = targets[i];
     // Many triggered abilities may share the unbound slot.
     const bool repeated = std::ranges::any_of(targets.first(i), [&](const auto& previous) {
       return previous.slot == target.slot &&
-             (target.slot != kUnboundSlot || previous.subclass_id == target.subclass_id);
+             (target.slot != slots->unbound || previous.subclass_id == target.subclass_id);
     });
-    if (target.slot > kUnboundSlot || IsActiveItemSlot(target.slot) || repeated) {
+    if (target.slot > slots->unbound || slots->IsActiveItem(target.slot) || repeated) {
       return std::unexpected("invalid or duplicate replay ability slot");
     }
   }
@@ -362,7 +375,7 @@ std::expected<void, std::string> PawnObserver::ReconcileAbilities(
     }
 
     // Otherwise the slot must be free and the definition an enabled ability.
-    if (target.slot != kUnboundSlot &&
+    if (target.slot != slots->unbound &&
         std::ranges::find(*owned, target.slot, &Ability::slot) != owned->end()) {
       return std::unexpected("replay ability slot contains another definition");
     }

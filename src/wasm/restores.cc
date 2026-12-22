@@ -100,6 +100,11 @@ std::expected<void, std::string> Restores::RestoreHero(const players::RestoreHer
     return std::unexpected(server.error());
   }
 
+  const auto slots = players_.Observer().SlotNumbers();
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
+
   // Bind the restore to the engine and start it.
   const auto* abilities = *definitions;
   const auto* engine = *server;
@@ -116,6 +121,7 @@ std::expected<void, std::string> Restores::RestoreHero(const players::RestoreHer
           },
       .ready_timers =
           [this](int32_t slot) { return players_.Observer().FreshAbilityTargets(slot); },
+      .slots = *slots,
   };
   auto restore = HeroRestore::Create(*sample, std::move(target), std::move(access));
   if (!restore) {

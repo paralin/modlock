@@ -226,7 +226,7 @@ struct ItemFixture {
 
     // Give the pawn a hero ability and an item, in a vector with room for four.
     InitAbility(hero, 100, 0);
-    InitAbility(item, 200, 23);
+    InitAbility(item, 200, 24);
     handles[0] = HandleOf(3, 9);
     handles[1] = HandleOf(4, 10);
     SetCount(2);
