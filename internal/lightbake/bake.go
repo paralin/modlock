@@ -50,7 +50,7 @@ var (
 // job is the shaders' Job.
 type job struct {
 	Scene, Triangles, Texels, Atlas, Lights, Glows, Cells, CellLights uint64
-	Direct, Indirect, Scratch, Radiosity, Probes               uint64
+	Direct, Indirect, Scratch, Radiosity, Probes                      uint64
 
 	GridOrigin vec3
 	GridCell   float32
