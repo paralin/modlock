@@ -739,8 +739,8 @@ type Lighting struct {
 	// Irradiance is the archive path of the irradiance's constant term, linear
 	// HDR color.
 	Irradiance string `protobuf:"bytes,1,opt,name=irradiance,proto3" json:"irradiance,omitempty"`
-	// Direction is the archive path of the irradiance's luminance direction,
-	// each component centered on one half.
+	// Direction is the archive path of the irradiance's mean direction by
+	// luminance, stored as -y, z, -x with each component centered on one half.
 	Direction string `protobuf:"bytes,2,opt,name=direction,proto3" json:"direction,omitempty"`
 	// Shadows is the archive path of the stationary lights' baked shadows, one
 	// light per channel.
@@ -1030,8 +1030,7 @@ func (x *Sound) GetUnavailable() string {
 	return ""
 }
 
-// RenderJob is a list of renders for the web UI to produce and return, each
-// showing a single model on a transparent background.
+// RenderJob is a list of renders for the web UI to produce and return.
 type RenderJob struct {
 	unknownFields []byte
 	// Shots are the pictures to draw, in order.
@@ -1051,9 +1050,65 @@ func (x *RenderJob) GetShots() []*Shot {
 	return nil
 }
 
-// Shot specifies a single model render using its default mesh groups and a
-// camera-locked light rig so every shot is lit from the same relative angle.
+// Shot is one picture to draw.
 type Shot struct {
+	unknownFields []byte
+	// Subject is what the picture shows.
+	//
+	// Types that are assignable to Subject:
+	//	*Shot_Model
+	//	*Shot_Map
+	Subject isShot_Subject `protobuf_oneof:"subject"`
+}
+
+func (x *Shot) Reset() {
+	*x = Shot{}
+}
+
+func (*Shot) ProtoMessage() {}
+
+func (m *Shot) GetSubject() isShot_Subject {
+	if m != nil {
+		return m.Subject
+	}
+	return nil
+}
+
+func (x *Shot) GetModel() *ModelShot {
+	if x, ok := x.GetSubject().(*Shot_Model); ok {
+		return x.Model
+	}
+	return nil
+}
+
+func (x *Shot) GetMap() *MapShot {
+	if x, ok := x.GetSubject().(*Shot_Map); ok {
+		return x.Map
+	}
+	return nil
+}
+
+type isShot_Subject interface {
+	isShot_Subject()
+}
+
+type Shot_Model struct {
+	// Model draws one model alone on a transparent background.
+	Model *ModelShot `protobuf:"bytes,1,opt,name=model,proto3,oneof"`
+}
+
+type Shot_Map struct {
+	// Map draws a map from a camera inside it.
+	Map *MapShot `protobuf:"bytes,2,opt,name=map,proto3,oneof"`
+}
+
+func (*Shot_Model) isShot_Subject() {}
+
+func (*Shot_Map) isShot_Subject() {}
+
+// ModelShot specifies a single model render using its default mesh groups and
+// a camera-locked light rig so every shot is lit from the same relative angle.
+type ModelShot struct {
 	unknownFields []byte
 	// Model is the archive path of the model, such as
 	// "models/props/barrel_01.vmdl_c".
@@ -1075,70 +1130,175 @@ type Shot struct {
 	Tint []float32 `protobuf:"fixed32,7,rep,packed,name=tint,proto3" json:"tint,omitempty"`
 }
 
-func (x *Shot) Reset() {
-	*x = Shot{}
+func (x *ModelShot) Reset() {
+	*x = ModelShot{}
 }
 
-func (*Shot) ProtoMessage() {}
+func (*ModelShot) ProtoMessage() {}
 
-func (x *Shot) GetModel() string {
+func (x *ModelShot) GetModel() string {
 	if x != nil {
 		return x.Model
 	}
 	return ""
 }
 
-func (x *Shot) GetYaw() float32 {
+func (x *ModelShot) GetYaw() float32 {
 	if x != nil {
 		return x.Yaw
 	}
 	return 0
 }
 
-func (x *Shot) GetPitch() float32 {
+func (x *ModelShot) GetPitch() float32 {
 	if x != nil {
 		return x.Pitch
 	}
 	return 0
 }
 
-func (x *Shot) GetFov() float32 {
+func (x *ModelShot) GetFov() float32 {
 	if x != nil {
 		return x.Fov
 	}
 	return 0
 }
 
-func (x *Shot) GetSize() uint32 {
+func (x *ModelShot) GetSize() uint32 {
 	if x != nil {
 		return x.Size
 	}
 	return 0
 }
 
-func (x *Shot) GetMargin() float32 {
+func (x *ModelShot) GetMargin() float32 {
 	if x != nil {
 		return x.Margin
 	}
 	return 0
 }
 
-func (x *Shot) GetTint() []float32 {
+func (x *ModelShot) GetTint() []float32 {
 	if x != nil {
 		return x.Tint
 	}
 	return nil
 }
 
+// MapShot specifies one opaque picture of a map from a camera given as the
+// game gives one: a position in units and Source angles in degrees.
+type MapShot struct {
+	unknownFields []byte
+	// World is the archive path of the map's world, such as
+	// "maps/dl_midtown/world.vwrld_c". Shots in a row that name one world load
+	// it once.
+	World string `protobuf:"bytes,1,opt,name=world,proto3" json:"world,omitempty"`
+	// Position is the camera's x, y and z.
+	Position []float32 `protobuf:"fixed32,2,rep,packed,name=position,proto3" json:"position,omitempty"`
+	// Pitch turns the camera down from the horizon.
+	Pitch float32 `protobuf:"fixed32,3,opt,name=pitch,proto3" json:"pitch,omitempty"`
+	// Yaw turns the camera counterclockwise seen from above, from looking along
+	// the x axis.
+	Yaw float32 `protobuf:"fixed32,4,opt,name=yaw,proto3" json:"yaw,omitempty"`
+	// Roll tilts the camera clockwise around its line of sight.
+	Roll float32 `protobuf:"fixed32,5,opt,name=roll,proto3" json:"roll,omitempty"`
+	// Fov is the camera's vertical field of view in degrees.
+	Fov float32 `protobuf:"fixed32,6,opt,name=fov,proto3" json:"fov,omitempty"`
+	// Width is the picture's width in pixels.
+	Width uint32 `protobuf:"varint,7,opt,name=width,proto3" json:"width,omitempty"`
+	// Height is the picture's height in pixels.
+	Height uint32 `protobuf:"varint,8,opt,name=height,proto3" json:"height,omitempty"`
+	// Exposure brightens the picture by this many stops over the map's own
+	// exposure; negative darkens it.
+	Exposure float32 `protobuf:"fixed32,9,opt,name=exposure,proto3" json:"exposure,omitempty"`
+}
+
+func (x *MapShot) Reset() {
+	*x = MapShot{}
+}
+
+func (*MapShot) ProtoMessage() {}
+
+func (x *MapShot) GetWorld() string {
+	if x != nil {
+		return x.World
+	}
+	return ""
+}
+
+func (x *MapShot) GetPosition() []float32 {
+	if x != nil {
+		return x.Position
+	}
+	return nil
+}
+
+func (x *MapShot) GetPitch() float32 {
+	if x != nil {
+		return x.Pitch
+	}
+	return 0
+}
+
+func (x *MapShot) GetYaw() float32 {
+	if x != nil {
+		return x.Yaw
+	}
+	return 0
+}
+
+func (x *MapShot) GetRoll() float32 {
+	if x != nil {
+		return x.Roll
+	}
+	return 0
+}
+
+func (x *MapShot) GetFov() float32 {
+	if x != nil {
+		return x.Fov
+	}
+	return 0
+}
+
+func (x *MapShot) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *MapShot) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *MapShot) GetExposure() float32 {
+	if x != nil {
+		return x.Exposure
+	}
+	return 0
+}
+
 // ShotResult is the page's answer for one shot.
 type ShotResult struct {
 	unknownFields []byte
-	// Png is the picture, with straight alpha, empty when the shot failed.
+	// Png is the picture, empty when the shot failed. A model's has straight
+	// alpha and a map's is opaque.
 	Png []byte `protobuf:"bytes,1,opt,name=png,proto3" json:"png,omitempty"`
 	// Error says why the shot failed, or is empty.
 	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	// Missing lists any textures that failed to load during the render and the reason each was unavailable.
+	// Missing lists each model, material and texture that failed to load during
+	// the render and the reason each was unavailable. Only the first picture of
+	// a map lists what the map is missing.
 	Missing []string `protobuf:"bytes,3,rep,name=missing,proto3" json:"missing,omitempty"`
+	// LoadMs is how long the model or map took to load, in milliseconds, or
+	// zero when an earlier shot loaded it.
+	LoadMs uint32 `protobuf:"varint,4,opt,name=load_ms,json=loadMs,proto3" json:"loadMs,omitempty"`
+	// DrawMs is how long the picture took to draw and encode, in milliseconds.
+	DrawMs uint32 `protobuf:"varint,5,opt,name=draw_ms,json=drawMs,proto3" json:"drawMs,omitempty"`
 }
 
 func (x *ShotResult) Reset() {
@@ -1166,6 +1326,20 @@ func (x *ShotResult) GetMissing() []string {
 		return x.Missing
 	}
 	return nil
+}
+
+func (x *ShotResult) GetLoadMs() uint32 {
+	if x != nil {
+		return x.LoadMs
+	}
+	return 0
+}
+
+func (x *ShotResult) GetDrawMs() uint32 {
+	if x != nil {
+		return x.DrawMs
+	}
+	return 0
 }
 
 type Model_MaterialsEntry struct {
@@ -1724,6 +1898,50 @@ func (m *Shot) CloneVT() *Shot {
 		return (*Shot)(nil)
 	}
 	r := new(Shot)
+	if m.Subject != nil {
+		r.Subject = m.Subject.(interface{ CloneOneofVT() isShot_Subject }).CloneOneofVT()
+	}
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Shot) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Shot_Model) CloneVT() *Shot_Model {
+	if m == nil {
+		return (*Shot_Model)(nil)
+	}
+	r := new(Shot_Model)
+	r.Model = protobuf_go_lite.CloneVTValue(m.Model)
+	return r
+}
+
+func (m *Shot_Model) CloneOneofVT() isShot_Subject {
+	return m.CloneVT()
+}
+
+func (m *Shot_Map) CloneVT() *Shot_Map {
+	if m == nil {
+		return (*Shot_Map)(nil)
+	}
+	r := new(Shot_Map)
+	r.Map = protobuf_go_lite.CloneVTValue(m.Map)
+	return r
+}
+
+func (m *Shot_Map) CloneOneofVT() isShot_Subject {
+	return m.CloneVT()
+}
+
+func (m *ModelShot) CloneVT() *ModelShot {
+	if m == nil {
+		return (*ModelShot)(nil)
+	}
+	r := new(ModelShot)
 	r.Model = m.Model
 	r.Yaw = m.Yaw
 	r.Pitch = m.Pitch
@@ -1737,7 +1955,31 @@ func (m *Shot) CloneVT() *Shot {
 	return r
 }
 
-func (m *Shot) CloneMessageVT() protobuf_go_lite.CloneMessage {
+func (m *ModelShot) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *MapShot) CloneVT() *MapShot {
+	if m == nil {
+		return (*MapShot)(nil)
+	}
+	r := new(MapShot)
+	r.World = m.World
+	r.Pitch = m.Pitch
+	r.Yaw = m.Yaw
+	r.Roll = m.Roll
+	r.Fov = m.Fov
+	r.Width = m.Width
+	r.Height = m.Height
+	r.Exposure = m.Exposure
+	r.Position = protobuf_go_lite.CloneSlice(m.Position)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *MapShot) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1747,6 +1989,8 @@ func (m *ShotResult) CloneVT() *ShotResult {
 	}
 	r := new(ShotResult)
 	r.Error = m.Error
+	r.LoadMs = m.LoadMs
+	r.DrawMs = m.DrawMs
 	r.Png = protobuf_go_lite.CloneBytes(m.Png)
 	r.Missing = protobuf_go_lite.CloneSlice(m.Missing)
 	if len(m.unknownFields) > 0 {
@@ -2340,6 +2584,67 @@ func (this *Shot) EqualVT(that *Shot) bool {
 	} else if this == nil || that == nil {
 		return false
 	}
+	if this.Subject == nil && that.Subject != nil {
+		return false
+	} else if this.Subject != nil {
+		if that.Subject == nil {
+			return false
+		}
+		if !this.Subject.(interface{ EqualVT(isShot_Subject) bool }).EqualVT(that.Subject) {
+			return false
+		}
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Shot) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Shot)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Shot_Model) EqualVT(thatIface isShot_Subject) bool {
+	that, ok := thatIface.(*Shot_Model)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Model, that.Model, func() *ModelShot { return &ModelShot{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *Shot_Map) EqualVT(thatIface isShot_Subject) bool {
+	that, ok := thatIface.(*Shot_Map)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Map, that.Map, func() *MapShot { return &MapShot{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *ModelShot) EqualVT(that *ModelShot) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
 	if this.Model != that.Model {
 		return false
 	}
@@ -2364,8 +2669,52 @@ func (this *Shot) EqualVT(that *Shot) bool {
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
-func (this *Shot) EqualMessageVT(thatMsg any) bool {
-	that, ok := thatMsg.(*Shot)
+func (this *ModelShot) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ModelShot)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *MapShot) EqualVT(that *MapShot) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.World != that.World {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Position, that.Position) {
+		return false
+	}
+	if this.Pitch != that.Pitch {
+		return false
+	}
+	if this.Yaw != that.Yaw {
+		return false
+	}
+	if this.Roll != that.Roll {
+		return false
+	}
+	if this.Fov != that.Fov {
+		return false
+	}
+	if this.Width != that.Width {
+		return false
+	}
+	if this.Height != that.Height {
+		return false
+	}
+	if this.Exposure != that.Exposure {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *MapShot) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*MapShot)
 	if !ok {
 		return false
 	}
@@ -2385,6 +2734,12 @@ func (this *ShotResult) EqualVT(that *ShotResult) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualSlice(this.Missing, that.Missing) {
+		return false
+	}
+	if this.LoadMs != that.LoadMs {
+		return false
+	}
+	if this.DrawMs != that.DrawMs {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -4511,6 +4866,70 @@ func (x *Shot) MarshalProtoJSON(s *json.MarshalState) {
 	}
 	s.WriteObjectStart()
 	var wroteField bool
+	if x.Subject != nil {
+		switch ov := x.Subject.(type) {
+		case *Shot_Model:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("model")
+			ov.Model.MarshalProtoJSON(s.WithField("model"))
+		case *Shot_Map:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("map")
+			ov.Map.MarshalProtoJSON(s.WithField("map"))
+		}
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Shot to JSON.
+func (x *Shot) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Shot message from JSON.
+func (x *Shot) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "model":
+			ov := &Shot_Model{}
+			x.Subject = ov
+			if s.ReadNil() {
+				ov.Model = nil
+				return
+			}
+			ov.Model = &ModelShot{}
+			ov.Model.UnmarshalProtoJSON(s.WithField("model", true))
+		case "map":
+			ov := &Shot_Map{}
+			x.Subject = ov
+			if s.ReadNil() {
+				ov.Map = nil
+				return
+			}
+			ov.Map = &MapShot{}
+			ov.Map.UnmarshalProtoJSON(s.WithField("map", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Shot from JSON.
+func (x *Shot) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ModelShot message to JSON.
+func (x *ModelShot) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
 	if x.Model != "" || s.HasField("model") {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("model")
@@ -4549,13 +4968,13 @@ func (x *Shot) MarshalProtoJSON(s *json.MarshalState) {
 	s.WriteObjectEnd()
 }
 
-// MarshalJSON marshals the Shot to JSON.
-func (x *Shot) MarshalJSON() ([]byte, error) {
+// MarshalJSON marshals the ModelShot to JSON.
+func (x *ModelShot) MarshalJSON() ([]byte, error) {
 	return json.DefaultMarshalerConfig.Marshal(x)
 }
 
-// UnmarshalProtoJSON unmarshals the Shot message from JSON.
-func (x *Shot) UnmarshalProtoJSON(s *json.UnmarshalState) {
+// UnmarshalProtoJSON unmarshals the ModelShot message from JSON.
+func (x *ModelShot) UnmarshalProtoJSON(s *json.UnmarshalState) {
 	if s.ReadNil() {
 		return
 	}
@@ -4592,8 +5011,118 @@ func (x *Shot) UnmarshalProtoJSON(s *json.UnmarshalState) {
 	})
 }
 
-// UnmarshalJSON unmarshals the Shot from JSON.
-func (x *Shot) UnmarshalJSON(b []byte) error {
+// UnmarshalJSON unmarshals the ModelShot from JSON.
+func (x *ModelShot) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the MapShot message to JSON.
+func (x *MapShot) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.World != "" || s.HasField("world") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("world")
+		s.WriteString(x.World)
+	}
+	if len(x.Position) > 0 || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		s.WriteFloat32Array(x.Position)
+	}
+	if x.Pitch != 0 || s.HasField("pitch") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("pitch")
+		s.WriteFloat32(x.Pitch)
+	}
+	if x.Yaw != 0 || s.HasField("yaw") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("yaw")
+		s.WriteFloat32(x.Yaw)
+	}
+	if x.Roll != 0 || s.HasField("roll") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("roll")
+		s.WriteFloat32(x.Roll)
+	}
+	if x.Fov != 0 || s.HasField("fov") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fov")
+		s.WriteFloat32(x.Fov)
+	}
+	if x.Width != 0 || s.HasField("width") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("width")
+		s.WriteUint32(x.Width)
+	}
+	if x.Height != 0 || s.HasField("height") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("height")
+		s.WriteUint32(x.Height)
+	}
+	if x.Exposure != 0 || s.HasField("exposure") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("exposure")
+		s.WriteFloat32(x.Exposure)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the MapShot to JSON.
+func (x *MapShot) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the MapShot message from JSON.
+func (x *MapShot) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "world":
+			s.AddField("world")
+			x.World = s.ReadString()
+		case "position":
+			s.AddField("position")
+			if s.ReadNil() {
+				x.Position = nil
+				return
+			}
+			x.Position = s.ReadFloat32Array()
+		case "pitch":
+			s.AddField("pitch")
+			x.Pitch = s.ReadFloat32()
+		case "yaw":
+			s.AddField("yaw")
+			x.Yaw = s.ReadFloat32()
+		case "roll":
+			s.AddField("roll")
+			x.Roll = s.ReadFloat32()
+		case "fov":
+			s.AddField("fov")
+			x.Fov = s.ReadFloat32()
+		case "width":
+			s.AddField("width")
+			x.Width = s.ReadUint32()
+		case "height":
+			s.AddField("height")
+			x.Height = s.ReadUint32()
+		case "exposure":
+			s.AddField("exposure")
+			x.Exposure = s.ReadFloat32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the MapShot from JSON.
+func (x *MapShot) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -4619,6 +5148,16 @@ func (x *ShotResult) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("missing")
 		s.WriteStringArray(x.Missing)
+	}
+	if x.LoadMs != 0 || s.HasField("loadMs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("loadMs")
+		s.WriteUint32(x.LoadMs)
+	}
+	if x.DrawMs != 0 || s.HasField("drawMs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("drawMs")
+		s.WriteUint32(x.DrawMs)
 	}
 	s.WriteObjectEnd()
 }
@@ -4650,6 +5189,12 @@ func (x *ShotResult) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				return
 			}
 			x.Missing = s.ReadStringArray()
+		case "load_ms", "loadMs":
+			s.AddField("load_ms")
+			x.LoadMs = s.ReadUint32()
+		case "draw_ms", "drawMs":
+			s.AddField("draw_ms")
+			x.DrawMs = s.ReadUint32()
 		}
 	})
 }
@@ -5925,6 +6470,95 @@ func (m *Shot) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if vtmsg, ok := m.Subject.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Shot_Model) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Shot_Model) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Model != nil {
+		size, err := m.Model.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Shot_Map) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Shot_Map) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Map != nil {
+		size, err := m.Map.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x12
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ModelShot) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ModelShot) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ModelShot) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
 	if len(m.Tint) > 0 {
 		for iNdEx := len(m.Tint) - 1; iNdEx >= 0; iNdEx-- {
 			f1 := math.Float32bits(float32(m.Tint[iNdEx]))
@@ -5967,6 +6601,87 @@ func (m *Shot) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *MapShot) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MapShot) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *MapShot) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Exposure != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Exposure))))
+		i--
+		dAtA[i] = 0x4d
+	}
+	if m.Height != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Height))
+		i--
+		dAtA[i] = 0x40
+	}
+	if m.Width != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Width))
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.Fov != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Fov))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if m.Roll != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Roll))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.Yaw != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Yaw))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Pitch != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Pitch))))
+		i--
+		dAtA[i] = 0x1d
+	}
+	if len(m.Position) > 0 {
+		for iNdEx := len(m.Position) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Position[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Position)*4))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.World) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.World)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ShotResult) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5995,6 +6710,16 @@ func (m *ShotResult) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.DrawMs != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.DrawMs))
+		i--
+		dAtA[i] = 0x28
+	}
+	if m.LoadMs != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.LoadMs))
+		i--
+		dAtA[i] = 0x20
 	}
 	if len(m.Missing) > 0 {
 		for iNdEx := len(m.Missing) - 1; iNdEx >= 0; iNdEx-- {
@@ -6379,6 +7104,49 @@ func (m *Shot) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
+	if vtmsg, ok := m.Subject.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Shot_Model) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Model != nil {
+		l = m.Model.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *Shot_Map) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Map != nil {
+		l = m.Map.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *ModelShot) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Model)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Yaw)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Pitch)
@@ -6386,6 +7154,25 @@ func (m *Shot) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Size)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Margin)
 	n += protobuf_go_lite.SizeFixed32Packed(1, m.Tint)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *MapShot) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.World)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Position)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Pitch)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Yaw)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Roll)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Fov)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Width)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Height)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Exposure)
 	n += len(m.unknownFields)
 	return n
 }
@@ -6399,6 +7186,8 @@ func (m *ShotResult) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeBytesNonEmpty(1, m.Png)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Error)
 	n += protobuf_go_lite.SizeStringSlice(1, m.Missing)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.LoadMs)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.DrawMs)
 	n += len(m.unknownFields)
 	return n
 }
@@ -7340,6 +8129,35 @@ func (x *Shot) MarshalProtoText() string {
 	}
 	var sb protobuf_go_lite.TextBuilder
 	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Shot")
+	switch body := x.Subject.(type) {
+	case *Shot_Model:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "model")
+		if body.Model == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &ModelShot{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Model)
+		}
+	case *Shot_Map:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "map")
+		if body.Map == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &MapShot{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Map)
+		}
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Shot) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ModelShot) MarshalProtoText() string {
+	if x == nil {
+		return "ModelShot {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ModelShot")
 	if x.Model != "" {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "model")
 		protobuf_go_lite.TextWriteString(&sb, x.Model)
@@ -7375,7 +8193,60 @@ func (x *Shot) MarshalProtoText() string {
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
-func (x *Shot) String() string {
+func (x *ModelShot) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *MapShot) MarshalProtoText() string {
+	if x == nil {
+		return "MapShot {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "MapShot")
+	if x.World != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "world")
+		protobuf_go_lite.TextWriteString(&sb, x.World)
+	}
+	if len(x.Position) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "position")
+		for i, v := range x.Position {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Pitch != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "pitch")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Pitch)
+	}
+	if x.Yaw != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "yaw")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Yaw)
+	}
+	if x.Roll != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "roll")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Roll)
+	}
+	if x.Fov != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "fov")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Fov)
+	}
+	if x.Width != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "width")
+		protobuf_go_lite.TextWriteUint(&sb, x.Width)
+	}
+	if x.Height != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "height")
+		protobuf_go_lite.TextWriteUint(&sb, x.Height)
+	}
+	if x.Exposure != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "exposure")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Exposure)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *MapShot) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -7400,6 +8271,14 @@ func (x *ShotResult) MarshalProtoText() string {
 			protobuf_go_lite.TextWriteString(&sb, v)
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.LoadMs != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "load_ms")
+		protobuf_go_lite.TextWriteUint(&sb, x.LoadMs)
+	}
+	if x.DrawMs != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "draw_ms")
+		protobuf_go_lite.TextWriteUint(&sb, x.DrawMs)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -9613,6 +10492,89 @@ func (m *Shot) UnmarshalVT(dAtA []byte) error {
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Model", wireType)
 			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Subject.(*Shot_Model); ok {
+				if err := oneof.Model.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &ModelShot{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Subject = &Shot_Model{Model: v}
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Map", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Subject.(*Shot_Map); ok {
+				if err := oneof.Map.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &MapShot{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Subject = &Shot_Map{Map: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ModelShot) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ModelShot: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ModelShot: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Model", wireType)
+			}
 			var v string
 			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
 			if err != nil {
@@ -9735,6 +10697,173 @@ func (m *Shot) UnmarshalVT(dAtA []byte) error {
 	return nil
 }
 
+func (m *MapShot) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MapShot: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MapShot: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field World", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.World = v
+		case 2:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Position = append(m.Position, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Position) == 0 {
+					m.Position = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Position = append(m.Position, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+		case 3:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pitch", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Pitch = float32(math.Float32frombits(v))
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Yaw", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Yaw = float32(math.Float32frombits(v))
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Roll", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Roll = float32(math.Float32frombits(v))
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fov", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Fov = float32(math.Float32frombits(v))
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
+			}
+			m.Width = 0
+			m.Width, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Height", wireType)
+			}
+			m.Height = 0
+			m.Height, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 9:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Exposure", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Exposure = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
 func (m *ShotResult) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -9783,6 +10912,24 @@ func (m *ShotResult) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Missing = append(m.Missing, v)
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LoadMs", wireType)
+			}
+			m.LoadMs = 0
+			m.LoadMs, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DrawMs", wireType)
+			}
+			m.DrawMs = 0
+			m.DrawMs, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

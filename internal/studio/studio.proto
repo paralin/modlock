@@ -342,16 +342,26 @@ message Sound {
   string unavailable = 5;
 }
 
-// RenderJob is a list of renders for the web UI to produce and return, each
-// showing a single model on a transparent background.
+// RenderJob is a list of renders for the web UI to produce and return.
 message RenderJob {
   // Shots are the pictures to draw, in order.
   repeated Shot shots = 1;
 }
 
-// Shot specifies a single model render using its default mesh groups and a
-// camera-locked light rig so every shot is lit from the same relative angle.
+// Shot is one picture to draw.
 message Shot {
+  // Subject is what the picture shows.
+  oneof subject {
+    // Model draws one model alone on a transparent background.
+    ModelShot model = 1;
+    // Map draws a map from a camera inside it.
+    MapShot map = 2;
+  }
+}
+
+// ModelShot specifies a single model render using its default mesh groups and
+// a camera-locked light rig so every shot is lit from the same relative angle.
+message ModelShot {
   // Model is the archive path of the model, such as
   // "models/props/barrel_01.vmdl_c".
   string model = 1;
@@ -378,14 +388,59 @@ message Shot {
   repeated float tint = 7;
 }
 
+// MapShot specifies one opaque picture of a map from a camera given as the
+// game gives one: a position in units and Source angles in degrees.
+message MapShot {
+  // World is the archive path of the map's world, such as
+  // "maps/dl_midtown/world.vwrld_c". Shots in a row that name one world load
+  // it once.
+  string world = 1;
+
+  // Position is the camera's x, y and z.
+  repeated float position = 2;
+
+  // Pitch turns the camera down from the horizon.
+  float pitch = 3;
+
+  // Yaw turns the camera counterclockwise seen from above, from looking along
+  // the x axis.
+  float yaw = 4;
+
+  // Roll tilts the camera clockwise around its line of sight.
+  float roll = 5;
+
+  // Fov is the camera's vertical field of view in degrees.
+  float fov = 6;
+
+  // Width is the picture's width in pixels.
+  uint32 width = 7;
+
+  // Height is the picture's height in pixels.
+  uint32 height = 8;
+
+  // Exposure brightens the picture by this many stops over the map's own
+  // exposure; negative darkens it.
+  float exposure = 9;
+}
+
 // ShotResult is the page's answer for one shot.
 message ShotResult {
-  // Png is the picture, with straight alpha, empty when the shot failed.
+  // Png is the picture, empty when the shot failed. A model's has straight
+  // alpha and a map's is opaque.
   bytes png = 1;
 
   // Error says why the shot failed, or is empty.
   string error = 2;
 
-  // Missing lists any textures that failed to load during the render and the reason each was unavailable.
+  // Missing lists each model, material and texture that failed to load during
+  // the render and the reason each was unavailable. Only the first picture of
+  // a map lists what the map is missing.
   repeated string missing = 3;
+
+  // LoadMs is how long the model or map took to load, in milliseconds, or
+  // zero when an earlier shot loaded it.
+  uint32 load_ms = 4;
+
+  // DrawMs is how long the picture took to draw and encode, in milliseconds.
+  uint32 draw_ms = 5;
 }

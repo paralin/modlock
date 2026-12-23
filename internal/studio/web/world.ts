@@ -2,7 +2,12 @@
 // instanced mesh per model, draw call and material, so each repeated prop
 // costs one draw call however often it is placed.
 import * as THREE from 'three'
-import { Model, type Placement, type World } from '../studio.pb.js'
+import {
+  type Material,
+  Model,
+  type Placement,
+  type World,
+} from '../studio.pb.js'
 import { fetchMessage, route } from './api.js'
 import { calls, Parts, type Call, type Materials } from './models.js'
 
@@ -111,13 +116,15 @@ function batchesOf(model: Model, placements: Placement[]): Batch[] {
 
 // buildWorld loads every model a world places and calls onMesh with each
 // batch's instanced mesh as it is built, and onModel after each model.
-// A model that cannot be read is left out.
+// onMissing hears each model and material that cannot be read; the model is
+// left out and the material's surfaces draw plain.
 export async function buildWorld(
   world: World,
   materials: Materials,
   signal: AbortSignal,
   onMesh: (mesh: THREE.InstancedMesh) => void,
   onModel: () => void,
+  onMissing: (name: string, reason: string) => void,
 ): Promise<WorldStats> {
   // Group the placements by model.
   const names = world.models ?? []
@@ -129,6 +136,14 @@ export async function buildWorld(
     instances: world.placements?.length ?? 0,
     drawCalls: 0,
     triangles: 0,
+  }
+
+  // Report each material that could not be read once.
+  const reported = new Set<string>()
+  const check = (material: string, read: Material | undefined) => {
+    if (read?.shader || reported.has(material)) return
+    reported.add(material)
+    onMissing(material || 'a draw call', 'The material cannot be read')
   }
 
   // Build one model's batches.
@@ -146,10 +161,12 @@ export async function buildWorld(
         const geometry = await parts.geometry(batch.call)
         signal.throwIfAborted()
         if (!geometry) return
+        const read =
+          world.materials?.[batch.material] ?? model.materials?.[batch.material]
+        check(batch.material, read)
         const material = materials.get(
           batch.material,
-          world.materials?.[batch.material] ??
-            model.materials?.[batch.material],
+          read,
           geometry.hasAttribute('color'),
           geometry.hasAttribute('lightmapUv'),
         )
@@ -185,6 +202,7 @@ export async function buildWorld(
       const index = next++
       await build(index).catch((error: Error) => {
         if (signal.aborted) throw error
+        onMissing(names[index]!, error.message)
       })
       onModel()
     }

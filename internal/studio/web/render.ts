@@ -1,11 +1,19 @@
-// Draws the server's render job: each shot's model alone on a transparent
-// ground, framed by its bounds and lit by a rig that turns with the camera,
-// so a set of models reads as one. Each picture is trimmed to the model with
-// an even margin and sent back as a PNG with straight alpha.
+// Draws the server's render job. A model shot draws its model alone on a
+// transparent ground, framed by its bounds and lit by a rig that turns with
+// the camera, so a set of models reads as one; the picture is trimmed to the
+// model with an even margin and keeps straight alpha. A map shot draws a map
+// from a camera inside it.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { Model, RenderJob, ShotResult, type Shot } from '../studio.pb.js'
+import {
+  Model,
+  type ModelShot,
+  RenderJob,
+  type Shot,
+  ShotResult,
+} from '../studio.pb.js'
 import { fetchMessage, route } from './api.js'
+import { MapStage } from './map-shot.js'
 import { calls, Materials, Parts } from './models.js'
 import { defaultGroups } from './state.js'
 import { TextureCache } from './textures.js'
@@ -17,9 +25,11 @@ const supersample = 2
 // The largest square drawn for one shot, in pixels.
 const largest = 8192
 
-// A shot that has not finished in this long fails, so one bad model cannot
-// stall the job.
-const shotTimeout = 120_000
+// A shot that has not finished in this long fails, so one bad model or map
+// cannot stall the job. A map reads thousands of files, and a PC without a
+// GPU draws it in software.
+const modelTimeout = 120_000
+const mapTimeout = 1_800_000
 
 // Loaded is the model on the stage and what it drew without.
 interface Loaded {
@@ -29,9 +39,9 @@ interface Loaded {
   missing: string[]
 }
 
-// Stage owns the renderer, the light rig and the model last drawn, which
+// ModelStage owns the renderer, the light rig and the model last drawn, which
 // the next shot of the same model reuses.
-class Stage {
+class ModelStage {
   private canvas = document.createElement('canvas')
   private renderer = new THREE.WebGLRenderer({
     canvas: this.canvas,
@@ -64,10 +74,15 @@ class Stage {
   }
 
   // shoot draws one shot and returns its answer.
-  async shoot(shot: Shot, signal: AbortSignal): Promise<ShotResult> {
+  async shoot(shot: ModelShot, signal: AbortSignal): Promise<ShotResult> {
     // Load the model unless the last shot drew it.
     const name = shot.model ?? ''
-    if (this.loaded?.name !== name) this.loaded = await this.load(name, signal)
+    const started = performance.now()
+    let loadMs = 0
+    if (this.loaded?.name !== name) {
+      this.loaded = await this.load(name, signal)
+      loadMs = performance.now() - started
+    }
     const { group, missing } = this.loaded
 
     // Apply each shot's model tint independently of the previous shot's tint.
@@ -181,6 +196,8 @@ class Stage {
     return ShotResult.create({
       png: new Uint8Array(await png.arrayBuffer()),
       missing,
+      loadMs: Math.round(loadMs),
+      drawMs: Math.round(performance.now() - started - loadMs),
     })
   }
 
@@ -292,15 +309,29 @@ export async function runRender(status: HTMLElement) {
   // Read the job.
   const job = await fetchMessage(RenderJob, '/api/render/job')
   const shots = job.shots ?? []
-  const stage = new Stage()
+
+  // Make each kind of stage once, for the first shot that needs it.
+  let models: ModelStage | null = null
+  let maps: MapStage | null = null
+  const shoot = ({ subject }: Shot): Promise<ShotResult> => {
+    switch (subject?.case) {
+      case 'model':
+        models ??= new ModelStage()
+        return models.shoot(subject.value, AbortSignal.timeout(modelTimeout))
+      case 'map':
+        maps ??= new MapStage()
+        return maps.shoot(subject.value, AbortSignal.timeout(mapTimeout))
+      default:
+        return Promise.reject(new Error('The shot names nothing to draw'))
+    }
+  }
 
   // Draw each shot, failing one that errs or runs too long.
   for (const [index, shot] of shots.entries()) {
-    status.textContent = `Rendering ${index + 1} of ${shots.length}: ${shot.model}`
-    const signal = AbortSignal.timeout(shotTimeout)
-    const result = await stage
-      .shoot(shot, signal)
-      .catch((error: Error) => ShotResult.create({ error: error.message }))
+    status.textContent = `Rendering ${index + 1} of ${shots.length}`
+    const result = await shoot(shot).catch((error: Error) =>
+      ShotResult.create({ error: error.message }),
+    )
     await fetch(`/api/render/shot/${index}`, {
       method: 'POST',
       body: new Uint8Array(ShotResult.toBinary(result)),

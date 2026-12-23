@@ -428,6 +428,7 @@ export class Viewer {
         onProgress(++loaded)
         if (loaded === 8) this.frame(above)
       },
+      this.onMissing,
     )
     if (this.materials !== materials)
       throw new DOMException('replaced', 'AbortError')
