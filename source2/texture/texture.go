@@ -14,6 +14,9 @@ import (
 // FlagCube marks a cube map, whose every mip holds six faces in turn.
 const FlagCube = 0x10
 
+// FlagVolume marks a volume, whose every mip halves its depth as well.
+const FlagVolume = 0x20
+
 // extraFill is the extra data entry of a texture padded to a power of two,
 // which records the size of the image inside the padding.
 const extraFill = 3
@@ -27,7 +30,8 @@ type Texture struct {
 	Width int
 	// Height is the top mip's height in texels.
 	Height int
-	// Depth is the top mip's depth in slices, at least one.
+	// Depth is the top mip's slices for a volume and how many textures an
+	// array holds, at least one.
 	Depth int
 	// Format is how the mips encode their texels.
 	Format Format
@@ -97,9 +101,13 @@ func Read(compiled []byte) (*Texture, error) {
 // MipSize returns the bytes one mip takes, every face and slice included,
 // and false for a format whose size is unknown.
 func (t *Texture) MipSize(mip int) (int, bool) {
-	// A volume halves its slices with each mip; a cube keeps six faces.
+	// A volume halves its slices with each mip; an array keeps every texture,
+	// and a cube its six faces.
 	w, h := max(1, t.Width>>mip), max(1, t.Height>>mip)
-	layers := max(1, t.Depth>>mip)
+	layers := max(1, t.Depth)
+	if t.Flags&FlagVolume != 0 {
+		layers = max(1, t.Depth>>mip)
+	}
 	if t.Flags&FlagCube != 0 {
 		layers *= 6
 	}
