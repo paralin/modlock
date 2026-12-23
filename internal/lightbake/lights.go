@@ -54,6 +54,58 @@ func (s *Scene) readLights(info map[string]any) {
 	}
 }
 
+// glowing groups the glowing triangles into patches, each a light of its own,
+// so a sign or a lamp lights what is near it without any light beside it.
+func (s *Scene) glowing() {
+	// Sort the triangles into patches by their glow and place.
+	const patch = 192
+	type key struct {
+		emission uint32
+		cell     [3]int32
+	}
+	patches := map[key][]uint32{}
+	var order []key
+	for i := range s.triangles {
+		t := &s.triangles[i]
+		if t.Emission == 0 {
+			continue
+		}
+		c := scale(add(add(t.Position[0], t.Position[1]), t.Position[2]), 1.0/3)
+		k := key{emission: t.Emission}
+		for a := range c {
+			k.cell[a] = int32(math.Floor(float64(c[a] / patch)))
+		}
+		if patches[k] == nil {
+			order = append(order, k)
+		}
+		patches[k] = append(patches[k], uint32(i))
+	}
+
+	// Make each patch a light.
+	const least = 0.002
+	for _, k := range order {
+		l := light{Kind: lightPatch, Color: unpackShared(k.emission), FirstGlow: uint32(len(s.glows)), CosInner: -1, CosOuter: -1}
+		area := float32(0)
+		var center vec3
+		for _, i := range patches[k] {
+			p := s.triangles[i].Position
+			size := length(cross(sub(p[1], p[0]), sub(p[2], p[0]))) / 2
+			center = add(center, scale(add(add(p[0], p[1]), p[2]), size/3))
+			area += size
+			s.glows = append(s.glows, glow{Triangle: i, Area: area})
+		}
+		l.GlowCount = uint32(len(patches[k]))
+		bright := max(l.Color[0], l.Color[1], l.Color[2])
+		if area <= 0 || bright*area < 1 {
+			s.glows = s.glows[:l.FirstGlow]
+			continue
+		}
+		l.Position = scale(center, 1/area)
+		l.Range = float32(math.Sqrt(float64(bright * area / 2 / least)))
+		s.lights = append(s.lights, l)
+	}
+}
+
 // grid is the lights that reach each cell of the space.
 type grid struct {
 	origin vec3

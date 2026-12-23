@@ -49,7 +49,7 @@ var (
 
 // job is the shaders' Job.
 type job struct {
-	Scene, Triangles, Texels, Atlas, Lights, Cells, CellLights uint64
+	Scene, Triangles, Texels, Atlas, Lights, Glows, Cells, CellLights uint64
 	Direct, Indirect, Scratch, Radiosity, Probes               uint64
 
 	GridOrigin vec3
@@ -121,6 +121,7 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 		send(device, &j.Texels, b.texels),
 		send(device, &j.Atlas, b.atlas),
 		send(device, &j.Lights, append([]light{}, scene.lights...)),
+		send(device, &j.Glows, scene.glows),
 		send(device, &j.Cells, lights.first),
 		send(device, &j.CellLights, lights.items),
 	); err != nil {

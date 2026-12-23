@@ -41,6 +41,7 @@ const (
 	lightDistant = iota
 	lightSphere
 	lightRectangle
+	lightPatch
 )
 
 // light is one light source as the shaders read it. Color is the light that
@@ -60,6 +61,14 @@ type light struct {
 	// BounceOnly is one for a light the game draws live, whose own light the
 	// lightmap leaves out while keeping what it bounces.
 	BounceOnly uint32
+	// FirstGlow and GlowCount are a glowing patch's run of triangles.
+	FirstGlow, GlowCount uint32
+}
+
+// glow is one glowing triangle, with its patch's area up to its end.
+type glow struct {
+	Triangle uint32
+	Area     float32
 }
 
 // Scene is a map ready to light.
@@ -74,6 +83,7 @@ type Scene struct {
 	chartOf []uint32
 	size    int
 	lights  []light
+	glows   []glow
 	sky     vec3
 }
 
@@ -111,6 +121,7 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 		return nil, err
 	}
 	s.match(surfaces)
+	s.glowing()
 	return s, nil
 }
 

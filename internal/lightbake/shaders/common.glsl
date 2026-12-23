@@ -27,8 +27,9 @@ struct Texel {
   uint triangle;
 };
 
-// Light is one light source. kind 0 is a distant disk, 1 a sphere, and 2 a
-// rectangle that shines along its direction.
+// Light is one light source. kind 0 is a distant disk, 1 a sphere, 2 a
+// rectangle that shines along its direction, and 3 a patch of glowing
+// triangles.
 struct Light {
   vec3 position;  // or the direction toward a distant disk
   uint kind;
@@ -41,12 +42,21 @@ struct Light {
   vec3 axisV;
   float cosOuter;
   uint bounceOnly; // leave its own light out, as the game draws it live
+  uint firstGlow;  // a patch's run of glowing triangles
+  uint glowCount;
+};
+
+// Glow is one glowing triangle and its patch's area up to its end.
+struct Glow {
+  uint triangle;
+  float area;
 };
 
 layout(buffer_reference, scalar) readonly buffer Positions { vec3 at[]; };
 layout(buffer_reference, scalar) readonly buffer Triangles { Triangle at[]; };
 layout(buffer_reference, scalar) readonly buffer Texels { Texel at[]; };
 layout(buffer_reference, scalar) readonly buffer Lights { Light at[]; };
+layout(buffer_reference, scalar) readonly buffer Glows { Glow at[]; };
 layout(buffer_reference, scalar) buffer Words { uint at[]; };
 layout(buffer_reference, scalar) buffer Pairs { uvec2 at[]; };
 layout(buffer_reference, scalar) buffer Floats { float at[]; };
@@ -58,6 +68,7 @@ layout(buffer_reference, scalar) buffer Job {
   Texels texels;
   Words atlas;        // atlas pixel to texel, or NONE
   Lights lights;
+  Glows glows;
   Words cells;        // the light grid: each cell's first item, then one past the last
   Words cellLights;   // the light of each item
   Pairs direct;       // three pairs per texel, as Sum packs them
@@ -214,7 +225,7 @@ Found find(Job job, vec3 from, vec3 toward) {
     uvec2 p = uvec2(t.uv[0] * (1.0 - b.x - b.y) + t.uv[1] * b.x + t.uv[2] * b.y);
     texel = job.atlas.at[p.y * job.width + p.x];
   }
-  return Found(texel == NONE ? unpackShared(t.emission) : unpackShared(job.radiosity.at[texel]), d);
+  return Found(texel == NONE ? vec3(0.0) : unpackShared(job.radiosity.at[texel]), d);
 }
 
 // lit adds one light's direct light at a point to a sum, sampled samples
@@ -234,6 +245,31 @@ void lit(Job job, inout Sum sum, Light light, vec3 position, vec3 normal, vec3 g
     if (light.kind == 0) {
       vec2 disk = sqrt(u.x) * light.radius * vec2(cos(angle), sin(angle));
       toward = normalize(light.position + basis(light.position) * vec3(disk, 0.0));
+    } else if (light.kind == 3) {
+      // Pick a triangle of the patch by its area, then a point on it.
+      float pick = float(hash(seed ^ (i * 0x9e3779b9u))) * 2.3283064365386963e-10;
+      float area = job.glows.at[light.firstGlow + light.glowCount - 1u].area;
+      uint low = light.firstGlow, high = light.firstGlow + light.glowCount - 1u;
+      while (low < high) {
+        uint middle = (low + high) / 2u;
+        if (job.glows.at[middle].area < pick * area) low = middle + 1u;
+        else high = middle;
+      }
+      Triangle t = job.triangles.at[job.glows.at[low].triangle];
+      float r = sqrt(u.x);
+      vec3 on = t.position[0] * (1.0 - r) + t.position[1] * (r * (1.0 - u.y)) + t.position[2] * (r * u.y);
+
+      // Its light spreads from its face by the cosine, over its area. Very
+      // close points count as a little farther, or they would sparkle.
+      vec3 to = on - position;
+      float squared = dot(to, to);
+      reach = sqrt(max(squared, 1e-4));
+      toward = to / reach;
+      vec3 out_ = normalize(cross(t.position[1] - t.position[0], t.position[2] - t.position[0]));
+      color *= max(dot(-toward, out_), 0.0) * area / max(squared, 0.05 * area + 1.0);
+      float fade = min(length(light.position - position) / light.range, 1.0);
+      color *= (1.0 - fade * fade * fade * fade) * (1.0 - fade * fade * fade * fade);
+      reach -= 1.0;
     } else {
       vec3 offset;
       if (light.kind == 1) {
