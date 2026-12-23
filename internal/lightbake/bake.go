@@ -39,12 +39,14 @@ type Quality struct {
 	Smooth int
 	// Probe is the rays each light probe gathers with.
 	Probe int
+	// Reflect is the rays each texel of a reflection averages.
+	Reflect int
 }
 
 // The bakes offered: a look at a change, and one to publish.
 var (
-	Draft = Quality{Shadow: 3, Bounces: 3, Bounce: 12, Gather: 96, Smooth: 3, Probe: 128}
-	Final = Quality{Shadow: 6, Bounces: 5, Bounce: 32, Gather: 256, Smooth: 2, Probe: 1024}
+	Draft = Quality{Shadow: 3, Bounces: 3, Bounce: 12, Gather: 96, Smooth: 3, Probe: 128, Reflect: 1}
+	Final = Quality{Shadow: 6, Bounces: 5, Bounce: 32, Gather: 256, Smooth: 2, Probe: 1024, Reflect: 8}
 )
 
 // job is the shaders' Job.
@@ -170,6 +172,11 @@ func (b *Baker) sendJob() error { return send(b.device, &b.address, []job{b.job}
 // step logs a finished step and how long it took.
 func (b *Baker) step(name string, began time.Time, format string, args ...any) {
 	fmt.Fprintf(b.log, "%-10s %6.2fs  %s\n", name, time.Since(began).Seconds(), fmt.Sprintf(format, args...))
+}
+
+// note logs what the map's author may want to change.
+func (b *Baker) note(format string, args ...any) {
+	fmt.Fprintf(b.log, "%-10s %s\n", "note", fmt.Sprintf(format, args...))
 }
 
 // span is the run of items one dispatch works on, which every shader's push

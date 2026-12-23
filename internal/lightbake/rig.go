@@ -15,6 +15,10 @@ type Rig struct {
 	Lights []RigLight `json:"lights"`
 	// Sky replaces the even light of the sky, when given.
 	Sky *vec3 `json:"sky,omitempty"`
+	// Reflections are the places the map's cube maps are drawn from, in the
+	// order of its cube map and light probe entities, when given. Otherwise
+	// the baker takes each light probe volume's.
+	Reflections []vec3 `json:"reflections,omitempty"`
 }
 
 // RigLight is one added light.

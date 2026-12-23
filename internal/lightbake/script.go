@@ -21,6 +21,8 @@ type Script struct {
 	Seams, Light, Toward, Shadows string
 	// Charts is the debugging image of the charts.
 	Charts string
+	// Map is the map's name, as its folder under maps has it.
+	Map string
 	// Volumes are the light probe volumes, in the order the script has them.
 	Volumes []ScriptVolume
 }
@@ -30,6 +32,9 @@ type Script struct {
 type ScriptVolume struct {
 	Volume
 	Light, Shadows, Fog string
+	// Number is what the compiler numbers the volume's cube map with, or zero
+	// for none.
+	Number int
 }
 
 // ReadScript reads the commands of a lighting script.
@@ -42,6 +47,9 @@ func ReadScript(path string) (*Script, error) {
 	var volume *ScriptVolume
 	for number, line := range strings.Split(string(text), "\n") {
 		// Split the command from its arguments.
+		if path := strings.TrimSpace(strings.TrimPrefix(line, "//")); s.Map == "" && path != line && strings.HasSuffix(path, ".vmap") {
+			s.Map = strings.TrimPrefix(strings.TrimSuffix(filepath.ToSlash(path), ".vmap"), "maps/")
+		}
 		fields := strings.Fields(line)
 		if len(fields) == 0 || strings.HasPrefix(fields[0], "//") {
 			continue
@@ -103,6 +111,7 @@ func ReadScript(path string) (*Script, error) {
 				}
 			case "lpv_image_write_ambientcube":
 				volume.Light = argument // the last write is the finished one
+				volume.Number = cubeNumber(argument)
 			case "lpv_image_write_fog":
 				volume.Fog = argument
 			default:
@@ -114,6 +123,15 @@ func ReadScript(path string) (*Script, error) {
 		}
 	}
 	return s, nil
+}
+
+// cubeNumber returns the number in the name of a volume's light file, which
+// its cube map shares, or zero for a name without one.
+func cubeNumber(name string) int {
+	_, rest, _ := strings.Cut(name, "lpv_")
+	digits, _, _ := strings.Cut(rest, "_")
+	n, _ := strconv.Atoi(digits)
+	return n
 }
 
 // Open loads the scene beside a script, adds a rig's lights and lights it.
@@ -134,8 +152,9 @@ func Open(device *vulkan.Device, dir string, script *Script, materials Materials
 	return b, b.Light(q)
 }
 
-// Write writes the files a script asks for, after Open.
-func (b *Baker) Write(dir string, script *Script, q Quality) error {
+// Write writes the files a script asks for, after Open, and the reflections
+// the compiler leaves to the game.
+func (b *Baker) Write(dir string, script *Script, rig *Rig, q Quality) error {
 	// Finish the lightmap.
 	began := time.Now()
 	in := func(name string) string { return filepath.Join(dir, filepath.Base(name)) }
@@ -201,5 +220,7 @@ func (b *Baker) Write(dir string, script *Script, q Quality) error {
 		}
 	}
 	b.step("probes", began, "%d in %d volumes", total, len(script.Volumes))
-	return nil
+
+	// Draw what the map's metal and polish reflect.
+	return b.WriteReflections(dir, script, rig.Reflections, q)
 }
