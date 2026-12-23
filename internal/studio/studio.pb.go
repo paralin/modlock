@@ -16,6 +16,46 @@ import (
 	json "github.com/aperturerobotics/protobuf-go-lite/json"
 )
 
+// Shape is how the haze thins toward the box's edges.
+type FogVolume_Shape int32
+
+const (
+	// BOX thins from the center to every wall.
+	FogVolume_BOX FogVolume_Shape = 0
+	// SPHERE thins from the center to a sphere inside the box.
+	FogVolume_SPHERE FogVolume_Shape = 1
+	// HEIGHT is thick at the floor and thins upward and at the sides.
+	FogVolume_HEIGHT FogVolume_Shape = 2
+)
+
+// Enum value maps for FogVolume_Shape.
+var (
+	FogVolume_Shape_name = map[int32]string{
+		0: "BOX",
+		1: "SPHERE",
+		2: "HEIGHT",
+	}
+	FogVolume_Shape_value = map[string]int32{
+		"BOX":    0,
+		"SPHERE": 1,
+		"HEIGHT": 2,
+	}
+)
+
+func (x FogVolume_Shape) Enum() *FogVolume_Shape {
+	p := new(FogVolume_Shape)
+	*p = x
+	return p
+}
+
+func (x FogVolume_Shape) String() string {
+	name, valid := FogVolume_Shape_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // Kind is how a light spreads.
 type Light_Kind int32
 
@@ -720,6 +760,9 @@ type World struct {
 	// PostProcess is how the map exposes and grades a frame, or is unset if no
 	// volume of the map names it.
 	PostProcess *PostProcess `protobuf:"bytes,10,opt,name=post_process,json=postProcess,proto3" json:"postProcess,omitempty"`
+	// VolumetricFog is the map's haze and the light baked into it, or is unset
+	// if the map bakes none.
+	VolumetricFog *VolumetricFog `protobuf:"bytes,11,opt,name=volumetric_fog,json=volumetricFog,proto3" json:"volumetricFog,omitempty"`
 }
 
 func (x *World) Reset() {
@@ -794,6 +837,13 @@ func (x *World) GetCubemapFog() *CubemapFog {
 func (x *World) GetPostProcess() *PostProcess {
 	if x != nil {
 		return x.PostProcess
+	}
+	return nil
+}
+
+func (x *World) GetVolumetricFog() *VolumetricFog {
+	if x != nil {
+		return x.VolumetricFog
 	}
 	return nil
 }
@@ -1184,6 +1234,220 @@ func (x *CubemapFog) GetHeightFalloff() float32 {
 func (x *CubemapFog) GetBlur() float32 {
 	if x != nil {
 		return x.Blur
+	}
+	return 0
+}
+
+// VolumetricFog is haze that hangs in a map's fog volumes and glows with the
+// light baked at each point.
+type VolumetricFog struct {
+	unknownFields []byte
+	// Irradiance is the archive path of the volume texture that holds the mean
+	// light at each point of the box, as linear HDR color.
+	Irradiance string `protobuf:"bytes,1,opt,name=irradiance,proto3" json:"irradiance,omitempty"`
+	// Mins is the box's least corner in the world.
+	Mins []float32 `protobuf:"fixed32,2,rep,packed,name=mins,proto3" json:"mins,omitempty"`
+	// Maxs is the box's greatest corner in the world.
+	Maxs []float32 `protobuf:"fixed32,3,rep,packed,name=maxs,proto3" json:"maxs,omitempty"`
+	// Strength scales how thick the haze is everywhere.
+	Strength float32 `protobuf:"fixed32,4,opt,name=strength,proto3" json:"strength,omitempty"`
+	// Color is the haze's linear color.
+	Color []float32 `protobuf:"fixed32,5,rep,packed,name=color,proto3" json:"color,omitempty"`
+	// Indirect scales the baked light.
+	Indirect float32 `protobuf:"fixed32,6,opt,name=indirect,proto3" json:"indirect,omitempty"`
+	// DrawDistance is how far from the camera the haze reaches, in units.
+	DrawDistance float32 `protobuf:"fixed32,7,opt,name=draw_distance,json=drawDistance,proto3" json:"drawDistance,omitempty"`
+	// FadeStart is the distance at which the haze starts.
+	FadeStart float32 `protobuf:"fixed32,8,opt,name=fade_start,json=fadeStart,proto3" json:"fadeStart,omitempty"`
+	// FadeEnd is the distance from which the haze is whole.
+	FadeEnd float32 `protobuf:"fixed32,9,opt,name=fade_end,json=fadeEnd,proto3" json:"fadeEnd,omitempty"`
+	// Volumes are the boxes the haze hangs in. There is none outside them.
+	Volumes []*FogVolume `protobuf:"bytes,10,rep,name=volumes,proto3" json:"volumes,omitempty"`
+}
+
+func (x *VolumetricFog) Reset() {
+	*x = VolumetricFog{}
+}
+
+func (*VolumetricFog) ProtoMessage() {}
+
+func (x *VolumetricFog) GetIrradiance() string {
+	if x != nil {
+		return x.Irradiance
+	}
+	return ""
+}
+
+func (x *VolumetricFog) GetMins() []float32 {
+	if x != nil {
+		return x.Mins
+	}
+	return nil
+}
+
+func (x *VolumetricFog) GetMaxs() []float32 {
+	if x != nil {
+		return x.Maxs
+	}
+	return nil
+}
+
+func (x *VolumetricFog) GetStrength() float32 {
+	if x != nil {
+		return x.Strength
+	}
+	return 0
+}
+
+func (x *VolumetricFog) GetColor() []float32 {
+	if x != nil {
+		return x.Color
+	}
+	return nil
+}
+
+func (x *VolumetricFog) GetIndirect() float32 {
+	if x != nil {
+		return x.Indirect
+	}
+	return 0
+}
+
+func (x *VolumetricFog) GetDrawDistance() float32 {
+	if x != nil {
+		return x.DrawDistance
+	}
+	return 0
+}
+
+func (x *VolumetricFog) GetFadeStart() float32 {
+	if x != nil {
+		return x.FadeStart
+	}
+	return 0
+}
+
+func (x *VolumetricFog) GetFadeEnd() float32 {
+	if x != nil {
+		return x.FadeEnd
+	}
+	return 0
+}
+
+func (x *VolumetricFog) GetVolumes() []*FogVolume {
+	if x != nil {
+		return x.Volumes
+	}
+	return nil
+}
+
+// FogVolume is a box of haze.
+type FogVolume struct {
+	unknownFields []byte
+	// Transform is the 3x4 row-major transform from the volume's space into the
+	// world.
+	Transform []float32 `protobuf:"fixed32,1,rep,packed,name=transform,proto3" json:"transform,omitempty"`
+	// Mins is the box's least corner in the volume's space.
+	Mins []float32 `protobuf:"fixed32,2,rep,packed,name=mins,proto3" json:"mins,omitempty"`
+	// Maxs is the box's greatest corner in the volume's space.
+	Maxs []float32 `protobuf:"fixed32,3,rep,packed,name=maxs,proto3" json:"maxs,omitempty"`
+	// Shape is how the haze thins toward the box's edges.
+	Shape FogVolume_Shape `protobuf:"varint,4,opt,name=shape,proto3" json:"shape,omitempty"`
+	// Falloff is the power the haze thins by.
+	Falloff float32 `protobuf:"fixed32,5,opt,name=falloff,proto3" json:"falloff,omitempty"`
+	// Strength is how thick the haze is at its thickest.
+	Strength float32 `protobuf:"fixed32,6,opt,name=strength,proto3" json:"strength,omitempty"`
+	// Color is the linear color that replaces the fog's own, or empty to keep it.
+	Color []float32 `protobuf:"fixed32,7,rep,packed,name=color,proto3" json:"color,omitempty"`
+	// Relit says that indirect replaces the fog's own.
+	Relit bool `protobuf:"varint,8,opt,name=relit,proto3" json:"relit,omitempty"`
+	// Indirect scales the baked light when relit is set.
+	Indirect float32 `protobuf:"fixed32,9,opt,name=indirect,proto3" json:"indirect,omitempty"`
+	// Depth is how far below the top a HEIGHT volume starts to thin.
+	Depth float32 `protobuf:"fixed32,10,opt,name=depth,proto3" json:"depth,omitempty"`
+	// EdgeWidth is how far from the sides a HEIGHT volume starts to thin.
+	EdgeWidth float32 `protobuf:"fixed32,11,opt,name=edge_width,json=edgeWidth,proto3" json:"edgeWidth,omitempty"`
+}
+
+func (x *FogVolume) Reset() {
+	*x = FogVolume{}
+}
+
+func (*FogVolume) ProtoMessage() {}
+
+func (x *FogVolume) GetTransform() []float32 {
+	if x != nil {
+		return x.Transform
+	}
+	return nil
+}
+
+func (x *FogVolume) GetMins() []float32 {
+	if x != nil {
+		return x.Mins
+	}
+	return nil
+}
+
+func (x *FogVolume) GetMaxs() []float32 {
+	if x != nil {
+		return x.Maxs
+	}
+	return nil
+}
+
+func (x *FogVolume) GetShape() FogVolume_Shape {
+	if x != nil {
+		return x.Shape
+	}
+	return FogVolume_BOX
+}
+
+func (x *FogVolume) GetFalloff() float32 {
+	if x != nil {
+		return x.Falloff
+	}
+	return 0
+}
+
+func (x *FogVolume) GetStrength() float32 {
+	if x != nil {
+		return x.Strength
+	}
+	return 0
+}
+
+func (x *FogVolume) GetColor() []float32 {
+	if x != nil {
+		return x.Color
+	}
+	return nil
+}
+
+func (x *FogVolume) GetRelit() bool {
+	if x != nil {
+		return x.Relit
+	}
+	return false
+}
+
+func (x *FogVolume) GetIndirect() float32 {
+	if x != nil {
+		return x.Indirect
+	}
+	return 0
+}
+
+func (x *FogVolume) GetDepth() float32 {
+	if x != nil {
+		return x.Depth
+	}
+	return 0
+}
+
+func (x *FogVolume) GetEdgeWidth() float32 {
+	if x != nil {
+		return x.EdgeWidth
 	}
 	return 0
 }
@@ -2389,6 +2653,7 @@ func (m *World) CloneVT() *World {
 	r.GradientFog = protobuf_go_lite.CloneVTValue(m.GradientFog)
 	r.CubemapFog = protobuf_go_lite.CloneVTValue(m.CubemapFog)
 	r.PostProcess = protobuf_go_lite.CloneVTValue(m.PostProcess)
+	r.VolumetricFog = protobuf_go_lite.CloneVTValue(m.VolumetricFog)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -2520,6 +2785,57 @@ func (m *CubemapFog) CloneVT() *CubemapFog {
 }
 
 func (m *CubemapFog) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *VolumetricFog) CloneVT() *VolumetricFog {
+	if m == nil {
+		return (*VolumetricFog)(nil)
+	}
+	r := new(VolumetricFog)
+	r.Irradiance = m.Irradiance
+	r.Strength = m.Strength
+	r.Indirect = m.Indirect
+	r.DrawDistance = m.DrawDistance
+	r.FadeStart = m.FadeStart
+	r.FadeEnd = m.FadeEnd
+	r.Mins = protobuf_go_lite.CloneSlice(m.Mins)
+	r.Maxs = protobuf_go_lite.CloneSlice(m.Maxs)
+	r.Color = protobuf_go_lite.CloneSlice(m.Color)
+	r.Volumes = protobuf_go_lite.CloneVTSlice(m.Volumes)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *VolumetricFog) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *FogVolume) CloneVT() *FogVolume {
+	if m == nil {
+		return (*FogVolume)(nil)
+	}
+	r := new(FogVolume)
+	r.Shape = m.Shape
+	r.Falloff = m.Falloff
+	r.Strength = m.Strength
+	r.Relit = m.Relit
+	r.Indirect = m.Indirect
+	r.Depth = m.Depth
+	r.EdgeWidth = m.EdgeWidth
+	r.Transform = protobuf_go_lite.CloneSlice(m.Transform)
+	r.Mins = protobuf_go_lite.CloneSlice(m.Mins)
+	r.Maxs = protobuf_go_lite.CloneSlice(m.Maxs)
+	r.Color = protobuf_go_lite.CloneSlice(m.Color)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *FogVolume) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -3197,6 +3513,9 @@ func (this *World) EqualVT(that *World) bool {
 	if !protobuf_go_lite.IsEqualVT(this.PostProcess, that.PostProcess) {
 		return false
 	}
+	if !protobuf_go_lite.IsEqualVT(this.VolumetricFog, that.VolumetricFog) {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -3406,6 +3725,103 @@ func (this *CubemapFog) EqualVT(that *CubemapFog) bool {
 
 func (this *CubemapFog) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*CubemapFog)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *VolumetricFog) EqualVT(that *VolumetricFog) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Irradiance != that.Irradiance {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Mins, that.Mins) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Maxs, that.Maxs) {
+		return false
+	}
+	if this.Strength != that.Strength {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Color, that.Color) {
+		return false
+	}
+	if this.Indirect != that.Indirect {
+		return false
+	}
+	if this.DrawDistance != that.DrawDistance {
+		return false
+	}
+	if this.FadeStart != that.FadeStart {
+		return false
+	}
+	if this.FadeEnd != that.FadeEnd {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Volumes, that.Volumes, func() *FogVolume { return &FogVolume{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *VolumetricFog) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*VolumetricFog)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *FogVolume) EqualVT(that *FogVolume) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Transform, that.Transform) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Mins, that.Mins) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Maxs, that.Maxs) {
+		return false
+	}
+	if this.Shape != that.Shape {
+		return false
+	}
+	if this.Falloff != that.Falloff {
+		return false
+	}
+	if this.Strength != that.Strength {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Color, that.Color) {
+		return false
+	}
+	if this.Relit != that.Relit {
+		return false
+	}
+	if this.Indirect != that.Indirect {
+		return false
+	}
+	if this.Depth != that.Depth {
+		return false
+	}
+	if this.EdgeWidth != that.EdgeWidth {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *FogVolume) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*FogVolume)
 	if !ok {
 		return false
 	}
@@ -5308,6 +5724,11 @@ func (x *World) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("postProcess")
 		x.PostProcess.MarshalProtoJSON(s.WithField("postProcess"))
 	}
+	if x.VolumetricFog != nil || s.HasField("volumetricFog") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("volumetricFog")
+		x.VolumetricFog.MarshalProtoJSON(s.WithField("volumetricFog"))
+	}
 	s.WriteObjectEnd()
 }
 
@@ -5422,6 +5843,13 @@ func (x *World) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			x.PostProcess = &PostProcess{}
 			x.PostProcess.UnmarshalProtoJSON(s.WithField("post_process", true))
+		case "volumetric_fog", "volumetricFog":
+			if s.ReadNil() {
+				x.VolumetricFog = nil
+				return
+			}
+			x.VolumetricFog = &VolumetricFog{}
+			x.VolumetricFog.UnmarshalProtoJSON(s.WithField("volumetric_fog", true))
 		}
 	})
 }
@@ -5965,6 +6393,331 @@ func (x *CubemapFog) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the CubemapFog from JSON.
 func (x *CubemapFog) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the VolumetricFog message to JSON.
+func (x *VolumetricFog) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Irradiance != "" || s.HasField("irradiance") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("irradiance")
+		s.WriteString(x.Irradiance)
+	}
+	if len(x.Mins) > 0 || s.HasField("mins") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mins")
+		s.WriteFloat32Array(x.Mins)
+	}
+	if len(x.Maxs) > 0 || s.HasField("maxs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("maxs")
+		s.WriteFloat32Array(x.Maxs)
+	}
+	if x.Strength != 0 || s.HasField("strength") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("strength")
+		s.WriteFloat32(x.Strength)
+	}
+	if len(x.Color) > 0 || s.HasField("color") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("color")
+		s.WriteFloat32Array(x.Color)
+	}
+	if x.Indirect != 0 || s.HasField("indirect") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("indirect")
+		s.WriteFloat32(x.Indirect)
+	}
+	if x.DrawDistance != 0 || s.HasField("drawDistance") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("drawDistance")
+		s.WriteFloat32(x.DrawDistance)
+	}
+	if x.FadeStart != 0 || s.HasField("fadeStart") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fadeStart")
+		s.WriteFloat32(x.FadeStart)
+	}
+	if x.FadeEnd != 0 || s.HasField("fadeEnd") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fadeEnd")
+		s.WriteFloat32(x.FadeEnd)
+	}
+	if len(x.Volumes) > 0 || s.HasField("volumes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("volumes")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Volumes {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("volumes"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the VolumetricFog to JSON.
+func (x *VolumetricFog) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the VolumetricFog message from JSON.
+func (x *VolumetricFog) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "irradiance":
+			s.AddField("irradiance")
+			x.Irradiance = s.ReadString()
+		case "mins":
+			s.AddField("mins")
+			if s.ReadNil() {
+				x.Mins = nil
+				return
+			}
+			x.Mins = s.ReadFloat32Array()
+		case "maxs":
+			s.AddField("maxs")
+			if s.ReadNil() {
+				x.Maxs = nil
+				return
+			}
+			x.Maxs = s.ReadFloat32Array()
+		case "strength":
+			s.AddField("strength")
+			x.Strength = s.ReadFloat32()
+		case "color":
+			s.AddField("color")
+			if s.ReadNil() {
+				x.Color = nil
+				return
+			}
+			x.Color = s.ReadFloat32Array()
+		case "indirect":
+			s.AddField("indirect")
+			x.Indirect = s.ReadFloat32()
+		case "draw_distance", "drawDistance":
+			s.AddField("draw_distance")
+			x.DrawDistance = s.ReadFloat32()
+		case "fade_start", "fadeStart":
+			s.AddField("fade_start")
+			x.FadeStart = s.ReadFloat32()
+		case "fade_end", "fadeEnd":
+			s.AddField("fade_end")
+			x.FadeEnd = s.ReadFloat32()
+		case "volumes":
+			s.AddField("volumes")
+			if s.ReadNil() {
+				x.Volumes = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Volumes = append(x.Volumes, nil)
+					return
+				}
+				v := &FogVolume{}
+				v.UnmarshalProtoJSON(s.WithField("volumes", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Volumes = append(x.Volumes, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the VolumetricFog from JSON.
+func (x *VolumetricFog) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the FogVolume_Shape to JSON.
+func (x FogVolume_Shape) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), FogVolume_Shape_name)
+}
+
+// MarshalText marshals the FogVolume_Shape to text.
+func (x FogVolume_Shape) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), FogVolume_Shape_name)), nil
+}
+
+// MarshalJSON marshals the FogVolume_Shape to JSON.
+func (x FogVolume_Shape) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the FogVolume_Shape from JSON.
+func (x *FogVolume_Shape) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(FogVolume_Shape_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read Shape enum: %v", err)
+		return
+	}
+	*x = FogVolume_Shape(v)
+}
+
+// UnmarshalText unmarshals the FogVolume_Shape from text.
+func (x *FogVolume_Shape) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), FogVolume_Shape_value)
+	if err != nil {
+		return err
+	}
+	*x = FogVolume_Shape(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the FogVolume_Shape from JSON.
+func (x *FogVolume_Shape) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the FogVolume message to JSON.
+func (x *FogVolume) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Transform) > 0 || s.HasField("transform") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("transform")
+		s.WriteFloat32Array(x.Transform)
+	}
+	if len(x.Mins) > 0 || s.HasField("mins") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mins")
+		s.WriteFloat32Array(x.Mins)
+	}
+	if len(x.Maxs) > 0 || s.HasField("maxs") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("maxs")
+		s.WriteFloat32Array(x.Maxs)
+	}
+	if x.Shape != 0 || s.HasField("shape") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("shape")
+		x.Shape.MarshalProtoJSON(s)
+	}
+	if x.Falloff != 0 || s.HasField("falloff") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("falloff")
+		s.WriteFloat32(x.Falloff)
+	}
+	if x.Strength != 0 || s.HasField("strength") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("strength")
+		s.WriteFloat32(x.Strength)
+	}
+	if len(x.Color) > 0 || s.HasField("color") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("color")
+		s.WriteFloat32Array(x.Color)
+	}
+	if x.Relit || s.HasField("relit") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("relit")
+		s.WriteBool(x.Relit)
+	}
+	if x.Indirect != 0 || s.HasField("indirect") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("indirect")
+		s.WriteFloat32(x.Indirect)
+	}
+	if x.Depth != 0 || s.HasField("depth") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("depth")
+		s.WriteFloat32(x.Depth)
+	}
+	if x.EdgeWidth != 0 || s.HasField("edgeWidth") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("edgeWidth")
+		s.WriteFloat32(x.EdgeWidth)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the FogVolume to JSON.
+func (x *FogVolume) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the FogVolume message from JSON.
+func (x *FogVolume) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "transform":
+			s.AddField("transform")
+			if s.ReadNil() {
+				x.Transform = nil
+				return
+			}
+			x.Transform = s.ReadFloat32Array()
+		case "mins":
+			s.AddField("mins")
+			if s.ReadNil() {
+				x.Mins = nil
+				return
+			}
+			x.Mins = s.ReadFloat32Array()
+		case "maxs":
+			s.AddField("maxs")
+			if s.ReadNil() {
+				x.Maxs = nil
+				return
+			}
+			x.Maxs = s.ReadFloat32Array()
+		case "shape":
+			s.AddField("shape")
+			x.Shape.UnmarshalProtoJSON(s)
+		case "falloff":
+			s.AddField("falloff")
+			x.Falloff = s.ReadFloat32()
+		case "strength":
+			s.AddField("strength")
+			x.Strength = s.ReadFloat32()
+		case "color":
+			s.AddField("color")
+			if s.ReadNil() {
+				x.Color = nil
+				return
+			}
+			x.Color = s.ReadFloat32Array()
+		case "relit":
+			s.AddField("relit")
+			x.Relit = s.ReadBool()
+		case "indirect":
+			s.AddField("indirect")
+			x.Indirect = s.ReadFloat32()
+		case "depth":
+			s.AddField("depth")
+			x.Depth = s.ReadFloat32()
+		case "edge_width", "edgeWidth":
+			s.AddField("edge_width")
+			x.EdgeWidth = s.ReadFloat32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the FogVolume from JSON.
+func (x *FogVolume) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -7913,6 +8666,16 @@ func (m *World) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.VolumetricFog != nil {
+		size, err := m.VolumetricFog.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x5a
+	}
 	if m.PostProcess != nil {
 		size, err := m.PostProcess.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -8423,6 +9186,210 @@ func (m *CubemapFog) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i -= size
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *VolumetricFog) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *VolumetricFog) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *VolumetricFog) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Volumes) > 0 {
+		for iNdEx := len(m.Volumes) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Volumes[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x52
+		}
+	}
+	if m.FadeEnd != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FadeEnd))))
+		i--
+		dAtA[i] = 0x4d
+	}
+	if m.FadeStart != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.FadeStart))))
+		i--
+		dAtA[i] = 0x45
+	}
+	if m.DrawDistance != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.DrawDistance))))
+		i--
+		dAtA[i] = 0x3d
+	}
+	if m.Indirect != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Indirect))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if len(m.Color) > 0 {
+		for iNdEx := len(m.Color) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Color[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Color)*4))
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.Strength != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Strength))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if len(m.Maxs) > 0 {
+		for iNdEx := len(m.Maxs) - 1; iNdEx >= 0; iNdEx-- {
+			f2 := math.Float32bits(float32(m.Maxs[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f2))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Maxs)*4))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Mins) > 0 {
+		for iNdEx := len(m.Mins) - 1; iNdEx >= 0; iNdEx-- {
+			f3 := math.Float32bits(float32(m.Mins[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f3))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Mins)*4))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Irradiance) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Irradiance)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *FogVolume) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *FogVolume) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *FogVolume) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.EdgeWidth != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.EdgeWidth))))
+		i--
+		dAtA[i] = 0x5d
+	}
+	if m.Depth != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Depth))))
+		i--
+		dAtA[i] = 0x55
+	}
+	if m.Indirect != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Indirect))))
+		i--
+		dAtA[i] = 0x4d
+	}
+	if m.Relit {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Relit)
+		i--
+		dAtA[i] = 0x40
+	}
+	if len(m.Color) > 0 {
+		for iNdEx := len(m.Color) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Color[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Color)*4))
+		i--
+		dAtA[i] = 0x3a
+	}
+	if m.Strength != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Strength))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if m.Falloff != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Falloff))))
+		i--
+		dAtA[i] = 0x2d
+	}
+	if m.Shape != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Shape))
+		i--
+		dAtA[i] = 0x20
+	}
+	if len(m.Maxs) > 0 {
+		for iNdEx := len(m.Maxs) - 1; iNdEx >= 0; iNdEx-- {
+			f2 := math.Float32bits(float32(m.Maxs[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f2))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Maxs)*4))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Mins) > 0 {
+		for iNdEx := len(m.Mins) - 1; iNdEx >= 0; iNdEx-- {
+			f3 := math.Float32bits(float32(m.Mins[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f3))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Mins)*4))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Transform) > 0 {
+		for iNdEx := len(m.Transform) - 1; iNdEx >= 0; iNdEx-- {
+			f4 := math.Float32bits(float32(m.Transform[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f4))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Transform)*4))
 		i--
 		dAtA[i] = 0xa
 	}
@@ -9542,6 +10509,10 @@ func (m *World) SizeVT() (n int) {
 		l = m.PostProcess.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	if m.VolumetricFog != nil {
+		l = m.VolumetricFog.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -9642,6 +10613,50 @@ func (m *CubemapFog) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.HeightWidth)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.HeightFalloff)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Blur)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *VolumetricFog) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Irradiance)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Mins)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Maxs)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Strength)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Color)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Indirect)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.DrawDistance)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FadeStart)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.FadeEnd)
+	for _, e := range m.Volumes {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *FogVolume) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Transform)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Mins)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Maxs)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Shape)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Falloff)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Strength)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Color)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Relit)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Indirect)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Depth)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.EdgeWidth)
 	n += len(m.unknownFields)
 	return n
 }
@@ -10565,6 +11580,10 @@ func (x *World) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "post_process")
 		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.PostProcess)
 	}
+	if x.VolumetricFog != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "volumetric_fog")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.VolumetricFog)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -10827,6 +11846,156 @@ func (x *CubemapFog) MarshalProtoText() string {
 }
 
 func (x *CubemapFog) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *VolumetricFog) MarshalProtoText() string {
+	if x == nil {
+		return "VolumetricFog {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "VolumetricFog")
+	if x.Irradiance != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "irradiance")
+		protobuf_go_lite.TextWriteString(&sb, x.Irradiance)
+	}
+	if len(x.Mins) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "mins")
+		for i, v := range x.Mins {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Maxs) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "maxs")
+		for i, v := range x.Maxs {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Strength != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "strength")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Strength)
+	}
+	if len(x.Color) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "color")
+		for i, v := range x.Color {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Indirect != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "indirect")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Indirect)
+	}
+	if x.DrawDistance != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "draw_distance")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.DrawDistance)
+	}
+	if x.FadeStart != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "fade_start")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FadeStart)
+	}
+	if x.FadeEnd != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "fade_end")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.FadeEnd)
+	}
+	if len(x.Volumes) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "volumes")
+		for i, v := range x.Volumes {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &FogVolume{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *VolumetricFog) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x FogVolume_Shape) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x *FogVolume) MarshalProtoText() string {
+	if x == nil {
+		return "FogVolume {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "FogVolume")
+	if len(x.Transform) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "transform")
+		for i, v := range x.Transform {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Mins) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "mins")
+		for i, v := range x.Mins {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Maxs) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "maxs")
+		for i, v := range x.Maxs {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Shape != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "shape")
+		protobuf_go_lite.TextWriteStringer(&sb, FogVolume_Shape(x.Shape))
+	}
+	if x.Falloff != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "falloff")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Falloff)
+	}
+	if x.Strength != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "strength")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Strength)
+	}
+	if len(x.Color) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "color")
+		for i, v := range x.Color {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Relit != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "relit")
+		protobuf_go_lite.TextWriteBool(&sb, x.Relit)
+	}
+	if x.Indirect != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "indirect")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Indirect)
+	}
+	if x.Depth != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "depth")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Depth)
+	}
+	if x.EdgeWidth != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "edge_width")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.EdgeWidth)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *FogVolume) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -12825,6 +13994,21 @@ func (m *World) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 11:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field VolumetricFog", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.VolumetricFog == nil {
+				m.VolumetricFog = &VolumetricFog{}
+			}
+			if err := m.VolumetricFog.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -13682,6 +14866,508 @@ func (m *CubemapFog) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Blur = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *VolumetricFog) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: VolumetricFog: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: VolumetricFog: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Irradiance", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Irradiance = v
+		case 2:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Mins = append(m.Mins, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Mins) == 0 {
+					m.Mins = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Mins = append(m.Mins, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mins", wireType)
+			}
+		case 3:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Maxs = append(m.Maxs, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Maxs) == 0 {
+					m.Maxs = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Maxs = append(m.Maxs, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Maxs", wireType)
+			}
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Strength", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Strength = float32(math.Float32frombits(v))
+		case 5:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Color = append(m.Color, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Color) == 0 {
+					m.Color = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Color = append(m.Color, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Color", wireType)
+			}
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Indirect", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Indirect = float32(math.Float32frombits(v))
+		case 7:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DrawDistance", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.DrawDistance = float32(math.Float32frombits(v))
+		case 8:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FadeStart", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FadeStart = float32(math.Float32frombits(v))
+		case 9:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FadeEnd", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.FadeEnd = float32(math.Float32frombits(v))
+		case 10:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Volumes", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Volumes = append(m.Volumes, &FogVolume{})
+			if err := m.Volumes[len(m.Volumes)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *FogVolume) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: FogVolume: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: FogVolume: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Transform = append(m.Transform, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Transform) == 0 {
+					m.Transform = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Transform = append(m.Transform, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Transform", wireType)
+			}
+		case 2:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Mins = append(m.Mins, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Mins) == 0 {
+					m.Mins = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Mins = append(m.Mins, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mins", wireType)
+			}
+		case 3:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Maxs = append(m.Maxs, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Maxs) == 0 {
+					m.Maxs = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Maxs = append(m.Maxs, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Maxs", wireType)
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Shape", wireType)
+			}
+			m.Shape = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Shape = FogVolume_Shape(_v)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Falloff", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Falloff = float32(math.Float32frombits(v))
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Strength", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Strength = float32(math.Float32frombits(v))
+		case 7:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Color = append(m.Color, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Color) == 0 {
+					m.Color = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Color = append(m.Color, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Color", wireType)
+			}
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Relit", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Relit = bool(v)
+		case 9:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Indirect", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Indirect = float32(math.Float32frombits(v))
+		case 10:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Depth", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Depth = float32(math.Float32frombits(v))
+		case 11:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field EdgeWidth", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.EdgeWidth = float32(math.Float32frombits(v))
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

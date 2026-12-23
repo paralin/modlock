@@ -28,7 +28,7 @@ func (b *worldBuilder) entities(data map[string]any) {
 	// Take each entity by its class; one that starts disabled adds nothing.
 	probes := probeSet{assets: b.assets, out: &Probes{}}
 	for _, values := range all {
-		if entitylump.Number(values["StartDisabled"]) != 0 || values["StartDisabled"] == "true" {
+		if startsDisabled(values) {
 			continue
 		}
 		class, _ := values["classname"].(string)
@@ -51,6 +51,10 @@ func (b *worldBuilder) entities(data map[string]any) {
 			if b.out.CubemapFog == nil {
 				b.out.CubemapFog = b.assets.cubemapFog(values, all)
 			}
+		case "env_volumetric_fog_controller":
+			if b.out.VolumetricFog == nil {
+				b.out.VolumetricFog = b.assets.volumetricFog(values, all)
+			}
 		case "post_processing_volume":
 			// The master volume covers what no other does.
 			if b.out.PostProcess == nil || values["master"] == true {
@@ -61,6 +65,11 @@ func (b *worldBuilder) entities(data map[string]any) {
 		}
 	}
 	b.out.Probes = probes.sorted()
+}
+
+// startsDisabled reports whether an entity waits for the game to turn it on.
+func startsDisabled(values map[string]any) bool {
+	return entitylump.Number(values["StartDisabled"]) != 0 || values["StartDisabled"] == "true"
 }
 
 // prop places the model an entity spawns, in the skin and color it names. An
@@ -328,6 +337,77 @@ func (a *Assets) cubemapFog(values map[string]any, all []map[string]any) *Cubema
 		HeightFalloff: number("cubemapfogheightexponent", 1),
 		Blur:          number("cubemapfoglodbiase", 0),
 	}
+}
+
+// volumetricFog returns the haze an env_volumetric_fog_controller lights with
+// its baked light in the map's fog volumes, or nil when it uses no baked light
+// or no archive holds it.
+func (a *Assets) volumetricFog(values map[string]any, all []map[string]any) *VolumetricFog {
+	// Find the baked light and the box it fills.
+	name := asString(values["fogirradiancevolume"]) + "_c"
+	_, baked := a.archiveOf(name).Size(strings.ToLower(name))
+	origin, mins, maxs := vector(values["origin"]), vector(values["box_mins"]), vector(values["box_maxs"])
+	if entitylump.Number(values["IndirectEnabled"]) == 0 || !baked || len(origin) != 3 || len(mins) != 3 || len(maxs) != 3 {
+		return nil
+	}
+	for i, at := range origin {
+		mins[i] += at
+		maxs[i] += at
+	}
+
+	// Read the haze, then the volumes it hangs in, in the game's order.
+	number := func(key string, fallback float64) float32 {
+		return float32(entityNumberOr(values[key], fallback))
+	}
+	out := &VolumetricFog{
+		Irradiance:   name,
+		Mins:         mins,
+		Maxs:         maxs,
+		Strength:     number("FogStrength", 1),
+		Color:        linearColor(values["TintColor"], 1),
+		Indirect:     number("IndirectStrength", 1),
+		DrawDistance: number("DrawDistance", 0),
+		FadeStart:    number("FadeInStart", 0),
+		FadeEnd:      number("FadeInEnd", 0),
+	}
+	for _, other := range all {
+		if other["classname"] == "env_volumetric_fog_volume" && !startsDisabled(other) {
+			if volume := fogVolume(other); volume != nil {
+				out.Volumes = append(out.Volumes, volume)
+			}
+		}
+	}
+	if len(out.Volumes) == 0 {
+		return nil
+	}
+	return out
+}
+
+// fogVolume returns the box of haze an env_volumetric_fog_volume holds, or nil
+// for one without a box.
+func fogVolume(values map[string]any) *FogVolume {
+	number := func(key string, fallback float64) float32 {
+		return float32(entityNumberOr(values[key], fallback))
+	}
+	out := &FogVolume{
+		Transform: entityTransform(values, 1),
+		Mins:      vector(values["box_mins"]),
+		Maxs:      vector(values["box_maxs"]),
+		Shape:     FogVolume_Shape(number("Shape", 0)),
+		Falloff:   number("FalloffExponent", 1),
+		Strength:  number("FogStrength", 1),
+		Relit:     entitylump.Number(values["OverrideFogIndirectStrength"]) != 0,
+		Indirect:  number("FogIndirectStrength", 1),
+		Depth:     number("HeightFogDepth", 0),
+		EdgeWidth: number("HeightFogEdgeWidth", 0),
+	}
+	if entitylump.Number(values["OverrideTintColor"]) != 0 {
+		out.Color = linearColor(values["TintColor"], 1)
+	}
+	if len(out.Mins) != 3 || len(out.Maxs) != 3 {
+		return nil
+	}
+	return out
 }
 
 // postProcess returns what a post processing volume sets: its exposure, and

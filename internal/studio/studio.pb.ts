@@ -1169,6 +1169,11 @@ export interface World {
    * volume of the map names it.
    */
   postProcess?: PostProcess
+  /**
+   * VolumetricFog is the map's haze and the light baked into it, or is unset
+   * if the map bakes none.
+   */
+  volumetricFog?: VolumetricFog
 }
 
 export const World: MessageType<World> =
@@ -1185,6 +1190,7 @@ export const World: MessageType<World> =
       [8, 'gradient_fog', 11, 0, GradientFog.codec],
       [9, 'cubemap_fog', 11, 0, CubemapFog.codec],
       [10, 'post_process', 11, 0, PostProcess.codec],
+      [11, 'volumetric_fog', 11, 0, VolumetricFog.codec],
     ],
     {
       decode: (r: BinaryReader, end: number, m: World): World => {
@@ -1244,6 +1250,13 @@ export const World: MessageType<World> =
                 m.postProcess ?? {},
               )
               break
+            case 11:
+              m.volumetricFog = VolumetricFog.decode(
+                r,
+                r.delimited(),
+                m.volumetricFog ?? {},
+              )
+              break
             default:
               r.skip(t)
           }
@@ -1296,6 +1309,10 @@ export const World: MessageType<World> =
         {
           const v = m.postProcess
           if (v != null) PostProcess.writeField(w, 10, v)
+        }
+        {
+          const v = m.volumetricFog
+          if (v != null) VolumetricFog.writeField(w, 11, v)
         }
       },
     },
@@ -1950,6 +1967,391 @@ export const CubemapFog: MessageType<CubemapFog> =
       },
     },
   )
+
+/**
+ * VolumetricFog is haze that hangs in a map's fog volumes and glows with the
+ * light baked at each point.
+ *
+ * @generated from message modlock.studio.VolumetricFog
+ */
+export interface VolumetricFog {
+  /**
+   * Irradiance is the archive path of the volume texture that holds the mean
+   * light at each point of the box, as linear HDR color.
+   */
+  irradiance?: string
+  /**
+   * Mins is the box's least corner in the world.
+   */
+  mins?: number[]
+  /**
+   * Maxs is the box's greatest corner in the world.
+   */
+  maxs?: number[]
+  /**
+   * Strength scales how thick the haze is everywhere.
+   */
+  strength?: number
+  /**
+   * Color is the haze's linear color.
+   */
+  color?: number[]
+  /**
+   * Indirect scales the baked light.
+   */
+  indirect?: number
+  /**
+   * DrawDistance is how far from the camera the haze reaches, in units.
+   */
+  drawDistance?: number
+  /**
+   * FadeStart is the distance at which the haze starts.
+   */
+  fadeStart?: number
+  /**
+   * FadeEnd is the distance from which the haze is whole.
+   */
+  fadeEnd?: number
+  /**
+   * Volumes are the boxes the haze hangs in. There is none outside them.
+   */
+  volumes?: FogVolume[]
+}
+
+export const VolumetricFog: MessageType<VolumetricFog> =
+  /* @__PURE__ */ createMessageType<VolumetricFog>(
+    'modlock.studio.VolumetricFog',
+    () => [
+      [1, 'irradiance', 9],
+      [2, 'mins', 2, 3],
+      [3, 'maxs', 2, 3],
+      [4, 'strength', 2],
+      [5, 'color', 2, 3],
+      [6, 'indirect', 2],
+      [7, 'draw_distance', 2],
+      [8, 'fade_start', 2],
+      [9, 'fade_end', 2],
+      [10, 'volumes', 11, 1, FogVolume.codec],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: VolumetricFog,
+      ): VolumetricFog => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.irradiance = r.string()
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.mins ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.maxs ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 4:
+              m.strength = r.float()
+              break
+            case 5:
+              for (const e = r.run(t), a = (m.color ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 6:
+              m.indirect = r.float()
+              break
+            case 7:
+              m.drawDistance = r.float()
+              break
+            case 8:
+              m.fadeStart = r.float()
+              break
+            case 9:
+              m.fadeEnd = r.float()
+              break
+            case 10:
+              ;(m.volumes ??= []).push(FogVolume.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: VolumetricFog, w: Writer): void => {
+        {
+          const v = m.irradiance
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const a = m.mins
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.maxs
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.strength
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const a = m.color
+          if (a != null && a.length > 0) {
+            const s = w.uint32(42).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.indirect
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.drawDistance
+          if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.fadeStart
+          if (v != null && v !== 0) w.uint32(69).float(v)
+        }
+        {
+          const v = m.fadeEnd
+          if (v != null && v !== 0) w.uint32(77).float(v)
+        }
+        {
+          const a = m.volumes
+          if (a != null) for (const e of a) FogVolume.writeField(w, 10, e)
+        }
+      },
+    },
+  )
+
+/**
+ * FogVolume is a box of haze.
+ *
+ * @generated from message modlock.studio.FogVolume
+ */
+export interface FogVolume {
+  /**
+   * Transform is the 3x4 row-major transform from the volume's space into the
+   * world.
+   */
+  transform?: number[]
+  /**
+   * Mins is the box's least corner in the volume's space.
+   */
+  mins?: number[]
+  /**
+   * Maxs is the box's greatest corner in the volume's space.
+   */
+  maxs?: number[]
+  /**
+   * Shape is how the haze thins toward the box's edges.
+   */
+  shape?: FogVolume_Shape
+  /**
+   * Falloff is the power the haze thins by.
+   */
+  falloff?: number
+  /**
+   * Strength is how thick the haze is at its thickest.
+   */
+  strength?: number
+  /**
+   * Color is the linear color that replaces the fog's own, or empty to keep it.
+   */
+  color?: number[]
+  /**
+   * Relit says that indirect replaces the fog's own.
+   */
+  relit?: boolean
+  /**
+   * Indirect scales the baked light when relit is set.
+   */
+  indirect?: number
+  /**
+   * Depth is how far below the top a HEIGHT volume starts to thin.
+   */
+  depth?: number
+  /**
+   * EdgeWidth is how far from the sides a HEIGHT volume starts to thin.
+   */
+  edgeWidth?: number
+}
+
+export const FogVolume: MessageType<FogVolume> =
+  /* @__PURE__ */ createMessageType<FogVolume>(
+    'modlock.studio.FogVolume',
+    () => [
+      [1, 'transform', 2, 3],
+      [2, 'mins', 2, 3],
+      [3, 'maxs', 2, 3],
+      [4, 'shape', 14, 0, FogVolume_Shape_Enum],
+      [5, 'falloff', 2],
+      [6, 'strength', 2],
+      [7, 'color', 2, 3],
+      [8, 'relit', 8],
+      [9, 'indirect', 2],
+      [10, 'depth', 2],
+      [11, 'edge_width', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: FogVolume): FogVolume => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.transform ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.mins ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.maxs ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 4:
+              m.shape = r.int32()
+              break
+            case 5:
+              m.falloff = r.float()
+              break
+            case 6:
+              m.strength = r.float()
+              break
+            case 7:
+              for (const e = r.run(t), a = (m.color ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 8:
+              m.relit = r.bool()
+              break
+            case 9:
+              m.indirect = r.float()
+              break
+            case 10:
+              m.depth = r.float()
+              break
+            case 11:
+              m.edgeWidth = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: FogVolume, w: Writer): void => {
+        {
+          const a = m.transform
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.mins
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.maxs
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.shape
+          if (v) w.uint32(32).int32(v)
+        }
+        {
+          const v = m.falloff
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.strength
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const a = m.color
+          if (a != null && a.length > 0) {
+            const s = w.uint32(58).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.relit
+          if (v) w.uint32(64).bool(v)
+        }
+        {
+          const v = m.indirect
+          if (v != null && v !== 0) w.uint32(77).float(v)
+        }
+        {
+          const v = m.depth
+          if (v != null && v !== 0) w.uint32(85).float(v)
+        }
+        {
+          const v = m.edgeWidth
+          if (v != null && v !== 0) w.uint32(93).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Shape is how the haze thins toward the box's edges.
+ *
+ * @generated from enum modlock.studio.FogVolume.Shape
+ */
+export enum FogVolume_Shape {
+  /**
+   * BOX thins from the center to every wall.
+   */
+  BOX = 0,
+
+  /**
+   * SPHERE thins from the center to a sphere inside the box.
+   */
+  SPHERE = 1,
+
+  /**
+   * HEIGHT is thick at the floor and thins upward and at the sides.
+   */
+  HEIGHT = 2,
+}
+
+export const FogVolume_Shape_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.studio.FogVolume.Shape',
+  [
+    [0, 'BOX'],
+    [1, 'SPHERE'],
+    [2, 'HEIGHT'],
+  ],
+)
 
 /**
  * PostProcess is how a map turns light into a picture.

@@ -83,3 +83,32 @@ func TestExposure(t *testing.T) {
 		}
 	}
 }
+
+// TestFogVolume checks that a fog volume replaces the haze's color and light
+// only when it says so, and that one without a box is left out.
+func TestFogVolume(t *testing.T) {
+	// The compiler keeps the unused color and light of a volume.
+	values := map[string]any{
+		"origin":              []any{100.0, 0.0, 0.0},
+		"box_mins":            []any{-10.0, -10.0, -10.0},
+		"box_maxs":            []any{10.0, 10.0, 10.0},
+		"Shape":               2.0,
+		"FogStrength":         0.5,
+		"TintColor":           []any{255.0, 0.0, 0.0},
+		"FogIndirectStrength": 3.0,
+	}
+	plain := fogVolume(values)
+	if plain == nil || plain.Shape != FogVolume_HEIGHT || plain.Strength != 0.5 || plain.Falloff != 1 || len(plain.Color) != 0 || plain.Relit {
+		t.Errorf("plain volume read as %v", plain)
+	}
+
+	// Its overrides take them.
+	values["OverrideTintColor"], values["OverrideFogIndirectStrength"] = true, true
+	if tinted := fogVolume(values); !near(tinted.Color, []float32{1, 0, 0}) || !tinted.Relit || tinted.Indirect != 3 {
+		t.Errorf("tinted volume read as %v", tinted)
+	}
+	delete(values, "box_maxs")
+	if fogVolume(values) != nil {
+		t.Error("a volume without a box holds haze")
+	}
+}

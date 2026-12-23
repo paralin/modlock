@@ -258,6 +258,10 @@ message World {
   // PostProcess is how the map exposes and grades a frame, or is unset if no
   // volume of the map names it.
   PostProcess post_process = 10;
+
+  // VolumetricFog is the map's haze and the light baked into it, or is unset
+  // if the map bakes none.
+  VolumetricFog volumetric_fog = 11;
 }
 
 // Lighting holds a map's lightmaps, which world meshes sample with their
@@ -396,6 +400,88 @@ message CubemapFog {
 
   // Blur is how far near fog blurs the cube map, from zero to one.
   float blur = 8;
+}
+
+// VolumetricFog is haze that hangs in a map's fog volumes and glows with the
+// light baked at each point.
+message VolumetricFog {
+  // Irradiance is the archive path of the volume texture that holds the mean
+  // light at each point of the box, as linear HDR color.
+  string irradiance = 1;
+
+  // Mins is the box's least corner in the world.
+  repeated float mins = 2;
+
+  // Maxs is the box's greatest corner in the world.
+  repeated float maxs = 3;
+
+  // Strength scales how thick the haze is everywhere.
+  float strength = 4;
+
+  // Color is the haze's linear color.
+  repeated float color = 5;
+
+  // Indirect scales the baked light.
+  float indirect = 6;
+
+  // DrawDistance is how far from the camera the haze reaches, in units.
+  float draw_distance = 7;
+
+  // FadeStart is the distance at which the haze starts.
+  float fade_start = 8;
+
+  // FadeEnd is the distance from which the haze is whole.
+  float fade_end = 9;
+
+  // Volumes are the boxes the haze hangs in. There is none outside them.
+  repeated FogVolume volumes = 10;
+}
+
+// FogVolume is a box of haze.
+message FogVolume {
+  // Shape is how the haze thins toward the box's edges.
+  enum Shape {
+    // BOX thins from the center to every wall.
+    BOX = 0;
+    // SPHERE thins from the center to a sphere inside the box.
+    SPHERE = 1;
+    // HEIGHT is thick at the floor and thins upward and at the sides.
+    HEIGHT = 2;
+  }
+
+  // Transform is the 3x4 row-major transform from the volume's space into the
+  // world.
+  repeated float transform = 1;
+
+  // Mins is the box's least corner in the volume's space.
+  repeated float mins = 2;
+
+  // Maxs is the box's greatest corner in the volume's space.
+  repeated float maxs = 3;
+
+  // Shape is how the haze thins toward the box's edges.
+  Shape shape = 4;
+
+  // Falloff is the power the haze thins by.
+  float falloff = 5;
+
+  // Strength is how thick the haze is at its thickest.
+  float strength = 6;
+
+  // Color is the linear color that replaces the fog's own, or empty to keep it.
+  repeated float color = 7;
+
+  // Relit says that indirect replaces the fog's own.
+  bool relit = 8;
+
+  // Indirect scales the baked light when relit is set.
+  float indirect = 9;
+
+  // Depth is how far below the top a HEIGHT volume starts to thin.
+  float depth = 10;
+
+  // EdgeWidth is how far from the sides a HEIGHT volume starts to thin.
+  float edge_width = 11;
 }
 
 // PostProcess is how a map turns light into a picture.
