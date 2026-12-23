@@ -24,8 +24,10 @@ class Params {
     return value === undefined ? fallback : Number(value)
   }
 
+  // float reads a number. The material compiler stores one written without a
+  // decimal point as an integer.
   float(name: string, fallback: number): number {
-    return this.lookup(this.material?.floats, name) ?? fallback
+    return this.lookup(this.material?.floats, name) ?? this.int(name, fallback)
   }
 
   // color reads an sRGB vector parameter as a linear color.
