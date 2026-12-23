@@ -34,7 +34,7 @@ vec3 sent(Triangle t, vec2 at) {
     total += unpackShared(job.radiosity.at[texel]) * w;
     weight += w;
   }
-  return weight > 0.0 ? total / weight : unpackShared(t.emission);
+  return weight > 0.0 ? total / weight : vec3(0.0);
 }
 
 void main() {
@@ -59,6 +59,7 @@ void main() {
     // Read the light its surface sends out.
     Triangle t = job.triangles.at[rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
     vec2 b = rayQueryGetIntersectionBarycentricsEXT(ray, true);
+    total += unpackShared(t.emission);
     total += t.texel != NONE ? unpackShared(job.radiosity.at[t.texel])
       : sent(t, t.uv[0] * (1.0 - b.x - b.y) + t.uv[1] * b.x + t.uv[2] * b.y);
   }

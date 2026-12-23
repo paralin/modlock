@@ -70,6 +70,12 @@ func packShared(c vec3) uint32 {
 	return out | uint32(exponent+15)<<27
 }
 
+// unpackShared undoes packShared.
+func unpackShared(v uint32) vec3 {
+	unit := float32(math.Ldexp(1, int(v>>27)-24))
+	return vec3{float32(v&511) * unit, float32(v>>9&511) * unit, float32(v>>18&511) * unit}
+}
+
 // half converts to a 16 bit float.
 func half(f float32) uint16 {
 	bits := math.Float32bits(f)

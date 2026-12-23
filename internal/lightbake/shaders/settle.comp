@@ -65,5 +65,5 @@ void main() {
   // Send out both kinds of light for the next bounce.
   Triangle t = job.triangles.at[texel.triangle];
   vec3 received = sum.received + load(job.direct, i).received;
-  job.radiosity.at[i] = packShared(unpackUnorm4x8(t.albedo).rgb * received / PI + unpackShared(t.emission));
+  job.radiosity.at[i] = packShared(unpackUnorm4x8(t.albedo).rgb * received / PI);
 }
