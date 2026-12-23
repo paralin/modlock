@@ -450,6 +450,9 @@ type DrawCall struct {
 	IndexCount uint32 `protobuf:"varint,5,opt,name=index_count,json=indexCount,proto3" json:"indexCount,omitempty"`
 	// BaseVertex is added to every index.
 	BaseVertex int32 `protobuf:"varint,6,opt,name=base_vertex,json=baseVertex,proto3" json:"baseVertex,omitempty"`
+	// Tint is the call's own linear color tint and opacity, which the map
+	// compiler gives each overlay; empty means white and opaque.
+	Tint []float32 `protobuf:"fixed32,7,rep,packed,name=tint,proto3" json:"tint,omitempty"`
 }
 
 func (x *DrawCall) Reset() {
@@ -498,6 +501,13 @@ func (x *DrawCall) GetBaseVertex() int32 {
 		return x.BaseVertex
 	}
 	return 0
+}
+
+func (x *DrawCall) GetTint() []float32 {
+	if x != nil {
+		return x.Tint
+	}
+	return nil
 }
 
 // Material is a material's shader and the parameters it sets.
@@ -2548,6 +2558,7 @@ func (m *DrawCall) CloneVT() *DrawCall {
 	r.IndexCount = m.IndexCount
 	r.BaseVertex = m.BaseVertex
 	r.VertexBuffers = protobuf_go_lite.CloneSlice(m.VertexBuffers)
+	r.Tint = protobuf_go_lite.CloneSlice(m.Tint)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -3336,6 +3347,9 @@ func (this *DrawCall) EqualVT(that *DrawCall) bool {
 		return false
 	}
 	if this.BaseVertex != that.BaseVertex {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Tint, that.Tint) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -4974,6 +4988,11 @@ func (x *DrawCall) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("baseVertex")
 		s.WriteInt32(x.BaseVertex)
 	}
+	if len(x.Tint) > 0 || s.HasField("tint") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("tint")
+		s.WriteFloat32Array(x.Tint)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -5013,6 +5032,13 @@ func (x *DrawCall) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "base_vertex", "baseVertex":
 			s.AddField("base_vertex")
 			x.BaseVertex = s.ReadInt32()
+		case "tint":
+			s.AddField("tint")
+			if s.ReadNil() {
+				x.Tint = nil
+				return
+			}
+			x.Tint = s.ReadFloat32Array()
 		}
 	})
 }
@@ -8325,6 +8351,15 @@ func (m *DrawCall) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Tint) > 0 {
+		for iNdEx := len(m.Tint) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Tint[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Tint)*4))
+		i--
+		dAtA[i] = 0x3a
+	}
 	if m.BaseVertex != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.BaseVertex))
 		i--
@@ -10372,6 +10407,7 @@ func (m *DrawCall) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.StartIndex)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.IndexCount)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.BaseVertex)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Tint)
 	n += len(m.unknownFields)
 	return n
 }
@@ -11218,6 +11254,14 @@ func (x *DrawCall) MarshalProtoText() string {
 	if x.BaseVertex != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "base_vertex")
 		protobuf_go_lite.TextWriteInt(&sb, x.BaseVertex)
+	}
+	if len(x.Tint) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "tint")
+		for i, v := range x.Tint {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -13239,6 +13283,42 @@ func (m *DrawCall) UnmarshalVT(dAtA []byte) error {
 			m.BaseVertex, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
 			if err != nil {
 				return err
+			}
+		case 7:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Tint = append(m.Tint, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Tint) == 0 {
+					m.Tint = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Tint = append(m.Tint, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tint", wireType)
 			}
 		default:
 			iNdEx = preIndex

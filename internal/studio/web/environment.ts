@@ -242,6 +242,9 @@ export function createEnvironmentLayers(
     chunks: {
       color_fragment: `
         vec3 vertexTint = vS2Tint * s2ModelTint;
+        #ifdef S2_CALL_TINT
+          vertexTint *= vS2Call.rgb;
+        #endif
         S2Surface s2Surface = s2Sample1(vertexTint);
         ${Array.from({ length: count - 1 }, (_, n) => {
           const i = n + 2

@@ -386,11 +386,7 @@ export class Viewer {
     const name = call.call.material ?? ''
     const drawn = new THREE.Mesh(
       geometry,
-      this.materials!.get(
-        name,
-        loaded.parts.model.materials?.[name],
-        geometry.hasAttribute('color'),
-      ),
+      this.materials!.get(name, loaded.parts.model.materials?.[name], geometry),
     )
 
     // Add it hidden; showModel decides what shows.

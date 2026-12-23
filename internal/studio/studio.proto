@@ -143,6 +143,10 @@ message DrawCall {
 
   // BaseVertex is added to every index.
   int32 base_vertex = 6;
+
+  // Tint is the call's own linear color tint and opacity, which the map
+  // compiler gives each overlay; empty means white and opaque.
+  repeated float tint = 7;
 }
 
 // Material is a material's shader and the parameters it sets.

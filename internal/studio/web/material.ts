@@ -75,6 +75,9 @@ const fragment: Record<string, string> = {
     s2Albedo = mix(vec3(s2Luma), s2Albedo, s2Csb.y) * s2Csb.z;
     s2Albedo = mix(s2Albedo, s2Albedo * s2Tint, s2MaskTint ? s2Mask : 1.0);
     vec3 s2VertexColor = s2ModelTint;
+    #ifdef S2_CALL_TINT
+      s2VertexColor *= vS2Call.rgb;
+    #endif
     #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
       s2VertexColor *= vColor.rgb;
     #endif
@@ -114,8 +117,13 @@ const fragment: Record<string, string> = {
     #endif
     #ifndef S2_SEE_THROUGH
       diffuseColor.a = opacity;
-    #elif defined(USE_COLOR_ALPHA) && !defined(USE_ALPHATEST)
-      diffuseColor.a *= vColor.a;
+    #else
+      #ifdef S2_CALL_TINT
+        diffuseColor.a *= vS2Call.a;
+      #endif
+      #if defined(USE_COLOR_ALPHA) && !defined(USE_ALPHATEST)
+        diffuseColor.a *= vColor.a;
+      #endif
     #endif
   `,
   alphatest_fragment: /* glsl */ `
@@ -165,6 +173,9 @@ const fragment: Record<string, string> = {
 
 // declarations are the patched shader's own uniforms.
 const declarations = /* glsl */ `
+  #ifdef S2_CALL_TINT
+    varying vec4 vS2Call;
+  #endif
   uniform sampler2D s2TintMask;
   uniform sampler2D s2SelfIllumMask;
   uniform sampler2D s2Metalness;
@@ -204,7 +215,21 @@ function patch(
   shader: THREE.WebGLProgramParametersWithUniforms,
   light: MapLight | null,
 ) {
-  // Draw the game's surface shader.
+  // Draw the game's surface shader, with a tinted draw call's own tint.
+  shader.vertexShader = inject(shader.vertexShader, {
+    declarations: /* glsl */ `
+      #ifdef S2_CALL_TINT
+        attribute vec4 s2Call;
+        varying vec4 vS2Call;
+      #endif
+    `,
+    uv_vertex: /* glsl */ `
+      #include <uv_vertex>
+      #ifdef S2_CALL_TINT
+        vS2Call = s2Call;
+      #endif
+    `,
+  })
   shader.fragmentShader = inject(shader.fragmentShader, {
     declarations,
     ...fragment,

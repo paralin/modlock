@@ -174,7 +174,7 @@ export async function buildWorld(
         const material = materials.get(
           batch.material,
           read,
-          geometry.hasAttribute('color'),
+          geometry,
           !!world.lighting &&
             batch.lightmapped &&
             geometry.hasAttribute('lightmapUv'),

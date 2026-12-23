@@ -285,11 +285,7 @@ class ModelStage {
       group.add(
         new THREE.Mesh(
           geometry,
-          materials.get(
-            material,
-            model.materials?.[material],
-            geometry.hasAttribute('color'),
-          ),
+          materials.get(material, model.materials?.[material], geometry),
         ),
       )
     }

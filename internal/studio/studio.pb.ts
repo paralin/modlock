@@ -612,6 +612,11 @@ export interface DrawCall {
    * BaseVertex is added to every index.
    */
   baseVertex?: number
+  /**
+   * Tint is the call's own linear color tint and opacity, which the map
+   * compiler gives each overlay; empty means white and opaque.
+   */
+  tint?: number[]
 }
 
 export const DrawCall: MessageType<DrawCall> =
@@ -624,6 +629,7 @@ export const DrawCall: MessageType<DrawCall> =
       [4, 'start_index', 13],
       [5, 'index_count', 13],
       [6, 'base_vertex', 5],
+      [7, 'tint', 2, 3],
     ],
     {
       decode: (r: BinaryReader, end: number, m: DrawCall): DrawCall => {
@@ -649,6 +655,10 @@ export const DrawCall: MessageType<DrawCall> =
               break
             case 6:
               m.baseVertex = r.int32()
+              break
+            case 7:
+              for (const e = r.run(t), a = (m.tint ??= []); r.pos < e;)
+                a.push(r.float())
               break
             default:
               r.skip(t)
@@ -684,6 +694,14 @@ export const DrawCall: MessageType<DrawCall> =
         {
           const v = m.baseVertex
           if (v) w.uint32(48).int32(v)
+        }
+        {
+          const a = m.tint
+          if (a != null && a.length > 0) {
+            const s = w.uint32(58).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
         }
       },
     },
