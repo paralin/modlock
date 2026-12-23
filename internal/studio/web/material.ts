@@ -5,11 +5,7 @@
 // illumination.
 import * as THREE from 'three'
 import type { Material } from '../studio.pb.js'
-import {
-  type BakedLighting,
-  lightmapFragment,
-  lightmapVertex,
-} from './lighting.js'
+import { type MapLight, mapFragment, mapVertex } from './lighting.js'
 import type { TextureCache } from './textures.js'
 import { createEnvironmentLayers } from './environment.js'
 
@@ -89,6 +85,21 @@ const fragment: Record<string, string> = {
       s2Albedo = mix(s2Albedo, s2IllumColor, s2IllumMask * saturate(s2IllumScale));
       s2Emissive = s2Albedo * s2IllumMask * s2IllumScale;
     #endif
+
+    // A layered window shows its second layer through the holes in its first
+    // and its third through the holes in both. The colors' alpha says which
+    // panes are lit.
+    #ifdef S2_WINDOW
+      vec4 s2Second = texture2D(s2Color2, vMapUv);
+      vec4 s2Third = texture2D(s2Color3, vMapUv);
+      float s2Front = texture2D(s2Mask1, vMapUv).x;
+      float s2Middle = texture2D(s2Mask2, vMapUv).x;
+      s2Second.rgb *= s2Bright2;
+      s2Third.rgb *= s2Bright3;
+      s2Albedo = mix(mix(s2Third.rgb, s2Second.rgb, s2Middle), s2Albedo, s2Front);
+      s2Emissive += (1.0 - s2Front) * mix(s2Third.rgb * s2Third.a * s2Glow3,
+        s2Second.rgb * s2Second.a * s2Glow2, s2Middle);
+    #endif
     diffuseColor.rgb = s2Albedo;
 
     // Opaque physically based surfaces keep metalness in the color's
@@ -128,6 +139,13 @@ const fragment: Record<string, string> = {
   emissivemap_fragment: /* glsl */ `
     totalEmissiveRadiance += s2Emissive;
   `,
+  opaque_fragment: /* glsl */ `
+    // An unlit surface shows its color whatever shines on it.
+    #ifdef S2_UNLIT
+      outgoingLight = s2Albedo;
+    #endif
+    #include <opaque_fragment>
+  `,
 }
 
 // declarations are the patched shader's own uniforms.
@@ -144,6 +162,11 @@ const declarations = /* glsl */ `
   uniform vec3 s2IllumTint;
   uniform float s2IllumAlbedo;
   uniform float s2IllumScale;
+  #ifdef S2_WINDOW
+    uniform sampler2D s2Color2, s2Color3, s2Mask1, s2Mask2;
+    uniform vec3 s2Glow2, s2Glow3;
+    uniform float s2Bright2, s2Bright3;
+  #endif
 `
 
 // inject adds declarations before a shader's main and replaces each chunk
@@ -158,11 +181,11 @@ function inject(
   return code
 }
 
-// patch rewrites a standard material's shaders into the game's, lit by a
-// map's baked lighting when it has one.
+// patch rewrites a standard material's shaders into the game's, lit by the
+// map's light when it is part of one.
 function patch(
   shader: THREE.WebGLProgramParametersWithUniforms,
-  baked: BakedLighting | null,
+  light: MapLight | null,
 ) {
   // Draw the game's surface shader.
   shader.fragmentShader = inject(shader.fragmentShader, {
@@ -170,11 +193,11 @@ function patch(
     ...fragment,
   })
 
-  // Light it from the lightmaps and the stationary lights.
-  if (!baked) return
-  Object.assign(shader.uniforms, baked.uniforms)
-  shader.vertexShader = inject(shader.vertexShader, lightmapVertex)
-  shader.fragmentShader = inject(shader.fragmentShader, lightmapFragment)
+  // Light it as the map does.
+  if (!light) return
+  Object.assign(shader.uniforms, light.uniforms)
+  shader.vertexShader = inject(shader.vertexShader, mapVertex)
+  shader.fragmentShader = inject(shader.fragmentShader, mapFragment)
 }
 
 // tintScale is how much each texture tint mode scales the tint: the game's
@@ -183,11 +206,14 @@ function patch(
 const tintScale = [1, 1, 2]
 
 // createMaterial makes the draw material for a game material, drawing at
-// once with placeholders while its textures load from cache.
+// once with placeholders while its textures load from cache. light is the
+// light of the map it is part of, or null for a model alone, and lightmapped
+// says whether its vertices place it in the map's lightmaps.
 export function createMaterial(
   material: Material | undefined,
   textures: TextureCache,
-  baked: BakedLighting | null = null,
+  light: MapLight | null = null,
+  lightmapped = false,
 ): THREE.MeshStandardMaterial {
   // Read the shader's features.
   const p = new Params(material)
@@ -202,10 +228,13 @@ export function createMaterial(
   const shader = material?.shader ?? ''
   const overlay = shader.includes('overlay')
   const blends = translucent || overlay
+  const layered = shader === 'environment_parallax_layered.vfx'
   const metalnessTexture = !shader.startsWith('pbr') || blends || alphaTest
 
-  // The color tint is sRGB, scaled by its mode.
+  // The color tint is sRGB, scaled by its mode. The generic shader reads its
+  // tint as linear.
   const tint = p.color('g_vColorTint1', 0xffffff)
+  if (shader === 'generic.vfx') tint.convertLinearToSRGB()
   tint.multiplyScalar(tintScale[p.int('g_nTextureColorTintMode1')] ?? 1)
 
   // Each parameter the patched shader reads is a uniform.
@@ -229,6 +258,28 @@ export function createMaterial(
     s2IllumScale: { value: p.float('g_flSelfIllumScale1', 1) },
   }
 
+  // glow is the light a window's layer gives off.
+  const glow = (layer: number) =>
+    p
+      .color(`g_vEmissiveTint${layer}`, 0xffffff)
+      .multiplyScalar(p.float(`g_flEmissiveLevel${layer}`, 0))
+  const bright = (layer: number) =>
+    p.vector(
+      `g_vAlbedoContrastSaturationBrightness${layer}`,
+      new THREE.Vector3(1, 1, 1),
+    ).z
+  const window = {
+    s2Color2: { value: black as THREE.Texture },
+    s2Color3: { value: black as THREE.Texture },
+    s2Mask1: { value: white as THREE.Texture },
+    s2Mask2: { value: white as THREE.Texture },
+    s2Glow2: { value: glow(2) },
+    s2Glow3: { value: glow(3) },
+    s2Bright2: { value: bright(2) },
+    s2Bright3: { value: bright(3) },
+  }
+  if (layered) Object.assign(uniforms, window)
+
   // Patch a standard material that already binds a color and a normal map.
   const drawn = new THREE.MeshStandardMaterial({
     map: white,
@@ -238,14 +289,21 @@ export function createMaterial(
       p.int('F_RENDER_BACKFACES') !== 0 ? THREE.DoubleSide : THREE.FrontSide,
   })
   drawn.userData.s2ModelTint = uniforms.s2ModelTint.value
+
+  // Turn on the parts of the shader the material and the map's light ask for.
   drawn.defines = {}
+  if (layered) drawn.defines.S2_WINDOW = ''
   if (selfIllum) drawn.defines.S2_SELF_ILLUM = ''
+  if (p.int('F_UNLIT') !== 0) drawn.defines.S2_UNLIT = ''
   if (metalnessTexture) drawn.defines.S2_METALNESS_TEXTURE = ''
   if (blends || alphaTest) drawn.defines.S2_SEE_THROUGH = ''
-  if (baked) Object.assign(drawn.defines, baked.defines)
+  if (light) Object.assign(drawn.defines, light.defines)
+  if (lightmapped) drawn.defines.S2_LIGHTMAPPED = ''
+
+  // Bind the uniforms when three.js compiles the shader.
   drawn.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
-    patch(shader, baked)
+    patch(shader, light)
   }
 
   // Environment layers keep their blend paint separate from the vertex tint.
@@ -259,7 +317,7 @@ export function createMaterial(
     drawn.onBeforeCompile = (shader) => {
       // Bind the layer parameters and replace the PBR surface chunks.
       Object.assign(shader.uniforms, uniforms, layers.uniforms)
-      patch(shader, baked)
+      patch(shader, light)
       shader.fragmentShader = inject(shader.fragmentShader, {
         declarations: layers.declarations,
       })
@@ -317,6 +375,12 @@ export function createMaterial(
   })
   if (selfIllum)
     swap('g_tSelfIllumMask', false, (t) => (uniforms.s2SelfIllumMask.value = t))
+  if (layered) {
+    swap('g_tColor2', true, (t) => (window.s2Color2.value = t))
+    swap('g_tColor3', true, (t) => (window.s2Color3.value = t))
+    swap('g_tMask', false, (t) => (window.s2Mask1.value = t))
+    swap('g_tMask2', false, (t) => (window.s2Mask2.value = t))
+  }
   if (metalnessTexture)
     swap('g_tMetalness', false, (t) => (uniforms.s2Metalness.value = t))
   return drawn

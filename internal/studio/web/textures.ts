@@ -49,6 +49,65 @@ export interface Loaded {
   height: number
 }
 
+// layersOf counts the images one mip holds: a volume's slices, which halve
+// with each mip, or every texture of an array and every face of a cube.
+function layersOf(header: Texture, mip: number) {
+  const depth = header.depth || 1
+  if (header.volume) return Math.max(1, depth >> mip)
+  return header.cube ? depth * 6 : depth
+}
+
+// loadLayers loads every image a block compressed texture holds, in every
+// mip, as the layers of one array: each slice of a volume, or the six faces
+// of each cube in turn. A shader blends slices and picks faces itself, since
+// WebGL has neither compressed volumes nor arrays of cubes.
+export async function loadLayers(
+  renderer: THREE.WebGLRenderer,
+  name: string,
+  signal: AbortSignal,
+): Promise<THREE.CompressedArrayTexture> {
+  // Check that the GPU draws the format and holds that many layers.
+  const header = await fetchMessage(Texture, route('texture', name), signal)
+  const block = compressed[header.format ?? 0]
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  if (!block || !gl.getExtension(block[1]))
+    throw new Unavailable(
+      `This browser cannot layer ${formatName(header.format ?? 0)} textures`,
+    )
+  const count = layersOf(header, 0)
+  if (count > (gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number))
+    throw new Unavailable(`This browser's GPU cannot hold ${count} layers`)
+
+  // Read the mips, which run smallest first, keeping those that hold every
+  // layer.
+  const mips = header.volume ? 1 : header.mips || 1
+  const data = await fetchBytes(route('mips/0', name), signal)
+  const levels: THREE.CompressedTexture['mipmaps'] = []
+  let end = data.length
+  for (let mip = 0; mip < mips; mip++) {
+    const width = Math.max(1, (header.width ?? 0) >> mip)
+    const height = Math.max(1, (header.height ?? 0) >> mip)
+    const size = Math.ceil(width / 4) * Math.ceil(height / 4) * block[2] * count
+    levels.push({ data: data.subarray(end - size, end), width, height })
+    end -= size
+  }
+
+  // Blend between texels and mips, and stop at each layer's edges.
+  const texture = new THREE.CompressedArrayTexture(
+    levels,
+    header.width ?? 1,
+    header.height ?? 1,
+    count,
+    block[0],
+  )
+  texture.minFilter =
+    levels.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
+  texture.needsUpdate = true
+  return texture
+}
+
 // loadTexture loads a texture's mips from the largest no wider than limit
 // down to the smallest, reading its header first when header is null.
 // Color textures sample as sRGB; the others hold data.
@@ -98,8 +157,7 @@ export async function loadTexture(
     const bytes = block
       ? Math.ceil(width / 4) * Math.ceil(height / 4) * block[2]
       : width * height * 4
-    const layers = header.cube ? 6 : Math.max(1, (header.depth ?? 1) >> mip)
-    const start = end - bytes * layers
+    const start = end - bytes * layersOf(header, mip)
     levels.push({ data: data.subarray(start, start + bytes), width, height })
     end = start
   }
@@ -155,6 +213,14 @@ export async function loadTexture(
   return { texture, width, height }
 }
 
+// upload hands a texture's texels to the GPU and frees the page's copy, which
+// for a large map runs to gigabytes.
+function upload(renderer: THREE.WebGLRenderer, texture: THREE.Texture) {
+  renderer.initTexture(texture)
+  texture.mipmaps = []
+  if (texture instanceof THREE.DataTexture) texture.image.data = null
+}
+
 // TextureCache loads each texture once per color space for one asset, at a
 // size limit, and reports each one that cannot be drawn.
 export class TextureCache {
@@ -169,18 +235,51 @@ export class TextureCache {
 
   // get loads a texture, or resolves null for one that cannot be drawn.
   get(name: string, srgb: boolean): Promise<THREE.Texture | null> {
-    const key = `${srgb ? 's' : 'l'}:${name}`
-    let load = this.loads.get(key)
-    if (!load) {
-      load = loadTexture(
-        this.renderer,
+    return this.once(`${srgb ? 's' : 'l'}:${name}`, name, async () => {
+      const { renderer, limit, signal } = this
+      return (await loadTexture(renderer, name, null, limit, srgb, signal))
+        .texture
+    })
+  }
+
+  // lightmap loads a map's light atlas, which stops at its edges, or resolves
+  // null for one that cannot be drawn.
+  lightmap(name: string): Promise<THREE.Texture | null> {
+    return this.once(`m:${name}`, name, async () => {
+      // Load it whole, since charts too small to read would bleed together.
+      const { renderer, signal } = this
+      const { texture } = await loadTexture(
+        renderer,
         name,
         null,
-        this.limit,
-        srgb,
-        this.signal,
+        Infinity,
+        false,
+        signal,
       )
-        .then(({ texture }) => texture)
+      texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
+      texture.anisotropy = 1
+      return texture
+    })
+  }
+
+  // layers loads every image of a texture as an array, or resolves null for
+  // one that cannot be drawn.
+  layers(name: string): Promise<THREE.Texture | null> {
+    return this.once(`a:${name}`, name, () =>
+      loadLayers(this.renderer, name, this.signal),
+    )
+  }
+
+  // once starts the load of key the first time it is asked for, hands the
+  // texels to the GPU as they arrive, and reports name when it fails.
+  private once(key: string, name: string, start: () => Promise<THREE.Texture>) {
+    let load = this.loads.get(key)
+    if (!load) {
+      load = start()
+        .then((texture) => {
+          upload(this.renderer, texture)
+          return texture
+        })
         .catch((error: Error) => {
           if (!this.signal.aborted) this.onMissing(name, error.message)
           return null

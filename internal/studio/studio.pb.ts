@@ -932,7 +932,8 @@ export interface Texture {
    */
   height?: number
   /**
-   * Depth is the largest mip's depth; one for a flat texture.
+   * Depth is the largest mip's depth, or how many textures an array holds;
+   * one for a flat texture.
    */
   depth?: number
   /**
@@ -955,6 +956,10 @@ export interface Texture {
    * AverageColor is the stored linear RGB reflectivity, the color-correction pivot.
    */
   averageColor?: number[]
+  /**
+   * Volume reports a volume, whose depth halves with each mip.
+   */
+  volume?: boolean
 }
 
 export const Texture: MessageType<Texture> =
@@ -969,6 +974,7 @@ export const Texture: MessageType<Texture> =
       [6, 'cube', 8],
       [7, 'served', 8],
       [8, 'average_color', 2, 3],
+      [9, 'volume', 8],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Texture): Texture => {
@@ -1000,6 +1006,9 @@ export const Texture: MessageType<Texture> =
             case 8:
               for (const e = r.run(t), a = (m.averageColor ??= []); r.pos < e;)
                 a.push(r.float())
+              break
+            case 9:
+              m.volume = r.bool()
               break
             default:
               r.skip(t)
@@ -1043,6 +1052,10 @@ export const Texture: MessageType<Texture> =
             for (const e of a) w.float(e)
             w.join(s)
           }
+        }
+        {
+          const v = m.volume
+          if (v) w.uint32(72).bool(v)
         }
       },
     },
@@ -1104,9 +1117,9 @@ export const Resource: MessageType<Resource> =
   )
 
 /**
- * World describes a compiled map's static geometry (the models placed by
- * world nodes and their transforms), excluding dynamic entities such as
- * doors and moving props.
+ * World describes a compiled map as the game first shows it: its static
+ * geometry, the props its entities spawn, and the light, sky, fog and post
+ * processing they set.
  *
  * @generated from message modlock.studio.World
  */
@@ -1116,7 +1129,8 @@ export interface World {
    */
   models?: string[]
   /**
-   * Placements are the world's scene objects and aggregates.
+   * Placements are the world's scene objects and aggregates, then the props
+   * its entities spawn.
    */
   placements?: Placement[]
   /**
@@ -1125,9 +1139,36 @@ export interface World {
    */
   materials?: { [key: string]: Material }
   /**
-   * Lighting holds the map's baked lighting, or is unset if the map was compiled without it.
+   * Lighting holds the map's lightmaps, or is unset if the map was compiled
+   * without them.
    */
   lighting?: Lighting
+  /**
+   * Lights are the lights the game draws at runtime: stationary lights,
+   * whose shadows are baked, and dynamic ones.
+   */
+  lights?: Light[]
+  /**
+   * Probes holds the light and reflections baked for what has no lightmap.
+   */
+  probes?: Probes
+  /**
+   * Sky is the map's sky, or is unset if the map has none.
+   */
+  sky?: Sky
+  /**
+   * GradientFog is the map's fog of one color, or is unset.
+   */
+  gradientFog?: GradientFog
+  /**
+   * CubemapFog is the map's fog of the sky's colors, or is unset.
+   */
+  cubemapFog?: CubemapFog
+  /**
+   * PostProcess is how the map exposes and grades a frame, or is unset if no
+   * volume of the map names it.
+   */
+  postProcess?: PostProcess
 }
 
 export const World: MessageType<World> =
@@ -1138,6 +1179,12 @@ export const World: MessageType<World> =
       [2, 'placements', 11, 1, Placement.codec],
       [3, 'materials', 11, 584, Material.codec],
       [4, 'lighting', 11, 0, Lighting.codec],
+      [5, 'lights', 11, 1, Light.codec],
+      [6, 'probes', 11, 0, Probes.codec],
+      [7, 'sky', 11, 0, Sky.codec],
+      [8, 'gradient_fog', 11, 0, GradientFog.codec],
+      [9, 'cubemap_fog', 11, 0, CubemapFog.codec],
+      [10, 'post_process', 11, 0, PostProcess.codec],
     ],
     {
       decode: (r: BinaryReader, end: number, m: World): World => {
@@ -1166,6 +1213,36 @@ export const World: MessageType<World> =
             }
             case 4:
               m.lighting = Lighting.decode(r, r.delimited(), m.lighting ?? {})
+              break
+            case 5:
+              ;(m.lights ??= []).push(Light.decode(r, r.delimited(), {}))
+              break
+            case 6:
+              m.probes = Probes.decode(r, r.delimited(), m.probes ?? {})
+              break
+            case 7:
+              m.sky = Sky.decode(r, r.delimited(), m.sky ?? {})
+              break
+            case 8:
+              m.gradientFog = GradientFog.decode(
+                r,
+                r.delimited(),
+                m.gradientFog ?? {},
+              )
+              break
+            case 9:
+              m.cubemapFog = CubemapFog.decode(
+                r,
+                r.delimited(),
+                m.cubemapFog ?? {},
+              )
+              break
+            case 10:
+              m.postProcess = PostProcess.decode(
+                r,
+                r.delimited(),
+                m.postProcess ?? {},
+              )
               break
             default:
               r.skip(t)
@@ -1196,15 +1273,39 @@ export const World: MessageType<World> =
           const v = m.lighting
           if (v != null) Lighting.writeField(w, 4, v)
         }
+        {
+          const a = m.lights
+          if (a != null) for (const e of a) Light.writeField(w, 5, e)
+        }
+        {
+          const v = m.probes
+          if (v != null) Probes.writeField(w, 6, v)
+        }
+        {
+          const v = m.sky
+          if (v != null) Sky.writeField(w, 7, v)
+        }
+        {
+          const v = m.gradientFog
+          if (v != null) GradientFog.writeField(w, 8, v)
+        }
+        {
+          const v = m.cubemapFog
+          if (v != null) CubemapFog.writeField(w, 9, v)
+        }
+        {
+          const v = m.postProcess
+          if (v != null) PostProcess.writeField(w, 10, v)
+        }
       },
     },
   )
 
 /**
- * Lighting holds a map's baked lighting. World meshes sample the lightmaps
- * using their lightmap UVs scaled by uv_scale. The irradiance and direction
- * maps store indirect and fully baked light, while stationary lights are
- * rendered at runtime on top, masked by individual channels of the shadow map.
+ * Lighting holds a map's lightmaps, which world meshes sample with their
+ * lightmap UVs scaled by uv_scale. The irradiance and direction maps store
+ * indirect and fully baked light, while stationary lights are drawn at
+ * runtime on top, masked by individual channels of the shadow map.
  *
  * @generated from message modlock.studio.Lighting
  */
@@ -1228,10 +1329,6 @@ export interface Lighting {
    * UvScale scales a vertex's lightmap coordinates onto the lightmaps.
    */
   uvScale?: number[]
-  /**
-   * Lights are the stationary lights.
-   */
-  lights?: Light[]
 }
 
 export const Lighting: MessageType<Lighting> =
@@ -1242,7 +1339,6 @@ export const Lighting: MessageType<Lighting> =
       [2, 'direction', 9],
       [3, 'shadows', 9],
       [4, 'uv_scale', 2, 3],
-      [5, 'lights', 11, 1, Light.codec],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Lighting): Lighting => {
@@ -1262,9 +1358,6 @@ export const Lighting: MessageType<Lighting> =
             case 4:
               for (const e = r.run(t), a = (m.uvScale ??= []); r.pos < e;)
                 a.push(r.float())
-              break
-            case 5:
-              ;(m.lights ??= []).push(Light.decode(r, r.delimited(), {}))
               break
             default:
               r.skip(t)
@@ -1293,16 +1386,857 @@ export const Lighting: MessageType<Lighting> =
             w.join(s)
           }
         }
+      },
+    },
+  )
+
+/**
+ * Probes holds the light a map's volumes bake at a grid of points, for props
+ * and other surfaces without a lightmap, and the reflections they bake at
+ * one point each.
+ *
+ * @generated from message modlock.studio.Probes
+ */
+export interface Probes {
+  /**
+   * Irradiance is the archive path of the volume texture that holds every
+   * volume's grid as linear HDR color. Its depth is six sections: the light
+   * that falls on a surface facing +x, +y, +z, -x, -y and -z.
+   */
+  irradiance?: string
+  /**
+   * Shadows is the archive path of the volume texture that holds the
+   * stationary lights' shadows on every grid, one light per channel.
+   */
+  shadows?: string
+  /**
+   * Cubemaps is the archive path of the cube map array of reflections, whose
+   * smaller mips are blurred for rougher surfaces.
+   */
+  cubemaps?: string
+  /**
+   * Volumes are the volumes, the one the game prefers where several overlap
+   * first.
+   */
+  volumes?: ProbeVolume[]
+}
+
+export const Probes: MessageType<Probes> =
+  /* @__PURE__ */ createMessageType<Probes>(
+    'modlock.studio.Probes',
+    () => [
+      [1, 'irradiance', 9],
+      [2, 'shadows', 9],
+      [3, 'cubemaps', 9],
+      [4, 'volumes', 11, 1, ProbeVolume.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Probes): Probes => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.irradiance = r.string()
+              break
+            case 2:
+              m.shadows = r.string()
+              break
+            case 3:
+              m.cubemaps = r.string()
+              break
+            case 4:
+              ;(m.volumes ??= []).push(ProbeVolume.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Probes, w: Writer): void => {
         {
-          const a = m.lights
-          if (a != null) for (const e of a) Light.writeField(w, 5, e)
+          const v = m.irradiance
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.shadows
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.cubemaps
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const a = m.volumes
+          if (a != null) for (const e of a) ProbeVolume.writeField(w, 4, e)
         }
       },
     },
   )
 
 /**
- * Light is one stationary light, in the world's coordinates.
+ * ProbeVolume is one box of a map with baked light, reflections or both.
+ *
+ * @generated from message modlock.studio.ProbeVolume
+ */
+export interface ProbeVolume {
+  /**
+   * Transform is the box's 3x4 row-major transform into the world.
+   */
+  transform?: number[]
+  /**
+   * Mins is the box's low corner in its own space.
+   */
+  mins?: number[]
+  /**
+   * Maxs is the box's high corner in its own space.
+   */
+  maxs?: number[]
+  /**
+   * Fade is how far past the box each axis fades out, in units.
+   */
+  fade?: number[]
+  /**
+   * Atlas is where the box's grid starts in the volume textures, in texels.
+   */
+  atlas?: number[]
+  /**
+   * Grid is the grid's size in texels, or empty for a box without baked light.
+   */
+  grid?: number[]
+  /**
+   * Cubemap is one more than the box's cube in the cube map array, or zero for
+   * a box without reflections.
+   */
+  cubemap?: number
+}
+
+export const ProbeVolume: MessageType<ProbeVolume> =
+  /* @__PURE__ */ createMessageType<ProbeVolume>(
+    'modlock.studio.ProbeVolume',
+    () => [
+      [1, 'transform', 2, 3],
+      [2, 'mins', 2, 3],
+      [3, 'maxs', 2, 3],
+      [4, 'fade', 2, 3],
+      [5, 'atlas', 13, 3],
+      [6, 'grid', 13, 3],
+      [7, 'cubemap', 13],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: ProbeVolume): ProbeVolume => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.transform ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.mins ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.maxs ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 4:
+              for (const e = r.run(t), a = (m.fade ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 5:
+              for (const e = r.run(t), a = (m.atlas ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 6:
+              for (const e = r.run(t), a = (m.grid ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 7:
+              m.cubemap = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ProbeVolume, w: Writer): void => {
+        {
+          const a = m.transform
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.mins
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.maxs
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.fade
+          if (a != null && a.length > 0) {
+            const s = w.uint32(34).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.atlas
+          if (a != null && a.length > 0) {
+            const s = w.uint32(42).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.grid
+          if (a != null && a.length > 0) {
+            const s = w.uint32(50).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.cubemap
+          if (v) w.uint32(56).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Sky is the cube map a map draws behind everything.
+ *
+ * @generated from message modlock.studio.Sky
+ */
+export interface Sky {
+  /**
+   * Texture is the archive path of the cube map.
+   */
+  texture?: string
+  /**
+   * Color is the linear color that scales it.
+   */
+  color?: number[]
+  /**
+   * Yaw turns the sky counterclockwise seen from above, in degrees.
+   */
+  yaw?: number
+}
+
+export const Sky: MessageType<Sky> = /* @__PURE__ */ createMessageType<Sky>(
+  'modlock.studio.Sky',
+  () => [
+    [1, 'texture', 9],
+    [2, 'color', 2, 3],
+    [3, 'yaw', 2],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: Sky): Sky => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            m.texture = r.string()
+            break
+          case 2:
+            for (const e = r.run(t), a = (m.color ??= []); r.pos < e;)
+              a.push(r.float())
+            break
+          case 3:
+            m.yaw = r.float()
+            break
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: Sky, w: Writer): void => {
+      {
+        const v = m.texture
+        if (v) w.uint32(10).string(v)
+      }
+      {
+        const a = m.color
+        if (a != null && a.length > 0) {
+          const s = w.uint32(18).fork()
+          for (const e of a) w.float(e)
+          w.join(s)
+        }
+      }
+      {
+        const v = m.yaw
+        if (v != null && v !== 0) w.uint32(29).float(v)
+      }
+    },
+  },
+)
+
+/**
+ * GradientFog is a fog of one color that thickens with distance and thins
+ * with height.
+ *
+ * @generated from message modlock.studio.GradientFog
+ */
+export interface GradientFog {
+  /**
+   * Color is the fog's linear color.
+   */
+  color?: number[]
+  /**
+   * Start is the distance at which the fog starts, in units.
+   */
+  start?: number
+  /**
+   * End is the distance at which the fog is thickest.
+   */
+  end?: number
+  /**
+   * Falloff is the power the fog follows between start and end.
+   */
+  falloff?: number
+  /**
+   * Bottom is the height at and under which the fog is thickest.
+   */
+  bottom?: number
+  /**
+   * Top is the height at which the fog ends, or bottom's own height for a fog
+   * that does not change with height.
+   */
+  top?: number
+  /**
+   * VerticalFalloff is the power the fog follows between top and bottom.
+   */
+  verticalFalloff?: number
+  /**
+   * Opacity is the most of a surface the fog hides, up to one.
+   */
+  opacity?: number
+}
+
+export const GradientFog: MessageType<GradientFog> =
+  /* @__PURE__ */ createMessageType<GradientFog>(
+    'modlock.studio.GradientFog',
+    () => [
+      [1, 'color', 2, 3],
+      [2, 'start', 2],
+      [3, 'end', 2],
+      [4, 'falloff', 2],
+      [5, 'bottom', 2],
+      [6, 'top', 2],
+      [7, 'vertical_falloff', 2],
+      [8, 'opacity', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: GradientFog): GradientFog => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.color ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 2:
+              m.start = r.float()
+              break
+            case 3:
+              m.end = r.float()
+              break
+            case 4:
+              m.falloff = r.float()
+              break
+            case 5:
+              m.bottom = r.float()
+              break
+            case 6:
+              m.top = r.float()
+              break
+            case 7:
+              m.verticalFalloff = r.float()
+              break
+            case 8:
+              m.opacity = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: GradientFog, w: Writer): void => {
+        {
+          const a = m.color
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.start
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.end
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.falloff
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.bottom
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.top
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.verticalFalloff
+          if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.opacity
+          if (v != null && v !== 0) w.uint32(69).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * CubemapFog is a fog that takes its color from a cube map in the direction
+ * of view.
+ *
+ * @generated from message modlock.studio.CubemapFog
+ */
+export interface CubemapFog {
+  /**
+   * Sky is the cube map and how it is scaled and turned.
+   */
+  sky?: Sky
+  /**
+   * Start is the distance at which the fog starts, in units.
+   */
+  start?: number
+  /**
+   * End is the distance at which the fog is thickest.
+   */
+  end?: number
+  /**
+   * Falloff is the power the fog follows between start and end.
+   */
+  falloff?: number
+  /**
+   * HeightStart is the height at which the fog starts to thin.
+   */
+  heightStart?: number
+  /**
+   * HeightWidth is how far above height_start the fog ends, or zero for a fog
+   * that does not change with height.
+   */
+  heightWidth?: number
+  /**
+   * HeightFalloff is the power the fog follows as it thins.
+   */
+  heightFalloff?: number
+  /**
+   * Blur is how far near fog blurs the cube map, from zero to one.
+   */
+  blur?: number
+}
+
+export const CubemapFog: MessageType<CubemapFog> =
+  /* @__PURE__ */ createMessageType<CubemapFog>(
+    'modlock.studio.CubemapFog',
+    () => [
+      [1, 'sky', 11, 0, Sky.codec],
+      [2, 'start', 2],
+      [3, 'end', 2],
+      [4, 'falloff', 2],
+      [5, 'height_start', 2],
+      [6, 'height_width', 2],
+      [7, 'height_falloff', 2],
+      [8, 'blur', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: CubemapFog): CubemapFog => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.sky = Sky.decode(r, r.delimited(), m.sky ?? {})
+              break
+            case 2:
+              m.start = r.float()
+              break
+            case 3:
+              m.end = r.float()
+              break
+            case 4:
+              m.falloff = r.float()
+              break
+            case 5:
+              m.heightStart = r.float()
+              break
+            case 6:
+              m.heightWidth = r.float()
+              break
+            case 7:
+              m.heightFalloff = r.float()
+              break
+            case 8:
+              m.blur = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: CubemapFog, w: Writer): void => {
+        {
+          const v = m.sky
+          if (v != null) Sky.writeField(w, 1, v)
+        }
+        {
+          const v = m.start
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.end
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.falloff
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.heightStart
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.heightWidth
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.heightFalloff
+          if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.blur
+          if (v != null && v !== 0) w.uint32(69).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PostProcess is how a map turns light into a picture.
+ *
+ * @generated from message modlock.studio.PostProcess
+ */
+export interface PostProcess {
+  /**
+   * Exposure is the exposure in stops.
+   */
+  exposure?: number
+  /**
+   * Tonemap is the tone curve, or is unset for the engine's own.
+   */
+  tonemap?: Tonemap
+  /**
+   * Bloom is the glow around what is brighter than the screen, or is unset
+   * for none.
+   */
+  bloom?: Bloom
+  /**
+   * LutSize is the length of each side of the color lookup cube, or zero for
+   * none.
+   */
+  lutSize?: number
+  /**
+   * Lut holds the cube's colors as RGBA bytes, red changing fastest.
+   */
+  lut?: Uint8Array
+}
+
+export const PostProcess: MessageType<PostProcess> =
+  /* @__PURE__ */ createMessageType<PostProcess>(
+    'modlock.studio.PostProcess',
+    () => [
+      [1, 'exposure', 2],
+      [2, 'tonemap', 11, 0, Tonemap.codec],
+      [3, 'bloom', 11, 0, Bloom.codec],
+      [4, 'lut_size', 13],
+      [5, 'lut', 12],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PostProcess): PostProcess => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.exposure = r.float()
+              break
+            case 2:
+              m.tonemap = Tonemap.decode(r, r.delimited(), m.tonemap ?? {})
+              break
+            case 3:
+              m.bloom = Bloom.decode(r, r.delimited(), m.bloom ?? {})
+              break
+            case 4:
+              m.lutSize = r.uint32()
+              break
+            case 5:
+              m.lut = r.bytes()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PostProcess, w: Writer): void => {
+        {
+          const v = m.exposure
+          if (v != null && v !== 0) w.uint32(13).float(v)
+        }
+        {
+          const v = m.tonemap
+          if (v != null) Tonemap.writeField(w, 2, v)
+        }
+        {
+          const v = m.bloom
+          if (v != null) Bloom.writeField(w, 3, v)
+        }
+        {
+          const v = m.lutSize
+          if (v) w.uint32(32).uint32(v)
+        }
+        {
+          const v = m.lut
+          if (v != null && v.length !== 0) w.uint32(42).bytes(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Tonemap is a filmic tone curve's parameters, as Source 2 names them.
+ *
+ * @generated from message modlock.studio.Tonemap
+ */
+export interface Tonemap {
+  /**
+   * ExposureBias is added to the exposure, in stops.
+   */
+  exposureBias?: number
+  /**
+   * ShoulderStrength bends the highlights.
+   */
+  shoulderStrength?: number
+  /**
+   * LinearStrength sets the slope of the middle.
+   */
+  linearStrength?: number
+  /**
+   * LinearAngle sets the angle of the middle.
+   */
+  linearAngle?: number
+  /**
+   * ToeStrength bends the shadows.
+   */
+  toeStrength?: number
+  /**
+   * ToeNum is the toe's numerator.
+   */
+  toeNum?: number
+  /**
+   * ToeDenom is the toe's denominator.
+   */
+  toeDenom?: number
+  /**
+   * WhitePoint is the brightness drawn as white.
+   */
+  whitePoint?: number
+}
+
+export const Tonemap: MessageType<Tonemap> =
+  /* @__PURE__ */ createMessageType<Tonemap>(
+    'modlock.studio.Tonemap',
+    () => [
+      [1, 'exposure_bias', 2],
+      [2, 'shoulder_strength', 2],
+      [3, 'linear_strength', 2],
+      [4, 'linear_angle', 2],
+      [5, 'toe_strength', 2],
+      [6, 'toe_num', 2],
+      [7, 'toe_denom', 2],
+      [8, 'white_point', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Tonemap): Tonemap => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.exposureBias = r.float()
+              break
+            case 2:
+              m.shoulderStrength = r.float()
+              break
+            case 3:
+              m.linearStrength = r.float()
+              break
+            case 4:
+              m.linearAngle = r.float()
+              break
+            case 5:
+              m.toeStrength = r.float()
+              break
+            case 6:
+              m.toeNum = r.float()
+              break
+            case 7:
+              m.toeDenom = r.float()
+              break
+            case 8:
+              m.whitePoint = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Tonemap, w: Writer): void => {
+        {
+          const v = m.exposureBias
+          if (v != null && v !== 0) w.uint32(13).float(v)
+        }
+        {
+          const v = m.shoulderStrength
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.linearStrength
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.linearAngle
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.toeStrength
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.toeNum
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.toeDenom
+          if (v != null && v !== 0) w.uint32(61).float(v)
+        }
+        {
+          const v = m.whitePoint
+          if (v != null && v !== 0) w.uint32(69).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Bloom is the glow a post process adds.
+ *
+ * @generated from message modlock.studio.Bloom
+ */
+export interface Bloom {
+  /**
+   * Strength scales the glow added to the picture.
+   */
+  strength?: number
+  /**
+   * Threshold is the exposed brightness at which a pixel starts to glow.
+   */
+  threshold?: number
+  /**
+   * Radius is how far the glow spreads, from zero to one.
+   */
+  radius?: number
+}
+
+export const Bloom: MessageType<Bloom> =
+  /* @__PURE__ */ createMessageType<Bloom>(
+    'modlock.studio.Bloom',
+    () => [
+      [1, 'strength', 2],
+      [2, 'threshold', 2],
+      [3, 'radius', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Bloom): Bloom => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.strength = r.float()
+              break
+            case 2:
+              m.threshold = r.float()
+              break
+            case 3:
+              m.radius = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Bloom, w: Writer): void => {
+        {
+          const v = m.strength
+          if (v != null && v !== 0) w.uint32(13).float(v)
+        }
+        {
+          const v = m.threshold
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.radius
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Light is one light, in the world's coordinates.
  *
  * @generated from message modlock.studio.Light
  */
@@ -1328,7 +2262,8 @@ export interface Light {
    */
   range?: number
   /**
-   * Shadow is the light's channel in Lighting.shadows.
+   * Shadow is one more than the light's channel in Lighting.shadows, or zero
+   * for a light without baked shadows.
    */
   shadow?: number
   /**
@@ -1339,6 +2274,16 @@ export interface Light {
    * Outer is the outer cone half-angle in degrees (fades to zero; 180 shines in all directions).
    */
   outer?: number
+  /**
+   * Bounds is the 3x4 row-major transform from the world into the unit box
+   * the light stays inside, or empty for a light without one.
+   */
+  bounds?: number[]
+  /**
+   * Attenuation is what the light's color divides by at a distance: a constant,
+   * a factor of the distance and a factor of its square.
+   */
+  attenuation?: number[]
 }
 
 export const Light: MessageType<Light> =
@@ -1353,6 +2298,8 @@ export const Light: MessageType<Light> =
       [6, 'shadow', 13],
       [7, 'inner', 2],
       [8, 'outer', 2],
+      [9, 'bounds', 2, 3],
+      [10, 'attenuation', 2, 3],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Light): Light => {
@@ -1386,6 +2333,14 @@ export const Light: MessageType<Light> =
               break
             case 8:
               m.outer = r.float()
+              break
+            case 9:
+              for (const e = r.run(t), a = (m.bounds ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 10:
+              for (const e = r.run(t), a = (m.attenuation ??= []); r.pos < e;)
+                a.push(r.float())
               break
             default:
               r.skip(t)
@@ -1438,6 +2393,22 @@ export const Light: MessageType<Light> =
           const v = m.outer
           if (v != null && v !== 0) w.uint32(69).float(v)
         }
+        {
+          const a = m.bounds
+          if (a != null && a.length > 0) {
+            const s = w.uint32(74).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.attenuation
+          if (a != null && a.length > 0) {
+            const s = w.uint32(82).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
       },
     },
   )
@@ -1459,9 +2430,9 @@ export enum Light_Kind {
   POINT = 1,
 
   /**
-   * KIND_SPOT shines from origin into the half space along direction.
+   * KIND_AREA shines from origin into the half space along direction.
    */
-  SPOT = 2,
+  AREA = 2,
 }
 
 export const Light_Kind_Enum = /* @__PURE__ */ createEnumType(
@@ -1469,7 +2440,7 @@ export const Light_Kind_Enum = /* @__PURE__ */ createEnumType(
   [
     [0, 'KIND_SUN'],
     [1, 'KIND_POINT'],
-    [2, 'KIND_SPOT'],
+    [2, 'KIND_AREA'],
   ],
 )
 
@@ -1503,6 +2474,16 @@ export interface Placement {
    * material names in World.materials.
    */
   materials?: { [key: number]: string }
+  /**
+   * Lightmapped reports that the placement's vertices place it in the map's
+   * lightmaps; others take their light from Probes.
+   */
+  lightmapped?: boolean
+  /**
+   * Entity is the class of the entity that spawns the placement, or is empty
+   * for the static world.
+   */
+  entity?: string
 }
 
 export const Placement: MessageType<Placement> =
@@ -1514,6 +2495,8 @@ export const Placement: MessageType<Placement> =
       [3, 'tint', 2, 3],
       [4, 'fragments', 11, 1, Fragment.codec],
       [5, 'materials', 9, 840],
+      [6, 'lightmapped', 8],
+      [7, 'entity', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Placement): Placement => {
@@ -1546,6 +2529,12 @@ export const Placement: MessageType<Placement> =
               m.materials[k] = v
               break
             }
+            case 6:
+              m.lightmapped = r.bool()
+              break
+            case 7:
+              m.entity = r.string()
+              break
             default:
               r.skip(t)
           }
@@ -1586,6 +2575,14 @@ export const Placement: MessageType<Placement> =
               w.uint32(18).string(v)
               w.join(s)
             }
+        }
+        {
+          const v = m.lightmapped
+          if (v) w.uint32(48).bool(v)
+        }
+        {
+          const v = m.entity
+          if (v) w.uint32(58).string(v)
         }
       },
     },

@@ -26,10 +26,12 @@ interface Instance {
   tint: THREE.Color | null
 }
 
-// Batch is every instance of one draw call drawn with one material.
+// Batch is every instance of one draw call drawn with one material, either
+// all in the map's lightmaps or none.
 interface Batch {
   call: Call
   material: string
+  lightmapped: boolean
   instances: Instance[]
 }
 
@@ -80,14 +82,15 @@ function batchesOf(model: Model, placements: Placement[]): Batch[] {
   const add = (
     call: Call,
     override: string | undefined,
+    lightmapped: boolean,
     instance: Instance,
   ) => {
     // Find or start the batch of this call and material.
     const material = override ?? call.call.material ?? ''
-    const key = `${call.flat}:${material}`
+    const key = `${call.flat}:${lightmapped}:${material}`
     let batch = batches.get(key)
     if (!batch) {
-      batch = { call, material, instances: [] }
+      batch = { call, material, lightmapped, instances: [] }
       batches.set(key, batch)
     }
     batch.instances.push(instance)
@@ -97,15 +100,16 @@ function batchesOf(model: Model, placements: Placement[]): Batch[] {
     const matrix = matrixOf(placement.transform)
     const tint = tintOf(placement.tint)
     const overrides = placement.materials ?? {}
+    const lightmapped = placement.lightmapped ?? false
     if (!placement.fragments?.length) {
       for (const call of whole)
-        add(call, overrides[call.flat], { matrix, tint })
+        add(call, overrides[call.flat], lightmapped, { matrix, tint })
       continue
     }
     for (const fragment of placement.fragments) {
       const call = all[fragment.drawCall ?? 0]
       if (call)
-        add(call, overrides[call.flat], {
+        add(call, overrides[call.flat], lightmapped, {
           matrix: matrix.clone().multiply(matrixOf(fragment.transform)),
           tint: tintOf(fragment.tint) ?? tint,
         })
@@ -157,6 +161,9 @@ export async function buildWorld(
     // Make each batch's instanced mesh.
     await Promise.all(
       batches.map(async (batch) => {
+        // An entity's volume may carry a surface only the map editor shows.
+        if (batch.material.startsWith('materials/tools/')) return
+
         // Build the call's geometry; a call without buffers is left out.
         const geometry = await parts.geometry(batch.call)
         signal.throwIfAborted()
@@ -168,7 +175,9 @@ export async function buildWorld(
           batch.material,
           read,
           geometry.hasAttribute('color'),
-          geometry.hasAttribute('lightmapUv'),
+          !!world.lighting &&
+            batch.lightmapped &&
+            geometry.hasAttribute('lightmapUv'),
         )
 
         // Place and tint every instance.

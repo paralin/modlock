@@ -691,6 +691,7 @@ func (a *Assets) texture(w http.ResponseWriter, r *http.Request) {
 		Format:       uint32(t.Format),
 		Mips:         uint32(t.Mips),
 		Cube:         t.Flags&texture.FlagCube != 0,
+		Volume:       t.Flags&texture.FlagVolume != 0,
 		Served:       served,
 		AverageColor: t.Reflectivity(),
 	})
