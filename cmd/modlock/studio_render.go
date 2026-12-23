@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/internal/studio"
@@ -20,6 +21,14 @@ import (
 // maxPictureSide is the longest side a map's picture may have, which every
 // GPU that runs the game can draw.
 const maxPictureSide = 8192
+
+// pageStart is how long the headless page may take to ask for its shots, and
+// pageStall how long it may then take over one, past the page's own limit for
+// a map on a PC without a GPU.
+const (
+	pageStart = time.Minute
+	pageStall = 31 * time.Minute
+)
 
 // studioRenderCommand draws models from the game's archive to PNG files
 // with a transparent ground, or a map from cameras inside it, through
@@ -132,18 +141,25 @@ func studioRenderCommand(out *printer) *cli.Command {
 				}
 			}()
 
-			// Wait for every shot, the browser leaving early or an interrupt.
+			// Wait for every shot, the browser leaving early or an interrupt. A
+			// person opens the page in their own time.
+			drawn := make(chan error, 1)
+			go func() {
+				start, stall := pageStart, pageStall
+				if !browsing {
+					start, stall = 0, 0
+				}
+				drawn <- render.Wait(c.Context, start, stall)
+			}()
 			select {
-			case <-render.Done():
+			case err := <-drawn:
+				if err != nil {
+					return err
+				}
 			case err := <-browserDone:
 				browsing = false
 				return errors.Wrap(orExited(err), "the browser left before every shot was drawn")
 			case err := <-served:
-				return err
-			case <-c.Context.Done():
-				return c.Context.Err()
-			}
-			if err := render.Err(); err != nil {
 				return err
 			}
 			out.field("rendered", fmt.Sprintf("%d of %d shots", len(shots)-failed, len(shots)))

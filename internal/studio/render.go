@@ -1,10 +1,13 @@
 package studio
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -21,8 +24,12 @@ type Render struct {
 	job  *RenderJob
 	save func(index int, result *ShotResult) error
 
+	// heard gets a value each time the page asks for the job or answers a
+	// shot, without blocking.
+	heard chan struct{}
+
 	// mu guards answered, left and err; done closes when every shot has an
-	// answer.
+	// answer or the page gives up.
 	mu       sync.Mutex
 	answered []bool
 	left     int
@@ -39,6 +46,7 @@ func NewRender(shots []*Shot, save func(index int, result *ShotResult) error) *R
 		answered: make([]bool, len(shots)),
 		left:     len(shots),
 		done:     make(chan struct{}),
+		heard:    make(chan struct{}, 1),
 	}
 	if r.left == 0 {
 		close(r.done)
@@ -46,24 +54,78 @@ func NewRender(shots []*Shot, save func(index int, result *ShotResult) error) *R
 	return r
 }
 
-// Done closes when every shot has an answer.
-func (r *Render) Done() <-chan struct{} {
-	return r.done
+// Wait returns when every shot has an answer, with the first error save
+// returned. It gives up when ctx ends, when the page reports that it cannot
+// draw, when the page has not asked for the job within start, and when it then
+// sends no answer for longer than stall. A zero limit waits forever.
+func (r *Render) Wait(ctx context.Context, start, stall time.Duration) error {
+	// Arm the limit for the page to ask for the job.
+	limit := start
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
+	for asked := false; ; asked = true {
+		// Wait for the page's next sign of life.
+		var expired <-chan time.Time
+		if limit != 0 {
+			timer.Reset(limit)
+			expired = timer.C
+		}
+		select {
+		case <-r.done:
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return r.err
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-r.heard:
+			limit = stall
+		case <-expired:
+			if !asked {
+				return errors.Errorf("the page did not ask for its shots within %s; it may be from another build of Studio, or its script failed", limit)
+			}
+			return errors.Errorf("the page stopped answering for %s", limit)
+		}
+	}
 }
 
-// Err returns the first error save returned, or nil.
-func (r *Render) Err() error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.err
+// hear notes a sign of life from the page.
+func (r *Render) hear() {
+	select {
+	case r.heard <- struct{}{}:
+	default:
+	}
 }
 
 // routes adds the render routes to mux.
 func (r *Render) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/render/job", func(w http.ResponseWriter, _ *http.Request) {
+		r.hear()
 		writeMessage(w, r.job)
 	})
+	mux.HandleFunc("POST /api/render/failed", r.failed)
 	mux.HandleFunc("POST /api/render/shot/{index}", r.shot)
+}
+
+// maxReasonBytes caps the reason the page gives for failing.
+const maxReasonBytes = 4 << 10
+
+// failed ends the render with the page's reason it cannot draw any more.
+func (r *Render) failed(w http.ResponseWriter, req *http.Request) {
+	reason, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxReasonBytes))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.left == 0 {
+		return
+	}
+	if r.err == nil {
+		r.err = errors.New("the page failed: " + strings.TrimSpace(string(reason)))
+	}
+	r.left = 0
+	close(r.done)
 }
 
 // maxShotBytes caps one rendered shot payload accepted by POST /api/render/shot/{index}.
@@ -88,8 +150,12 @@ func (r *Render) shot(w http.ResponseWriter, req *http.Request) {
 	}
 
 	// Save it, and finish when it was the last.
+	r.hear()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.left == 0 {
+		return
+	}
 	if err := r.save(index, result); err != nil {
 		if r.err == nil {
 			r.err = errors.Wrapf(err, "shot %d", index)

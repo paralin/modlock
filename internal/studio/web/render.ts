@@ -313,7 +313,7 @@ export async function runRender(status: HTMLElement) {
   // Make each kind of stage once, for the first shot that needs it.
   let models: ModelStage | null = null
   let maps: MapStage | null = null
-  const shoot = ({ subject }: Shot): Promise<ShotResult> => {
+  const shoot = async ({ subject }: Shot): Promise<ShotResult> => {
     switch (subject?.case) {
       case 'model':
         models ??= new ModelStage()
@@ -322,7 +322,7 @@ export async function runRender(status: HTMLElement) {
         maps ??= new MapStage()
         return maps.shoot(subject.value, AbortSignal.timeout(mapTimeout))
       default:
-        return Promise.reject(new Error('The shot names nothing to draw'))
+        throw new Error('The shot names nothing to draw')
     }
   }
 
