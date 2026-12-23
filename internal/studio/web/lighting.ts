@@ -488,9 +488,10 @@ export const mapFragment = {
           (s2Row(row, 4).xyz + fade - local) / inner);
         float reach = max(min(far.x, min(far.y, far.z)), 0.0);
 
-        // Look there from the middle of the box, back in the game's axes.
+        // Look there from the middle of the box. The cube map is drawn along
+        // the box's axes, so a turned volume's turns with it.
         vec3 to = local * (1.0 - roughness) + inner * reach;
-        return s2Cube(s2Cubes, cube, x.xyz * to.x + y.xyz * to.y + z.xyz * to.z, lod).rgb;
+        return s2Cube(s2Cubes, cube, to, lod).rgb;
       }
     #endif
   `,
