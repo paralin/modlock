@@ -450,5 +450,6 @@ const root = document.getElementById('root')!
 if (new URLSearchParams(location.search).has('render'))
   void runRender(root).catch((error: Error) => {
     root.textContent = error.message
+    return fetch('/api/render/failed', { method: 'POST', body: error.message })
   })
 else createRoot(root).render(<App />)
