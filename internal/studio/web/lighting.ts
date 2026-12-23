@@ -189,12 +189,16 @@ export const lightmapFragment = {
     #include <lights_fragment_maps>
     if (s2Baked) {
       // Light the surface's normal, in the game's space, from the baked
-      // light and its dominant direction.
+      // light and its mean direction. The direction map holds the first
+      // order harmonics over the constant one as -y, z, -x, so the vector is
+      // one long for a single far light and half as long for an even
+      // hemisphere, and irradiance rises by twice its cosine.
       vec3 s2Normal = normalize(mat3(s2Source) *
         inverseTransformDirection(geometryNormal, viewMatrix));
       vec3 s2Dc = texture2D(s2Irradiance, vS2Lightmap).rgb;
-      vec3 s2Dir = texture2D(s2Direction, vS2Lightmap).rgb * 2.0 - 1.0;
-      irradiance += PI * s2Dc * max(0.0, 1.0 + dot(s2Dir, s2Normal));
+      vec3 s2Sh = texture2D(s2Direction, vS2Lightmap).rgb * 2.0 - 1.0;
+      vec3 s2Mean = vec3(-s2Sh.b, -s2Sh.r, s2Sh.g);
+      irradiance += PI * s2Dc * max(0.0, 1.0 + 2.0 * dot(s2Mean, s2Normal));
 
       // The baked light replaces the environment's diffuse light, and dims
       // its reflections in shadow.
