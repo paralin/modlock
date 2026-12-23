@@ -113,11 +113,14 @@ func ReadScript(path string) (*Script, error) {
 	return s, nil
 }
 
-// Open loads the scene beside a script and lights it.
-func Open(device *vulkan.Device, dir string, script *Script, materials Materials, q Quality, log io.Writer) (*Baker, error) {
+// Open loads the scene beside a script, adds a rig's lights and lights it.
+func Open(device *vulkan.Device, dir string, script *Script, materials Materials, rig *Rig, q Quality, log io.Writer) (*Baker, error) {
 	began := time.Now()
 	scene, err := Load(dir, script.Size, script.Tile, materials)
 	if err != nil {
+		return nil, err
+	}
+	if err := scene.Add(rig); err != nil {
 		return nil, err
 	}
 	fmt.Fprintf(log, "%-10s %6.2fs\n", "read", time.Since(began).Seconds())

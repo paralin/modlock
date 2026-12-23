@@ -8,11 +8,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/paralin/modlock/internal/lightbake"
 	"github.com/paralin/modlock/internal/vulkan"
+	"github.com/pkg/errors"
 )
+
+// variable is the environment variable that holds more flags.
+const variable = "MODLOCK_LIGHTBAKE"
 
 func main() {
 	if err := run(); err != nil {
@@ -22,26 +27,43 @@ func main() {
 }
 
 func run() error {
-	// Read the flags this tool knows; the compiler passes others.
-	flags := flag.NewFlagSet("modlock-lightbake", flag.ExitOnError)
+	// Read this tool's own flags, from the variable first, so a build can set
+	// them although the compiler writes the command line.
+	flags := flag.NewFlagSet("modlock-lightbake", flag.ContinueOnError)
 	script := flags.String("script", "", "the lighting script to run")
 	draft := flags.Bool("draft", false, "bake a quick look instead of the final light")
 	gpu := flags.String("gpu", "", "use the GPU whose name contains this")
-	table := flags.String("materials", "", "a JSON file of each material's color and glow")
+	table := flags.String("materials", "", "a JSON file of each material's color and glow, instead of the game's materials")
+	lights := flags.String("lights", "", "a JSON file of lights to add to the map's own")
 	poses := flags.String("poses", "", "draw the lit map from this file's cameras instead of writing its light")
 	out := flags.String("out", ".", "the directory to draw to")
 	exposure := flags.Float64("exposure", 1, "the cameras' exposure")
-	if err := flags.Parse(os.Args[1:]); err != nil {
+	if err := flags.Parse(append(strings.Fields(os.Getenv(variable)), known(flags, os.Args[1:])...)); err != nil {
 		return err
+	}
+	if *script == "" {
+		return errors.New("name the lighting script with -script")
 	}
 	began := time.Now()
 	parsed, err := lightbake.ReadScript(*script)
 	if err != nil {
 		return err
 	}
-	materials := lightbake.Table{}
+	dir := filepath.Dir(*script)
+
+	// Find the materials and the added lights.
+	var materials lightbake.Materials
 	if *table != "" {
-		if materials, err = lightbake.ReadTable(*table); err != nil {
+		materials, err = lightbake.ReadTable(*table)
+	} else {
+		materials, err = lightbake.OpenGameMaterials(gameFolders(dir)...)
+	}
+	if err != nil {
+		return err
+	}
+	rig := &lightbake.Rig{}
+	if *lights != "" {
+		if rig, err = lightbake.ReadRig(*lights); err != nil {
 			return err
 		}
 	}
@@ -56,8 +78,7 @@ func run() error {
 	if *draft {
 		quality = lightbake.Draft
 	}
-	dir := filepath.Dir(*script)
-	b, err := lightbake.Open(device, dir, parsed, materials, quality, os.Stdout)
+	b, err := lightbake.Open(device, dir, parsed, materials, rig, quality, os.Stdout)
 	if err != nil {
 		return err
 	}
@@ -84,4 +105,41 @@ func run() error {
 	}
 	fmt.Printf("%-10s %6.2fs\n", "total", time.Since(began).Seconds())
 	return nil
+}
+
+// known keeps the arguments that are this tool's flags. The compiler passes
+// others, which only its own lighting tool has a use for.
+func known(flags *flag.FlagSet, arguments []string) []string {
+	var out []string
+	for i := 0; i < len(arguments); i++ {
+		name, _, inline := strings.Cut(strings.TrimLeft(arguments[i], "-"), "=")
+		f := flags.Lookup(name)
+		if f == nil || !strings.HasPrefix(arguments[i], "-") {
+			continue
+		}
+		out = append(out, arguments[i])
+		toggle, _ := f.Value.(interface{ IsBoolFlag() bool })
+		if !inline && (toggle == nil || !toggle.IsBoolFlag()) && i+1 < len(arguments) {
+			i++
+			out = append(out, arguments[i])
+		}
+	}
+	return out
+}
+
+// gameFolders are the folders the game around a scene folder reads from: the
+// one the map compiles into first, then those beside it.
+func gameFolders(scene string) []string {
+	mod, err := filepath.Abs(filepath.Join(scene, ".."))
+	if err != nil {
+		return nil
+	}
+	beside, _ := filepath.Glob(filepath.Join(filepath.Dir(mod), "*", "pak01_dir.vpk"))
+	out := []string{mod}
+	for _, archive := range beside {
+		if folder := filepath.Dir(archive); folder != mod {
+			out = append(out, folder)
+		}
+	}
+	return out
 }
