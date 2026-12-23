@@ -362,10 +362,29 @@ func drawCalls(mdat map[string]any) []*DrawCall {
 				StartIndex:    uint32(kv3.Number(call["m_nStartIndex"])),
 				IndexCount:    uint32(kv3.Number(call["m_nIndexCount"])),
 				BaseVertex:    int32(kv3.Number(call["m_nBaseVertex"])),
+				Tint:          callTint(call),
 			})
 		}
 	}
 	return out
+}
+
+// callTint reads a draw call's linear tint and opacity, or nil for white and
+// opaque.
+func callTint(call map[string]any) []float32 {
+	tint := []float32{1, 1, 1, 1}
+	if color := kv3.List(call["m_vTintColor"]); len(color) >= 3 {
+		for i := range 3 {
+			tint[i] = float32(kv3.Number(color[i]))
+		}
+	}
+	if alpha, ok := call["m_flAlpha"]; ok {
+		tint[3] = float32(kv3.Number(alpha))
+	}
+	if slices.Equal(tint, []float32{1, 1, 1, 1}) {
+		return nil
+	}
+	return tint
 }
 
 // kv3Buffers reads buffers that CTRL describes, each in its own block.

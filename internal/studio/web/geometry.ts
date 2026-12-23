@@ -195,6 +195,10 @@ export function readVertices(streams: Stream[]): Vertices {
   return { attributes, box, sphere, framed }
 }
 
+// everyInstance is a divisor past any number of instances, so that all of them
+// read an attribute's first value.
+const everyInstance = 1 << 30
+
 // buildGeometry makes one draw call's geometry over its shared vertices,
 // computing normals when the streams store no tangent frame.
 export function buildGeometry(
@@ -209,6 +213,18 @@ export function buildGeometry(
     geometry.setAttribute(name, attribute)
   geometry.boundingBox = vertices.box.clone()
   geometry.boundingSphere = vertices.sphere.clone()
+
+  // Give a tinted call its tint: one value, which every instance reads.
+  if (call.tint?.length === 4)
+    geometry.setAttribute(
+      's2Call',
+      new THREE.InstancedBufferAttribute(
+        new Float32Array(call.tint),
+        4,
+        false,
+        everyInstance,
+      ),
+    )
 
   // Take the draw call's indices, rebased on its first vertex. A buffer read
   // in place may sit at an unaligned offset, so copy it out first.

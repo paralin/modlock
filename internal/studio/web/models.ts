@@ -30,20 +30,23 @@ export class Materials {
   }
 
   // get returns the draw material for a game material, in the variant that
-  // reads vertex colors when the geometry has them and the map's lightmaps
-  // when it has a place in them.
+  // reads the vertex colors and the draw call's tint the geometry has, and
+  // the map's lightmaps when it has a place in them.
   get(
     name: string,
     material: Material | undefined,
-    colored: boolean,
+    geometry: THREE.BufferGeometry,
     lightmapped = false,
   ) {
     // Make each variant once and share it.
-    const key = `${colored ? 'c' : 'p'}${lightmapped ? 'l' : ''}:${name}`
+    const colored = geometry.hasAttribute('color')
+    const tinted = geometry.hasAttribute('s2Call')
+    const key = `${colored ? 'c' : 'p'}${tinted ? 't' : ''}${lightmapped ? 'l' : ''}:${name}`
     let made = this.made.get(key)
     if (!made) {
       made = createMaterial(material, this.textures, this.light, lightmapped)
       made.vertexColors = colored
+      if (tinted) made.defines!.S2_CALL_TINT = ''
       this.made.set(key, made)
     }
     return made
