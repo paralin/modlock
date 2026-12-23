@@ -143,6 +143,11 @@ vec2 sequence(uint seed, uint i) {
   return fract(shift + vec2(0.7548776662466927, 0.5698402909980532) * float(i & 0xffffu));
 }
 
+// draw is one random number of a seed's.
+float draw(uint seed, uint i) {
+  return float(hash(seed ^ (i * 0x9e3779b9u))) * 2.3283064365386963e-10;
+}
+
 mat3 basis(vec3 n) {
   float s = n.z >= 0.0 ? 1.0 : -1.0;
   float a = -1.0 / (s + n.z);
@@ -228,86 +233,133 @@ Found find(Job job, vec3 from, vec3 toward) {
   return Found(texel == NONE ? vec3(0.0) : unpackShared(job.radiosity.at[texel]), d);
 }
 
-// lit adds one light's direct light at a point to a sum, sampled samples
-// times over the light's surface. facing is the surface's normal, or zero
-// for a point in the air.
+// Shine is the light one point of a light sends to a place, before anything
+// in the way.
+struct Shine {
+  vec3 color;
+  vec3 toward;
+  float reach;
+};
+
+// shine picks the point of a light at u, and in a patch the triangle at
+// choice, and returns what it sends to position.
+Shine shine(Job job, Light light, vec3 position, vec2 u, float choice) {
+  float angle = 2.0 * PI * u.y;
+  vec3 toward;
+  float reach = 1e6;
+  vec3 color = light.color;
+  if (light.kind == 0) {
+    vec2 disk = sqrt(u.x) * light.radius * vec2(cos(angle), sin(angle));
+    toward = normalize(light.position + basis(light.position) * vec3(disk, 0.0));
+  } else if (light.kind == 3) {
+    // Pick a triangle of the patch by its area, then a point on it.
+    float area = job.glows.at[light.firstGlow + light.glowCount - 1u].area;
+    uint low = light.firstGlow, high = light.firstGlow + light.glowCount - 1u;
+    while (low < high) {
+      uint middle = (low + high) / 2u;
+      if (job.glows.at[middle].area < choice * area) low = middle + 1u;
+      else high = middle;
+    }
+    Triangle t = job.triangles.at[job.glows.at[low].triangle];
+    float r = sqrt(u.x);
+    vec3 on = t.position[0] * (1.0 - r) + t.position[1] * (r * (1.0 - u.y)) + t.position[2] * (r * u.y);
+
+    // Its light spreads from its face by the cosine, over its area. Very
+    // close points count as a little farther, or they would sparkle.
+    vec3 to = on - position;
+    float squared = dot(to, to);
+    reach = sqrt(max(squared, 1e-4));
+    toward = to / reach;
+    vec3 out_ = normalize(cross(t.position[1] - t.position[0], t.position[2] - t.position[0]));
+    color *= max(dot(-toward, out_), 0.0) * area / max(squared, 0.05 * area + 1.0);
+    float fade = min(length(light.position - position) / light.range, 1.0);
+    color *= (1.0 - fade * fade * fade * fade) * (1.0 - fade * fade * fade * fade);
+    reach -= 1.0;
+  } else {
+    vec3 offset;
+    if (light.kind == 1) {
+      float z = 1.0 - 2.0 * u.x;
+      offset = light.radius * vec3(sqrt(max(0.0, 1.0 - z * z)) * vec2(cos(angle), sin(angle)), z);
+    } else {
+      offset = light.axisU * (2.0 * u.x - 1.0) + light.axisV * (2.0 * u.y - 1.0);
+    }
+    vec3 to = light.position + offset - position;
+    float squared = max(dot(to, to), 1.0);
+    reach = sqrt(squared);
+    toward = to / reach;
+
+    // Dim it with distance, by its range and by its cone.
+    color /= max(squared, light.radius * light.radius + 1.0);
+    if (light.range > 0.0) {
+      float r = min(reach / light.range, 1.0);
+      float window = 1.0 - r * r * r * r;
+      color *= window * window;
+    }
+    if (light.cosOuter > -1.0) {
+      float along = dot(-toward, light.direction);
+      color *= smoothstep(light.cosOuter, max(light.cosInner, light.cosOuter + 1e-3), along);
+    }
+    if (light.kind == 2) color *= max(dot(-toward, light.direction), 0.0);
+    reach -= light.radius;
+  }
+  return Shine(color, toward, reach);
+}
+
+// brightness is the size of a light's color.
+float brightness(vec3 color) { return max(color.r, max(color.g, color.b)); }
+
+// lit adds one light's direct light at a point to a sum. facing is the
+// surface's normal, or zero for a point in the air. It casts samples rays,
+// starting at the given place in the seed's sequence, so that the points of
+// one texel share out the light between them.
+//
+// Most of the grain in an area light comes from where on it the few rays
+// happen to go, not from shadows. So the light it would send unblocked is
+// averaged over many of its points, which takes no rays, and the rays only
+// measure the share of it that arrives.
 void lit(Job job, inout Sum sum, Light light, vec3 position, vec3 normal, vec3 geometric,
-         uint seed, uint samples, out vec3 mean) {
+         uint seed, uint first, uint samples, out vec3 mean) {
   mean = vec3(0.0);
   bool air = dot(normal, normal) == 0.0;
-  for (uint i = 0; i < samples; i++) {
-    // Choose a point on the light.
-    vec2 u = sequence(seed, i);
-    float angle = 2.0 * PI * u.y;
-    vec3 toward;
-    float reach = 1e6;
-    vec3 color = light.color;
-    if (light.kind == 0) {
-      vec2 disk = sqrt(u.x) * light.radius * vec2(cos(angle), sin(angle));
-      toward = normalize(light.position + basis(light.position) * vec3(disk, 0.0));
-    } else if (light.kind == 3) {
-      // Pick a triangle of the patch by its area, then a point on it.
-      float pick = float(hash(seed ^ (i * 0x9e3779b9u))) * 2.3283064365386963e-10;
-      float area = job.glows.at[light.firstGlow + light.glowCount - 1u].area;
-      uint low = light.firstGlow, high = light.firstGlow + light.glowCount - 1u;
-      while (low < high) {
-        uint middle = (low + high) / 2u;
-        if (job.glows.at[middle].area < pick * area) low = middle + 1u;
-        else high = middle;
-      }
-      Triangle t = job.triangles.at[job.glows.at[low].triangle];
-      float r = sqrt(u.x);
-      vec3 on = t.position[0] * (1.0 - r) + t.position[1] * (r * (1.0 - u.y)) + t.position[2] * (r * u.y);
 
-      // Its light spreads from its face by the cosine, over its area. Very
-      // close points count as a little farther, or they would sparkle.
-      vec3 to = on - position;
-      float squared = dot(to, to);
-      reach = sqrt(max(squared, 1e-4));
-      toward = to / reach;
-      vec3 out_ = normalize(cross(t.position[1] - t.position[0], t.position[2] - t.position[0]));
-      color *= max(dot(-toward, out_), 0.0) * area / max(squared, 0.05 * area + 1.0);
-      float fade = min(length(light.position - position) / light.range, 1.0);
-      color *= (1.0 - fade * fade * fade * fade) * (1.0 - fade * fade * fade * fade);
-      reach -= 1.0;
-    } else {
-      vec3 offset;
-      if (light.kind == 1) {
-        float z = 1.0 - 2.0 * u.x;
-        offset = light.radius * vec3(sqrt(max(0.0, 1.0 - z * z)) * vec2(cos(angle), sin(angle)), z);
-      } else {
-        offset = light.axisU * (2.0 * u.x - 1.0) + light.axisV * (2.0 * u.y - 1.0);
-      }
-      vec3 to = light.position + offset - position;
-      float squared = max(dot(to, to), 1.0);
-      reach = sqrt(squared);
-      toward = to / reach;
-
-      // Dim it with distance, by its range and by its cone.
-      color /= max(squared, light.radius * light.radius + 1.0);
-      if (light.range > 0.0) {
-        float r = min(reach / light.range, 1.0);
-        float window = 1.0 - r * r * r * r;
-        color *= window * window;
-      }
-      if (light.cosOuter > -1.0) {
-        float along = dot(-toward, light.direction);
-        color *= smoothstep(light.cosOuter, max(light.cosInner, light.cosOuter + 1e-3), along);
-      }
-      if (light.kind == 2) color *= max(dot(-toward, light.direction), 0.0);
-      reach -= light.radius;
-    }
-
-    // Skip a light behind the surface, then look for anything in the way.
-    float facing = air ? 1.0 : dot(toward, normal);
-    if (!air && (facing <= 0.0 || dot(toward, geometric) <= 0.0)) continue;
-    if (max(color.r, max(color.g, color.b)) < 1e-6) continue;
-    vec3 from = position + geometric * job.bias;
-    if (reach > job.bias && blocked(job, from, toward, reach - job.bias)) continue;
-    if (light.bounceOnly != 0u) sum.received += color / float(samples) * facing;
-    else add(sum, color / float(samples), toward, facing);
-    mean += color / float(samples);
+  // A light that is small from here needs few points.
+  vec3 to = light.position - position;
+  float size = light.kind == 0 ? 0.0 : light.kind == 1 ? light.radius
+    : light.kind == 2 ? length(light.axisU) + length(light.axisV)
+    : 2.0 * sqrt(job.glows.at[light.firstGlow + light.glowCount - 1u].area);
+  uint points = max(samples, size * size < 0.01 * dot(to, to) ? 1u : 16u);
+  Sum open = Sum(vec3(0.0), vec3(0.0), vec3(0.0));
+  float share = 1.0 / float(points);
+  for (uint i = 0; i < points; i++) {
+    uint n = first * points + i;
+    Shine s = shine(job, light, position, sequence(seed, n), draw(seed, n));
+    float facing = air ? 1.0 : dot(s.toward, normal);
+    if (!air && (facing <= 0.0 || dot(s.toward, geometric) <= 0.0)) continue;
+    add(open, s.color * share, s.toward, facing);
+    mean += s.color * share;
   }
+  if (brightness(mean) < 1e-6) return;
+
+  // Cast rays for the share of it that arrives.
+  float sent = 0.0, arrived = 0.0;
+  vec3 from = position + geometric * job.bias;
+  for (uint i = 0; i < samples; i++) {
+    uint n = first * samples + i;
+    Shine s = shine(job, light, position, sequence(seed ^ 0x2545f491u, n), draw(seed ^ 0x2545f491u, n));
+    float facing = air ? 1.0 : dot(s.toward, normal);
+    if (!air && (facing <= 0.0 || dot(s.toward, geometric) <= 0.0)) continue;
+    float strength = brightness(s.color) * facing;
+    if (strength <= 0.0) continue;
+    sent += strength;
+    if (s.reach > job.bias && blocked(job, from, s.toward, s.reach - job.bias)) continue;
+    arrived += strength;
+  }
+  float seen = sent > 0.0 ? arrived / sent : 0.0;
+  mean *= seen;
+  sum.received += open.received * seen;
+  if (light.bounceOnly != 0u) return;
+  sum.total += open.total * seen;
+  sum.toward += open.toward * seen;
 }
 
 // cell returns the light grid cell a point falls in.
