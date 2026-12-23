@@ -1215,8 +1215,8 @@ export interface Lighting {
    */
   irradiance?: string
   /**
-   * Direction is the archive path of the irradiance's luminance direction,
-   * each component centered on one half.
+   * Direction is the archive path of the irradiance's mean direction by
+   * luminance, stored as -y, z, -x with each component centered on one half.
    */
   direction?: string
   /**
@@ -1759,8 +1759,7 @@ export const Sound: MessageType<Sound> =
   )
 
 /**
- * RenderJob is a list of renders for the web UI to produce and return, each
- * showing a single model on a transparent background.
+ * RenderJob is a list of renders for the web UI to produce and return.
  *
  * @generated from message modlock.studio.RenderJob
  */
@@ -1800,12 +1799,82 @@ export const RenderJob: MessageType<RenderJob> =
   )
 
 /**
- * Shot specifies a single model render using its default mesh groups and a
- * camera-locked light rig so every shot is lit from the same relative angle.
+ * Shot is one picture to draw.
  *
  * @generated from message modlock.studio.Shot
  */
 export interface Shot {
+  /**
+   * Subject is what the picture shows.
+   *
+   * @generated from oneof modlock.studio.Shot.subject
+   */
+  subject?:
+    | { value?: undefined; case: undefined }
+    | { value: ModelShot; case: 'model' }
+    | { value: MapShot; case: 'map' }
+}
+
+export const Shot: MessageType<Shot> = /* @__PURE__ */ createMessageType<Shot>(
+  'modlock.studio.Shot',
+  () => [
+    [1, 'model', 11, 0, ModelShot.codec, 'subject'],
+    [2, 'map', 11, 0, MapShot.codec, 'subject'],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: Shot): Shot => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            m.subject = {
+              case: 'model',
+              value: ModelShot.decode(
+                r,
+                r.delimited(),
+                m.subject?.case === 'model' ? m.subject.value : {},
+              ),
+            }
+            break
+          case 2:
+            m.subject = {
+              case: 'map',
+              value: MapShot.decode(
+                r,
+                r.delimited(),
+                m.subject?.case === 'map' ? m.subject.value : {},
+              ),
+            }
+            break
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: Shot, w: Writer): void => {
+      {
+        const o = m.subject
+        if (o?.case === 'model' && o.value != null)
+          ModelShot.writeField(w, 1, o.value)
+      }
+      {
+        const o = m.subject
+        if (o?.case === 'map' && o.value != null)
+          MapShot.writeField(w, 2, o.value)
+      }
+    },
+  },
+)
+
+/**
+ * ModelShot specifies a single model render using its default mesh groups and
+ * a camera-locked light rig so every shot is lit from the same relative angle.
+ *
+ * @generated from message modlock.studio.ModelShot
+ */
+export interface ModelShot {
   /**
    * Model is the archive path of the model, such as
    * "models/props/barrel_01.vmdl_c".
@@ -1840,87 +1909,236 @@ export interface Shot {
   tint?: number[]
 }
 
-export const Shot: MessageType<Shot> = /* @__PURE__ */ createMessageType<Shot>(
-  'modlock.studio.Shot',
-  () => [
-    [1, 'model', 9],
-    [2, 'yaw', 2],
-    [3, 'pitch', 2],
-    [4, 'fov', 2],
-    [5, 'size', 13],
-    [6, 'margin', 2],
-    [7, 'tint', 2, 3],
-  ],
-  {
-    decode: (r: BinaryReader, end: number, m: Shot): Shot => {
-      while (r.pos < end) {
-        const t = r.tag()
-        if ((t & 7) === 4) return m
-        switch (t >>> 3) {
-          case 1:
-            m.model = r.string()
-            break
-          case 2:
-            m.yaw = r.float()
-            break
-          case 3:
-            m.pitch = r.float()
-            break
-          case 4:
-            m.fov = r.float()
-            break
-          case 5:
-            m.size = r.uint32()
-            break
-          case 6:
-            m.margin = r.float()
-            break
-          case 7:
-            for (const e = r.run(t), a = (m.tint ??= []); r.pos < e;)
-              a.push(r.float())
-            break
-          default:
-            r.skip(t)
+export const ModelShot: MessageType<ModelShot> =
+  /* @__PURE__ */ createMessageType<ModelShot>(
+    'modlock.studio.ModelShot',
+    () => [
+      [1, 'model', 9],
+      [2, 'yaw', 2],
+      [3, 'pitch', 2],
+      [4, 'fov', 2],
+      [5, 'size', 13],
+      [6, 'margin', 2],
+      [7, 'tint', 2, 3],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: ModelShot): ModelShot => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.model = r.string()
+              break
+            case 2:
+              m.yaw = r.float()
+              break
+            case 3:
+              m.pitch = r.float()
+              break
+            case 4:
+              m.fov = r.float()
+              break
+            case 5:
+              m.size = r.uint32()
+              break
+            case 6:
+              m.margin = r.float()
+              break
+            case 7:
+              for (const e = r.run(t), a = (m.tint ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            default:
+              r.skip(t)
+          }
         }
-      }
-      return m
-    },
-    encode: (m: Shot, w: Writer): void => {
-      {
-        const v = m.model
-        if (v) w.uint32(10).string(v)
-      }
-      {
-        const v = m.yaw
-        if (v != null && v !== 0) w.uint32(21).float(v)
-      }
-      {
-        const v = m.pitch
-        if (v != null && v !== 0) w.uint32(29).float(v)
-      }
-      {
-        const v = m.fov
-        if (v != null && v !== 0) w.uint32(37).float(v)
-      }
-      {
-        const v = m.size
-        if (v) w.uint32(40).uint32(v)
-      }
-      {
-        const v = m.margin
-        if (v != null && v !== 0) w.uint32(53).float(v)
-      }
-      {
-        const a = m.tint
-        if (a != null && a.length > 0) {
-          const s = w.uint32(58).fork()
-          for (const e of a) w.float(e)
-          w.join(s)
+        return m
+      },
+      encode: (m: ModelShot, w: Writer): void => {
+        {
+          const v = m.model
+          if (v) w.uint32(10).string(v)
         }
-      }
+        {
+          const v = m.yaw
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.pitch
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.fov
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.size
+          if (v) w.uint32(40).uint32(v)
+        }
+        {
+          const v = m.margin
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const a = m.tint
+          if (a != null && a.length > 0) {
+            const s = w.uint32(58).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+      },
     },
-  },
-)
+  )
+
+/**
+ * MapShot specifies one opaque picture of a map from a camera given as the
+ * game gives one: a position in units and Source angles in degrees.
+ *
+ * @generated from message modlock.studio.MapShot
+ */
+export interface MapShot {
+  /**
+   * World is the archive path of the map's world, such as
+   * "maps/dl_midtown/world.vwrld_c". Shots in a row that name one world load
+   * it once.
+   */
+  world?: string
+  /**
+   * Position is the camera's x, y and z.
+   */
+  position?: number[]
+  /**
+   * Pitch turns the camera down from the horizon.
+   */
+  pitch?: number
+  /**
+   * Yaw turns the camera counterclockwise seen from above, from looking along
+   * the x axis.
+   */
+  yaw?: number
+  /**
+   * Roll tilts the camera clockwise around its line of sight.
+   */
+  roll?: number
+  /**
+   * Fov is the camera's vertical field of view in degrees.
+   */
+  fov?: number
+  /**
+   * Width is the picture's width in pixels.
+   */
+  width?: number
+  /**
+   * Height is the picture's height in pixels.
+   */
+  height?: number
+  /**
+   * Exposure brightens the picture by this many stops over the map's own
+   * exposure; negative darkens it.
+   */
+  exposure?: number
+}
+
+export const MapShot: MessageType<MapShot> =
+  /* @__PURE__ */ createMessageType<MapShot>(
+    'modlock.studio.MapShot',
+    () => [
+      [1, 'world', 9],
+      [2, 'position', 2, 3],
+      [3, 'pitch', 2],
+      [4, 'yaw', 2],
+      [5, 'roll', 2],
+      [6, 'fov', 2],
+      [7, 'width', 13],
+      [8, 'height', 13],
+      [9, 'exposure', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: MapShot): MapShot => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.world = r.string()
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.position ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 3:
+              m.pitch = r.float()
+              break
+            case 4:
+              m.yaw = r.float()
+              break
+            case 5:
+              m.roll = r.float()
+              break
+            case 6:
+              m.fov = r.float()
+              break
+            case 7:
+              m.width = r.uint32()
+              break
+            case 8:
+              m.height = r.uint32()
+              break
+            case 9:
+              m.exposure = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MapShot, w: Writer): void => {
+        {
+          const v = m.world
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const a = m.position
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.pitch
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.yaw
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+        {
+          const v = m.roll
+          if (v != null && v !== 0) w.uint32(45).float(v)
+        }
+        {
+          const v = m.fov
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.width
+          if (v) w.uint32(56).uint32(v)
+        }
+        {
+          const v = m.height
+          if (v) w.uint32(64).uint32(v)
+        }
+        {
+          const v = m.exposure
+          if (v != null && v !== 0) w.uint32(77).float(v)
+        }
+      },
+    },
+  )
 
 /**
  * ShotResult is the page's answer for one shot.
@@ -1929,7 +2147,8 @@ export const Shot: MessageType<Shot> = /* @__PURE__ */ createMessageType<Shot>(
  */
 export interface ShotResult {
   /**
-   * Png is the picture, with straight alpha, empty when the shot failed.
+   * Png is the picture, empty when the shot failed. A model's has straight
+   * alpha and a map's is opaque.
    */
   png?: Uint8Array
   /**
@@ -1937,9 +2156,20 @@ export interface ShotResult {
    */
   error?: string
   /**
-   * Missing lists any textures that failed to load during the render and the reason each was unavailable.
+   * Missing lists each model, material and texture that failed to load during
+   * the render and the reason each was unavailable. Only the first picture of
+   * a map lists what the map is missing.
    */
   missing?: string[]
+  /**
+   * LoadMs is how long the model or map took to load, in milliseconds, or
+   * zero when an earlier shot loaded it.
+   */
+  loadMs?: number
+  /**
+   * DrawMs is how long the picture took to draw and encode, in milliseconds.
+   */
+  drawMs?: number
 }
 
 export const ShotResult: MessageType<ShotResult> =
@@ -1949,6 +2179,8 @@ export const ShotResult: MessageType<ShotResult> =
       [1, 'png', 12],
       [2, 'error', 9],
       [3, 'missing', 9, 1],
+      [4, 'load_ms', 13],
+      [5, 'draw_ms', 13],
     ],
     {
       decode: (r: BinaryReader, end: number, m: ShotResult): ShotResult => {
@@ -1964,6 +2196,12 @@ export const ShotResult: MessageType<ShotResult> =
               break
             case 3:
               ;(m.missing ??= []).push(r.string())
+              break
+            case 4:
+              m.loadMs = r.uint32()
+              break
+            case 5:
+              m.drawMs = r.uint32()
               break
             default:
               r.skip(t)
@@ -1983,6 +2221,14 @@ export const ShotResult: MessageType<ShotResult> =
         {
           const a = m.missing
           if (a != null) for (const e of a) w.uint32(26).string(e)
+        }
+        {
+          const v = m.loadMs
+          if (v) w.uint32(32).uint32(v)
+        }
+        {
+          const v = m.drawMs
+          if (v) w.uint32(40).uint32(v)
         }
       },
     },

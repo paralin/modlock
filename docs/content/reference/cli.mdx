@@ -176,6 +176,8 @@ These tools read and write game files without a Deadlock or Valve tools installa
 <dd>Browse game assets and preview models, textures and sounds in Modlock Studio.</dd>
 <dt>`modlock studio render [NAME=]MODEL...`</dt>
 <dd>Render models from the game's archive to PNG files with a transparent background.</dd>
+<dt>`modlock studio render --map NAME_OR_VPK`</dt>
+<dd>Render a compiled map from cameras inside it to PNG files.</dd>
 </dl>
 
 ### Panorama
@@ -217,6 +219,25 @@ A `--view NAME:YAW:PITCH` places the camera at `YAW` and `PITCH` degrees. Yaw 0 
 ```sh
 modlock studio render --out props --turntable 8 crate=models/props/wooden_crate_a.vmdl_c
 ```
+
+Use `--map` to render a compiled map instead. Give the name of an installed
+map, or the path of a map's `.vpk`, which Studio reads over the game's files.
+
+Each camera saves an opaque `NAME.png`. A `--pose NAME:X:Y:Z:PITCH:YAW:ROLL`
+takes a position in units and angles in degrees as the game's console prints
+them, and an optional `:FOV` counted as the game counts it, where 90 is the
+default. `--poses` reads more cameras from a file with one
+`NAME X Y Z PITCH YAW` per line and an optional `FOV`. `--width` and `--height`
+set the pictures' size, and `--exposure` brightens them by a number of stops.
+
+```sh
+modlock studio render --map dl_midtown --out frames --pose street:6300:-3200:420:5:90:0
+modlock studio render --map maps/my_map.vpk --poses cameras.txt --width 2560 --height 1440
+```
+
+Studio lists the models, materials and textures it could not read. It draws the
+map's static world with its baked light, and leaves out the props the map
+spawns, the sky, fog and lights outside the bake.
 
 ### Git LFS
 

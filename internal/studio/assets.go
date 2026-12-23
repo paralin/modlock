@@ -27,11 +27,14 @@ import (
 // decodes vertex and index buffers and uploads textures in their stored GPU
 // formats, so the server does no pixel or vertex work.
 type Assets struct {
-	// archives are the game's pak01_dir.vpk and then each map's own archive,
-	// or none when err says why the game's could not be opened. Every map
-	// keeps its files under maps/<map>/, so no two archives share a name.
+	// archives are the archives read over the game's, the game's own
+	// pak01_dir.vpk and then each map's, or none when err says why one could
+	// not be opened. The first that holds a name answers it.
 	archives []*vpk.Archive
 	err      error
+
+	// game is the game's own archive, one of archives.
+	game *vpk.Archive
 
 	// listing is the gzipped Listing, built on the first request.
 	listing func() ([]byte, error)
@@ -54,16 +57,20 @@ type recentModel struct {
 const recentModels = 16
 
 // OpenAssets opens the game's archives in game, the install's game/citadel
-// directory: pak01_dir.vpk and every map's archive in maps/. When pak01
-// cannot be opened, every asset route answers why, so the page can say it; a
-// map archive that cannot be opened is left out.
-func OpenAssets(game string) *Assets {
-	// Open the game's own archive first; its names win.
-	pak, err := vpk.OpenArchive(filepath.Join(game, "pak01_dir.vpk"))
-	if err != nil {
-		return Unavailable(err)
+// directory: pak01_dir.vpk and every map's archive in maps/, under the
+// archives at the paths over, whose files win. When pak01 or an archive of
+// over cannot be opened, every asset route answers why, so the page can say
+// it; an installed map's archive that cannot be opened is left out.
+func OpenAssets(game string, over ...string) *Assets {
+	// Open the archives whose names win, then the game's own.
+	a := &Assets{}
+	for _, path := range append(slices.Clone(over), filepath.Join(game, "pak01_dir.vpk")) {
+		archive, err := vpk.OpenArchive(path)
+		if err != nil {
+			return Unavailable(err)
+		}
+		a.archives, a.game = append(a.archives, archive), archive
 	}
-	a := &Assets{archives: []*vpk.Archive{pak}}
 	a.listing = sync.OnceValues(a.buildListing)
 
 	// Then each map's, which holds the map's world and its own models.
@@ -74,6 +81,18 @@ func OpenAssets(game string) *Assets {
 		}
 	}
 	return a
+}
+
+// Worlds returns the archive paths of the worlds, one for each compiled map,
+// in the archive at path.
+func Worlds(path string) ([]string, error) {
+	archive, err := vpk.OpenArchive(path)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(archive.Names(), func(name string) bool {
+		return !strings.HasSuffix(name, "/world.vwrld_c")
+	}), nil
 }
 
 // Unavailable returns Assets whose routes all answer err, for a player whose
@@ -190,8 +209,8 @@ func (a *Assets) Match(pattern string) ([]string, error) {
 	return slices.Compact(names), nil
 }
 
-// archiveOf returns the archive holding name, or the game's own when none
-// does, which then reports the file missing.
+// archiveOf returns the first archive holding name, or the game's own when
+// none does, which then reports the file missing.
 func (a *Assets) archiveOf(name string) *vpk.Archive {
 	name = strings.ToLower(name)
 	for _, archive := range a.archives {
@@ -199,7 +218,7 @@ func (a *Assets) archiveOf(name string) *vpk.Archive {
 			return archive
 		}
 	}
-	return a.archives[0]
+	return a.game
 }
 
 // read reads a compiled resource's blocks.

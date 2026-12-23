@@ -49,10 +49,10 @@ func studioCommand(out *printer) *cli.Command {
 	}
 }
 
-// openStudio builds or unpacks the page and opens the game's archive,
-// printing where the archive is or why it is unavailable, which the
+// openStudio builds or unpacks the page and opens the game's archive with the
+// archives given over it, printing where the archive is or why it is unavailable, which the
 // returned Assets also reports through Err.
-func openStudio(ctx context.Context, out *printer) (string, *studio.Assets, error) {
+func openStudio(ctx context.Context, out *printer, over ...string) (string, *studio.Assets, error) {
 	// Build or unpack the page with the rest of the library.
 	library, err := js.Library(ctx)
 	if err != nil {
@@ -66,7 +66,7 @@ func openStudio(ctx context.Context, out *printer) (string, *studio.Assets, erro
 	if err != nil {
 		assets = studio.Unavailable(err)
 	} else {
-		assets = studio.OpenAssets(filepath.Join(dir, "game", "citadel"))
+		assets = studio.OpenAssets(filepath.Join(dir, "game", "citadel"), over...)
 	}
 	if reason := assets.Reason(); reason != "" {
 		out.mark("!", yellow, "no game assets: "+reason)

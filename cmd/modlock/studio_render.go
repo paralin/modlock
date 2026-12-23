@@ -17,18 +17,30 @@ import (
 	"github.com/pkg/errors"
 )
 
+// maxPictureSide is the longest side a map's picture may have, which every
+// GPU that runs the game can draw.
+const maxPictureSide = 8192
+
 // studioRenderCommand draws models from the game's archive to PNG files
-// with a transparent ground, through Studio's page in a headless browser.
+// with a transparent ground, or a map from cameras inside it, through
+// Studio's page in a headless browser.
 func studioRenderCommand(out *printer) *cli.Command {
 	return &cli.Command{
 		Name:      "render",
-		Usage:     "render models from the game's archive to transparent PNG files",
+		Usage:     "render models, or a map from cameras inside it, to PNG files",
 		ArgsUsage: "[NAME=]MODEL...",
 		Description: "Each MODEL is an archive path or a pattern, such as models/props_street/*.vmdl_c, where\n" +
 			"* stops at a slash. Every model is drawn alone at each view, lit by a rig that turns with the\n" +
 			"camera, trimmed to the model with an even margin, and saved as NAME-VIEW.png, where NAME is\n" +
 			"the model's file name unless given. A view is NAME:YAW:PITCH in degrees; yaw 0 looks at the\n" +
 			"model's front and positive yaw circles counterclockwise seen from above, toward the model's left.\n\n" +
+			"With --map, the pictures show a compiled map instead: NAME is an installed map, such as\n" +
+			"dl_midtown, or the path of a map's .vpk, read over the game's archive. Each camera saves an\n" +
+			"opaque NAME.png. A --pose is NAME:X:Y:Z:PITCH:YAW:ROLL, with :FOV to follow; a line of --poses\n" +
+			"is NAME X Y Z PITCH YAW, with FOV to follow. Positions are in units and angles in degrees as\n" +
+			"the game's console prints them, and FOV is the game's, the width a 4:3 screen shows.\n" +
+			"The static world draws with its baked light. Props the map spawns, the sky, fog and lights\n" +
+			"outside the bake are not drawn.\n\n" +
 			"The page draws in a headless Chromium found on the PATH or given by --browser; with --browser\n" +
 			"none, open the printed address in any browser with WebGL 2.",
 		Flags: []cli.Flag{
@@ -41,70 +53,28 @@ func studioRenderCommand(out *printer) *cli.Command {
 			&cli.IntFlag{Name: "size", Value: 1024, Usage: "each picture's longer side in `PIXELS`"},
 			&cli.Float64Flag{Name: "margin", Value: 0.04, Usage: "the empty border as a `FRACTION` of the longer side"},
 			&cli.StringFlag{Name: "tint", Value: "ffffff", Usage: "the model color as six hexadecimal RGB digits"},
+			&cli.StringFlag{Name: "map", Usage: "draw the map `NAME`, an installed map or the path of a map's .vpk, instead of models"},
+			&cli.StringSliceFlag{Name: "pose", Usage: "draw the map from `NAME:X:Y:Z:PITCH:YAW:ROLL[:FOV]`; repeat for several"},
+			&cli.StringFlag{Name: "poses", Usage: "read more poses from `FILE`, one NAME X Y Z PITCH YAW [FOV] per line; # starts a comment"},
+			&cli.IntFlag{Name: "width", Value: 1920, Usage: "a map picture's width in `PIXELS`"},
+			&cli.IntFlag{Name: "height", Value: 1080, Usage: "a map picture's height in `PIXELS`"},
+			&cli.Float64Flag{Name: "exposure", Usage: "brighten a map's pictures by `STOPS` over the map's own exposure"},
 			&cli.StringFlag{Name: "browser", Usage: "the Chromium `PATH` to draw in, or none to print the address instead"},
 			&cli.IntFlag{Name: "port", Usage: "the loopback `PORT` to serve on, or a free one when taken or zero"},
 		},
 		Action: func(c *cli.Context) error {
 			out.header("studio render", "")
 
-			// Read the model tint before opening the archive or starting a browser.
-			tintText := strings.TrimPrefix(c.String("tint"), "#")
-			tintColor, tintErr := strconv.ParseUint(tintText, 16, 24)
-			if tintErr != nil || len(tintText) != 6 {
-				return errors.New("tint must be six hexadecimal RGB digits")
+			// List the shots and the file each one saves.
+			list := modelJob
+			if c.String("map") != "" {
+				list = mapJob
 			}
-			tint := []float32{float32((tintColor>>16)&255) / 255, float32((tintColor>>8)&255) / 255, float32(tintColor&255) / 255}
-
-			// Read the views and the models' names and patterns.
-			views, err := renderViews(c.StringSlice("view"), c.Int("turntable"), c.Float64("turntable-pitch"))
+			page, assets, shots, outputs, err := list(c, out)
 			if err != nil {
 				return err
 			}
-			targets := c.Args().Slice()
-			if file := c.String("list"); file != "" {
-				listed, err := readRenderList(file)
-				if err != nil {
-					return err
-				}
-				targets = append(targets, listed...)
-			}
-			if len(targets) == 0 {
-				return errors.New("name at least one model")
-			}
-
-			// Open the archive and find every model.
-			page, assets, err := openStudio(c.Context, out)
-			if err != nil {
-				return err
-			}
-			if err := assets.Err(); err != nil {
-				return err
-			}
-			models, err := matchModels(assets, targets)
-			if err != nil {
-				return err
-			}
-
-			// List a shot for each model at each view.
-			type output struct{ file, model string }
-			var shots []*studio.Shot
-			var outputs []output
-			dir := c.String("out")
-			for _, model := range models {
-				for _, view := range views {
-					shots = append(shots, &studio.Shot{
-						Model:  model.path,
-						Tint:   tint,
-						Yaw:    view.yaw,
-						Pitch:  view.pitch,
-						Fov:    float32(c.Float64("fov")),
-						Size:   uint32(c.Int("size")),
-						Margin: float32(c.Float64("margin")),
-					})
-					outputs = append(outputs, output{filepath.Join(dir, model.name+"-"+view.name+".png"), model.path})
-				}
-			}
-			if err := os.MkdirAll(dir, 0o755); err != nil {
+			if err := os.MkdirAll(c.String("out"), 0o755); err != nil {
 				return err
 			}
 
@@ -113,17 +83,20 @@ func studioRenderCommand(out *printer) *cli.Command {
 			render := studio.NewRender(shots, func(index int, result *studio.ShotResult) error {
 				o := outputs[index]
 				for _, missing := range result.GetMissing() {
-					out.mark("!", yellow, o.model+": drawn without "+missing)
+					out.mark("!", yellow, o.subject+": drawn without "+missing)
 				}
 				if result.GetError() != "" {
 					failed++
-					out.mark("✗", red, o.model+": "+result.GetError())
+					out.mark("✗", red, o.subject+": "+result.GetError())
 					return nil
 				}
 				if err := os.WriteFile(o.file, result.GetPng(), 0o644); err != nil {
 					return err
 				}
-				out.mark("✓", green, o.file)
+				if load := result.GetLoadMs(); load != 0 {
+					out.field("loaded", fmt.Sprintf("%s in %.1f s", o.subject, float64(load)/1000))
+				}
+				out.mark("✓", green, fmt.Sprintf("%s (%.1f s)", o.file, float64(result.GetDrawMs())/1000))
 				return nil
 			})
 
@@ -180,6 +153,122 @@ func studioRenderCommand(out *printer) *cli.Command {
 			return nil
 		},
 	}
+}
+
+// renderOutput is the file a shot's picture is saved to and what it shows.
+type renderOutput struct{ file, subject string }
+
+// modelJob opens the game's assets and lists a shot of each model named at
+// each view.
+func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+	// Refuse a camera meant for a map.
+	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+		return "", nil, nil, nil, err
+	}
+	for _, flag := range []string{"pose", "poses", "width", "height", "exposure"} {
+		if c.IsSet(flag) {
+			return fail(errors.Errorf("--%s needs --map", flag))
+		}
+	}
+
+	// Read the model tint before opening the archive or starting a browser.
+	tintText := strings.TrimPrefix(c.String("tint"), "#")
+	tintColor, tintErr := strconv.ParseUint(tintText, 16, 24)
+	if tintErr != nil || len(tintText) != 6 {
+		return fail(errors.New("tint must be six hexadecimal RGB digits"))
+	}
+	tint := []float32{float32((tintColor>>16)&255) / 255, float32((tintColor>>8)&255) / 255, float32(tintColor&255) / 255}
+
+	// Read the views and the models' names and patterns.
+	views, err := renderViews(c.StringSlice("view"), c.Int("turntable"), c.Float64("turntable-pitch"))
+	if err != nil {
+		return fail(err)
+	}
+	targets := c.Args().Slice()
+	if file := c.String("list"); file != "" {
+		listed, err := readRenderList(file)
+		if err != nil {
+			return fail(err)
+		}
+		targets = append(targets, listed...)
+	}
+	if len(targets) == 0 {
+		return fail(errors.New("name at least one model, or a map with --map"))
+	}
+
+	// Open the archive and find every model.
+	page, assets, err := openStudio(c.Context, out)
+	if err != nil {
+		return fail(err)
+	}
+	if err := assets.Err(); err != nil {
+		return fail(err)
+	}
+	models, err := matchModels(assets, targets)
+	if err != nil {
+		return fail(err)
+	}
+
+	// List a shot for each model at each view.
+	var shots []*studio.Shot
+	var outputs []renderOutput
+	for _, model := range models {
+		for _, view := range views {
+			shots = append(shots, &studio.Shot{Subject: &studio.Shot_Model{Model: &studio.ModelShot{
+				Model:  model.path,
+				Tint:   tint,
+				Yaw:    view.yaw,
+				Pitch:  view.pitch,
+				Fov:    float32(c.Float64("fov")),
+				Size:   uint32(c.Int("size")),
+				Margin: float32(c.Float64("margin")),
+			}}})
+			outputs = append(outputs, renderOutput{filepath.Join(c.String("out"), model.name+"-"+view.name+".png"), model.path})
+		}
+	}
+	return page, assets, shots, outputs, nil
+}
+
+// mapJob opens the game's assets, with a loose map's archive over them, and
+// lists a shot of the map from each pose.
+func mapJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+	// Refuse what frames a model.
+	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+		return "", nil, nil, nil, err
+	}
+	for _, flag := range []string{"list", "view", "turntable", "turntable-pitch", "fov", "size", "margin", "tint"} {
+		if c.IsSet(flag) {
+			return fail(errors.Errorf("--%s draws models and does not go with --map", flag))
+		}
+	}
+	if c.Args().Present() {
+		return fail(errors.New("name either models or a --map, not both"))
+	}
+
+	// Read the poses and the pictures' size.
+	poses, err := mapPoses(c.StringSlice("pose"), c.String("poses"))
+	if err != nil {
+		return fail(err)
+	}
+	width, height := c.Int("width"), c.Int("height")
+	if min(width, height) < 1 || max(width, height) > maxPictureSide {
+		return fail(errors.Errorf("a picture's sides must be from 1 to %d pixels", maxPictureSide))
+	}
+
+	// Open the archives and find the map's world.
+	page, assets, err := openStudio(c.Context, out, mapArchives(c.String("map"))...)
+	if err != nil {
+		return fail(err)
+	}
+	if err := assets.Err(); err != nil {
+		return fail(err)
+	}
+	name, world, err := findWorld(assets, c.String("map"))
+	if err != nil {
+		return fail(err)
+	}
+	shots, outputs := mapShots(name, world, poses, c.String("out"), uint32(width), uint32(height), float32(c.Float64("exposure")))
+	return page, assets, shots, outputs, nil
 }
 
 // renderView is one camera position around a model.
