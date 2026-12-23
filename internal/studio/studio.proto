@@ -243,8 +243,8 @@ message Lighting {
   // HDR color.
   string irradiance = 1;
 
-  // Direction is the archive path of the irradiance's luminance direction,
-  // each component centered on one half.
+  // Direction is the archive path of the irradiance's mean direction by
+  // luminance, stored as -y, z, -x with each component centered on one half.
   string direction = 2;
 
   // Shadows is the archive path of the stationary lights' baked shadows, one
