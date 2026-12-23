@@ -2,13 +2,7 @@
 // built once from buffers shared between calls, and each material, made
 // once per asset.
 import * as THREE from 'three'
-import type {
-  Buffer,
-  DrawCall,
-  Lighting,
-  Material,
-  Model,
-} from '../studio.pb.js'
+import type { Buffer, DrawCall, Material, Model } from '../studio.pb.js'
 import { route } from './api.js'
 import {
   buildGeometry,
@@ -16,7 +10,7 @@ import {
   readVertices,
   type Vertices,
 } from './geometry.js'
-import { BakedLighting } from './lighting.js'
+import type { MapLight } from './lighting.js'
 import { createMaterial } from './material.js'
 import type { TextureCache } from './textures.js'
 
@@ -24,20 +18,20 @@ import type { TextureCache } from './textures.js'
 export class Materials {
   private made = new Map<string, THREE.MeshStandardMaterial>()
 
-  // baked is the map's baked lighting, or null for an asset without.
-  private baked: BakedLighting | null = null
+  // light is the light of the map the materials draw in, or null for a model
+  // alone.
+  private light: MapLight | null = null
 
   constructor(readonly textures: TextureCache) {}
 
-  // bake lights every lightmapped material made after it with a map's baked
-  // lighting; world is the group that places the map.
-  bake(lighting: Lighting, world: THREE.Object3D) {
-    this.baked = new BakedLighting(lighting, this.textures, world)
+  // lightWith lights every material made after it with a map's light.
+  lightWith(light: MapLight) {
+    this.light = light
   }
 
   // get returns the draw material for a game material, in the variant that
-  // reads vertex colors when the geometry has them and the baked lighting
-  // when it has lightmap coordinates.
+  // reads vertex colors when the geometry has them and the map's lightmaps
+  // when it has a place in them.
   get(
     name: string,
     material: Material | undefined,
@@ -45,19 +39,19 @@ export class Materials {
     lightmapped = false,
   ) {
     // Make each variant once and share it.
-    const baked = lightmapped ? this.baked : null
-    const key = `${colored ? 'c' : 'p'}${baked ? 'l' : ''}:${name}`
+    const key = `${colored ? 'c' : 'p'}${lightmapped ? 'l' : ''}:${name}`
     let made = this.made.get(key)
     if (!made) {
-      made = createMaterial(material, this.textures, baked)
+      made = createMaterial(material, this.textures, this.light, lightmapped)
       made.vertexColors = colored
       this.made.set(key, made)
     }
     return made
   }
 
-  // dispose frees every material and texture.
+  // dispose frees every material and texture, and the light they share.
   dispose() {
+    this.light?.dispose()
     for (const material of this.made.values()) material.dispose()
     this.made.clear()
     this.textures.dispose()

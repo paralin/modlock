@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Model, Texture, World } from '../studio.pb.js'
+import { Frame } from './frame.js'
+import { MapLight } from './lighting.js'
 import {
   calls,
   collisionGeometry,
@@ -53,9 +55,6 @@ interface LoadedModel {
 const modelTextureLimit = 2048
 const worldTextureLimit = 512
 
-// bakedExposure is the exposure a map with baked lighting draws at.
-const bakedExposure = 2
-
 // The solid and wireframe shadings draw every surface in one material.
 const solid = new THREE.MeshStandardMaterial({
   color: 0xc9c1b4,
@@ -99,6 +98,9 @@ export class Viewer {
   private loaded: LoadedModel | null = null
   private materials: Materials | null = null
   private sun = new THREE.DirectionalLight(0xfff4e6, 1.8)
+  // map finishes the frames of a map, and room lights any other asset.
+  private map: Frame | null = null
+  private room: THREE.Texture
   private resize: ResizeObserver
 
   // onMissing hears each texture of the drawn asset that cannot be drawn.
@@ -119,10 +121,8 @@ export class Viewer {
     // Light the scene from a soft studio room for reflections and ambient
     // light, and one sun for shape.
     const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(
-      new RoomEnvironment(),
-      0.04,
-    ).texture
+    this.room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.scene.environment = this.room
     this.scene.environmentIntensity = 0.55
     pmrem.dispose()
     this.sun.position.set(1.2, 1.4, 0.8)
@@ -136,7 +136,8 @@ export class Viewer {
     this.resize.observe(canvas.parentElement!)
     this.renderer.setAnimationLoop(() => {
       this.controls.update()
-      this.renderer.render(this.scene, this.camera)
+      if (this.map) this.map.render(this.camera)
+      else this.renderer.render(this.scene, this.camera)
     })
   }
 
@@ -146,7 +147,7 @@ export class Viewer {
     this.resize.disconnect()
     this.renderer.setAnimationLoop(null)
     this.clear()
-    this.scene.environment?.dispose()
+    this.room.dispose()
     this.renderer.dispose()
   }
 
@@ -178,8 +179,10 @@ export class Viewer {
     this.content.rotation.set(0, 0, 0)
 
     // Restore the default lighting and the empty stage.
+    this.map?.dispose()
+    this.map = null
     this.sun.visible = true
-    this.renderer.toneMappingExposure = 1
+    this.scene.environment = this.room
     this.loaded = null
     this.setGridSize(null)
   }
@@ -407,12 +410,26 @@ export class Viewer {
     signal: AbortSignal,
     onProgress: (loaded: number) => void,
   ): Promise<WorldStats> {
-    // A map with baked lighting brings its own sun, and its interiors read
-    // at the game's brightness a stop above the default exposure.
+    // A map brings its own light, sky and post processing.
     const materials = this.replace(worldTextureLimit, signal)
-    if (world.lighting) materials.bake(world.lighting, this.content)
-    this.sun.visible = !world.lighting
-    this.renderer.toneMappingExposure = world.lighting ? bakedExposure : 1
+    const { capabilities } = this.renderer
+    this.sun.visible = false
+    this.scene.environment = null
+    materials.lightWith(
+      new MapLight(
+        world,
+        materials.textures,
+        this.content,
+        capabilities.maxTextures,
+      ),
+    )
+    this.map = new Frame(
+      this.renderer,
+      this.scene,
+      world,
+      materials.textures,
+      this.content,
+    )
 
     // Draw each batch as it is built, framing the map once a few have.
     const above = new THREE.Vector3(0.4, 1, 0.6)

@@ -236,8 +236,26 @@ modlock studio render --map maps/my_map.vpk --poses cameras.txt --width 2560 --h
 ```
 
 Studio lists the models, materials and textures it could not read. It draws the
-map's static world with its baked light, and leaves out the props the map
-spawns, the sky, fog and lights outside the bake.
+world and the props the map spawns with the map's lightmaps, light probes,
+baked reflections and runtime lights, then its sky, gradient and cubemap fog,
+exposure, tone curve, color lookup and bloom.
+
+Some of it is approximate:
+
+- Runtime lights cast no shadows beyond the baked ones, and how they dim with
+  distance is fitted to the game's own pictures.
+- Exposure stays at the master post processing volume's setting. The game
+  adapts it between two limits.
+- Every picture uses the map's master volume, wherever its camera stands.
+- The bloom's shape and the fog's thickness with height are plain versions of
+  the game's.
+- Metal reflects a plain stand-in in a map without baked reflections.
+- Props stand in the pose their model was made in, and a prop that spawns later
+  in a match already shows.
+
+Particles, volumetric fog, light cookies, vignette and moving water are left
+out. The largest maps, such as `dl_midtown`, need a GPU: a browser that draws in
+software runs out of memory on them, and the shots fail.
 
 ### Git LFS
 

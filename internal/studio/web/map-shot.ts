@@ -4,6 +4,8 @@
 import * as THREE from 'three'
 import { type MapShot, ShotResult, World } from '../studio.pb.js'
 import { fetchMessage, route } from './api.js'
+import { Frame } from './frame.js'
+import { MapLight } from './lighting.js'
 import { Materials } from './models.js'
 import { TextureCache } from './textures.js'
 import { buildWorld } from './world.js'
@@ -15,14 +17,12 @@ const textureLimit = 1024
 const near = 2
 const far = 200_000
 
-// bakedExposure is the exposure a map with baked lighting draws at.
-const bakedExposure = 2
-
 // LoadedMap is the map on the stage.
 interface LoadedMap {
   world: string
   group: THREE.Group
   materials: Materials
+  frame: Frame
 }
 
 // cameraMatrix places a camera at a game position looking along Source
@@ -59,7 +59,6 @@ export class MapStage {
   private canvas = document.createElement('canvas')
   private renderer = new THREE.WebGLRenderer({
     canvas: this.canvas,
-    antialias: true,
     alpha: false,
     preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
@@ -70,7 +69,6 @@ export class MapStage {
 
   constructor() {
     this.renderer.setPixelRatio(1)
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.camera.matrixAutoUpdate = false
   }
 
@@ -87,7 +85,7 @@ export class MapStage {
     }
 
     // Fit the camera to the picture.
-    const { group } = this.loaded!
+    const { group, frame } = this.loaded!
     const width = shot.width || 1920
     const height = shot.height || 1080
     this.camera.fov = shot.fov || 60
@@ -111,9 +109,7 @@ export class MapStage {
 
     // Draw it and encode it as a PNG.
     this.renderer.setSize(width, height, false)
-    this.renderer.toneMappingExposure =
-      bakedExposure * 2 ** (shot.exposure ?? 0)
-    this.renderer.render(this.scene, this.camera)
+    frame.render(this.camera, shot.exposure ?? 0)
     signal.throwIfAborted()
     const png = await new Promise<Blob>((resolve, reject) =>
       this.canvas.toBlob(
@@ -121,12 +117,20 @@ export class MapStage {
         'image/png',
       ),
     )
+    this.throwIfLost()
     return ShotResult.create({
       png: new Uint8Array(await png.arrayBuffer()),
       missing,
       loadMs: Math.round(loadMs),
       drawMs: Math.round(performance.now() - started - loadMs),
     })
+  }
+
+  // throwIfLost fails when the browser took the GPU away, as it does when a
+  // map needs more memory than it allows. Every later picture would be black.
+  private throwIfLost() {
+    if (this.renderer.getContext().isContextLost())
+      throw new Error('The browser ran out of GPU memory or lost the GPU')
   }
 
   // load replaces the stage's map with the world at name, once every model
@@ -157,12 +161,26 @@ export class MapStage {
     const materials = new Materials(
       new TextureCache(this.renderer, textureLimit, signal, note),
     )
-    if (world.lighting) materials.bake(world.lighting, group)
+    materials.lightWith(
+      new MapLight(
+        world,
+        materials.textures,
+        group,
+        this.renderer.capabilities.maxTextures,
+      ),
+    )
     this.scene.add(group)
-    this.loaded = { world: name, group, materials }
+    const frame = new Frame(
+      this.renderer,
+      this.scene,
+      world,
+      materials.textures,
+      group,
+    )
+    this.loaded = { world: name, group, materials, frame }
 
     // Build every model.
-    await buildWorld(
+    const stats = await buildWorld(
       world,
       materials,
       signal,
@@ -170,19 +188,19 @@ export class MapStage {
       () => {},
       note,
     )
+    if (!stats.drawCalls) throw new Error('The map draws nothing')
 
     // Wait for the textures and the shaders, so the first picture is complete.
     await materials.textures.settled()
     signal.throwIfAborted()
-    if (!group.children.length) throw new Error('The map draws nothing')
     group.updateMatrixWorld(true)
-    await this.renderer.compileAsync(this.scene, this.camera)
+    await frame.compile(this.camera)
     return missing
   }
 
   // unload frees the stage's map.
   private unload() {
-    // Free every mesh, then the materials and textures they share.
+    // Free every mesh, then the materials, textures and buffers they share.
     if (!this.loaded) return
     this.scene.remove(this.loaded.group)
     this.loaded.group.traverse((object) => {
@@ -191,6 +209,7 @@ export class MapStage {
       object.dispose()
     })
     this.loaded.materials.dispose()
+    this.loaded.frame.dispose()
     this.loaded = null
   }
 }

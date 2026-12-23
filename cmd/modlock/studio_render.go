@@ -48,8 +48,11 @@ func studioRenderCommand(out *printer) *cli.Command {
 			"opaque NAME.png. A --pose is NAME:X:Y:Z:PITCH:YAW:ROLL, with :FOV to follow; a line of --poses\n" +
 			"is NAME X Y Z PITCH YAW, with FOV to follow. Positions are in units and angles in degrees as\n" +
 			"the game's console prints them, and FOV is the game's, the width a 4:3 screen shows.\n" +
-			"The static world draws with its baked light. Props the map spawns, the sky, fog and lights\n" +
-			"outside the bake are not drawn.\n\n" +
+			"The world and the props the map spawns draw with the map's baked light and reflections, its\n" +
+			"runtime lights, sky, fog, exposure, tone curve and bloom. The bloom and how a runtime light\n" +
+			"dims with distance are approximate, runtime lights cast no shadows beyond the baked ones, and\n" +
+			"a map without baked reflections gets a plain stand-in. Particles, volumetric fog, light\n" +
+			"cookies, vignette, moving water and animation are not drawn. The largest maps need a GPU.\n\n" +
 			"The page draws in a headless Chromium found on the PATH or given by --browser; with --browser\n" +
 			"none, open the printed address in any browser with WebGL 2.",
 		Flags: []cli.Flag{

@@ -9,7 +9,8 @@ import (
 )
 
 // world answers a compiled map's World: every model its world nodes place,
-// read from the map's world.vwrld_c and each node it names.
+// read from the map's world.vwrld_c and each node it names, and what its
+// entities add.
 func (a *Assets) world(w http.ResponseWriter, r *http.Request) {
 	// Read the world's list of nodes.
 	_, blocks, err := a.read(r.PathValue("name"))
@@ -40,7 +41,8 @@ func (a *Assets) world(w http.ResponseWriter, r *http.Request) {
 			b.node(nodeData)
 		}
 	}
-	b.out.Lighting = a.lighting(data)
+	b.out.Lighting = lighting(data)
+	b.entities(data)
 	writeMessage(w, b.out)
 }
 
@@ -49,6 +51,9 @@ type worldBuilder struct {
 	assets *Assets
 	out    *World
 	models map[string]uint32
+
+	// subclasses is the game's table of breakable props, read on first use.
+	subclasses map[string]any
 }
 
 // model returns the index in World.models of the model a node names
@@ -62,6 +67,19 @@ func (b *worldBuilder) model(name string) uint32 {
 		b.out.Models = append(b.out.Models, name)
 	}
 	return index
+}
+
+// bakedGeometry is the object flag of a mesh the bake gave lightmap
+// coordinates.
+const bakedGeometry = 0x20000
+
+// lightmapped returns whether an object's flags put it in the lightmaps. A map
+// compiled before the flag existed marks no object, and its node says so.
+func lightmapped(node map[string]any, flags any) bool {
+	if node["m_bHasBakedGeometryFlag"] != true {
+		return true
+	}
+	return flags == "OBJECT_TYPE_BAKED_GEOMETRY" || uint64(kv3.Number(flags))&bakedGeometry != 0
 }
 
 // node adds one world node's placements.
@@ -79,6 +97,8 @@ func (b *worldBuilder) node(data map[string]any) {
 			Model:     b.model(name),
 			Transform: rows(object["m_vTransform"]),
 			Tint:      floats(object["m_vTintColor"], 1),
+
+			Lightmapped: lightmapped(data, object["m_nObjectTypeFlags"]),
 		}
 		b.out.Placements = append(b.out.Placements, placed[i])
 	}
@@ -104,7 +124,7 @@ func (b *worldBuilder) node(data map[string]any) {
 	for _, item := range kv3.List(data["m_aggregateSceneObjects"]) {
 		aggregate, _ := item.(map[string]any)
 		if name, _ := aggregate["m_renderableModel"].(string); name != "" {
-			b.aggregate(name, aggregate)
+			b.aggregate(name, aggregate, lightmapped(data, aggregate["m_anyFlags"]))
 		}
 	}
 }
@@ -112,8 +132,8 @@ func (b *worldBuilder) node(data map[string]any) {
 // aggregate adds one aggregate scene object: each of its meshes that draws
 // at the finest level of detail, taking the fragment transforms in order by
 // the meshes that have one.
-func (b *worldBuilder) aggregate(name string, aggregate map[string]any) {
-	placement := &Placement{Model: b.model(name)}
+func (b *worldBuilder) aggregate(name string, aggregate map[string]any, lightmapped bool) {
+	placement := &Placement{Model: b.model(name), Lightmapped: lightmapped}
 	transforms := kv3.List(aggregate["m_fragmentTransforms"])
 	next := 0
 	for _, item := range kv3.List(aggregate["m_aggregateMeshes"]) {
