@@ -33,3 +33,15 @@ func TestAverageColor(t *testing.T) {
 		t.Fatalf("texture header = %+v; want average %v and 4x4", read, average)
 	}
 }
+
+// TestMipSizeLayers checks that a volume halves its slices with each mip while
+// an array of cubes keeps every texture and face.
+func TestMipSizeLayers(t *testing.T) {
+	texture := &Texture{Width: 8, Height: 8, Depth: 4, Format: FormatBGRA8888, Mips: 2}
+	for flags, want := range map[int]int{FlagVolume: 4 * 4 * 4 * 2, FlagCube: 4 * 4 * 4 * 4 * 6, 0: 4 * 4 * 4 * 4} {
+		texture.Flags = flags
+		if got, ok := texture.MipSize(1); !ok || got != want {
+			t.Errorf("flags %#x: got %d bytes, want %d", flags, got, want)
+		}
+	}
+}
