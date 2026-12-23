@@ -1,0 +1,40 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
+// Gathers the light every surface and the sky send to each sample. It reads
+// what the last pass sent out, so each pass adds a bounce.
+layout(push_constant, scalar) uniform Push {
+  Job job;
+  uint first;
+  uint count;
+  uint samples;
+  uint seed;
+  float brightest;  // a ray brings back no more than this
+};
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= count) return;
+  i += first;
+  Texel texel = job.texels.at[i];
+  uint start = hash(i) ^ seed;
+
+  // Cast rays evenly over the hemisphere.
+  Sum sum = Sum(vec3(0.0), vec3(0.0), vec3(0.0));
+  for (uint r = 0; r < samples; r++) {
+    // Place the ray's start within the texel.
+    vec2 jitter = texel.pixel == NONE ? vec2(0.5) : sequence(start ^ 0x51ed270bu, r);
+    Surface s = surface(job, texel, jitter);
+    vec2 u = sequence(start, r);
+    float z = u.x, across = sqrt(max(0.0, 1.0 - z * z)), angle = 2.0 * PI * u.y;
+    vec3 toward = basis(s.geometric) * vec3(across * cos(angle), across * sin(angle), z);
+
+    // Bring back what it finds.
+    vec3 light = find(job, s.position + s.geometric * job.bias, toward).light;
+    float top = max(light.r, max(light.g, light.b));
+    if (top > brightest) light *= brightest / top;
+    add(sum, light * (2.0 * PI / float(samples)), toward, max(dot(toward, s.normal), 0.0));
+  }
+  store(job.scratch, i, sum);
+}
