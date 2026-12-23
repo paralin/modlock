@@ -121,7 +121,7 @@ function volumeRow(volume: ProbeVolume): number[] {
 }
 
 // tableOf packs rows of vectors into one float texture.
-function tableOf(rows: number[][]) {
+export function tableOf(rows: number[][]) {
   // Lay each row's vectors along one line of texels.
   const height = Math.max(1, rows.length)
   const data = new Float32Array(tableWidth * height * 4)

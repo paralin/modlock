@@ -1,8 +1,9 @@
 // Draws a map's frame as the game finishes one: the scene in linear light,
-// the glow of what is brighter than the screen, then the map's exposure, tone
+// the haze over it, the glow of what is brighter than the screen, then the map's exposure, tone
 // curve and color lookup.
 import * as THREE from 'three'
 import type { PostProcess, Sky, Tonemap, World } from '../studio.pb.js'
+import { hazeFragment, hazeUniforms } from './haze.js'
 import { cubeSampling, layered, skyUniforms } from './lighting.js'
 import type { TextureCache } from './textures.js'
 
@@ -175,6 +176,13 @@ export class Frame {
   private finish: THREE.ShaderMaterial
 
   private sky: THREE.Mesh | null = null
+
+  // haze draws the target through the map's fog into hazed, reading fog. A map
+  // without fog has none of them.
+  private fog: ReturnType<typeof hazeUniforms> | null = null
+  private haze: THREE.ShaderMaterial | null = null
+  private hazed: THREE.WebGLRenderTarget | null = null
+
   private post: PostProcess | undefined
 
   // Frame draws scene, which it gives world's sky. space is the group that
@@ -189,6 +197,21 @@ export class Frame {
     // Hang the sky behind the map.
     if (world.sky) stage.add((this.sky = createSky(world.sky, textures, space)))
     const post = (this.post = world.postProcess)
+
+    // Lay the haze over the frame up to the surfaces its depth gives.
+    const fog = world.volumetricFog
+    if (fog) {
+      const depth = new THREE.DepthTexture(1, 1)
+      this.target.depthTexture = depth
+      this.fog = hazeUniforms(fog, textures, space)
+      this.fog.source.value = this.target.texture
+      this.fog.depth.value = depth
+      this.haze = pass(this.fog, hazeFragment(fog.volumes?.length ?? 0))
+      this.hazed = new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        depthBuffer: false,
+      })
+    }
 
     // Add the finer blurs of the glow to the coarser.
     this.up.blending = THREE.CustomBlending
@@ -209,7 +232,7 @@ export class Frame {
     const curve = { ...engineCurve, ...post?.tonemap }
     this.finish = pass(
       {
-        source: { value: this.target.texture },
+        source: { value: (this.hazed ?? this.target).texture },
         glow: { value: null },
         strength: { value: post?.bloom?.strength ?? 0 },
         exposure: { value: 1 },
@@ -295,6 +318,13 @@ export class Frame {
     renderer.setRenderTarget(this.target)
     renderer.render(this.stage, camera)
 
+    // Lay the haze over it.
+    if (this.fog && this.haze) {
+      this.fog.unproject.value.copy(camera.projectionMatrixInverse)
+      this.fog.view.value.copy(camera.matrixWorld)
+      this.draw(this.haze, this.hazed)
+    }
+
     // Gather the glow, then finish the picture on the canvas.
     const exposure = 2 ** ((this.post?.exposure ?? 0) + stops)
     if (this.post?.bloom?.strength) this.bloom(exposure)
@@ -307,7 +337,7 @@ export class Frame {
   private bloom(exposure: number) {
     // Halve the frame level by level, cutting at the threshold on the first.
     const { down, up, levels } = this
-    let source = this.target
+    let source = this.hazed ?? this.target
     for (const [i, level] of levels.entries()) {
       down.uniforms.source!.value = source.texture
       this.texel.set(1 / source.width, 1 / source.height)
@@ -345,6 +375,7 @@ export class Frame {
   // resize fits the frame and the glow's levels to size.
   private resize(size: THREE.Vector2) {
     this.target.setSize(size.x, size.y)
+    this.hazed?.setSize(size.x, size.y)
     for (const level of this.levels) level.dispose()
     this.levels = Array.from(
       { length: bloomLevels },
@@ -369,6 +400,10 @@ export class Frame {
     // Free the frame.
     for (const each of [
       this.target,
+      this.target.depthTexture,
+      this.hazed,
+      this.fog?.volumes.value,
+      this.haze,
       ...this.levels,
       this.lut,
       this.down,
