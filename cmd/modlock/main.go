@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/internal/selfupdate"
@@ -15,10 +16,10 @@ import (
 // sets it, and it selects the matching modlock-host release.
 var Version = "dev"
 
-// main runs the command line until its command finishes or Ctrl-C stops it.
+// main runs the command line until its command finishes or a signal stops it.
 func main() {
-	// Stop the session cleanly on Ctrl-C.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// Stop the session cleanly on Ctrl-C or a request to end.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	// Report as text, or as events once the flags ask for them.
