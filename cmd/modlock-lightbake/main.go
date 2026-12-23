@@ -34,7 +34,7 @@ func run() error {
 	draft := flags.Bool("draft", false, "bake a quick look instead of the final light")
 	gpu := flags.String("gpu", "", "use the GPU whose name contains this")
 	table := flags.String("materials", "", "a JSON file of each material's color and glow, instead of the game's materials")
-	lights := flags.String("lights", "", "a JSON file of lights to add to the map's own")
+	lights := flags.String("lights", "", "a JSON file of lights to add to the map's own, and of where its reflections are drawn from")
 	poses := flags.String("poses", "", "draw the lit map from this file's cameras instead of writing its light")
 	out := flags.String("out", ".", "the directory to draw to")
 	exposure := flags.Float64("exposure", 1, "the cameras' exposure")
@@ -100,7 +100,7 @@ func run() error {
 			}
 		}
 		fmt.Printf("%-10s %6.2fs  %d cameras\n", "viewed", time.Since(began).Seconds(), len(cameras))
-	} else if err := b.Write(dir, parsed, quality); err != nil {
+	} else if err := b.Write(dir, parsed, rig, quality); err != nil {
 		return err
 	}
 	fmt.Printf("%-10s %6.2fs\n", "total", time.Since(began).Seconds())

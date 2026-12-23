@@ -50,6 +50,17 @@ func ReadPoses(path string) ([]Pose, error) {
 	return out, lines.Err()
 }
 
+// camera is the view shader's constants: a picture of what is seen from Eye.
+type camera struct {
+	span
+	Samples, Width uint32
+	Eye            vec3
+	Height         uint32
+	Forward        vec3
+	Slope          float32
+	Right, Up      vec3
+}
+
 // View draws the lit scene from a camera, after Light, each surface in its
 // one color.
 func (b *Baker) View(pose Pose, width, height int, fov, exposure float64) (image.Image, error) {
@@ -57,15 +68,7 @@ func (b *Baker) View(pose Pose, width, height int, fov, exposure float64) (image
 	pitch, yaw := pose.Pitch*math.Pi/180, pose.Yaw*math.Pi/180
 	forward := vec3{float32(math.Cos(pitch) * math.Cos(yaw)), float32(math.Cos(pitch) * math.Sin(yaw)), float32(-math.Sin(pitch))}
 	right := vec3{float32(math.Sin(yaw)), float32(-math.Cos(yaw)), 0}
-	view := struct {
-		span
-		Samples, Width uint32
-		Eye            vec3
-		Height         uint32
-		Forward        vec3
-		Slope          float32
-		Right, Up      vec3
-	}{
+	view := camera{
 		Samples: 8, Width: uint32(width), Height: uint32(height), Eye: pose.Eye, Forward: forward,
 		Slope: float32(math.Tan(fov * math.Pi / 360)), Right: right, Up: cross(right, forward),
 	}
