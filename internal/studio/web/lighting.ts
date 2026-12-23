@@ -608,11 +608,12 @@ export const mapFragment = {
   `,
   tonemapping_fragment: /* glsl */ `
     // Lay the fog of one color over the surface, thinning with height.
-    #if defined(S2_HAZE) || defined(S2_MIST)
+    // A surface that only adds light stands clear of the fogs.
+    #if !defined(S2_ADDITIVE) && (defined(S2_HAZE) || defined(S2_MIST))
       vec3 s2Sight = vS2Position - (s2Source * vec4(cameraPosition, 1.0)).xyz;
       float s2Far = length(s2Sight);
     #endif
-    #ifdef S2_HAZE
+    #if defined(S2_HAZE) && !defined(S2_ADDITIVE)
       float s2Thick = pow(clamp((s2Far - s2HazeRange.x) /
         (s2HazeRange.y - s2HazeRange.x), 0.0, 1.0), s2HazeRange.z);
       if (s2HazeHeight.y != s2HazeHeight.x)
@@ -622,7 +623,7 @@ export const mapFragment = {
     #endif
 
     // Then the fog of the sky's colors, sharper the farther it is.
-    #ifdef S2_MIST
+    #if defined(S2_MIST) && !defined(S2_ADDITIVE)
       float s2Dense = pow(clamp((s2Far - s2MistRange.x) /
         (s2MistRange.y - s2MistRange.x), 0.0, 1.0), s2MistRange.z);
       if (s2MistHeight.y > 0.0)
