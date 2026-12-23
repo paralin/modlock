@@ -63,7 +63,7 @@ void main() {
     if (light.bounceOnly != 0u) continue;
     Sum sum = Sum(vec3(0.0), vec3(0.0), vec3(0.0));
     vec3 mean;
-    lit(job, sum, light, at, vec3(0.0), vec3(0.0), start + item, 4u, mean);
+    lit(job, sum, light, at, vec3(0.0), vec3(0.0), start + item, 0u, 4u, mean);
     vec3 toward = light.kind == 0 ? light.position : normalize(light.position - at);
     for (int axis = 0; axis < 3; axis++) {
       faces[axis] += mean * max(toward[axis], 0.0);

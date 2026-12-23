@@ -28,7 +28,7 @@ void main() {
       Light light = job.lights.at[job.cellLights.at[item]];
       vec3 mean;
       lit(job, sum, light, s.position, s.normal, s.geometric,
-          hash(i * 4u + p) ^ (seed + item * 7919u), samples, mean);
+          hash(i) ^ (seed + item * 7919u), p, samples, mean);
     }
   }
   sum.total /= float(points);

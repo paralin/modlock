@@ -43,7 +43,7 @@ type Quality struct {
 
 // The bakes offered: a look at a change, and one to publish.
 var (
-	Draft = Quality{Shadow: 1, Bounces: 2, Bounce: 8, Gather: 24, Smooth: 3, Probe: 128}
+	Draft = Quality{Shadow: 3, Bounces: 3, Bounce: 12, Gather: 96, Smooth: 3, Probe: 128}
 	Final = Quality{Shadow: 6, Bounces: 5, Bounce: 32, Gather: 256, Smooth: 2, Probe: 1024}
 )
 
