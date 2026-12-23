@@ -419,15 +419,20 @@ func runHeadless(ctx context.Context, exe, address string) error {
 		return err
 	}
 	defer os.RemoveAll(profile)
-	cmd := exec.CommandContext(ctx, exe,
+	args := []string{
 		"--headless=new",
-		"--user-data-dir="+profile,
+		"--user-data-dir=" + profile,
 		"--no-first-run",
 		"--enable-unsafe-swiftshader",
 		"--ignore-gpu-blocklist",
 		"--window-size=640,480",
-		address,
-	)
+	}
+	if runtime.GOOS == "linux" {
+		// A headless Chromium on Linux passes over the GPU unless told to
+		// reach it through Vulkan, and still draws in software without one.
+		args = append(args, "--use-angle=vulkan", "--enable-features=Vulkan")
+	}
+	cmd := exec.CommandContext(ctx, exe, append(args, address)...)
 	output, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return nil
