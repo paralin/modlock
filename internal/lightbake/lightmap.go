@@ -204,11 +204,10 @@ func writeWhite(path string, width, height int) error {
 func WriteVolume(path string, v Volume, probes []float32) error {
 	// Fill each buried probe from its nearest neighbors in the open.
 	nx, ny, nz := v.Cells[0], v.Cells[1], v.Cells[2]
-	const buried = 0.4
 	count := nx * ny * nz
 	open := make([]bool, count)
 	for i := range open {
-		open[i] = probes[i*probeFloats+18] < buried
+		open[i] = probes[i*probeFloats+probeFloats-1] < buried
 	}
 	valid := append([]bool(nil), open...)
 	for changed := true; changed; {

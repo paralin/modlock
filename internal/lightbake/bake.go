@@ -269,6 +269,9 @@ type Volume struct {
 // share of its rays that met a surface's back.
 const probeFloats = 19
 
+// buried is the share of such rays that marks a probe as inside a solid.
+const buried = 0.4
+
 // Probes lights a volume's probes, after Light.
 func (b *Baker) Probes(v Volume, q Quality) ([]float32, error) {
 	// Find the first probe and the steps between them.

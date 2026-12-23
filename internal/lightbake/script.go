@@ -25,10 +25,11 @@ type Script struct {
 	Volumes []ScriptVolume
 }
 
-// ScriptVolume is a light probe volume and the files it is written to.
+// ScriptVolume is a light probe volume and the files it is written to. Fog is
+// set instead of the others on the volume that lights the map's haze.
 type ScriptVolume struct {
 	Volume
-	Light, Shadows string
+	Light, Shadows, Fog string
 }
 
 // ReadScript reads the commands of a lighting script.
@@ -87,7 +88,7 @@ func ReadScript(path string) (*Script, error) {
 				volume = &s.Volumes[len(s.Volumes)-1]
 				volume.Cells = [3]int{int(numbers[0]), int(numbers[1]), int(numbers[2])}
 			}
-		case "lpv_box", "lpv_local_to_world", "lpv_image_write_ambientcube", "lpv_image_write_direct_light_shadows":
+		case "lpv_box", "lpv_local_to_world", "lpv_image_write_ambientcube", "lpv_image_write_direct_light_shadows", "lpv_image_write_fog":
 			if volume == nil {
 				return nil, errors.Errorf("%s line %d: %s comes before lpv_cells", filepath.Base(path), number+1, fields[0])
 			}
@@ -102,6 +103,8 @@ func ReadScript(path string) (*Script, error) {
 				}
 			case "lpv_image_write_ambientcube":
 				volume.Light = argument // the last write is the finished one
+			case "lpv_image_write_fog":
+				volume.Fog = argument
 			default:
 				volume.Shadows = argument
 			}
@@ -171,6 +174,18 @@ func (b *Baker) Write(dir string, script *Script, q Quality) error {
 	began = time.Now()
 	total := 0
 	for _, v := range script.Volumes {
+		if v.Fog != "" {
+			haze := v.Volume.coarser(fogStep)
+			probes, err := b.Probes(haze, q)
+			if err != nil {
+				return err
+			}
+			total += haze.Cells[0] * haze.Cells[1] * haze.Cells[2]
+			if err := WriteFog(in(v.Fog), v.Volume, haze, probes); err != nil {
+				return err
+			}
+			continue
+		}
 		probes, err := b.Probes(v.Volume, q)
 		if err != nil {
 			return err
