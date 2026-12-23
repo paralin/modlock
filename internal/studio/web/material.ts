@@ -112,6 +112,8 @@ const fragment: Record<string, string> = {
     #endif
     #ifndef S2_SEE_THROUGH
       diffuseColor.a = opacity;
+    #elif defined(USE_COLOR_ALPHA) && !defined(USE_ALPHATEST)
+      diffuseColor.a *= vColor.a;
     #endif
   `,
   alphatest_fragment: /* glsl */ `
@@ -135,6 +137,14 @@ const fragment: Record<string, string> = {
     mapN.y = -mapN.y;
     mapN.xy *= normalScale;
     normal = normalize(tbn * mapN);
+
+    // Fade a face by how far it turns from the camera's direction: out edge on
+    // for a positive power, out face on for a negative one.
+    #ifdef S2_ANGLE_FADE
+      float s2Facing = abs(normal.z);
+      if (s2AnglePower < 0.0) s2Facing = 1.0 - s2Facing;
+      diffuseColor.a *= pow(max(s2Facing, 0.001), abs(s2AnglePower));
+    #endif
   `,
   emissivemap_fragment: /* glsl */ `
     totalEmissiveRadiance += s2Emissive;
@@ -143,6 +153,9 @@ const fragment: Record<string, string> = {
     // An unlit surface shows its color whatever shines on it.
     #ifdef S2_UNLIT
       outgoingLight = s2Albedo;
+    #endif
+    #ifdef S2_ADDITIVE
+      outgoingLight *= s2AdditiveScale;
     #endif
     #include <opaque_fragment>
   `,
@@ -162,6 +175,8 @@ const declarations = /* glsl */ `
   uniform vec3 s2IllumTint;
   uniform float s2IllumAlbedo;
   uniform float s2IllumScale;
+  uniform float s2AnglePower;
+  uniform float s2AdditiveScale;
   #ifdef S2_WINDOW
     uniform sampler2D s2Color2, s2Color3, s2Mask1, s2Mask2;
     uniform vec3 s2Glow2, s2Glow3;
@@ -220,6 +235,7 @@ export function createMaterial(
   const translucent = p.int('F_TRANSLUCENT') !== 0
   const alphaTest = p.int('F_ALPHA_TEST') !== 0
   const selfIllum = p.int('F_SELF_ILLUM') !== 0
+  const additive = translucent && p.int('F_ADDITIVE_BLEND') !== 0
   const npr = p.int('F_USE_NPR_LIGHTING') !== 0
 
   // Only the physically based shader keeps metalness in an opaque color's
@@ -256,6 +272,8 @@ export function createMaterial(
     s2IllumTint: { value: p.color('g_vSelfIllumTint1', 0xffffff) },
     s2IllumAlbedo: { value: p.float('g_flSelfIllumAlbedoFactor1', 1) },
     s2IllumScale: { value: p.float('g_flSelfIllumScale1', 1) },
+    s2AnglePower: { value: p.float('g_flAlphaAnglePower1', 0) },
+    s2AdditiveScale: { value: p.float('g_flUnlitAdditiveScale1', 1) },
   }
 
   // glow is the light a window's layer gives off.
@@ -290,11 +308,16 @@ export function createMaterial(
   })
   drawn.userData.s2ModelTint = uniforms.s2ModelTint.value
 
-  // Turn on the parts of the shader the material and the map's light ask for.
+  // Turn on the parts of the shader its features ask for.
   drawn.defines = {}
   if (layered) drawn.defines.S2_WINDOW = ''
   if (selfIllum) drawn.defines.S2_SELF_ILLUM = ''
   if (p.int('F_UNLIT') !== 0) drawn.defines.S2_UNLIT = ''
+  if (additive) drawn.defines.S2_ADDITIVE = ''
+  if (translucent && uniforms.s2AnglePower.value !== 0)
+    drawn.defines.S2_ANGLE_FADE = ''
+
+  // Say where its metalness and alpha are and what lights it.
   if (metalnessTexture) drawn.defines.S2_METALNESS_TEXTURE = ''
   if (blends || alphaTest) drawn.defines.S2_SEE_THROUGH = ''
   if (light) Object.assign(drawn.defines, light.defines)
@@ -352,6 +375,7 @@ export function createMaterial(
     drawn.depthWrite = false
     drawn.opacity = p.float('g_flOpacityScale1', 1)
   }
+  if (additive) drawn.blending = THREE.AdditiveBlending
   if (overlay) {
     drawn.polygonOffset = true
     drawn.polygonOffsetFactor = -1
