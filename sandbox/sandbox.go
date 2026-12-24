@@ -185,7 +185,9 @@ func (s *Sandbox) Call(ctx context.Context, call *control.ModCall) error {
 			return
 		}
 
-		// Call the service. A mod that trapped also reports its failure.
+		// Call the service. A mod that trapped also reports its failure, and
+		// the other mods hear of the bots the call added or a trap removed.
+		defer s.announceAll(ctx)
 		request := &wasm.ServiceCall{Service: call.GetService(), Method: call.GetMethod(), Payload: call.GetPayload()}
 		reply := &wasm.ServiceReply{}
 		if err := s.attempt(ctx, mod, "Serve", request, reply); err != nil {
@@ -277,6 +279,7 @@ func (s *Sandbox) replace(ctx context.Context, path string, build *Build) error 
 	cleared := s.host.clear(slug)
 	started, err := s.start(ctx, guest, build)
 	if err != nil {
+		s.host.clear(slug)
 		s.host.restore(cleared)
 		return err
 	}
@@ -297,8 +300,8 @@ func (s *Sandbox) replace(ctx context.Context, path string, build *Build) error 
 	return nil
 }
 
-// start loads build's module, starts it and gives it the world. A failure
-// clears what the instance placed.
+// start loads build's module, starts it and gives it the world. What an
+// instance placed before it failed is the caller's to clear.
 func (s *Sandbox) start(ctx context.Context, guest *guest, build *Build) (*running, error) {
 	// Load the mod's own module, or the interpreter for its source.
 	module, source, err := s.module(ctx, build)
@@ -318,16 +321,15 @@ func (s *Sandbox) start(ctx context.Context, guest *guest, build *Build) (*runni
 	run := &running{guest: guest, mod: mod, wants: &wasm.StartResult{}}
 	err = mod.Deliver(ctx, "Start", &wasm.StartEvent{Args: s.config.Args, Source: source}, run.wants)
 	if err == nil {
-		s.announceTo(ctx, run)
+		err = s.announceTo(ctx, run)
 	}
 	if err == nil && s.config.Map != "" {
 		err = mod.Deliver(ctx, "World", &wasm.WorldEvent{Map: s.config.Map}, nil)
 		if err == nil {
-			s.announceTo(ctx, run)
+			err = s.announceTo(ctx, run)
 		}
 	}
 	if err != nil {
-		s.host.clear(guest.slug())
 		_ = mod.Close(ctx)
 		return nil, err
 	}
@@ -399,20 +401,33 @@ func (s *Sandbox) frameEvent(elapsed time.Duration) *wasm.FrameEvent {
 }
 
 // announceTo tells one running instance about a roster it has not seen. It
-// runs between events, never inside a host call.
-func (s *Sandbox) announceTo(ctx context.Context, run *running) {
+// runs between events, never inside a host call. It returns an error only when
+// the instance stopped on a report.
+func (s *Sandbox) announceTo(ctx context.Context, run *running) error {
 	if run.mod == nil {
-		return
+		return nil
 	}
+	var stopped error
 	s.host.roster.Report(&run.heard, run.wants.GetJoins(), func(method string, event hostcall.Message) {
-		_ = run.mod.Deliver(ctx, method, event, nil)
+		if run.mod == nil {
+			return
+		}
+		if err := s.attempt(ctx, run, method, event, nil); run.mod == nil {
+			stopped = err
+		}
 	})
+	return stopped
 }
 
-// announceAll tells every running mod about a roster it has not seen.
+// announceAll tells every running mod about a roster it has not seen. When one
+// stops on a report, it starts over, since that mod's bots left.
 func (s *Sandbox) announceAll(ctx context.Context) {
 	for _, run := range s.mods {
-		s.announceTo(ctx, run)
+		if err := s.announceTo(ctx, run); err != nil {
+			s.host.failed(run.guest.slug(), err)
+			s.announceAll(ctx)
+			return
+		}
 	}
 }
 
@@ -431,9 +446,6 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 		return true
 	}
 	if ctx.Err() == nil {
-		if mod.mod == nil {
-			s.host.roster.Take(mod.guest.slug())
-		}
 		s.host.failed(mod.guest.slug(), err)
 		s.announceAll(ctx)
 	}
@@ -442,8 +454,8 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 
 // attempt passes one event to a running mod and returns the mod's error. A
 // slow event is logged, as the host warns of it. A mod that traps or runs out
-// of time stops and waits for its next build, as the host's waits for a
-// player's restart.
+// of time stops, its bots and entities leave with it, and it waits for its next
+// build, as the host's waits for a player's restart.
 func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, request, response hostcall.Message) error {
 	// Deliver the event and log a slow one.
 	began := time.Now()
@@ -456,6 +468,7 @@ func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, requ
 	if err != nil && ctx.Err() == nil && mod.mod.Stopped() {
 		_ = mod.mod.Close(ctx)
 		mod.mod = nil
+		s.host.clear(mod.guest.slug())
 	}
 	return err
 }
