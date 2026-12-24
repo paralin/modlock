@@ -13,30 +13,17 @@ const HideoutHeroConvar = "citadel_hideout_hero_id"
 
 // convarQueries owns the default module's waiting console variable queries.
 type convarQueries struct {
-	// waiting maps a started query's number to the function its end runs.
-	waiting map[uint64]func(value string, miss ConvarMiss)
+	pending[func(value string, miss ConvarMiss)]
 }
 
 // convars holds the default module's waiting queries.
 var convars convarQueries
 
-// register records a started query's completion callback.
-func (q *convarQueries) register(query uint64, done func(string, ConvarMiss)) {
-	if q.waiting == nil {
-		q.waiting = map[uint64]func(string, ConvarMiss){}
-	}
-	q.waiting[query] = done
-}
-
 // ConvarAnswered ends one started query.
 func (q *convarQueries) ConvarAnswered(event *ConvarAnsweredEvent) error {
-	// Claim the end before running code that can start another query.
-	done, ok := q.waiting[event.GetQuery()]
-	if !ok {
-		return nil
+	if done, ok := q.claim(event.GetQuery()); ok {
+		done(event.GetValue(), event.GetMiss())
 	}
-	delete(q.waiting, event.GetQuery())
-	done(event.GetValue(), event.GetMiss())
 	return nil
 }
 
@@ -50,7 +37,7 @@ func (p Player) QueryConvarLater(name string, timeout time.Duration, done func(v
 		After(0, func() { done("", ConvarMissUnavailable) })
 		return
 	}
-	convars.register(query, done)
+	convars.add(query, done)
 }
 
 // PreferredHeroLater finds the hero the player last chose in their hideout,

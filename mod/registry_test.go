@@ -126,14 +126,14 @@ func TestRegistryFoldsAndCompletion(t *testing.T) {
 	// A seeded successful host call is removed before its callback can reenter.
 	completions := 0
 	event := &ServiceRepliedEvent{Call: 9, Payload: []byte("answer")}
-	pending := serviceCalls{waiting: map[uint64]func([]byte, error){}}
-	pending.waiting[9] = func(reply []byte, err error) {
+	var pending serviceCalls
+	pending.add(9, func(reply []byte, err error) {
 		completions++
 		if err != nil || string(reply) != "answer" {
 			t.Fatalf("completion: %q, %v", reply, err)
 		}
 		_ = pending.ServiceReplied(event)
-	}
+	})
 	_ = pending.ServiceReplied(event)
 	_ = pending.ServiceReplied(event)
 	if completions != 1 {
@@ -161,12 +161,12 @@ func TestRegistryFoldsAndCompletion(t *testing.T) {
 
 	// An answered query ends once, even when its end reenters with the same
 	// event, and only a plain positive decimal counts as a hero.
-	queries := convarQueries{waiting: map[uint64]func(string, ConvarMiss){}}
+	var queries convarQueries
 	answer := &ConvarAnsweredEvent{Query: 4, Value: "15"}
-	queries.waiting[4] = func(value string, miss ConvarMiss) {
+	queries.add(4, func(value string, miss ConvarMiss) {
 		misses = append(misses, miss)
 		_ = queries.ConvarAnswered(answer)
-	}
+	})
 	_ = queries.ConvarAnswered(answer)
 	_ = queries.ConvarAnswered(&ConvarAnsweredEvent{Query: 4, Miss: ConvarMissTimeout})
 	if !slices.Equal(misses, []ConvarMiss{ConvarMissUnavailable, ConvarMissNone}) {

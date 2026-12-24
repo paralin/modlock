@@ -2,10 +2,33 @@ package mod
 
 import "time"
 
+// pending holds the callback of each request the host accepted, by the number
+// the host gave it, until the request ends.
+type pending[F any] struct {
+	// waiting maps a request's number to its callback.
+	waiting map[uint64]F
+}
+
+// add keeps the callback of a request the host accepted.
+func (p *pending[F]) add(request uint64, done F) {
+	if p.waiting == nil {
+		p.waiting = map[uint64]F{}
+	}
+	p.waiting[request] = done
+}
+
+// claim takes a request's callback, and is false for a request that already
+// ended. The callback leaves the map before it runs, so one that delivers the
+// same end again finds nothing, and each request ends once.
+func (p *pending[F]) claim(request uint64) (F, bool) {
+	done, ok := p.waiting[request]
+	delete(p.waiting, request)
+	return done, ok
+}
+
 // serviceCalls owns pending host-service completions, separate from inbound services.
 type serviceCalls struct {
-	// waiting maps a started call number to its completion callback.
-	waiting map[uint64]func(reply []byte, err error)
+	pending[func(reply []byte, err error)]
 }
 
 // calls holds the default module's pending service calls.
@@ -20,28 +43,22 @@ func (c *serviceCalls) start(service, method string, payload []byte, timeout tim
 		After(0, func() { done(nil, &ServiceError{Failure: ServiceFailureUnavailable, Message: err.Error()}) })
 		return
 	}
-
-	// Keep the completion only after the host accepted the call.
-	if c.waiting == nil {
-		c.waiting = map[uint64]func([]byte, error){}
-	}
-	c.waiting[call] = done
+	c.add(call, done)
 }
 
 // ServiceReplied ends one started service call.
-func (h *serviceCalls) ServiceReplied(event *ServiceRepliedEvent) error {
-	// Claim the completion before invoking code that can reenter delivery.
-	done, ok := h.waiting[event.GetCall()]
+func (c *serviceCalls) ServiceReplied(event *ServiceRepliedEvent) error {
+	// Skip a call that already ended.
+	done, ok := c.claim(event.GetCall())
 	if !ok {
 		return nil
 	}
-	delete(h.waiting, event.GetCall())
+
+	// Run the callback with the reply, or with why there is none.
 	if event.GetFailure() != ServiceFailureNone {
 		done(nil, &ServiceError{Failure: event.GetFailure(), Message: event.GetError()})
 		return nil
 	}
-
-	// Deliver the successful reply with its original payload.
 	done(event.GetPayload(), nil)
 	return nil
 }
