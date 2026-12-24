@@ -680,11 +680,15 @@ export class DomPanel implements Panel {
     parent.element.append(this.element)
   }
 
+  // Moving an element ends its running transitions, even to where it already
+  // stands. The game's panels keep theirs, so a child in place stays put.
   MoveChildBefore(child: DomPanel, before: DomPanel) {
+    if (child.element.nextSibling === before.element) return
     this.element.insertBefore(child.element, before.element)
   }
 
   MoveChildAfter(child: DomPanel, after: DomPanel) {
+    if (after.element.nextSibling === child.element) return
     after.element.after(child.element)
   }
 
@@ -793,6 +797,7 @@ export class DomPanel implements Panel {
     this.element.style.backgroundImage = path
       ? `url(${JSON.stringify(path)})`
       : ''
+    wash(this.element)
   }
 
   /**
@@ -1325,7 +1330,10 @@ export const domPanorama = {
     console.debug(...values)
   },
   Schedule(seconds: number, callback: () => void) {
-    setTimeout(callback, seconds * 1000)
+    // The game runs a callback for the next frame after it draws this one, so
+    // wait for the page to paint, or a style set now never eases to the next.
+    if (seconds > 0) setTimeout(callback, seconds * 1000)
+    else requestAnimationFrame(() => requestAnimationFrame(callback))
   },
 } satisfies Panorama
 
@@ -1783,6 +1791,9 @@ function applyStyle(element: HTMLElement, kebab: string, value: string): void {
       return
     }
     case 'washColor':
+      element.dataset.wash = value
+      wash(element)
+      return
     case 'soundOut':
       return
     case 'margin':
@@ -1970,4 +1981,22 @@ function colorStops(stops: string): string {
           : `${color.trim()} ${Number(at) * 100}%`,
     )
     .join(', ')
+}
+
+/**
+ * wash multiplies an image by its panel's wash color, as Panorama tints one,
+ * and keeps the image's own transparency. A panel with no image, or whose
+ * color is none, draws as it is.
+ */
+function wash(element: HTMLElement): void {
+  // Take the tint only where there is an image to tint.
+  const { style, dataset } = element
+  const color = dataset.wash === 'none' ? '' : (dataset.wash ?? '')
+  const image = color ? style.backgroundImage : ''
+
+  // The color stands in for the background, so take it away with the tint.
+  if (image || style.backgroundBlendMode) style.backgroundColor = color
+  style.backgroundBlendMode = image ? 'multiply' : ''
+  style.maskImage = image
+  style.maskSize = image ? '100% 100%' : ''
 }

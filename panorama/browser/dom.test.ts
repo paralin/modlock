@@ -308,3 +308,54 @@ test('a created ContextMenuManager is inside the stage', () => {
   expect(menu.GetParent()?.id).toBe('ContextMenuManager')
   expect(menu.GetParent()?.element.parentElement).toBe(stage)
 })
+
+test('a child already in place is not moved', () => {
+  document.body.replaceChildren()
+  const parent = new Panel('Panel', 'parent')
+  const [first, second] = [new Panel('Panel', 'a'), new Panel('Panel', 'b')]
+  first.SetParent(parent)
+  second.SetParent(parent)
+  document.body.append(parent.element)
+
+  // Moving an element ends its transitions, so watch for the move itself.
+  const observer = new MutationObserver(() => {})
+  observer.observe(parent.element, { childList: true })
+  parent.MoveChildAfter(second, first)
+  parent.MoveChildBefore(first, second)
+  expect(observer.takeRecords()).toHaveLength(0)
+
+  // A real change of order still moves it.
+  parent.MoveChildAfter(first, second)
+  expect(parent.Children().map(({ id }) => id)).toEqual(['b', 'a'])
+  observer.disconnect()
+})
+
+test('a wash color tints the image and keeps its shape', () => {
+  const image = new Panel('Image', 'image')
+  image.style.washColor = '#6dffc0'
+  expect(image.element.style.maskImage).toBe('')
+
+  // The image may come after the color, and the tint covers only the image.
+  image.SetImage('/images/star.png')
+  const { style } = image.element
+  expect(style.backgroundBlendMode).toBe('multiply')
+  expect(style.maskImage).toContain('star.png')
+
+  // The renderer clears a color by writing none, and the image stays.
+  image.style.washColor = 'none'
+  expect([style.maskImage, style.backgroundColor]).toEqual(['', ''])
+  expect(style.backgroundImage).toContain('star.png')
+})
+
+test('a callback for the next frame waits for a paint', async () => {
+  // Record the order: the frame that paints comes before the callback.
+  const order: string[] = []
+  await new Promise<void>((done) => {
+    domPanorama.Schedule(0, () => {
+      order.push('callback')
+      done()
+    })
+    requestAnimationFrame(() => order.push('paint'))
+  })
+  expect(order).toEqual(['paint', 'callback'])
+})
