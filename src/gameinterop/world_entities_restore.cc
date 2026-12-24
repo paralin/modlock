@@ -1,7 +1,7 @@
-#include <cmath>
 #include <optional>
 #include <vector>
 
+#include "finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/world_entities.h"
@@ -27,25 +27,46 @@ float DistanceSquared(const std::array<float, 3>& a, const std::array<float, 3>&
   return result;
 }
 
+// Claim gives a living structure to the first target it matches that has none,
+// and reports whether there was one. Retained holds each target's structure.
+bool Claim(const WorldEntities::Sample& sample, std::span<const WorldEntities::Target> targets,
+           std::vector<std::optional<uint32_t>>& retained) {
+  const auto& state = sample.state;
+  if (!IsStructure(state.designer_name) || state.health <= 0) {
+    return false;
+  }
+  for (size_t i = 0; i < targets.size(); ++i) {
+    const auto& target = targets[i];
+    if (!retained[i] && target.designer_name == state.designer_name && target.team == state.team &&
+        target.subclass_id == state.subclass_id &&
+        DistanceSquared(target.position, state.position) < kRetainDistance * kRetainDistance) {
+      retained[i] = sample.handle;
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
-std::expected<void, std::string> WorldEntities::Restore(std::span<const Target> targets) {
-  // Forget the last restore.
-  pending_.clear();
+std::expected<void, std::string> WorldEntities::CheckRestored(const Target& target) const {
+  if (!IsRestoredNpc(target.designer_name) || !target.subclass_id || target.health <= 0 ||
+      target.max_health <= 0 || target.team < 0 || target.team > kMaxTeam ||
+      !calls_.definition(kEveryScope, target.subclass_id)) {
+    return std::unexpected("unsupported NPC target: " + target.designer_name);
+  }
+  if (!AllFinite(target.position) || !AllFinite(target.facing) || !AllFinite(target.velocity)) {
+    return std::unexpected("NPC target motion is nonfinite");
+  }
+  return {};
+}
 
+std::expected<void, std::string> WorldEntities::Restore(std::span<const Target> targets) {
   // Validate every target and definition before removing any existing world state.
+  pending_.clear();
   for (const auto& target : targets) {
-    if (!IsRestoredNpc(target.designer_name) || !target.subclass_id || target.health <= 0 ||
-        target.max_health <= 0 || target.team < 0 || target.team > kMaxTeam ||
-        !calls_.definition(-1, target.subclass_id)) {
-      return std::unexpected("unsupported NPC target: " + target.designer_name);
-    }
-    for (const auto& vector : {target.position, target.facing, target.velocity}) {
-      for (float value : vector) {
-        if (!std::isfinite(value)) {
-          return std::unexpected("NPC target motion is nonfinite");
-        }
-      }
+    if (auto checked = CheckRestored(target); !checked) {
+      return checked;
     }
   }
 
@@ -56,7 +77,6 @@ std::expected<void, std::string> WorldEntities::Restore(std::span<const Target> 
   }
   std::vector<std::optional<uint32_t>> retained(targets.size());
   for (void* entity : EntityInstances(*system)) {
-    // Keep a live structure that matches an unclaimed target; remove the rest.
     const auto name = DesignerName(entity);
     if (!IsRestoredNpc(name)) {
       continue;
@@ -65,21 +85,7 @@ std::expected<void, std::string> WorldEntities::Restore(std::span<const Target> 
     if (!sample) {
       return std::unexpected(sample.error());
     }
-    bool keep = false;
-    if (IsStructure(name) && sample->state.health > 0) {
-      for (size_t i = 0; i < targets.size(); ++i) {
-        const auto& target = targets[i];
-        if (!retained[i] && target.designer_name == name && target.team == sample->state.team &&
-            target.subclass_id == sample->state.subclass_id &&
-            DistanceSquared(target.position, sample->state.position) <
-                kRetainDistance * kRetainDistance) {
-          retained[i] = sample->handle;
-          keep = true;
-          break;
-        }
-      }
-    }
-    if (!keep) {
+    if (!Claim(*sample, targets, retained)) {
       calls_.remove(entity);
     }
   }

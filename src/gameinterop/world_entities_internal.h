@@ -2,12 +2,17 @@
 
 // Helpers WorldEntities shares across its files.
 
+#include <cstdint>
 #include <string_view>
 
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::gameinterop {
+
+// kEveryScope is SUBCLASS_SCOPE_NONE, which looks a game data entry up in
+// every scope.
+inline constexpr int32_t kEveryScope = -1;
 
 // IsStructure reports whether name is a lane structure: a guardian, a walker,
 // a base guardian or a base sentry.

@@ -1,11 +1,11 @@
 #include <algorithm>
-#include <cmath>
 #include <iterator>
 #include <string_view>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
+#include "finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/world_entities.h"
 #include "world_entities_internal.h"
@@ -61,6 +61,18 @@ constexpr Unmade kUnmade[] = {
 std::string_view UnmadeNeed(std::string_view name) {
   const auto* found = std::ranges::find(kUnmade, name, &Unmade::name);
   return found == std::end(kUnmade) ? std::string_view{} : found->need;
+}
+
+// CheckText refuses a key value whose text is past the encoder's limit: once
+// networked it stops the server at the next network pack.
+std::expected<void, std::string> CheckText(const EntityKeyValue& pair) {
+  const auto* text = std::get_if<std::string_view>(&pair.value);
+  if (text && text->size() > WorldEntities::kMaxKeyValueText) {
+    return std::unexpected("key value " + std::string(pair.key) + " is " +
+                           std::to_string(text->size()) + " characters; at most " +
+                           std::to_string(WorldEntities::kMaxKeyValueText) + " can be networked");
+  }
+  return {};
 }
 
 }  // namespace
@@ -150,57 +162,52 @@ std::expected<uint32_t, std::string> WorldEntities::Spawn(const Target& target,
   return *handle;
 }
 
+std::expected<void, std::string> WorldEntities::CheckClass(const std::string& designer_name) const {
+  // Find the schema class of the entities with this name.
+  const auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
+  void* entity_class = calls_.find_class(*system, designer_name.c_str(), nullptr);
+  if (!entity_class) {
+    return std::unexpected("the server has no entity " + designer_name);
+  }
+  const auto schema = SchemaClassOfEntityClass(entity_class, ReadLive);
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
+
+  // A hero holds its abilities, items and weapons. One created alone crashes
+  // the server once it is removed or thinks.
+  if (SchemaClassDerivesFrom(*schema, "CCitadelBaseAbility")) {
+    return std::unexpected(designer_name +
+                           " is an ability, which only a hero holds: give it with GiveItem or "
+                           "ReplaceAbility");
+  }
+  return {};
+}
+
 std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
     const Target& target, std::span<const EntityKeyValue> key_values, const Prepare& prepare) {
-  // Refuse an unnamed or misplaced entity.
+  // Refuse an unnamed or misplaced entity, one whose text cannot be networked,
+  // and one that crashes the server when created alone, before it exists.
   if (target.designer_name.empty()) {
     return std::unexpected("an entity needs a designer name");
   }
-  for (const auto& vector : {target.position, target.facing}) {
-    for (float value : vector) {
-      if (!std::isfinite(value)) {
-        return std::unexpected("entity placement is nonfinite");
-      }
-    }
+  if (!AllFinite(target.position) || !AllFinite(target.facing)) {
+    return std::unexpected("entity placement is nonfinite");
   }
-
-  // A networked string past the encoder's limit stops the server at the next
-  // network pack, so a long text value is refused before the entity exists.
   for (const auto& pair : key_values) {
-    const auto* text = std::get_if<std::string_view>(&pair.value);
-    if (text && text->size() > kMaxKeyValueText) {
-      return std::unexpected("key value " + std::string(pair.key) + " is " +
-                             std::to_string(text->size()) + " characters; at most " +
-                             std::to_string(kMaxKeyValueText) + " can be networked");
+    if (auto checked = CheckText(pair); !checked) {
+      return std::unexpected(checked.error());
     }
   }
-
-  // Some entities crash the server when created alone; they are refused
-  // before they exist.
   if (const auto need = UnmadeNeed(target.designer_name); !need.empty()) {
     return std::unexpected(target.designer_name +
                            " crashes the server when created alone: it needs " + std::string(need));
   }
-
-  // A hero holds its abilities, items and weapons. One created alone crashes
-  // the server once it is removed or thinks, so it is refused before it
-  // exists.
-  auto system = calls_.entity_system();
-  if (!system) {
-    return std::unexpected(system.error());
-  }
-  void* entity_class = calls_.find_class(*system, target.designer_name.c_str(), nullptr);
-  if (!entity_class) {
-    return std::unexpected("the server has no entity " + target.designer_name);
-  }
-  auto schema = SchemaClassOfEntityClass(entity_class, ReadLive);
-  if (!schema) {
-    return std::unexpected(schema.error());
-  }
-  if (SchemaClassDerivesFrom(*schema, "CCitadelBaseAbility")) {
-    return std::unexpected(target.designer_name +
-                           " is an ability, which only a hero holds: give it with GiveItem or "
-                           "ReplaceAbility");
+  if (auto checked = CheckClass(target.designer_name); !checked) {
+    return std::unexpected(checked.error());
   }
 
   // Create it and read its handle.

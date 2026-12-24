@@ -217,45 +217,35 @@ std::expected<void, std::string> WorldEntities::Apply(void* entity, const Target
   return {};
 }
 
-std::expected<void*, std::string> WorldEntities::Create(const Target& target,
-                                                        std::span<const EntityKeyValue> key_values,
-                                                        const Prepare& prepare) {
-  // Resolve the entity system and the subclass definition.
-  auto system = calls_.entity_system();
-  if (!system) {
-    return std::unexpected(system.error());
-  }
+std::expected<WorldEntities::Subclass, std::string> WorldEntities::SubclassOf(
+    const Target& target) const {
   // Without a subclass, use the game data entry named for the class when one
   // exists: classes such as citadel_hideout_ball read theirs while spawning
   // and fault on a null entry.
-  uint32_t subclass_id = target.subclass_id ? target.subclass_id : SubclassId(target.designer_name);
-  // Scope -1, SUBCLASS_SCOPE_NONE, searches every scope.
-  void* definition = calls_.definition(-1, subclass_id);
-  if (!definition) {
-    if (target.subclass_id) {
-      return std::unexpected("entity subclass is absent from this game build");
-    }
-    const auto* subclassed =
-        std::ranges::find(kSubclassed, target.designer_name, &Subclassed::name);
-    if (subclassed != std::end(kSubclassed)) {
-      return std::unexpected(target.designer_name +
-                             " crashes the server without a subclass, such as " +
-                             std::string(subclassed->example));
-    }
-    subclass_id = 0;
+  const uint32_t id = target.subclass_id ? target.subclass_id : SubclassId(target.designer_name);
+  if (void* definition = calls_.definition(kEveryScope, id)) {
+    return Subclass{id, definition};
   }
-
-  // Create the entity.
-  void* entity = calls_.create(nullptr, target.designer_name.c_str(), -1);
-  if (!entity) {
-    return std::unexpected("the server cannot create " + target.designer_name);
+  if (target.subclass_id) {
+    return std::unexpected("entity subclass is absent from this game build");
   }
+  const auto* subclassed = std::ranges::find(kSubclassed, target.designer_name, &Subclassed::name);
+  if (subclassed != std::end(kSubclassed)) {
+    return std::unexpected(target.designer_name +
+                           " crashes the server without a subclass, such as " +
+                           std::string(subclassed->example));
+  }
+  return Subclass{};
+}
 
+std::expected<uint32_t, std::string> WorldEntities::Outfit(void* entity, const Target& target,
+                                                           const Subclass& subclass,
+                                                           const Prepare& prepare) const {
   // Native CBaseEntity::CreateByDesignerName installs this subclass pair before
   // Spawn. The VData pointer follows the four-byte schema token without padding.
-  if (subclass_id) {
-    WriteAt(entity, calls_.offsets.subclass, subclass_id);
-    WriteAt(entity, calls_.offsets.subclass + sizeof(uint32_t), definition);
+  if (subclass.id) {
+    WriteAt(entity, calls_.offsets.subclass, subclass.id);
+    WriteAt(entity, calls_.offsets.subclass + sizeof(uint32_t), subclass.definition);
   }
 
   // Set its team, its lane and the caller's preparation.
@@ -263,14 +253,12 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
   if (target.lane) {
     const auto lane = LaneOffset(entity);
     if (!lane) {
-      calls_.remove(entity);
       return std::unexpected(target.designer_name + " walks no lane");
     }
     WriteAt(entity, *lane, *target.lane);
   }
   if (prepare) {
     if (auto prepared = prepare(entity); !prepared) {
-      calls_.remove(entity);
       return std::unexpected(prepared.error());
     }
   }
@@ -279,17 +267,41 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
   TeleportEntity(entity, target.position, target.facing, target.velocity);
   const auto handle = ReferenceHandleOf(entity);
   if (!handle) {
-    calls_.remove(entity);
     return std::unexpected(target.designer_name + " has no native identity");
   }
+  return *handle;
+}
 
-  // Build its key values, with a world text panel's defaults.
+std::expected<void*, std::string> WorldEntities::Create(const Target& target,
+                                                        std::span<const EntityKeyValue> key_values,
+                                                        const Prepare& prepare) {
+  // Create the entity.
+  const auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
+  const auto subclass = SubclassOf(target);
+  if (!subclass) {
+    return std::unexpected(subclass.error());
+  }
+  void* entity = calls_.create(nullptr, target.designer_name.c_str(), -1);
+  if (!entity) {
+    return std::unexpected("the server cannot create " + target.designer_name);
+  }
+
+  // Outfit it and build its key values, with a world text panel's defaults. One
+  // that fails here never spawns.
+  const auto handle = Outfit(entity, target, *subclass, prepare);
+  if (!handle) {
+    calls_.remove(entity);
+    return std::unexpected(handle.error());
+  }
   std::vector<EntityKeyValue> panel_values;
   if (target.designer_name == kWorldTextPanel) {
     panel_values = WithWorldTextPanelDefaults(key_values);
     key_values = panel_values;
   }
-  auto built = BuildEntityKeyValues(calls_.key_values, key_values);
+  const auto built = BuildEntityKeyValues(calls_.key_values, key_values);
   if (!built) {
     calls_.remove(entity);
     return std::unexpected(target.designer_name + " key values: " + built.error());

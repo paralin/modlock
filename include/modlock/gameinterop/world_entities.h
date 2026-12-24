@@ -192,9 +192,29 @@ class MODLOCK_API WorldEntities {
   void* NextBelow(const void* root, void* node) const;
   // OwnerOf returns the handle of the entity that owns node, if it lives.
   std::optional<uint32_t> OwnerOf(const void* node) const;
+  // CheckRestored refuses a target Restore cannot place.
+  std::expected<void, std::string> CheckRestored(const Target& target) const;
+  // CheckClass refuses a designer name the server does not know, or one that
+  // names an ability, which crashes the server when created alone.
+  std::expected<void, std::string> CheckClass(const std::string& designer_name) const;
   // LaneOffset returns where an entity whose class walks a lane, such as a
   // trooper, stores it, or nullopt for one that walks none.
   std::optional<size_t> LaneOffset(void* entity) const;
+
+  // Subclass is an entity's game data entry; id 0 is none.
+  struct Subclass {
+    uint32_t id;
+    void* definition;
+  };
+
+  // SubclassOf returns the entry target names, or the one named for its class.
+  std::expected<Subclass, std::string> SubclassOf(const Target& target) const;
+  // Outfit gives an entity that has not spawned its subclass, team, lane and
+  // placement, and what prepare adds, and returns its handle.
+  std::expected<uint32_t, std::string> Outfit(void* entity, const Target& target,
+                                              const Subclass& subclass,
+                                              const Prepare& prepare) const;
+  // Create creates one entity, spawns it and returns it.
   std::expected<void*, std::string> Create(const Target& target,
                                            std::span<const EntityKeyValue> key_values = {},
                                            const Prepare& prepare = {});
