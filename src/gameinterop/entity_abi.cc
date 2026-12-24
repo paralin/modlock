@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "schema_layout.h"
@@ -38,8 +39,7 @@ std::string_view IdentityString(void* entity, size_t offset, size_t limit, Accep
   if (identity == nullptr) {
     return {};
   }
-  const char* text = nullptr;
-  std::memcpy(&text, identity + offset, sizeof(text));
+  const auto text = ReadAt<const char*>(identity, offset);
   if (text == nullptr) {
     return {};
   }
@@ -91,17 +91,10 @@ void* NetworkStateNotificationOf(void* entity) {
   return table ? table[*slot] : nullptr;
 }
 
-// ReadPointer loads one aligned pointer from a live game object.
-void* ReadPointer(const void* base, size_t offset) {
-  void* value = nullptr;
-  std::memcpy(&value, static_cast<const uint8_t*>(base) + offset, sizeof(value));
-  return value;
-}
-
 // VtableCall dispatches one recorded vtable slot on instance.
 template <typename Fn>
 Fn VtableCall(void* instance, size_t slot) {
-  void* vtable = ReadPointer(instance, 0);
+  void* vtable = ReadAt<void*>(instance, 0);
   return reinterpret_cast<Fn>(static_cast<void**>(vtable)[slot]);
 }
 
@@ -208,7 +201,7 @@ void SetEntityVelocity(void* entity, const std::array<float, 3>& velocity) {
 }
 
 void* IdentityOf(void* entity) {
-  return entity == nullptr ? nullptr : ReadPointer(entity, kIdentityOffset);
+  return entity == nullptr ? nullptr : ReadAt<void*>(entity, kIdentityOffset);
 }
 
 std::string_view DesignerName(void* entity) {
@@ -227,15 +220,13 @@ std::string_view EntityName(void* entity) {
 std::optional<uint32_t> ReferenceHandleOf(void* entity) {
   // Read the identity, which must point back at the entity.
   auto* identity = static_cast<const uint8_t*>(IdentityOf(entity));
-  if (identity == nullptr || ReadPointer(identity, 0) != entity) {
+  if (identity == nullptr || ReadAt<void*>(identity, 0) != entity) {
     return std::nullopt;
   }
 
   // A deleted or deleting entity has no handle.
-  uint32_t stored = 0;
-  uint32_t flags = 0;
-  std::memcpy(&stored, identity + kIdentityEHandleOffset, sizeof(stored));
-  std::memcpy(&flags, identity + kIdentityFlagsOffset, sizeof(flags));
+  const auto stored = ReadAt<uint32_t>(identity, kIdentityEHandleOffset);
+  const auto flags = ReadAt<uint32_t>(identity, kIdentityFlagsOffset);
   return LiveHandleOf(stored, flags);
 }
 
@@ -277,7 +268,7 @@ std::expected<void*, std::string> EntitySystemFromResourceService(void* resource
   if (resource_service == nullptr) {
     return std::unexpected("the resource service instance is not resolved yet");
   }
-  return ReadPointer(resource_service, kResourceServiceEntitySystemOffset);
+  return ReadAt<void*>(resource_service, kResourceServiceEntitySystemOffset);
 }
 
 std::vector<void*> EntityInstances(void* entity_system) {
@@ -291,14 +282,14 @@ std::vector<void*> EntityInstances(void* entity_system) {
   // Each of its 64 chunks contains 512 CEntityIdentity records of 0x70 bytes.
   const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
   for (uint32_t chunk = 0; chunk < kMaxEntityLists; ++chunk) {
-    const auto* entries = static_cast<const uint8_t*>(ReadPointer(chunks, chunk * sizeof(void*)));
+    const auto* entries = static_cast<const uint8_t*>(ReadAt<void*>(chunks, chunk * sizeof(void*)));
     if (!entries) {
       continue;
     }
     for (uint32_t index = 0; index < 512; ++index) {
       // Each live entry whose handle matches its index is an instance.
       const auto* identity = entries + index * 0x70;
-      void* instance = ReadPointer(identity, 0);
+      void* instance = ReadAt<void*>(identity, 0);
       if (!instance || IdentityOf(instance) != identity) {
         continue;
       }
@@ -321,14 +312,14 @@ void* EntityInstance(void* entity_system, uint32_t handle) {
   const uint32_t index = handle & 0x7FFF;
   const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
   const auto* chunk =
-      static_cast<const uint8_t*>(ReadPointer(chunks, (index / 512) * sizeof(void*)));
+      static_cast<const uint8_t*>(ReadAt<void*>(chunks, (index / 512) * sizeof(void*)));
   if (!chunk) {
     return nullptr;
   }
 
   // The identity must point at a live entity holding this handle.
   const auto* identity = chunk + (index % 512) * 0x70;
-  void* instance = ReadPointer(identity, 0);
+  void* instance = ReadAt<void*>(identity, 0);
   if (!instance || IdentityOf(instance) != identity || ReferenceHandleOf(instance) != handle) {
     return nullptr;
   }
@@ -350,8 +341,7 @@ void TraceResourceService(void* resource_service) {
   const auto* service = static_cast<const unsigned char*>(resource_service);
   std::fprintf(stderr, "[modlock] interop trace: resource_service=%p\n", resource_service);
   for (size_t offset = 0; offset < 0x100; offset += sizeof(void*)) {
-    void* value = nullptr;
-    std::memcpy(&value, service + offset, sizeof(value));
+    const auto value = ReadAt<void*>(service, offset);
     std::fprintf(stderr, "[modlock] interop trace: service+0x%02zx = %p\n", offset, value);
   }
   std::fflush(stderr);

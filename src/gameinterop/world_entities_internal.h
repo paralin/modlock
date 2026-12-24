@@ -2,34 +2,12 @@
 
 // Helpers WorldEntities shares across its files.
 
-#include <cstddef>
-#include <cstring>
 #include <string_view>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::gameinterop {
-
-// ReadAt copies a T from offset bytes into instance.
-template <typename T>
-inline T ReadAt(const void* instance, size_t offset) {
-  T value{};
-  std::memcpy(&value, static_cast<const unsigned char*>(instance) + offset, sizeof(value));
-  return value;
-}
-
-// ReadLive reads memory of a live entity or of the engine's class tables,
-// which the game keeps mapped while WorldEntities runs.
-inline bool ReadLive(const void* source, void* out, size_t size) {
-  std::memcpy(out, source, size);
-  return true;
-}
-
-// WriteAt copies value to offset bytes into instance.
-template <typename T>
-inline void WriteAt(void* instance, size_t offset, const T& value) {
-  std::memcpy(static_cast<unsigned char*>(instance) + offset, &value, sizeof(value));
-}
 
 // IsStructure reports whether name is a lane structure: a guardian, a walker,
 // a base guardian or a base sentry.

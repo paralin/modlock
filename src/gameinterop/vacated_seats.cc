@@ -1,9 +1,9 @@
 #include "modlock/gameinterop/vacated_seats.h"
 
 #include <cstdio>
-#include <cstring>
 #include <utility>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "pawn_observer_internal.h"
@@ -106,12 +106,10 @@ std::optional<uint32_t> VacatedSeats::ClearSlot(int32_t slot) {
   // Kill its hero if it stands. A dead hero draws nothing and casts nothing;
   // removing one would leave its abilities and items networked, which closes
   // clients.
-  uint32_t hero = kInvalidEHandleIndex;
-  std::memcpy(&hero, static_cast<const unsigned char*>(controller) + hero_offset_, sizeof(hero));
+  const auto hero = ReadAt<uint32_t>(controller, hero_offset_);
   const char* outcome = "no hero";
   if (void* pawn = EntityInstance(*system, hero)) {
-    int32_t health = 0;
-    std::memcpy(&health, static_cast<const unsigned char*>(pawn) + health_offset_, sizeof(health));
+    const auto health = ReadAt<int32_t>(pawn, health_offset_);
     outcome = "hero killed";
     if (health > 0) {
       if (auto killed = damage_->Kill(pawn); !killed) {

@@ -1,7 +1,8 @@
 #include "modlock/gameinterop/player_selection.h"
 
 #include <cstdint>
-#include <cstring>
+
+#include "live_memory.h"
 
 namespace modlock::gameinterop {
 
@@ -61,10 +62,8 @@ std::expected<ChangeTeamKeepingHero, std::string> ResolveChangeTeamKeepingHero(
   // The matched wrapper clears and restores one controller flag. Both stores
   // must name the same byte before the pawn transition can share its guard.
   const auto* code = static_cast<const unsigned char*>(*target);
-  uint32_t clear = 0;
-  uint32_t restore = 0;
-  std::memcpy(&clear, code + 14, sizeof(clear));
-  std::memcpy(&restore, code + 27, sizeof(restore));
+  const auto clear = ReadAt<uint32_t>(code, 14);
+  const auto restore = ReadAt<uint32_t>(code, 27);
   if (clear != restore) {
     return std::unexpected("keep-hero wrapper uses different controller flags");
   }

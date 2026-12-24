@@ -7,6 +7,8 @@
 #include <windows.h>
 #endif
 
+#include "live_memory.h"
+
 namespace modlock::gameinterop {
 namespace {
 
@@ -24,8 +26,7 @@ std::uint32_t MurmurHash2(const unsigned char* data, size_t length, std::uint32_
   size_t position = 0;
   while (length - position >= 4) {
     // Mix in each four-byte block.
-    std::uint32_t k;
-    std::memcpy(&k, data + position, sizeof(k));
+    auto k = ReadAt<std::uint32_t>(data, position);
     k *= m;
     k ^= k >> r;
     k *= m;

@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <utility>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -64,18 +64,6 @@ bool g_reported_bare = false;
 const void* g_angles_vtable = nullptr;
 alignas(8) std::array<std::byte, kAnglesSize> g_lent{};
 
-template <typename T>
-T Load(const std::byte* base, size_t offset) {
-  T value;
-  std::memcpy(&value, base + offset, sizeof(value));
-  return value;
-}
-
-template <typename T>
-void Store(std::byte* base, size_t offset, const T& value) {
-  std::memcpy(base + offset, &value, sizeof(value));
-}
-
 // Write puts the drive's controls in one command. A bot's brain builds its
 // base message on its first tick; a command without one keeps its own axes and
 // view this tick.
@@ -84,30 +72,30 @@ void Write(std::byte* command, const CommandHook::Command& drive, uint64_t& last
   // Write the held and pressed buttons.
   const uint64_t held = drive.held | drive.pressed;
   const std::array<uint64_t, 3> buttons{held, (held ^ last_held) | drive.pressed, 0};
-  Store(command, kCommandButtons, buttons);
+  WriteAt(command, kCommandButtons, buttons);
   last_held = held;
 
   // Write the axes and view into the base message.
-  auto* base = Load<std::byte*>(command, kCommandBase);
+  auto* base = ReadAt<std::byte*>(command, kCommandBase);
   if (!base) {
     if (!std::exchange(g_reported_bare, true)) {
       std::fprintf(stderr, "[modlock] bot drive: a command arrived without movement fields\n");
     }
     return;
   }
-  Store(command, kCommandHasBits, Load<uint32_t>(command, kCommandHasBits) | 1u);
-  Store(base, kBaseHasBits, Load<uint32_t>(base, kBaseHasBits) | kBaseAxesBits);
-  Store(base, kBaseForward, drive.forward);
-  Store(base, kBaseLeft, drive.left);
-  auto* angles = Load<std::byte*>(base, kBaseAngles);
+  WriteAt(command, kCommandHasBits, ReadAt<uint32_t>(command, kCommandHasBits) | 1u);
+  WriteAt(base, kBaseHasBits, ReadAt<uint32_t>(base, kBaseHasBits) | kBaseAxesBits);
+  WriteAt(base, kBaseForward, drive.forward);
+  WriteAt(base, kBaseLeft, drive.left);
+  auto* angles = ReadAt<std::byte*>(base, kBaseAngles);
   if (!angles && lent) {
     angles = lent;
-    Store(base, kBaseAngles, angles);
-    Store(base, kBaseHasBits, Load<uint32_t>(base, kBaseHasBits) | kBaseAnglesBit);
+    WriteAt(base, kBaseAngles, angles);
+    WriteAt(base, kBaseHasBits, ReadAt<uint32_t>(base, kBaseHasBits) | kBaseAnglesBit);
   }
   if (angles) {
-    Store(angles, kAnglesHasBits, Load<uint32_t>(angles, kAnglesHasBits) | kAnglesXyzBits);
-    Store(angles, kAnglesXyz, drive.angles);
+    WriteAt(angles, kAnglesHasBits, ReadAt<uint32_t>(angles, kAnglesHasBits) | kAnglesXyzBits);
+    WriteAt(angles, kAnglesXyz, drive.angles);
   }
 }
 
@@ -115,11 +103,11 @@ void Write(std::byte* command, const CommandHook::Command& drive, uint64_t& last
 std::optional<std::array<float, 3>> Camera(const std::byte* commands, int count) {
   for (int i = count - 1; i >= 0; --i) {
     const auto* command = commands + static_cast<size_t>(i) * kCommandStride;
-    if (!(Load<uint32_t>(command, kCommandHasBits) & kCameraBit)) {
+    if (!(ReadAt<uint32_t>(command, kCommandHasBits) & kCameraBit)) {
       continue;
     }
-    if (const auto* vector = Load<const std::byte*>(command, kCommandCamera)) {
-      return Load<std::array<float, 3>>(vector, kVectorXyz);
+    if (const auto* vector = ReadAt<const std::byte*>(command, kCommandCamera)) {
+      return ReadAt<std::array<float, 3>>(vector, kVectorXyz);
     }
   }
   return std::nullopt;
@@ -131,7 +119,7 @@ void Observe(int32_t slot, std::byte* commands, int count) {
   uint64_t pressed = 0;
   uint64_t released = 0;
   for (int i = 0; i < count; ++i) {
-    const auto buttons = Load<std::array<uint64_t, 3>>(
+    const auto buttons = ReadAt<std::array<uint64_t, 3>>(
         commands + static_cast<size_t>(i) * kCommandStride, kCommandButtons);
     pressed |= buttons[0] & buttons[1];
     released |= ~buttons[0] & buttons[1];
@@ -139,11 +127,11 @@ void Observe(int32_t slot, std::byte* commands, int count) {
   const uint64_t withheld = (*g_observe)(slot, pressed, released);
   for (int i = 0; withheld && i < count; ++i) {
     auto* command = commands + static_cast<size_t>(i) * kCommandStride;
-    auto buttons = Load<std::array<uint64_t, 3>>(command, kCommandButtons);
+    auto buttons = ReadAt<std::array<uint64_t, 3>>(command, kCommandButtons);
     for (auto& mask : buttons) {
       mask &= ~withheld;
     }
-    Store(command, kCommandButtons, buttons);
+    WriteAt(command, kCommandButtons, buttons);
   }
 }
 
@@ -157,7 +145,7 @@ int ProcessThunk(void* controller, std::byte* commands, int count, bool paused, 
       if (g_angles_vtable) {
         lent = g_lent.data();
         g_lent.fill(std::byte{});
-        Store(lent, 0, g_angles_vtable);
+        WriteAt(lent, 0, g_angles_vtable);
       }
       for (int i = 0; i < count; ++i) {
         Write(commands + static_cast<size_t>(i) * kCommandStride, *drive, g_held[slot], lent);
@@ -174,10 +162,10 @@ int ProcessThunk(void* controller, std::byte* commands, int count, bool paused, 
   // Take the lent view message back out, so the game never frees it.
   for (int i = 0; lent && i < count; ++i) {
     const auto* command = commands + static_cast<size_t>(i) * kCommandStride;
-    auto* base = Load<std::byte*>(command, kCommandBase);
-    if (base && Load<std::byte*>(base, kBaseAngles) == lent) {
-      Store(base, kBaseAngles, static_cast<std::byte*>(nullptr));
-      Store(base, kBaseHasBits, Load<uint32_t>(base, kBaseHasBits) & ~kBaseAnglesBit);
+    auto* base = ReadAt<std::byte*>(command, kCommandBase);
+    if (base && ReadAt<std::byte*>(base, kBaseAngles) == lent) {
+      WriteAt(base, kBaseAngles, static_cast<std::byte*>(nullptr));
+      WriteAt(base, kBaseHasBits, ReadAt<uint32_t>(base, kBaseHasBits) & ~kBaseAnglesBit);
     }
   }
   return result;

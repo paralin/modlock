@@ -1,10 +1,10 @@
 #include "modlock/gameinterop/transmit_hook.h"
 
-#include <cstring>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -64,9 +64,7 @@ void CheckTransmitThunk(void* self, void** infos, int info_count, void* union_bi
 }  // namespace
 
 int32_t TransmitSet::Slot() const {
-  int32_t slot = 0;
-  std::memcpy(&slot, static_cast<const uint8_t*>(info_) + kSlotOffset, sizeof(slot));
-  return slot;
+  return ReadAt<int32_t>(info_, kSlotOffset);
 }
 
 bool TransmitSet::FullUpdate() const {

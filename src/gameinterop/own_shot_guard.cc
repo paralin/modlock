@@ -3,6 +3,8 @@
 #include <cstring>
 #include <utility>
 
+#include "live_memory.h"
+
 #if defined(_WIN32)
 #include <safetyhook.hpp>
 #endif
@@ -36,8 +38,7 @@ void IgnoreShooter(void* bullet, const void* shot, uint64_t excluded) {
   if (excluded != 0 || fields[kBulletSeeksAllies] != 0 || fields[kBulletSkipsNoTeam] != 0) {
     return;
   }
-  uint32_t ignored = 0;
-  std::memcpy(&ignored, fields + kBulletIgnored, sizeof(ignored));
+  const auto ignored = ReadAt<uint32_t>(fields, kBulletIgnored);
   if (ignored == kNoEntity) {
     std::memcpy(fields + kBulletIgnored, static_cast<const unsigned char*>(shot) + kShotShooter,
                 sizeof(ignored));

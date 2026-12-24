@@ -10,6 +10,7 @@
 #include <optional>
 #include <unordered_map>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/native_memory.h"
 #include "modlock/gameinterop/pe_layout.h"
@@ -83,8 +84,7 @@ std::string_view LocatorClass(std::span<const uint8_t> bytes, size_t at) {
 
   // Its next word is the image offset of the type descriptor, which holds a
   // vtable pointer and a spare word before its NUL-terminated decorated name.
-  uint32_t descriptor = 0;
-  std::memcpy(&descriptor, bytes.data() + at + sizeof(kHead), sizeof(descriptor));
+  const auto descriptor = ReadAt<uint32_t>(bytes.data(), at + sizeof(kHead));
   const size_t name = size_t{descriptor} + 16;
   if (name >= bytes.size()) {
     return {};
@@ -161,8 +161,7 @@ TypeIndex::TypeIndex(const ModuleImage& image) {
   // range test skips the lookup for every pointer that cannot be one.
   for (size_t at = 0; at + sizeof(uint64_t) <= bytes.size(); at += sizeof(uint64_t)) {
     // Read the pointer and keep one that reaches a locator.
-    uint64_t pointer = 0;
-    std::memcpy(&pointer, bytes.data() + at, sizeof(pointer));
+    const auto pointer = ReadAt<uint64_t>(bytes.data(), at);
     if (pointer < lowest || pointer > highest) {
       continue;
     }

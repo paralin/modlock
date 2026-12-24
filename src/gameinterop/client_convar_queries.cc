@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/engine_server.h"
 #include "modlock/gameinterop/game_symbols.h"
@@ -175,9 +176,8 @@ int32_t SlotOfClient(const void* client) {
   if (!server || !client) {
     return -1;
   }
-  int32_t count = 0;
   const void* const* clients = nullptr;
-  std::memcpy(&count, server + kClientCountOffset, sizeof(count));
+  const auto count = ReadAt<int32_t>(server, kClientCountOffset);
   std::memcpy(&clients, server + kClientsOffset, sizeof(clients));
   if (!clients) {
     return -1;

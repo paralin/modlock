@@ -4,6 +4,7 @@
 #include <expected>
 #include <string>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/pawn_observer.h"
@@ -172,14 +173,7 @@ std::expected<UpgradeBonuses, UpgradeBonusMiss> UpgradeBonusModifier(void* pawn)
     if (!row) {
       continue;
     }
-    uintptr_t table = 0;
-    std::memcpy(&table, row, sizeof(table));
-    if (table != layout->table) {
-      continue;
-    }
-    void* owner = nullptr;
-    std::memcpy(&owner, row + layout->owner, sizeof(owner));
-    if (owner == pawn) {
+    if (ReadAt<uintptr_t>(row) == layout->table && ReadAt<void*>(row, layout->owner) == pawn) {
       return UpgradeBonuses{row, &*layout};
     }
   }
@@ -270,8 +264,7 @@ std::expected<void, std::string> RestorePawnUpgradeBonuses(void* pawn,
   for (size_t i = 0; i < values.size(); ++i) {
     // Write each changed value, notifying first.
     auto* field = bonuses->modifier + bonuses->layout->values[i];
-    float current;
-    std::memcpy(&current, field, sizeof(current));
+    const auto current = ReadAt<float>(field);
     if (current == values[i]) {
       continue;
     }

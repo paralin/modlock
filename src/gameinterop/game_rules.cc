@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 
@@ -181,8 +182,7 @@ std::expected<void, std::string> SetGameMode(NativeGameMode mode) {
   }
 
   // Find the proxy entity that sends the rules' fields, before writing one.
-  void* rules = nullptr;
-  std::memcpy(&rules, *current, sizeof(rules));
+  const auto rules = ReadAt<void*>(*current);
   if (!rules) {
     return std::unexpected("the game rules are not active");
   }
@@ -235,11 +235,9 @@ std::expected<GamePause, std::string> GamePause::Resolve(const ModuleImage& serv
     return std::unexpected(field.error());
   }
   constexpr size_t kPausedCmpDisplacement = 20;
-  uint32_t compared_offset = 0;
-  std::memcpy(&compared_offset,
-              server.image_bytes().data() + (reinterpret_cast<uintptr_t>(*toggle) - server.base()) +
-                  kPausedCmpDisplacement,
-              sizeof(compared_offset));
+  const auto compared_offset =
+      ReadAt<uint32_t>(server.image_bytes().data(), reinterpret_cast<uintptr_t>(*toggle) -
+                                                        server.base() + kPausedCmpDisplacement);
   if (field->offset != compared_offset || field->size < sizeof(uint8_t)) {
     return std::unexpected("native server-pause field changed");
   }
@@ -255,10 +253,7 @@ std::expected<GamePause, std::string> GamePause::Resolve(const ModuleImage& serv
 
 std::expected<void, std::string> GamePause::Set(bool paused) const {
   // Read the active rules.
-  void* rules = nullptr;
-  if (current_) {
-    std::memcpy(&rules, current_, sizeof(rules));
-  }
+  const auto rules = current_ ? ReadAt<void*>(current_) : nullptr;
   if (!rules || !toggle_ || !refresh_) {
     return std::unexpected("game-pause rules unavailable");
   }
@@ -275,8 +270,7 @@ std::expected<void, std::string> GamePause::Set(bool paused) const {
   }
 
   // Read the state back.
-  void* after = nullptr;
-  std::memcpy(&after, current_, sizeof(after));
+  const auto after = ReadAt<void*>(current_);
   if (after != rules || (*value != 0) != paused) {
     return std::unexpected("native game-pause readback differs");
   }
@@ -285,10 +279,7 @@ std::expected<void, std::string> GamePause::Set(bool paused) const {
 
 std::expected<bool, std::string> GamePause::Paused() const {
   // No active rules hold no pause.
-  void* rules = nullptr;
-  if (current_) {
-    std::memcpy(&rules, current_, sizeof(rules));
-  }
+  const auto rules = current_ ? ReadAt<void*>(current_) : nullptr;
   if (!rules) {
     return false;
   }
@@ -358,13 +349,11 @@ std::expected<void*, std::string> KothRules::Current() const {
   if (!current_) {
     return std::unexpected("native game rules reader is unresolved");
   }
-  void* rules = nullptr;
-  std::memcpy(&rules, current_, sizeof(rules));
+  const auto rules = ReadAt<void*>(current_);
   if (!rules) {
     return std::unexpected("native game rules are not active");
   }
-  uintptr_t table = 0;
-  std::memcpy(&table, rules, sizeof(table));
+  const auto table = ReadAt<uintptr_t>(rules);
   if (table < module_begin_ || table - module_begin_ >= module_size_) {
     return std::unexpected("native game rules vtable is outside server module");
   }
@@ -432,11 +421,11 @@ std::expected<KothState, std::string> KothRules::Read() const {
   // Copy each field, refusing a nonfinite time.
   const auto* bytes = static_cast<const unsigned char*>(*rules);
   KothState state{};
-  std::memcpy(&state.scoring_team, bytes + offsets_[0], sizeof(state.scoring_team));
+  state.scoring_team = ReadAt<decltype(state.scoring_team)>(bytes, offsets_[0]);
   float* fields[] = {&state.scoring_time, &state.cash_in_started, &state.give_up_time,
                      &state.next_spawn, &state.spawn_window};
   for (size_t i = 0; i < std::size(fields); ++i) {
-    std::memcpy(fields[i], bytes + offsets_[i + 1], sizeof(float));
+    *fields[i] = ReadAt<float>(bytes, offsets_[i + 1]);
     if (!std::isfinite(*fields[i])) {
       return std::unexpected("native KOTH time is nonfinite");
     }

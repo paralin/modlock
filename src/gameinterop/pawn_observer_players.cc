@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/pawn_observer.h"
@@ -84,15 +85,13 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
   // A pawn without a hero is the game's placeholder for a player who has not
   // been given one; respawning it only prints "unknown respawned" and leaves
   // it without a hero.
-  uint32_t hero_id = 0;
-  std::memcpy(&hero_id, static_cast<const char*>(pawn) + layout_.hero_id, sizeof(hero_id));
+  const auto hero_id = ReadAt<uint32_t>(pawn, layout_.hero_id);
   if (hero_id == 0) {
     return std::unexpected("player has no hero to respawn; select one first");
   }
 
   // Respawn a dead hero.
-  int32_t health = 0;
-  std::memcpy(&health, static_cast<const char*>(pawn) + layout_.health, sizeof(health));
+  const auto health = ReadAt<int32_t>(pawn, layout_.health);
   if (health <= 0) {
     std::fprintf(stderr,
                  "[modlock] player respawn requested: slot=%d generation=%u hero_handle=%u\n", slot,
@@ -120,8 +119,7 @@ std::expected<void, std::string> PawnObserver::MovePlayer(int32_t slot, uint32_t
   auto [controller, list] = *current;
 
   // Only a hero changes sides; a player with none joins through hero selection.
-  uint32_t hero = 0;
-  std::memcpy(&hero, controller + *layout_.hero_pawn_handle, sizeof(hero));
+  const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
   const uint8_t from = controller[layout_.team];
   auto* identity = IdentityOfHandle(list, hero);
   auto* pawn = identity ? static_cast<unsigned char*>(InstanceOf(identity)) : nullptr;

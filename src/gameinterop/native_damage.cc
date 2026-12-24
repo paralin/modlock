@@ -6,6 +6,7 @@
 #include <memory>
 #include <new>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::gameinterop {
@@ -95,13 +96,11 @@ std::expected<void, std::string> NativeDamage::Kill(void* pawn, void* attacker, 
   if (!pawn || !ReferenceHandleOf(pawn)) {
     return std::unexpected("elimination pawn is absent");
   }
-  uint8_t life = 0;
-  std::memcpy(&life, static_cast<const std::byte*>(pawn) + life_state_offset_, sizeof(life));
+  const auto life = ReadAt<uint8_t>(pawn, life_state_offset_);
   if (life != 0) {
     return {};
   }
-  int32_t health = 0;
-  std::memcpy(&health, static_cast<const std::byte*>(pawn) + health_offset_, sizeof(health));
+  const auto health = ReadAt<int32_t>(pawn, health_offset_);
 
   // Use the engine's ordinary attribution with forced, exact lethal damage.
   constexpr uint64_t kForceDeath = 0x10;
@@ -145,9 +144,8 @@ std::expected<void, std::string> NativeDamage::Apply(void* victim, void* inflict
   const std::unique_ptr<void, decltype(release)> info(memory, release);
 
   // Set the flags.
-  uint64_t flags = 0;
   auto* field = static_cast<std::byte*>(memory) + flags_offset_;
-  std::memcpy(&flags, field, sizeof(flags));
+  auto flags = ReadAt<uint64_t>(field);
   flags = (flags & ~uint64_t{0x8}) | extra_flags;
   std::memcpy(field, &flags, sizeof(flags));
 

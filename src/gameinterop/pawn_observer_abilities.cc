@@ -4,6 +4,7 @@
 #include <memory>
 #include <span>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/pawn_observer.h"
@@ -117,8 +118,7 @@ std::optional<float> ReadFinite(const unsigned char* entity, std::optional<size_
   }
 
   // Read the value and keep it when finite.
-  float value = 0;
-  std::memcpy(&value, entity + *offset, sizeof(value));
+  const auto value = ReadAt<float>(entity, *offset);
   if (!std::isfinite(value)) {
     return std::nullopt;
   }
@@ -163,8 +163,7 @@ void ReadMovementSlotState(const AbilityLayout& layout, const unsigned char* ent
 
   // The jump slot carries the wall jump count and the wall and zipline state.
   if (layout.consecutive_wall_jumps) {
-    int8_t count = 0;
-    std::memcpy(&count, entity + *layout.consecutive_wall_jumps, sizeof(count));
+    const auto count = ReadAt<int8_t>(entity, *layout.consecutive_wall_jumps);
     if (count >= 0) {
       ability.consecutive_wall_jumps = count;
     }
@@ -173,8 +172,7 @@ void ReadMovementSlotState(const AbilityLayout& layout, const unsigned char* ent
   ability.wall_contact_position = ReadFiniteVector(entity, layout.wall_contact_position);
   ability.wall_jump_normal_used = ReadFiniteVector(entity, layout.wall_jump_normal_used);
   if (layout.wall_jump_facing) {
-    uint16_t facing = 0;
-    std::memcpy(&facing, entity + *layout.wall_jump_facing, sizeof(facing));
+    const auto facing = ReadAt<uint16_t>(entity, *layout.wall_jump_facing);
     ability.wall_jump_facing = facing;
   }
   ability.last_time_on_zipline = ReadFinite(entity, layout.last_time_on_zipline);
@@ -187,9 +185,8 @@ std::expected<PawnObserver::Ability, std::string> ReadOwnedAbility(const Ability
                                                                    uint32_t handle,
                                                                    uint32_t pawn_handle) {
   // Read its owner, identity, slot, upgrades and charges.
-  uint32_t owner = 0;
   PawnObserver::Ability ability{.handle = handle};
-  std::memcpy(&owner, entity + layout.owner, sizeof(owner));
+  const auto owner = ReadAt<uint32_t>(entity, layout.owner);
   std::memcpy(&ability.subclass_id, entity + layout.subclass, sizeof(ability.subclass_id));
   std::memcpy(&ability.slot, entity + layout.slot, sizeof(ability.slot));
   std::memcpy(&ability.upgrade_info, entity + layout.upgrade_info, sizeof(ability.upgrade_info));

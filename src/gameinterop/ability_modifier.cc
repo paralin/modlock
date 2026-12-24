@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/keyvalues.h"
 #include "utl_vector.h"
 
@@ -205,13 +206,7 @@ std::expected<void, std::string> AbilityModifier::RemoveFromEntity(void* entity)
 }
 
 bool AbilityModifier::EntityAlive(const void* entity) const {
-  if (!entity) {
-    return false;
-  }
-  uint8_t life_state = 1;
-  std::memcpy(&life_state, static_cast<const unsigned char*>(entity) + life_state_,
-              sizeof(life_state));
-  return life_state == 0;
+  return entity && ReadAt<uint8_t>(entity, life_state_) == 0;
 }
 
 void AbilityModifier::Restore() const {
@@ -232,8 +227,7 @@ std::expected<unsigned char*, std::string> AbilityModifier::EntityProperty(
   if (!entity) {
     return std::unexpected("the entity has no modifiers");
   }
-  unsigned char* property = nullptr;
-  std::memcpy(&property, static_cast<const unsigned char*>(entity) + property_, sizeof(property));
+  const auto property = ReadAt<unsigned char*>(entity, property_);
   if (!property) {
     return std::unexpected("the entity has no modifiers");
   }
@@ -255,8 +249,7 @@ std::expected<bool, std::string> AbilityModifier::HasDefinition(
     }
     // CBaseModifier's definition pointer is at +0x10, as in Deadworks
     // CBaseModifier.
-    void* current = nullptr;
-    std::memcpy(&current, rows->data[index] + 0x10, sizeof(current));
+    const auto current = ReadAt<void*>(rows->data[index], 0x10);
     if (current == definition_) {
       return true;
     }

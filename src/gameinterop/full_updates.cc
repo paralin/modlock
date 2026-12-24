@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 
@@ -25,13 +26,6 @@ constexpr size_t kAwaitSlotOffset = 0x250;
 // and 6821) reads it and sends a full update, as "requested uncompressed
 // update", when it is -1.
 constexpr size_t kDeltaTickOffset = 0x15c;
-
-template <typename Value>
-Value Load(const std::byte* address) {
-  Value value;
-  std::memcpy(&value, address, sizeof(value));
-  return value;
-}
 
 }  // namespace
 
@@ -58,14 +52,14 @@ void FullUpdates::RequestAll() const {
   }
 
   // Clear each client's delta tick once its snapshot job is done.
-  const auto count = Load<int32_t>(server + kClientCountOffset);
-  const auto* clients = Load<std::byte* const*>(server + kClientsOffset);
+  const auto count = ReadAt<int32_t>(server, kClientCountOffset);
+  const auto* clients = ReadAt<std::byte* const*>(server, kClientsOffset);
   for (int32_t index = 0; index < count; ++index) {
     auto* client = clients[index];
     if (!client) {
       continue;
     }
-    const auto* table = Load<void* const*>(client);
+    const auto* table = ReadAt<void* const*>(client);
     reinterpret_cast<void (*)(void*)>(table[kAwaitSlotOffset / sizeof(void*)])(client);
     const int32_t full = -1;
     std::memcpy(client + kDeltaTickOffset, &full, sizeof(full));

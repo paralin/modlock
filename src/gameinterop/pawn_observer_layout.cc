@@ -1,5 +1,5 @@
-#include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "pawn_observer_internal.h"
@@ -285,10 +285,8 @@ std::expected<AbilityChargeSlots, std::string> ResolveAbilityChargeSlots(
   // Read the two virtual slot offsets from the call sites.
   const auto offset = reinterpret_cast<uintptr_t>(*address) - server.base();
   const auto* bytes = server.image_bytes().data() + offset;
-  uint32_t has_charges = 0;
-  uint32_t max_charges = 0;
-  std::memcpy(&has_charges, bytes + 2, sizeof(has_charges));
-  std::memcpy(&max_charges, bytes + 18, sizeof(max_charges));
+  const auto has_charges = ReadAt<uint32_t>(bytes, 2);
+  const auto max_charges = ReadAt<uint32_t>(bytes, 18);
   if (has_charges % sizeof(void*) || max_charges % sizeof(void*)) {
     return std::unexpected("ability charge queries have unaligned virtual slots");
   }

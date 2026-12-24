@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/movement_hook.h"
@@ -88,8 +89,7 @@ std::expected<void, std::string> PawnObserver::SetPreparationFrozen(int32_t slot
 
   // Read the pawn's flags and damage state, refusing a freeze another action owns.
   auto* pawn = static_cast<unsigned char*>(PawnForSlot(slot));
-  uint32_t flags = 0;
-  std::memcpy(&flags, pawn + field->offset, sizeof(flags));
+  const auto flags = ReadAt<uint32_t>(pawn, field->offset);
   constexpr uint32_t kFrozen = 1u << 5;
   if (frozen && (flags & kFrozen) && owned == frozen_pawns_.end()) {
     return std::unexpected("pawn already frozen by another engine action");

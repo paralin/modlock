@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/game_rules.h"
 
@@ -41,15 +42,13 @@ std::expected<void*, std::string> MatchClock::Current() const {
   if (!current_) {
     return std::unexpected("match clock is unresolved");
   }
-  void* rules = nullptr;
-  std::memcpy(&rules, current_, sizeof(rules));
+  const auto rules = ReadAt<void*>(current_);
   if (!rules) {
     return std::unexpected("match clock game rules are not active");
   }
 
   // The rules' vtable must lie in the server module.
-  uintptr_t table = 0;
-  std::memcpy(&table, rules, sizeof(table));
+  const auto table = ReadAt<uintptr_t>(rules);
   if (table < module_begin_ || table - module_begin_ >= module_size_) {
     return std::unexpected("match clock rules leave the server module");
   }
@@ -68,12 +67,9 @@ std::expected<float, std::string> MatchClock::GameTime(float current_time, float
 
   // Read the pause fields.
   const auto* bytes = static_cast<const unsigned char*>(*rules);
-  int32_t paused_ticks = 0;
-  int32_t pause_start = 0;
-  bool paused = false;
-  std::memcpy(&paused_ticks, bytes + offsets_[1], sizeof(paused_ticks));
-  std::memcpy(&paused, bytes + offsets_[2], sizeof(paused));
-  std::memcpy(&pause_start, bytes + offsets_[3], sizeof(pause_start));
+  const auto paused_ticks = ReadAt<int32_t>(bytes, offsets_[1]);
+  const auto paused = ReadAt<bool>(bytes, offsets_[2]);
+  const auto pause_start = ReadAt<int32_t>(bytes, offsets_[3]);
   if (paused_ticks < 0 || pause_start < 0) {
     return std::unexpected("native match clock fields are invalid");
   }
@@ -91,8 +87,7 @@ std::expected<float, std::string> MatchClock::Read(float current_time, float int
   if (!time) {
     return std::unexpected(time.error());
   }
-  float start = 0;
-  std::memcpy(&start, static_cast<const unsigned char*>(*Current()) + offsets_[0], sizeof(start));
+  const auto start = ReadAt<float>(*Current(), offsets_[0]);
   if (!std::isfinite(start)) {
     return std::unexpected("native match clock fields are invalid");
   }
@@ -116,8 +111,7 @@ std::expected<void, std::string> MatchClock::Restore(float seconds, float curren
 
   // Move the start so the clock reads the source's seconds.
   auto* bytes = static_cast<unsigned char*>(*rules);
-  float start = 0;
-  std::memcpy(&start, bytes + offsets_[0], sizeof(start));
+  auto start = ReadAt<float>(bytes, offsets_[0]);
   start += *before - seconds;
   std::memcpy(bytes + offsets_[0], &start, sizeof(start));
 
@@ -131,11 +125,7 @@ std::expected<void, std::string> MatchClock::Restore(float seconds, float curren
 
 std::expected<bool, std::string> MatchClock::Paused() const {
   // No active rules hold no pause.
-  void* active = nullptr;
-  if (current_) {
-    std::memcpy(&active, current_, sizeof(active));
-  }
-  if (!active) {
+  if (!current_ || !ReadAt<void*>(current_)) {
     return false;
   }
 

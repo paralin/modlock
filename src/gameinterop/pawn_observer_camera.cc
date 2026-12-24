@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "pawn_observer_internal.h"
@@ -16,10 +17,8 @@ std::expected<void*, std::string> PawnObserver::CameraPawnForSlot(
 
   // Read its active pawn and its hero.
   auto [controller, list] = *current;
-  uint32_t handle = 0;
-  uint32_t hero = 0;
-  std::memcpy(&handle, controller + layout_.pawn_handle, sizeof(handle));
-  std::memcpy(&hero, controller + *layout_.hero_pawn_handle, sizeof(hero));
+  auto handle = ReadAt<uint32_t>(controller, layout_.pawn_handle);
+  const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
   auto* identity = IdentityOfHandle(list, handle);
   void* pawn = identity ? InstanceOf(identity) : nullptr;
 
@@ -92,10 +91,8 @@ std::expected<uint32_t, std::string> PawnObserver::ReturnToHero(int32_t slot,
 
   // Read the player's active pawn and hero.
   auto [controller, list] = *current;
-  uint32_t handle = 0;
-  uint32_t hero = 0;
-  std::memcpy(&handle, controller + layout_.pawn_handle, sizeof(handle));
-  std::memcpy(&hero, controller + *layout_.hero_pawn_handle, sizeof(hero));
+  const auto handle = ReadAt<uint32_t>(controller, layout_.pawn_handle);
+  const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
 
   // Read the hero's health.
   auto* identity = IdentityOfHandle(list, hero);

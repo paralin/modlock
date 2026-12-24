@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -78,10 +79,8 @@ unsigned char* ClientAt(void* server, int32_t slot) {
   if (!base || slot < 0) {
     return nullptr;
   }
-  int32_t count = 0;
-  unsigned char** clients = nullptr;
-  std::memcpy(&count, base + kClientCountOffset, sizeof(count));
-  std::memcpy(&clients, base + kClientsOffset, sizeof(clients));
+  const auto count = ReadAt<int32_t>(base, kClientCountOffset);
+  const auto clients = ReadAt<unsigned char**>(base, kClientsOffset);
   if (slot >= count || !clients) {
     return nullptr;
   }
@@ -96,18 +95,10 @@ struct ClientRow {
   unsigned char address[kAddressSize] = {};
 
   // type is the stored netadr_t's type, 0 when none is set.
-  uint32_t type() const {
-    uint32_t value = 0;
-    std::memcpy(&value, address, sizeof(value));
-    return value;
-  }
+  uint32_t type() const { return ReadAt<uint32_t>(address); }
 
   // kind is the stored address record's kind, 0 when it holds a netadr_t.
-  uint32_t kind() const {
-    uint32_t value = 0;
-    std::memcpy(&value, address + kAddressKindOffset, sizeof(value));
-    return value;
-  }
+  uint32_t kind() const { return ReadAt<uint32_t>(address, kAddressKindOffset); }
 
   // HasAddress reports whether the row remembers a player's address. The
   // free-client allocator hands a stranger only a row without one; a row
@@ -305,13 +296,15 @@ std::expected<EngineServer::SimulationClock, std::string> EngineServer::ReadCloc
     return std::unexpected("server simulation globals are unavailable");
   }
 
-  // CGlobalVarsBase x64 layout from the pinned SDK's globalvars_base.h:
-  // curtime +0x30, tickcount +0x44, interval_per_tick +0x54. The callback's
-  // engine frame owns the globals storage and all three values.
+  // CGlobalVarsBase's x64 layout, from the pinned SDK's globalvars_base.h. The
+  // callback's engine frame owns the globals storage and all three values.
+  constexpr size_t kCurrentTimeOffset = 0x30;
+  constexpr size_t kTickCountOffset = 0x44;
+  constexpr size_t kIntervalPerTickOffset = 0x54;
   SimulationClock clock;
-  std::memcpy(&clock.current_time, globals + 0x30, sizeof(clock.current_time));
-  std::memcpy(&clock.tick, globals + 0x44, sizeof(clock.tick));
-  std::memcpy(&clock.interval, globals + 0x54, sizeof(clock.interval));
+  clock.current_time = ReadAt<decltype(clock.current_time)>(globals, kCurrentTimeOffset);
+  clock.tick = ReadAt<decltype(clock.tick)>(globals, kTickCountOffset);
+  clock.interval = ReadAt<decltype(clock.interval)>(globals, kIntervalPerTickOffset);
   if (!std::isfinite(clock.current_time) || clock.current_time < 0 || clock.tick < 0 ||
       !std::isfinite(clock.interval) || clock.interval <= 0 || clock.interval > 1) {
     return std::unexpected("invalid server simulation clock");

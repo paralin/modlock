@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -120,8 +121,7 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
     // team change removes its abilities and items and clears its hero, and it
     // finds the controller through the binding.
     auto* controller = static_cast<unsigned char*>(current->first);
-    uint32_t hero = 0;
-    std::memcpy(&hero, controller + *layout_.hero_pawn_handle, sizeof(hero));
+    auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
     const HeroIds ids = ReadHeroIds(controller);
     auto* released = IdentityOfHandle(EntityListOf(current->second), hero);
     void* stripped = released ? StripHero(InstanceOf(released), current_team) : nullptr;
@@ -171,8 +171,7 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
 
   // Find the pawn, creating it when the player has none.
   const size_t pawn_field = team == 1 ? layout_.pawn_handle : *layout_.hero_pawn_handle;
-  uint32_t handle = 0;
-  std::memcpy(&handle, static_cast<const char*>(current->first) + pawn_field, sizeof(handle));
+  auto handle = ReadAt<uint32_t>(current->first, pawn_field);
   auto* identity = IdentityOfHandle(EntityListOf(current->second), handle);
   void* pawn = identity ? InstanceOf(identity) : nullptr;
   if (!pawn) {
@@ -224,9 +223,8 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
   if (team == 1 && layout_.play_state) {
     // Read the state after the observer is ready and the connection is checked.
     constexpr int32_t kActive = 0;  // EPlayerPlayState::EPlayerActive
-    int32_t state = 0;
     auto* play_state = static_cast<unsigned char*>(current->first) + *layout_.play_state;
-    std::memcpy(&state, play_state, sizeof(state));
+    auto state = ReadAt<int32_t>(play_state);
     if (state != kActive) {
       // Replicate the transition once; later spectator checks leave it alone.
       std::memcpy(play_state, &kActive, sizeof(kActive));
@@ -316,8 +314,7 @@ std::expected<bool, std::string> PawnObserver::SeatForChoice(int32_t slot, uint6
   }
 
   // Create the hero pawn unless the controller holds one.
-  uint32_t hero = 0;
-  std::memcpy(&hero, *controller + *layout_.hero_pawn_handle, sizeof(hero));
+  auto hero = ReadAt<uint32_t>(*controller, *layout_.hero_pawn_handle);
   auto system = seams_.entity_system();
   if (!system) {
     return std::unexpected(system.error());

@@ -8,6 +8,7 @@
 #include <span>
 #include <utility>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -28,20 +29,6 @@ void Trace(std::format_string<Args...> format, Args&&... args) {
   const auto line = std::format(format, std::forward<Args>(args)...);
   std::fprintf(stderr, "[modlock] %s\n", line.c_str());
   std::fflush(stderr);
-}
-
-// ReadMapped copies memory of a pawn the serial proof found live, or of the
-// engine's class tables, which stay mapped while the server module is loaded.
-bool ReadMapped(const void* source, void* out, size_t size) {
-  std::memcpy(out, source, size);
-  return true;
-}
-
-// ReadUint32 reads the unsigned integer at offset from base.
-uint32_t ReadUint32(const unsigned char* base, size_t offset) {
-  uint32_t value = 0;
-  std::memcpy(&value, base + offset, sizeof(value));
-  return value;
 }
 
 // The EModifierState values of the native dash and climb action states.
@@ -70,15 +57,15 @@ std::optional<PawnObserver::Sample::MovementState> ReadMovementState(const Entit
     }
   }
   if (movement.ground_entity.has_value()) {
-    state.ground_entity_handle = ReadUint32(pawn_bytes, *movement.ground_entity);
+    state.ground_entity_handle = ReadAt<uint32_t>(pawn_bytes, *movement.ground_entity);
     state.grounded_by_handle = *state.ground_entity_handle != kInvalidEHandleIndex;
   }
   if (movement.modifier_property && movement.modifier_state_mask) {
-    const unsigned char* property = nullptr;
-    std::memcpy(&property, pawn_bytes + *movement.modifier_property, sizeof(property));
+    const auto property = ReadAt<const unsigned char*>(pawn_bytes, *movement.modifier_property);
     if (property) {
       const auto enabled = [&](uint16_t flag) {
-        const auto word = ReadUint32(property, *movement.modifier_state_mask + (flag / 32) * 4);
+        const auto word =
+            ReadAt<uint32_t>(property, *movement.modifier_state_mask + (flag / 32) * 4);
         return (word & (uint32_t{1} << (flag % 32))) != 0;
       };
       state.dashing = enabled(kGroundDashingState) || enabled(kAirDashingState);
@@ -127,9 +114,7 @@ std::optional<int32_t> ReadSpentSouls(const EntityLayout& layout, const unsigned
   if (!layout.spent_souls) {
     return std::nullopt;
   }
-  int32_t spent = 0;
-  std::memcpy(&spent, pawn + *layout.spent_souls, sizeof(spent));
-  return spent;
+  return ReadAt<int32_t>(pawn, *layout.spent_souls);
 }
 
 // ReadScore reads the scoreboard totals from the controller's player data. It
@@ -160,10 +145,8 @@ std::optional<PawnObserver::Sample::Stamina> ReadStamina(const EntityLayout& lay
   }
 
   // Read the current and maximum stamina.
-  float current = 0;
-  float max = 0;
-  std::memcpy(&current, pawn + layout.stamina->current, sizeof(current));
-  std::memcpy(&max, pawn + layout.stamina->max, sizeof(max));
+  const auto current = ReadAt<float>(pawn, layout.stamina->current);
+  const auto max = ReadAt<float>(pawn, layout.stamina->max);
   if (!std::isfinite(current) || !std::isfinite(max) || max <= 0) {
     return std::nullopt;
   }
@@ -227,21 +210,18 @@ unsigned char* IdentityOfIndex(unsigned char* entity_list, uint32_t index) {
   unsigned char* identity = chunk + (index % kMaxEntitiesInList) * kIdentitySize;
 
   // The identity must hold this index and a live instance.
-  uint32_t ehandle = 0;
-  std::memcpy(&ehandle, identity + kIdentityEHandleOffset, sizeof(ehandle));
+  const auto ehandle = ReadAt<uint32_t>(identity, kIdentityEHandleOffset);
   if (EntityIndexOf(ehandle) != index) {
     return nullptr;
   }
-  void* instance = nullptr;
-  std::memcpy(&instance, identity + kIdentityInstanceOffset, sizeof(instance));
+  const auto instance = ReadAt<void*>(identity, kIdentityInstanceOffset);
   if (instance == nullptr) {
     return nullptr;
   }
 
   // CEntityInstance::m_pEntity must point back at the identity that produced
   // the instance (sourcesdk public/entity2/entityinstance.h).
-  void* back = nullptr;
-  std::memcpy(&back, static_cast<unsigned char*>(instance) + kIdentityOffset, sizeof(back));
+  const auto back = ReadAt<void*>(instance, kIdentityOffset);
   if (back != identity) {
     return nullptr;
   }
@@ -260,10 +240,8 @@ unsigned char* IdentityOfHandle(unsigned char* entity_list, uint32_t handle) {
   }
 
   // The identity must be live and carry the handle's serial.
-  uint32_t ehandle = 0;
-  std::memcpy(&ehandle, identity + kIdentityEHandleOffset, sizeof(ehandle));
-  uint32_t flags = 0;
-  std::memcpy(&flags, identity + kIdentityFlagsOffset, sizeof(flags));
+  const auto ehandle = ReadAt<uint32_t>(identity, kIdentityEHandleOffset);
+  const auto flags = ReadAt<uint32_t>(identity, kIdentityFlagsOffset);
   if (LiveHandleOf(ehandle, flags) != handle) {
     return nullptr;
   }
@@ -271,15 +249,12 @@ unsigned char* IdentityOfHandle(unsigned char* entity_list, uint32_t handle) {
 }
 
 void* InstanceOf(unsigned char* identity) {
-  void* instance = nullptr;
-  std::memcpy(&instance, identity + kIdentityInstanceOffset, sizeof(instance));
-  return instance;
+  return ReadAt<void*>(identity, kIdentityInstanceOffset);
 }
 
 const float* AbsOriginOf(const EntityLayout& layout, void* pawn) {
   // Follow the body component to its scene node's origin.
-  void* body = nullptr;
-  std::memcpy(&body, static_cast<const unsigned char*>(pawn) + layout.body_component, sizeof(body));
+  const auto body = ReadAt<void*>(pawn, layout.body_component);
   if (body == nullptr) {
     return nullptr;
   }
@@ -399,7 +374,7 @@ PawnObserver::Seams PawnObserver::LiveSeams(bool movement_enabled) {
   // A hero pawn is a CCitadelPlayerPawn. Its first base is the shared pawn
   // base that the spectator's CCitadelObserverPawn extends with no fields.
   seams.hero_pawn = [](void* pawn) {
-    const auto schema = SchemaClassOfEntity(pawn, ReadMapped);
+    const auto schema = SchemaClassOfEntity(pawn, ReadLive);
     return schema && SchemaClassDerivesFrom(*schema, "CCitadelPlayerPawn");
   };
 
@@ -455,9 +430,7 @@ uint32_t PawnObserver::ObservedPawnHandle(const void* controller) const {
   const size_t field = bytes[layout_.team] == 1
                            ? layout_.pawn_handle
                            : layout_.hero_pawn_handle.value_or(layout_.pawn_handle);
-  uint32_t handle = 0;
-  std::memcpy(&handle, bytes + field, sizeof(handle));
-  return handle;
+  return ReadAt<uint32_t>(bytes, field);
 }
 
 std::expected<void*, const char*> PawnObserver::HeroPawnOf(unsigned char* entity_list,
@@ -577,13 +550,12 @@ std::optional<PawnObserver::Sample> PawnObserver::Observe(int32_t slot) {
   // ConnectionTracker's generation changes for every accepted client,
   // including a same-XUID reconnect that occurs between observer frames.
   const uint64_t xuid = slot_state.xuid;
-  uint32_t hero_id = 0;
   uint8_t team = 0;
   int32_t health = 0, max_health = 0, level = 0;
 
   // Read the hero, team, health and level.
   const auto* bytes = static_cast<const unsigned char*>(pawn);
-  std::memcpy(&hero_id, bytes + layout_.hero_id, sizeof(hero_id));
+  const auto hero_id = ReadAt<uint32_t>(bytes, layout_.hero_id);
   std::memcpy(&team, bytes + layout_.team, sizeof(team));
   std::memcpy(&health, bytes + layout_.health, sizeof(health));
   std::memcpy(&max_health, bytes + layout_.max_health, sizeof(max_health));

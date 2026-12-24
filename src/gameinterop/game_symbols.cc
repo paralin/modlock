@@ -7,6 +7,7 @@
 #include <mutex>
 #include <optional>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/signature.h"
 
 namespace modlock::gameinterop {
@@ -152,8 +153,7 @@ std::expected<void*, std::string> ResolveSignature(const ModuleImage& image,
   }
 
   // Read the displacement.
-  std::int32_t rel32 = 0;
-  std::memcpy(&rel32, bytes.data() + site + length - sizeof(rel32), sizeof(rel32));
+  const auto rel32 = ReadAt<std::int32_t>(bytes.data(), site + length - sizeof(std::int32_t));
 
   // A stale delta can still decode as some instruction; a target outside the
   // image is never the recorded function or global.
@@ -229,8 +229,7 @@ std::expected<uint32_t, std::string> EnumeratorValue(const ModuleImage& image,
     if (hit % alignof(uint64_t) != 0 || hit + 2 * sizeof(uint64_t) > view.size()) {
       continue;
     }
-    int64_t candidate = 0;
-    std::memcpy(&candidate, view.data() + hit + sizeof(uint64_t), sizeof(candidate));
+    const auto candidate = ReadAt<int64_t>(view.data(), hit + sizeof(uint64_t));
     if (candidate < 0 || candidate >= limit) {
       continue;
     }
