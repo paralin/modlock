@@ -57,6 +57,11 @@ class LocaleCatalog {
   // subtag, or "en", returning nullptr if absent.
   const std::string* LookupTemplate(std::string_view language, std::string_view key) const;
 
+  // ResolveWith is Resolve for either kind of map.
+  template <typename Variables>
+  std::string ResolveWith(std::string_view language, std::string_view key,
+                          const Variables& variables, std::string_view fallback) const;
+
   struct StringHash {
     using is_transparent = void;
 

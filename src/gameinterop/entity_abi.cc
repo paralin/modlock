@@ -124,6 +124,21 @@ std::expected<const schema::ClassInfo*, std::string> SchemaClassInfoOf(void* sch
   return static_cast<const schema::ClassInfo*>(*info);
 }
 
+// SchemaEnumInfoOf finds an enum's declaration in a module's type scope.
+std::expected<const schema::EnumInfo*, std::string> SchemaEnumInfoOf(void* schema_system,
+                                                                     const char* module_name,
+                                                                     const char* enum_name) {
+  auto scope = FindTypeScopeOf(schema_system, module_name);
+  if (!scope) {
+    return std::unexpected(scope.error());
+  }
+  auto info = FindDeclaredEnumOf(*scope, enum_name);
+  if (!info) {
+    return std::unexpected(info.error());
+  }
+  return static_cast<const schema::EnumInfo*>(*info);
+}
+
 // IsFieldNetworked reports whether the field may be networked. Game build
 // 6711 no longer ships MNetworkEnable metadata in the server schema, so a
 // field counts as networked unless it carries MNetworkDisable; notifying an
@@ -702,37 +717,27 @@ std::expected<size_t, std::string> SchemaClassAlignmentOf(void* schema_system,
 
 std::expected<size_t, std::string> SchemaEnumSizeOf(void* schema_system, const char* module_name,
                                                     const char* enum_name) {
-  auto scope = FindTypeScopeOf(schema_system, module_name);
-  if (!scope) {
-    return std::unexpected(scope.error());
-  }
-  auto found = FindDeclaredEnumOf(*scope, enum_name);
+  auto found = SchemaEnumInfoOf(schema_system, module_name, enum_name);
   if (!found) {
     return std::unexpected(found.error());
   }
-  const auto* info = static_cast<const schema::EnumInfo*>(*found);
-  if (info->size == 0) {
+  if ((*found)->size == 0) {
     return std::unexpected("schema enum storage size is invalid");
   }
-  return static_cast<size_t>(info->size);
+  return static_cast<size_t>((*found)->size);
 }
 
 std::expected<int64_t, std::string> SchemaEnumValueOf(void* schema_system, const char* module_name,
                                                       const char* enum_name,
                                                       const char* value_name) {
   // Find the enum in the module's scope.
-  auto scope = FindTypeScopeOf(schema_system, module_name);
-  if (!scope) {
-    return std::unexpected(scope.error());
-  }
-  auto found = FindDeclaredEnumOf(*scope, enum_name);
+  auto found = SchemaEnumInfoOf(schema_system, module_name, enum_name);
   if (!found) {
     return std::unexpected(found.error());
   }
 
   // Return the named value.
-  const auto* info = static_cast<const schema::EnumInfo*>(*found);
-  for (const auto& enumerator : std::span(info->enumerators, info->enumerator_count)) {
+  for (const auto& enumerator : std::span((*found)->enumerators, (*found)->enumerator_count)) {
     if (std::strcmp(enumerator.name, value_name) == 0) {
       return enumerator.value;
     }
