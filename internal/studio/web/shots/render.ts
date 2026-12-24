@@ -46,6 +46,49 @@ interface Loaded {
   missing: string[]
 }
 
+// Drawn is a stage as drawn, and the box around every pixel it covers.
+interface Drawn {
+  pixels: HTMLCanvasElement
+  crop: { x: number; y: number; width: number; height: number }
+}
+
+// tintModel draws a model in a shot's sRGB tint, whatever the last shot's was.
+function tintModel(group: THREE.Group, [r = 1, g = 1, b = 1]: number[] = []) {
+  const tint = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    const { s2ModelTint } = (object.material as THREE.Material).userData
+    ;(s2ModelTint as THREE.Color).copy(tint)
+  })
+}
+
+// trim scales a stage so the longer side of what it covers spans span pixels,
+// and returns it with pad pixels around it.
+function trim({ pixels, crop }: Drawn, span: number, pad: number) {
+  // Size the picture to what the stage covers.
+  const scale = span / Math.max(crop.width, crop.height)
+  const out = document.createElement('canvas')
+  out.width = Math.round(crop.width * scale) + 2 * pad
+  out.height = Math.round(crop.height * scale) + 2 * pad
+
+  // Copy that part of the stage into it.
+  const context = out.getContext('2d')!
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(
+    pixels,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    pad,
+    pad,
+    out.width - 2 * pad,
+    out.height - 2 * pad,
+  )
+  return out
+}
+
 // ModelStage owns the renderer, the light rig and the model last drawn, which
 // the next shot of the same model reuses.
 class ModelStage {
@@ -86,23 +129,25 @@ class ModelStage {
     }
     const { group, missing } = this.loaded
 
-    // Apply each shot's model tint independently of the previous shot's tint.
-    const [r = 1, g = 1, b = 1] = shot.tint ?? []
-    const tint = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)
-    group.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material]
-      for (const material of materials) {
-        if (!(material instanceof THREE.MeshStandardMaterial)) continue
-        const modelTint = material.userData.s2ModelTint as
-          | THREE.Color
-          | undefined
-        modelTint?.copy(tint)
-      }
-    })
+    // Set the shot's tint and view.
+    tintModel(group, shot.tint)
+    this.aim(group, shot)
 
+    // Draw it, and trim the picture to what it covers.
+    const size = shot.size || 1024
+    const margin = Math.min(Math.max(shot.margin ?? 0.04, 0), 0.4)
+    const span = size * (1 - 2 * margin)
+    const drawn = this.drawFor(size, span)
+    signal.throwIfAborted()
+
+    // Answer with it.
+    const picture = trim(drawn, span, Math.round(size * margin))
+    return answer(picture, missing, { started, loadMs })
+  }
+
+  // aim points the camera at a model from a shot's view, just far enough back
+  // that the model's bounding sphere fits, and turns the lights with it.
+  private aim(group: THREE.Group, shot: ModelShot) {
     // Find the bounding sphere of what is drawn.
     group.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(group)
@@ -111,7 +156,7 @@ class ModelStage {
     const radius = box.getSize(new THREE.Vector3()).length() / 2
 
     // Place the camera at yaw and pitch in the model's Z up frame, which
-    // the stage turns Y up, far enough back that the sphere fits.
+    // the stage turns Y up.
     const yaw = THREE.MathUtils.degToRad(shot.yaw ?? 0)
     const pitch = THREE.MathUtils.degToRad(shot.pitch ?? 0)
     const fov = shot.fov || 30
@@ -144,55 +189,23 @@ class ModelStage {
     this.rim.position.copy(along(0.7, 0.5, -0.9))
     this.key.target.position.copy(center)
     this.rim.target.position.copy(center)
+  }
 
-    // Draw at twice the size, then again larger when the model fills less
-    // of the square than the picture needs.
-    const size = shot.size || 1024
-    const margin = Math.min(Math.max(shot.margin ?? 0.04, 0), 0.4)
-    const span = size * (1 - 2 * margin)
+  // drawFor draws the stage large enough for a picture of size, in which the
+  // model spans span pixels.
+  private drawFor(size: number, span: number): Drawn {
+    // Draw, then redraw larger when the model filled too little of the square.
     const limit = Math.min(largest, this.renderer.capabilities.maxTextureSize)
-
-    // Draw, then redraw larger when the first draw was too small.
-    let side = Math.min(limit, size * supersample)
-    let drawn = this.draw(side)
+    const side = Math.min(limit, size * supersample)
+    const drawn = this.draw(side)
     const fill = Math.max(drawn.crop.width, drawn.crop.height) / side
     const needed = Math.min(limit, Math.ceil((span * supersample) / fill))
-    if (needed > side) {
-      side = needed
-      drawn = this.draw(side)
-    }
-    signal.throwIfAborted()
-
-    // Scale the crop so its longer side spans the picture inside the margin.
-    const { pixels, crop } = drawn
-    const scale = span / Math.max(crop.width, crop.height)
-    const pad = Math.round(size * margin)
-
-    // Copy the crop into a picture of that size with the margin around it.
-    const out = document.createElement('canvas')
-    out.width = Math.round(crop.width * scale) + 2 * pad
-    out.height = Math.round(crop.height * scale) + 2 * pad
-    const context = out.getContext('2d')!
-    context.imageSmoothingEnabled = true
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(
-      pixels,
-      crop.x,
-      crop.y,
-      crop.width,
-      crop.height,
-      pad,
-      pad,
-      out.width - 2 * pad,
-      out.height - 2 * pad,
-    )
-
-    return answer(out, missing, { started, loadMs })
+    return needed > side ? this.draw(needed) : drawn
   }
 
   // draw renders the stage into a square of side pixels and returns it on a
   // 2D canvas with the box around every pixel it covers.
-  private draw(side: number) {
+  private draw(side: number): Drawn {
     // Render, and copy the frame while the drawing buffer holds it.
     this.renderer.setSize(side, side, false)
     this.renderer.render(this.scene, this.camera)

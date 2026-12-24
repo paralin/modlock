@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type KeyboardEvent,
 } from 'react'
@@ -189,53 +190,90 @@ function Rows(props: {
         <div style={{ height: rows.length * rowHeight }}>
           {rows.slice(first, last).map((row, i) => {
             // Place each row at its pitch and indent it by depth.
-            const top = (first + i) * rowHeight
-            const indent = { paddingLeft: 8 + row.depth * 16 }
-            if (row.type === 'dir') {
-              return (
-                <div
-                  key={row.dir.path}
-                  className="row dir"
-                  role="treeitem"
-                  aria-expanded={row.open}
-                  style={{ top, ...indent }}
-                  onClick={() =>
-                    dispatch({ type: 'toggle', path: row.dir.path })
-                  }
-                >
-                  <span className="twist" data-open={row.open}>
-                    <Icon name="chevron" />
-                  </span>
-                  <Icon name="folder" />
-                  <span className="name">{row.dir.name}</span>
-                  <span className="meta">
-                    {row.dir.counts[outliner.filter].toLocaleString()}
-                  </span>
-                </div>
-              )
+            const style = {
+              top: (first + i) * rowHeight,
+              paddingLeft: 8 + row.depth * 16,
             }
-            const path = tree.paths[row.file]!
+            const path = pathOf(row)
+            if (row.type === 'dir')
+              return (
+                <DirRow
+                  key={path}
+                  row={row}
+                  count={row.dir.counts[outliner.filter]}
+                  style={style}
+                  onToggle={() => dispatch({ type: 'toggle', path })}
+                />
+              )
             return (
-              <div
+              <FileRow
                 key={path}
-                className="row file"
-                role="treeitem"
-                aria-selected={path === props.selected}
-                style={{ top, ...indent }}
-                title={path}
-                onClick={() => props.onSelect(path)}
-              >
-                <span className="twist" />
-                <Icon name={kindOf(path)} />
-                <span className="name">
-                  <bdi>{searching ? path : tree.names[row.file]}</bdi>
-                </span>
-                <span className="meta">{size(tree.sizes[row.file]!)}</span>
-              </div>
+                path={path}
+                name={searching ? path : tree.names[row.file]!}
+                bytes={tree.sizes[row.file]!}
+                selected={path === props.selected}
+                style={style}
+                onSelect={() => props.onSelect(path)}
+              />
             )
           })}
         </div>
       </div>
     </>
+  )
+}
+
+// DirRow shows a folder, whether it is open and how many files of the filter
+// lie under it.
+function DirRow(props: {
+  row: Extract<Row, { type: 'dir' }>
+  count: number
+  style: CSSProperties
+  onToggle: () => void
+}) {
+  const { row } = props
+  return (
+    <div
+      className="row dir"
+      role="treeitem"
+      aria-expanded={row.open}
+      style={props.style}
+      onClick={props.onToggle}
+    >
+      <span className="twist" data-open={row.open}>
+        <Icon name="chevron" />
+      </span>
+      <Icon name="folder" />
+      <span className="name">{row.dir.name}</span>
+      <span className="meta">{props.count.toLocaleString()}</span>
+    </div>
+  )
+}
+
+// FileRow shows a file by name, with its kind and size.
+function FileRow(props: {
+  path: string
+  name: string
+  bytes: number
+  selected: boolean
+  style: CSSProperties
+  onSelect: () => void
+}) {
+  return (
+    <div
+      className="row file"
+      role="treeitem"
+      aria-selected={props.selected}
+      style={props.style}
+      title={props.path}
+      onClick={props.onSelect}
+    >
+      <span className="twist" />
+      <Icon name={kindOf(props.path)} />
+      <span className="name">
+        <bdi>{props.name}</bdi>
+      </span>
+      <span className="meta">{size(props.bytes)}</span>
+    </div>
   )
 }
