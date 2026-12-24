@@ -339,6 +339,19 @@ class GameServices {
   // replaced the step's motion.
   bool Step(gameinterop::MovementCall& call);
 
+  // Drive replays the axes, movement keys and view a mod drives the bot in
+  // call's slot with, and reports whether one does.
+  bool Drive(gameinterop::MovementCall& call);
+
+  // Fold adds call's command to the pawn's command for the tick, which the mod
+  // reads through Command.
+  void Fold(const gameinterop::MovementCall& call);
+
+  // Steer replays the command a mod recorded over call. It returns whether the
+  // recording also set where the step ends, or nothing when no mod steers the
+  // player.
+  std::optional<bool> Steer(gameinterop::MovementCall& call);
+
   // Face points a bot's step and hero along angles in place of the view its
   // own command set: the step's view, the hero's aim, and the body's yaw.
   void Face(MoverSource& mover, gameinterop::MovementCall& call,

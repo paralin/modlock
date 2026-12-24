@@ -357,90 +357,100 @@ std::expected<void, std::string> GameServices::Steps() {
 
 bool GameServices::Step(gameinterop::MovementCall& call) {
   // Note the ground the last step stood on.
-  using gameinterop::MovementHook;
-  if (call.ground_entity != MovementHook::kNoGround) {
+  if (call.ground_entity != gameinterop::MovementHook::kNoGround) {
     ground_ = call.ground_entity;
   }
 
-  // A driven bot's axes and view reach movement here: the game rebuilds them,
-  // and the movement keys, from the bot's own state after ProcessUsercmds,
-  // which keeps only the buttons the drive wrote there. The step stays native.
-  MoverSource* driver = nullptr;
-  const gameinterop::CommandHook::Command* drive = nullptr;
-  for (auto* mover : movers_) {
-    if ((drive = mover->DriveOf(call.slot))) {
-      driver = mover;
-      break;
-    }
-  }
-  if (drive) {
-    // Replay the drive's axes, movement keys and view.
-    call.forward = drive->forward;
-    call.left = drive->left;
-    call.buttons[0] = (call.buttons[0] & ~kMoveKeys) | MoveKeys(drive->forward, drive->left);
-    Face(*driver, call, drive->angles);
-  }
-
-  // Record the pawn's command for the mod to read.
-  if (call.pawn) {
-    // The tick's first command fixes its starting ground; later commands add
-    // their presses and leave the last buttons and axes.
-    auto& [command, stepped] = commands_[call.pawn];
-    if (!std::exchange(stepped, true)) {
-      command.set_grounded(call.ground_entity != MovementHook::kNoGround);
-    }
-
-    // Keep the latest held buttons and axes, and add this command's presses.
-    command.set_held(call.buttons[0]);
-    command.set_changed(command.changed() | call.buttons[1]);
-    command.set_scroll(command.scroll() | call.buttons[2]);
-    command.set_forward(call.forward);
-    command.set_left(call.left);
-    command.set_up(call.up);
-  }
-  if (drive) {
+  // A driven bot's step stays native; otherwise a recording or the mod serving
+  // the player may replace it.
+  const bool driven = Drive(call);
+  Fold(call);
+  if (driven) {
     return false;
   }
+  if (const auto replaced = Steer(call)) {
+    return *replaced;
+  }
+  return step_table_.Step(call);
+}
 
-  // Steer a bot that replays a recorded command.
+bool GameServices::Drive(gameinterop::MovementCall& call) {
+  // A driven bot's axes and view reach movement here: the game rebuilds them,
+  // and the movement keys, from the bot's own state after ProcessUsercmds,
+  // which keeps only the buttons the drive wrote there.
   for (auto* mover : movers_) {
-    // Steer the player this mod replays.
-    if (auto* steered = mover->SteerOf(call.slot)) {
-      // The recorded command drives the game's own movement, abilities and
-      // animation for this step.
-      auto& steering = *steered;
-      auto& command = *steering.mutable_command();
-      call.buttons = {command.held(), command.changed(), command.scroll()};
-      call.forward = command.forward();
-      call.left = command.left();
-      call.up = command.up();
-
-      // The recorded view steers the step and becomes the hero's aim.
-      Face(*mover, call, Floats(steering.facing()));
-
-      // A press counts once, though the command stays for the ticks after.
-      command.set_changed(0);
-      command.set_scroll(0);
-
-      // A pose counts once too: on the ticks before the next Steer, as when
-      // the mod skips a slow frame, the game's own step carries the held
-      // command on from it rather than pinning the hero where it stood.
-      if (!steering.has_position()) {
-        return false;
-      }
-
-      // The step then ends exactly on the recorded pose, on the ground the
-      // heroes stand on when its own step left it in the air.
-      call.origin = Floats(steering.position());
-      call.velocity = Floats(steering.velocity());
-      Settle(call, steering.grounded());
-      steering.clear_position();
-      steering.clear_velocity();
+    if (const auto* drive = mover->DriveOf(call.slot)) {
+      call.forward = drive->forward;
+      call.left = drive->left;
+      call.buttons[0] = (call.buttons[0] & ~kMoveKeys) | MoveKeys(drive->forward, drive->left);
+      Face(*mover, call, drive->angles);
       return true;
     }
   }
+  return false;
+}
 
-  return step_table_.Step(call);
+void GameServices::Fold(const gameinterop::MovementCall& call) {
+  if (!call.pawn) {
+    return;
+  }
+
+  // The tick's first command fixes its starting ground; later commands add
+  // their presses and leave the last buttons and axes.
+  auto& [command, stepped] = commands_[call.pawn];
+  if (!std::exchange(stepped, true)) {
+    command.set_grounded(call.ground_entity != gameinterop::MovementHook::kNoGround);
+  }
+  command.set_held(call.buttons[0]);
+  command.set_changed(command.changed() | call.buttons[1]);
+  command.set_scroll(command.scroll() | call.buttons[2]);
+  command.set_forward(call.forward);
+  command.set_left(call.left);
+  command.set_up(call.up);
+}
+
+std::optional<bool> GameServices::Steer(gameinterop::MovementCall& call) {
+  // Find the mod that replays a recording on the player.
+  MoverSource* mover = nullptr;
+  movement::Steering* steering = nullptr;
+  for (auto* source : movers_) {
+    if ((steering = source->SteerOf(call.slot))) {
+      mover = source;
+      break;
+    }
+  }
+  if (!steering) {
+    return std::nullopt;
+  }
+
+  // The recorded command drives the game's own movement, abilities and
+  // animation for this step, and the recorded view becomes the hero's aim.
+  auto& command = *steering->mutable_command();
+  call.buttons = {command.held(), command.changed(), command.scroll()};
+  call.forward = command.forward();
+  call.left = command.left();
+  call.up = command.up();
+  Face(*mover, call, Floats(steering->facing()));
+
+  // A press counts once, though the command stays for the ticks after.
+  command.set_changed(0);
+  command.set_scroll(0);
+
+  // A pose counts once too: on the ticks before the next Steer, as when the
+  // mod skips a slow frame, the game's own step carries the held command on
+  // from it rather than pinning the hero where it stood.
+  if (!steering->has_position()) {
+    return false;
+  }
+
+  // The step then ends exactly on the recorded pose, on the ground the heroes
+  // stand on when its own step left it in the air.
+  call.origin = Floats(steering->position());
+  call.velocity = Floats(steering->velocity());
+  Settle(call, steering->grounded());
+  steering->clear_position();
+  steering->clear_velocity();
+  return true;
 }
 
 void GameServices::Settle(gameinterop::MovementCall& call, bool grounded) {
