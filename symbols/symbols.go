@@ -87,6 +87,7 @@ func (t *Table) applyFrame(frame *profile.StackFrame, baseDir string) {
 
 // parseWasmFuncIndex extracts N from "<wasm function N>".
 func parseWasmFuncIndex(fn string) (uint32, bool) {
+	// Cut the text around the number.
 	trimmed, ok := strings.CutPrefix(fn, "<wasm function ")
 	if !ok {
 		return 0, false
@@ -95,6 +96,8 @@ func parseWasmFuncIndex(fn string) (uint32, bool) {
 	if !ok {
 		return 0, false
 	}
+
+	// Read the number.
 	n, err := strconv.ParseUint(trimmed, 10, 32)
 	return uint32(n), err == nil
 }

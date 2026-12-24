@@ -116,6 +116,7 @@ func edit(gameDir string, change func(source []byte) ([]byte, error)) error {
 		return err
 	}
 	return fileretry.Do(func() error {
+		// Change the file as it reads now.
 		source, err := os.ReadFile(info)
 		if err != nil {
 			return err
