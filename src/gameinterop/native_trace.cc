@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "native_trace_layout.h"
 
@@ -64,10 +65,6 @@ struct Filter {
 static_assert(sizeof(Filter) == 72);
 static_assert(offsetof(Filter, iterate) == 0x40);
 
-bool Finite(const TraceVector& value) {
-  return std::ranges::all_of(value, [](float component) { return std::isfinite(component); });
-}
-
 std::expected<Ray, std::string> BuildRay(const TraceShape& shape) {
   // Copy the shape into the ray and check its values.
   Ray ray;
@@ -85,28 +82,29 @@ std::expected<Ray, std::string> BuildRay(const TraceShape& shape) {
           } mesh{value.mins, value.maxs, value.vertices.data(), 0};
           static_assert(sizeof(Mesh) == 40);
           if (value.vertices.empty() || value.vertices.size() > INT32_MAX ||
-              !std::ranges::all_of(value.vertices, Finite)) {
+              !std::ranges::all_of(value.vertices, AllFinite)) {
             return false;
           }
           mesh.count = static_cast<std::int32_t>(value.vertices.size());
           std::memcpy(ray.shape, &mesh, sizeof(mesh));
-          return Finite(value.mins) && Finite(value.maxs);
+          return AllFinite(value.mins) && AllFinite(value.maxs);
         } else {
           // Other shapes copy as they are; check their extents.
           static_assert(sizeof(T) <= sizeof(ray.shape));
           std::memcpy(ray.shape, &value, sizeof(value));
           if constexpr (std::is_same_v<T, TraceLine>) {
-            return Finite(value.offset) && std::isfinite(value.radius) && value.radius >= 0;
+            return AllFinite(value.offset) && std::isfinite(value.radius) && value.radius >= 0;
           }
           if constexpr (std::is_same_v<T, TraceSphere>) {
-            return Finite(value.center) && std::isfinite(value.radius) && value.radius >= 0;
+            return AllFinite(value.center) && std::isfinite(value.radius) && value.radius >= 0;
           }
           if constexpr (std::is_same_v<T, TraceHull>) {
-            return Finite(value.mins) && Finite(value.maxs) && value.mins[0] <= value.maxs[0] &&
-                   value.mins[1] <= value.maxs[1] && value.mins[2] <= value.maxs[2];
+            return AllFinite(value.mins) && AllFinite(value.maxs) &&
+                   value.mins[0] <= value.maxs[0] && value.mins[1] <= value.maxs[1] &&
+                   value.mins[2] <= value.maxs[2];
           }
           if constexpr (std::is_same_v<T, TraceCapsule>) {
-            return Finite(value.center_a) && Finite(value.center_b) &&
+            return AllFinite(value.center_a) && AllFinite(value.center_b) &&
                    std::isfinite(value.radius) && value.radius >= 0;
           }
         }
@@ -205,7 +203,7 @@ std::expected<TraceResult, std::string> NativeTrace::Query(const TraceVector& st
                                                            const TraceShape& shape,
                                                            const TraceOptions& options) const {
   // The endpoints and shape must be valid.
-  if (!Finite(start) || !Finite(end)) {
+  if (!AllFinite(start) || !AllFinite(end)) {
     return std::unexpected("trace endpoints are not finite");
   }
   auto ray = BuildRay(shape);
@@ -258,7 +256,7 @@ std::expected<TraceResult, std::string> NativeTrace::Query(const TraceVector& st
   auto to = end;
   impl_->trace_shape(physics, &*ray, &from, &to, &filter, &native);
   if (!std::isfinite(native.fraction) || native.fraction < 0 || native.fraction > 1 ||
-      !Finite(native.normal)) {
+      !AllFinite(native.normal)) {
     return std::unexpected("native trace returned invalid hit data");
   }
 
@@ -279,7 +277,7 @@ std::expected<TraceResult, std::string> NativeTrace::RayAngles(const TraceVector
                                                                float distance,
                                                                const TraceOptions& options) const {
   // Trace a line along the angles for the distance.
-  if (!Finite(angles) || !std::isfinite(distance) || distance <= 0) {
+  if (!AllFinite(angles) || !std::isfinite(distance) || distance <= 0) {
     return std::unexpected("trace angles or distance are invalid");
   }
   const float pitch = angles[0] * std::numbers::pi_v<float> / 180;

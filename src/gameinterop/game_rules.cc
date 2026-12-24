@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 
+#include "finite.h"
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -362,10 +363,8 @@ std::expected<void*, std::string> KothRules::Current() const {
 
 std::expected<void, std::string> KothRules::StartAt(const std::array<float, 3>& position) {
   // Refuse a nonfinite location.
-  for (float value : position) {
-    if (!std::isfinite(value)) {
-      return std::unexpected("KOTH location is nonfinite");
-    }
+  if (!AllFinite(position)) {
+    return std::unexpected("KOTH location is nonfinite");
   }
 
   // Read the rules and the objective's state.

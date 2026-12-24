@@ -1,9 +1,9 @@
 #include <array>
-#include <cmath>
 #include <cstring>
 #include <expected>
 #include <string>
 
+#include "finite.h"
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -238,10 +238,10 @@ std::optional<std::array<float, 3>> ReadPawnUpgradeBonuses(void* pawn) {
   }
   std::array<float, 3> values;
   for (size_t i = 0; i < values.size(); ++i) {
-    std::memcpy(&values[i], bonuses->modifier + bonuses->layout->values[i], sizeof(float));
-    if (!std::isfinite(values[i])) {
-      return std::nullopt;
-    }
+    values[i] = ReadAt<float>(bonuses->modifier, bonuses->layout->values[i]);
+  }
+  if (!AllFinite(values)) {
+    return std::nullopt;
   }
   return values;
 }
@@ -249,10 +249,8 @@ std::optional<std::array<float, 3>> ReadPawnUpgradeBonuses(void* pawn) {
 std::expected<void, std::string> RestorePawnUpgradeBonuses(void* pawn,
                                                            const std::array<float, 3>& values) {
   // Check the values and find the bonus modifier.
-  for (float value : values) {
-    if (!std::isfinite(value)) {
-      return std::unexpected("upgrade bonuses: nonfinite value");
-    }
+  if (!AllFinite(values)) {
+    return std::unexpected("upgrade bonuses: nonfinite value");
   }
   const auto bonuses = UpgradeBonusModifier(pawn);
   if (!bonuses) {

@@ -1,7 +1,6 @@
 #include "modlock/gameinterop/pawn_observer.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <span>
@@ -97,10 +96,6 @@ const float* AbsOriginOf(const EntityLayout& layout, void* pawn) {
   }
   return reinterpret_cast<const float*>(static_cast<const unsigned char*>(scene_node) +
                                         layout.abs_origin);
-}
-
-bool AllFinite(std::span<const float> values) {
-  return std::ranges::all_of(values, [](float value) { return std::isfinite(value); });
 }
 
 PawnObserver::PawnObserver() : PawnObserver(LiveSeams(), false) {}

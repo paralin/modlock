@@ -66,9 +66,6 @@ void* EntityOfHandle(unsigned char* entity_list, uint32_t handle);
 // absolute origin, or is null when the chain is incomplete.
 const float* AbsOriginOf(const EntityLayout& layout, void* pawn);
 
-// AllFinite reports whether every value is finite.
-bool AllFinite(std::span<const float> values);
-
 // ResolveEntityLayout reads core offsets through the game's own schema system.
 // Each optional field is optional: a missing field or a storage span too small
 // for its direct type omits only that field and leaves core observation usable.

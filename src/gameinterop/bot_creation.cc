@@ -1,8 +1,8 @@
 #include "modlock/gameinterop/bot_creation.h"
 
 #include <array>
-#include <cmath>
 
+#include "finite.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/player_teams.h"
 
@@ -26,10 +26,8 @@ std::expected<int32_t, std::string> BotCreation::Create(
   if (!create_ || !name || !*name || !IsPlayingTeam(team) || !hero_id) {
     return std::unexpected("native bot creation requires a name, team and hero");
   }
-  for (const float value : position) {
-    if (!std::isfinite(value)) {
-      return std::unexpected("native bot position is not finite");
-    }
+  if (!AllFinite(position)) {
+    return std::unexpected("native bot position is not finite");
   }
 
   // Note each slot's connection before creating the bot.

@@ -2,6 +2,7 @@
 #include <span>
 #include <vector>
 
+#include "finite.h"
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"

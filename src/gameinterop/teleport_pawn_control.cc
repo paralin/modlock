@@ -1,19 +1,13 @@
 #include "modlock/gameinterop/teleport_pawn_control.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 
+#include "finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "src/geometry/geometry.pb.h"
 
 namespace modlock::gameinterop {
 namespace {
-
-bool Finite(const std::array<float, 3>& vector) {
-  return std::all_of(vector.begin(), vector.end(),
-                     [](float value) { return std::isfinite(value); });
-}
 
 std::array<float, 3> Position(const geometry::Vec3& position) {
   return {static_cast<float>(position.x()), static_cast<float>(position.y()),
@@ -25,7 +19,7 @@ std::array<float, 3> Position(const geometry::Vec3& position) {
 bool TeleportPawnControl::TeleportToPosition(int32_t slot, const geometry::Vec3& position) {
   // Teleport a live pawn to a finite position.
   const auto target = Position(position);
-  if (!Finite(target)) {
+  if (!AllFinite(target)) {
     return false;
   }
   void* pawn = observer_.PawnForSlot(slot);
@@ -46,7 +40,7 @@ bool TeleportPawnControl::ResetToPose(int32_t slot, const geometry::Vec3& positi
   const std::array<float, 3> view{static_cast<float>(angles.pitch()),
                                   static_cast<float>(angles.yaw()),
                                   static_cast<float>(angles.roll())};
-  if (!Finite(target) || !Finite(view)) {
+  if (!AllFinite(target) || !AllFinite(view)) {
     return false;
   }
   void* pawn = observer_.PawnForSlot(slot);

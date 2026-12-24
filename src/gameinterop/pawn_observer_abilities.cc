@@ -3,6 +3,7 @@
 #include <cstring>
 #include <span>
 
+#include "finite.h"
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"

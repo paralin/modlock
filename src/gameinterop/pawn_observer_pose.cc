@@ -1,7 +1,6 @@
-#include <algorithm>
-#include <cmath>
 #include <cstring>
 
+#include "finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "pawn_observer_internal.h"
@@ -27,8 +26,7 @@ std::expected<void, std::string> PawnObserver::SetEyeAngles(void* pawn,
   if (!pawn || !offsets_ok_) {
     return std::unexpected("pawn aim is unavailable in this frame");
   }
-  if (!std::all_of(angles.begin(), angles.end(),
-                   [](float angle) { return std::isfinite(angle); })) {
+  if (!AllFinite(angles)) {
     return std::unexpected("pawn aim must be finite");
   }
   std::memcpy(static_cast<unsigned char*>(pawn) + layout_.eye_angles, angles.data(),
