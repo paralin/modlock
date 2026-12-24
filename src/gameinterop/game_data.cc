@@ -47,6 +47,11 @@ GameDataGaps ResolveGameData() {
       auto missing = ResolveModuleSignatures(*image, module);
       gaps.signatures.insert(gaps.signatures.end(), std::make_move_iterator(missing.begin()),
                              std::make_move_iterator(missing.end()));
+
+      // Mods name the server's enumerators, such as voice concepts.
+      if (module == GameModule::kServer) {
+        IndexEnumerators(*image);
+      }
     }
   }
 

@@ -166,8 +166,14 @@ struct SignatureCall {
 // EnumeratorValue reads the value of the schema enumerator called name from
 // image's enumerator records: aligned pairs of the name's string address and
 // its value. Every record must agree on a value in [0, limit). Errors start
-// with name.
+// with name. The first lookup in a loaded image indexes its records, and later
+// ones read that index.
 [[nodiscard]] MODLOCK_API std::expected<uint32_t, std::string> EnumeratorValue(
     const ModuleImage& image, std::string_view name, int64_t limit);
+
+// IndexEnumerators indexes a loaded image's enumerator records. Run before
+// play, it moves that pass over the image out of the first EnumeratorValue.
+// An image that is not loaded is left alone.
+MODLOCK_API void IndexEnumerators(const ModuleImage& image);
 
 }  // namespace modlock::gameinterop

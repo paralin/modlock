@@ -16,12 +16,14 @@
 
 namespace {
 
+using modlock::gameinterop::EnumeratorValue;
 using modlock::gameinterop::FindGameSignature;
 using modlock::gameinterop::FindVirtualSlot;
 using modlock::gameinterop::GameModule;
 using modlock::gameinterop::GameSignature;
 using modlock::gameinterop::GameSignatures;
 using modlock::gameinterop::GameVirtualSlots;
+using modlock::gameinterop::IndexEnumerators;
 using modlock::gameinterop::LoadGameSignatures;
 using modlock::gameinterop::ModuleImage;
 using modlock::gameinterop::ResolveModuleSignatures;
@@ -323,6 +325,32 @@ signatures { id: "b.engine" modules: GAME_MODULE_ENGINE pattern: "DD" shape: "a 
   module.bytes[8] = 0;
   EXPECT_TRUE(ResolveSignature(module, "a.server"));
   EXPECT_FALSE(ResolveSignature(module, "b.engine"));
+}
+
+TEST(Enumerators, IndexesALoadedImageOnceAndAnyOtherPerLookup) {
+  // Lay out a name and its record.
+  LoadedImage module(0x5000, 64);
+  std::memcpy(module.bytes.data() + 9, "STATE", 5);
+  const uint64_t record[] = {module.base() + 9, 7};
+  std::memcpy(module.bytes.data() + 32, record, sizeof(record));
+
+  // Indexed before play, the loaded image is not read again.
+  IndexEnumerators(module);
+  for (int i = 0; i < 3; ++i) {
+    EXPECT_EQ(EnumeratorValue(module, "STATE", 8), 7u);
+    EXPECT_FALSE(EnumeratorValue(module, "STATE", 7));
+    EXPECT_FALSE(EnumeratorValue(module, "TATE", 8));
+  }
+  EXPECT_EQ(module.reads, 1);
+
+  // An image that is not loaded answers from its bytes as they are.
+  Image file;
+  std::memcpy(file.bytes.data() + 1, "A", 1);
+  const uint64_t moved[] = {file.base() + 1, 3};
+  std::memcpy(file.bytes.data() + 16, moved, sizeof(moved));
+  EXPECT_EQ(EnumeratorValue(file, "A", 8), 3u);
+  file.bytes[24] = 4;
+  EXPECT_EQ(EnumeratorValue(file, "A", 8), 4u);
 }
 
 TEST(GameSignatureLoad, ShippedFileLoadsWhole) {
