@@ -139,6 +139,35 @@ func joinTimeout(step JoinStep, origin, lastErr string, lobby bool) *JoinFailure
 	}
 }
 
+// dialed is how a dial of the host ended.
+type dialed struct {
+	// client is the link's local end.
+	client *gamelink.Client
+	// err says why no link opened.
+	err error
+}
+
+// startDial runs dial beside a join's steps. The channel receives how it
+// ended, and abandon ends it, closing a link nobody received. The dial's
+// context owns the link too, so only a failed join abandons it.
+func startDial(ctx context.Context, dial func(context.Context) (*gamelink.Client, error)) (ended <-chan dialed, abandon func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	result := make(chan dialed, 1)
+	go func() {
+		defer close(result)
+		client, err := dial(ctx)
+		result <- dialed{client, err}
+	}()
+	return result, func() {
+		cancel()
+		go func() {
+			if late := <-result; late.client != nil {
+				late.client.Close()
+			}
+		}()
+	}
+}
+
 // awaitLink dials the host with dial and reports each step until the link
 // opens, then reports JOIN_STEP_LINKED and returns the link. It ends the join
 // with a JoinFailure, reported and returned as the error, as soon as the
@@ -156,25 +185,16 @@ func awaitLink(
 	dial func(context.Context) (*gamelink.Client, error),
 	report func(*JoinEvent) error,
 ) (*gamelink.Client, error) {
-	// Dial in the background, so the steps keep reporting meanwhile. The
-	// dial's context owns the link it returns, so only a failed join ends it.
-	dialCtx, cancelDial := context.WithCancel(ctx)
-	type dialed struct {
-		client *gamelink.Client
-		err    error
-	}
-	result := make(chan dialed, 1)
-	go func() {
-		client, err := dial(dialCtx)
-		result <- dialed{client, err}
+	// Dial in the background, so the steps keep reporting meanwhile, and end
+	// the dial with any failed join.
+	ended, abandon := startDial(ctx, dial)
+	linked := false
+	defer func() {
+		if !linked {
+			abandon()
+		}
 	}()
 	fail := func(failure *JoinFailure) (*gamelink.Client, error) {
-		cancelDial()
-		go func() {
-			if late := <-result; late.client != nil {
-				late.client.Close()
-			}
-		}()
 		_ = report(&JoinEvent{Body: &JoinEvent_Failed{Failed: failure}})
 		return nil, errors.New(failure.GetMessage())
 	}
@@ -194,7 +214,6 @@ func awaitLink(
 		if step := joinStep(state, present); step != shown {
 			shown = step
 			if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: step}}); err != nil {
-				cancelDial()
 				return nil, err
 			}
 			if step > best {
@@ -203,16 +222,15 @@ func awaitLink(
 			}
 		}
 		select {
-		case done := <-result:
+		case done := <-ended:
 			if done.err != nil {
-				cancelDial()
 				return nil, done.err
 			}
 			if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: JoinStep_JOIN_STEP_LINKED}}); err != nil {
 				done.client.Close()
-				cancelDial()
 				return nil, err
 			}
+			linked = true
 			return done.client, nil
 		case <-timer.C:
 			// A sign-out the admission has not acted on yet is still the
@@ -226,7 +244,6 @@ func awaitLink(
 		case <-changed:
 		case <-moved:
 		case <-ctx.Done():
-			cancelDial()
 			return nil, ctx.Err()
 		}
 	}

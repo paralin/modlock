@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"math"
 	"net"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -71,6 +73,15 @@ func ParseJoinCode(code string) (JoinCode, error) {
 	return JoinCode{Host: id, Session: secret}, nil
 }
 
+// newJoinCode names a new session of host with a secret of its own.
+func newJoinCode(host peer.ID) JoinCode {
+	var secret [8]byte
+	for binary.BigEndian.Uint64(secret[:]) == 0 {
+		_, _ = rand.Read(secret[:])
+	}
+	return JoinCode{Host: host, Session: binary.BigEndian.Uint64(secret[:])}
+}
+
 // hosting answers game streams to the local peer that name its session,
 // forwarding each guest to the game server, while its controller runs.
 type hosting struct {
@@ -84,8 +95,8 @@ type hosting struct {
 	session uint64
 	// target is the game server.
 	target *net.UDPAddr
-	// events receives each guest that joins or leaves.
-	events func(*HostEvent)
+	// send receives each guest that joins or leaves.
+	send func(*HostEvent)
 	// sessions serves the Session service to guests.
 	sessions *srpc.Server
 	// controllers binds each guest's controllers to their slot.
@@ -132,51 +143,57 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 	}
 
 	// Serve a session call, which checks the join code, or a controller feed,
-	// which feeds only the slot of the guest's own game stream.
-	if id := mounted.GetProtocolID(); id == SessionProtocolID || id == controllers.FeedProtocolID {
-		go func() {
-			defer done()
-			defer h.holdLink(mounted.GetPeerID())()
-			strm := &guest.ProgressStream{Stream: mounted.GetStream(), Quiet: contentQuiet}
-			defer strm.Close()
-			h.sessions.HandleStream(withPeer(h.ctx, mounted.GetPeerID()), strm)
-		}()
-		return nil
-	}
-
-	// Take the guest's game stream.
-	messages, ok := mounted.GetStream().(stream.MessageStream)
-	if !ok {
-		done()
-		mounted.GetStream().Close()
-		return errors.New("the game stream carries no messages")
-	}
-	id := mounted.GetPeerID().String()
-	go func() {
-		// Hold the peer's link while this game stream runs.
-		defer done()
-		defer h.holdLink(mounted.GetPeerID())()
-
-		// Refuse a guest without the join code.
-		control := messages.Control()
-		generation, err := gamelink.ReadGeneration(h.ctx, control)
-		if err != nil || generation != h.session {
-			messages.Close()
-			return
+	// which feeds only the slot of the guest's own game stream, and forward a
+	// game stream.
+	id := mounted.GetPeerID()
+	serve := func() { h.serveCall(id, mounted.GetStream()) }
+	if mounted.GetProtocolID() == GameProtocolID {
+		messages, ok := mounted.GetStream().(stream.MessageStream)
+		if !ok {
+			done()
+			mounted.GetStream().Close()
+			return errors.New("the game stream carries no messages")
 		}
+		serve = func() { h.forwardGame(id.String(), messages) }
+	}
 
-		// Forward the guest, reporting when it joins and leaves, and binding
-		// its controllers to the slot its socket connects.
-		h.events(&HostEvent{Body: &HostEvent_Joined{Joined: id}})
-		release := func() {}
-		_ = gamelink.Forward(h.ctx, h.target, messages, func(local *net.UDPAddr) error {
-			release = h.controllers.Forward(id, local)
-			return gamelink.AcceptGeneration(h.ctx, control)
-		})
-		release()
-		h.events(&HostEvent{Body: &HostEvent_Left{Left: id}})
+	// Hold the peer's link while the stream is served.
+	go func() {
+		defer done()
+		defer h.holdLink(id)()
+		serve()
 	}()
 	return nil
+}
+
+// serveCall answers the call a guest makes on strm.
+func (h *hosting) serveCall(id peer.ID, strm stream.Stream) {
+	call := &guest.ProgressStream{Stream: strm, Quiet: contentQuiet}
+	defer call.Close()
+	h.sessions.HandleStream(withPeer(h.ctx, id), call)
+}
+
+// forwardGame forwards a guest's game stream to the server when it names the
+// session, until the guest or the session ends.
+func (h *hosting) forwardGame(id string, messages stream.MessageStream) {
+	// Refuse a guest without the join code.
+	control := messages.Control()
+	generation, err := gamelink.ReadGeneration(h.ctx, control)
+	if err != nil || generation != h.session {
+		messages.Close()
+		return
+	}
+
+	// Forward the guest, reporting when it joins and leaves, and binding its
+	// controllers to the slot its socket connects.
+	h.send(&HostEvent{Body: &HostEvent_Joined{Joined: id}})
+	release := func() {}
+	_ = gamelink.Forward(h.ctx, h.target, messages, func(local *net.UDPAddr) error {
+		release = h.controllers.Forward(id, local)
+		return gamelink.AcceptGeneration(h.ctx, control)
+	})
+	release()
+	h.send(&HostEvent{Body: &HostEvent_Left{Left: id}})
 }
 
 // holdLink keeps the link to a guest open until the returned release is called.
@@ -200,21 +217,19 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	// Read the server's port.
 	ctx, cancel := context.WithCancel(strm.Context())
 	defer cancel()
-	start, err := strm.Recv()
+	first, err := strm.Recv()
 	if err != nil {
 		return err
 	}
-	port := start.GetStart().GetPort()
-	if port == 0 || port > 65535 {
+	start := first.GetStart()
+	port := start.GetPort()
+	if port == 0 || port > math.MaxUint16 {
 		return errors.New("name the game server's port")
 	}
 
-	// Hold the daemon's one session once its peer is up and signed in,
-	// since guests reach it only through signaling.
-	if err := await(ctx, s.ready); err != nil {
-		return err
-	}
-	if err := s.admission.Use(); err != nil {
+	// Hold the daemon's one session, which guests reach only through
+	// signaling.
+	if err := s.awaitLinkable(ctx); err != nil {
 		return err
 	}
 	if !s.hosting.CompareAndSwap(false, true) {
@@ -222,102 +237,136 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	}
 	defer s.hosting.Store(false)
 
-	// Follow the server's players, interfaces and chat until the caller
-	// stops.
-	screens, chat := session.NewScreens(0), session.NewChat()
-	events := make(chan *HostEvent, 16)
-	queue := func(event *HostEvent) {
+	// Queue each change for the caller in order, the join code first.
+	events := make(chan *HostEvent, eventQueue)
+	send := func(event *HostEvent) {
 		select {
 		case events <- event:
 		case <-ctx.Done():
 		}
 	}
-	hub := controllers.NewHub(func(frames *pb.ControllerFrames) {
-		queue(&HostEvent{Body: &HostEvent_Controllers{Controllers: frames}})
-	})
-	manifestChanged := make(chan struct{}, 1)
-	results := make(chan *control.ServiceResult, 16)
+	code := newJoinCode(s.local)
+	send(&HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}})
+
+	// Follow the server's players, interfaces and chat until the caller
+	// stops.
+	server := newHostedServer(code.Session, start.GetMods(), send)
 	go func() {
 		defer cancel()
-		for {
-			in, err := strm.Recv()
-			if err != nil {
-				return
-			}
-			event := in.GetServer()
-			if result := event.GetServiceApplied(); result != nil {
-				select {
-				case results <- result:
-				case <-ctx.Done():
-					return
-				}
-			}
-			if event.GetStarted().GetReloaded() {
-				select {
-				case manifestChanged <- struct{}{}:
-				default:
-				}
-			}
-			if line := event.GetChat(); line != nil {
-				chat.Add(line)
-			}
-			if event != nil {
-				screens.Handle(event)
-				hub.Follow(event)
-			}
-		}
+		server.follow(ctx, strm)
 	}()
 
-	// Pick the session's secret.
-	var secret [8]byte
-	for binary.BigEndian.Uint64(secret[:]) == 0 {
-		_, _ = rand.Read(secret[:])
-	}
-	code := JoinCode{Host: s.local, Session: binary.BigEndian.Uint64(secret[:])}
-
-	// Answer guests, sending each change in order, and feed the host's own
-	// player from this PC's controllers.
-	events <- &HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}}
-	guests := &sessionServer{session: code.Session, content: contentShare{mods: start.GetStart().GetMods()}, screens: screens, chat: chat, controllers: hub}
-	h, err := s.newHosting(ctx, int(port), guests, queue)
-	if err != nil {
-		return err
-	}
-	go controllers.FeedLocal(ctx, hub, nil)
-	go s.reportPaused(ctx, queue)
-	release, err := s.node.GetBus().AddController(ctx, h, nil)
+	// Answer guests, and feed the host's own player from this PC's
+	// controllers.
+	release, err := s.serveGuests(ctx, int(port), server.guests, send)
 	if err != nil {
 		return err
 	}
 	defer release()
+	go controllers.FeedLocal(ctx, server.guests.controllers, nil)
+	go s.reportPaused(ctx, send)
 
-	// Hold the dev lobby beside the session, when asked for.
-	if lobby := start.GetStart().GetLobby(); lobby != nil {
-		lobbyDone := make(chan struct{})
+	// Hold the dev lobby beside the session, when asked for, and close it
+	// before the call returns.
+	if req := start.GetLobby(); req != nil {
+		held := newLobby(s, req, server, send)
+		var closed sync.WaitGroup
+		closed.Go(func() { held.hold(ctx) })
 		defer func() {
 			cancel()
-			<-lobbyDone
-		}()
-		go func() {
-			defer close(lobbyDone)
-			s.holdLobby(ctx, lobby, start.GetStart().GetMods(), manifestChanged, results, code.Session, func(state *LobbyState) {
-				h.events(&HostEvent{Body: &HostEvent_Lobby{Lobby: state}})
-			}, func(setup *control.ServiceReply) {
-				h.events(&HostEvent{Body: &HostEvent_Setup{Setup: setup}})
-			})
+			closed.Wait()
 		}()
 	}
 
-	// Send events until the call ends.
+	return sendEvents(ctx, events, strm.Send)
+}
+
+// sendEvents sends each event in order until ctx ends or a send fails.
+func sendEvents(ctx context.Context, events <-chan *HostEvent, send func(*HostEvent) error) error {
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case event := <-events:
-			if err := strm.Send(event); err != nil {
+			if err := send(event); err != nil {
 				return err
 			}
 		}
+	}
+}
+
+// eventQueue is how many events wait for the caller of Host, and how many
+// results of its server wait for the lobby, before the next one blocks.
+const eventQueue = 16
+
+// hostedServer keeps what the caller of Host reports of its game server.
+type hostedServer struct {
+	// guests serves the players' screens, the chat and the controllers.
+	guests *sessionServer
+	// manifest is the path of the hosted mod's manifest, or empty without one.
+	manifest string
+	// reloaded receives a value after the server reloads its mods. One value
+	// covers every reload since the last was taken.
+	reloaded chan struct{}
+	// applied receives the result of each setup the server applied.
+	applied chan *control.ServiceResult
+}
+
+// newHostedServer constructs a server running the built mods for the guests
+// who name the session secret. send receives its players' controllers.
+func newHostedServer(secret uint64, mods []string, send func(*HostEvent)) *hostedServer {
+	h := &hostedServer{
+		guests: &sessionServer{
+			session: secret,
+			content: contentShare{mods: mods},
+			screens: session.NewScreens(0),
+			chat:    session.NewChat(),
+			controllers: controllers.NewHub(func(frames *pb.ControllerFrames) {
+				send(&HostEvent{Body: &HostEvent_Controllers{Controllers: frames}})
+			}),
+		},
+		reloaded: make(chan struct{}, 1),
+		applied:  make(chan *control.ServiceResult, eventQueue),
+	}
+	if len(mods) != 0 {
+		h.manifest = filepath.Join(mods[0], "mod.json")
+	}
+	return h
+}
+
+// follow records each event the caller sends until the stream or ctx ends.
+func (h *hostedServer) follow(ctx context.Context, strm SRPCPeerNet_HostStream) {
+	for {
+		in, err := strm.Recv()
+		if err != nil {
+			return
+		}
+		event := in.GetServer()
+		if event == nil {
+			continue
+		}
+
+		// Tell the lobby of a setup's result and of a rebuilt mod.
+		if result := event.GetServiceApplied(); result != nil {
+			select {
+			case h.applied <- result:
+			case <-ctx.Done():
+				return
+			}
+		}
+		if event.GetStarted().GetReloaded() {
+			select {
+			case h.reloaded <- struct{}{}:
+			default:
+			}
+		}
+
+		// Show the guests everything else.
+		if line := event.GetChat(); line != nil {
+			h.guests.chat.Add(line)
+		}
+		h.guests.screens.Handle(event)
+		h.guests.controllers.Follow(event)
 	}
 }
 
@@ -344,9 +393,9 @@ func (s *Service) reportPaused(ctx context.Context, send func(*HostEvent)) {
 	}
 }
 
-// newHosting returns the session that forwards guests to the server on port
-// and serves them what they see from guests.
-func (s *Service) newHosting(ctx context.Context, port int, guests *sessionServer, events func(*HostEvent)) (*hosting, error) {
+// serveGuests forwards guests to the server on port and serves them what they
+// see from guests, until ctx ends or the returned call stops taking them.
+func (s *Service) serveGuests(ctx context.Context, port int, guests *sessionServer, send func(*HostEvent)) (func(), error) {
 	mux := srpc.NewMux()
 	if err := SRPCRegisterSession(mux, guests); err != nil {
 		return nil, err
@@ -354,32 +403,28 @@ func (s *Service) newHosting(ctx context.Context, port int, guests *sessionServe
 	if err := controllers.SRPCRegisterControllerFeed(mux, &feedServer{hub: guests.controllers}); err != nil {
 		return nil, err
 	}
-	return &hosting{
+	return s.node.GetBus().AddController(ctx, &hosting{
 		ctx:         ctx,
 		bus:         s.node.GetBus(),
 		local:       s.local,
 		session:     guests.session,
 		target:      &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port},
-		events:      events,
+		send:        send,
 		sessions:    srpc.NewServer(mux),
 		controllers: guests.controllers,
-	}, nil
+	}, nil)
 }
 
 // Join links to the session the code names and serves it to the local game
 // on a loopback port until the game leaves or the call ends.
 func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
-	// Read the code and wait for the local peer, which links only while
-	// signed in.
+	// Read the code and wait for the local peer.
 	ctx := strm.Context()
 	code, err := ParseJoinCode(req.GetCode())
 	if err != nil {
 		return err
 	}
-	if err := await(ctx, s.ready); err != nil {
-		return err
-	}
-	if err := s.admission.Use(); err != nil {
+	if err := s.awaitLinkable(ctx); err != nil {
 		return err
 	}
 
@@ -391,52 +436,29 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 		return strm.Send(event)
 	}
 
-	// Link to the host and wait for it to accept the session, reporting each
-	// step meanwhile and ending at the deadline with its cause.
-	found := newPresence()
-	follow, stopFollow := context.WithCancel(ctx)
-	go found.follow(follow, s.node.GetBus(), s.local, code.Host)
-	client, err := awaitLink(ctx, s.admission, found, joinDeadline, req.GetLobby(), func(ctx context.Context) (*gamelink.Client, error) {
-		return gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
-	}, send)
-	stopFollow()
+	// Link to the host, then send the mods' content before the address, so
+	// the game mounts the content before it starts.
+	client, err := s.linkHost(ctx, code, req.GetLobby(), send)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-
-	// Send the mods' content, then the address, so the game mounts the
-	// content before it starts. Without the content the game still plays a
-	// stock map, drawing the mods' resources as errors, but a host that sends
-	// a file outside an addon ends the join.
-	host := NewSRPCSessionClient(srpc.NewClient(stream_srpc.NewOpenStreamFunc(s.node.GetBus(), SessionProtocolID, s.local, code.Host, 0)))
-	files, err := FetchContent(ctx, host, code.Session, nil)
-	switch {
-	case errors.Is(err, errContentName):
+	host := NewSRPCSessionClient(s.callHost(code.Host, SessionProtocolID))
+	if err := passContent(ctx, host, code.Session, send); err != nil {
 		return err
-	case err == nil:
-		err = sendContent(files, func(part *ContentPart) error {
-			return send(&JoinEvent{Body: &JoinEvent_Content{Content: part}})
-		})
-		if err != nil {
-			return err
-		}
 	}
 	if err := send(&JoinEvent{Body: &JoinEvent_Address{Address: client.Address()}}); err != nil {
 		return err
 	}
 
-	// Stream what the player sees while the game plays.
+	// Stream what the player sees while the game plays, and feed the player's
+	// controllers while the host's mods watch them.
+	playing, stop := context.WithCancel(ctx)
+	defer stop()
 	if req.GetSteamId() != 0 {
-		watch, cancel := context.WithCancel(ctx)
-		defer cancel()
-		go s.watch(watch, host, &WatchRequest{Session: code.Session, SteamId: req.GetSteamId()}, send)
+		go s.watch(playing, host, &WatchRequest{Session: code.Session, SteamId: req.GetSteamId()}, send)
 	}
-
-	// Feed the player's controllers while the host's mods watch them.
-	feed, stopFeed := context.WithCancel(ctx)
-	defer stopFeed()
-	go controllers.FeedHost(feed, controllers.NewSRPCControllerFeedClient(srpc.NewClient(stream_srpc.NewOpenStreamFunc(s.node.GetBus(), controllers.FeedProtocolID, s.local, code.Host, 0))), nil)
+	go controllers.FeedHost(playing, controllers.NewSRPCControllerFeedClient(s.callHost(code.Host, controllers.FeedProtocolID)), nil)
 
 	// Report the game's arrival, then hold until it leaves.
 	select {
@@ -450,6 +472,41 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 		return err
 	}
 	return nil
+}
+
+// linkHost links to the host the code names and waits for it to accept the
+// session, reporting each step meanwhile and ending at the deadline with its
+// cause.
+func (s *Service) linkHost(ctx context.Context, code JoinCode, lobby bool, send func(*JoinEvent) error) (*gamelink.Client, error) {
+	found := newPresence()
+	follow, stop := context.WithCancel(ctx)
+	defer stop()
+	go found.follow(follow, s.node.GetBus(), s.local, code.Host)
+	return awaitLink(ctx, s.admission, found, joinDeadline, lobby, func(ctx context.Context) (*gamelink.Client, error) {
+		return gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
+	}, send)
+}
+
+// callHost returns a client whose calls each open a stream of the protocol to
+// host.
+func (s *Service) callHost(host peer.ID, id protocol.ID) srpc.Client {
+	return srpc.NewClient(stream_srpc.NewOpenStreamFunc(s.node.GetBus(), id, s.local, host, 0))
+}
+
+// passContent fetches the mods' content from the host and sends it on. Without
+// the content the game still plays a stock map, drawing the mods' resources as
+// errors, but a host that sends a file outside an addon ends the join.
+func passContent(ctx context.Context, host SRPCSessionClient, secret uint64, send func(*JoinEvent) error) error {
+	files, err := FetchContent(ctx, host, secret, nil)
+	switch {
+	case errors.Is(err, errContentName):
+		return err
+	case err != nil:
+		return nil
+	}
+	return sendContent(files, func(part *ContentPart) error {
+		return send(&JoinEvent{Body: &JoinEvent_Content{Content: part}})
+	})
 }
 
 // watch forwards what the player sees from the host until ctx ends, watching

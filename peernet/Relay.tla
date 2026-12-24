@@ -1,6 +1,6 @@
 ---- MODULE Relay ----
-\* relay.go Relay.Hold/ICEConfig/relayServers; lobby.go holdLobby and
-\* holdLobbySocket. Host/Join use these ICE servers for new links. A relay
+\* relay.go Relay.Hold/ICEConfig/relayServers; lobby.go lobby.hold and
+\* holdSocket. Host/Join use these ICE servers for new links. A relay
 \* is offered only with TURN URLs and credentials valid past the one-minute
 \* margin. Loss of signaling keeps its last credentials until they expire;
 \* closing the hosted lobby drops them. Admission to signaling authenticates

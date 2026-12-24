@@ -3,7 +3,6 @@ package peernet
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
@@ -21,65 +20,79 @@ const DevLobbyPath = "/api/dev-lobby"
 // service's answer.
 const lobbyAnswerTimeout = 30 * time.Second
 
-// holdLobby keeps a dev lobby for the hosted session secret open at the
-// service until ctx ends, reporting each change. It opens the socket again
-// after it drops, which resumes the lobby. Without a usable sign-in it waits
-// for a new one and then opens the lobby again; it stops once the service
-// refuses the lobby itself. Ending ctx closes the socket normally, which ends
-// the lobby. The peer's new links use the lobby's relay until it returns.
-func (s *Service) holdLobby(
-	ctx context.Context,
-	req *LobbyRequest,
-	mods []string,
-	changed <-chan struct{},
-	results <-chan *control.ServiceResult,
-	secret uint64,
-	report func(*LobbyState),
-	setup func(*control.ServiceReply),
-) {
-	// Ask for the session's lobby, and drop its relay once it closes.
-	open := &publish.DevLobbyOpen{ModName: req.GetModName(), Version: req.GetVersion(), Secret: secret}
-	defer s.relay.Hold(nil)
-	retry := time.Second
-	var last *LobbyState
-	application := &adoption.Application{}
+// errLobbyBuildChanged reopens the lobby with its rebuilt manifest.
+var errLobbyBuildChanged = errors.New("the hosted build changed")
+
+// errLobbyRefused reports that the service answered with a refusal.
+var errLobbyRefused = errors.New("the service refused the lobby")
+
+// lobby keeps a hosted session's dev lobby open at the service.
+type lobby struct {
+	// service is the peer that hosts the session.
+	service *Service
+	// open asks for the session's lobby.
+	open *publish.DevLobbyOpen
+	// manifest is the path of the hosted mod's manifest, or empty without one.
+	manifest string
+	// reloaded receives a value after the server reloads its mods.
+	reloaded <-chan struct{}
+	// applied receives the result of each setup the server applied.
+	applied <-chan *control.ServiceResult
+	// setups follows the setups the store offers.
+	setups adoption.Application
+	// send receives each change of the lobby and each new setup.
+	send func(*HostEvent)
+	// last is the state reported last.
+	last *LobbyState
+	// retry is the wait before a dropped socket opens again.
+	retry time.Duration
+}
+
+// newLobby constructs the lobby req asks for, for the guests of server.
+func newLobby(s *Service, req *LobbyRequest, server *hostedServer, send func(*HostEvent)) *lobby {
+	return &lobby{
+		service:  s,
+		open:     &publish.DevLobbyOpen{ModName: req.GetModName(), Version: req.GetVersion(), Secret: server.guests.session},
+		manifest: server.manifest,
+		reloaded: server.reloaded,
+		applied:  server.applied,
+		send:     send,
+		retry:    time.Second,
+	}
+}
+
+// hold keeps the lobby open until ctx ends, reporting each change. It opens
+// the socket again after it drops, which resumes the lobby. Without a usable
+// sign-in it waits for a new one and then opens the lobby again; it stops once
+// the service refuses the lobby itself. Ending ctx closes the socket normally,
+// which ends the lobby. The peer's new links use the lobby's relay until it
+// returns.
+func (l *lobby) hold(ctx context.Context) {
+	defer l.service.relay.Hold(nil)
 	for {
-		// Hold the lobby with the current sign-in, reporting only changes,
-		// since a refresh of the relay repeats the lobby's state.
-		token := s.signIn.Read().Token
+		// Wait for a sign-in while there is none.
+		token := l.service.signIn.Read().Token
 		if token == "" {
-			last = &LobbyState{State: &LobbyState_SignedOut{SignedOut: true}}
-			report(last)
-			if !s.admission.AwaitSignIn(ctx, token) {
+			l.report(&LobbyState{State: &LobbyState_SignedOut{SignedOut: true}})
+			if !l.service.admission.AwaitSignIn(ctx, token) {
 				return
 			}
 			continue
 		}
-		if len(mods) != 0 {
-			if manifest, err := os.ReadFile(filepath.Join(mods[0], "mod.json")); err == nil {
-				open.ManifestJson = manifest
-			}
+
+		// Hold the lobby with it, showing the mod's newest build.
+		if manifest, err := os.ReadFile(l.manifest); err == nil {
+			l.open.ManifestJson = manifest
 		}
-		err := s.holdLobbySocket(ctx, token, open, changed, results, application, func(state *publish.DevLobbyState) {
-			retry = time.Second
-			s.relay.Hold(state.GetRelay())
-			if next := state.GetSetup(); application.Offer(next) {
-				setup(next)
-			}
-			if next := lobbyState(state); !next.EqualVT(last) {
-				last = next
-				report(next)
-			}
-		})
+		err := l.holdSocket(ctx, token, l.answered)
 		switch {
 		case ctx.Err() != nil:
 			return
 		case errors.Is(err, errLobbyBuildChanged):
 			continue
 		case errors.Is(err, errRefused):
-			last = &LobbyState{State: &LobbyState_Refused{Refused: "no lobby: you need to sign in to " + s.origin + " again; sign in with modlock login"}}
-			report(last)
-			if !s.admission.AwaitSignIn(ctx, token) {
+			l.report(&LobbyState{State: &LobbyState_Refused{Refused: "no lobby: you need to sign in to " + l.service.origin + " again; sign in with modlock login"}})
+			if !l.service.admission.AwaitSignIn(ctx, token) {
 				return
 			}
 			continue
@@ -88,70 +101,54 @@ func (s *Service) holdLobby(
 		}
 
 		// Open it again after a growing wait.
-		last = &LobbyState{State: &LobbyState_Reconnecting{Reconnecting: err.Error()}}
-		report(last)
+		l.report(&LobbyState{State: &LobbyState_Reconnecting{Reconnecting: err.Error()}})
 		select {
 		//gostyle:timer backoff
-		case <-time.After(retry):
+		case <-time.After(l.retry):
 		case <-ctx.Done():
 			return
 		}
-		retry = min(retry*2, admitRetryMax)
+		l.retry = min(l.retry*2, admitRetryMax)
 	}
 }
 
-// errLobbyBuildChanged reopens the lobby with its rebuilt manifest.
-var errLobbyBuildChanged = errors.New("the hosted build changed")
+// report sends where the lobby stands.
+func (l *lobby) report(state *LobbyState) {
+	l.last = state
+	l.send(&HostEvent{Body: &HostEvent_Lobby{Lobby: state}})
+}
 
-// errLobbyRefused reports that the service answered with a refusal.
-var errLobbyRefused = errors.New("the service refused the lobby")
+// answered takes one state from the service: its relay for the peer's links,
+// a new setup for the server, and the lobby's own state when it changed, since
+// a refresh of the relay repeats it.
+func (l *lobby) answered(state *publish.DevLobbyState) {
+	l.retry = time.Second
+	l.service.relay.Hold(state.GetRelay())
+	if setup := state.GetSetup(); l.setups.Offer(setup) {
+		l.send(&HostEvent{Body: &HostEvent_Setup{Setup: setup}})
+	}
+	if next := lobbyState(state); !next.EqualVT(l.last) {
+		l.report(next)
+	}
+}
 
-// holdLobbySocket opens one dev lobby socket with token, passes each of the
+// holdSocket opens one dev lobby socket with token, passes each of the
 // service's states to answered, and holds the socket until it drops or ctx
 // ends. It returns errLobbyRefused after a refusal.
-func (s *Service) holdLobbySocket(
-	ctx context.Context,
-	token string,
-	open *publish.DevLobbyOpen,
-	changed <-chan struct{},
-	results <-chan *control.ServiceResult,
-	application *adoption.Application,
-	answered func(*publish.DevLobbyState),
-) error {
-	// Open the socket.
-	dial, cancel := context.WithTimeout(ctx, lobbyAnswerTimeout)
-	defer cancel()
-	conn, err := dialSigned(dial, s.origin+DevLobbyPath, token, s.key)
+func (l *lobby) holdSocket(ctx context.Context, token string, answered func(*publish.DevLobbyState)) error {
+	// Open the socket and take the service's answer.
+	conn, state, err := l.openSocket(ctx, token)
 	if err != nil {
 		return err
 	}
 	defer conn.CloseNow()
-
-	// Send the request. Reading on a context that ends would drop the socket
-	// without a close, which only marks the host gone, so the socket reads
-	// until it closes and ctx ending closes it normally.
-	answer, cancelAnswer := context.WithTimeout(context.WithoutCancel(ctx), lobbyAnswerTimeout)
-	defer cancelAnswer()
-	data, err := open.MarshalVT()
-	if err == nil {
-		err = conn.Write(answer, websocket.MessageBinary, data)
-	}
-	if err != nil {
-		return err
-	}
-
-	// Read the answer.
-	state, err := readLobbyState(answer, conn)
-	if err != nil {
-		return err
-	}
 	answered(state)
 	if state.GetRefused() != nil {
 		return errLobbyRefused
 	}
 
 	// Replay the last adoption result if its earlier connection dropped.
-	if err := application.Replay(ctx, conn); err != nil {
+	if err := l.setups.Replay(ctx, conn); err != nil {
 		return err
 	}
 
@@ -180,16 +177,16 @@ func (s *Service) holdLobbySocket(
 	defer ticker.Stop()
 	for {
 		select {
-		case result := <-results:
-			if err := application.Send(ctx, conn, result); err != nil {
+		case result := <-l.applied:
+			if err := l.setups.Send(ctx, conn, result); err != nil {
 				return err
 			}
-		case <-changed:
+		case <-l.reloaded:
 			return errLobbyBuildChanged
 		case <-ctx.Done():
 			return conn.Close(websocket.StatusNormalClosure, "")
 		case <-closed.Done():
-			return errors.New("the connection to " + s.origin + " was lost")
+			return errors.New("the connection to " + l.service.origin + " was lost")
 		case state := <-states:
 			answered(state)
 		case <-ticker.C:
@@ -198,6 +195,37 @@ func (s *Service) holdLobbySocket(
 			}
 		}
 	}
+}
+
+// openSocket opens a dev lobby socket with token, asks for the lobby and
+// returns the service's answer. The caller closes the socket.
+func (l *lobby) openSocket(ctx context.Context, token string) (*websocket.Conn, *publish.DevLobbyState, error) {
+	// Open the socket.
+	dial, cancel := context.WithTimeout(ctx, lobbyAnswerTimeout)
+	defer cancel()
+	conn, err := dialSigned(dial, l.service.origin+DevLobbyPath, token, l.service.key)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// Ask and read the answer. Reading on a context that ends would drop the
+	// socket without a close, which only marks the host gone, so the socket
+	// reads until it closes and ctx ending closes it normally.
+	answer, cancelAnswer := context.WithTimeout(context.WithoutCancel(ctx), lobbyAnswerTimeout)
+	defer cancelAnswer()
+	data, err := l.open.MarshalVT()
+	if err == nil {
+		err = conn.Write(answer, websocket.MessageBinary, data)
+	}
+	var state *publish.DevLobbyState
+	if err == nil {
+		state, err = readLobbyState(answer, conn)
+	}
+	if err != nil {
+		conn.CloseNow()
+		return nil, nil, err
+	}
+	return conn, state, nil
 }
 
 // readLobbyState reads one DevLobbyState from conn.

@@ -109,6 +109,15 @@ func await(ctx context.Context, ch <-chan struct{}) error {
 	}
 }
 
+// awaitLinkable waits for the peer to run and reports why no new link can open
+// to or from it, which takes signaling and so a usable sign-in.
+func (s *Service) awaitLinkable(ctx context.Context) error {
+	if err := await(ctx, s.ready); err != nil {
+		return err
+	}
+	return s.admission.Use()
+}
+
 // GetPeer returns the peer and its admission.
 func (s *Service) GetPeer(ctx context.Context, _ *GetPeerRequest) (*GetPeerResponse, error) {
 	if err := await(ctx, s.started); err != nil {
@@ -131,10 +140,7 @@ func (s *Service) Probe(ctx context.Context, req *ProbeRequest) (*ProbeResponse,
 	if err != nil {
 		return nil, errors.Wrap(err, "read the peer ID")
 	}
-	if err := await(ctx, s.ready); err != nil {
-		return nil, err
-	}
-	if err := s.admission.Use(); err != nil {
+	if err := s.awaitLinkable(ctx); err != nil {
 		return nil, err
 	}
 	return Probe(ctx, s.node.GetBus(), s.local, remote)
