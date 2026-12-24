@@ -5,7 +5,6 @@ import (
 	"path"
 	"strings"
 	"sync"
-	"testing/fstest"
 	"time"
 )
 
@@ -13,9 +12,10 @@ import (
 // directory of the same name holding the archive's files. Importing the
 // result stores each file on its own, so a file a new version leaves unchanged
 // stores as the same blocks. A file that is not a single-file archive, such as
-// a split archive's directory, stays a file. Unpacked reads each archive whole
-// the first time it is asked about and keeps its files for the returned
-// tree's lifetime; an archive nested in another stays a file.
+// a split archive's directory, stays a file, and so does an archive with more
+// than maxFolders folders. Unpacked reads each archive whole the first time it
+// is asked about and keeps its files for the returned tree's lifetime; an
+// archive nested in another stays a file.
 func Unpacked(tree fs.FS) fs.FS {
 	return &unpacked{tree: tree, archives: make(map[string]fs.FS)}
 }
@@ -126,18 +126,17 @@ func (u *unpacked) archive(name string) fs.FS {
 		return nil
 	}
 
-	// Keep them in a tree of their own. fstest.MapFS is the standard
-	// library's read-only tree of in-memory files.
-	files := make(fstest.MapFS, len(members))
-	for file, body := range members {
-		files[file] = &fstest.MapFile{Data: body, Mode: 0o644}
+	// Keep them in a tree of their own.
+	files, err := newFolders(members)
+	if err != nil {
+		return nil
 	}
 	u.archives[name] = files
 	return files
 }
 
 // archiveDir describes an archive shown as a directory, with the mode
-// fstest.MapFS gives the directories inside it.
+// newFolders gives the directories inside it.
 type archiveDir string
 
 // Name returns the archive's file name.
