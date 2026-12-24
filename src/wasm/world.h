@@ -187,6 +187,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // kSetScale is the input that rescales an entity.
   static constexpr char kSetScale[] = "SetAbsScale";
 
+  // TeamFull says that team has no room for a bot, or nothing when it has or
+  // the count is unknown. The game refuses such a bot without giving a reason.
+  std::optional<std::string> TeamFull(int32_t team);
+
   // Alive answers whether the entity a call acted on is still there.
   static std::expected<entities::AliveResponse, std::string> Alive(
       const std::expected<bool, std::string>& alive);
