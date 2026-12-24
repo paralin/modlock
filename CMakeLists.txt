@@ -129,6 +129,7 @@ add_library(modlock_sdk SHARED
   src/plugin_library.cc
   src/gameinterop/ability_charge_limit.cc
   src/gameinterop/ability_cooldown.cc
+  src/gameinterop/ability_creation.cc
   src/gameinterop/ability_definitions.cc
   src/gameinterop/ability_input_hook.cc
   src/gameinterop/ability_modifier.cc
@@ -179,6 +180,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/pawn_functions.cc
   src/gameinterop/pawn_observer.cc
   src/gameinterop/pawn_observer_abilities.cc
+  src/gameinterop/pawn_observer_ability_changes.cc
   src/gameinterop/pawn_observer_camera.cc
   src/gameinterop/pawn_observer_freeze.cc
   src/gameinterop/pawn_observer_items.cc
@@ -188,6 +190,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/pawn_observer_restore.cc
   src/gameinterop/pawn_observer_selection.cc
   src/gameinterop/pawn_observer_souls.cc
+  src/gameinterop/pawn_observer_stamina.cc
   src/gameinterop/player_selection.cc
   src/gameinterop/respawn_guard.cc
   src/gameinterop/setpawn_observe.cc
