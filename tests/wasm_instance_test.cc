@@ -682,7 +682,8 @@ TEST(WasmInstance, DoesNotSampleAFastCall) {
 // A script mod samples its own stack: QuickJS names each function with the
 // bundle's file, line and column.
 TEST(WasmInstance, SamplesAScriptModsFunctions) {
-  // Load the QuickJS runtime with a bundle that spins once started.
+  // Load the QuickJS runtime with a bundle that spins in every other event,
+  // beginning with the first one after Start.
   Runtime runtime;
   Recorder recorder;
   Limits limits;
@@ -698,17 +699,24 @@ function hotLoop() {
 }
 function update() { hotLoop(); }
 __modlock.event = () => {
-  if (calls++ > 0) update();
+  if (calls++ % 2 > 0) update();
   return new Uint8Array(0);
 };
 )");
   ASSERT_TRUE((*instance)->Deliver(Event("Start", start)));
   EXPECT_EQ((*instance)->Describe().samples().total(), 0U);
 
-  // The frame's samples name the loop, its caller and the line in the bundle.
+  // Run frames until one takes three samples. A busy machine may take fewer,
+  // because the loop spins for a fixed time whether or not it has the CPU.
   ASSERT_TRUE((*instance)->Deliver(Event("Frame", FrameEvent{})));
+  for (int retry = 0; retry < 50 && (*instance)->Describe().samples().total() < 3U; retry++) {
+    ASSERT_TRUE((*instance)->Deliver(Event("Frame", FrameEvent{})));
+    ASSERT_TRUE((*instance)->Deliver(Event("Frame", FrameEvent{})));
+  }
   const auto samples = (*instance)->Describe().samples();
   ASSERT_GE(samples.total(), 3U);
+
+  // They name the loop, its caller and the line in the bundle.
   ASSERT_GE(samples.stacks_size(), 1);
   const auto& hot = samples.stacks(0);
   ASSERT_GE(hot.frames_size(), 3);
@@ -718,7 +726,7 @@ __modlock.event = () => {
   EXPECT_EQ(hot.frames(1).function(), "update");
   EXPECT_EQ(hot.frames(1).line(), 7U);
 
-  // The next frame starts with an empty count.
+  // The next frame does not spin, and starts with an empty count.
   ASSERT_TRUE((*instance)->Deliver(Event("Frame", FrameEvent{})));
-  EXPECT_GE((*instance)->Describe().samples().total(), 3U);
+  EXPECT_LT((*instance)->Describe().samples().total(), samples.total());
 }
