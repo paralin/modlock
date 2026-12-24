@@ -8,6 +8,7 @@
 
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/player_selection.h"
+#include "modlock/wasm_console_lines.h"
 #include "wasm/console_lines.h"
 #include "wasm/game.h"
 

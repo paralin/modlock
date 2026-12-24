@@ -13,8 +13,7 @@
 #include "modlock/wasm_settings.h"
 #include "wasm/game.h"
 #include "wasm/runtime.h"
-#include "wasm/settings.h"
-#include "wasm/ui.h"
+#include "wasm/ui_documents.h"
 
 namespace modlock::wasm {
 

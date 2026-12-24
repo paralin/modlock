@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <cstring>
 #include <expected>
-#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>

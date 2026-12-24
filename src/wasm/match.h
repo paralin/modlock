@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-#include "src/wasm/wasm.pb.h"
+#include "src/wasm/match.pb.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
 

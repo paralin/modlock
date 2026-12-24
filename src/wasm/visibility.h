@@ -2,7 +2,6 @@
 
 #include <google/protobuf/repeated_field.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <iterator>

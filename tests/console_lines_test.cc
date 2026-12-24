@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include "modlock/wasm_console_lines.h"
+
 namespace modlock::wasm {
 namespace {
 

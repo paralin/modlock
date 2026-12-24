@@ -12,6 +12,7 @@
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "wasm/build.h"
+#include "wasm/settings.h"
 #include "wasm/wasm_plugin.h"
 
 // What a running mod asks of its plugin: the calls that need no game module,

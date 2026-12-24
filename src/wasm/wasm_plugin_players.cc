@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "wasm/settings.h"
 #include "wasm/wasm_plugin.h"
 
 // What a mod hears of its players: who is there, what they say and choose, and

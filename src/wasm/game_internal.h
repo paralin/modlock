@@ -10,7 +10,7 @@
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/hero_definitions.h"
 #include "modlock/gameinterop/native_memory.h"
-#include "src/wasm/wasm.pb.h"
+#include "src/geometry/geometry.pb.h"
 
 // Helpers the translation units of Game and GameServices share.
 namespace modlock::wasm {

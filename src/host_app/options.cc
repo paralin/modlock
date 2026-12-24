@@ -11,6 +11,7 @@
 #include <system_error>
 
 #include "modlock/build.h"
+#include "modlock/wasm_game_mode.h"
 
 namespace modlock::host_app {
 namespace {

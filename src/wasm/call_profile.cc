@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "google/protobuf/descriptor.h"
+#include "modlock/wasm_console_lines.h"
 #include "utf8_validity.h"
 #include "wasm/console_lines.h"
 #include "wasm/files.h"

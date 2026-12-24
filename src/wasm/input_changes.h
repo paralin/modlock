@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "modlock/gameinterop/ability_input_hook.h"
-#include "src/wasm/wasm.pb.h"
+#include "src/wasm/input.pb.h"
 
 namespace modlock::wasm {
 

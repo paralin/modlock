@@ -13,9 +13,11 @@
 #include <variant>
 
 #include "modlock/engine_host.h"
+#include "modlock/gameinterop/transmit_hook.h"
 #include "modlock/gameinterop/world_entities.h"
-#include "modlock/render/world_effect_game_factory.h"
-#include "modlock/render/world_text_game_factory.h"
+#include "modlock/render/world_effect_seam.h"
+#include "modlock/render/world_text_seam.h"
+#include "src/geometry/geometry.pb.h"
 #include "src/wasm/entities/entities.pb.h"
 #include "src/wasm/fields/fields.pb.h"
 #include "src/wasm/npcs/npcs.pb.h"

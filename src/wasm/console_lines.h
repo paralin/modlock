@@ -1,10 +1,7 @@
 #pragma once
 
-#include <string>
 #include <string_view>
 #include <vector>
-
-#include "modlock/wasm_console_lines.h"
 
 namespace modlock::wasm {
 

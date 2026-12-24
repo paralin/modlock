@@ -13,7 +13,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "gameinterop/own_shot_guard.h"
@@ -45,7 +44,6 @@
 #include "modlock/gameinterop/world_entities.h"
 #include "modlock/render/world_effect_game_factory.h"
 #include "modlock/render/world_text_game_factory.h"
-#include "src/wasm/wasm.pb.h"
 #include "wasm/apart_players.h"
 #include "wasm/camera.h"
 #include "wasm/controller_table.h"
@@ -53,7 +51,6 @@
 #include "wasm/effects.h"
 #include "wasm/fields.h"
 #include "wasm/hero_movement.h"
-#include "wasm/hero_restore.h"
 #include "wasm/heroes.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
@@ -62,14 +59,12 @@
 #include "wasm/match.h"
 #include "wasm/modifier_holds.h"
 #include "wasm/module.h"
-#include "wasm/npc_restore.h"
 #include "wasm/projectiles.h"
 #include "wasm/restores.h"
 #include "wasm/roster.h"
 #include "wasm/seating.h"
 #include "wasm/step_model.h"
 #include "wasm/step_table.h"
-#include "wasm/team_seating.h"
 #include "wasm/voice.h"
 #include "wasm/world.h"
 

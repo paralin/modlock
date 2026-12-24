@@ -10,6 +10,7 @@
 
 #include "modlock/gameinterop/native_memory.h"
 #include "wasm/entity_rules.h"
+#include "wasm/field_storage.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"
 #include "wasm/text_values.h"

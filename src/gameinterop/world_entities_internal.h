@@ -5,9 +5,6 @@
 #include <cstdint>
 #include <string_view>
 
-#include "live_memory.h"
-#include "modlock/gameinterop/entity_abi.h"
-
 namespace modlock::gameinterop {
 
 // kEveryScope is SUBCLASS_SCOPE_NONE, which looks a game data entry up in

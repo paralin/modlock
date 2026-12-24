@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_functions.h"
 #include "world_entities_internal.h"

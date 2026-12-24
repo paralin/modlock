@@ -5,8 +5,8 @@
 #include <optional>
 #include <string>
 
+#include "src/wasm/profile/profile.pb.h"
 #include "wasm/frame_pacer.h"
-#include "wasm/stack_samples.h"
 
 namespace modlock::wasm {
 

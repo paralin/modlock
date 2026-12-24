@@ -11,6 +11,7 @@
 #include "modlock/gameinterop/native_memory.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "wasm/entity_fields.h"
+#include "wasm/field_storage.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"
 #include "wasm/modifier_masks.h"

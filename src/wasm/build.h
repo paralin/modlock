@@ -9,7 +9,6 @@
 
 #include "modlock/step/step_module.h"
 #include "src/wasm/manifest.pb.h"
-#include "wasm/instance.h"
 
 namespace modlock::wasm {
 

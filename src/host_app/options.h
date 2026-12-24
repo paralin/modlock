@@ -5,8 +5,8 @@
 #include <string_view>
 #include <vector>
 
-#include "modlock/engine_host.h"
-#include "modlock/wasm_game_mode.h"
+#include "modlock/net/listen_boot.h"
+#include "src/wasm/manifest.pb.h"
 
 namespace modlock::host_app {
 

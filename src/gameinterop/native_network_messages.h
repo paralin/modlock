@@ -10,8 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "modlock/gameinterop/virtual_slots.h"
-
 namespace modlock::gameinterop {
 
 // Since game build 6711 a message serializer is a plain record rather than a

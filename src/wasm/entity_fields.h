@@ -7,9 +7,7 @@
 #include <string>
 #include <string_view>
 
-#include "modlock/gameinterop/entity_abi.h"
 #include "src/wasm/fields/fields.pb.h"
-#include "wasm/field_storage.h"
 
 // Entity field access reads and writes a live entity's schema fields, as the
 // host's field calls and the world's spawn preparation do. Each function finds

@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "modlock/engine_host.h"
-#include "modlock/gameinterop/movement_hook.h"
 #include "modlock/plugin.h"
 #include "modlock/wasm_host.h"
 #include "quake/player_movement.h"
