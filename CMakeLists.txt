@@ -684,6 +684,7 @@ if(BUILD_TESTING)
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
     tests/own_shot_guard_test.cc
+    tests/result_list_test.cc
     tests/hero_pair_test.cc
     tests/native_ping_filter_test.cc
     tests/net_listen_boot_test.cc

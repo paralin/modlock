@@ -890,6 +890,22 @@ signatures {
   shape: "RBX = the collision layers of every team hostile to the caster's. At +0x5f or rbx, rax adds one more layer. R15 is the ability"
 }
 
+# Two areas that an item or an ability searches by itself. Each search names
+# enemy types and no user. The list it fills is a count, and at +8 the entries.
+signatures {
+  id: "team.pulse-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8D 45 F0 89 74 24 30 89 7C 24 28 48 89 44 24 20 E8 ?? ?? ?? ?? 48 8D 4D F0 E8 ?? ?? ?? ?? 44 39 7D F0 0F 84"
+  shape: "inside the pulse of CCitadel_Item_TechDamagePulse; at +0x1f its search has filled the list at [RBP-0x10], 12 bytes an entry; R14 is the item and EDI the target types"
+}
+
+signatures {
+  id: "team.pulse-grenade-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "45 33 C9 89 7C 24 38 48 8D 45 A0 89 7C 24 30 0F 28 D7 C7 44 24 28 00 3F 01 00 48 89 44 24 20 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 8B 56 38"
+  shape: "inside a pulse of CCitadel_Modifier_Chrono_PulseGrenade_PulseArea; at +0x24 its search has filled the list at [RBP-0x60] with handles; RSI is the modifier"
+}
+
 signatures {
   id: "vdata.lookup-by-hash"
   modules: GAME_MODULE_SERVER

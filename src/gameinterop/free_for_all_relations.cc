@@ -16,6 +16,7 @@
 #include "hero_pair.h"
 #include "list_entry.h"
 #include "modlock/gameinterop/entity_abi.h"
+#include "result_list.h"
 
 namespace modlock::gameinterop {
 namespace {
@@ -430,6 +431,45 @@ constexpr TraceSite kTraceSites[] = {
      "Shiv's dash does not hurt a rival"},
 };
 
+// SearchSite is where an ability has just searched an area by itself, without a
+// word about its own user. Lifting the team skip makes such a search find the
+// user, so the row takes that hero out of the results. Whom the game told the
+// search to ignore stays ignored.
+//
+// The list is a count, and at +8 the address of the entries. An entry starts
+// with the entity's handle.
+struct SearchSite {
+  CodeSite site;
+  Operand user;
+  // The register and the offset from it that lead to the list on the stack.
+  Register frame;
+  int32_t list;
+  size_t stride;
+  // Holds the target types the search named, or null when it always names enemy
+  // types only.
+  Register types;
+  const char* loss;
+};
+
+constexpr SearchSite kSearchSites[] = {
+    // cmp [rbp-0x10], r15d; je rel32
+    {{"team.pulse-search", 0x1f, "44 39 7D F0 0F 84"},
+     {&Context::r14, Holds::kAbility},
+     &Context::rbp,
+     -0x10,
+     12,
+     &Context::rdi,
+     "Torment Pulse finds its own user"},
+    // mov rcx, rsi; call rel32
+    {{"team.pulse-grenade-search", 0x24, "48 8B CE E8"},
+     {&Context::rsi, Holds::kModifier},
+     &Context::rbp,
+     -0x60,
+     4,
+     nullptr,
+     "Paradox's grenade finds Paradox"},
+};
+
 void* HeroIn(const Context& context, const Operand& operand) {
   auto* object = reinterpret_cast<void*>(context.*operand.reg);
   switch (operand.holds) {
@@ -482,13 +522,44 @@ void TraceThunk(Context& context) {
   }
 }
 
-// kPairThunks and kTraceThunks have the thunk of each row.
+template <size_t Row>
+void SearchThunk(Context& context) {
+  constexpr const SearchSite& row = kSearchSites[Row];
+  if (!g_enabled) {
+    return;
+  }
+
+  auto* const list = reinterpret_cast<uint8_t*>(context.*row.frame + row.list);
+  auto& count = *reinterpret_cast<int32_t*>(list);
+  if (count <= 0) {
+    return;
+  }
+
+  auto* user = HeroBehind(HeroIn(context, row.user), kGameLookup);
+  if (user == nullptr) {
+    return;
+  }
+  // An ability that names friendly types too means to find its user.
+  if constexpr (row.types != nullptr) {
+    if (!LiftsTeamSkip(TeamOf(user), static_cast<uint32_t>(context.*row.types))) {
+      return;
+    }
+  }
+
+  count = DropResults(*reinterpret_cast<void**>(list + 8), count, row.stride,
+                      [user](void* entry) { return EntityAt(entry, 0) == user; });
+}
+
+// Each of these has the thunk of each row.
 constexpr auto kPairThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&PairThunk<Row>...};
 }(std::make_index_sequence<std::size(kPairSites)>{});
 constexpr auto kTraceThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&TraceThunk<Row>...};
 }(std::make_index_sequence<std::size(kTraceSites)>{});
+constexpr auto kSearchThunks = []<size_t... Row>(std::index_sequence<Row...>) {
+  return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&SearchThunk<Row>...};
+}(std::make_index_sequence<std::size(kSearchSites)>{});
 
 constexpr CodeSite kAbilityQuerySite{"team.ability-query-ignored", 0xf4,
                                      // mov rcx, [rip+?]; mov edx, eax; cmp byte [rcx+0x58], 0
@@ -536,6 +607,7 @@ struct FreeForAllRelations::Impl {
   safetyhook::InlineHook check;
   std::array<safetyhook::MidHook, std::size(kPairSites)> pairs;
   std::array<safetyhook::MidHook, std::size(kTraceSites)> traces;
+  std::array<safetyhook::MidHook, std::size(kSearchSites)> searches;
   safetyhook::MidHook ability_query;
   safetyhook::MidHook aura_query;
   safetyhook::MidHook aura_target;
@@ -548,6 +620,9 @@ struct FreeForAllRelations::Impl {
     aura_target.reset();
     aura_query.reset();
     ability_query.reset();
+    for (auto& search : searches) {
+      search.reset();
+    }
     for (auto& trace : traces) {
       trace.reset();
     }
@@ -724,6 +799,7 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
   };
   install(kPairSites, kPairThunks, impl->pairs);
   install(kTraceSites, kTraceThunks, impl->traces);
+  install(kSearchSites, kSearchThunks, impl->searches);
   report(fields ? InstallAt(server, kAbilityQuerySite, &AbilityQueryThunk, impl->ability_query)
                 : fields,
          "an ability's area may hit its own caster");
