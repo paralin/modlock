@@ -43,6 +43,8 @@ constexpr auto kDepartWait = std::chrono::seconds(5);
 
 std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instantiate(
     std::span<const uint8_t> module) {
+  // The module's initialization calls the host.
+  const Working working(*this);
   wasm::Limits limits;
   limits.sample_after = kFrameAllowance;
   return wasm::Instance::Load(
@@ -53,6 +55,8 @@ std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instanti
 }
 
 bool WasmPlugin::Start() {
+  const Working working(*this);
+
   // The mod starts before it hears of any world: a world that is already
   // ready reaches it while it subscribes. Send has logged a failed start.
   if (!Begin(false)) {
@@ -160,6 +164,13 @@ std::expected<void, std::string> WasmPlugin::Reload(Build build) {
     return {};
   }
 
+  // The running instance is on the stack while it handles an event, as when a
+  // service it calls reloads it.
+  if (sending_) {
+    waiting_ = std::move(build);
+    return {};
+  }
+
   // The host brought a new build, so what the old one logged is not held
   // against it.
   log_->Renew();
@@ -205,6 +216,9 @@ std::expected<void, std::string> WasmPlugin::Arrive() {
 }
 
 void WasmPlugin::Halt() {
+  // Removing what the mod placed raises events other mods hear.
+  const Working working(*this);
+
   // The hold ends with the instance that took it, and its calls are reported
   // before the next build makes any.
   Hold(false);
@@ -261,6 +275,8 @@ void WasmPlugin::Stop() {
 }
 
 void WasmPlugin::Tick() {
+  const Working working(*this);
+
   // Tell the mod about each of its documents that ran out of time.
   if (instance_) {
     for (const auto& expired :

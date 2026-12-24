@@ -108,8 +108,9 @@ class WasmPlugin final : public Plugin {
   void OnPlayerLanguageChanged(int32_t slot, std::string_view language);
 
   // Reload replaces the running instance with build and starts it once the
-  // old instance's bots have left, or keeps build for the first frame after
-  // a held instance releases its hold.
+  // old instance's bots have left. It keeps build for the next frame when the
+  // running instance is handling an event, and for the first frame after the
+  // release when it holds itself.
   std::expected<void, std::string> Reload(Build build);
 
   // Hold keeps the running instance through reloads while held is true.
@@ -117,6 +118,11 @@ class WasmPlugin final : public Plugin {
 
   // Held reports whether the running instance keeps itself through reloads.
   bool Held() const { return held_; }
+
+  // Busy reports whether the mod's code, or work the plugin does for it, is
+  // running further up the stack, so that Stop or the destructor would free
+  // what that code returns to.
+  bool Busy() const { return working_ > 0; }
 
   // WantsFrames reports whether a running instance takes frame events.
   bool WantsFrames() const { return wants_.frames() && instance_; }
@@ -286,6 +292,20 @@ class WasmPlugin final : public Plugin {
   uint32_t FrameBudget() const;
 
  private:
+  // Working marks the plugin busy while it is in scope.
+  class Working {
+   public:
+    explicit Working(WasmPlugin& plugin) : plugin_(plugin) { ++plugin_.working_; }
+
+    ~Working() { --plugin_.working_; }
+
+    Working(const Working&) = delete;
+    Working& operator=(const Working&) = delete;
+
+   private:
+    WasmPlugin& plugin_;
+  };
+
   // Begin starts the mod and learns which events it consumes, reporting
   // whether it started.
   std::expected<void, std::string> Begin(bool reloaded);
@@ -458,6 +478,8 @@ class WasmPlugin final : public Plugin {
   std::string slug_;
   // log_ is the log every instance of the mod's build shares.
   std::shared_ptr<ModLog> log_;
+  // working_ counts the Working marks in scope.
+  int working_ = 0;
   // engine_ outlives the plugin; the host owns it.
   EngineHost* engine_;
   // check_only_ is true when the host only checks the mod, which the mod

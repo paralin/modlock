@@ -25,6 +25,8 @@ constexpr size_t kLargeReply = 64 * 1024;
 }  // namespace
 
 std::expected<wasm::Reply, std::string> WasmPlugin::Send(const wasm::Call& call) {
+  const Working working(*this);
+
   // Every event after Start sees the current players, which the report
   // before it carries; a nested event is refused, so it reports nothing. The
   // report's own events go without one.
