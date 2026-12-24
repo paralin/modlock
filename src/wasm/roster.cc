@@ -88,6 +88,22 @@ std::expected<players::PawnsResponse, std::string> Roster::Pawns() {
   return response;
 }
 
+namespace {
+
+// FillScore copies a hero's scoreboard line into score.
+void FillScore(const gameinterop::ScoreTotals& totals, players::PlayerScore* score) {
+  score->set_kills(totals.kills);
+  score->set_deaths(totals.deaths);
+  score->set_assists(totals.assists);
+  score->set_last_hits(totals.last_hits);
+  score->set_denies(totals.denies);
+  score->set_hero_damage(totals.hero_damage);
+  score->set_hero_healing(totals.hero_healing);
+  score->set_net_worth(totals.net_worth);
+}
+
+}  // namespace
+
 void Roster::FillPawn(int32_t slot, const gameinterop::PawnObserver::Sample& sample,
                       players::Pawn* pawn) {
   // Copy the pawn's identity and health.
@@ -130,20 +146,8 @@ void Roster::FillPawn(int32_t slot, const gameinterop::PawnObserver::Sample& sam
     SetVector(pawn->mutable_velocity(), *sample.movement->abs_velocity);
   }
 
-  // Copy the hero's scoreboard line.
   if (sample.score) {
-    // Copy the scoreboard.
-    auto* score = pawn->mutable_score();
-    score->set_kills(sample.score->kills);
-    score->set_deaths(sample.score->deaths);
-    score->set_assists(sample.score->assists);
-    score->set_last_hits(sample.score->last_hits);
-
-    // Then denies, damage, healing and net worth.
-    score->set_denies(sample.score->denies);
-    score->set_hero_damage(sample.score->hero_damage);
-    score->set_hero_healing(sample.score->hero_healing);
-    score->set_net_worth(sample.score->net_worth);
+    FillScore(*sample.score, pawn->mutable_score());
   }
 
   // The game marks the hero carrying the urn with its holding-idol state.

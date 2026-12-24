@@ -170,11 +170,23 @@ std::expected<void, std::string> Instance::Instantiate(std::span<const uint8_t> 
     return std::unexpected("the mod must export memory and modlock_event");
   }
 
-  // Run the reactor's initialization, which registers the mod's handlers.
   busy_ = true;
+  auto initialized = Initialize(exports);
+  busy_ = false;
+  if (!initialized) {
+    return initialized;
+  }
+  FinishSamples();
+  if (!sample_flag_ && limits_.sample_after > limits_.sample_after.zero()) {
+    PrepareSampler();
+  }
+  return {};
+}
+
+std::expected<void, std::string> Instance::Initialize(wasmtime::Instance& exports) {
+  // Run the reactor's initialization.
   if (auto initialize = Export<wasmtime::Func>(exports, store_, "_initialize")) {
     if (auto initialized = initialize->call(store_.context(), {}); !initialized) {
-      busy_ = false;
       return std::unexpected(Stop(initialized.err().message()));
     }
   }
@@ -182,18 +194,14 @@ std::expected<void, std::string> Instance::Instantiate(std::span<const uint8_t> 
   // An interpreter samples its own stack, so ask where it reads the request.
   auto samples = Export<wasmtime::Func>(exports, store_, "modlock_samples");
   auto flag = Export<wasmtime::Func>(exports, store_, "modlock_sample_flag");
-  if (samples && flag) {
-    if (auto typed = flag->typed<std::tuple<>, uint32_t>(store_.context())) {
-      if (auto address = typed.ok_ref().call(store_.context(), {})) {
-        sample_flag_ = address.ok();
-        samples_func_ = *samples;
-      }
-    }
+  if (!samples || !flag) {
+    return {};
   }
-  busy_ = false;
-  FinishSamples();
-  if (!sample_flag_ && limits_.sample_after > limits_.sample_after.zero()) {
-    PrepareSampler();
+  if (auto typed = flag->typed<std::tuple<>, uint32_t>(store_.context())) {
+    if (auto address = typed.ok_ref().call(store_.context(), {})) {
+      sample_flag_ = address.ok();
+      samples_func_ = *samples;
+    }
   }
   return {};
 }

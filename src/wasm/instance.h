@@ -117,6 +117,11 @@ class Instance {
 
   std::expected<void, std::string> Instantiate(std::span<const uint8_t> module);
   std::expected<void, std::string> DefineImports(wasmtime::Linker& linker);
+
+  // Initialize runs the initialization exports holds, which registers the
+  // mod's handlers, and asks an interpreter where it reads a request for its
+  // own stack.
+  std::expected<void, std::string> Initialize(wasmtime::Instance& exports);
   wasmtime::Result<uint32_t, wasmtime::Trap> HostCallImport(wasmtime::Caller caller, uint32_t data,
                                                             uint32_t size);
   wasmtime::Result<std::monostate, wasmtime::Trap> HostReadImport(wasmtime::Caller caller,

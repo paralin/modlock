@@ -15,6 +15,29 @@
 
 namespace modlock::wasm {
 
+namespace {
+
+// Reserve gives list room for count elements of stride bytes, or returns
+// false. A list that is too short takes a larger buffer from the game's
+// allocator, which the game frees with the list. The old buffer is left to the
+// game since its owner is unknown, and doubling bounds what that leaves
+// behind.
+bool Reserve(ListHeader& list, int32_t count, size_t stride) {
+  if (count <= list.capacity) {
+    return true;
+  }
+  const int32_t capacity = std::clamp(2 * list.capacity, count, kMaxList);
+  void* grown = gameinterop::AllocateNative(static_cast<size_t>(capacity) * stride);
+  if (grown == nullptr) {
+    return false;
+  }
+  list.elements = grown;
+  list.capacity = capacity;
+  return true;
+}
+
+}  // namespace
+
 std::expected<fields::FieldResponse, std::string> Fields::ReadField(
     const fields::ReadFieldRequest& request) {
   return ReadEntityField(services_, request);
@@ -130,19 +153,9 @@ std::expected<void, std::string> Fields::WriteFieldList(
     return std::unexpected(list.error());
   }
 
-  // A list that is too short takes a larger buffer from the game's allocator,
-  // which the game frees with the list. The old buffer is left to the game
-  // since its owner is unknown, and doubling bounds what that leaves behind.
   const auto count = request.values_size();
-  if (count > list->capacity) {
-    // Grow the list, at least doubling it.
-    const int32_t capacity = std::clamp(2 * list->capacity, count, kMaxList);
-    void* grown = gameinterop::AllocateNative(static_cast<size_t>(capacity) * stride);
-    if (grown == nullptr) {
-      return std::unexpected("cannot grow " + request.field());
-    }
-    list->elements = grown;
-    list->capacity = capacity;
+  if (!Reserve(*list, count, stride)) {
+    return std::unexpected("cannot grow " + request.field());
   }
 
   // Fill the elements before the header, so the list never counts an element

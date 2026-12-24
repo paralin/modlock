@@ -318,6 +318,58 @@ std::expected<void, std::string> HeroMovement::WatchMovement(
   return {};
 }
 
+namespace {
+
+using ObservedMovement = gameinterop::PawnObserver::Sample::MovementState;
+
+// FillState copies how the hero moves into out.
+void FillState(const ObservedMovement& movement, movement::MovementSample& out) {
+  // Copy the slide, mantle, climb, dash and jump.
+  out.set_sliding(movement.sliding);
+  out.set_mantling(movement.mantling);
+  out.set_climbing(movement.climbing);
+  out.set_dashing(movement.dashing);
+  out.set_jump_ability(movement.jump_ability_handle.value_or(0));
+  out.set_wall_jumps(movement.consecutive_wall_jumps.value_or(0));
+  out.set_mantle_ability(movement.mantle_ability_handle.value_or(0));
+  out.set_mantle_start(movement.mantle_start_time.value_or(0));
+
+  // Copy the wall jump and the zipline.
+  if (movement.wall_contact_position) {
+    SetVector(out.mutable_wall_contact(), *movement.wall_contact_position);
+  }
+  if (movement.current_wall_normal) {
+    SetVector(out.mutable_wall_normal(), *movement.current_wall_normal);
+  }
+  if (movement.wall_jump_normal_used) {
+    SetVector(out.mutable_wall_jump_normal(), *movement.wall_jump_normal_used);
+  }
+  out.set_wall_jump_facing(movement.wall_jump_facing.value_or(0));
+  if (movement.last_time_on_zipline) {
+    out.set_zipline_time(*movement.last_time_on_zipline);
+  }
+}
+
+// AddFacts adds what pawn did this tick: its interactions, actions and casts.
+void AddFacts(std::span<const HeroMovement::MovementFact> facts, uint32_t pawn,
+              movement::MovementSample& out) {
+  for (const auto& fact : facts) {
+    if (fact.pawn != pawn) {
+      continue;
+    }
+    if (fact.interaction) {
+      *out.add_interactions() = *fact.interaction;
+      continue;
+    }
+    out.add_actions(fact.action);
+    if (fact.action == movement::MOVEMENT_ACTION_ABILITY_EXECUTED) {
+      out.add_casts(fact.ability);
+    }
+  }
+}
+
+}  // namespace
+
 std::vector<movement::MovementSample> HeroMovement::Samples(std::span<const MovementFact> facts) {
   std::vector<movement::MovementSample> samples;
   for (const auto slot : movers_) {
@@ -331,7 +383,7 @@ std::vector<movement::MovementSample> HeroMovement::Samples(std::span<const Move
       continue;
     }
 
-    // Record its pose.
+    // Record its pose, how it moves, its command and what it did this tick.
     auto& out = samples.emplace_back();
     out.set_player(slot);
     out.set_pawn(sample->pawn_handle);
@@ -339,49 +391,11 @@ std::vector<movement::MovementSample> HeroMovement::Samples(std::span<const Move
                                        static_cast<float>(sample->z)});
     SetVector(out.mutable_velocity(), *movement.abs_velocity);
     out.set_grounded(*movement.grounded_by_handle);
-
-    // Its movement state.
-    out.set_sliding(movement.sliding);
-    out.set_mantling(movement.mantling);
-    out.set_climbing(movement.climbing);
-    out.set_dashing(movement.dashing);
-    out.set_jump_ability(movement.jump_ability_handle.value_or(0));
-    out.set_wall_jumps(movement.consecutive_wall_jumps.value_or(0));
-    out.set_mantle_ability(movement.mantle_ability_handle.value_or(0));
-    out.set_mantle_start(movement.mantle_start_time.value_or(0));
-
-    // Its wall jump and zipline state, and its command.
-    if (movement.wall_contact_position) {
-      SetVector(out.mutable_wall_contact(), *movement.wall_contact_position);
-    }
-    if (movement.current_wall_normal) {
-      SetVector(out.mutable_wall_normal(), *movement.current_wall_normal);
-    }
-    if (movement.wall_jump_normal_used) {
-      SetVector(out.mutable_wall_jump_normal(), *movement.wall_jump_normal_used);
-    }
-    out.set_wall_jump_facing(movement.wall_jump_facing.value_or(0));
+    FillState(movement, out);
     if (auto command = services_.Command(sample->pawn)) {
       *out.mutable_command() = std::move(*command);
     }
-    if (movement.last_time_on_zipline) {
-      out.set_zipline_time(*movement.last_time_on_zipline);
-    }
-
-    // Its actions and casts this tick.
-    for (const auto& fact : facts) {
-      if (fact.pawn != sample->pawn_handle) {
-        continue;
-      }
-      if (fact.interaction) {
-        *out.add_interactions() = *fact.interaction;
-        continue;
-      }
-      out.add_actions(fact.action);
-      if (fact.action == movement::MOVEMENT_ACTION_ABILITY_EXECUTED) {
-        out.add_casts(fact.ability);
-      }
-    }
+    AddFacts(facts, sample->pawn_handle, out);
   }
   return samples;
 }
