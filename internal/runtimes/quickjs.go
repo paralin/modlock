@@ -74,16 +74,9 @@ func buildQuickJS(ctx context.Context, dir string, sources []string) error {
 	}
 
 	// Unpack QuickJS-ng and the runtime's sources beside dir.
-	archive := dir + ".tar.gz"
-	url := "https://github.com/quickjs-ng/quickjs/archive/refs/tags/" + quickjsVersion + ".tar.gz"
-	if err := fetch.File(ctx, url, archive); err != nil {
-		return err
-	}
-	if err := fetch.Verify(archive, quickjsSum); err != nil {
-		return err
-	}
 	engine := dir + ".quickjs"
-	if err := fetch.UntarTree(archive, "quickjs-"+quickjsVersion[1:]+"/", engine); err != nil {
+	url := "https://github.com/quickjs-ng/quickjs/archive/refs/tags/" + quickjsVersion + ".tar.gz"
+	if err := fetch.Archive(ctx, url, quickjsSum, "quickjs-"+quickjsVersion[1:]+"/", engine); err != nil {
 		return err
 	}
 	runtime := dir + ".runtime"

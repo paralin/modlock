@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -15,6 +16,21 @@ import (
 
 	"github.com/pkg/errors"
 )
+
+// Archive downloads the gzipped tar archive at url, checks that it has the
+// SHA-256 sum and unpacks the files under the directory prefix into dir, as
+// UntarTree does. It leaves the archive beside dir, at dir plus .tar.gz, which
+// Install removes with its other scratch files.
+func Archive(ctx context.Context, url, sum, prefix, dir string) error {
+	archive := dir + ".tar.gz"
+	if err := File(ctx, url, archive); err != nil {
+		return err
+	}
+	if err := Verify(archive, sum); err != nil {
+		return err
+	}
+	return UntarTree(archive, prefix, dir)
+}
 
 // Verify checks that the file at path has the SHA-256 sum.
 func Verify(path, sum string) error {

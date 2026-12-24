@@ -33,7 +33,7 @@ var runtimePack = asset{"scriptc-runtime-wasm32-wasi-" + Version + ".tgz", "1779
 // Compiler returns the scriptc compiler for this system and the runtime pack
 // it links WebAssembly modules against.
 func Compiler(ctx context.Context) (compiler, pack string, err error) {
-	// Install this system's compiler and the runtime pack.
+	// Install this system's compiler.
 	release, ok := compilers[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
 		return "", "", errors.Errorf("scriptc publishes no compiler for %s/%s", runtime.GOOS, runtime.GOARCH)
@@ -42,10 +42,14 @@ func Compiler(ctx context.Context) (compiler, pack string, err error) {
 	if err != nil {
 		return "", "", err
 	}
+
+	// Install the runtime pack.
 	pack, err = install(ctx, "runtime-wasm32-wasi", runtimePack, "package/")
 	if err != nil {
 		return "", "", err
 	}
+
+	// Name the compiler as this system does.
 	executable := "scriptc"
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
@@ -56,20 +60,16 @@ func Compiler(ctx context.Context) (compiler, pack string, err error) {
 // install returns the directory holding the files under prefix in the
 // release asset, downloading it into the user cache the first time.
 func install(ctx context.Context, name string, release asset, prefix string) (string, error) {
+	// Find where this version keeps it.
 	dir, err := fetch.Cache("scriptc", Version, name)
 	if err != nil {
 		return "", err
 	}
+
+	// Unpack it there the first time.
 	err = fetch.Install(dir, func(staging string) error {
-		archive := staging + ".tar.gz"
 		url := "https://github.com/paralin/scriptc/releases/download/v" + Version + "/" + release.name
-		if err := fetch.File(ctx, url, archive); err != nil {
-			return err
-		}
-		if err := fetch.Verify(archive, release.sum); err != nil {
-			return err
-		}
-		return fetch.UntarTree(archive, prefix, staging)
+		return fetch.Archive(ctx, url, release.sum, prefix, staging)
 	})
 	if err != nil {
 		return "", errors.Wrapf(err, "install scriptc %s", name)

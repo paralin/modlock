@@ -38,22 +38,14 @@ func WasmOpt(ctx context.Context) (string, error) {
 		return "", err
 	}
 	err = fetch.Install(dir, func(staging string) error {
-		// Download the release and check it before unpacking.
-		path := staging + ".tar.gz"
 		url := "https://github.com/WebAssembly/binaryen/releases/download/" + Version + "/" + archive.name
-		if err := fetch.File(ctx, url, path); err != nil {
-			return err
-		}
-		if err := fetch.Verify(path, archive.sum); err != nil {
-			return err
-		}
-
-		// Unpack the tools under the release's directory.
-		return fetch.UntarTree(path, "binaryen-"+Version+"/", staging)
+		return fetch.Archive(ctx, url, archive.sum, "binaryen-"+Version+"/", staging)
 	})
 	if err != nil {
 		return "", errors.Wrap(err, "install binaryen")
 	}
+
+	// Name the tool as this system does.
 	name := "wasm-opt"
 	if runtime.GOOS == "windows" {
 		name += ".exe"

@@ -3,8 +3,12 @@ package fetch
 import (
 	"archive/tar"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,5 +130,41 @@ func TestUntarTree(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "readme")); !os.IsNotExist(err) {
 		t.Errorf("readme outside the prefix was written: %v", err)
+	}
+}
+
+// TestArchive checks that Archive unpacks the files under a prefix from an
+// archive with the pinned checksum, and nothing from any other.
+func TestArchive(t *testing.T) {
+	// Serve an archive.
+	data, err := os.ReadFile(writeTarGz(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(data)
+	}))
+	defer server.Close()
+
+	// The pinned archive's files land below the prefix with their modes.
+	dir := filepath.Join(t.TempDir(), "tool")
+	if err := Archive(t.Context(), server.URL, hex.EncodeToString(sum[:]), "bin/", dir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "tool")); err != nil || string(data) != "data" {
+		t.Errorf("unpacked tool = %q, %v", data, err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Errorf("unpacked %v, %v; want the tool alone", entries, err)
+	}
+
+	// An archive that changed is not unpacked.
+	changed := filepath.Join(t.TempDir(), "tool")
+	if err := Archive(t.Context(), server.URL, hex.EncodeToString(make([]byte, sha256.Size)), "bin/", changed); err == nil {
+		t.Error("unpacked an archive with another checksum")
+	}
+	if _, err := os.Stat(changed); err == nil {
+		t.Error("an archive with another checksum left files")
 	}
 }
