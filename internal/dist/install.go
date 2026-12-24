@@ -4,6 +4,7 @@ package dist
 
 import (
 	"context"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -24,22 +25,32 @@ func Cache(name ...string) (string, error) {
 
 // File writes the body at url to path, creating its directory.
 func File(ctx context.Context, url, path string) error {
+	body, err := get(ctx, url)
+	if err != nil {
+		return errors.Wrapf(err, "download %s", url)
+	}
+	defer body.Close()
+	return errors.Wrapf(write(path, body, 0o666), "download %s", url)
+}
+
+// get requests url and returns its body, or an error for any answer but 200.
+func get(ctx context.Context, url string) (io.ReadCloser, error) {
 	// Request the file.
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
+		return nil, err
 	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return errors.Errorf("download %s: %s", url, response.Status)
+		return nil, err
 	}
 
-	// Write it to path.
-	return errors.Wrapf(write(path, response.Body, 0o666), "download %s", url)
+	// Take only a whole answer.
+	if response.StatusCode != http.StatusOK {
+		response.Body.Close()
+		return nil, errors.Errorf("%s answered %s", url, response.Status)
+	}
+	return response.Body, nil
 }
 
 // filesName names the list of an install's files that Install writes inside
