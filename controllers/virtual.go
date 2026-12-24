@@ -1,12 +1,11 @@
 package controllers
 
 import (
-	"errors"
 	"math"
 	"os"
-	"runtime"
 	"time"
-	"unsafe"
+
+	"github.com/paralin/modlock/controllers/internal/sdl"
 )
 
 // VirtualEnv names the environment variable that, set to 1, makes every
@@ -52,17 +51,23 @@ const (
 // move their inputs.
 type virtualDevices struct {
 	// lib is the running SDL3.
-	lib *sdlLib
-	// ids are the attached devices.
-	ids []uint32
-	// pad is the virtual gamepad's handle.
-	pad uintptr
-	// radio is the virtual radio's handle.
-	radio uintptr
+	lib *sdl.Lib
+	// pad is the virtual gamepad.
+	pad virtualDevice
+	// radio is the virtual radio.
+	radio virtualDevice
 	// tap is the quarter second whose tap began.
 	tap int64
 	// tapped is whether the button is still down from tap.
 	tapped bool
+}
+
+// virtualDevice is one attached device.
+type virtualDevice struct {
+	// id is the device's joystick id.
+	id uint32
+	// js is the handle that moves its inputs.
+	js uintptr
 }
 
 // wantVirtual reports whether VirtualEnv asks for virtual devices.
@@ -72,59 +77,32 @@ func wantVirtual() bool {
 
 // openVirtual attaches the virtual gamepad and radio. Callers run on the
 // thread that started SDL's joystick layer.
-func openVirtual(lib *sdlLib) (*virtualDevices, error) {
-	// Attach both, or neither.
+func openVirtual(lib *sdl.Lib) (*virtualDevices, error) {
+	// Attach the gamepad.
 	v := &virtualDevices{lib: lib}
 	var err error
-	if v.pad, err = v.attach("Modlock virtual gamepad", true, padAxes, padButtons, 0); err == nil {
-		v.radio, err = v.attach("Modlock virtual radio", false, radioAxes, radioButtons, radioHats)
-	}
+	v.pad.id, v.pad.js, err = lib.AttachVirtual(sdl.VirtualJoystick{
+		Name: "Modlock virtual gamepad", Gamepad: true, Axes: padAxes, Buttons: padButtons,
+	})
 	if err != nil {
-		v.detach()
+		return nil, err
+	}
+
+	// Attach the radio beside it, or neither.
+	v.radio.id, v.radio.js, err = lib.AttachVirtual(sdl.VirtualJoystick{
+		Name: "Modlock virtual radio", Axes: radioAxes, Buttons: radioButtons, Hats: radioHats,
+	})
+	if err != nil {
+		lib.DetachVirtual(v.pad.id, v.pad.js)
 		return nil, err
 	}
 	return v, nil
 }
 
-// attach attaches one device and opens a handle to move its inputs.
-func (v *virtualDevices) attach(name string, gamepad bool, axes, buttons, hats uint16) (uintptr, error) {
-	// Describe the device; SDL copies the name.
-	cname := append([]byte(name), 0)
-	desc := sdlVirtualJoystickDesc{
-		version:  uint32(unsafe.Sizeof(sdlVirtualJoystickDesc{})),
-		naxes:    axes,
-		nbuttons: buttons,
-		nhats:    hats,
-		name:     &cname[0],
-	}
-	if gamepad {
-		desc.kind = sdlJoystickTypeGamepad
-	}
-
-	// Attach it and open the handle the reader moves it through.
-	id := v.lib.AttachVirtualJoystick(&desc)
-	runtime.KeepAlive(cname)
-	if id == 0 {
-		return 0, errors.New("controllers: attach " + name + ": " + v.lib.GetError())
-	}
-	v.ids = append(v.ids, id)
-	js := v.lib.OpenJoystick(id)
-	if js == 0 {
-		return 0, errors.New("controllers: open " + name + ": " + v.lib.GetError())
-	}
-	return js, nil
-}
-
 // detach closes and detaches the devices.
 func (v *virtualDevices) detach() {
-	for _, js := range []uintptr{v.pad, v.radio} {
-		if js != 0 {
-			v.lib.CloseJoystick(js)
-		}
-	}
-	for _, id := range v.ids {
-		v.lib.DetachVirtualJoystick(id)
-	}
+	v.lib.DetachVirtual(v.pad.id, v.pad.js)
+	v.lib.DetachVirtual(v.radio.id, v.radio.js)
 }
 
 // set moves every input to its value at now, which SDL reports at its next
@@ -135,37 +113,37 @@ func (v *virtualDevices) set(now time.Time) {
 	phase := float64(now.UnixNano()%int64(virtualPeriod)) / float64(time.Second)
 	turn := 2 * math.Pi * float64(now.UnixNano()%int64(virtualTurn)) / float64(virtualTurn)
 	lib := v.lib
-	lib.SetJoystickVirtualAxis(v.pad, 0, axisValue(phase-1))
-	lib.SetJoystickVirtualAxis(v.pad, 1, axisValue(math.Sin(turn)))
-	lib.SetJoystickVirtualAxis(v.pad, 2, axisValue(math.Cos(turn)))
-	lib.SetJoystickVirtualAxis(v.pad, 3, axisValue(-math.Sin(turn)))
+	lib.SetJoystickVirtualAxis(v.pad.js, 0, axisValue(phase-1))
+	lib.SetJoystickVirtualAxis(v.pad.js, 1, axisValue(math.Sin(turn)))
+	lib.SetJoystickVirtualAxis(v.pad.js, 2, axisValue(math.Cos(turn)))
+	lib.SetJoystickVirtualAxis(v.pad.js, 3, axisValue(-math.Sin(turn)))
 
 	// Ramp the triggers, and tap the south button once a quarter second.
 	ramp := float64(ms%millisPerSecond) / millisPerSecond
-	lib.SetJoystickVirtualAxis(v.pad, 4, axisValue(ramp))
-	lib.SetJoystickVirtualAxis(v.pad, 5, axisValue(ramp))
+	lib.SetJoystickVirtualAxis(v.pad.js, 4, axisValue(ramp))
+	lib.SetJoystickVirtualAxis(v.pad.js, 5, axisValue(ramp))
 	quarter := ms / virtualTapMillis
 	switch {
 	case quarter != v.tap:
 		v.tap, v.tapped = quarter, true
-		lib.SetJoystickVirtualButton(v.pad, 0, true)
+		lib.SetJoystickVirtualButton(v.pad.js, 0, true)
 	case v.tapped:
 		v.tapped = false
-		lib.SetJoystickVirtualButton(v.pad, 0, false)
+		lib.SetJoystickVirtualButton(v.pad.js, 0, false)
 	}
 
 	// Wave the radio's axes, hold one button a second, and turn its hat.
 	for k := range radioAxes {
-		lib.SetJoystickVirtualAxis(v.radio, int32(k), axisValue(math.Sin(turn+float64(k)*2*math.Pi/radioAxes)))
+		lib.SetJoystickVirtualAxis(v.radio.js, int32(k), axisValue(math.Sin(turn+float64(k)*2*math.Pi/radioAxes)))
 	}
 	second := (ms / millisPerSecond) % radioButtons
 	for k := range int64(radioButtons) {
-		lib.SetJoystickVirtualButton(v.radio, int32(k), k == second)
+		lib.SetJoystickVirtualButton(v.radio.js, int32(k), k == second)
 	}
-	lib.SetJoystickVirtualHat(v.radio, 0, uint8(1)<<second)
+	lib.SetJoystickVirtualHat(v.radio.js, 0, uint8(1)<<second)
 }
 
 // axisValue scales x from -1 to 1 to an SDL axis value.
 func axisValue(x float64) int16 {
-	return int16(math.Round(max(-1, min(1, x)) * sdlAxisMax))
+	return int16(math.Round(max(-1, min(1, x)) * sdl.AxisMax))
 }

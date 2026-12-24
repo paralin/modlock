@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package controllers
+package sdl
 
 import (
 	"errors"
@@ -11,22 +11,22 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// steamSDL lists the 64-bit SDL3 libraries that Steam's Linux client ships
+// steamLibs lists the 64-bit SDL3 libraries that Steam's Linux client ships
 // for itself, under each place Steam installs: the native and distribution
 // packages behind ~/.steam/root, and the Flatpak. A player of a Steam game has
 // one, so a reader with no SDL3 of its own or the system's still loads.
 // Each depends only on libc, and SDL keeps its ABI within a major version.
-var steamSDL = []string{
+var steamLibs = []string{
 	".steam/root/ubuntu12_64/libSDL3.so.0",
 	".steam/root/steamrt64/libSDL3.so.0",
 	".var/app/com.valvesoftware.Steam/.local/share/Steam/ubuntu12_64/libSDL3.so.0",
 	".var/app/com.valvesoftware.Steam/.local/share/Steam/steamrt64/libSDL3.so.0",
 }
 
-// sdlNames lists the SDL3 library names to try, beside the executable first,
+// libNames lists the SDL3 library names to try, beside the executable first,
 // then where the system loader and package managers put it, and on Linux last
 // Steam's own copy.
-func sdlNames() []string {
+func libNames() []string {
 	// Name the library as each system's loader does.
 	name := "libSDL3.so.0"
 	system := []string{"libSDL3.so.0", "libSDL3.so"}
@@ -44,26 +44,26 @@ func sdlNames() []string {
 
 	// Fall back to Steam's copy on Linux.
 	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS == "linux" {
-		for _, rel := range steamSDL {
+		for _, rel := range steamLibs {
 			names = append(names, filepath.Join(home, rel))
 		}
 	}
 	return names
 }
 
-// loadSDL loads the first SDL3 library sdlNames finds, or joins every
+// loadLib loads the first SDL3 library libNames finds, or joins every
 // candidate's failure.
-func loadSDL() (*sdlLib, error) {
-	lib, failures := openFirst([]error{ErrUnavailable}, sdlNames()...)
+func loadLib() (*Lib, error) {
+	lib, failures := openFirst([]error{ErrUnavailable}, libNames()...)
 	if lib != nil {
 		return lib, nil
 	}
 	return nil, errors.Join(failures...)
 }
 
-// openSDL loads the SDL3 library at name and resolves the reader's functions,
+// openLib loads the SDL3 library at name and resolves the reader's functions,
 // releasing a library that lacks one.
-func openSDL(name string) (*sdlLib, error) {
+func openLib(name string) (*Lib, error) {
 	// Open the library without publishing any of its functions yet.
 	handle, err := purego.Dlopen(name, purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
@@ -71,7 +71,7 @@ func openSDL(name string) (*sdlLib, error) {
 	}
 
 	// Resolve it, calling the GUID function with the Unix struct return.
-	lib, err := newSDL(func(symbol string) (uintptr, error) { return purego.Dlsym(handle, symbol) }, puregoGUID)
+	lib, err := newLib(func(symbol string) (uintptr, error) { return purego.Dlsym(handle, symbol) }, puregoGUID)
 	if err != nil {
 		purego.Dlclose(handle)
 		return nil, err
@@ -81,8 +81,8 @@ func openSDL(name string) (*sdlLib, error) {
 
 // puregoGUID binds SDL_GetJoystickGUID at addr through purego, which returns
 // a 16-byte struct in registers on Unix.
-func puregoGUID(addr uintptr) func(js uintptr) sdlGUID {
-	var guid func(js uintptr) sdlGUID
+func puregoGUID(addr uintptr) func(js uintptr) joystickGUID {
+	var guid func(js uintptr) joystickGUID
 	purego.RegisterFunc(&guid, addr)
 	return guid
 }

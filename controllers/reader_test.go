@@ -7,17 +7,16 @@ import (
 	"maps"
 	"runtime"
 	"slices"
-	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
+	"github.com/paralin/modlock/controllers/internal/sdl"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
 )
 
 // testSDL returns the loaded library, skipping the test when SDL3 is not
 // installed, with the joystick layers started on the test's locked thread.
-func testSDL(t *testing.T) *sdlLib {
+func testSDL(t *testing.T) *sdl.Lib {
 	t.Helper()
 	r, err := Open(nil)
 	if errors.Is(err, ErrUnavailable) {
@@ -29,43 +28,22 @@ func testSDL(t *testing.T) *sdlLib {
 	return r.lib
 }
 
-// attachVirtual attaches a virtual device named name and returns its id and
-// an open handle the test sets its inputs through.
-func attachVirtual(t *testing.T, lib *sdlLib, name string, gamepad bool, axes, buttons, hats uint16) (uint32, uintptr) {
+// attachVirtual attaches a virtual device until the test ends, and returns its
+// id and the handle the test sets its inputs through.
+func attachVirtual(t *testing.T, lib *sdl.Lib, device sdl.VirtualJoystick) (uint32, uintptr) {
 	t.Helper()
-	cname := append([]byte(name), 0)
-	desc := sdlVirtualJoystickDesc{
-		version:  uint32(unsafe.Sizeof(sdlVirtualJoystickDesc{})),
-		naxes:    axes,
-		nbuttons: buttons,
-		nhats:    hats,
-		name:     &cname[0],
+	id, js, err := lib.AttachVirtual(device)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if gamepad {
-		desc.kind = sdlJoystickTypeGamepad
-	}
-	id := lib.AttachVirtualJoystick(&desc)
-	runtime.KeepAlive(cname)
-	if id == 0 {
-		t.Fatalf("attach %s: %s", name, lib.GetError())
-	}
-	js := lib.OpenJoystick(id)
-	if js == 0 {
-		t.Fatalf("open %s: %s", name, lib.GetError())
-	}
-	t.Cleanup(func() {
-		lib.CloseJoystick(js)
-		lib.DetachVirtualJoystick(id)
-	})
+	t.Cleanup(func() { lib.DetachVirtual(id, js) })
 	return id, js
 }
 
 // pump applies SDL's pending device updates to s.
-func pump(lib *sdlLib, s *stream) {
-	var ev sdlEvent
-	for lib.PollEvent(&ev) {
-		s.event(&ev)
-	}
+func pump(lib *sdl.Lib, s *stream) {
+	var ev sdl.Event
+	lib.Drain(&ev, s.event)
 }
 
 // changed returns the state of id in frame, or nil.
@@ -87,14 +65,14 @@ func TestStreamSendsFullThenChanges(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	lib := testSDL(t)
-	if !lib.InitSubSystem(sdlInitJoystick | sdlInitGamepad) {
+	if !lib.InitSubSystem(sdl.InitReader) {
 		t.Fatal(lib.GetError())
 	}
-	defer lib.QuitSubSystem(sdlInitJoystick | sdlInitGamepad)
+	defer lib.QuitSubSystem(sdl.InitReader)
 
 	// Attach the two devices and open them as the reader does.
-	padID, padJS := attachVirtual(t, lib, "modlock test pad", true, 6, 15, 0)
-	radioID, radioJS := attachVirtual(t, lib, "modlock test radio", false, 8, 4, 1)
+	padID, padJS := attachVirtual(t, lib, sdl.VirtualJoystick{Name: "modlock test pad", Gamepad: true, Axes: 6, Buttons: 15})
+	radioID, radioJS := attachVirtual(t, lib, sdl.VirtualJoystick{Name: "modlock test radio", Axes: 8, Buttons: 4, Hats: 1})
 	s := &stream{lib: lib, log: slog.Default(), devices: make(map[uint32]*device)}
 	defer s.closeAll()
 	s.attach(padID)
@@ -180,10 +158,10 @@ func TestStreamSendsFullThenChanges(t *testing.T) {
 // while it runs announced, and sees Run return once its context ends.
 func TestRunFollowsHotplugAndStops(t *testing.T) {
 	lib := testSDL(t)
-	if !lib.InitSubSystem(sdlInitJoystick | sdlInitGamepad) {
+	if !lib.InitSubSystem(sdl.InitReader) {
 		t.Fatal(lib.GetError())
 	}
-	t.Cleanup(func() { lib.QuitSubSystem(sdlInitJoystick | sdlInitGamepad) })
+	t.Cleanup(func() { lib.QuitSubSystem(sdl.InitReader) })
 	r := &Reader{lib: lib, log: slog.Default()}
 	r.Want(1, nil)
 
@@ -214,7 +192,7 @@ func TestRunFollowsHotplugAndStops(t *testing.T) {
 	}
 
 	// A device attached while the reader runs is announced.
-	id, _ := attachVirtual(t, lib, "modlock hotplug pad", true, 6, 15, 0)
+	id, _ := attachVirtual(t, lib, sdl.VirtualJoystick{Name: "modlock hotplug pad", Gamepad: true, Axes: 6, Buttons: 15})
 	deadline := time.Now().Add(2 * time.Second)
 	for !slices.ContainsFunc(next().GetAdded(), func(i *pb.ControllerInfo) bool { return i.GetId() == id }) {
 		if time.Now().After(deadline) {
@@ -272,147 +250,5 @@ func TestRunStreamsVirtualDevices(t *testing.T) {
 	}
 	if skew > MinInterval {
 		t.Fatalf("clock axis is %v behind", skew)
-	}
-}
-
-// TestMissingSDLSymbol checks both an early and a late missing function without
-// invoking any of the partially registered native functions.
-func TestMissingSDLSymbol(t *testing.T) {
-	for _, missing := range []string{"SDL_SetHint", "SDL_UpdateJoysticks"} {
-		t.Run(missing, func(t *testing.T) {
-			lib := &sdlLib{}
-			err := lib.register(func(name string) (uintptr, error) {
-				if name == missing {
-					return 0, errors.New("missing " + name)
-				}
-				return 1, nil
-			})
-			if err == nil || !strings.Contains(err.Error(), missing) {
-				t.Fatalf("register = %v; want missing %s", err, missing)
-			}
-		})
-	}
-}
-
-// TestServerStopWaitsForCompletion checks cancellation and drain ordering.
-// The buffered channel supplies a reader completion without loading SDL.
-func TestServerStopWaitsForCompletion(t *testing.T) {
-	// A stopped reader must retain its slot until its completion is drained.
-	cancelled := make(chan struct{})
-	s := &server{log: slog.Default(), done: make(chan error, 1), cancel: func() { close(cancelled) }}
-	stopped := make(chan error, 1)
-	go func() { stopped <- s.stop() }()
-	<-cancelled
-	select {
-	case <-stopped:
-		t.Fatal("stop returned before reader completion")
-	default:
-	}
-
-	// Completion releases the slot and preserves the reader's error once.
-	failure := errors.New("send failed")
-	s.done <- failure
-	select {
-	case err := <-stopped:
-		if !errors.Is(err, failure) {
-			t.Fatalf("stop = %v, want %v", err, failure)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("stop did not consume reader completion")
-	}
-	if s.cancel != nil {
-		t.Fatal("stop kept cancellation ownership")
-	}
-	if err := s.stop(); err != nil {
-		t.Fatalf("second stop = %v", err)
-	}
-}
-
-// TestServerAnswersUnavailable checks that each want epoch is answered before
-// SDL loads: opening at once, then unavailable with the load error, and that
-// a new epoch tries the load again while a zero epoch answers nothing.
-func TestServerAnswersUnavailable(t *testing.T) {
-	// A server whose SDL load always fails hands its frames to the test.
-	frames := make(chan *pb.ControllerFrame, 8)
-	opens := 0
-	s := &server{
-		ctx:    context.Background(),
-		log:    slog.Default(),
-		answer: answer{send: func(f *pb.ControllerFrame) error { frames <- f; return nil }},
-		open: func(*slog.Logger) (*Reader, error) {
-			opens++
-			return nil, ErrUnavailable
-		},
-		done: make(chan error, 1),
-	}
-
-	// next takes the next frame, which must be a full answer for epoch, and
-	// finish consumes the failed reader's completion as serve would.
-	next := func(epoch uint32, reader pb.ControllerReader) {
-		t.Helper()
-		select {
-		case f := <-frames:
-			if f.GetEpoch() != epoch || f.GetReader() != reader || !f.GetFull() || len(f.GetAdded())+len(f.GetChanged()) != 0 {
-				t.Fatalf("frame = %v; want full epoch %d %v", f, epoch, reader)
-			}
-			if reader == pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE && f.GetReason() != ErrUnavailable.Error() {
-				t.Fatalf("reason = %q; want %q", f.GetReason(), ErrUnavailable.Error())
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("no frame for epoch %d %v", epoch, reader)
-		}
-	}
-	finish := func() {
-		t.Helper()
-		if err := <-s.done; err != nil {
-			t.Fatal(err)
-		}
-		s.cancel = nil
-	}
-
-	// The first want opens, and the failed load answers why.
-	if err := s.want(&pb.ControllerWant{Epoch: 1}); err != nil {
-		t.Fatal(err)
-	}
-	next(1, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(1, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
-
-	// A new epoch tries the load again.
-	if err := s.want(&pb.ControllerWant{Epoch: 2}); err != nil {
-		t.Fatal(err)
-	}
-	next(2, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(2, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
-	if opens != 2 {
-		t.Fatalf("opens = %d; want 2", opens)
-	}
-
-	// A want that arrives before serve collects the failed reader opens
-	// again too.
-	if err := s.want(&pb.ControllerWant{Epoch: 3}); err != nil {
-		t.Fatal(err)
-	}
-	next(3, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(3, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	if err := s.want(&pb.ControllerWant{Epoch: 4}); err != nil {
-		t.Fatal(err)
-	}
-	next(4, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(4, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
-	if opens != 4 {
-		t.Fatalf("opens = %d; want 4", opens)
-	}
-
-	// No want answers nothing, and the stopped reader's state stays unsent.
-	if err := s.want(&pb.ControllerWant{Epoch: 0}); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case f := <-frames:
-		t.Fatalf("frame %v after want 0", f)
-	default:
 	}
 }

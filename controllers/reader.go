@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/paralin/modlock/controllers/internal/sdl"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
 )
 
@@ -32,19 +33,11 @@ const MinInterval = time.Second / 128
 // run, so their inputs move at the frame rate.
 const virtualWait = int32(MinInterval / time.Millisecond)
 
-// loaded caches SDL3 after the first successful load.
-var loaded sdlCache
-
-// load returns SDL3, retrying a previous failed load.
-func load() (*sdlLib, error) {
-	return loaded.load()
-}
-
 // Reader streams the controllers attached to this PC. SDL's state is
 // process-wide, so one Run goes at a time.
 type Reader struct {
 	// lib is the loaded SDL3.
-	lib *sdlLib
+	lib *sdl.Lib
 	// log receives device diagnostics.
 	log *slog.Logger
 	// epoch is the want epoch the next frame answers, 0 before any want.
@@ -53,18 +46,10 @@ type Reader struct {
 	binding atomic.Pointer[pb.CommandBinding]
 }
 
-// LoadSDL loads the SDL3 library at path for every later Open, for an
-// application that ships its own copy somewhere the reader does not look,
-// such as a directory it unpacks into. It does nothing once a load has
-// succeeded.
-func LoadSDL(path string) error {
-	return loaded.loadPath(path)
-}
-
 // Open loads SDL3, or returns ErrUnavailable when it cannot be loaded; a
 // later Open tries again. A nil log uses slog's default.
 func Open(log *slog.Logger) (*Reader, error) {
-	lib, err := load()
+	lib, err := sdl.Load()
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +68,7 @@ func (r *Reader) Want(epoch uint32, binding *pb.CommandBinding) {
 	}
 	r.epoch.Store(epoch)
 	r.binding.Store(binding)
-	r.lib.wake()
+	r.lib.Wake()
 }
 
 // Run opens every attached device, follows hotplug and focus, and calls send
@@ -99,14 +84,14 @@ func (r *Reader) Run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 // before the first frame. An error before ready means SDL could not start.
 func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, commands CommandSink, ready func()) error {
 	lib := r.lib
-	return lib.withSession(ctx, func() error {
+	return lib.Session(ctx, func() error {
 		// Open the devices attached now; later ones arrive as events.
 		s := &stream{lib: lib, log: r.log, devices: make(map[uint32]*device)}
 		defer s.closeAll()
 		if commands != nil {
 			defer commands(nil)
 		}
-		for _, id := range lib.joysticks() {
+		for _, id := range lib.Joysticks() {
 			s.attach(id)
 		}
 
@@ -122,13 +107,13 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 
 		// Send each frame that is due, then wait for an event or the next one.
 		ready()
-		var ev sdlEvent
+		var ev sdl.Event
 		for ctx.Err() == nil {
 			// Move the virtual inputs, and apply them before the frame reads.
 			if virtual != nil {
 				virtual.set(time.Now())
 				lib.UpdateJoysticks()
-				lib.drain(&ev, s.event)
+				lib.Drain(&ev, s.event)
 			}
 
 			// Answer the want, then sleep until an event or the next frame.
@@ -141,7 +126,7 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 			}
 			if lib.WaitEventTimeout(&ev, wait) {
 				s.event(&ev)
-				lib.drain(&ev, s.event)
+				lib.Drain(&ev, s.event)
 			}
 		}
 		return nil
@@ -151,7 +136,7 @@ func (r *Reader) run(ctx context.Context, send func(*pb.ControllerFrame) error, 
 // stream holds the open devices and what the host has received of them.
 type stream struct {
 	// lib is the running SDL3.
-	lib *sdlLib
+	lib *sdl.Lib
 	// log receives device diagnostics.
 	log *slog.Logger
 	// focus tracks whether the game has the foreground.
@@ -231,21 +216,21 @@ func (s *stream) closeAll() {
 }
 
 // event applies one SDL event: hotplug, a button edge, or any input change.
-func (s *stream) event(ev *sdlEvent) {
-	switch kind := ev.kind(); kind {
-	case sdlEventJoystickAdded:
-		s.attach(ev.which())
-	case sdlEventJoystickRemoved:
-		s.detach(ev.which())
-	case sdlEventJoystickButtonDown, sdlEventJoystickButtonUp, sdlEventGamepadButtonDown, sdlEventGamepadButtonUp:
-		if d := s.devices[ev.which()]; d != nil && s.focused {
-			pad := kind == sdlEventGamepadButtonDown || kind == sdlEventGamepadButtonUp
-			down := kind == sdlEventJoystickButtonDown || kind == sdlEventGamepadButtonDown
-			d.edge(ev.button(), down, pad)
+func (s *stream) event(ev *sdl.Event) {
+	switch kind := ev.Kind(); kind {
+	case sdl.EventJoystickAdded:
+		s.attach(ev.Which())
+	case sdl.EventJoystickRemoved:
+		s.detach(ev.Which())
+	case sdl.EventJoystickButtonDown, sdl.EventJoystickButtonUp, sdl.EventGamepadButtonDown, sdl.EventGamepadButtonUp:
+		if d := s.devices[ev.Which()]; d != nil && s.focused {
+			pad := kind == sdl.EventGamepadButtonDown || kind == sdl.EventGamepadButtonUp
+			down := kind == sdl.EventJoystickButtonDown || kind == sdl.EventGamepadButtonDown
+			d.edge(ev.Button(), down, pad)
 		}
 		s.changed()
 	default:
-		if kind >= sdlEventInputFirst && kind < sdlEventInputEnd {
+		if kind >= sdl.EventInputFirst && kind < sdl.EventInputEnd {
 			s.changed()
 		}
 	}

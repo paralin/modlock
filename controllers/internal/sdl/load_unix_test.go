@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package controllers
+package sdl
 
 import (
 	"runtime"
@@ -15,7 +15,7 @@ func TestIncompleteSDLLibrary(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		name = "/usr/lib/libSystem.B.dylib"
 	}
-	lib, err := openSDL(name)
+	lib, err := openLib(name)
 	if lib != nil || err == nil || !strings.Contains(err.Error(), "SDL_SetHint") {
 		t.Fatalf("incomplete SDL library = %v, %v; want missing SDL_SetHint", lib, err)
 	}

@@ -1,19 +1,10 @@
 package controllers
 
 import (
+	"github.com/paralin/modlock/controllers/internal/sdl"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/pkg/errors"
 )
-
-// SDL gamepad buttons with a name in the layout: 0 through
-// sdlGamepadButtonLastFace, then the touchpad.
-const (
-	sdlGamepadButtonLastFace = 15
-	sdlGamepadButtonTouchpad = 20
-)
-
-// sdlAxisMax is the largest SDL axis magnitude.
-const sdlAxisMax = 32767
 
 // device is one open SDL device: its joystick, its gamepad when SDL knows the
 // layout, and what the host last received about it.
@@ -41,7 +32,7 @@ type device struct {
 
 // openDevice opens joystick id, through the gamepad layer when SDL knows its
 // layout. SDL opens a device without taking it from another program.
-func openDevice(lib *sdlLib, id uint32) (*device, error) {
+func openDevice(lib *sdl.Lib, id uint32) (*device, error) {
 	// Open the gamepad and its joystick, or the joystick alone.
 	d := &device{}
 	if lib.IsGamepad(id) {
@@ -61,7 +52,7 @@ func openDevice(lib *sdlLib, id uint32) (*device, error) {
 	d.info = &pb.ControllerInfo{
 		Id:      id,
 		Name:    lib.GetJoystickName(d.js),
-		Guid:    lib.guid(d.js).String(),
+		Guid:    lib.JoystickGUID(d.js),
 		Vendor:  uint32(lib.GetJoystickVendor(d.js)),
 		Product: uint32(lib.GetJoystickProduct(d.js)),
 		Axes:    uint32(max(lib.GetNumJoystickAxes(d.js), 0)),
@@ -73,7 +64,7 @@ func openDevice(lib *sdlLib, id uint32) (*device, error) {
 }
 
 // close closes the device's handles and reports whether it was announced.
-func (d *device) close(lib *sdlLib) bool {
+func (d *device) close(lib *sdl.Lib) bool {
 	switch {
 	case d.pad != 0:
 		lib.CloseGamepad(d.pad)
@@ -116,7 +107,7 @@ func (d *device) clearEdges() {
 
 // read returns the device's inputs now, without edges. An unfocused read
 // lists every input at rest.
-func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
+func (d *device) read(lib *sdl.Lib, focused bool) *pb.ControllerState {
 	// Size the state, at rest.
 	st := &pb.ControllerState{
 		Id:      d.info.GetId(),
@@ -146,7 +137,7 @@ func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
 	}
 
 	// Read the gamepad layer.
-	var axes [sdlGamepadAxisCount]float32
+	var axes [sdl.GamepadAxisCount]float32
 	for i := range axes {
 		axes[i] = unit(lib.GetGamepadAxis(d.pad, int32(i)))
 	}
@@ -154,7 +145,7 @@ func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
 	pad.LeftX, pad.LeftY = axes[0], axes[1]
 	pad.RightX, pad.RightY = axes[2], axes[3]
 	pad.LeftTrigger, pad.RightTrigger = axes[4], axes[5]
-	for b := range int32(sdlGamepadButtonCount) {
+	for b := range int32(sdl.GamepadButtonCount) {
 		if named, ok := gamepadButton(b); ok && lib.GetGamepadButton(d.pad, b) {
 			pad.Held = append(pad.Held, named)
 		}
@@ -164,7 +155,7 @@ func (d *device) read(lib *sdlLib, focused bool) *pb.ControllerState {
 
 // appendFrame adds this device's announcement and changed state to frame.
 // sent remains edge-free so a later frame cannot replay a delivered edge.
-func (d *device) appendFrame(lib *sdlLib, frame *pb.ControllerFrame) {
+func (d *device) appendFrame(lib *sdl.Lib, frame *pb.ControllerFrame) {
 	// A new epoch starts with current state instead of old queued edges.
 	if frame.GetFull() {
 		d.announced, d.sent = false, nil
@@ -208,16 +199,16 @@ func (d *device) withEdges(st *pb.ControllerState) *pb.ControllerState {
 
 // unit scales an SDL axis value to -1 to 1, a trigger's to 0 to 1.
 func unit(v int16) float32 {
-	return float32(max(v, -sdlAxisMax)) / sdlAxisMax
+	return float32(max(v, -sdl.AxisMax)) / sdl.AxisMax
 }
 
 // gamepadButton names SDL's gamepad button b, which is false for the
 // paddles and the other buttons the layout leaves unnamed.
 func gamepadButton(b int32) (pb.GamepadButton, bool) {
 	switch {
-	case b >= 0 && b <= sdlGamepadButtonLastFace:
+	case b >= 0 && b <= sdl.GamepadButtonLastFace:
 		return pb.GamepadButton(b + 1), true
-	case b == sdlGamepadButtonTouchpad:
+	case b == sdl.GamepadButtonTouchpad:
 		return pb.GamepadButton_GAMEPAD_BUTTON_TOUCHPAD, true
 	}
 	return pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN, false
