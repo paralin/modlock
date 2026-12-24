@@ -2,10 +2,6 @@
 // with the game server. The renderer writes the attributes and the layout
 // library reads them. Panorama lacks TextEncoder, so utf8 stands in for it.
 
-import { base64Url, utf8 } from './wire.js'
-
-export { base64Url, utf8 }
-
 /** layoutDataAttribute names the attribute holding a layout node's data. */
 export const layoutDataAttribute = 'modlock_data'
 
@@ -42,73 +38,6 @@ export function routeAttribute(name: string): string {
 export const layoutDataChanged = 'modlock_data_changed'
 
 /**
-<<<<<<<< HEAD:panorama/src/data.ts
- * isRouteName reports whether name names a route: one or more letters,
- * digits, '_', '-' and '.', so it fits in an attribute's name.
- */
-export function isRouteName(name: string): boolean {
-  return /^[\w.-]+$/.test(name)
-}
-
-/**
- * isSlug reports whether name can be a mod's slug: lowercase letters and
- * digits joined by single hyphens.
- */
-export function isSlug(name: string): boolean {
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
-}
-
-/**
- * isNodeId reports whether id can be a node's: up to 64 letters, digits, '_',
- * '-', '.' and ':'.
- */
-export function isNodeId(id: string): boolean {
-  return /^[\w.:-]{1,64}$/.test(id)
-}
-
-/**
- * layoutModAttribute names the attribute holding the name of the running mod
- * instance whose tree shows the layout. That name is the mod's slug unless
- * the host loaded the mod under another name.
- */
-export const layoutModAttribute = 'modlock_mod'
-
-/** layoutNodeAttribute names the attribute holding a layout node's id. */
-export const layoutNodeAttribute = 'modlock_node'
-
-/**
- * maxActionPayload is the most bytes of UTF-8 a layout's press carries, so
- * its console command stays inside the engine's line.
- */
-export const maxActionPayload = 180
-
-/**
- * actionCommand is the console command that sends a layout's press to its
- * mod: the action's name and payload's text, as unpadded base64url of its
- * UTF-8, which an empty payload leaves off. The game server hears it with the sending player, as it hears a
- * button's press, and the host refuses it unless that player's tree shows the
- * layout. It is empty for a name, a node or a mod the host would refuse, and
- * for a payload over maxActionPayload bytes.
- */
-export function actionCommand(
-  mod: string,
-  node: string,
-  action: string,
-  payload: string,
-): string {
-  // Encoding past the limit by a character's most bytes shows an overflow.
-  const bytes = utf8(payload, maxActionPayload + 4)
-  if (
-    !isSlug(mod) ||
-    !isNodeId(node) ||
-    !/^[\w.-]{1,64}$/.test(action) ||
-    bytes.length > maxActionPayload
-  ) {
-    return ''
-  }
-  const command = `modlockaction ${mod} ${node} ${action}`
-  return bytes.length === 0 ? command : `${command} ${base64Url(bytes)}`
-========
  * utf8 returns text's UTF-8 bytes, cut at a character to at most limit bytes.
  * A lone surrogate becomes the replacement character.
  */
@@ -152,5 +81,4 @@ export function base64Url(bytes: readonly number[]): string {
     }
   }
   return written
->>>>>>>> 0d8cabad (panorama: redesign renderer into read, describe, hold, reconcile and css table):panorama/src/wire.ts
 }
