@@ -6,10 +6,15 @@ package adoption
 
 import (
 	"context"
+	"time"
 
 	"github.com/aperturerobotics/go-websocket"
 	"github.com/paralin/modlock/src/host_app/control"
 )
+
+// writeTimeout bounds sending one result, so a dead connection cannot hold up
+// the end of a session.
+const writeTimeout = 10 * time.Second
 
 // Application follows configurations offered to one local host across socket
 // reconnects. A failed Apply keeps its last successful configuration. The
@@ -55,11 +60,16 @@ func (a *Application) Replay(ctx context.Context, conn *websocket.Conn) error {
 	return write(ctx, conn, a.result)
 }
 
-// write sends one generated result as the existing binary message.
+// write sends one generated result as the existing binary message. The socket
+// drops without a close if a write's context ends, which tells the store only
+// that the host is gone. So the write outlives ctx, and its caller closes the
+// socket normally once ctx has ended.
 func write(ctx context.Context, conn *websocket.Conn, result *control.ServiceResult) error {
 	data, err := result.MarshalVT()
 	if err != nil {
 		return err
 	}
-	return conn.Write(ctx, websocket.MessageBinary, data)
+	sending, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	return conn.Write(sending, websocket.MessageBinary, data)
 }
