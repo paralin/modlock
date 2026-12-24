@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <iostream>
 #include <utility>
 
@@ -114,7 +115,7 @@ bool StepModel::Step(gameinterop::MovementCall& call) {
   };
   if (auto stepped = (*module_)->Step(command, motion, running->state); !stepped) {
     // The game's own movement takes the hero back; say so once.
-    std::cerr << "mod step movement: player " << call.slot << ": " << stepped.error() << '\n';
+    services_.Report(std::format("mod step movement: player {}", call.slot), stepped.error());
     Release(call.slot, command.number);
     found->second = Failed{.error = std::move(stepped.error())};
     return false;

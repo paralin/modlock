@@ -10,6 +10,7 @@
 #include <span>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <wasmtime.hh>
 
 #include "src/wasm/profile/profile.pb.h"
@@ -72,6 +73,11 @@ class Instance {
   // the calling thread.
   using HostCall = std::function<Reply(const Call&)>;
 
+  // Print takes what the mod wrote to standard output or, when error is
+  // true, to standard error. It runs inside Deliver or Load on the calling
+  // thread.
+  using Print = std::function<void(bool error, std::string_view bytes)>;
+
   ~Instance();
   Instance(const Instance&) = delete;
   Instance& operator=(const Instance&) = delete;
@@ -79,10 +85,12 @@ class Instance {
   // Load compiles module in runtime, or reuses its compiled copy,
   // instantiates it and runs its _initialize export within
   // limits.start_budget. host_call answers the mod's calls for the instance
-  // lifetime, starting during initialization. runtime must outlive the
-  // instance.
+  // lifetime, starting during initialization. print takes the mod's standard
+  // output and error, which are the process's own when it is empty. runtime
+  // must outlive the instance.
   [[nodiscard]] static std::expected<std::unique_ptr<Instance>, std::string> Load(
-      Runtime& runtime, std::span<const uint8_t> module, const Limits& limits, HostCall host_call);
+      Runtime& runtime, std::span<const uint8_t> module, const Limits& limits, HostCall host_call,
+      Print print = {});
 
   // Deliver hands call to the mod and returns its reply, within
   // limits.start_budget for the Start event and limits.event_budget for any
@@ -113,7 +121,7 @@ class Instance {
   [[nodiscard]] profile::SlowFrame Describe() const;
 
  private:
-  Instance(Runtime& runtime, const Limits& limits, HostCall host_call);
+  Instance(Runtime& runtime, const Limits& limits, HostCall host_call, Print print);
 
   std::expected<void, std::string> Instantiate(std::span<const uint8_t> module);
   std::expected<void, std::string> DefineImports(wasmtime::Linker& linker);
@@ -183,6 +191,7 @@ class Instance {
   std::shared_ptr<const wasmtime::Module> module_;
   Limits limits_;
   HostCall host_call_;
+  Print print_;
   // store_ owns the instance, its memory and its WASI state.
   wasmtime::Store store_;
   std::optional<wasmtime::Memory> memory_;

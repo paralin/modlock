@@ -46,6 +46,14 @@ Frame handlers have a smaller time budget than other event handlers. If your
 mod uses more than half the server's time, the host skips some calls to your
 frame handler. See [The frame budget](/performance/frame-budget).
 
+## Mods that log too much
+
+A mod can log about 4 MiB at once and 64 KiB a minute after that, counting
+what it prints and what its workers log. Past that, the host leaves its lines
+out for a minute or more. The log says when that starts and how many lines were
+left out. The reason a mod stopped is always reported, and a new build starts
+with its full allowance. A line longer than 16 KiB is cut.
+
 ## Restart a running mod
 
 You can use `WasmHost::Restart(mod)` to restart a mod without restarting the

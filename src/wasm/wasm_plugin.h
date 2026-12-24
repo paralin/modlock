@@ -32,6 +32,7 @@
 #include "wasm/instance.h"
 #include "wasm/locales.h"
 #include "wasm/metrics.h"
+#include "wasm/mod_log.h"
 #include "wasm/mods.h"
 #include "wasm/player_scope.h"
 #include "wasm/plugin_game.h"
@@ -58,6 +59,7 @@ class WasmPlugin final : public Plugin {
       : host_(host),
         name_(std::move(name)),
         slug_(std::move(slug)),
+        log_(host.Log(slug_)),
         engine_(context.engine),
         check_only_(context.check_only),
         enforce_required_services_(context.enforce_required_services),
@@ -204,7 +206,8 @@ class WasmPlugin final : public Plugin {
   // controller sends others in the player's name.
   bool Command(int32_t slot, std::string_view line);
 
-  // Log writes one line to the server log under the mod's name.
+  // Log writes one line to the server log under the mod's name and tells the
+  // observers, unless the mod has spent what it may log.
   void Log(std::string_view text);
 
   // Show reports a message the mod shows a player on a host without a game.
@@ -453,6 +456,8 @@ class WasmPlugin final : public Plugin {
   // one build runs as several instances.
   std::string name_;
   std::string slug_;
+  // log_ is the log every instance of the mod's build shares.
+  std::shared_ptr<ModLog> log_;
   // engine_ outlives the plugin; the host owns it.
   EngineHost* engine_;
   // check_only_ is true when the host only checks the mod, which the mod

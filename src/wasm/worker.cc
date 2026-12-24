@@ -141,12 +141,13 @@ class WorkerHost : public PluginCalls {
 }  // namespace
 
 Worker::Worker(Runtime& runtime, ModuleSource module, std::string script, ModFiles files,
-               std::string name)
+               std::string name, std::shared_ptr<ModLog> log)
     : runtime_(runtime),
       module_(std::move(module)),
       script_(std::move(script)),
       files_(std::move(files)),
       name_(std::move(name)),
+      log_(std::move(log)),
       thread_([this](std::stop_token stop) { Run(stop); }) {}
 
 Worker::~Worker() {
@@ -172,8 +173,7 @@ void Worker::Post(std::string payload, WasmReply reply) {
 }
 
 void Worker::Log(const std::string& text) const {
-  // One write, so lines from the engine thread and this one stay whole.
-  std::cerr << std::format("[{}] {}\n", name_, text);
+  log_->Line(name_, text);
 }
 
 bool Worker::Trapped() {
@@ -213,7 +213,10 @@ std::expected<std::unique_ptr<Instance>, std::string> Worker::Start(Instance::Ho
   limits.event_budget = kWorkerEvent;
   limits.slow_event = kWorkerEvent;
   limits.stop = stop;
-  auto instance = Instance::Load(runtime_, *module, limits, std::move(host));
+  auto instance = Instance::Load(runtime_, *module, limits, std::move(host),
+                                 [this](bool error, std::string_view bytes) {
+                                   log_->Print(name_, error ? std::cerr : std::cout, bytes);
+                                 });
   const double loaded = Milliseconds(began);
   if (!instance) {
     return std::unexpected("the worker did not load: " + instance.error());

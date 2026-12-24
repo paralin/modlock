@@ -151,7 +151,7 @@ void WasmPlugin::PostToWorker(const std::string& script, std::string payload, Wa
     found = workers_
                 .emplace(script,
                          std::make_unique<wasm::Worker>(host_.runtime, std::move(module), script,
-                                                        Files(), name_ + " worker " + script))
+                                                        Files(), name_ + " worker " + script, log_))
                 .first;
   }
   found->second->Post(std::move(payload), std::move(reply));

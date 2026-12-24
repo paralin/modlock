@@ -1,7 +1,6 @@
 //go:build deps_only
 
 #include <algorithm>
-#include <iostream>
 #include <string>
 #include <utility>
 
@@ -25,7 +24,7 @@ std::pair<std::set<int32_t>, std::string> GameServices::Silenced(
     auto value = image ? gameinterop::VoiceConcept(**image, name)
                        : std::expected<int32_t, std::string>(std::unexpected(image.error()));
     if (!value) {
-      std::cerr << "mod voice: " << value.error() << '\n';
+      Report("mod voice", value.error());
       unknown += unknown.empty() ? name : ", " + name;
       continue;
     }

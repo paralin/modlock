@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <iostream>
 #include <type_traits>
 #include <utility>
@@ -103,12 +104,16 @@ std::expected<void, std::string> GameServices::ServerCommand(std::string command
   return {};
 }
 
+void GameServices::Report(std::string_view source, std::string_view error) {
+  reports_.Print("modlock", std::cerr, std::format("{}: {}\n", source, error));
+}
+
 void GameServices::WorldStarting() {
   started_ = true;
   auto pending = std::exchange(pending_commands_, {});
   for (auto& command : pending) {
     if (auto run = ServerCommand(std::move(command)); !run) {
-      std::cerr << "server command: " << run.error() << '\n';
+      Report("server command", run.error());
     }
   }
 }

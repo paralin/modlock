@@ -45,8 +45,11 @@ std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instanti
     std::span<const uint8_t> module) {
   wasm::Limits limits;
   limits.sample_after = kFrameAllowance;
-  return wasm::Instance::Load(host_.runtime, module, limits,
-                              [this](const wasm::Call& call) { return Call(call); });
+  return wasm::Instance::Load(
+      host_.runtime, module, limits, [this](const wasm::Call& call) { return Call(call); },
+      [this](bool error, std::string_view bytes) {
+        log_->Print(name_, error ? std::cerr : std::cout, bytes);
+      });
 }
 
 bool WasmPlugin::Start() {
@@ -156,6 +159,10 @@ std::expected<void, std::string> WasmPlugin::Reload(Build build) {
     Log("the new build waits until the running one releases its hold");
     return {};
   }
+
+  // The host brought a new build, so what the old one logged is not held
+  // against it.
+  log_->Renew();
 
   // Load the new build first, so a broken one leaves the old one running.
   auto instance = Instantiate(build.module);
@@ -441,19 +448,19 @@ void WasmPlugin::ReportCalls() {
     const auto mean = [&](const Section& s) {
       return s.frames == 0 ? 0.0 : ms(s.total) / s.frames;
     };
-    std::cerr << std::format(
-        "[{}] host frame work: play {} frames mean {:.2f} max {:.2f} ms, observe {} frames mean "
-        "{:.2f} max {:.2f} ms\n",
-        name_, play_.frames, mean(play_), ms(play_.slowest), observe_.frames, mean(observe_),
-        ms(observe_.slowest));
+    log_->Line(name_, std::format("host frame work: play {} frames mean {:.2f} max {:.2f} ms, "
+                                  "observe {} frames mean {:.2f} max {:.2f} ms",
+                                  play_.frames, mean(play_), ms(play_.slowest), observe_.frames,
+                                  mean(observe_), ms(observe_.slowest)));
   }
   play_ = {};
   observe_ = {};
 }
 
 void WasmPlugin::Log(std::string_view text) {
-  std::cerr << '[' << name_ << "] " << text << '\n';
-  host_.Notify([&](WasmHostObserver& observer) { observer.Logged(name_, text); });
+  if (const auto kept = log_->Line(name_, text)) {
+    host_.Notify([&](WasmHostObserver& observer) { observer.Logged(name_, *kept); });
+  }
 }
 
 void WasmPlugin::Show(const WasmMessage& message) {
@@ -461,8 +468,9 @@ void WasmPlugin::Show(const WasmMessage& message) {
 }
 
 void WasmPlugin::Failed(std::string_view error) {
-  std::cerr << '[' << name_ << "] " << error << '\n';
-  host_.Notify([&](WasmHostObserver& observer) { observer.Failed(name_, error); });
+  // The observers act on the stop, so they hear of every one.
+  const auto reason = log_->Failure(name_, error);
+  host_.Notify([&](WasmHostObserver& observer) { observer.Failed(name_, reason); });
 }
 
 }  // namespace modlock::wasm
