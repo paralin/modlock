@@ -12,13 +12,17 @@ import (
 	"github.com/pkg/errors"
 )
 
-// Served is a player's interfaces and content, started by StartInterface.
+// Served is a player's interfaces and content, started by StartInterface. A
+// nil Served serves nothing.
 type Served struct {
 	config Interface
 	// mounted is the package in the game, or nil when none mounted.
 	mounted *mount.Mount
 	// server serves the screen, or is nil when it does not.
 	server *http.Server
+	// stop is Stop's work, which runs once, so a second call never removes a
+	// block a later session wrote.
+	stop sync.Once
 	// mu guards addons.
 	mu sync.Mutex
 	// addons holds the content addon each mod's layouts load from, by mod.
@@ -58,6 +62,10 @@ func StartInterface(config Interface) *Served {
 // package, so the server and a running game load its changed addon without a
 // restart. It reports a failure, and runs one call at a time.
 func (s *Served) AddContent(mod string) {
+	if s == nil {
+		return
+	}
+
 	// Read the rebuilt content; there is nothing to add without a package.
 	content, err := ReadContent([]string{mod})
 	switch {
@@ -98,18 +106,24 @@ func (s *Served) screen() (*ui.Screen, <-chan struct{}) {
 
 // Stop stops serving the screen and unmounts the package. A block left in
 // gameinfo.gi outranks every package the game loads after the session, so it
-// reports a failure to remove it.
+// reports a failure to remove it. A later call returns once the first has
+// finished.
 func (s *Served) Stop() {
-	// Stop serving the screen.
-	if s.server != nil {
-		_ = s.server.Close()
-	}
-
-	// Unmount the package, if one was mounted.
-	if s.mounted == nil {
+	if s == nil {
 		return
 	}
-	if err := s.mounted.Close(); err != nil {
-		s.config.fail(errors.Wrapf(err, "remove the %s block from gameinfo.gi; the next session replaces it", devmount.Name))
-	}
+	s.stop.Do(func() {
+		// Stop serving the screen.
+		if s.server != nil {
+			_ = s.server.Close()
+		}
+
+		// Unmount the package, if one was mounted.
+		if s.mounted == nil {
+			return
+		}
+		if err := s.mounted.Close(); err != nil {
+			s.config.fail(errors.Wrapf(err, "remove the %s block from gameinfo.gi; the next session replaces it", devmount.Name))
+		}
+	})
 }

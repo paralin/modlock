@@ -1,11 +1,9 @@
 package session
 
 import (
-	"cmp"
 	"context"
 	"runtime"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/paralin/modlock/session/host"
@@ -31,9 +29,6 @@ const DefaultRelay = "https://hyperline.gg"
 // DefaultInterfacePort.
 const BridgePath = "/app/relay/bridge.html"
 
-// maxAnswers bounds the forwarded calls answered at once; later ones wait.
-const maxAnswers = 8
-
 // Session is a running play session: the host with the mods and, once the
 // server is ready, the Deadlock client joined to it. A session without a game
 // is the host alone.
@@ -50,21 +45,38 @@ type Session struct {
 	// served is the mods' interfaces and content in the player's game, or nil
 	// without a game.
 	served *Served
-	// stopInterface unmounts the mods' interfaces and content from the
-	// player's game and stops serving the interfaces; it runs once.
-	stopInterface func()
-	// stopOnDone ends the session when Start's context ends.
-	stopOnDone func() bool
 	// controlled is closed when the control link ends.
 	controlled chan struct{}
 	// released receives the host's answer to a release request.
 	released chan struct{}
-	// launched is set once the client launches or Stop begins, so the client
-	// launches at most once and never for a stopping session.
-	launched atomic.Bool
-	// console is the connection to the launched client's console.
-	console clientConsole
+	// stopOnDone keeps Start's context from stopping the session.
+	stopOnDone func() bool
+	// stop is Stop's work, which runs once.
+	stop sync.Once
+
+	// mu guards the fields below. It is held while the client launches, so a
+	// session that is ending either sees the launch whole or prevents it.
+	mu sync.Mutex
+	// phase is how far the session has come.
+	phase phase
+	// console is the connection to the launched client's console, or nil
+	// without one.
+	console *clientConsole
 }
+
+// phase is how far a session has come. It only moves forward, so a session
+// launches its client at most once, and never once it is ending.
+type phase int
+
+const (
+	// starting is a session whose server has not been ready yet.
+	starting phase = iota
+	// playing is a session whose server was ready, so its client launched if
+	// the session launches one.
+	playing
+	// ending is a session that Stop or the host's exit is taking down.
+	ending
+)
 
 // process is a running modlock-host.
 type process interface {
@@ -114,10 +126,8 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	// server loads the content too.
 	screens := NewScreens(account)
 	var served *Served
-	stopInterface := func() {}
-	if !config.WithoutGame {
+	if game != nil {
 		served = startInterface(config, game.Dir, screens)
-		stopInterface = sync.OnceFunc(served.Stop)
 	}
 
 	// Start the host. It outlives ctx until Stop has unmounted, since a game
@@ -125,13 +135,21 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	// holding gameinfo.gi past any unmount that follows.
 	running, err := host.Start(executable, link.Address(), config.Host, game)
 	if err != nil {
-		stopInterface()
+		served.Stop()
 		_ = link.Close()
 		return nil, err
 	}
 
 	// Stop the session when ctx ends, and pass the host's events on.
-	session := &Session{Executable: executable, WithoutGame: config.WithoutGame, control: link, host: running, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
+	session := &Session{
+		Executable:  executable,
+		WithoutGame: config.WithoutGame,
+		control:     link,
+		host:        running,
+		served:      served,
+		controlled:  make(chan struct{}),
+		released:    make(chan struct{}, 1),
+	}
 	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
 	handle := session.handler(ctx, config, steam, screens)
 
@@ -210,8 +228,8 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 		// Follow the event, launching the client at the first ready server.
 		framed := frame.Follow(event)
 		screens.Handle(event)
-		if event.GetReady() != nil && config.Launch && !config.WithoutGame && !s.launched.Swap(true) {
-			if err := s.launchClient(ctx, config, steam); err != nil {
+		if event.GetReady() != nil {
+			if err := s.play(ctx, config, steam); err != nil {
 				event = failedEvent(err)
 			}
 		}
@@ -225,36 +243,11 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 	}
 }
 
-// answer ends one forwarded call with what fn answers, or with why it could
-// not, waiting for a turn among the answers in progress.
-func answer(ctx context.Context, link *Control, fn func(context.Context, *control.ServiceCall) ([]byte, error), turns chan struct{}, call *control.ServiceCall) {
-	// Take a turn, then ask.
-	ended := &control.ServiceAnswer{Id: call.GetId()}
-	select {
-	case turns <- struct{}{}:
-		defer func() { <-turns }()
-		if fn == nil {
-			ended.Error = "this session forwards no services"
-		} else if payload, err := fn(ctx, call); err != nil {
-			ended.Error = cmp.Or(err.Error(), "the service failed")
-		} else {
-			ended.Payload = payload
-		}
-	case <-ctx.Done():
-		ended.Error = "the session ended"
-	}
-
-	// Send the answer; a session that ended sends nothing.
-	_ = link.Answer(ctx, ended)
-}
-
 // Reload asks the host to replace the running mod built at path, first
 // adding the mod's changed content to the mounted package, so the reloaded
 // mod finds the content its rebuilt addon names.
 func (s *Session) Reload(ctx context.Context, path string) error {
-	if s.served != nil {
-		s.served.AddContent(path)
-	}
+	s.served.AddContent(path)
 	return s.control.Reload(ctx, path)
 }
 
@@ -284,36 +277,47 @@ func (s *Session) SetService(ctx context.Context, reply *control.ServiceReply) e
 
 // Wait waits for the host to exit and its last events to arrive.
 func (s *Session) Wait() error {
-	// Wait for the host, then close the link, the interfaces it fed and the
-	// client's console.
+	// Wait for the host, then close the link and take the session down as
+	// Stop does.
 	err := s.host.Wait()
 	s.stopOnDone()
 	_ = s.control.Close()
-	s.stopInterface()
-	s.console.stop()
+	s.end()
 	<-s.controlled
 	return err
 }
 
 // Stop unmounts the mods from the player's game, gives the game back the
 // settings changed through its console, releases the players, then ends the
-// host. The unmount comes first because the game, once it leaves
-// the server, holds gameinfo.gi while it reloads its search paths; the
-// running server and game keep the package they loaded. The release lets the
-// server restore the console variables it changed on each player, which a
-// client keeps after the server is gone; Stop waits for it at most
-// releaseWait. A Ready event that arrives after Stop begins launches no
-// client, which would join a server about to end. A host without a game does
-// all of this itself when interrupted.
+// host. The unmount comes first because the game, once it leaves the server,
+// holds gameinfo.gi while it reloads its search paths; the running server and
+// game keep the package they loaded. The release lets the server restore the
+// console variables it changed on each player, which a client keeps after the
+// server is gone; Stop waits for it at most releaseWait. A host without a game
+// does all of this itself when interrupted. A later call returns once the
+// first has finished.
 func (s *Session) Stop() {
-	s.launched.Store(true)
-	s.stopInterface()
-	s.console.stop()
-	if s.host.Interrupt() {
-		return
-	}
-	s.release()
-	s.host.Stop()
+	s.stop.Do(func() {
+		s.end()
+		if s.host.Interrupt() {
+			return
+		}
+		s.release()
+		s.host.Stop()
+	})
+}
+
+// end keeps a Ready event still to come from launching the client, which would
+// join a server that is gone, and gives the player's game back: it unmounts
+// the mods, then restores the settings changed through the game's console.
+// Stop and Wait both call it, and each returns once that is done.
+func (s *Session) end() {
+	s.mu.Lock()
+	s.phase = ending
+	console := s.console
+	s.mu.Unlock()
+	s.served.Stop()
+	console.stop()
 }
 
 // releaseWait bounds how long Stop waits for the host to release its players.

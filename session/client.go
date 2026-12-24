@@ -37,9 +37,22 @@ func clientOptions(config Config) ([]string, int, error) {
 	return append(options, "+connect", "127.0.0.1:"+strconv.Itoa(int(config.Host.Port))), port, nil
 }
 
-// launchClient launches the Deadlock client into the server through starter
-// and, when config asks for its console, connects to it in the background.
-func (s *Session) launchClient(ctx context.Context, config Config, starter vconsole.Starter) error {
+// play launches the Deadlock client through starter, and connects to its
+// console when config asks for it, at the session's first ready server. Later
+// ones, a session that is ending and one that launches no client do nothing.
+func (s *Session) play(ctx context.Context, config Config, starter vconsole.Starter) error {
+	// Take the session's one launch.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.phase != starting {
+		return nil
+	}
+	s.phase = playing
+	if !config.Launch || config.WithoutGame {
+		return nil
+	}
+
+	// Launch the client into the server.
 	options, port, err := clientOptions(config)
 	if err != nil {
 		return err
@@ -48,74 +61,62 @@ func (s *Session) launchClient(ctx context.Context, config Config, starter vcons
 		return errors.Wrap(err, "launch Deadlock")
 	}
 	if port != 0 {
-		s.console.connect(vconsole.LocalAddress(port), config.VConsoleReady)
+		s.console = connectConsole(vconsole.LocalAddress(port), config.VConsoleReady)
 	}
 	return nil
 }
 
-// clientConsole holds a session's connection to the launched game's console.
+// clientConsole is a session's connection to the launched game's console, from
+// the wait for the game to the end of the session. A nil one is a session
+// without a console.
 type clientConsole struct {
-	// mu guards the fields below.
-	mu sync.Mutex
-	// stopped is set once the session stops, after which none connects.
-	stopped bool
-	// cancel ends a connection attempt still waiting for the game.
+	// cancel ends a wait for a game that runs no commands yet.
 	cancel context.CancelFunc
-	// attempted is closed when the attempt ends.
+	// attempted is closed when that wait ends, once session is set.
 	attempted chan struct{}
-	// session is the connection, or nil until the game runs commands.
+	// session is the connection, or nil when there is none.
 	session *vconsole.Session
+	// closing is stop's work, which runs once.
+	closing sync.Once
 }
 
-// connect waits in the background for the game that listens at address, then
-// passes the connection, or why there is none, to ready unless ready is nil.
-func (c *clientConsole) connect(address string, ready func(*vconsole.Session, error)) {
-	// Start no attempt that nothing would end.
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.stopped {
-		return
-	}
+// connectConsole waits in the background for the game that listens at address,
+// then passes the connection, or why there is none, to ready unless ready is
+// nil. A stopped connection reports nothing.
+func connectConsole(address string, ready func(*vconsole.Session, error)) *clientConsole {
 	ctx, cancel := context.WithCancel(context.Background())
-	attempted := make(chan struct{})
-	c.cancel, c.attempted = cancel, attempted
+	c := &clientConsole{cancel: cancel, attempted: make(chan struct{})}
 	go func() {
 		// Keep the connection before the attempt ends, so stop closes it.
 		session, err := vconsole.AttachWhenReady(ctx, address)
-		c.mu.Lock()
 		c.session = session
-		c.mu.Unlock()
-		close(attempted)
+		close(c.attempted)
 		if ready != nil && ctx.Err() == nil {
 			ready(session, err)
 		}
 	}()
+	return c
 }
 
 // stop ends a waiting attempt, or sets the game's settings back and closes the
 // connection. The game keeps running. A later call returns once the first has
 // finished.
 func (c *clientConsole) stop() {
-	// Let no attempt start, and end the one in progress.
-	c.mu.Lock()
-	c.stopped = true
-	cancel, attempted := c.cancel, c.attempted
-	c.mu.Unlock()
-	if cancel == nil {
+	if c == nil {
 		return
 	}
-	cancel()
-	<-attempted
+	c.closing.Do(func() {
+		// End the attempt in progress.
+		c.cancel()
+		<-c.attempted
+		if c.session == nil {
+			return
+		}
 
-	// Give the game its settings back. A game that exited has saved them.
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.session == nil {
-		return
-	}
-	ctx, done := context.WithTimeout(context.Background(), restoreWait)
-	defer done()
-	_, _ = c.session.Restore(ctx)
-	_ = c.session.Close()
-	c.session = nil
+		// Give the game its settings back. A game that exited has saved them.
+		ctx, done := context.WithTimeout(context.Background(), restoreWait)
+		defer done()
+		_, _ = c.session.Restore(ctx)
+		_ = c.session.Close()
+	})
 }

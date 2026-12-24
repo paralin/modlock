@@ -4,7 +4,9 @@ import (
 	"context"
 	"net"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/source2/vconsole"
@@ -54,20 +56,31 @@ func (s *gameStarter) LaunchDeadlock(_ context.Context, options ...string) error
 	return nil
 }
 
-// endedHost is a host that has already exited.
-type endedHost struct{}
+// standInProcess is a host a test ends, which counts how often it is stopped.
+type standInProcess struct {
+	exited chan struct{}
+	stops  atomic.Int32
+}
 
-// Wait returns at once.
-func (endedHost) Wait() error { return nil }
+// Wait waits for the test, or Stop, to end the host.
+func (p *standInProcess) Wait() error {
+	<-p.exited
+	return nil
+}
 
 // Interrupt takes no request, as a game's server.
-func (endedHost) Interrupt() bool { return false }
+func (p *standInProcess) Interrupt() bool { return false }
 
-// Stop finds nothing to end.
-func (endedHost) Stop() {}
+// Stop ends the host.
+func (p *standInProcess) Stop() {
+	if p.stops.Add(1) == 1 {
+		close(p.exited)
+	}
+}
 
-// newClientSession returns a session with no host, whose client launches.
-func newClientSession(t *testing.T) *Session {
+// newClientSession returns a session with a stand-in host and no link to it,
+// whose client launches.
+func newClientSession(t *testing.T) (*Session, *standInProcess) {
 	link, err := NewControl()
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +88,8 @@ func newClientSession(t *testing.T) *Session {
 	t.Cleanup(func() { _ = link.Close() })
 	controlled := make(chan struct{})
 	close(controlled)
-	return &Session{control: link, host: endedHost{}, controlled: controlled, stopInterface: func() {}}
+	running := &standInProcess{exited: make(chan struct{})}
+	return &Session{control: link, host: running, controlled: controlled, stopOnDone: func() bool { return true }}, running
 }
 
 // TestStopRestoresTheClient connects to the game a session launched, and gives
@@ -83,15 +97,15 @@ func newClientSession(t *testing.T) *Session {
 func TestStopRestoresTheClient(t *testing.T) {
 	// Launch the client and change a setting in it.
 	game := &vconsoletest.Game{}
-	session := newClientSession(t)
+	session, running := newClientSession(t)
 	ready := make(chan *vconsole.Session, 1)
-	config := Config{Host: host.Config{Port: DefaultPort}, VConsole: true, VConsoleReady: func(console *vconsole.Session, err error) {
+	config := Config{Host: host.Config{Port: DefaultPort}, Launch: true, VConsole: true, VConsoleReady: func(console *vconsole.Session, err error) {
 		if err != nil {
 			t.Error(err)
 		}
 		ready <- console
 	}}
-	if err := session.launchClient(t.Context(), config, &gameStarter{t, game}); err != nil {
+	if err := session.play(t.Context(), config, &gameStarter{t, game}); err != nil {
 		t.Fatal(err)
 	}
 	console := <-ready
@@ -111,6 +125,9 @@ func TestStopRestoresTheClient(t *testing.T) {
 	if game.Var("sv_cheats") != "false" || game.Var("engine_no_focus_sleep") != "50" {
 		t.Errorf("after Stop, sv_cheats %s, engine_no_focus_sleep %s", game.Var("sv_cheats"), game.Var("engine_no_focus_sleep"))
 	}
+	if stops := running.stops.Load(); stops != 1 {
+		t.Errorf("two calls of Stop ended the host %d times", stops)
+	}
 	<-console.Client().Done()
 	if slices.Contains(game.Commands(), "quit") {
 		t.Error("Stop quit the player's game")
@@ -120,11 +137,81 @@ func TestStopRestoresTheClient(t *testing.T) {
 // TestStopEndsAWaitForTheClient stops a session whose game never opens its
 // console, without waiting for it.
 func TestStopEndsAWaitForTheClient(t *testing.T) {
-	session := newClientSession(t)
-	session.console.connect(vconsole.LocalAddress(1), func(*vconsole.Session, error) { t.Error("a stopped session reported a console") })
+	session, _ := newClientSession(t)
+	session.console = connectConsole(vconsole.LocalAddress(1), func(*vconsole.Session, error) { t.Error("a stopped session reported a console") })
 	session.Stop()
-	session.console.connect(vconsole.LocalAddress(1), nil)
 	if session.console.session != nil {
 		t.Error("a stopped session connected")
+	}
+}
+
+// launchCounter counts the launches of the client, and calls during while one
+// is under way.
+type launchCounter struct {
+	launches int
+	during   func()
+}
+
+// LaunchDeadlock counts the launch.
+func (c *launchCounter) LaunchDeadlock(context.Context, ...string) error {
+	c.launches++
+	if c.during != nil {
+		c.during()
+	}
+	return nil
+}
+
+// TestSessionLaunchesOnce launches the client at the first ready server alone,
+// and at none once the session stopped, its host exited or it was told not to.
+func TestSessionLaunchesOnce(t *testing.T) {
+	launching := Config{Host: host.Config{Port: DefaultPort}, Launch: true}
+	for _, test := range []struct {
+		name   string
+		config Config
+		before func(*Session, *standInProcess)
+		want   int
+	}{
+		{"running", launching, func(*Session, *standInProcess) {}, 1},
+		{"stopped", launching, func(s *Session, _ *standInProcess) { s.Stop() }, 0},
+		{"host exited", launching, func(s *Session, p *standInProcess) { p.Stop(); _ = s.Wait() }, 0},
+		{"no launch", Config{}, func(*Session, *standInProcess) {}, 0},
+		{"no game", Config{Launch: true, WithoutGame: true}, func(*Session, *standInProcess) {}, 0},
+	} {
+		session, running := newClientSession(t)
+		test.before(session, running)
+		starter := &launchCounter{}
+		for range 2 {
+			if err := session.play(t.Context(), test.config, starter); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if starter.launches != test.want {
+			t.Errorf("%s: %d launches, want %d", test.name, starter.launches, test.want)
+		}
+	}
+}
+
+// TestStopWaitsForALaunch stops a session while its client launches. The stop
+// waits for the launch, so it never ends the host under a client on its way.
+func TestStopWaitsForALaunch(t *testing.T) {
+	session, running := newClientSession(t)
+	stopped := make(chan struct{})
+	starter := &launchCounter{during: func() {
+		go func() {
+			defer close(stopped)
+			session.Stop()
+		}()
+		select {
+		case <-running.exited:
+			t.Error("Stop ended the host during the launch")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}}
+	if err := session.play(t.Context(), Config{Launch: true}, starter); err != nil {
+		t.Fatal(err)
+	}
+	<-stopped
+	if starter.launches != 1 || running.stops.Load() != 1 {
+		t.Errorf("%d launches and %d stops, want one of each", starter.launches, running.stops.Load())
 	}
 }
