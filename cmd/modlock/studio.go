@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/session"
@@ -18,7 +19,7 @@ import (
 )
 
 // studioCommand serves Modlock Studio on a loopback port until interrupted.
-func studioCommand(out *printer) *cli.Command {
+func studioCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "studio",
 		Usage: "open Modlock Studio in a browser to browse the game's assets",
@@ -29,7 +30,7 @@ func studioCommand(out *printer) *cli.Command {
 		},
 		Subcommands: []*cli.Command{studioRenderCommand(out)},
 		Action: func(c *cli.Context) error {
-			out.header("studio", "")
+			out.Header("studio", "")
 
 			// Open the game's archive; without it the page still serves and
 			// says why.
@@ -43,7 +44,7 @@ func studioCommand(out *printer) *cli.Command {
 			if err != nil {
 				return err
 			}
-			out.field("studio", "http://"+listener.Addr().String()+"/")
+			out.Field("studio", "http://"+listener.Addr().String()+"/")
 			return serveStudio(c.Context, listener, studio.Handler(page, assets, nil))
 		},
 	}
@@ -52,7 +53,7 @@ func studioCommand(out *printer) *cli.Command {
 // openStudio builds or unpacks the page and opens the game's archive with the
 // archives given over it, printing where the archive is or why it is unavailable, which the
 // returned Assets also reports through Err.
-func openStudio(ctx context.Context, out *printer, over ...string) (string, *studio.Assets, error) {
+func openStudio(ctx context.Context, out *output.Printer, over ...string) (string, *studio.Assets, error) {
 	// Build or unpack the page with the rest of the library.
 	library, err := js.Library(ctx)
 	if err != nil {
@@ -69,9 +70,9 @@ func openStudio(ctx context.Context, out *printer, over ...string) (string, *stu
 		assets = studio.OpenAssets(filepath.Join(dir, "game", "citadel"), over...)
 	}
 	if reason := assets.Reason(); reason != "" {
-		out.mark("!", yellow, "no game assets: "+reason)
+		out.Mark(output.Warning, "no game assets: "+reason)
 	} else {
-		out.field("game", dir)
+		out.Field("game", dir)
 	}
 	return page, assets, nil
 }

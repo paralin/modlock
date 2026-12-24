@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/panorama"
 	"github.com/paralin/modlock/source2/resource"
@@ -25,7 +26,7 @@ import (
 var archiveFlag = &cli.StringFlag{Name: "archive", Usage: "read the input from inside this `ARCHIVE`, such as Deadlock's game/citadel/pak01_dir.vpk"}
 
 // panoramaCommand compiles and decompiles Panorama interface files.
-func panoramaCommand(out *printer) *cli.Command {
+func panoramaCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "panorama",
 		Usage: "compile and decompile Panorama layouts, scripts and style sheets without Valve's tools",
@@ -66,7 +67,7 @@ func panoramaCommand(out *printer) *cli.Command {
 					if err := writeTree(output, files); err != nil {
 						return err
 					}
-					out.note("compiled", len(files), "files into", output)
+					out.Note("compiled", len(files), "files into", output)
 					return nil
 				},
 			},
@@ -96,7 +97,7 @@ func panoramaCommand(out *printer) *cli.Command {
 }
 
 // vpkCommand packs, lists and unpacks Valve archives.
-func vpkCommand(out *printer) *cli.Command {
+func vpkCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "vpk",
 		Usage: "pack, list and unpack Valve archives",
@@ -114,7 +115,7 @@ func vpkCommand(out *printer) *cli.Command {
 					if err := writeArchive(c.Args().Get(1), os.DirFS(c.Args().First())); err != nil {
 						return err
 					}
-					out.note("packed", c.Args().Get(1))
+					out.Note("packed", c.Args().Get(1))
 					return nil
 				},
 			},
@@ -185,14 +186,14 @@ func vpkCommand(out *printer) *cli.Command {
 						}
 						if strings.HasSuffix(name, ".vtex_c") && decompile {
 							if err := writePNG(filepath.Join(dir, filepath.FromSlash(strings.TrimSuffix(name, ".vtex_c")+".png")), data); err != nil {
-								out.note("kept", name, "compiled:", err)
+								out.Note("kept", name, "compiled:", err)
 							}
 						}
 						if err := writeFile(filepath.Join(dir, filepath.FromSlash(name)), data); err != nil {
 							return err
 						}
 					}
-					out.note("unpacked", len(chosen), "files into", dir)
+					out.Note("unpacked", len(chosen), "files into", dir)
 					return nil
 				},
 			},
@@ -242,7 +243,7 @@ func kv3Command() *cli.Command {
 }
 
 // textureCommand describes a compiled texture and decodes it to a PNG.
-func textureCommand(out *printer) *cli.Command {
+func textureCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "texture",
 		Usage:     "describe a compiled texture and write its image as a PNG",
@@ -266,7 +267,7 @@ func textureCommand(out *printer) *cli.Command {
 			if err != nil {
 				return err
 			}
-			out.note(fmt.Sprintf("%s %dx%d, %d mips", t.Format, t.Width, t.Height, t.Mips))
+			out.Note(fmt.Sprintf("%s %dx%d, %d mips", t.Format, t.Width, t.Height, t.Mips))
 
 			// Write its image.
 			output := c.String("output")
@@ -276,7 +277,7 @@ func textureCommand(out *printer) *cli.Command {
 			if err := writePNG(output, data); err != nil {
 				return err
 			}
-			out.note("wrote", output)
+			out.Note("wrote", output)
 			return nil
 		},
 	}

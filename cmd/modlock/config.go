@@ -9,6 +9,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/pkg/errors"
 )
@@ -62,7 +63,7 @@ var settings = []setting{{
 }}
 
 // configCommand lists and updates CLI settings.
-func configCommand(out *printer) *cli.Command {
+func configCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "config",
 		Usage: "list the command line's settings, or change one with set",
@@ -80,9 +81,9 @@ func configCommand(out *printer) *cli.Command {
 				width = max(width, len(entry.name))
 			}
 			for _, entry := range settings {
-				out.field(fmt.Sprintf("%-*s", width, entry.name), fmt.Sprintf("%-6s %s", entry.get(config), paint(out.color, dim, entry.usage)))
+				out.Field(fmt.Sprintf("%-*s", width, entry.name), fmt.Sprintf("%-6s %s", entry.get(config), out.Dim(entry.usage)))
 			}
-			out.field(fmt.Sprintf("%-*s", width, "file"), path)
+			out.Field(fmt.Sprintf("%-*s", width, "file"), path)
 			return nil
 		},
 		Subcommands: []*cli.Command{{
@@ -111,7 +112,7 @@ func configCommand(out *printer) *cli.Command {
 				if err := writeConfig(path, config); err != nil {
 					return err
 				}
-				out.note(entry.name, "is", entry.get(config))
+				out.Note(entry.name, "is", entry.get(config))
 				return nil
 			},
 		}},

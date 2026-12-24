@@ -9,6 +9,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/pkg/errors"
@@ -18,7 +19,7 @@ import (
 var modFlag = &cli.StringFlag{Name: "mod", Usage: "the linked mod's slug; defaults to the mod.json here, or the only linked mod"}
 
 // linkCommand trades a code for a playtest link to one mod.
-func linkCommand(out *printer) *cli.Command {
+func linkCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "link",
 		Usage:     "link this PC to one mod's playtests, with a code from the mod's page",
@@ -44,14 +45,14 @@ func linkCommand(out *printer) *cli.Command {
 			}
 
 			// Name the mod and where its source is.
-			out.linked(link)
+			out.Linked(link)
 			return nil
 		},
 	}
 }
 
 // watchCommand waits for events from a linked mod's playtests.
-func watchCommand(out *printer) *cli.Command {
+func watchCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "watch",
 		Usage: "wait for the linked mod's next playtest events, print them and exit",
@@ -76,13 +77,13 @@ func watchCommand(out *printer) *cli.Command {
 			}
 
 			// Print the last batch again, if one is still saved.
-			watch := modpublish.NewPlaytestWatch(links, link, out.playtest, func(lost error) {
+			watch := modpublish.NewPlaytestWatch(links, link, out.Playtest, func(lost error) {
 				fmt.Fprintf(os.Stderr, "%v; connecting again\n", lost)
 			})
 			if c.Bool("again") {
 				found, err := watch.Again()
 				if err == nil && !found {
-					out.note("no saved events to print again")
+					out.Note("no saved events to print again")
 				}
 				return err
 			}
@@ -98,7 +99,7 @@ func watchCommand(out *printer) *cli.Command {
 }
 
 // sayCommand posts the mod's line to a lobby.
-func sayCommand(out *printer) *cli.Command {
+func sayCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "say",
 		Usage:     "post a line from the linked mod in its playtest's lobby chat",
@@ -122,7 +123,7 @@ func sayCommand(out *printer) *cli.Command {
 			if err := (&modpublish.Linked{Link: link}).Say(c.Context, c.String("lobby"), text); err != nil {
 				return err
 			}
-			out.note("said it in the lobby")
+			out.Note("said it in the lobby")
 			return nil
 		},
 	}
@@ -163,7 +164,7 @@ func problemCommand() *cli.Command {
 // publishes it through the mod's link as the next playtest version. The
 // version goes into the built mod only, and the project's mod.json keeps its
 // own.
-func publishPlaytest(c *cli.Context, out *printer, opened *project.Project) error {
+func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Project) error {
 	// Find the link to this mod.
 	_, link, err := chooseLink(opened.Manifest.GetSlug())
 	if err != nil {
@@ -181,7 +182,7 @@ func publishPlaytest(c *cli.Context, out *printer, opened *project.Project) erro
 		return err
 	}
 	opened.Manifest.Version = version
-	if err := out.build(c.Context, opened, project.Dev); err != nil {
+	if err := buildProject(c.Context, out, opened, project.Dev); err != nil {
 		return err
 	}
 
@@ -201,12 +202,12 @@ func publishPlaytest(c *cli.Context, out *printer, opened *project.Project) erro
 	if err != nil {
 		return err
 	}
-	out.published("hyperline", release, "")
+	out.Published("hyperline", release, "")
 	name := manifest.GetSlug() + " " + version
 	if release.GetReviewState() == modpublish.ReviewState_REVIEW_STATE_REJECTED {
 		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
 	}
-	out.note("published " + name + " for playtests; an open playtest loads it in place")
+	out.Note("published " + name + " for playtests; an open playtest loads it in place")
 	return nil
 }
 

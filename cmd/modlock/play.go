@@ -14,6 +14,7 @@ import (
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/boards"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/project"
@@ -63,7 +64,7 @@ var interfaceFlags = []cli.Flag{
 
 // playCommand runs built mods locally and watches source projects by default,
 // optionally serving the session to friends.
-func playCommand(out *printer) *cli.Command {
+func playCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "play",
 		Usage: "play mods locally or let friends join this PC's server",
@@ -108,7 +109,7 @@ func playCommand(out *printer) *cli.Command {
 					dir = opened.Output()
 				}
 				if len(mods) == 0 {
-					out.header("play", strings.Join(paths, " "))
+					out.Header("play", strings.Join(paths, " "))
 				}
 				_, err = os.Stat(filepath.Join(dir, project.ManifestFile))
 				if err != nil && opened == nil {
@@ -117,7 +118,7 @@ func playCommand(out *printer) *cli.Command {
 				// --release rebuilds a project, so an earlier dev build
 				// never stands in for the release.
 				if opened != nil && (err != nil || c.Bool("release")) {
-					if err := out.build(c.Context, opened, buildMode(c)); err != nil {
+					if err := buildProject(c.Context, out, opened, buildMode(c)); err != nil {
 						return err
 					}
 				}
@@ -220,7 +221,7 @@ func readSessionOptions(c *cli.Context) (sessionOptions, error) {
 // writes its console to logPath, or in the sandbox when this computer cannot
 // run the game or --sandbox asks for it. With --sandbox-host the server's own
 // program runs them without the game instead.
-func startSession(ctx context.Context, out *printer, options sessionOptions, mods []string, logPath string) (server, error) {
+func startSession(ctx context.Context, out *output.Printer, options sessionOptions, mods []string, logPath string) (server, error) {
 	// Load the first map and the first game mode a mod names.
 	var mapName string
 	var gameMode wasm.Manifest_GameMode
@@ -239,7 +240,7 @@ func startSession(ctx context.Context, out *printer, options sessionOptions, mod
 
 	// Start a server unless the game cannot run here, naming the source
 	// lines of the mods' slow frames.
-	events := locateFrames(mods, out.host)
+	events := locateFrames(mods, out.Host)
 	if options.sandboxHost {
 		running, err := startServer(ctx, out, options, events, mods, mapName, gameMode, logPath)
 		if err != nil {
@@ -261,12 +262,12 @@ func startSession(ctx context.Context, out *printer, options sessionOptions, mod
 
 	// Run the mods in the sandbox, with the interpreters from the host's
 	// package and the modules compiled in earlier sessions.
-	out.sandbox(reason)
+	out.Sandbox(reason)
 	if options.forward != "" {
-		out.mark("!", yellow, "the sandbox answers services from fixtures; --forward-services works only in the game")
+		out.Mark(output.Warning, "the sandbox answers services from fixtures; --forward-services works only in the game")
 	}
 	if options.vconsole {
-		out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
+		out.Mark(output.Warning, "the sandbox has no game console; --vconsole works only in the game")
 	}
 	compiled := ""
 	if cache, err := os.UserCacheDir(); err == nil {
@@ -290,13 +291,13 @@ func startSession(ctx context.Context, out *printer, options sessionOptions, mod
 }
 
 // showVConsole returns the report of the connection to the game's console.
-func showVConsole(out *printer) func(*vconsole.Session, error) {
+func showVConsole(out *output.Printer) func(*vconsole.Session, error) {
 	return func(console *vconsole.Session, err error) {
 		if err != nil {
-			out.mark("!", yellow, "the game's console is off: "+err.Error())
+			out.Mark(output.Warning, "the game's console is off: "+err.Error())
 			return
 		}
-		out.mark("●", green, "connected to the game's console at "+console.Client().Address())
+		out.Mark(output.Live, "connected to the game's console at "+console.Client().Address())
 	}
 }
 
@@ -318,7 +319,7 @@ func projectFixtures(path string) string {
 // its console to logPath and passing the host's events to events. With
 // --sandbox-host the server runs no game, so none launches or shows the mods'
 // interfaces.
-func startServer(ctx context.Context, out *printer, options sessionOptions, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
+func startServer(ctx context.Context, out *output.Printer, options sessionOptions, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
 	// Keep the server's console in a file; the mods' own lines arrive as
 	// events.
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
@@ -338,7 +339,7 @@ func startServer(ctx context.Context, out *printer, options sessionOptions, even
 		ui = "127.0.0.1:" + strconv.Itoa(int(port))
 		renderer, err = readRenderer(ctx)
 		if err != nil {
-			out.mark("!", yellow, "mod interfaces show only in the browser preview: "+err.Error())
+			out.Mark(output.Warning, "mod interfaces show only in the browser preview: "+err.Error())
 		}
 	}
 
@@ -398,25 +399,25 @@ func startServer(ctx context.Context, out *printer, options sessionOptions, even
 		return nil, err
 	}
 	if withoutGame {
-		out.sandbox("--sandbox-host asked for it")
+		out.Sandbox("--sandbox-host asked for it")
 		if options.vconsole {
-			out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
+			out.Mark(output.Warning, "the sandbox has no game console; --vconsole works only in the game")
 		}
-		out.field("host", running.Executable)
-		out.field("console", logPath)
+		out.Field("host", running.Executable)
+		out.Field("console", logPath)
 		return running, nil
 	}
 
 	// Steam cannot connect a game that is already running, so name the
 	// console line that joins.
-	out.field("host", running.Executable)
-	out.field("console", logPath)
-	out.field("run", runHint)
-	out.field("join", "connect 127.0.0.1:"+strconv.Itoa(int(options.port))+" in a running game's console")
+	out.Field("host", running.Executable)
+	out.Field("console", logPath)
+	out.Field("run", output.RunHint)
+	out.Field("join", "connect 127.0.0.1:"+strconv.Itoa(int(options.port))+" in a running game's console")
 	if options.vconsole {
-		out.mark("!", yellow, "the game starts insecure for its console; restart it without --vconsole before you queue for a match")
+		out.Mark(output.Warning, "the game starts insecure for its console; restart it without --vconsole before you queue for a match")
 	}
-	out.mark("…", dim, "starting the server")
+	out.Mark(output.Working, "starting the server")
 	return running, nil
 }
 
@@ -427,7 +428,7 @@ func startServer(ctx context.Context, out *printer, options sessionOptions, even
 // where scores ranks them. It returns path, or empty when no mod has a
 // fixture. The host refuses to start a mod whose needed service nobody
 // provides.
-func writeFixtures(out *printer, mods []string, path, forward string, records *localPersist, scores *localScores) (string, error) {
+func writeFixtures(out *output.Printer, mods []string, path, forward string, records *localPersist, scores *localScores) (string, error) {
 	// Read each named service's fixture from its mod's project, or forward
 	// every service to the origin forward names.
 	fixtures := &control.Fixtures{}
@@ -450,7 +451,7 @@ func writeFixtures(out *printer, mods []string, path, forward string, records *l
 				continue
 			}
 			if forward != "" {
-				out.mark("·", dim, slug+": service "+name+": forwarded to "+forward)
+				out.Mark(output.Detail, slug+": service "+name+": forwarded to "+forward)
 				fixtures.Forwards = append(fixtures.Forwards, &control.Forward{Mod: slug, Service: name, Target: forward})
 				continue
 			}
@@ -459,11 +460,11 @@ func writeFixtures(out *printer, mods []string, path, forward string, records *l
 			case err != nil:
 				return "", err
 			case source != "":
-				out.mark("·", dim, slug+": service "+name+": fixture "+source)
+				out.Mark(output.Detail, slug+": service "+name+": fixture "+source)
 			case service.GetOptional():
-				out.mark("·", dim, slug+": service "+name+": nobody (optional)")
+				out.Mark(output.Detail, slug+": service "+name+": nobody (optional)")
 			default:
-				out.mark("!", yellow, slug+": service "+name+": nobody; the mod needs it, so add "+
+				out.Mark(output.Warning, slug+": service "+name+": nobody; the mod needs it, so add "+
 					filepath.Join(sandbox.FixtureDir, name+".json"))
 			}
 
@@ -552,7 +553,7 @@ const consoleService = "console"
 // player's command. With --json each line is a cli.Input, and the session
 // also ends when standard input closes, because a program cannot send Ctrl-C
 // to a Windows process.
-func waitSession(c *cli.Context, out *printer, running server) error {
+func waitSession(c *cli.Context, out *output.Printer, running server) error {
 	// Read the lines, and stop on closed input for a program.
 	ctx, cancel := context.WithCancel(c.Context)
 	defer cancel()
@@ -562,7 +563,7 @@ func waitSession(c *cli.Context, out *printer, running server) error {
 		for lines.Scan() {
 			input(ctx, out, running, box, lines.Text())
 		}
-		if out.json {
+		if out.JSON {
 			cancel()
 		}
 	}()
@@ -580,16 +581,16 @@ func waitSession(c *cli.Context, out *printer, running server) error {
 // input takes one line of standard input: a console line for a mod, or the
 // player's input for the sandbox's mods, box, which is nil in the game. A
 // person types the line; a program sends a cli.Input as JSON.
-func input(ctx context.Context, out *printer, running server, box *sandbox.Sandbox, line string) {
+func input(ctx context.Context, out *output.Printer, running server, box *sandbox.Sandbox, line string) {
 	// Read a program's input; a person's line is a console line or a command.
 	in := &modcli.Input{Body: &modcli.Input_Command{Command: line}}
 	if code, console := strings.CutPrefix(strings.TrimSpace(line), ">"); console {
 		in = &modcli.Input{Body: &modcli.Input_Console{Console: &modcli.ConsoleLine{Code: code}}}
 	}
-	if out.json {
+	if out.JSON {
 		in = &modcli.Input{}
 		if err := in.UnmarshalJSON([]byte(line)); err != nil {
-			out.note("the input is not a cli.Input:", err)
+			out.Note("the input is not a cli.Input:", err)
 			return
 		}
 	}
@@ -604,11 +605,11 @@ func input(ctx context.Context, out *printer, running server, box *sandbox.Sandb
 			Id:      console.GetId(),
 		}
 		if call.Mod == "" {
-			call.Mod = out.started()
+			call.Mod = out.Started()
 		}
 		switch {
 		case call.Mod == "":
-			out.note("no mod is running yet to take the line")
+			out.Note("no mod is running yet to take the line")
 		case len(call.Payload) != 0:
 			_ = running.Call(ctx, call)
 		}
@@ -621,17 +622,17 @@ func input(ctx context.Context, out *printer, running server, box *sandbox.Sandb
 	if box == nil {
 		if game, ok := running.(*session.Session); ok {
 			if note := deliverGame(ctx, game, in); note != "" {
-				out.note(note)
+				out.Note(note)
 			}
 			return
 		}
-		if strings.TrimSpace(line) != "" && !out.json {
-			out.note("type commands in the game's chat; a line that starts with > runs in the mod")
+		if strings.TrimSpace(line) != "" && !out.JSON {
+			out.Note("type commands in the game's chat; a line that starts with > runs in the mod")
 		}
 		return
 	}
 	if note := deliver(ctx, box, in); note != "" {
-		out.note(note)
+		out.Note(note)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/publish"
 	modpublish "github.com/paralin/modlock/publish"
@@ -19,7 +20,7 @@ import (
 const maxSessionBytes = 64 << 10
 
 // publishCommand builds, checks and publishes a mod.
-func publishCommand(out *printer) *cli.Command {
+func publishCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "publish",
 		Usage:     "build and check the mod, then publish it",
@@ -60,7 +61,7 @@ func publishCommand(out *printer) *cli.Command {
 			}
 
 			// Build and check the mod.
-			if err := out.build(c.Context, opened, project.Release); err != nil {
+			if err := buildProject(c.Context, out, opened, project.Release); err != nil {
 				return err
 			}
 			manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
@@ -85,8 +86,8 @@ func publishCommand(out *printer) *cli.Command {
 				if err != nil {
 					return err
 				}
-				out.published("archive", nil, archive)
-				out.note("wrote", archive)
+				out.Published("archive", nil, archive)
+				out.Note("wrote", archive)
 				return nil
 			case "github":
 				archive, err := modpublish.Archive(c.Context, mod, Version, os.TempDir())
@@ -98,8 +99,8 @@ func publishCommand(out *printer) *cli.Command {
 				if err := modpublish.GitHub(c.Context, opened.Dir, tag, archive, mod.Notes, os.Stderr); err != nil {
 					return err
 				}
-				out.published("github", nil, tag)
-				out.note("published", name, "to the GitHub release", tag)
+				out.Published("github", nil, tag)
+				out.Note("published", name, "to the GitHub release", tag)
 				return nil
 			default:
 				return errors.Errorf("--to names %q; choose hyperline, archive or github", to)
@@ -139,7 +140,7 @@ func givenSession(name string, input io.Reader) (*modpublish.Session, error) {
 
 // publishHyperline uploads mod to Hyperline with session, or with the saved
 // sign-in when it is nil, and reports its review.
-func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name string, session *modpublish.Session) error {
+func publishHyperline(c *cli.Context, out *output.Printer, mod *modpublish.Mod, name string, session *modpublish.Session) error {
 	// Upload it.
 	service, err := hyperlineService(c.String("origin"))
 	if err != nil {
@@ -153,12 +154,12 @@ func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name st
 
 	// Name the mod's page, which every release has, even one without a game to
 	// play.
-	out.published("hyperline", release, "")
-	out.note("uploaded " + name + "; open it at " + strings.TrimSuffix(service.Origin, "/") + "/creators/mods/" + mod.Manifest.GetSlug())
+	out.Published("hyperline", release, "")
+	out.Note("uploaded " + name + "; open it at " + strings.TrimSuffix(service.Origin, "/") + "/creators/mods/" + mod.Manifest.GetSlug())
 
 	// Print what the service found worth fixing.
 	for _, warning := range release.GetWarnings() {
-		out.note("warning: " + warning)
+		out.Note("warning: " + warning)
 	}
 
 	// Report the review.
@@ -167,18 +168,18 @@ func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name st
 	}
 	approved := release.GetReviewState() == publish.ReviewState_REVIEW_STATE_APPROVED || release.GetReviewState() == publish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS
 	if mod.Prerelease && approved {
-		out.note("published " + name + " as the prerelease; the mod's testers play it in its Prerelease games, and choosing it current makes it the release")
+		out.Note("published " + name + " as the prerelease; the mod's testers play it in its Prerelease games, and choosing it current makes it the release")
 		return nil
 	}
 	switch release.GetReviewState() {
 	case publish.ReviewState_REVIEW_STATE_APPROVED:
-		out.note("published " + name + "; players can install it now")
+		out.Note("published " + name + "; players can install it now")
 	case publish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS:
-		out.note("published " + name + "; it plays on hyperline.gg's game servers now, and on players' PCs once a reviewer approves it")
+		out.Note("published " + name + "; it plays on hyperline.gg's game servers now, and on players' PCs once a reviewer approves it")
 	case publish.ReviewState_REVIEW_STATE_REJECTED:
 		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
 	default:
-		out.note("published " + name + "; it appears once a reviewer approves it")
+		out.Note("published " + name + "; it appears once a reviewer approves it")
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/controllers"
 	"github.com/paralin/modlock/session"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
@@ -13,7 +14,7 @@ import (
 // player itself, so with feed set it does nothing. Call it before the session
 // starts, so its hub sees each join, and pass the started server to the call
 // it returns. The sandbox has no game connections, so it gets no feed.
-func observeControllers(c *cli.Context, out *printer, feed *hostFeed) func(running server) {
+func observeControllers(c *cli.Context, out *output.Printer, feed *hostFeed) func(running server) {
 	if feed != nil {
 		return func(server) {}
 	}
@@ -28,7 +29,7 @@ func observeControllers(c *cli.Context, out *printer, feed *hostFeed) func(runni
 		case <-c.Context.Done():
 		}
 	})
-	out.tap(func(event *modcli.Event) {
+	out.Tap(func(event *modcli.Event) {
 		if host := event.GetHost(); host != nil {
 			hub.Follow(host)
 		}

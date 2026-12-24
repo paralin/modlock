@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 )
 
 // TestVConsoleIsOptIn leaves the game's console closed for dev and play unless
@@ -24,7 +25,7 @@ func TestVConsoleIsOptIn(t *testing.T) {
 		err = app.RunContext(t.Context(), append([]string{"modlock", command.Name}, args...))
 		return open, err
 	}
-	for _, command := range []*cli.Command{devCommand(&printer{}), playCommand(&printer{})} {
+	for _, command := range []*cli.Command{devCommand(&output.Printer{}), playCommand(&output.Printer{})} {
 		if open, err := run(command); open || err != nil {
 			t.Errorf("%s: open %v, %v", command.Name, open, err)
 		}

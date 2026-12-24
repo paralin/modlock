@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/paralin/modlock/boards"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
@@ -19,7 +20,7 @@ import (
 // these answers trust the connections they are given. A session that
 // forwards services to an origin sends scores there instead.
 type localScores struct {
-	out *printer
+	out *output.Printer
 	// mods are the mods that declare boards, by slug.
 	mods map[string]*scoresMod
 	// mu guards names.
@@ -37,7 +38,7 @@ type scoresMod struct {
 
 // newLocalScores returns the local scores service of the mods built at dirs
 // that declare boards, or of none when forward names an origin.
-func newLocalScores(out *printer, dirs []string, forward string) (*localScores, error) {
+func newLocalScores(out *output.Printer, dirs []string, forward string) (*localScores, error) {
 	local := &localScores{out: out, mods: map[string]*scoresMod{}, names: map[uint64]string{}}
 	if forward != "" {
 		return local, nil
@@ -52,7 +53,7 @@ func newLocalScores(out *printer, dirs []string, forward string) (*localScores, 
 		}
 		slug := manifest.GetSlug()
 		local.mods[slug] = &scoresMod{manifest: manifest, local: boards.NewLocal()}
-		out.mark("·", dim, slug+": service scores: boards ranked on this computer for the session")
+		out.Mark(output.Detail, slug+": service scores: boards ranked on this computer for the session")
 	}
 	return local, nil
 }
@@ -100,9 +101,9 @@ func (l *localScores) answer(next func(context.Context, *control.ServiceCall) ([
 		reply, line, err := boards.Answer(mod.local, mod.manifest, nil, l.name, call.GetMethod(), call.GetPayload(), time.Now())
 		switch {
 		case err != nil:
-			l.out.mark("!", yellow, call.GetMod()+": "+err.Error())
+			l.out.Mark(output.Warning, call.GetMod()+": "+err.Error())
 		case line != "":
-			l.out.mark("·", dim, call.GetMod()+": "+line)
+			l.out.Mark(output.Detail, call.GetMod()+": "+line)
 		}
 		return reply, err
 	}

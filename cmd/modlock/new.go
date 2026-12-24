@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/prompt"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/wasm"
@@ -35,7 +36,7 @@ var languages = []language{
 
 // newCommand creates a mod project. At a terminal it asks for whatever the
 // arguments leave out; a script or --json gets no questions.
-func newCommand(out *printer) *cli.Command {
+func newCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "new",
 		Usage:     "create a mod project in a new directory, asking for its name and language",
@@ -49,7 +50,7 @@ func newCommand(out *printer) *cli.Command {
 			if c.NArg() > 1 {
 				return errors.New("modlock new takes one directory, such as: modlock new my-mod")
 			}
-			ask := asker(out)
+			ask := out.Prompt()
 			dir, name, err := newTarget(ask, c.Args().First(), c.String("name"))
 			if err != nil {
 				return cancelled(err)
@@ -69,7 +70,7 @@ func newCommand(out *printer) *cli.Command {
 			if err != nil {
 				return err
 			}
-			out.note("created", created.Manifest.GetSlug(), "in", created.Dir)
+			out.Note("created", created.Manifest.GetSlug(), "in", created.Dir)
 
 			// Offer the Modlock extension to an editor without it.
 			chosenEditor := preferredEditor()
@@ -86,10 +87,10 @@ func newCommand(out *printer) *cli.Command {
 				return cancelled(err)
 			}
 			if !opened && chosen.manifest == wasm.Manifest_LANGUAGE_PYTHON {
-				out.note("open the", dir, "folder itself in your editor, so that it finds the modlock library")
+				out.Note("open the", dir, "folder itself in your editor, so that it finds the modlock library")
 			}
-			out.note("next: cd", dir)
-			out.note("then:", invocation(), "dev")
+			out.Note("next: cd", dir)
+			out.Note("then:", invocation(), "dev")
 			return nil
 		},
 	}
@@ -187,15 +188,6 @@ func openEditor(ask *prompt.Terminal, e *localEditor, dir string) (bool, error) 
 
 	// A failure to open leaves the project created, so carry on.
 	return exec.Command(e.program, dir).Run() == nil, nil
-}
-
-// asker returns the terminal to ask a person questions on, or nil under
-// --json or when no person is at a terminal.
-func asker(out *printer) *prompt.Terminal {
-	if out.json || !terminal(os.Stdin) || !ansi(os.Stderr) {
-		return nil
-	}
-	return prompt.NewTerminal(os.Stdin, os.Stderr, out.errColor)
 }
 
 // cancelled turns a question the person cancelled into a quiet exit with the

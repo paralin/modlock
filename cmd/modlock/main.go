@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/project"
 )
@@ -29,7 +30,7 @@ func main() {
 	}
 
 	// Report as text, or as events once the flags ask for them.
-	out := &printer{current: Version}
+	out := &output.Printer{Version: Version}
 	selfupdate.Clean()
 	app := &cli.App{
 		Name:  "modlock",
@@ -45,12 +46,12 @@ func main() {
 		},
 		Before: func(c *cli.Context) error {
 			// Choose the output, and look for a newer release meanwhile.
-			out.configure(c.Bool("json"), c.Args().First())
+			out.Configure(c.Bool("json"), c.Args().First())
 			checkForUpdate(c.Context, out, c.Args().First())
 			return nil
 		},
 		After: func(*cli.Context) error {
-			out.notice()
+			out.Notice()
 			return nil
 		},
 		CommandNotFound: func(c *cli.Context, name string) {

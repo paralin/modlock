@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
+	"os"
+
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 )
 
 // buildCommand checks and builds a mod project.
-func buildCommand(out *printer) *cli.Command {
+func buildCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "build",
 		Usage:     "check the mod and write the built mod to its build directory",
@@ -24,15 +28,29 @@ func buildCommand(out *printer) *cli.Command {
 			if err != nil {
 				return err
 			}
-			if err := out.build(c.Context, opened, buildMode(c)); err != nil {
+			if err := buildProject(c.Context, out, opened, buildMode(c)); err != nil {
 				return err
 			}
 
 			// Name the result.
-			out.note("built", opened.Output())
+			out.Note("built", opened.Output())
 			return nil
 		},
 	}
+}
+
+// buildProject builds the project in mode, reporting the build's start and
+// result. Tool output goes to standard error.
+func buildProject(ctx context.Context, out *output.Printer, opened *project.Project, mode project.Mode) error {
+	// Build with the installed game's files, so the project's style sheets
+	// record the stock images they name.
+	out.Building(opened.Dir)
+	if opened.Stock == nil {
+		opened.Stock = stockFiles()
+	}
+	err := opened.Build(ctx, os.Stderr, mode)
+	out.Built(opened.Dir, err)
+	return err
 }
 
 // releaseFlag asks build, dev and play for the build publish makes.

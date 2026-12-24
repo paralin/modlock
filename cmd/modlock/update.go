@@ -10,6 +10,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/fetch"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/pkg/errors"
@@ -17,7 +18,7 @@ import (
 
 // updateCommand installs a newer build of the command line over itself: the
 // newest release, or the newest build of the master branch on that channel.
-func updateCommand(out *printer) *cli.Command {
+func updateCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:    "update",
 		Aliases: []string{"upgrade"},
@@ -45,7 +46,7 @@ func updateCommand(out *printer) *cli.Command {
 				if err := writeConfig(path, config); err != nil {
 					return err
 				}
-				out.note("modlock update follows", string(channel), "from now on")
+				out.Note("modlock update follows", string(channel), "from now on")
 			}
 
 			// A source build finds the newest commit itself.
@@ -69,15 +70,15 @@ func updateCommand(out *printer) *cli.Command {
 
 			// Stop when this is already the build, or only a check was asked.
 			if target == Version {
-				out.mark("✓", green, "modlock "+Version+" is the newest "+buildOf(channel))
+				out.Mark(output.Done, "modlock "+Version+" is the newest "+buildOf(channel))
 				return nil
 			}
-			if c.Bool("check") && out.json {
-				out.update(target)
+			if c.Bool("check") && out.JSON {
+				out.Update(target)
 				return nil
 			}
 			if c.Bool("check") {
-				out.mark("!", yellow, "modlock "+target+" is out, and this is "+Version+"; run modlock update to install it")
+				out.Mark(output.Warning, "modlock "+target+" is out, and this is "+Version+"; run modlock update to install it")
 				return nil
 			}
 
@@ -87,7 +88,7 @@ func updateCommand(out *printer) *cli.Command {
 			if err != nil {
 				return err
 			}
-			out.mark("…", dim, "downloading modlock "+target+" for "+runtime.GOOS+" "+runtime.GOARCH)
+			out.Mark(output.Working, "downloading modlock "+target+" for "+runtime.GOOS+" "+runtime.GOARCH)
 			err = selfupdate.Install(c.Context, target, exe)
 			if errors.Is(err, fetch.ErrSuperseded) {
 				if target, err = channel.Latest(c.Context); err != nil {
@@ -98,7 +99,7 @@ func updateCommand(out *printer) *cli.Command {
 			if err != nil {
 				return explainInstall(err, exe)
 			}
-			out.mark("✓", green, "updated "+exe+" from "+Version+" to "+target)
+			out.Mark(output.Done, "updated "+exe+" from "+Version+" to "+target)
 			return nil
 		},
 	}
@@ -140,7 +141,7 @@ func updatable(target string) (string, error) {
 
 // updateFromSource builds the master branch on this computer and installs
 // the result over this command line.
-func updateFromSource(ctx context.Context, out *printer) error {
+func updateFromSource(ctx context.Context, out *output.Printer) error {
 	// Find the executable to replace.
 	exe, err := updatable(string(selfupdate.Master))
 	if err != nil {
@@ -148,12 +149,12 @@ func updateFromSource(ctx context.Context, out *printer) error {
 	}
 
 	// Build over it, showing the tools' output.
-	out.mark("…", dim, "building modlock from the master branch; the first build compiles the game server, which takes several minutes")
+	out.Mark(output.Working, "building modlock from the master branch; the first build compiles the game server, which takes several minutes")
 	version, err := selfupdate.Build(ctx, exe, os.Stderr)
 	if err != nil {
 		return explainInstall(err, exe)
 	}
-	out.mark("✓", green, "updated "+exe+" from "+Version+" to "+version+", built from source")
+	out.Mark(output.Done, "updated "+exe+" from "+Version+" to "+version+", built from source")
 	return nil
 }
 
@@ -173,7 +174,7 @@ func explainInstall(err error, exe string) error {
 // unless the release is a development build, the command is one that reports
 // releases itself, or the settings, MODLOCK_NO_UPDATE_CHECK or CI turn the
 // check off.
-func checkForUpdate(ctx context.Context, out *printer, command string) {
+func checkForUpdate(ctx context.Context, out *output.Printer, command string) {
 	// Skip the check where it is off, would repeat the command, or runs in
 	// the background.
 	switch command {
@@ -189,5 +190,5 @@ func checkForUpdate(ctx context.Context, out *printer, command string) {
 	}
 
 	// Look, from the cache at once and from GitHub at most daily.
-	selfupdate.Check(ctx, updateChannel(config), Version, out.update)
+	selfupdate.Check(ctx, updateChannel(config), Version, out.Update)
 }

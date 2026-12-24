@@ -4,12 +4,13 @@ import (
 	"os"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	modpublish "github.com/paralin/modlock/publish"
 )
 
 // loginCommand signs modlock in to Hyperline, so host, join and publish route
 // through the site.
-func loginCommand(out *printer) *cli.Command {
+func loginCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "login",
 		Usage: "sign in to hyperline.gg through the browser, so you can host, join and publish",
@@ -28,14 +29,14 @@ func loginCommand(out *printer) *cli.Command {
 			}
 
 			// The daemon's peer watches the saved sign-in.
-			out.note("signed in as", session.GetName())
+			out.Note("signed in as", session.GetName())
 			return nil
 		},
 	}
 }
 
 // logoutCommand removes the saved Hyperline sign-in.
-func logoutCommand(out *printer) *cli.Command {
+func logoutCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "logout",
 		Usage: "remove the saved hyperline.gg sign-in; sign in again before you host or join",
@@ -50,7 +51,7 @@ func logoutCommand(out *printer) *cli.Command {
 			}
 
 			// The daemon's peer watches the saved sign-in.
-			out.note("signed out")
+			out.Note("signed out")
 			return nil
 		},
 	}

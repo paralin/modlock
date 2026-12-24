@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/wasm"
@@ -89,12 +91,12 @@ func TestPlaytestCommands(t *testing.T) {
 	// Run each command as the command line does, keeping what it printed.
 	modlock := func(args ...string) string {
 		t.Helper()
-		printed, _ := capture(t, func() (string, error) {
-			out := &printer{}
+		printed, _ := outputtest.Capture(t, func() (string, error) {
+			out := &output.Printer{}
 			app := &cli.App{
 				Name:   "modlock",
 				Flags:  []cli.Flag{&cli.BoolFlag{Name: "json"}},
-				Before: func(c *cli.Context) error { out.json = c.Bool("json"); return nil },
+				Before: func(c *cli.Context) error { out.JSON = c.Bool("json"); return nil },
 				Commands: []*cli.Command{
 					linkCommand(out), publishCommand(out), problemsCommand(), problemCommand(), watchCommand(out),
 				},

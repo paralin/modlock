@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
 	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/wasm"
 )
@@ -78,8 +80,8 @@ func TestPublishHyperlineNamesThePage(t *testing.T) {
 	flags.String("origin", service.URL, "")
 	mod := &publish.Mod{Dir: dir, Manifest: &wasm.Manifest{Slug: "zombie-tag", Version: "1.0.0", Entry: "mod.wasm"}}
 	session := &publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}
-	printed, _ := capture(t, func() (string, error) {
-		return "", publishHyperline(cli.NewContext(nil, flags, nil), &printer{}, mod, "zombie-tag 1.0.0", session)
+	printed, _ := outputtest.Capture(t, func() (string, error) {
+		return "", publishHyperline(cli.NewContext(nil, flags, nil), &output.Printer{}, mod, "zombie-tag 1.0.0", session)
 	})
 
 	// The page's address is among what it printed.

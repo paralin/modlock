@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 )
 
 // TestRenderOptions reads the defaults a tool's render shares with the
@@ -11,7 +12,7 @@ import (
 func TestRenderOptions(t *testing.T) {
 	// read reads the options of a command line.
 	read := func(args ...string) (options renderOptions, err error) {
-		command := studioRenderCommand(&printer{})
+		command := studioRenderCommand(&output.Printer{})
 		command.Action = func(c *cli.Context) error {
 			var err error
 			options, err = readRenderOptions(c)

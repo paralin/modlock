@@ -10,6 +10,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
@@ -21,12 +22,12 @@ import (
 
 // observeHosting captures guest interfaces before a shared session starts.
 // Local sessions leave the event stream untouched.
-func observeHosting(c *cli.Context, out *printer) *hostFeed {
+func observeHosting(c *cli.Context, out *output.Printer) *hostFeed {
 	if !c.Bool("host") && !c.Bool("lobby") {
 		return nil
 	}
 	feed := newHostFeed()
-	out.tap(feed.observe)
+	out.Tap(feed.observe)
 	return feed
 }
 
@@ -37,10 +38,10 @@ func observeHosting(c *cli.Context, out *printer) *hostFeed {
 // prints the join code.
 // The server itself reports each player who joins or leaves. Hosting is
 // optional: when it cannot start, the session keeps running for this PC alone.
-func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, mods []string) {
+func hostSession(c *cli.Context, out *output.Printer, running server, feed *hostFeed, mods []string) {
 	// Only a game server can take guests.
 	if game, ok := running.(*session.Session); !ok || game.WithoutGame {
-		out.mark("!", yellow, "guests join only a game server, not the sandbox")
+		out.Mark(output.Warning, "guests join only a game server, not the sandbox")
 		return
 	}
 
@@ -49,7 +50,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 	if c.Bool("lobby") {
 		manifest, err := project.ReadManifest(mods[0])
 		if err != nil {
-			out.mark("!", yellow, "hosting is off: "+err.Error())
+			out.Mark(output.Warning, "hosting is off: "+err.Error())
 			return
 		}
 		lobby = &peernet.LobbyRequest{ModName: manifest.GetName(), Version: manifest.GetVersion()}
@@ -58,7 +59,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 	// Ask the daemon to host the server's port.
 	client, err := connectDaemon(c.Context)
 	if err != nil {
-		out.mark("!", yellow, "hosting is off: "+err.Error())
+		out.Mark(output.Warning, "hosting is off: "+err.Error())
 		return
 	}
 	defer client.Close()
@@ -68,7 +69,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 		err = stream.Send(&peernet.HostInput{Body: &peernet.HostInput_Start{Start: start}})
 	}
 	if err != nil {
-		out.mark("!", yellow, "hosting is off: "+err.Error())
+		out.Mark(output.Warning, "hosting is off: "+err.Error())
 		return
 	}
 	go feed.send(c.Context, stream)
@@ -79,7 +80,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 		event, err := stream.Recv()
 		if err != nil {
 			if c.Context.Err() == nil {
-				out.mark("!", yellow, "hosting stopped: "+err.Error())
+				out.Mark(output.Warning, "hosting stopped: "+err.Error())
 			}
 			return
 		}
@@ -88,7 +89,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 			setup = setup.CloneVT()
 			setup.Path = mods[0]
 			if err := session.SetService(c.Context, setup); err != nil {
-				out.mark("!", yellow, "lobby settings could not be applied: "+err.Error())
+				out.Mark(output.Warning, "lobby settings could not be applied: "+err.Error())
 			}
 		}
 		if frames := event.GetControllers(); frames != nil {
@@ -103,7 +104,7 @@ func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, m
 // hostOutput prints a hosted session's join code and lobby as they change.
 type hostOutput struct {
 	// out prints the lines.
-	out *printer
+	out *output.Printer
 	// byCode is true with --host, which prints the join code. A lobby alone
 	// keeps it to itself, since a join code needs a direct connection
 	// between the PCs and a lobby does not.
@@ -119,7 +120,7 @@ type hostOutput struct {
 // show prints what event changed, or with --json reports where hosting stands.
 func (o *hostOutput) show(event *peernet.HostEvent) {
 	// Keep machine output on the protobuf event stream.
-	if o.out.json {
+	if o.out.JSON {
 		o.report(event)
 		return
 	}
@@ -127,15 +128,15 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 	// Print the join code if friends join by it.
 	if code := event.GetJoinCode(); code != "" {
 		if o.byCode {
-			o.out.mark("●", green, "hosting; on the other PC run: modlock join "+code)
+			o.out.Mark(output.Live, "hosting; on the other PC run: modlock join "+code)
 		}
 		return
 	}
 	if paused, ok := event.GetBody().(*peernet.HostEvent_Paused); ok {
 		if paused.Paused != "" {
-			o.out.mark("!", yellow, "hosting paused: "+paused.Paused)
+			o.out.Mark(output.Warning, "hosting paused: "+paused.Paused)
 		} else {
-			o.out.mark("●", green, "hosting resumed")
+			o.out.Mark(output.Live, "hosting resumed")
 		}
 		return
 	}
@@ -149,22 +150,22 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 	case *peernet.LobbyState_Url:
 		switch {
 		case state.Url == o.url:
-			o.out.mark("●", green, "lobby: back")
+			o.out.Mark(output.Live, "lobby: back")
 		case o.url != "":
-			o.out.mark("!", yellow, "lobby closed: the connection to hyperline.gg was lost")
+			o.out.Mark(output.Warning, "lobby closed: the connection to hyperline.gg was lost")
 			fallthrough
 		default:
-			o.out.mark("●", green, "hosting at "+state.Url)
-			o.out.mark("→", dim, "friends join from this page in the Hyperline desktop, or run: modlock join "+state.Url)
+			o.out.Mark(output.Live, "hosting at "+state.Url)
+			o.out.Mark(output.Next, "friends join from this page in the Hyperline desktop, or run: modlock join "+state.Url)
 		}
 		o.url, o.reconnecting = state.Url, false
 	case *peernet.LobbyState_Reconnecting:
 		if !o.reconnecting {
-			o.out.mark("…", yellow, "lobby: reconnecting")
+			o.out.Mark(output.Retrying, "lobby: reconnecting")
 		}
 		o.reconnecting = true
 	case *peernet.LobbyState_Refused:
-		o.out.mark("!", yellow, state.Refused)
+		o.out.Mark(output.Warning, state.Refused)
 		o.noCode()
 	case *peernet.LobbyState_SignedOut:
 		// Print nothing: the admission reads the same sign-in, so the
@@ -177,7 +178,7 @@ func (o *hostOutput) show(event *peernet.HostEvent) {
 // the join code is already shown.
 func (o *hostOutput) noCode() {
 	if !o.byCode {
-		o.out.mark("→", dim, "to let friends join by code meanwhile, play with --host as well; they can join by code only over a direct connection")
+		o.out.Mark(output.Next, "to let friends join by code meanwhile, play with --host as well; they can join by code only over a direct connection")
 	}
 }
 
@@ -204,7 +205,7 @@ func (o *hostOutput) report(event *peernet.HostEvent) {
 
 	// Report once the code is known, since players join by it or the lobby.
 	if o.hosting.JoinCode != "" {
-		o.out.emit(&modcli.Event{Body: &modcli.Event_Hosting{Hosting: o.hosting.CloneVT()}})
+		o.out.Emit(&modcli.Event{Body: &modcli.Event_Hosting{Hosting: o.hosting.CloneVT()}})
 	}
 }
 
@@ -302,7 +303,7 @@ func (f *hostFeed) stop() {
 }
 
 // joinCommand joins a session another PC hosts and launches Deadlock into it.
-func joinCommand(out *printer) *cli.Command {
+func joinCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "join",
 		Usage:     "join a session another PC hosts with modlock play --host or --lobby, by its join code or lobby link, and launch Deadlock into it",
@@ -317,7 +318,7 @@ func joinCommand(out *printer) *cli.Command {
 			if arg == "" {
 				return errors.New("pass the join code or lobby link modlock play printed")
 			}
-			out.header("join", arg)
+			out.Header("join", arg)
 			req, err := joinRequest(c.Context, arg, c.String("origin"))
 			if err != nil {
 				return err
@@ -342,7 +343,7 @@ func joinCommand(out *printer) *cli.Command {
 			// with this player's interfaces, launch the game at the endpoint,
 			// and hold until it leaves. A daemon from before the steps sends
 			// none, so its join shows only this first line until it links.
-			out.mark("…", dim, "joining…")
+			out.Mark(output.Working, "joining…")
 			mirror := session.NewMirror()
 			content := fstest.MapFS{}
 			for {
@@ -351,14 +352,14 @@ func joinCommand(out *printer) *cli.Command {
 				case c.Context.Err() != nil:
 					return nil
 				case errors.Is(err, io.EOF):
-					out.mark("←", dim, "left")
+					out.Mark(output.Left, "left")
 					return nil
 				case err != nil:
 					return err
 				}
 				switch body := event.GetBody().(type) {
 				case *peernet.JoinEvent_Step:
-					out.mark(joinStepLine(body.Step))
+					out.Mark(joinStepLine(body.Step))
 				case *peernet.JoinEvent_Failed:
 					return errors.New(body.Failed.GetMessage())
 				case *peernet.JoinEvent_Content:
@@ -374,11 +375,11 @@ func joinCommand(out *printer) *cli.Command {
 					}
 					launchGuest(c, out, body.Address)
 				case *peernet.JoinEvent_Arrived:
-					out.mark("✓", green, "joined")
+					out.Mark(output.Done, "joined")
 				case *peernet.JoinEvent_Screen:
 					mirror.Apply(body.Screen.GetChanges(), body.Screen.GetReset_(), body.Screen.GetPaused())
 				case *peernet.JoinEvent_Chat:
-					out.host(&control.HostEvent{Body: &control.HostEvent_Chat{Chat: body.Chat}})
+					out.Host(&control.HostEvent{Body: &control.HostEvent_Chat{Chat: body.Chat}})
 				}
 			}
 		},
@@ -387,18 +388,18 @@ func joinCommand(out *printer) *cli.Command {
 
 // joinStepLine returns the line that tells a joiner what the join waits for
 // at step.
-func joinStepLine(step peernet.JoinStep) (string, tone, string) {
+func joinStepLine(step peernet.JoinStep) (output.Mark, string) {
 	switch step {
 	case peernet.JoinStep_JOIN_STEP_SIGNING_IN:
-		return "…", dim, "signing this PC in…"
+		return output.Working, "signing this PC in…"
 	case peernet.JoinStep_JOIN_STEP_FINDING_HOST:
-		return "…", dim, "waiting for the host's PC to answer…"
+		return output.Working, "waiting for the host's PC to answer…"
 	case peernet.JoinStep_JOIN_STEP_CONNECTING:
-		return "…", dim, "the host's PC answered; connecting the two PCs…"
+		return output.Working, "the host's PC answered; connecting the two PCs…"
 	case peernet.JoinStep_JOIN_STEP_LINKED:
-		return "●", green, "connected; getting the mods' content…"
+		return output.Live, "connected; getting the mods' content…"
 	default:
-		return "…", dim, "joining…"
+		return output.Working, "joining…"
 	}
 }
 
@@ -434,10 +435,10 @@ func joinRequest(ctx context.Context, arg, origin string) (*peernet.JoinRequest,
 
 // launchGuest launches Deadlock into address, or names the console line that
 // joins it when the guest joins by hand.
-func launchGuest(c *cli.Context, out *printer, address string) {
+func launchGuest(c *cli.Context, out *output.Printer, address string) {
 	// Steam cannot connect a game that is already running, so name the line.
 	if c.Bool("no-game") {
-		out.mark("●", green, "in a running game's console, enter: connect "+address)
+		out.Mark(output.Live, "in a running game's console, enter: connect "+address)
 		return
 	}
 
@@ -447,7 +448,7 @@ func launchGuest(c *cli.Context, out *printer, address string) {
 		err = steam.LaunchDeadlock(c.Context, "-console", "-condebug", "+connect", address)
 	}
 	if err != nil {
-		out.mark("!", yellow, err.Error()+"; in a running game's console, enter: connect "+address)
+		out.Mark(output.Warning, err.Error()+"; in a running game's console, enter: connect "+address)
 	}
 }
 
@@ -455,18 +456,18 @@ func launchGuest(c *cli.Context, out *printer, address string) {
 // mirror to it as their interfaces, and returns the call that stops both.
 // With the interfaces off it mounts only the content. A game already running
 // loads neither until it restarts.
-func mountGuest(c *cli.Context, out *printer, steam *session.Steam, mirror *session.Mirror, content fstest.MapFS) func() {
+func mountGuest(c *cli.Context, out *output.Printer, steam *session.Steam, mirror *session.Mirror, content fstest.MapFS) func() {
 	// Find the game before mounting any guest content.
 	gameDir, err := steam.Deadlock()
 	if err != nil {
-		out.mark("!", yellow, "mod content and interfaces are off: "+err.Error())
+		out.Mark(output.Warning, "mod content and interfaces are off: "+err.Error())
 		return func() {}
 	}
-	iface := session.Interface{GameDir: gameDir, Content: content, Screen: mirror.Screen, Events: out.host}
+	iface := session.Interface{GameDir: gameDir, Content: content, Screen: mirror.Screen, Events: out.Host}
 	if port := c.Uint("ui-port"); port != 0 {
 		renderer, err := readRenderer(c.Context)
 		if err != nil {
-			out.mark("!", yellow, "mod interfaces are off: "+err.Error())
+			out.Mark(output.Warning, "mod interfaces are off: "+err.Error())
 		} else {
 			iface.Address, iface.Relay, iface.Renderer = "127.0.0.1:"+strconv.Itoa(int(port)), c.String("ui-relay"), renderer
 		}

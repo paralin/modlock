@@ -8,6 +8,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/mcp"
 	"github.com/paralin/modlock/mcp/devtools"
@@ -72,8 +73,8 @@ func mcpCommand() *cli.Command {
 func startTools(ctx context.Context, start devtools.Start) (*devtools.Started, error) {
 	// Pass on the events, and learn why the mod runs in the sandbox.
 	started := &devtools.Started{}
-	out := &printer{current: Version}
-	out.tap(func(event *modcli.Event) {
+	out := &output.Printer{Version: Version}
+	out.Tap(func(event *modcli.Event) {
 		if host := event.GetHost(); host != nil {
 			start.Events(host)
 		}
@@ -116,7 +117,7 @@ func renderTools(ctx context.Context, job devtools.Render, most int) ([]devtools
 
 	// Draw them.
 	var pictures []devtools.Picture
-	_, err := render(ctx, &printer{current: Version}, options, func(drawn renderOutput, result *studio.ShotResult) {
+	_, err := render(ctx, &output.Printer{Version: Version}, options, func(drawn renderOutput, result *studio.ShotResult) {
 		pictures = append(pictures, devtools.Picture{
 			File: drawn.file, Subject: drawn.subject, Missing: result.GetMissing(), Error: result.GetError(),
 		})

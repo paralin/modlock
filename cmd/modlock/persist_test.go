@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
@@ -32,12 +33,12 @@ func TestLocalPersist(t *testing.T) {
 	}
 
 	// The fixtures forward persist to this computer, the rest to the origin.
-	records, err := newLocalPersist(&printer{brief: true}, []string{build})
+	records, err := newLocalPersist(&output.Printer{Brief: true}, []string{build})
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "fixtures.pb")
-	if _, err := writeFixtures(&printer{brief: true}, []string{build}, path, "http://127.0.0.1:9", records, &localScores{}); err != nil {
+	if _, err := writeFixtures(&output.Printer{Brief: true}, []string{build}, path, "http://127.0.0.1:9", records, &localScores{}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
@@ -108,7 +109,7 @@ func TestLocalPersistDelayedRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	records, err := newLocalPersist(&printer{brief: true}, []string{build})
+	records, err := newLocalPersist(&output.Printer{Brief: true}, []string{build})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,7 @@ func TestPersistSlugSymlinkRefused(t *testing.T) {
 	if dir, err := persistDir(build, "review-mod"); err == nil {
 		t.Fatalf("records kept through a link in %q", dir)
 	}
-	if _, err := newLocalPersist(&printer{brief: true}, []string{build}); err == nil {
+	if _, err := newLocalPersist(&output.Printer{Brief: true}, []string{build}); err == nil {
 		t.Fatal("the session kept records through a link")
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
@@ -214,7 +215,7 @@ func TestPersistSlugStaysInside(t *testing.T) {
 	}
 
 	// The session refuses it and makes no directory for it.
-	if _, err := newLocalPersist(&printer{brief: true}, []string{build}); err == nil || !strings.Contains(err.Error(), "slug") {
+	if _, err := newLocalPersist(&output.Printer{Brief: true}, []string{build}); err == nil || !strings.Contains(err.Error(), "slug") {
 		t.Fatalf("session: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "../../escaped")); !os.IsNotExist(err) {
@@ -262,7 +263,7 @@ func TestPersistProjectLinkRefused(t *testing.T) {
 		if got, err := persistDir(build, "review-mod"); err == nil || !strings.Contains(err.Error(), filepath.Join(dir, link)) {
 			t.Fatalf("%s: records kept in %q: %v", link, got, err)
 		}
-		if _, err := newLocalPersist(&printer{brief: true}, []string{build}); err == nil {
+		if _, err := newLocalPersist(&output.Printer{Brief: true}, []string{build}); err == nil {
 			t.Fatalf("%s: the session kept records through a link", link)
 		}
 		if entries, _ := os.ReadDir(outside); len(entries) != 0 {

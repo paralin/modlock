@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/pkg/errors"
 )
@@ -34,7 +35,7 @@ const (
 // studioRenderCommand draws models from the game's archive to PNG files
 // with a transparent ground, or a map from cameras inside it, through
 // Studio's page in a headless browser.
-func studioRenderCommand(out *printer) *cli.Command {
+func studioRenderCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "render",
 		Usage:     "render models, or a map from cameras inside it, to PNG files",
@@ -78,7 +79,7 @@ func studioRenderCommand(out *printer) *cli.Command {
 		},
 		Action: func(c *cli.Context) error {
 			// Draw the pictures, counting failures.
-			out.header("studio render", "")
+			out.Header("studio render", "")
 			options, err := readRenderOptions(c)
 			if err != nil {
 				return err
@@ -86,22 +87,22 @@ func studioRenderCommand(out *printer) *cli.Command {
 			failed := 0
 			shots, err := render(c.Context, out, options, func(picture renderOutput, result *studio.ShotResult) {
 				for _, missing := range result.GetMissing() {
-					out.mark("!", yellow, picture.subject+": drawn without "+missing)
+					out.Mark(output.Warning, picture.subject+": drawn without "+missing)
 				}
 				if result.GetError() != "" {
 					failed++
-					out.mark("✗", red, picture.subject+": "+result.GetError())
+					out.Mark(output.Failure, picture.subject+": "+result.GetError())
 					return
 				}
 				if load := result.GetLoadMs(); load != 0 {
-					out.field("loaded", fmt.Sprintf("%s in %.1f s", picture.subject, float64(load)/1000))
+					out.Field("loaded", fmt.Sprintf("%s in %.1f s", picture.subject, float64(load)/1000))
 				}
-				out.mark("✓", green, fmt.Sprintf("%s (%.1f s)", picture.file, float64(result.GetDrawMs())/1000))
+				out.Mark(output.Done, fmt.Sprintf("%s (%.1f s)", picture.file, float64(result.GetDrawMs())/1000))
 			})
 			if err != nil {
 				return err
 			}
-			out.field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
+			out.Field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
 			if failed != 0 {
 				return errors.Errorf("%d shots failed", failed)
 			}
@@ -193,7 +194,7 @@ func readRenderOptions(c *cli.Context) (renderOptions, error) {
 // it, then passes it to drawn, from one goroutine at a time. A shot that
 // failed has no file. It returns how many shots there were once each was drawn
 // or failed. After an error, drawn may still be running.
-func render(ctx context.Context, out *printer, options renderOptions, drawn func(renderOutput, *studio.ShotResult)) (int, error) {
+func render(ctx context.Context, out *output.Printer, options renderOptions, drawn func(renderOutput, *studio.ShotResult)) (int, error) {
 	// List the shots and the file each one saves.
 	list := modelJob
 	if options.world != "" {
@@ -232,7 +233,7 @@ func render(ctx context.Context, out *printer, options renderOptions, drawn func
 	browserDone := make(chan error, 1)
 	browsing := false
 	if options.browser == "none" {
-		out.field("open", address)
+		out.Field("open", address)
 	} else {
 		exe, err := findChromium(options.browser)
 		if err != nil {
@@ -277,7 +278,7 @@ type renderOutput struct{ file, subject string }
 
 // modelJob opens the game's assets and lists a shot of each model named at
 // each view.
-func modelJob(ctx context.Context, out *printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+func modelJob(ctx context.Context, out *output.Printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 	// Read the model tint before opening the archive or starting a browser.
 	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 		return "", nil, nil, nil, err
@@ -341,7 +342,7 @@ func modelJob(ctx context.Context, out *printer, options renderOptions) (string,
 
 // mapJob opens the game's assets, with a loose map's archive over them, and
 // lists a shot of the map from each pose.
-func mapJob(ctx context.Context, out *printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+func mapJob(ctx context.Context, out *output.Printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 	// Refuse to draw both.
 	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 		return "", nil, nil, nil, err

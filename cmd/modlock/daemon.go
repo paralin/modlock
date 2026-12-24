@@ -9,6 +9,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/aperturerobotics/starpc/srpc"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/daemon"
 	"github.com/paralin/modlock/internal/lfs"
 	"github.com/paralin/modlock/internal/space"
@@ -23,7 +24,7 @@ const daemonIdle = 10 * time.Minute
 
 // daemonCommand runs, shows and stops the background process that holds this
 // PC's mod store and peer.
-func daemonCommand(out *printer) *cli.Command {
+func daemonCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "daemon",
 		Usage: "run the background process that holds this PC's mod store; modlock starts it when needed",
@@ -66,7 +67,7 @@ func daemonCommand(out *printer) *cli.Command {
 				go runSpace(ctx, le, filepath.Join(dir, "space.s4db"), objects)
 			})
 			if errors.Is(err, daemon.ErrRunning) {
-				out.note("a modlock daemon already runs; modlock daemon status shows it")
+				out.Note("a modlock daemon already runs; modlock daemon status shows it")
 				return nil
 			}
 			return err
@@ -85,18 +86,18 @@ func daemonCommand(out *printer) *cli.Command {
 
 					// Show the daemon's process, release and clients.
 					status := client.Status()
-					out.field("pid", strconv.FormatUint(uint64(status.GetPid()), 10))
-					out.field("release", status.GetVersion())
-					out.field("since", time.UnixMilli(status.GetStartedUnixMs()).Format(time.DateTime))
-					out.field("clients", strconv.FormatUint(uint64(status.GetClients()), 10))
+					out.Field("pid", strconv.FormatUint(uint64(status.GetPid()), 10))
+					out.Field("release", status.GetVersion())
+					out.Field("since", time.UnixMilli(status.GetStartedUnixMs()).Format(time.DateTime))
+					out.Field("clients", strconv.FormatUint(uint64(status.GetClients()), 10))
 
 					// Show its peer and where it stands with signaling.
 					peer, err := peernet.NewSRPCPeerNetClient(client.RPC()).GetPeer(c.Context, &peernet.GetPeerRequest{})
 					if err != nil {
 						return err
 					}
-					out.field("peer", peer.GetPeerId())
-					out.field("signaling", admissionText(peer))
+					out.Field("peer", peer.GetPeerId())
+					out.Field("signaling", admissionText(peer))
 					return nil
 				},
 			},
@@ -121,7 +122,7 @@ func daemonCommand(out *printer) *cli.Command {
 					if err != nil {
 						return err
 					}
-					out.field("round trip", (time.Duration(probe.GetRttUs()) * time.Microsecond).String())
+					out.Field("round trip", (time.Duration(probe.GetRttUs()) * time.Microsecond).String())
 					return nil
 				},
 			},
@@ -138,7 +139,7 @@ func daemonCommand(out *printer) *cli.Command {
 					// Stop its daemon, if one runs.
 					running, err := daemon.Stop(c.Context, dir)
 					if err == nil && !running {
-						out.note("no modlock daemon is running")
+						out.Note("no modlock daemon is running")
 					}
 					return err
 				},

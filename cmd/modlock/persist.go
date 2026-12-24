@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
@@ -100,7 +101,7 @@ type persistMod struct {
 
 // newLocalPersist returns the local persist service of the mods built at
 // dirs, printing where each mod's records are kept.
-func newLocalPersist(out *printer, dirs []string) (*localPersist, error) {
+func newLocalPersist(out *output.Printer, dirs []string) (*localPersist, error) {
 	local := &localPersist{mods: map[string]*persistMod{}, slots: map[int32]slotPlayer{}}
 	for _, dir := range dirs {
 		manifest, err := project.ReadManifest(dir)
@@ -125,7 +126,7 @@ func newLocalPersist(out *printer, dirs []string) (*localPersist, error) {
 			return nil, err
 		}
 		local.mods[slug] = &persistMod{manifest: manifest, store: store}
-		out.mark("·", dim, slug+": service persist: kept in "+records)
+		out.Mark(output.Detail, slug+": service persist: kept in "+records)
 	}
 	return local, nil
 }

@@ -1,4 +1,4 @@
-package main
+package output
 
 import (
 	"os"
@@ -20,6 +20,55 @@ const (
 	yellow tone = "33"
 	cyan   tone = "36"
 )
+
+// Mark says what a line of a session's progress is, which the symbol before it
+// shows.
+type Mark int
+
+const (
+	// Detail is a fact about the session.
+	Detail Mark = iota
+	// Working is a step under way.
+	Working
+	// Done is a step that succeeded.
+	Done
+	// Live is something that now runs or is connected.
+	Live
+	// Limited is something that runs without a part it could have.
+	Limited
+	// Retrying is a connection being made again.
+	Retrying
+	// Reloaded is a mod that a new build replaced.
+	Reloaded
+	// Joined and Left are a player, or this PC, coming and going.
+	Joined
+	Left
+	// Next is what a person can do now.
+	Next
+	// Warning is a part that is off, or something to look at.
+	Warning
+	// Failure is a step that failed.
+	Failure
+)
+
+// marks are each Mark's symbol and tone.
+var marks = [...]struct {
+	symbol string
+	tone   tone
+}{
+	Detail:   {"·", dim},
+	Working:  {"…", dim},
+	Done:     {"✓", green},
+	Live:     {"●", green},
+	Limited:  {"●", yellow},
+	Retrying: {"…", yellow},
+	Reloaded: {"↻", cyan},
+	Joined:   {"→", cyan},
+	Left:     {"←", dim},
+	Next:     {"→", dim},
+	Warning:  {"!", yellow},
+	Failure:  {"✗", red},
+}
 
 // terminal reports whether f is a terminal a person reads.
 func terminal(f *os.File) bool {
@@ -82,4 +131,9 @@ func visible(text string) int {
 		}
 	}
 	return columns
+}
+
+// indent moves each line of text two columns right.
+func indent(text string) string {
+	return "  " + strings.ReplaceAll(strings.TrimSuffix(text, "\n"), "\n", "\n  ") + "\n"
 }

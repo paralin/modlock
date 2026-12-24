@@ -11,6 +11,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/session"
 )
@@ -50,7 +51,7 @@ func TestSandboxHostNeedsAHost(t *testing.T) {
 	keepConfig(t)
 	mod := t.TempDir()
 	writeTestFile(t, filepath.Join(mod, project.ManifestFile), `{"slug":"drills"}`)
-	running, err := startSandboxHost(t, &printer{brief: true}, mod)
+	running, err := startSandboxHost(t, &output.Printer{Brief: true}, mod)
 	if err == nil || running != nil {
 		t.Fatalf("a missing host started %v, %v", running, err)
 	}
@@ -89,8 +90,8 @@ func TestSandboxHost(t *testing.T) {
 
 	// Follow what the mod logs.
 	logs := make(chan string, 256)
-	out := &printer{brief: true}
-	out.tap(func(event *modcli.Event) {
+	out := &output.Printer{Brief: true}
+	out.Tap(func(event *modcli.Event) {
 		host := event.GetHost()
 		switch {
 		case host.GetLog() != nil:
@@ -173,7 +174,7 @@ func TestSandboxHost(t *testing.T) {
 }
 
 // startSandboxHost starts the mod built at mod as play --sandbox-host does.
-func startSandboxHost(t *testing.T, out *printer, mod string) (running server, err error) {
+func startSandboxHost(t *testing.T, out *output.Printer, mod string) (running server, err error) {
 	app := &cli.App{Name: "modlock", Commands: []*cli.Command{{
 		Name:  "play",
 		Flags: slices.Clone(sessionFlags),

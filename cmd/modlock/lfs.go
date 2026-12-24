@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/lfs"
 	"github.com/pkg/errors"
 )
@@ -17,7 +18,7 @@ import (
 const lfsAgentName = "modlock"
 
 // lfsCommand stores a mod repository's Git LFS objects in this PC's Space.
-func lfsCommand(out *printer) *cli.Command {
+func lfsCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "lfs",
 		Usage: "keep this Git repository's LFS files, such as VPKs, in this PC's mod store",
@@ -49,7 +50,7 @@ func lfsCommand(out *printer) *cli.Command {
 							return errors.Wrap(err, "set "+kv[0])
 						}
 					}
-					out.mark("✓", green, "LFS files go to this PC's mod store; git push sends the remote only their pointers")
+					out.Mark(output.Done, "LFS files go to this PC's mod store; git push sends the remote only their pointers")
 					return nil
 				},
 			},

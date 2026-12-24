@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +8,8 @@ import (
 	"testing"
 
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/src/host_app/control"
 	scorespb "github.com/paralin/modlock/src/wasm/scores"
@@ -41,8 +42,8 @@ func TestWriteFixtures(t *testing.T) {
 
 	// Write the host's file, keeping what the session prints.
 	path := filepath.Join(t.TempDir(), "fixtures.pb")
-	printed, written := capture(t, func() (string, error) {
-		return writeFixtures(&printer{}, []string{build}, path, "", &localPersist{}, &localScores{})
+	printed, written := outputtest.Capture(t, func() (string, error) {
+		return writeFixtures(&output.Printer{}, []string{build}, path, "", &localPersist{}, &localScores{})
 	})
 	if written != path {
 		t.Fatalf("wrote %q, want %q", written, path)
@@ -84,15 +85,15 @@ func TestWriteFixtures(t *testing.T) {
 	}
 
 	// A built mod outside a project, with no fixture, writes no file.
-	none, err := writeFixtures(&printer{brief: true}, []string{dir}, filepath.Join(t.TempDir(), "none.pb"), "", &localPersist{}, &localScores{})
+	none, err := writeFixtures(&output.Printer{Brief: true}, []string{dir}, filepath.Join(t.TempDir(), "none.pb"), "", &localPersist{}, &localScores{})
 	if err != nil || none != "" {
 		t.Fatalf("a mod without fixtures wrote %q, %v", none, err)
 	}
 
 	// A forward origin forwards every service the mod names, fixture or not.
 	forwarded := filepath.Join(t.TempDir(), "forwarded.pb")
-	printed, _ = capture(t, func() (string, error) {
-		return writeFixtures(&printer{}, []string{build}, forwarded, "http://127.0.0.1:9", &localPersist{}, &localScores{})
+	printed, _ = outputtest.Capture(t, func() (string, error) {
+		return writeFixtures(&output.Printer{}, []string{build}, forwarded, "http://127.0.0.1:9", &localPersist{}, &localScores{})
 	})
 	data, err = os.ReadFile(forwarded)
 	if err != nil {
@@ -128,12 +129,12 @@ func TestWriteFixtures(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ranked, "mod.json"), []byte(boardsManifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	scores, err := newLocalScores(&printer{brief: true}, []string{ranked}, "")
+	scores, err := newLocalScores(&output.Printer{Brief: true}, []string{ranked}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	local := filepath.Join(t.TempDir(), "local.pb")
-	if _, err := writeFixtures(&printer{brief: true}, []string{ranked}, local, "", &localPersist{}, scores); err != nil {
+	if _, err := writeFixtures(&output.Printer{Brief: true}, []string{ranked}, local, "", &localPersist{}, scores); err != nil {
 		t.Fatal(err)
 	}
 	if data, err = os.ReadFile(local); err != nil {
@@ -184,26 +185,6 @@ func TestForwarderNeedsASafeOrigin(t *testing.T) {
 	}
 }
 
-// capture runs fn with standard output kept, returning what it printed and
-// fn's path, and failing the test on fn's error.
-func capture(t *testing.T, fn func() (string, error)) (string, string) {
-	t.Helper()
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdout := os.Stdout
-	os.Stdout = writer
-	path, fnErr := fn()
-	os.Stdout = stdout
-	_ = writer.Close()
-	printed, _ := io.ReadAll(reader)
-	if fnErr != nil {
-		t.Fatal(fnErr)
-	}
-	return string(printed), path
-}
-
 // TestCommandLine checks a game session sends the console command the
 // player's game would: a press as the game's button sends it, a layout's
 // press with its payload in base64url as actionCommand writes it, and a
@@ -244,9 +225,9 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	// A person reads the pause and the resumption.
 	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "you are not signed in to https://hyperline.gg; sign in with modlock login, then host or join again"}}
 	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
-	printed, _ := capture(t, func() (string, error) {
+	printed, _ := outputtest.Capture(t, func() (string, error) {
 		// Show a session hosted by code that pauses and resumes.
-		shown := &hostOutput{out: &printer{}, byCode: true}
+		shown := &hostOutput{out: &output.Printer{}, byCode: true}
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
 		shown.show(paused)
 		shown.show(resumed)
@@ -257,9 +238,9 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	}
 
 	// A lobby that closes for the same sign-out adds no line of its own.
-	printed, _ = capture(t, func() (string, error) {
+	printed, _ = outputtest.Capture(t, func() (string, error) {
 		// Show a lobby whose host signs out.
-		shown := &hostOutput{out: &printer{}}
+		shown := &hostOutput{out: &output.Printer{}}
 		shown.show(paused)
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_SignedOut{SignedOut: true}}}})
 		return "", nil
@@ -269,9 +250,9 @@ func TestHostingPausesAndResumes(t *testing.T) {
 	}
 
 	// A program reads where hosting stands after each.
-	printed, _ = capture(t, func() (string, error) {
+	printed, _ = outputtest.Capture(t, func() (string, error) {
 		// Report the same session as JSON events.
-		shown := &hostOutput{out: &printer{json: true}}
+		shown := &hostOutput{out: &output.Printer{JSON: true}}
 		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
 		shown.show(paused)
 		shown.show(resumed)
@@ -286,14 +267,14 @@ func TestHostingPausesAndResumes(t *testing.T) {
 // TestJoinStepLines gives each step a joiner can reach its own line, so a
 // step added to the daemon is not shown as the generic one.
 func TestJoinStepLines(t *testing.T) {
-	_, _, generic := joinStepLine(peernet.JoinStep_JOIN_STEP_UNSPECIFIED)
+	_, generic := joinStepLine(peernet.JoinStep_JOIN_STEP_UNSPECIFIED)
 	seen := map[string]bool{generic: true}
 	for value := range peernet.JoinStep_name {
 		step := peernet.JoinStep(value)
 		if step == peernet.JoinStep_JOIN_STEP_UNSPECIFIED {
 			continue
 		}
-		if _, _, line := joinStepLine(step); seen[line] {
+		if _, line := joinStepLine(step); seen[line] {
 			t.Errorf("%v shows %q, which another step shows too", step, line)
 		} else {
 			seen[line] = true
@@ -311,8 +292,8 @@ func TestLobbyKeepsTheJoinCode(t *testing.T) {
 		{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_Url{Url: url}}}},
 	}
 	for _, byCode := range []bool{false, true} {
-		printed, _ := capture(t, func() (string, error) {
-			shown := &hostOutput{out: &printer{}, byCode: byCode}
+		printed, _ := outputtest.Capture(t, func() (string, error) {
+			shown := &hostOutput{out: &output.Printer{}, byCode: byCode}
 			for _, event := range events {
 				shown.show(event)
 			}

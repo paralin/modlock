@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/fetch"
 	"github.com/paralin/modlock/internal/prompt"
 	"github.com/paralin/modlock/internal/selfupdate"
@@ -54,7 +55,7 @@ type localEditor struct {
 
 // editorCommand installs the Modlock extension, and in a mod project the
 // language's extension, into the editor in use.
-func editorCommand(out *printer) *cli.Command {
+func editorCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "editor",
 		Usage: "set up your editor for Modlock mods",
@@ -82,7 +83,7 @@ func editorCommand(out *printer) *cli.Command {
 			failed := false
 			for _, e := range chosen {
 				if err := setUpEditor(c.Context, out, e); err != nil {
-					out.mark("✗", red, err.Error())
+					out.Mark(output.Failure, err.Error())
 					failed = true
 					continue
 				}
@@ -241,18 +242,18 @@ func (e localEditor) install(ctx context.Context, extension string) error {
 // setUpEditor installs the Modlock extension into e unless it is there: from
 // the editor's extension store, or else from this release's .vsix file. It
 // returns an error, with the link to install it by hand, when both fail.
-func setUpEditor(ctx context.Context, out *printer, e localEditor) error {
+func setUpEditor(ctx context.Context, out *output.Printer, e localEditor) error {
 	// Leave an extension already installed.
 	if e.has(project.Extension) {
-		out.mark("✓", green, "the Modlock extension is already in "+e.name)
+		out.Mark(output.Done, "the Modlock extension is already in "+e.name)
 		return nil
 	}
 
 	// Install it from the editor's store.
-	out.mark("…", dim, "installing the Modlock extension into "+e.name)
+	out.Mark(output.Working, "installing the Modlock extension into "+e.name)
 	stored := e.install(ctx, project.Extension)
 	if stored == nil {
-		out.mark("✓", green, "installed the Modlock extension into "+e.name+" from its extension store")
+		out.Mark(output.Done, "installed the Modlock extension into "+e.name+" from its extension store")
 		return nil
 	}
 
@@ -261,7 +262,7 @@ func setUpEditor(ctx context.Context, out *printer, e localEditor) error {
 	if err := installFile(ctx, e, url); err != nil {
 		return errors.Errorf("%s could not install the Modlock extension from its store (%v) or from %s (%v); install it from %s", e.name, stored, url, err, marketplace)
 	}
-	out.mark("✓", green, "installed the Modlock extension into "+e.name+" from "+url)
+	out.Mark(output.Done, "installed the Modlock extension into "+e.name+" from "+url)
 	return nil
 }
 
@@ -295,26 +296,26 @@ func installFile(ctx context.Context, e localEditor, url string) error {
 // addLanguage installs id, the extension that reads label's sources, into e
 // unless it is there. Its failure only leaves a note: the project's
 // .vscode/extensions.json has the editor offer it again.
-func addLanguage(ctx context.Context, out *printer, e localEditor, id, label string) {
+func addLanguage(ctx context.Context, out *output.Printer, e localEditor, id, label string) {
 	// Leave an extension already installed.
 	if e.has(id) {
-		out.mark("✓", green, "the "+label+" extension, "+id+", is already in "+e.name)
+		out.Mark(output.Done, "the "+label+" extension, "+id+", is already in "+e.name)
 		return
 	}
 
 	// Install it from the editor's store.
 	if err := e.install(ctx, id); err != nil {
-		out.mark("!", yellow, e.name+" could not install the "+label+" extension, "+id+": "+err.Error()+"; the editor offers it again when it opens the project")
+		out.Mark(output.Warning, e.name+" could not install the "+label+" extension, "+id+": "+err.Error()+"; the editor offers it again when it opens the project")
 		return
 	}
-	out.mark("✓", green, "installed the "+label+" extension, "+id+", into "+e.name)
+	out.Mark(output.Done, "installed the "+label+" extension, "+id+", into "+e.name)
 }
 
 // offerExtension asks, through ask, whether to install the Modlock extension
 // into e, and installs it on yes. A failed install leaves a warning, since the
 // command that offered it goes on without it; only a cancelled question
 // returns an error.
-func offerExtension(ctx context.Context, out *printer, ask *prompt.Terminal, e localEditor) error {
+func offerExtension(ctx context.Context, out *output.Printer, ask *prompt.Terminal, e localEditor) error {
 	// Ask.
 	yes, err := ask.Confirm("Install the Modlock extension for "+e.name+"?", true)
 	if err != nil || !yes {
@@ -323,7 +324,7 @@ func offerExtension(ctx context.Context, out *printer, ask *prompt.Terminal, e l
 
 	// Install it, warning on failure.
 	if err := setUpEditor(ctx, out, e); err != nil {
-		out.mark("!", yellow, err.Error())
+		out.Mark(output.Warning, err.Error())
 	}
 	return nil
 }
@@ -333,10 +334,10 @@ func offerExtension(ctx context.Context, out *printer, ask *prompt.Terminal, e l
 // settings remember the offer whatever the answer. It asks only a person at a
 // terminal, never under --json or CI. Only a cancelled question returns an
 // error.
-func offerExtensionOnce(ctx context.Context, out *printer) error {
+func offerExtensionOnce(ctx context.Context, out *output.Printer) error {
 	// Ask only a person in an editor's terminal, in an editor without the
 	// extension.
-	ask := asker(out)
+	ask := out.Prompt()
 	if ask == nil || os.Getenv("CI") != "" {
 		return nil
 	}
