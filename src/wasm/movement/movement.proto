@@ -1,0 +1,362 @@
+syntax = "proto3";
+
+package modlock.wasm.movement;
+
+option go_package = "github.com/paralin/modlock/src/wasm/movement;movement";
+
+import "github.com/paralin/modlock/src/geometry/geometry.proto";
+
+// MovementAction is a movement fact the game announced for a hero.
+enum MovementAction {
+  MOVEMENT_ACTION_UNKNOWN = 0;
+  MOVEMENT_ACTION_LANDED = 1;
+  MOVEMENT_ACTION_ZIPLINE_ATTACHED = 2;
+  MOVEMENT_ACTION_GROUND_DASH = 3;
+  MOVEMENT_ACTION_SLIDE = 4;
+  MOVEMENT_ACTION_BOUNCE_PAD = 5;
+  MOVEMENT_ACTION_DASH_JUMP = 6;
+  MOVEMENT_ACTION_AIR_JUMP = 7;
+  MOVEMENT_ACTION_WALL_JUMP = 8;
+  MOVEMENT_ACTION_AIR_DASH = 9;
+  MOVEMENT_ACTION_MELEE_STARTED = 10;
+  // AbilityExecuted is any ability the hero cast.
+  MOVEMENT_ACTION_ABILITY_EXECUTED = 11;
+}
+
+// MovementSample captures a watched hero's movement state on a single tick.
+// No sample is emitted if position, velocity, or grounded state is
+// unavailable; other unavailable fields are omitted or zero.
+message MovementSample {
+  // Player is the hero's player slot.
+  int32 player = 1;
+
+  // Pawn is the hero's entity handle.
+  uint32 pawn = 2;
+
+  // Position is the hero's origin, at its feet.
+  modlock.geometry.Vec3 position = 3;
+
+  // Velocity is the hero's motion in units per second.
+  modlock.geometry.Vec3 velocity = 4;
+
+  // Grounded is true when the hero is standing on ground.
+  bool grounded = 6;
+  // Sliding is true when the hero is sliding.
+  bool sliding = 7;
+  // Mantling is true when the hero is mantling.
+  bool mantling = 8;
+  // Climbing is true when the hero is climbing.
+  bool climbing = 9;
+  // Dashing is true when the hero is dashing.
+  bool dashing = 10;
+
+  // JumpAbility is the jump ability entity handle.
+  uint32 jump_ability = 11;
+  // WallJumps is the number of consecutive wall jumps performed.
+  int32 wall_jumps = 12;
+
+  // MantleAbility is the mantle ability entity handle.
+  uint32 mantle_ability = 13;
+  // MantleStart is the match time when the latest mantle began.
+  float mantle_start = 14;
+
+  // WallContact is where the hero was when the jump ability last found a wall
+  // to jump off; it holds still once no wall qualifies.
+  modlock.geometry.Vec3 wall_contact = 15;
+
+  // WallNormal is the last wall touched, never cleared.
+  modlock.geometry.Vec3 wall_normal = 16;
+
+  // WallJumpNormal is the normal the latest wall jump used.
+  modlock.geometry.Vec3 wall_jump_normal = 17;
+
+  // WallJumpFacing is the game's EWallJumpFacing, zero when not on a wall.
+  uint32 wall_jump_facing = 18;
+
+  // ZiplineTime is the game time the hero last rode a zipline; it advances on
+  // every tick of a ride.
+  optional float zipline_time = 19;
+
+  // Actions are the movement facts the game announced since the last tick.
+  repeated MovementAction actions = 20;
+
+  // Casts are the abilities the hero cast since the last tick, one per
+  // MOVEMENT_ACTION_ABILITY_EXECUTED, by entity handle as Ability.entity
+  // reports it; Abilities names each one's slot.
+  repeated uint32 casts = 21;
+
+  // Command is the movement the hero's player commanded since the last
+  // sample, absent before the game ran any of it.
+  optional MovementCommand command = 22;
+
+  // Interactions lists map objects collected or broken by this hero since the
+  // last tick (excluding bystanders or teammates who only received shared
+  // pickup benefits).
+  repeated Interaction interactions = 23;
+}
+
+// InteractionKind names how a hero completed an interaction with a map object.
+enum InteractionKind {
+  INTERACTION_KIND_UNKNOWN = 0;
+  // PickupCollected is a pickup, such as a healing bat, completing its
+  // collection by this hero: on touch, or when its vacuum reaches the hero.
+  INTERACTION_KIND_PICKUP_COLLECTED = 1;
+  // PropBroken is a breakable prop, such as a crate, the game says this hero
+  // broke.
+  INTERACTION_KIND_PROP_BROKEN = 2;
+}
+
+// Interaction is one completed interaction with a map object.
+message Interaction {
+  // Kind identifies the type of map object interaction.
+  InteractionKind kind = 1;
+
+  // Entity is the object's entity handle, which names it within this world
+  // only; Origin and the names identify it across sessions.
+  uint32 entity = 2;
+
+  // DesignerName is the object's entity class, such as citadel_pickup_health,
+  // and SubclassId the hash of its subclass, such as the healing bat's
+  // citadel_pickup_health_float_in_world.
+  // DesignerName is the object's Hammer designer name.
+  string designer_name = 3;
+  // SubclassId is the object's game-data subclass ID.
+  uint32 subclass_id = 4;
+
+  // Origin is where the object stood before the interaction moved it: a
+  // vacuumed pickup's position as its vacuum began, otherwise its origin.
+  modlock.geometry.Vec3 origin = 5;
+
+  // VacuumStart is the game time the pickup began flying to the hero, absent
+  // for a pickup collected on touch and for a prop. The interaction itself
+  // completed on the sample's tick.
+  optional float vacuum_start = 6;
+
+  // Inflictor is the entity that broke a prop, such as the hero's projectile,
+  // or zero.
+  uint32 inflictor = 7;
+}
+
+// MovementCommand summarizes a player's input over one tick. Because the
+// server processes commands as they arrive, a tick may execute zero or more
+// commands: edge presses are deduplicated across commands in the tick, and
+// ticks with no commands retain the last held buttons without re-triggering
+// presses.
+message MovementCommand {
+  // Held, Changed and Scroll are the game's InButtonState masks as Buttons
+  // bits: the buttons down, the buttons that went down or up, and the
+  // presses of scroll-wheel buttons.
+  // Held is the bitmask of buttons held at the end of the tick.
+  uint64 held = 1;
+  // Changed is the bitmask of buttons pressed during the tick.
+  uint64 changed = 2;
+  // Scroll is the bitmask of scroll-wheel button presses during the tick.
+  uint64 scroll = 3;
+
+  // Forward is the forward/backward movement axis (-1 to 1).
+  float forward = 4;
+  // Left is the strafe left/right movement axis (-1 to 1).
+  float left = 5;
+  // Up is the vertical movement axis (-1 to 1).
+  float up = 6;
+
+  // Grounded is true when the hero stood on something as the tick began.
+  bool grounded = 7;
+}
+
+// LandedEvent is one hero landing.
+message LandedEvent {
+  // Player is the slot of the player who landed.
+  int32 player = 1;
+
+  // On is the slot of the player landed on, or -1 for the world.
+  int32 on = 2;
+
+  // Speed is the downward speed just before landing, in units per second.
+  float speed = 3;
+}
+
+// TeleportRequest places one player's hero.
+message TeleportRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Position is the hero's new origin.
+  modlock.geometry.Vec3 position = 2;
+
+  // Facing is where the hero and camera face afterwards.
+  modlock.geometry.EulerAngles facing = 3;
+
+  // Velocity replaces the hero's motion when present.
+  optional modlock.geometry.Vec3 velocity = 4;
+}
+
+// Lane is one of the map's lanes, numbered as the game numbers them. The
+// three-lane map has yellow, blue and purple ziplines and no green.
+enum Lane {
+  LANE_NONE = 0;
+  LANE_YELLOW = 1;
+  LANE_GREEN = 3;
+  LANE_BLUE = 4;
+  LANE_PURPLE = 6;
+}
+
+// ZiplineRequest puts one player's hero on a lane's zipline.
+message ZiplineRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Lane is the lane whose zipline the hero rides.
+  Lane lane = 2;
+
+  // Facing is the way the hero rides: the warp faces the hero along it, as
+  // the game's own match start does, and the hero rides the way it points.
+  // Without it the warp's forward is zero, and the game picks the direction
+  // from where the hero stands relative to the node it gets on at.
+  optional modlock.geometry.EulerAngles facing = 3;
+
+  // Near picks where the hero gets on: the lane's node nearest it, of those
+  // the hero's team rides. The default is the hero's position.
+  optional modlock.geometry.Vec3 near = 4;
+
+  // ExtraIntro is seconds added to the zipline intro's own duration; the
+  // default is none.
+  optional float extra_intro = 5;
+}
+
+// MovePlayerRequest moves one player's hero a step.
+message MovePlayerRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Position is the hero's new origin.
+  modlock.geometry.Vec3 position = 2;
+
+  // Facing is where the hero aims; the body turns only by its yaw.
+  modlock.geometry.EulerAngles facing = 3;
+
+  // Velocity is the hero's motion, which drives its run animation.
+  optional modlock.geometry.Vec3 velocity = 4;
+}
+
+// SteerRequest replays one movement command on a player's hero, or releases
+// the hero without one.
+message SteerRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+  // Steering is the movement command and pose to apply, or unset to release.
+  optional Steering steering = 2;
+}
+
+// Steering is one recorded movement command and the pose its step ends on.
+message Steering {
+  // Command is the recorded movement command to execute.
+  MovementCommand command = 1;
+
+  // Position, Velocity and Grounded are the pose the next step ends on; the
+  // steps after it move on from there.
+  // Position is the resulting world position after the step.
+  modlock.geometry.Vec3 position = 2;
+  // Velocity is the resulting velocity after the step.
+  modlock.geometry.Vec3 velocity = 3;
+  // Grounded is whether the hero is grounded after the step.
+  bool grounded = 4;
+
+  // Facing is where the command looks, which aims the hero and its animation.
+  modlock.geometry.EulerAngles facing = 5;
+}
+
+// DriveRequest drives one bot, or releases it without a command.
+message DriveRequest {
+  // Player is the target bot player slot.
+  int32 player = 1;
+  // Command is the drive command to apply, or unset to release the bot.
+  optional DriveCommand command = 2;
+}
+
+// DriveCommand is a player's controls for one tick and the ticks after it.
+message DriveCommand {
+  // Facing is where the hero looks and aims; its yaw turns the body, as the
+  // camera turns a player's hero.
+  modlock.geometry.EulerAngles facing = 1;
+
+  // Forward and Left are the movement axes, from -1 to 1, relative to the
+  // facing's yaw.
+  // Forward is the forward/backward input (-1 to 1).
+  float forward = 2;
+  // Left is the strafe left/right input (-1 to 1).
+  float left = 3;
+
+  // Held holds down these buttons on every tick.
+  uint64 held = 4;
+
+  // Pressed presses these buttons on the next tick only, as a tap.
+  uint64 pressed = 5;
+}
+
+// SetVelocityRequest replaces one hero's motion.
+message SetVelocityRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Velocity is the hero's new motion in units per second.
+  modlock.geometry.Vec3 velocity = 2;
+}
+
+// WatchMovementRequest starts or stops one player's movement samples.
+message WatchMovementRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+  // Watch enables or disables movement sample events for this player.
+  bool watch = 2;
+}
+
+// StepMovementRequest hands the player's hero to the manifest's step module,
+// or returns it to the game's own movement.
+message StepMovementRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // State is the state block the hero's next command steps from, at most 256
+  // bytes; empty is the module's starting state. Absent, the game's own
+  // movement moves the hero again.
+  optional bytes state = 2;
+}
+
+// StepStateResponse answers StepState; without a state, the game's own
+// movement moves the hero.
+message StepStateResponse {
+  // State is the hero's current step-movement state.
+  StepState state = 1;
+}
+
+// StepState reports the current state of a hero controlled by the step
+// module.
+message StepState {
+  oneof stepping {
+    // Running is a hero the step module moves.
+    StepRunning running = 1;
+
+    // Failed indicates the step module errored for this hero; native movement
+    // takes over until the next StepMovement call.
+    StepFailed failed = 2;
+  }
+}
+
+// StepRunning is a hero the step module moves.
+message StepRunning {
+  // Command is the number of the last command the module stepped, absent
+  // before the first.
+  optional int32 command = 1;
+
+  // State is the state block after that command, or the starting block
+  // before the first.
+  bytes state = 2;
+}
+
+// StepFailed describes why the step module failed for a hero.
+message StepFailed {
+  // Error says why: the module trapped, ran past its fuel, or returned a
+  // motion or state block the host refused.
+  string error = 1;
+}

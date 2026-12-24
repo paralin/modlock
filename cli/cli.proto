@@ -1,0 +1,284 @@
+syntax = "proto3";
+
+package modlock.cli;
+
+option go_package = "github.com/paralin/modlock/cli;cli";
+
+import "github.com/paralin/modlock/src/host_app/control/control.proto";
+import "github.com/paralin/modlock/publish/publish.proto";
+import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
+
+// With --json, the modlock CLI writes one Event per line to stdout as
+// protobuf JSON and exits when stdin closes. In the sandbox, each line of
+// stdin is an Input as protobuf JSON. Human-readable tool output, such as
+// compiler errors, goes to stderr.
+
+// Event is an event reported by the modlock CLI.
+message Event {
+  // Body selects the event.
+  oneof body {
+    // Note is a line of progress for the creator.
+    string note = 1;
+
+    // Building reports that a build of the project started.
+    Building building = 2;
+
+    // Built reports a finished build.
+    Built built = 3;
+
+    // Host carries an event from the running server.
+    modlock.host_app.control.HostEvent host = 4;
+
+    // Published reports a release the provider recorded.
+    Published published = 5;
+
+    // Sandbox reports that the session runs the mods in the sandbox, without
+    // the game, and why.
+    Sandbox sandbox = 6;
+
+    // Update reports a newer release of the modlock CLI.
+    Update update = 7;
+
+    // Hosting reports how remote players can join the hosted session, emitted on
+    // each change.
+    Hosting hosting = 8;
+  }
+}
+
+// Building identifies the project a build started for.
+message Building {
+  // Dir is the project directory.
+  string dir = 1;
+}
+
+// Built reports a finished build. A failed build leaves the previous built mod
+// in place.
+message Built {
+  // Dir is the project directory.
+  string dir = 1;
+
+  // Ok is true when the build wrote the built mod.
+  bool ok = 2;
+
+  // Error explains a failed build in one line.
+  string error = 3;
+
+  // Diagnostics lists the problems the checks and compilers found. A finished
+  // build replaces the previous build's diagnostics.
+  repeated Diagnostic diagnostics = 4;
+}
+
+// Diagnostic is one problem found in a source file.
+message Diagnostic {
+  // File is the file's absolute path.
+  string file = 1;
+
+  // Line is the 1-based line.
+  uint32 line = 2;
+
+  // Column is the 1-based column, zero when unknown.
+  uint32 column = 3;
+
+  // Message describes the problem.
+  string message = 4;
+
+  // Source names the tool that found it: tsgo, esbuild, go vet or go build.
+  string source = 5;
+
+  // Code is the tool's code for the problem, such as TS2322, if it has one.
+  string code = 6;
+}
+
+// Sandbox reports a session in the sandbox: the mods run without the game,
+// with a stand-in player who has no hero, and standard input carries the
+// player's input.
+message Sandbox {
+  // Reason explains why the session runs in the sandbox, such as a missing
+  // game.
+  string reason = 1;
+}
+
+// Update reports that a newer release of the modlock CLI is available;
+// `modlock update` installs it.
+message Update {
+  // Current is the running CLI's version, such as v0.1.9.
+  string current = 1;
+
+  // Latest is the newest release.
+  string latest = 2;
+}
+
+// Hosting describes how remote players can join a `modlock host` session.
+// When lobby is unset, the session's dev lobby on hyperline.gg is still
+// opening.
+message Hosting {
+  // JoinCode is what modlock join takes on another PC.
+  string join_code = 1;
+
+  // Lobby is the current state of the session's dev lobby.
+  oneof lobby {
+    // LobbyUrl is the open lobby's page, where the creator's friends join.
+    string lobby_url = 2;
+
+    // Reconnecting holds while the lobby's connection is down; the lobby
+    // stays open meanwhile.
+    bool reconnecting = 3;
+
+    // Unlisted explains why the session has no lobby, such as a missing
+    // sign-in; players join by the code.
+    string unlisted = 4;
+  }
+
+  // Paused says why no new player can reach the session, such as a
+  // sign-out, and what fixes it; empty while players can.
+  string paused = 5;
+}
+
+// Config holds the CLI settings, stored as protobuf JSON in
+// modlock/config.json in the user configuration directory and managed by
+// `modlock config`.
+message Config {
+  // SkipUpdateCheck stops commands from looking for a newer release.
+  bool skip_update_check = 1;
+
+  // EditorOffered records that `modlock dev` or `modlock play` has already
+  // offered to install the Modlock editor extension, preventing repeat prompts.
+  // Set this beforehand to suppress the prompt.
+  bool editor_offered = 2;
+
+  // Channel selects the update track for `modlock update` and update checks:
+  // "stable" (the default when empty) for releases, or "master" for the
+  // latest commit on master.
+  string channel = 3;
+}
+
+// Input is a single stdin message sent to a session: a stand-in player
+// action in the sandbox, or a mod console command in any session.
+message Input {
+  // Body selects the input.
+  oneof body {
+    // Command is a line the player types in chat, such as "/hello".
+    string command = 1;
+
+    // Press presses a button in a mod's interface.
+    Press press = 2;
+
+    // Change changes an input in a mod's interface.
+    Change change = 3;
+
+    // Console runs a line of code in a mod, at its language's console.
+    ConsoleLine console = 4;
+
+    // Window asks for the rows near a list's visible box.
+    Window window = 5;
+  }
+}
+
+// ConsoleLine evaluates a line of code in a running mod's language console.
+// The host responds with a `called` event carrying the same id, containing
+// the console output or an error.
+message ConsoleLine {
+  // Mod is the mod's name. Empty is the mod that started or reloaded last.
+  string mod = 1;
+
+  // Code is the line.
+  string code = 2;
+
+  // Id is returned with the answer, to match it to this line.
+  string id = 3;
+}
+
+// Change sets an input in the interface a mod shows a player.
+message Change {
+  // Mod is the mod's name.
+  string mod = 1;
+
+  // Event names the player, the input and its new value.
+  modlock.wasm.ui.UiInputEvent event = 2;
+}
+
+// Window requests a visible range of rows for a list from a mod.
+message Window {
+  // Mod is the mod's name.
+  string mod = 1;
+
+  // Event names the player, the list and its rows.
+  modlock.wasm.ui.UiWindowEvent event = 2;
+}
+
+// Press identifies a button press in a mod's UI or a press event sent by a
+// layout script.
+message Press {
+  // Mod is the mod's name.
+  string mod = 1;
+
+  // Slot identifies the player.
+  int32 slot = 2;
+
+  // Node is the button's id in the mod's tree, or the layout's.
+  string node = 3;
+
+  // Action names a layout's press, as its script sent it with Modlock.press.
+  // It is empty for a button's press.
+  string action = 4;
+
+  // Payload is the JSON text a layout's press carries, or empty.
+  string payload = 5;
+}
+
+// Published reports a release.
+message Published {
+  // Provider is where the mod went: hyperline, archive or github.
+  string provider = 1;
+
+  // Release is the release hyperline.gg recorded.
+  modlock.publish.Release release = 2;
+
+  // Location is the archive's path or the GitHub release tag.
+  string location = 3;
+}
+
+// Preview is the state sent over the `modlock dev` preview WebSocket,
+// reporting build and mod status along with the stand-in player's screen.
+// The page sends player actions back as Input messages on the same socket.
+message Preview {
+  // State is what the build and the mods are doing.
+  oneof state {
+    // Building reports a build in progress.
+    Building building = 1;
+
+    // Failed reports a failed build; the mods from the build before it keep
+    // running.
+    Built failed = 2;
+
+    // Running reports that the mods run.
+    Running running = 3;
+
+    // Stopped reports a mod that stopped or did not load, and why.
+    Stopped stopped = 4;
+  }
+
+  // Screen is the stand-in player's screen as the mods last drew it, kept
+  // through a build and a stop.
+  modlock.wasm.ui.Screen screen = 5;
+
+  // Watch is true when modlock dev rebuilds the mod on each save.
+  bool watch = 6;
+
+  // Note explains why the previous input was not delivered (for example, an
+  // unhandled command), or is empty if a mod handled it.
+  string note = 7;
+}
+
+// Running reports that the mods run.
+message Running {}
+
+// Stopped reports a mod that stopped or did not load.
+message Stopped {
+  // Failed names the mod and the error that stopped it.
+  modlock.host_app.control.ModFailed failed = 1;
+
+  // Log holds the mod's last log lines since it started, which usually say
+  // why it stopped.
+  repeated string log = 2;
+}

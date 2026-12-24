@@ -1,0 +1,1748 @@
+syntax = "proto3";
+
+package modlock.wasm.ui;
+
+option go_package = "github.com/paralin/modlock/src/wasm/ui;ui";
+
+// A mod describes each player's interface as a tree of nodes. The renderer in
+// the player's game draws each mod's tree under a root of its own with stock
+// panels, so no mod code runs in the client. Every property is typed: the
+// renderer writes nothing a mod could turn into script, a style string or a
+// console command. The one exception is a layout node, which a host's
+// renderer may load from the mod's own content addon and which Modlock's
+// renderer leaves empty.
+
+// Node is one panel in a tree. The root's id is empty; it is a full-screen
+// panel that lets clicks through to the game.
+message Node {
+  // Id names the node within its tree.
+  string id = 1;
+
+  // Kind selects the panel the node draws.
+  Kind kind = 2;
+
+  // Children lists the ids of the node's children in drawing order. A node
+  // that no parent lists is not drawn.
+  repeated string children = 3;
+
+  // Text is a label's words.
+  string text = 4;
+
+  // Image is an image's path in the game's content, such as
+  // "file://{images}/heroes/wraith_card.psd". The renderer writes the name of
+  // the mod's content addon in place of "{addon}", so a mod names its own
+  // pictures as "file://{images}/{addon}/mark.png" without knowing the name
+  // the host mounted them under; a renderer that knows no addon for the mod
+  // draws the image empty.
+  string image = 5;
+
+  // Style lays out and paints the node.
+  Style style = 6;
+
+  // Layout is a layout's path within the mod's content addon, such as
+  // "inventory.xml": one or more segments of letters, digits, '_', '-' and
+  // '.', none of them "..", ending in ".xml".
+  string layout = 7;
+
+  // Data is a JSON string passed to a layout's script or a route node. The
+  // renderer sets a layout's data on its panel's modlock_data attribute before
+  // loading, and sets each route on modlock_route_<route> across all of the
+  // mod's layouts. Whenever any value changes, it emits the silent sound event
+  // "modlock_data_changed" so scripts listening for PlaySoundEffect know to
+  // re-read attributes (handled automatically by scripts/modlock/layout.js).
+  string data = 8;
+
+  // HideHud lists the parts of the game's own HUD the renderer hides while
+  // the root holds them; only the root's list counts. A part shows again once
+  // no mod's root lists it, so a mod that stops, a reset and a player who
+  // leaves all bring it back.
+  repeated HudPart hide_hud = 9;
+
+  // Route names a route node's data route: one or more letters, digits, '_',
+  // '-' and '.'.
+  string route = 10;
+
+  // Hover is the style drawn over the node's style while the pointer is over
+  // it. Each property it sets returns to the node's own value, or to the
+  // property's resting value, when the pointer leaves. A node with a hover
+  // style takes the pointer, so the game behind it does not.
+  Style hover = 11;
+
+  // Tooltip is the text the game's tooltip shows while the pointer is over the
+  // node. A node with a tooltip takes the pointer.
+  string tooltip = 12;
+
+  // Item is an item's id, the game's string token of its class name, whose
+  // shop card the game shows while the pointer is over the node, in place of
+  // the tooltip. A node with an item takes the pointer.
+  uint32 item = 32;
+
+  // Ability is an ability's id, the game's string token of its class name as
+  // item's is, whose window the game shows while the pointer is over the
+  // node, in place of the tooltip and the shop card, in the player's
+  // language. A node with an ability takes the pointer.
+  uint32 ability = 34;
+
+  // AbilityPlayer is the player slot whose hero the ability's window reads
+  // its numbers from; that hero must stand on the map.
+  uint32 ability_player = 35;
+
+  // Sound is the game's sound event a button plays when pressed, such as
+  // "UI.MainMenu.Activate": one or more letters, digits, '_', '-' and '.'.
+  string sound = 13;
+
+  // HoverSound is the game's sound event played as the pointer enters the
+  // node, named as sound is.
+  string hover_sound = 14;
+
+  // Disabled keeps a button from taking presses; its style shows why.
+  bool disabled = 15;
+
+  // Scaling fits an image or a hero's portrait into the node's box.
+  Scaling scaling = 16;
+
+  // Hero is a hero image's hero, by the game's hero id.
+  int32 hero = 17;
+
+  // HeroLook picks which of the game's pictures of the hero a hero image
+  // draws.
+  HeroLook hero_look = 18;
+
+  // Input is the control an input node draws and the value it holds. Each
+  // change the player makes reaches the mod as a UiInputEvent, which the host
+  // checks against the control: a slider's or a range's bounds and step, a
+  // dropdown's options, an entry's length. The renderer keeps the player's
+  // own edit until a draw changes the value the node holds, so the mod's
+  // value is the truth and a redraw for another reason does not undo a
+  // change in flight.
+  oneof input {
+    // TextEntry configures a text input field.
+    TextEntry text_entry = 19;
+    // Slider configures a numeric slider.
+    Slider slider = 20;
+    // Toggle configures a boolean toggle switch.
+    Toggle toggle = 21;
+    // Dropdown configures a selection dropdown.
+    Dropdown dropdown = 22;
+    // Range configures a multi-handle range slider.
+    Range range = 53;
+  }
+
+  // Token draws a label in the player's language: a token of the game's
+  // localization, such as "#Citadel_HeroName_Haze", shown in place of text.
+  // It is '#' then one or more letters, digits, '_', '-' and '.'.
+  string token = 23;
+
+  // Variables fill the {s:name} places in a localized label's token.
+  map<string, string> variables = 24;
+
+  // SteamId is an avatar's player, by Steam id.
+  fixed64 steam_id = 25;
+
+  // Enter is the style a node's new panel starts from. The node's transition
+  // eases it from there to the node's style, so it fades, slides or grows
+  // in.
+  Style enter = 26;
+
+  // Exit is the style a node's panel eases to, over its transition, when the
+  // node leaves the tree; the panel goes once the transition ends.
+  Style exit = 27;
+
+  // Cycle repeats a change to the node's style while it shows, such as a
+  // pulse or a blink.
+  Cycle cycle = 28;
+
+  // Classes names the node's classes, which the mod's style sheets select.
+  // The renderer adds and removes only the classes that changed, so a change
+  // starts the sheets' transitions. The node's style still wins over a class.
+  repeated string classes = 29;
+
+  // Sheets lists the mod's style sheets by their paths in its content addon's
+  // styles directory, such as "hud.css"; only the root's list counts. Each
+  // sheet styles the mod's panels and no other mod's, and a later sheet wins
+  // over an earlier one. The renderer loads a sheet as the layout that the
+  // build writes beside it, named for the sheet with ".xml" added, such as
+  // "hud.css.xml", so a sheet loads only where the mod's layouts do. A path is
+  // one or more segments of letters, digits, '_', '-' and '.', none of them
+  // "..", ending in ".css".
+  repeated string sheets = 30;
+
+  // FreeCursor shows the player's mouse cursor without Tab held, so they can
+  // click the mod's panels, while the root holds it; only the root's value
+  // counts. Aiming returns once no mod's root frees the cursor, so a mod that
+  // stops, a reset and a player who leaves all give the mouse back.
+  bool free_cursor = 31;
+
+  // FreeCursorAsks counts explicit requests to show the cursor. If the player
+  // dismisses the cursor manually, it stays hidden on subsequent redraws until
+  // this counter increments while free_cursor is true.
+  uint32 free_cursor_asks = 33;
+
+  // Cues are one-shot client-side sounds (root node only). The renderer plays
+  // cues numbered higher than the last played cue, ignores any cues already
+  // present when it first attaches (so reloads do not replay old sounds), and
+  // plays from the start on a new UI lifetime. Keep only recent cues in the
+  // list.
+  repeated Cue cues = 36;
+
+  // Timelines are the root's timed presentations, by id; only the root's
+  // list counts.
+  repeated Timeline timelines = 56;
+
+  // AbilityBarPresses (root node only) forwards clicks on the game's ability
+  // bar icons or upgrade pips (slots 0-3) as UiPressEvent presses with node id
+  // "ability:N" (reserved, cannot be used by mod nodes). Guarded against stale
+  // session handlers so ended sessions emit nothing.
+  bool ability_bar_presses = 37;
+
+  // AbilityDisplay (root node only) overrides ability icons, frames, upgrade
+  // pips, and tooltips on the Tab scoreboard—and on the player's own ability
+  // bar for the row with own=true—allowing abilities swapped via
+  // ReplaceAbility to display properly. Reverts to the game's defaults when
+  // removed or when the session ends.
+  repeated AbilityRow ability_display = 38;
+
+  // Clock runs a label's time in the player's game, so the tree stays the
+  // same while the time changes. The label shows the time in place of its
+  // text, or fills its token's {s:clock} place with it.
+  Clock clock = 39;
+
+  // HideInChat hides the node while the player has the game's chat box open,
+  // which then shows the chat history itself, so a node that repeats chat,
+  // such as a lane of chat lines, gives way to it. The renderer reads the
+  // chat box's state in the player's game; a renderer that finds no chat box
+  // always shows the node.
+  bool hide_in_chat = 40;
+
+  // Speaking shows the node only while the named player is speaking in voice
+  // chat (with a short hold to avoid flickering between words), tracked via
+  // the game's top-bar player panels even if the top bar is hidden. Hidden if
+  // no top bar is found.
+  string speaking = 41;
+
+  // Menu configures the local lifetime of a menu's children.
+  Menu menu = 42;
+
+  // DocumentInput configures a form that sends one whole document on submit.
+  DocumentInput document_input = 43;
+
+  // DocumentText is the plain, selectable text of a document output, at most
+  // 262,144 UTF-8 bytes.
+  string document_text = 44;
+
+  // GameActions asks to follow the game's own bound actions: each press,
+  // release and cancellation of one reaches the mod as a UiActionEvent, on
+  // whichever key the player bound it to. The game keeps doing what the
+  // action does. The renderer reports an action only while the screen may
+  // hold the player's HUD and no stock overlay, such as chat, the shop or the
+  // escape menu, has the player's input. Only the root's list counts.
+  repeated GameAction game_actions = 45;
+
+  // FollowsOverlay asks, on the root only, for a UiOverlay event each time a
+  // different stock overlay takes the player's input or gives it back, and
+  // once with the current overlay when the root starts to follow.
+  bool follows_overlay = 49;
+
+  // FocusOrder places a button or input in the order the game's keyboard
+  // and controller navigation moves through, lowest first; zero leaves the
+  // control to the game's own order. The panel is remade when it changes.
+  uint32 focus_order = 46;
+
+  // InitialFocus gives this button or input the keyboard when the menu that
+  // holds it opens.
+  bool initial_focus = 47;
+
+  // Submits marks the button that Enter in a text entry presses. The entry
+  // and the button share a menu, or both sit outside every menu; the press
+  // follows the entry's edit, as any press does.
+  bool submits = 48;
+
+  // Measure names the node in the placement reports its mod hears while
+  // the root follows placement: letters, digits, '_', '-' and '.', at most 64 bytes.
+  // Names are unique within a tree; of two nodes with one name, the renderer
+  // reports one.
+  string measure = 50;
+
+  // Frame is the box the root fills, on the root only: the screen, or the
+  // part of it where the game lays out its own HUD.
+  Frame frame = 51;
+
+  // FollowsPlacement asks, on the root only, for a UiPlacement event with the
+  // screen's size, the HUD's frame and the bounds of each measured node: once
+  // when the root starts to follow, then each time one of them changes.
+  bool follows_placement = 52;
+
+  // Bindings set parts of a layout node's layout, which keeps the fonts, art
+  // and localized strings its author drew: each binding names a panel by its
+  // id within the layout, and the renderer sets only what the binding sets.
+  // Only a layout node holds bindings, at most 64, each naming a different
+  // panel.
+  repeated Binding bindings = 54;
+
+  // List draws a list node's rows from one row template, building only the
+  // rows near the list's visible box. Only a list node holds one.
+  List list = 55;
+}
+
+// List is a virtualized scrolling list of keyed rows. The mod maintains the
+// full ordered list and sends only the visible window requested by
+// UiWindowEvent along with total, so network and panel costs scale with
+// window size rather than total rows.
+//
+// Keyboard and controller navigation treat the list as a single focusable
+// panel, tracking focus by row key across insertions, removals, and reorders
+// (falling back to the next row, or previous if last, when the focused row
+// is removed). Activating a row via click, Enter, or controller confirm
+// emits a UiInputEvent with that row's key; selected marks the chosen row.
+message List {
+  // Row is the template each row draws: its nodes, at most 16, with the node
+  // whose id is empty as the row's own panel, whose children name the others
+  // by id. A label's text and a node's variables fill each "{field}" from the
+  // row's fields, and an image that is "{field}" shows that field, which must
+  // name an image from the game's content. A template node is a panel, a
+  // label or an image.
+  repeated Node row = 1;
+
+  // RowHeight is each row's height in layout pixels, 1 to 1000.
+  float row_height = 2;
+
+  // First is the place of rows[0] in the whole list, and Total the number of
+  // rows the list holds, at most 20,000.
+  // First is the zero-based index of the first row in rows.
+  uint32 first = 3;
+  // Total is the total number of rows in the list (at most 20,000).
+  uint32 total = 4;
+
+  // Rows holds the rows in the window the renderer asked for, in order: at
+  // most 256, each key distinct.
+  repeated Row rows = 5;
+
+  // FocusStyle is laid over the focused row's own style, and SelectedStyle
+  // over the selected row's.
+  // FocusStyle is the style applied to the focused row (takes precedence over selected_style).
+  Style focus_style = 6;
+  // SelectedStyle is the style applied to the selected row.
+  Style selected_style = 7;
+
+  // Selected is the key of the row the mod draws as chosen, or empty when
+  // the list holds no such row.
+  string selected = 8;
+
+  // Focus is the key the renderer last said has the focus, and FocusAt its
+  // place in the whole list, unset when the list holds no such row. The
+  // renderer reads them to keep the focus on its row as rows come and go.
+  string focus = 9;
+  optional uint32 focus_at = 10;
+}
+
+// Row is one row of a list's window, known by its key. The mod orders the
+// rows; the renderer draws them in the order they come.
+message Row {
+  // Key names the row within its list: one to 64 bytes.
+  string key = 1;
+
+  reserved 2, 3;
+
+  // Fields hold the values the row's template shows, at most 16, by name.
+  map<string, string> fields = 4;
+}
+
+// UiWindowEvent is the run of a list's rows a player's renderer asks for:
+// those near the list's visible box, which it draws as the player scrolls.
+// The mod answers by drawing the list with that window's rows. A list the
+// renderer has not asked about yet shows its first 50 rows.
+message UiWindowEvent {
+  // Player is the player whose screen this is.
+  int32 player = 1;
+
+  // Node is the list node's id.
+  string node = 2;
+
+  // First is the place of the first row, and count the number of rows, at
+  // most 256.
+  // First is the zero-based index of the first requested row.
+  uint32 first = 3;
+  // Count is the number of rows requested (at most 256).
+  uint32 count = 4;
+
+  // Focus is the key of the row that has the focus, or empty for none.
+  string focus = 5;
+}
+
+// Binding overrides properties on a named panel inside a layout. Unset or
+// cleared properties keep or revert to the layout's authored values. Lookups
+// are scoped to this layout's subtree; missing panels are logged once and
+// skipped without affecting other bindings, and bindings reapply
+// automatically if the layout reloads.
+message Binding {
+  // Panel is the panel's id in the layout: one to 64 letters, digits, '_',
+  // '-' and '.'.
+  string panel = 1;
+
+  // Text is a label's words, at most 1024 bytes.
+  optional string text = 2;
+
+  // Visible shows or hides the panel.
+  optional bool visible = 3;
+
+  // Press forwards clicks on the bound panel as UiPressEvent on the layout
+  // node, using the panel id as action and an empty payload. When a layout has
+  // any bindings, only panels with press=true can emit presses (script-sent
+  // presses and unbound panels are rejected).
+  bool press = 4;
+
+  // Token is localized text, as a label's token is: '#' then letters, digits,
+  // '_', '-' and '.', shown in the player's language in place of text.
+  optional string token = 5;
+
+  // Variables fill the token's {s:name} places, as a label's do.
+  map<string, string> variables = 6;
+
+  // Classes are added to the panel's own, for the layout's sheets to style.
+  repeated string classes = 7;
+
+  // Style is written over the panel's inline style, property by property, as
+  // a node's style is; a property it stops setting goes back to the author's.
+  Style style = 8;
+
+  // Image is a path in the game's content the panel shows, as an image
+  // node's is. The game cannot read a panel's image back, so the last image a
+  // binding set stays until the layout loads again.
+  optional string image = 9;
+}
+
+// Frame is the box a mod's root fills.
+enum Frame {
+  // FRAME_SCREEN is the whole screen.
+  FRAME_SCREEN = 0;
+
+  // FRAME_HUD is the box the game lays its own HUD out in: the whole screen,
+  // or its middle 16:9 when the player keeps a wide screen's HUD there. A root
+  // aligned to its edges sits beside the stock HUD's corners.
+  FRAME_HUD = 1;
+}
+
+// Clock is a time a label counts in the player's game.
+message Clock {
+  // Seconds is the time the clock shows as the renderer first draws it.
+  double seconds = 1;
+
+  // Up counts up from seconds; otherwise the clock counts down and stops at
+  // zero.
+  bool up = 2;
+
+  // Paused holds the clock at seconds.
+  bool paused = 3;
+
+  // Format writes the time.
+  ClockFormat format = 4;
+
+  // Run names one run of the clock. The renderer starts counting again from
+  // seconds when any of the clock's fields change, so a mod changes run to
+  // restart a clock at the same time, such as each round's opening. A
+  // renderer that first draws a running clock later, as after a reload,
+  // starts it from seconds.
+  uint32 run = 5;
+}
+
+// ClockFormat writes a clock's time.
+enum ClockFormat {
+  // CLOCK_FORMAT_MINUTES writes minutes and seconds, such as "4:05".
+  CLOCK_FORMAT_MINUTES = 0;
+
+  // CLOCK_FORMAT_SECONDS writes whole seconds, such as "245".
+  CLOCK_FORMAT_SECONDS = 1;
+
+  // CLOCK_FORMAT_TENTHS writes seconds and tenths, such as "9.4", with
+  // minutes before them from a minute up, such as "1:05.3".
+  CLOCK_FORMAT_TENTHS = 2;
+}
+
+// AbilityRow is one player's abilities, as AbilityDisplay shows them.
+message AbilityRow {
+  // Player is the player's slot, whose hero the ability window reads its
+  // numbers from.
+  uint32 player = 1;
+
+  // Name is the player's name, which matches the player's Tab row.
+  string name = 2;
+
+  // Hero is the class name of the player's hero, such as hero_atlas, which
+  // matches a bot's row: a bot's row shows its hero's name in place of one.
+  string hero = 3;
+
+  // Own marks the row of the player whose screen this is; its abilities go on
+  // the ability bar as well.
+  bool own = 4;
+
+  // Abilities holds the four ability slots in order, at most four.
+  repeated ShownAbility abilities = 5;
+}
+
+// ShownAbility is the ability AbilityDisplay shows in one slot.
+message ShownAbility {
+  // Ability is the ability's id, as Node.ability, whose window the game shows
+  // over it; zero shows none.
+  uint32 ability = 1;
+
+  // Image is the ability's picture, a path in the game's content as
+  // Node.image is. Without one, the slot shows the game's own ability.
+  string image = 2;
+
+  // Upgrades holds the bought tiers, as Ability.upgrades does: bit 0 unlocks
+  // it and bits 1 to 3 are its upgrades.
+  uint32 upgrades = 3;
+}
+
+// Cue is one sound played to one player.
+message Cue {
+  // Number orders the mod's cues for the player; a later cue has a higher
+  // number.
+  uint32 number = 1;
+
+  // Sound is the game's sound event, named as Node's sound is.
+  string sound = 2;
+
+  // Seconds cuts the sound after that long, keeping only its start; zero
+  // plays it out.
+  float seconds = 3;
+
+  // A mod times a run of sounds, such as a wheel's ticks, with a timeline.
+  reserved 4;
+}
+
+// Timeline is a timed presentation: steps at times from its start that
+// change named nodes' looks and play sounds, on one clock. A finished
+// timeline keeps its last looks until the mod starts it again or cancels it
+// by dropping it, which clears its looks and plays nothing more. A
+// renderer that first sees a run already under way, such as one that
+// reloads, joins it at its end: it shows the last looks and plays no sound.
+message Timeline {
+  // Id names the timeline among the root's.
+  string id = 1;
+
+  // Run counts the mod's starts of the timeline: a rise starts it again from
+  // its start, clearing the looks the last run gave.
+  uint32 run = 2;
+
+  // A mod cancels a timeline by dropping it from the root.
+  reserved 3;
+
+  // Clock is the clock the steps' times run on.
+  TimelineClock clock = 4;
+
+  // Steps are the timeline's steps, in any order.
+  repeated TimelineStep steps = 5;
+}
+
+// TimelineClock is the clock a timeline runs on.
+enum TimelineClock {
+  // TIMELINE_CLOCK_WALL runs on the player's own time, through the game's
+  // pauses.
+  TIMELINE_CLOCK_WALL = 0;
+
+  // TIMELINE_CLOCK_GAME holds while the game is paused, and runs on after.
+  TIMELINE_CLOCK_GAME = 1;
+}
+
+// TimelineStep is one moment of a timeline.
+message TimelineStep {
+  // At is the step's time from the timeline's start, in seconds, 0 to 60.
+  float at = 1;
+
+  // Measure names the nodes whose look the step sets by their measure, each
+  // node of that name taking it, or nothing for a step that only plays a
+  // sound.
+  string measure = 2;
+
+  // Classes and Style are the nodes' look from this step on: classes added
+  // to their own and a style laid over their own, replacing the look an
+  // earlier step gave them. A style change eases by the node's transition. As with
+  // hover, the style sets only the properties that a node's own style sets
+  // or that have a resting value to return to when the look ends.
+  // Classes lists the CSS classes applied during this timeline step.
+  repeated string classes = 3;
+  // Style holds the style overrides applied during this timeline step.
+  Style style = 4;
+
+  // Sound is a game sound event to play at the step, named as Node's sound
+  // is, cut after seconds unless seconds is zero.
+  string sound = 5;
+  // Seconds is the step duration in seconds (0 means indefinite).
+  float seconds = 6;
+}
+
+// Scaling fits a picture into its node's box.
+enum Scaling {
+  // SCALING_DEFAULT keeps the panel's own scaling: an image fits its box,
+  // keeping its shape.
+  SCALING_DEFAULT = 0;
+
+  // SCALING_FIT shows the whole picture in the box, keeping its shape.
+  SCALING_FIT = 1;
+
+  // SCALING_COVER fills the box, keeping the picture's shape and cropping what
+  // falls outside.
+  SCALING_COVER = 2;
+
+  // SCALING_STRETCH fills the box, stretching the picture.
+  SCALING_STRETCH = 3;
+
+  // SCALING_FIT_WIDTH fits the picture's width to the box, keeping its shape.
+  SCALING_FIT_WIDTH = 4;
+
+  // SCALING_FIT_HEIGHT fits the picture's height to the box, keeping its
+  // shape.
+  SCALING_FIT_HEIGHT = 5;
+
+  // SCALING_NONE draws the picture at its own size.
+  SCALING_NONE = 6;
+}
+
+// HeroLook is one of the game's pictures of a hero.
+enum HeroLook {
+  // HERO_LOOK_SMALL is the square portrait of the kill feed and scoreboard.
+  HERO_LOOK_SMALL = 0;
+
+  // HERO_LOOK_CARD is the tall card the hero picker shows.
+  HERO_LOOK_CARD = 1;
+
+  // HERO_LOOK_ICON is the hero's round icon.
+  HERO_LOOK_ICON = 2;
+
+  // HERO_LOOK_VERTICAL is the narrow portrait of the hero grid.
+  HERO_LOOK_VERTICAL = 3;
+
+  // HERO_LOOK_TOP_BAR is the portrait in the bar across the top of the HUD.
+  HERO_LOOK_TOP_BAR = 4;
+
+  // HERO_LOOK_MINIMAP is the hero's minimap icon.
+  HERO_LOOK_MINIMAP = 5;
+}
+
+// GameAction is one of the game's own bound actions a mod may follow.
+enum GameAction {
+  // GAME_ACTION_UNKNOWN names no action.
+  GAME_ACTION_UNKNOWN = 0;
+
+  // GAME_ACTION_SCOREBOARD holds the game's Tab screen while it is held.
+  GAME_ACTION_SCOREBOARD = 1;
+
+  // GAME_ACTION_EXTRA_INFO shows the HUD's detail view while it is held. The
+  // game reports it only as the gDetailView class on its HUD panels.
+  GAME_ACTION_EXTRA_INFO = 2;
+}
+
+// ActionPhase is where a press stands: of a game action, or of a range's
+// handle.
+enum ActionPhase {
+  // ACTION_PHASE_UNKNOWN names no phase.
+  ACTION_PHASE_UNKNOWN = 0;
+
+  // ACTION_PHASE_PRESSED starts a press.
+  ACTION_PHASE_PRESSED = 1;
+
+  // ACTION_PHASE_RELEASED ends a press as the player let go.
+  ACTION_PHASE_RELEASED = 2;
+
+  // ACTION_PHASE_CANCELLED ends a press before the player let go, as a stock
+  // overlay took the player's input or the screen lost the HUD. The release
+  // that follows sends nothing.
+  ACTION_PHASE_CANCELLED = 3;
+
+  // ACTION_PHASE_MOVED reports where a range's handles stand while the
+  // player still holds one, at most ten times a second. A game action never
+  // moves.
+  ACTION_PHASE_MOVED = 4;
+}
+
+// Overlay names the stock interface that holds the player's input. When
+// several are open, the renderer names the first of chat, the shop, the
+// build editor, the item draft, a popup and the escape menu.
+enum Overlay {
+  // OVERLAY_NONE means the game has the player's input.
+  OVERLAY_NONE = 0;
+
+  // OVERLAY_CHAT is the chat box, open for typing.
+  OVERLAY_CHAT = 1;
+
+  // OVERLAY_SHOP is the item shop.
+  OVERLAY_SHOP = 2;
+
+  // OVERLAY_BUILDS is the build editor.
+  OVERLAY_BUILDS = 3;
+
+  // OVERLAY_ITEM_DRAFT is the item draft's choice.
+  OVERLAY_ITEM_DRAFT = 4;
+
+  // OVERLAY_POPUP is a stock popup, such as a confirmation.
+  OVERLAY_POPUP = 5;
+
+  // OVERLAY_ESCAPE_MENU is the escape menu, which pauses a local game.
+  OVERLAY_ESCAPE_MENU = 6;
+}
+
+// HudPart is a part of the game's own HUD a mod may hide from a player.
+enum HudPart {
+  // HUD_PART_UNKNOWN names no part.
+  HUD_PART_UNKNOWN = 0;
+
+  // HUD_PART_LEVEL_UP is the notice the game shows for each boon, ability
+  // point and power increase.
+  HUD_PART_LEVEL_UP = 1;
+
+  // HUD_PART_OWN_HEALTH is the player's own health bar, with its shields and
+  // regeneration, beside their abilities. The abilities, held items, status
+  // icons and crosshair stay.
+  HUD_PART_OWN_HEALTH = 2;
+
+  // HUD_PART_TOP_BAR is the bar across the top of the screen: the team
+  // scores, the hero portraits and the match clock. Chat stays.
+  HUD_PART_TOP_BAR = 3;
+
+  // HUD_PART_AMMO is the player's ammo: the clip ring and count around the
+  // crosshair and the low and out of ammo warnings. The crosshair stays.
+  HUD_PART_AMMO = 4;
+
+  // HUD_PART_SOULS is the player's souls and level readout beside their
+  // health. The abilities, items and health bar stay.
+  HUD_PART_SOULS = 5;
+
+  // HUD_PART_MINIMAP is the minimap with its hints and district name.
+  HUD_PART_MINIMAP = 6;
+
+  // HUD_PART_ABILITIES is the bar of the player's abilities and active items.
+  // The health bar, souls, held items and crosshair stay.
+  HUD_PART_ABILITIES = 7;
+
+  // HUD_PART_STATUS is the game's own mark in the top-left corner, for a
+  // frame that names the session there instead.
+  HUD_PART_STATUS = 8;
+
+  // HUD_PART_STATS is the block of the player's weapon, spirit and vitality
+  // stats at the lower left. The souls, items and status icons beside it
+  // stay.
+  HUD_PART_STATS = 9;
+
+  // HUD_PART_HERO_PICKER is the screen the game shows a player who has not
+  // picked a hero yet, with its team and spectate buttons, for a mod that
+  // gives the hero itself.
+  HUD_PART_HERO_PICKER = 10;
+
+  // HUD_PART_BROKER_COUNTDOWN is the countdown in the Broker's window while
+  // the player stands at his booth, for a mod whose Broker keeps no time.
+  HUD_PART_BROKER_COUNTDOWN = 11;
+
+  // HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
+  // player's whole view, such as a draft before the match. The mods' own
+  // interfaces, Hyperline's, the game's chat and the menus the player opens,
+  // such as the escape menu and the shop, stay.
+  HUD_PART_ALL = 12;
+
+  // HUD_PART_MINIMAP_PLAYERS is every player's icon on the minimap, the
+  // player's own included. The map, its objectives and its hints stay.
+  HUD_PART_MINIMAP_PLAYERS = 13;
+
+  // HUD_PART_INVENTORY is the player's purchased items at the lower right of
+  // their stats. The stats, souls, status icons and quickbuy stay.
+  HUD_PART_INVENTORY = 14;
+
+  // HUD_PART_CROSSHAIR is the crosshair with what the game draws in it: the
+  // reticle, the clip ring and ammo count, and the stamina pips. The ammo
+  // warnings stay.
+  HUD_PART_CROSSHAIR = 15;
+
+  // HUD_PART_CAST_FAILED is the notice under the crosshair that names an
+  // ability the player could not cast and why, such as a cooldown or too
+  // little stamina.
+  HUD_PART_CAST_FAILED = 16;
+
+  // HUD_PART_EVENT_INDICATORS is the icons and numbers the game floats at
+  // each event that affects the player, such as a status applied to them, an
+  // item they used or souls they picked up.
+  HUD_PART_EVENT_INDICATORS = 17;
+
+  // HUD_PART_STATUS_INDICATORS is the event indicators that name a crowd
+  // control status applied to the player: stunned, silenced, disarmed, asleep
+  // or immobilized. Damage and healing numbers and items used stay.
+  HUD_PART_STATUS_INDICATORS = 18;
+
+  // HUD_PART_KILL_FEED is the feed of kills and other match events at the
+  // upper right.
+  HUD_PART_KILL_FEED = 19;
+
+  // HUD_PART_OBJECTIVES is the health of each team's objectives: the bars
+  // under the top bar and the final objective's markers at the screen's
+  // sides.
+  HUD_PART_OBJECTIVES = 20;
+
+  // HUD_PART_HINTS is the game's tips beside the crosshair, such as how to
+  // use an ability or buy an item.
+  HUD_PART_HINTS = 21;
+
+  // HUD_PART_OFFSCREEN_ATTACKERS is the markers at the edge of the screen
+  // that point to an enemy who hurt the player from out of view. The
+  // damage direction ring around the crosshair stays.
+  HUD_PART_OFFSCREEN_ATTACKERS = 22;
+
+  // HUD_PART_DAMAGED_TARGET is the hero badge and health bar the game shows
+  // over the crosshair for the enemy the player last hurt, which names a
+  // target the mod may keep hidden.
+  HUD_PART_DAMAGED_TARGET = 23;
+
+  // HUD_PART_DAMAGE_REPORT is the report of the damage the player took and
+  // dealt, which the game shows after a death.
+  HUD_PART_DAMAGE_REPORT = 24;
+
+  // HUD_PART_TESTING_TOOLS is the sandbox's test tools panel at the upper
+  // right, with its hint to hold a key to open it.
+  HUD_PART_TESTING_TOOLS = 25;
+
+  // HUD_PART_PLAYTEST_NOTICE is the notice the game shows over a playtest
+  // build's HUD.
+  HUD_PART_PLAYTEST_NOTICE = 26;
+
+  // HUD_PART_SHOP_PROMPT is the shop's sign and the prompt to open it that
+  // the game shows while the player stands at a shop. The shop itself still
+  // opens.
+  HUD_PART_SHOP_PROMPT = 27;
+
+  // HUD_PART_UNIT_MARKERS is the markers with a distance that the game puts
+  // over players and other units, such as a ping's target or a trooper the
+  // player should follow.
+  HUD_PART_UNIT_MARKERS = 28;
+
+  // HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
+  // The game's other notices stay.
+  HUD_PART_FLEX_SLOT_NOTICE = 29;
+
+  // HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+  // key to unlock or upgrade an ability. The abilities stay.
+  HUD_PART_ABILITY_REMINDERS = 30;
+
+  // HUD_PART_QUICKBUY is the bar beside the purchased items that shows the
+  // next items the player marked to buy. The items stay.
+  HUD_PART_QUICKBUY = 31;
+}
+
+// Kind selects the panel a node draws.
+enum Kind {
+  // KIND_PANEL groups and lays out its children.
+  KIND_PANEL = 0;
+
+  // KIND_LABEL shows text.
+  KIND_LABEL = 1;
+
+  // KIND_IMAGE shows an image.
+  KIND_IMAGE = 2;
+
+  // KIND_BUTTON holds its children and reports each press to the mod. A
+  // button takes clicks only while the player has a cursor.
+  KIND_BUTTON = 3;
+
+  // KIND_LAYOUT loads the node's layout from the mod's content addon, whose
+  // script runs in the player's game and sends presses back to the mod, as
+  // UiPressEvent's action and payload, or its own console commands. Only a host that has reviewed the mod's content loads
+  // it; Modlock's renderer draws an empty panel.
+  KIND_LAYOUT = 4;
+
+  // KIND_ROUTE draws nothing: it hands its data to every layout of the mod
+  // under its route's name. No parent lists it.
+  KIND_ROUTE = 5;
+
+  // KIND_HERO_IMAGE shows one of the game's pictures of the node's hero.
+  KIND_HERO_IMAGE = 6;
+
+  // KIND_INPUT takes a value from the player in the control its input names.
+  // An input takes clicks only while the player has a cursor.
+  KIND_INPUT = 7;
+
+  // KIND_AVATAR shows the Steam picture of the player its steam_id names.
+  KIND_AVATAR = 8;
+
+  // KIND_MENU shows children only while its renderer-owned surface is open.
+  KIND_MENU = 9;
+
+  // KIND_MENU_CLOSE dismisses the containing menu without a server event.
+  KIND_MENU_CLOSE = 10;
+
+  // KIND_DOCUMENT_INPUT edits and explicitly submits a text document.
+  KIND_DOCUMENT_INPUT = 11;
+
+  // KIND_DOCUMENT_OUTPUT shows selectable, non-editable plain text.
+  KIND_DOCUMENT_OUTPUT = 12;
+
+  // KIND_LIST scrolls the keyed rows of its list, drawing each from the
+  // list's row template. It lists no children.
+  KIND_LIST = 13;
+}
+
+// MenuMode selects how the game's scoreboard input affects a menu.
+enum MenuMode {
+  // MENU_MODE_MANUAL only opens on a button press or a new OpenRequest.
+  MENU_MODE_MANUAL = 0;
+
+  // MENU_MODE_TOGGLE toggles on each fresh scoreboard press.
+  MENU_MODE_TOGGLE = 1;
+
+  // MENU_MODE_HOLD opens on a fresh press and closes on release.
+  MENU_MODE_HOLD = 2;
+}
+
+// Menu defines a local surface, not a stream of key events for the mod.
+message Menu {
+  // Mode selects what the scoreboard input does.
+  MenuMode mode = 1;
+
+  // OpenLabel names the optional opener shown while the children are hidden.
+  string open_label = 2;
+
+  // OpenRequest opens once when it advances within this surface's lifetime.
+  // A request the stock interface or another open menu blocks waits, and
+  // opens once nothing blocks it, unless the menu is gone by then. One
+  // request waits at a time: within a mod the higher priority, otherwise the
+  // newer.
+  uint32 open_request = 3;
+
+  // Priority orders this mod's own menus: a request waits while the mod's
+  // open menu has a higher priority, and otherwise replaces it. Another mod's
+  // open menu always keeps a request waiting, and the stock interface always
+  // wins.
+  int32 priority = 4;
+}
+
+// DocumentInput presents an initially empty, multiline draft and a submit button.
+message DocumentInput {
+  // Placeholder is shown when the draft is empty.
+  string placeholder = 1;
+
+  // SubmitLabel names the submit button; empty means "Submit".
+  string submit_label = 2;
+
+  // Control identifies the current player and form lifetime. The host sets it
+  // on accepted trees, never taking a value written by a mod.
+  uint64 control = 3;
+}
+
+// TextEntry is a box the player types a line of text into.
+message TextEntry {
+  // Text is the box's text.
+  string text = 1;
+
+  // Placeholder is the faint text an empty box shows.
+  string placeholder = 2;
+
+  // MaxLength bounds the text, in characters; zero means 100. The host takes
+  // at most 240 bytes of text, so a console line carries it.
+  uint32 max_length = 3;
+}
+
+// Slider is a bar the player drags to a number.
+message Slider {
+  // Value is the number the slider holds.
+  float value = 1;
+
+  // Min is the minimum slider value (if max <= min, defaults to 0..1).
+  float min = 2;
+  // Max is the maximum slider value (if max <= min, defaults to 0..1).
+  float max = 3;
+
+  // Step is the distance between the values the slider stops at; zero lets
+  // it stop anywhere.
+  float step = 4;
+
+  // Wheel enables scoped wheel events while the pointer is over the slider.
+  bool wheel = 5;
+}
+
+// Wheel reports one wheel step over a slider, anchored to its pointer position.
+message Wheel {
+  // Delta is 1 for up and -1 for down. It never changes the slider's value.
+  float delta = 1;
+
+  // Fraction is the pointer's horizontal position, bounded from 0 to 1.
+  float fraction = 2;
+}
+
+// Toggle is a box the player checks or clears. The node's text labels it.
+message Toggle {
+  // On reports whether the box is checked.
+  bool on = 1;
+}
+
+// Dropdown lets the player pick one of a list of options.
+message Dropdown {
+  // Options are the choices, as the player reads them.
+  repeated string options = 1;
+
+  // Selected is the index of the chosen option.
+  uint32 selected = 2;
+}
+
+// Range is a multi-handle slider track (e.g. min, target, max). Handles
+// share min, max, and step and cannot cross each other. While a handle is
+// dragged, redraws do not overwrite its position; the mod receives live move
+// events and final release values, or the handles revert if the drag is
+// cancelled.
+message Range {
+  // Handles are the track's handles in order along it, one to eight, each
+  // at least the one before.
+  repeated RangeHandle handles = 1;
+
+  // Min is the minimum range value (if max <= min, defaults to 0..1).
+  float min = 2;
+  // Max is the maximum range value (if max <= min, defaults to 0..1).
+  float max = 3;
+
+  // Step is the distance between the values a handle stops at; zero lets it
+  // stop anywhere.
+  float step = 4;
+}
+
+// RangeHandle is one handle of a range.
+message RangeHandle {
+  // Name names the handle in the events the mod hears: one to 64 letters,
+  // digits, '_', '-' and '.', unique within the range.
+  string name = 1;
+
+  // Value is the number the handle holds.
+  float value = 2;
+}
+
+// RangeEvent reports the player's hold on one handle of a range.
+message RangeEvent {
+  // Phase is PRESSED as the player takes the handle, MOVED as it goes,
+  // RELEASED as they let go, and CANCELLED when a stock overlay or the
+  // menu's closing ended the hold, which puts the handles back where they
+  // were, so a mod showing the moves shows its own values again.
+  ActionPhase phase = 1;
+
+  // Handle is the name of the handle the player holds.
+  string handle = 2;
+
+  // Values are every handle's value in order, on a move or a release: the
+  // host clamps each to the range and its step, and refuses values out of
+  // order.
+  repeated float values = 3;
+}
+
+// Cycle alternates a node between its style and another, easing each way.
+message Cycle {
+  // Style is the style laid over the node's own at the far end of the cycle.
+  Style style = 1;
+
+  // Seconds is how long each way takes.
+  float seconds = 2;
+
+  // Count is how many times the node goes there and back; zero repeats while
+  // it shows.
+  uint32 count = 3;
+}
+
+// Style is the closed set of layout and paint properties a node may set. A
+// zero value leaves the panel's default.
+message Style {
+  // Width is the node's width.
+  Length width = 1;
+
+  // Height is the node's height.
+  Length height = 2;
+
+  // Flow arranges the node's children.
+  Flow flow = 3;
+
+  // HorizontalAlign places the node within its parent's width.
+  Align horizontal_align = 4;
+
+  // VerticalAlign places the node within its parent's height.
+  Align vertical_align = 5;
+
+  // Margin is the space outside the node, in pixels.
+  Edges margin = 6;
+
+  // Padding is the space between the node's edge and its children, in pixels.
+  Edges padding = 7;
+
+  // Background is the fill color as 0xRRGGBBAA; zero is transparent.
+  fixed32 background = 8;
+
+  // Color is the text color as 0xRRGGBBAA; zero keeps the default.
+  fixed32 color = 9;
+
+  // FontSize is the text size in pixels; zero keeps the default.
+  float font_size = 10;
+
+  // Bold sets bold text.
+  bool bold = 11;
+
+  // TextAlign places text within a label.
+  Align text_align = 12;
+
+  // BorderRadius rounds the corners, in pixels.
+  float border_radius = 13;
+
+  // Opacity fades the node and its children, from 0 to 1; unset is opaque.
+  optional float opacity = 14;
+
+  // Face is the text's typeface, one of the game's own.
+  Face face = 15;
+
+  // Uppercase sets the text in capitals.
+  bool uppercase = 16;
+
+  // LetterSpacing widens the space between letters, in pixels.
+  float letter_spacing = 17;
+
+  // Shadow draws a soft drop shadow under the text, which keeps it readable
+  // over the world.
+  bool shadow = 18;
+
+  // BorderWidth is the width of a line around the node's edge, in pixels.
+  float border_width = 19;
+
+  // BorderColor is the edge line's color as 0xRRGGBBAA. The line is drawn
+  // only when both its width and its color are set.
+  fixed32 border_color = 20;
+
+  // X and Y place the node at an offset from its parent's top left corner,
+  // in pixels or a percent of the parent, outside the parent's flow.
+  // X is the horizontal position in pixels or percent of parent.
+  Length x = 21;
+  // Y is the vertical position in pixels or percent of parent.
+  Length y = 22;
+
+  // MinWidth is the minimum width of the node.
+  Length min_width = 23;
+  // MaxWidth is the maximum width of the node.
+  Length max_width = 24;
+  // MinHeight is the minimum height of the node.
+  Length min_height = 25;
+  // MaxHeight is the maximum height of the node.
+  Length max_height = 26;
+
+  // ZIndex draws the node above its siblings with a lower index; zero keeps
+  // the drawing order.
+  int32 z_index = 27;
+
+  // OverflowX and OverflowY decide what happens to children that do not fit
+  // across and down.
+  // OverflowX controls horizontal overflow behavior.
+  Overflow overflow_x = 28;
+  // OverflowY controls vertical overflow behavior.
+  Overflow overflow_y = 29;
+
+  // Gradient fills the node with a gradient in place of its background.
+  Gradient gradient = 30;
+
+  // BoxShadow draws a shadow around or inside the node's box.
+  Shadow box_shadow = 31;
+
+  // TextShadow draws this shadow under the text in place of shadow's.
+  Shadow text_shadow = 32;
+
+  // Tint washes the node and its children with a color as 0xRRGGBBAA, which
+  // recolors a white icon; zero leaves them.
+  fixed32 tint = 33;
+
+  // Saturation, Brightness and Contrast scale the node's colors; 1 leaves
+  // them, unset leaves them.
+  optional float saturation = 34;
+  optional float brightness = 35;
+  optional float contrast = 36;
+
+  // Blur blurs the node and its children by a radius in pixels.
+  float blur = 37;
+
+  // Italic slants the text.
+  bool italic = 38;
+
+  // Weight sets the text's weight in place of bold.
+  Weight weight = 39;
+
+  // LineHeight is the height of each line of text, in pixels.
+  float line_height = 40;
+
+  // NoWrap keeps the text on one line.
+  bool no_wrap = 41;
+
+  // TextOverflow decides what text that does not fit its box does.
+  TextOverflow text_overflow = 42;
+
+  // Decoration draws a line under or through the text.
+  Decoration decoration = 43;
+
+  // Transform moves, scales and rotates the node as drawn, without moving its
+  // neighbors.
+  Transform transform = 44;
+
+  // Transition animates each change to the node's style, and the move to and
+  // from its hover style, instead of snapping to it.
+  Transition transition = 45;
+
+  // Clip draws only the part of the node and its children inside a shape.
+  // A transition does not ease it: a new clip shows at once, so a mod that
+  // fills a ring over time draws it again as it goes. Dropping a clip makes
+  // the node's panel anew.
+  Clip clip = 46;
+
+  // Turn turns the node clockwise, in degrees, before its transform, as one
+  // angle: a transition eases the angle itself, so a turn from 0 to 720
+  // spins the node twice, where a transform's rotate eases the shortest way
+  // between two orientations. It turns about the transform's origin.
+  float turn = 47;
+}
+
+// Clip is the shape a node is drawn inside.
+message Clip {
+  // Shape selects the shape.
+  oneof shape {
+    // Rect is a box inside the node.
+    ClipRect rect = 1;
+
+    // Radial is a slice of a circle about a point in the node.
+    ClipRadial radial = 2;
+  }
+}
+
+// ClipRect is a box inside a node, each side a percent of the node's size
+// from its top or left edge.
+message ClipRect {
+  // Top is the top edge offset.
+  float top = 1;
+  // Right is the right edge offset.
+  float right = 2;
+  // Bottom is the bottom edge offset.
+  float bottom = 3;
+  // Left is the left edge offset.
+  float left = 4;
+}
+
+// ClipRadial is the slice of the node swept about a center from start
+// through sweep degrees, as the game's radial clip draws a cooldown ring; a
+// sweep of 360 draws the whole node.
+message ClipRadial {
+  // CenterX and CenterY are the slice's center, as percents of the node's
+  // size; unset is its center.
+  optional float center_x = 1;
+  optional float center_y = 2;
+
+  // Start is where the slice begins, in degrees.
+  float start = 3;
+
+  // Sweep is the slice's angle, in degrees.
+  float sweep = 4;
+}
+
+// Overflow decides what happens to children that do not fit a node.
+enum Overflow {
+  // OVERFLOW_DEFAULT keeps the panel's own behavior: they shrink to fit.
+  OVERFLOW_DEFAULT = 0;
+
+  // OVERFLOW_SQUISH shrinks the children to fit.
+  OVERFLOW_SQUISH = 1;
+
+  // OVERFLOW_CLIP cuts off what does not fit.
+  OVERFLOW_CLIP = 2;
+
+  // OVERFLOW_SCROLL lets the player scroll to what does not fit.
+  OVERFLOW_SCROLL = 3;
+
+  // OVERFLOW_SHOW draws what does not fit outside the node.
+  OVERFLOW_SHOW = 4;
+}
+
+// Gradient blends colors across a node.
+message Gradient {
+  // Shape is the direction or shape the colors run in.
+  GradientShape shape = 1;
+
+  // Stops are the colors and where each sits, in order.
+  repeated GradientStop stops = 2;
+}
+
+// GradientShape is the direction or shape a gradient's colors run in.
+enum GradientShape {
+  // GRADIENT_SHAPE_DOWN runs from the top to the bottom.
+  GRADIENT_SHAPE_DOWN = 0;
+
+  // GRADIENT_SHAPE_RIGHT runs from the left to the right.
+  GRADIENT_SHAPE_RIGHT = 1;
+
+  // GRADIENT_SHAPE_UP runs from the bottom to the top.
+  GRADIENT_SHAPE_UP = 2;
+
+  // GRADIENT_SHAPE_LEFT runs from the right to the left.
+  GRADIENT_SHAPE_LEFT = 3;
+
+  // GRADIENT_SHAPE_RADIAL runs from the center out to the edges.
+  GRADIENT_SHAPE_RADIAL = 4;
+}
+
+// GradientStop is one color of a gradient.
+message GradientStop {
+  // At is where the color sits along the gradient, from 0 to 1.
+  float at = 1;
+
+  // Color is the color as 0xRRGGBBAA.
+  fixed32 color = 2;
+}
+
+// Shadow is a soft shadow under text or around a box.
+message Shadow {
+  // X is the horizontal shadow offset in pixels.
+  float x = 1;
+  // Y is the vertical shadow offset in pixels.
+  float y = 2;
+
+  // Blur softens the shadow's edge, in pixels.
+  float blur = 3;
+
+  // Spread grows a box's shadow, in pixels, or strengthens a text shadow.
+  float spread = 4;
+
+  // Color is the shadow's color as 0xRRGGBBAA.
+  fixed32 color = 5;
+
+  // Inset draws a box's shadow inside its edge.
+  bool inset = 6;
+}
+
+// Weight is a text weight, as the game's faces draw them.
+enum Weight {
+  // WEIGHT_DEFAULT keeps the panel's weight, or bold's.
+  WEIGHT_DEFAULT = 0;
+  WEIGHT_THIN = 1;
+  WEIGHT_LIGHT = 2;
+  WEIGHT_NORMAL = 3;
+  WEIGHT_MEDIUM = 4;
+  WEIGHT_SEMI_BOLD = 5;
+  WEIGHT_BOLD = 6;
+  WEIGHT_BLACK = 7;
+}
+
+// TextOverflow decides what text that does not fit its box does.
+enum TextOverflow {
+  // TEXT_OVERFLOW_DEFAULT keeps the panel's behavior.
+  TEXT_OVERFLOW_DEFAULT = 0;
+
+  // TEXT_OVERFLOW_ELLIPSIS ends the text that fits with an ellipsis.
+  TEXT_OVERFLOW_ELLIPSIS = 1;
+
+  // TEXT_OVERFLOW_SHRINK makes the text smaller until it fits.
+  TEXT_OVERFLOW_SHRINK = 2;
+
+  // TEXT_OVERFLOW_CLIP cuts the text off at the box's edge.
+  TEXT_OVERFLOW_CLIP = 3;
+}
+
+// Decoration draws a line under or through text.
+enum Decoration {
+  // DECORATION_NONE draws no line.
+  DECORATION_NONE = 0;
+
+  // DECORATION_UNDERLINE draws a line under the text.
+  DECORATION_UNDERLINE = 1;
+
+  // DECORATION_STRIKE draws a line through the text.
+  DECORATION_STRIKE = 2;
+}
+
+// Transform moves, scales and rotates a node as drawn.
+message Transform {
+  // TranslateX is the horizontal translation in pixels.
+  float translate_x = 1;
+  // TranslateY is the vertical translation in pixels.
+  float translate_y = 2;
+
+  // ScaleX and ScaleY scale the node; unset is 1.
+  optional float scale_x = 3;
+  optional float scale_y = 4;
+
+  // Rotate turns the node clockwise, in degrees.
+  float rotate = 5;
+
+  // OriginX and OriginY are the point the node scales and turns about, as a
+  // percent of its size; unset is its center.
+  optional float origin_x = 6;
+  optional float origin_y = 7;
+}
+
+// Transition animates a node's style changes.
+message Transition {
+  // Seconds is how long each change takes.
+  float seconds = 1;
+
+  // Delay is how long each change waits before it starts, in seconds.
+  float delay = 2;
+
+  // Easing shapes the change's speed over its time.
+  Easing easing = 3;
+
+  // Curve shapes the change's speed in place of easing, as a cubic Bezier
+  // curve from (0, 0) to (1, 1) through two control points: x is the share
+  // of the time and y the share of the change.
+  Curve curve = 4;
+}
+
+// Curve is a cubic Bezier easing curve's two control points. Each x is from 0
+// to 1; a y outside 0 to 1 overshoots.
+message Curve {
+  // X1 is the first control point's X coordinate (0 to 1).
+  float x1 = 1;
+  // Y1 is the first control point's Y coordinate.
+  float y1 = 2;
+  // X2 is the second control point's X coordinate (0 to 1).
+  float x2 = 3;
+  // Y2 is the second control point's Y coordinate.
+  float y2 = 4;
+}
+
+// Easing shapes an animation's speed over its time.
+enum Easing {
+  // EASING_EASE_OUT starts fast and settles.
+  EASING_EASE_OUT = 0;
+
+  // EASING_EASE_IN starts slow and speeds up.
+  EASING_EASE_IN = 1;
+
+  // EASING_EASE_IN_OUT starts and ends slow.
+  EASING_EASE_IN_OUT = 2;
+
+  // EASING_LINEAR keeps one speed.
+  EASING_LINEAR = 3;
+}
+
+// Face is one of the game's typefaces.
+enum Face {
+  // FACE_DEFAULT keeps the panel's typeface.
+  FACE_DEFAULT = 0;
+
+  // FACE_BODY is the game's text face, Retail Demo.
+  FACE_BODY = 1;
+
+  // FACE_BLOCK is the game's heading face, VALVEPulp, which draws the match
+  // clock and round titles.
+  FACE_BLOCK = 2;
+
+  // FACE_SERIF is the game's menu face, Reaver.
+  FACE_SERIF = 3;
+}
+
+// Length is a size along one axis.
+message Length {
+  // Value selects the unit.
+  oneof value {
+    // Pixels is a fixed size.
+    float pixels = 1;
+
+    // Percent is a share of the parent's size, from 0 to 100.
+    float percent = 2;
+
+    // FitChildren sizes the node to its children.
+    bool fit_children = 3;
+
+    // Fill shares the space left in the parent's flow by this weight.
+    float fill = 4;
+  }
+}
+
+// Flow arranges a node's children.
+enum Flow {
+  // FLOW_NONE stacks children on top of each other.
+  FLOW_NONE = 0;
+
+  // FLOW_DOWN places children in a column.
+  FLOW_DOWN = 1;
+
+  // FLOW_RIGHT places children in a row.
+  FLOW_RIGHT = 2;
+
+  // FLOW_DOWN_WRAP places children in columns, starting a new column where
+  // one is full.
+  FLOW_DOWN_WRAP = 3;
+
+  // FLOW_RIGHT_WRAP places children in rows, starting a new row where one is
+  // full.
+  FLOW_RIGHT_WRAP = 4;
+}
+
+// Align places a node or text along one axis.
+enum Align {
+  // ALIGN_START places it at the left or top.
+  ALIGN_START = 0;
+
+  // ALIGN_CENTER centers it.
+  ALIGN_CENTER = 1;
+
+  // ALIGN_END places it at the right or bottom.
+  ALIGN_END = 2;
+}
+
+// Edges are pixel distances on each side.
+message Edges {
+  // Top is the distance on the top side.
+  float top = 1;
+
+  // Right is the distance on the right side.
+  float right = 2;
+
+  // Bottom is the distance on the bottom side.
+  float bottom = 3;
+
+  // Left is the distance on the left side.
+  float left = 4;
+}
+
+// Change updates one player's tree. Reset clears the tree first; then each
+// node in set replaces the node with its id, and each id in removed drops
+// that node.
+message Change {
+  // Reset clears the tree before the rest of the change applies.
+  bool reset = 1;
+
+  // Set holds the new or changed nodes.
+  repeated Node set = 2;
+
+  // Removed holds the ids of the nodes to drop.
+  repeated string removed = 3;
+
+  // Generation identifies the lifetime of the UI tree. Screen relays set it
+  // so a reset survives coalescing with the next redraw. Zero keeps the
+  // current generation, except an empty reset starts the next lifetime.
+  // Raw native events have this field cleared before the screen owner
+  // handles them; a mod cannot select its lifetime. Peer snapshots and
+  // deltas carry the screen owner's nonzero generation unchanged.
+  uint64 generation = 4;
+
+  reserved 5;
+}
+
+// Tree is one mod's whole tree for one player.
+message Tree {
+  // Mod is the mod's name.
+  string mod = 1;
+
+  // Nodes holds every node, the root included.
+  repeated Node nodes = 2;
+
+  // Region is the box the renderer places the root in, for a mod that shares
+  // the screen with another, such as a game one mod runs inside another's.
+  // Without one, the root fills the screen.
+  Region region = 3;
+
+  // Addon is the name of the mod's content addon, which holds the layouts and
+  // style sheets the tree names. The host that mounted the addon sets it; it is
+  // empty for a mod with no content.
+  string addon = 4;
+
+  // Generation changes when the mod clears this player's UI. A renderer
+  // replaces the old panels when it changes, even if their nodes match.
+  uint64 generation = 5;
+}
+
+// Region is a box on the screen, each side a fraction of the screen's width or
+// height from its left or top edge.
+message Region {
+  // Left is the box's left edge, from 0 to 1.
+  float left = 1;
+
+  // Top is the box's top edge, from 0 to 1.
+  float top = 2;
+
+  // Width is the box's width, from 0 to 1.
+  float width = 3;
+
+  // Height is the box's height, from 0 to 1.
+  float height = 4;
+}
+
+// Screen is everything one player's renderer draws: each mod's tree.
+message Screen {
+  // Trees holds one tree per mod that shows this player anything.
+  repeated Tree trees = 1;
+
+  // Paused is true while the game is paused, which holds every timeline on
+  // the game's clock.
+  bool paused = 2;
+}
+
+// UiPressEvent reports a press on a button in a player's interface, or a
+// press a layout's script sent with an action and a payload.
+message UiPressEvent {
+  // Player is the player who pressed.
+  int32 player = 1;
+
+  // Node is the id of the pressed button, or of the layout whose script
+  // sent the press.
+  string node = 2;
+
+  // Action names a layout's press, as its script sent it: one to 64
+  // letters, digits, '_', '-' and '.'. It is empty for a button's press.
+  string action = 3;
+
+  // Payload is the text a layout's press carries, which the layout library
+  // writes as JSON: valid UTF-8 of at most 180 bytes.
+  string payload = 4;
+}
+
+// UiInputEvent reports a change the player made to an input in their
+// interface, with the value as the host checked it.
+message UiInputEvent {
+  // Player is the player who changed it.
+  int32 player = 1;
+
+  // Node is the id of the input.
+  string node = 2;
+
+  // Value is the input's new value, in the kind its control holds.
+  oneof value {
+    // Text is a text entry's text.
+    string text = 3;
+
+    // Number is a slider's value.
+    float number = 4;
+
+    // On is a toggle's state.
+    bool on = 5;
+
+    // Choice is the index of a dropdown's chosen option.
+    uint32 choice = 6;
+
+    // Wheel is a wheel step over a slider that opted in to wheel events.
+    Wheel wheel = 7;
+
+    // Range is the player's hold on a handle of a range.
+    RangeEvent range = 8;
+
+    // Row is the key of the row the player chose in a list.
+    string row = 9;
+  }
+}
+
+// UiDocumentEvent ends one submission from a player's document input: the
+// whole document, or why it did not arrive.
+message UiDocumentEvent {
+  // Player is the player who submitted.
+  int32 player = 1;
+
+  // Node is the id of the document input.
+  string node = 2;
+
+  // Result is the submission's outcome.
+  oneof result {
+    // Delivered holds the whole document.
+    DocumentDelivered delivered = 3;
+
+    // Failed says why the document did not arrive. The player can submit
+    // again.
+    DocumentFailed failed = 4;
+  }
+}
+
+// DocumentDelivered is a submission that arrived whole.
+message DocumentDelivered {
+  // Text is the document the player submitted, at most 262,144 UTF-8 bytes.
+  string text = 1;
+}
+
+// DocumentFailed is a submission that ended without its document.
+message DocumentFailed {
+  // Reason says why it ended.
+  DocumentFailure reason = 1;
+}
+
+// DocumentFailure says why a document input's submission did not arrive.
+enum DocumentFailure {
+  DOCUMENT_FAILURE_UNKNOWN = 0;
+
+  // TooLarge is a document longer than 262,144 UTF-8 bytes.
+  DOCUMENT_FAILURE_TOO_LARGE = 1;
+
+  // Expired is a transfer that did not finish within its deadline: 20
+  // seconds and one more for each 14,400 bytes the document declares.
+  DOCUMENT_FAILURE_EXPIRED = 2;
+
+  // Cancelled is a transfer the player stopped, as by closing its menu.
+  DOCUMENT_FAILURE_CANCELLED = 3;
+
+  // Malformed is a transfer whose frames were missing, out of order, or
+  // not text.
+  DOCUMENT_FAILURE_MALFORMED = 4;
+}
+
+// UiActionEvent reports one phase of a game action the mod's root follows.
+// Each press reaches the mod once as pressed, then once as released or
+// cancelled.
+message UiActionEvent {
+  // Player is the player who pressed.
+  int32 player = 1;
+
+  // Action is the game action.
+  GameAction action = 2;
+
+  // Phase is where the press stands.
+  ActionPhase phase = 3;
+}
+
+// UiOverlayEvent reports the stock overlay that now holds a player's input,
+// to a mod whose root follows overlays.
+message UiOverlayEvent {
+  // Player is the player whose input moved.
+  int32 player = 1;
+
+  // Overlay is the overlay that holds it, or OVERLAY_NONE.
+  Overlay overlay = 2;
+}
+
+// Bounds is a box on a player's screen in layout units, the units of a
+// style's pixels, measured from the screen's top left corner. The screen is
+// 1080 layout units tall at every resolution.
+message Bounds {
+  // X is the box's left edge.
+  int32 x = 1;
+
+  // Y is the box's top edge.
+  int32 y = 2;
+
+  // Width is the box's width.
+  int32 width = 3;
+
+  // Height is the box's height.
+  int32 height = 4;
+}
+
+// UiPlacementEvent reports where a player's screen places a mod's
+// interface, to a mod whose root follows placement. Each event holds the
+// whole placement.
+message UiPlacementEvent {
+  // Player is the player whose screen this is.
+  int32 player = 1;
+
+  // Screen is the whole screen, at the origin.
+  Bounds screen = 2;
+
+  // Hud is the frame the game lays its own HUD out in.
+  Bounds hud = 3;
+
+  // Measured holds the bounds of each node the tree names with measure,
+  // once the renderer has laid it out, in the order of their names.
+  repeated Measured measured = 4;
+}
+
+// Measured is the bounds of the node a tree names with measure.
+message Measured {
+  // Name is the node's measure.
+  string name = 1;
+
+  // Bounds is where the screen laid the node out.
+  Bounds bounds = 2;
+}
+
+// UiRequest changes the interface the mod shows one player.
+message UiRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Change updates the player's tree.
+  Change change = 2;
+}

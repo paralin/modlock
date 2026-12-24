@@ -1,0 +1,335 @@
+syntax = "proto3";
+
+package modlock.publish;
+
+option go_package = "github.com/paralin/modlock/publish;publish";
+
+import "github.com/paralin/modlock/src/host_app/control/control.proto";
+
+// Messages for hyperline.gg's publishing API, used by `modlock publish`.
+// Each request and response body is a single binary protobuf message with
+// field numbers defined by the service. The CLI also persists Session
+// locally.
+
+// SignInExchange exchanges the browser's one-time authorization code and
+// the PKCE verifier from this CLI for a session.
+message SignInExchange {
+  // Code is the one-use code from the browser.
+  string code = 1;
+
+  // Verifier is the secret whose hash the sign-in page received.
+  string verifier = 2;
+}
+
+// SignedIn is the session the exchange returns.
+message SignedIn {
+  // Token is the bearer credential.
+  string token = 1;
+
+  // ExpiresAt is the session's expiry in Unix milliseconds.
+  int64 expires_at = 2;
+
+  // Account is the signed-in account.
+  Account account = 3;
+}
+
+// Account names the signed-in player.
+message Account {
+  // DisplayName is the player's name.
+  string display_name = 4;
+
+  // SteamId64 is the player's Steam account.
+  uint64 steam_id64 = 6;
+}
+
+// Release is a published release as the service reports it.
+message Release {
+  // Slug is the mod's slug.
+  string slug = 1;
+
+  // Version is the release's version.
+  string version = 2;
+
+  // Name is the mod's name.
+  string name = 3;
+
+  // ReviewState is the release's review decision.
+  ReviewState review_state = 10;
+
+  // ReviewNote explains the decision.
+  string review_note = 13;
+
+  // Prerelease is true if the release is restricted to testers (always false
+  // on older servers).
+  bool prerelease = 38;
+}
+
+// ReviewState is a release's review decision.
+enum ReviewState {
+  // REVIEW_STATE_UNKNOWN awaits a decision, as PENDING does.
+  REVIEW_STATE_UNKNOWN = 0;
+
+  // REVIEW_STATE_PENDING awaits a person's decision.
+  REVIEW_STATE_PENDING = 1;
+
+  // REVIEW_STATE_APPROVED may be played.
+  REVIEW_STATE_APPROVED = 2;
+
+  // REVIEW_STATE_REJECTED was refused.
+  REVIEW_STATE_REJECTED = 3;
+
+  // REVIEW_STATE_APPROVED_FOR_SERVERS may be played on the service's game
+  // servers, and on players' PCs once a reviewer approves it.
+  REVIEW_STATE_APPROVED_FOR_SERVERS = 4;
+}
+
+// Error is a refused request's explanation.
+message Error {
+  // Code names the refusal for programs.
+  string code = 1;
+
+  // Message explains the refusal to the creator.
+  string message = 2;
+}
+
+// Session is the saved sign-in for one service origin.
+message Session {
+  // Origin is the service that issued the session.
+  string origin = 1;
+
+  // Token is the bearer credential.
+  string token = 2;
+
+  // ExpiresAt is the session's expiry in Unix milliseconds.
+  int64 expires_at = 3;
+
+  // Name is the signed-in player's name.
+  string name = 4;
+}
+
+// DevLobbyOpen is the initial message on the dev lobby WebSocket, requesting
+// a lobby for a `modlock host` session. The socket's signing key identifies
+// the host peer, and the lobby remains open for the lifetime of the socket;
+// reconnecting from the same peer with the same secret resumes it.
+message DevLobbyOpen {
+  // ModName is the mod's display name.
+  string mod_name = 1;
+
+  // Version is the build's version label.
+  string version = 2;
+
+  // Secret admits a guest's game to the host session.
+  uint64 secret = 3;
+
+  // ManifestJson is the built mod.json, parsed by the store as for publication.
+  bytes manifest_json = 4;
+}
+
+// DevLobbyState is the service's answer on the dev lobby socket.
+message DevLobbyState {
+  // Setup is the lobby's applied configuration for the hosted mod.
+  modlock.host_app.control.ServiceReply setup = 4;
+  oneof state {
+    // Url is the open lobby's page.
+    string url = 1;
+
+    // Refused explains why no lobby opened; the socket closes after it.
+    Error refused = 2;
+  }
+
+  // Relay provides TURN servers the host session can use while the lobby is
+  // open (unset if unavailable). The service resends DevLobbyState with
+  // refreshed credentials before expiration.
+  Relay relay = 3;
+}
+
+// Relay is a set of TURN servers and the credentials they share.
+message Relay {
+  // Servers are the relay servers.
+  repeated RelayServer servers = 1;
+
+  // ExpiresAt is when the credentials stop working, in Unix milliseconds.
+  int64 expires_at = 2;
+}
+
+// RelayServer is one relay server's addresses and credential.
+message RelayServer {
+  // Urls are the server's STUN and TURN addresses.
+  repeated string urls = 1;
+
+  // Username is the credential's identifier.
+  string username = 2;
+
+  // Credential is the credential's secret.
+  string credential = 3;
+}
+
+// DevLobbyJoin requests the host session details for a dev lobby the
+// signed-in player belongs to, allowing `modlock join` to connect.
+message DevLobbyJoin {
+  // Lobby is the lobby's ID, from its page's lobby parameter.
+  string lobby = 1;
+}
+
+// DevLobbyHost names a dev lobby's host session.
+message DevLobbyHost {
+  // PeerId is the host session's peer.
+  string peer_id = 1;
+
+  // Secret admits the guest's game to the host session.
+  uint64 secret = 2;
+}
+
+// ServiceCall is an RPC made by a mod in a local session to a service
+// declared in its mod.json, forwarded by the signed-in developer.
+message ServiceCall {
+  // Mod is the calling mod's slug.
+  string mod = 1;
+
+  // Service names the service, as the mod's mod.json does.
+  string service = 2;
+
+  // Method names the service's method.
+  string method = 3;
+
+  // Payload is the call's bytes, opaque to Modlock.
+  bytes payload = 4;
+}
+
+// ServiceAnswer is the service's reply to one ServiceCall.
+message ServiceAnswer {
+  // Payload is the reply's bytes.
+  bytes payload = 1;
+}
+
+// Timestamp mirrors google.protobuf.Timestamp on the wire.
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// StackFrame mirrors ModStackFrame.
+message StackFrame {
+  string function = 1;
+  string file = 2;
+  uint32 line = 3;
+  uint32 column = 4;
+}
+
+// HotStack mirrors ModHotStack.
+message HotStack {
+  repeated StackFrame frames = 1;
+  uint32 samples = 2;
+}
+
+// StackSamples mirrors ModStackSamples.
+message StackSamples {
+  uint32 total = 1;
+  repeated HotStack stacks = 2;
+}
+
+// Problem mirrors ModProblem.
+message Problem {
+  string mod = 1;
+  string version = 2;
+  int32 source = 3;
+  string message = 4;
+  uint64 count = 5;
+  Timestamp first_at = 6;
+  Timestamp last_at = 7;
+  string last_error = 8;
+  repeated string lobby_ids = 9;
+  bool slow = 10;
+  uint32 worst_ms = 11;
+  repeated string last_log = 12;
+  StackSamples last_samples = 13;
+}
+
+// DiagnosticsResponse mirrors ModDiagnosticsResponse.
+message DiagnosticsResponse {
+  repeated Problem problems = 1;
+}
+
+// PerfMinute mirrors ModPerfMinute.
+message PerfMinute {
+  int64 at_unix_millis = 1;
+  string mod = 2;
+  string version = 3;
+  string runtime = 4;
+  string lobby_id = 5;
+  uint32 player_count = 6;
+  string region = 7;
+  string host_class = 8;
+  float frame_p50_ms = 9;
+  float frame_p99_ms = 10;
+  float frame_max_ms = 11;
+  uint32 skipped = 12;
+  uint32 frames = 13;
+  uint64 wasm_memory_bytes = 14;
+  float engine_work_p50_ms = 15;
+  float engine_work_p99_ms = 16;
+  float engine_work_max_ms = 17;
+  float host_steal_pct = 18;
+  float host_pressure_pct = 19;
+  string perf_line = 20;
+}
+
+// PerfBandSummary mirrors ModPerfBandSummary.
+message PerfBandSummary {
+  string version = 1;
+  string band = 2;
+  uint32 minutes = 3;
+  float avg_frame_p50_ms = 4;
+  float avg_frame_p99_ms = 5;
+  float skip_rate_pct = 6;
+  uint64 peak_wasm_memory_bytes = 7;
+}
+
+// PerfCallEntry mirrors ModPerfCallEntry.
+message PerfCallEntry {
+  string version = 1;
+  string method = 2;
+  string key = 3;
+  uint64 calls = 4;
+  uint64 failed = 5;
+  uint64 refused = 6;
+  uint64 reports = 7;
+}
+
+// PerfResponse mirrors ModPerfResponse.
+message PerfResponse {
+  repeated PerfMinute minutes = 1;
+  repeated PerfBandSummary compare = 2;
+  repeated PerfCallEntry calls = 3;
+}
+
+// LiveLobby mirrors ModLiveLobby.
+message LiveLobby {
+  string lobby_id = 1;
+  string version = 2;
+  string runtime = 3;
+  uint32 player_count = 4;
+  string region = 5;
+  string host_class = 6;
+  float frame_p99_ms = 7;
+  float skip_rate_pct = 8;
+  int64 last_seen_unix_millis = 9;
+}
+
+// LobbiesResponse mirrors ModLobbiesResponse.
+message LobbiesResponse {
+  repeated LiveLobby lobbies = 1;
+}
+
+// LogEntry mirrors ModLogEntry.
+message LogEntry {
+  int64 at_unix_millis = 1;
+  string lobby_id = 2;
+  string version = 3;
+  string line = 4;
+}
+
+// LogsResponse mirrors ModLogsResponse.
+message LogsResponse {
+  repeated LogEntry entries = 1;
+}

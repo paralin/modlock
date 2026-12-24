@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package modlock.wasm;
+
+option go_package = "github.com/paralin/modlock/src/wasm;wasm";
+
+// ReadFileRequest names one of the mod's files.
+message ReadFileRequest {
+  // Path is the file's path below the mod's directories, such as
+  // "areas.yaml" or "maps/dl_midtown.json": relative, with "/" between
+  // segments, and no "." or ".." segment.
+  string path = 1;
+}
+
+// ReadFileResponse holds a file's text.
+message ReadFileResponse {
+  // Text is the file's UTF-8 text, or unset when neither directory holds
+  // the file.
+  optional string text = 1;
+}
+
+// ReadFileBytesResponse holds a file's bytes.
+message ReadFileBytesResponse {
+  // Data is the file's bytes, as stored, or unset when neither directory
+  // holds the file.
+  optional bytes data = 1;
+}
+
+// WriteFileRequest replaces one of the mod's files.
+message WriteFileRequest {
+  // Path is the file's path, as ReadFileRequest names it.
+  string path = 1;
+
+  // Text is the file's new UTF-8 text.
+  string text = 2;
+}
+
+// LocalizeVariable binds one {name} or {s:name} placeholder in a localized
+// template string.
+message LocalizeVariable {
+  // Key is the placeholder name without braces.
+  string key = 1;
+
+  // Value is the replacement text.
+  string value = 2;
+}
+
+// LocalizeRequest resolves a key from the mod's optional locales/*.json
+// catalog for player's effective language.
+message LocalizeRequest {
+  // Player is the player's server slot; negative uses "en".
+  int32 player = 1;
+
+  // Key names an entry in locales/*.json (with or without a leading '#').
+  string key = 2;
+
+  // Variables fill {name} and {s:name} placeholders in the template.
+  repeated LocalizeVariable variables = 3;
+
+  // Fallback is returned when neither the player's language nor "en" defines
+  // key. Empty or unset falls back to key.
+  optional string fallback = 4;
+}
+
+// LocalizeResponse holds the resolved localized text.
+message LocalizeResponse {
+  // Text is the resolved string with placeholders interpolated.
+  string text = 1;
+}

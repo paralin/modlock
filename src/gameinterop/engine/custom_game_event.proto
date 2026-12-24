@@ -1,0 +1,18 @@
+syntax = "proto2";
+
+// This message copies the game's own, with its field numbers, from GameTracking:
+// https://github.com/SteamTracking/GameTracking-Deadlock/blob/master/Protobufs/usermessages.proto
+
+package modlock.gameinterop.engine;
+
+option go_package = "github.com/paralin/modlock/src/gameinterop/engine;engine";
+
+// CustomGameEvent matches native CUserMsg_CustomGameEvent, message 148: a
+// named event with opaque data for the player's game.
+message CustomGameEvent {
+  // EventName names the event to the player's game.
+  optional string event_name = 1;
+
+  // Data is the event's payload, which only the event's reader interprets.
+  optional bytes data = 2;
+}

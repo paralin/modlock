@@ -1,0 +1,999 @@
+# proto-file: src/gameinterop/signatures/signatures.proto
+# proto-message: modlock.gameinterop.signatures.GameSignatureFile
+#
+# Every byte pattern modlock scans for in the game binaries, then every
+# virtual function it calls through a dispatch table. After a game update, run
+# modlock-sigcheck against the new binaries and repair the failing entries
+# here; callers resolve by id and need no change while the native shapes hold.
+# A slot finds its function by pattern among its class's table entries, so a
+# slot whose function only moved keeps working and sigcheck reports the new
+# index to record. Entries sort by id.
+
+# The check the giveitem cheat makes before an imbue: whether the ability
+# accepts the item, by the item's m_TargetAbilityEffectsToApply and the
+# ability's type.
+signatures {
+  id: "ability.accepts-imbue"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 74 24 18 57 48 83 EC ?? 0F B6 41 ?? 48 8B FA FE C8 48 8B F1 3C 01 0F 87"
+  shape: "bool AcceptsImbue(CitadelAbilityVData* ability, CitadelAbilityVData* item)"
+}
+
+signatures {
+  id: "ability.create-and-register"
+  modules: GAME_MODULE_SERVER
+  pattern: "4C 89 4C 24 20 53 56 57 41 54 41 55 48 83 EC ?? 49 8B D9 41 0F B7 F0 48 8B FA 4C 8B E9 48 85 D2 0F 84"
+  shape: "void* CreateAbility(CCitadelAbilityComponent*, definition, uint16 slot, uint64 upgrade, bool, KeyValues3* extra)"
+}
+
+# CCitadelPlayerPawn::RemoveItem, which finds and detaches the ability slot.
+signatures {
+  id: "ability.detach-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 55 56 57 48 83 EC 60 41 0F B6 E8 48 8B F2 48 8B F9"
+  call_at: 0x8b
+  shape: "detaches the found ability slot inside RemoveItem"
+}
+
+# CCitadelPlayerPawn::RemoveItem, which finds and detaches the ability slot.
+signatures {
+  id: "ability.find-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 55 56 57 48 83 EC 60 41 0F B6 E8 48 8B F2 48 8B F9"
+  call_at: 0x7b
+  shape: "finds the ability slot inside RemoveItem"
+}
+
+signatures {
+  id: "ability.refresh-charges"
+  modules: GAME_MODULE_SERVER
+  pattern: "FF 90 ?? ?? ?? ?? 84 C0 74 17 48 8B 1F 48 8B CF FF 93 ?? ?? ?? ?? 8B D0 48 8B CF FF 93 ?? ?? ?? ?? 45 33 D2 FF C5 49 83 C6 04"
+  shape: "HeroRefresh loop calling HasCharges (+2) and GetMaxCharges (+18) virtual slots; callers read the slot displacements"
+}
+
+# The routine that starts an ability's cooldown asks the ability how long it
+# lasts through a virtual call. Callers read the call's slot displacement.
+signatures {
+  id: "ability.cooldown-length"
+  modules: GAME_MODULE_SERVER
+  pattern: "FF 90 ?? ?? ?? ?? 48 8B 07 48 8B CF 0F 28 C8 FF 90 ?? ?? ?? ?? 48 8B 07 48 8B CF 0F 28"
+  shape: "StartCooldown calling the cooldown length virtual slot (+2), then scaling the answer; callers read the slot displacement"
+}
+
+# CCitadelPlayerPawn::RemoveItem, which finds and detaches the ability slot.
+signatures {
+  id: "ability.remove-item"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 55 56 57 48 83 EC 60 41 0F B6 E8 48 8B F2 48 8B F9"
+  shape: "void RemoveItem(CCitadelAbilityComponent*, CCitadelBaseAbility*, uint8)"
+}
+
+signatures {
+  id: "ability.select-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 48 89 6C 24 18 56 57 41 56 48 83 EC ?? 41 0F B7 F0 48 8B F9 48 85 D2 0F 84"
+  shape: "int32 SelectAbilitySlot(CCitadelAbilityComponent*, definition, uint16 requested)"
+}
+
+signatures {
+  id: "ability.set-upgrade-bits"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C4 55 57 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? 48 89 58 ?? 41 B9"
+  shape: "void SetUpgradeBits(CCitadelBaseAbility*, uint32 bits)"
+}
+
+signatures {
+  id: "ability.set-upgrade-low-word"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 41 54 41 56 41 57 48 8B EC 48 83 EC ?? 44 8B F2 4C 8B E1 E8 ?? ?? ?? ?? 44 8B F8 41 3B C6"
+  shape: "void (CCitadelBaseAbility*, uint32 value); sets m_nUpgradeInfo's low word, which CreateAndRegisterAbility takes from its upgrade value's high dword"
+}
+
+signatures {
+  id: "ability.swap-item-slots"
+  modules: GAME_MODULE_SERVER
+  pattern: "66 41 3B D0 0F 84 ?? ?? ?? ?? 66 44 89 44 24 18 66 89 54 24 10"
+  shape: "void SwapItemSlots(CCitadelAbilityComponent*, uint16, uint16)"
+}
+
+signatures {
+  id: "ability.think"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 4C 24 08 55 53 57 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 C7 45 ?? ?? ?? 00 00 48 89 45"
+  shape: "void CCitadelPlayerPawn::ProcessKeysForAbilities(CCitadelPlayerPawn*); opens the ProcessKeysForAbilities profiler scope, then reads the pawn's ability keys"
+}
+
+# What the warp_onto_zipline cheat calls: it finds the nearest point within
+# the ability's reach on the lane's zipline, or on any lane when the lane has
+# none there, and puts the hero on it. A zero forward faces the zipline.
+signatures {
+  id: "ability.warp-onto-zipline"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 54 41 56 41 57 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? 44 8B E2 0F 29 70 ?? 48 8B F1 33 D2 48 81 C1 ?? ?? ?? ??"
+  shape: "bool CCitadel_Ability_ZipLine::WarpOnto(int lane, const Vector* origin, const Vector* forward, float extra_intro)"
+}
+
+# The bot constructor's lookup of its difficulty record: the records getter,
+# then the find, then the fallback to the easy record.
+signatures {
+  id: "bot-difficulty.find"
+  modules: GAME_MODULE_SERVER
+  pattern: "E8 ?? ?? ?? ?? 8B D3 48 8B C8 E8 ?? ?? ?? ?? 48 89 87 ?? ?? 00 00 48 85 C0 75 ?? E8 ?? ?? ?? ?? BA 01 00 00 00"
+  call_at: 0xA
+  shape: "CBotDifficultyDefinition* FindBotDifficulty(void* records, ECitadelBotDifficulty difficulty)"
+}
+
+signatures {
+  id: "bot-difficulty.records"
+  modules: GAME_MODULE_SERVER
+  pattern: "E8 ?? ?? ?? ?? 8B D3 48 8B C8 E8 ?? ?? ?? ?? 48 89 87 ?? ?? 00 00 48 85 C0 75 ?? E8 ?? ?? ?? ?? BA 01 00 00 00"
+  call_at: 0x0
+  shape: "void* BotDifficultyRecords(); TLS-guarded static of the parsed bot_difficulty.vdata"
+}
+
+signatures {
+  id: "bot.create"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 55 41 54 41 55 48 83 EC 38 4C 8B E1 49 8B E9 48 8B 0D ?? ?? ?? ?? 41 8B D8 44 8B EA"
+  shape: "CreateCitadelBot(const char* name, int team, int hero, const Vector* position)"
+}
+
+# The TEST AL,AL after the solo bot match check in the bot brain's hero
+# think, which then clears the bot's hero when a human plays the same one.
+signatures {
+  id: "bot.duplicate-hero-check"
+  modules: GAME_MODULE_SERVER
+  pattern: "84 C0 0F 84 ?? ?? ?? ?? 48 8D 94 24 88 00 00 00 48 8D 4C 24 70"
+  shape: "solo bot match test before the human hero comparison in the bot hero think"
+}
+
+signatures {
+  id: "combat.broadcast"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 54 24 10 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1"
+  shape: "native combat event broadcast for damage, healing and shield events"
+}
+
+signatures {
+  id: "combat.fire-modifier-event"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 56 41 55 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 33 F6"
+  shape: "FireModifierEvent"
+}
+
+signatures {
+  id: "controller.create-hero-pawn"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C4 48 89 48 ?? 55 57 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? 48 89 58 ?? 48 8B F9 48 8B 0D"
+  shape: "CCitadelPlayerPawn* CreateHeroPawn(CCitadelPlayerController*, int team)"
+}
+
+# The game's keep-hero team change: it clears the controller's flag that has
+# CCitadelPlayerPawn::OnTeamChanged strip the hero, abilities and items, runs
+# ChangeTeam (slot 105) and sets the flag again.
+signatures {
+  id: "controller.change-team-keeping-hero"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC ?? 48 8B 01 48 8B D9 C6 81 ?? ?? ?? ?? 00 FF 90 ?? ?? ?? ?? C6 83 ?? ?? ?? ?? 01 48 83 C4 ?? 5B C3"
+  shape: "void ChangeTeamKeepingHero(CCitadelPlayerController*, int team)"
+}
+
+# Every hero's input reaches movement here: the network's commands for a
+# player, and the one command a bot's brain or scripted path builds each tick
+# in CCitadelPlayerBot::PhysicsSimulate. Each CUserCmd is 0xa8 bytes.
+signatures {
+  id: "controller.process-usercmds"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C4 44 88 48 ?? 44 89 40 ?? 48 89 50 ?? 53"
+  shape: "int CBasePlayerController::ProcessUsercmds(CBasePlayerController*, CUserCmd* cmds, int count, bool paused, float margin)"
+}
+
+signatures {
+  id: "controller.set-pawn"
+  modules: GAME_MODULE_SERVER
+  pattern: "44 88 4C 24 ?? 53 57"
+  shape: "CBasePlayerController::SetPawn"
+}
+
+signatures {
+  id: "controller.spawn-observer"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C4 55 53 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? 48 89 78 ?? 4C 89 60"
+  shape: "void* SpawnObserverPawn(CCitadelPlayerController*)"
+}
+
+signatures {
+  id: "damage.construct"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 50 F3 0F 10 84 24 80 00 00 00 48 8D 05"
+  shape: "CTakeDamageInfo constructor"
+}
+
+signatures {
+  id: "damage.destroy"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 33 ED 48 8D 05 ?? ?? ?? ?? ?? ?? ?? 48 8B F9 F7 81"
+  shape: "CTakeDamageInfo destructor"
+}
+
+signatures {
+  id: "entity-instance.accept-input"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 81 EC ?? ?? ?? ?? 4D 8B F0 48 8B F1"
+  shape: "bool AcceptInput(CEntityInstance*, const char* input, CEntityInstance* activator, CEntityInstance* caller, variant_t* value)"
+}
+
+# The allocator wrapper repeats; the neighboring realloc wrapper makes
+# the match unique.
+signatures {
+  id: "entity-keyvalues.allocate"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 05 ?? ?? ?? ?? 48 8B D1 48 8B 08 48 8B 01 48 FF 60 08 CC CC CC CC CC CC CC CC CC CC CC CC 48 8B 05 ?? ?? ?? ?? 4C 8B C9 4C 8B C2 49 8B D1"
+  shape: "void* (size_t); engine MemAlloc_Alloc wrapper"
+}
+
+signatures {
+  id: "entity-keyvalues.construct"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 57 48 83 EC 20 33 FF 48 8B D9 48 89 79 28 48 89 79 30 44 88 41 25 48 85 D2 74 ??"
+  shape: "CEntityKeyValues* (storage, CKV3Arena*, EntityKVAllocatorType_t)"
+}
+
+signatures {
+  id: "entity-keyvalues.set-key-value"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 55 56 48 83 EC 30 66 83 79 22 00 41 0F B6 E8 48 8B F2 48 8B D9 7E ??"
+  shape: "KeyValues3* (CEntityKeyValues*, const CKV3MemberName*, bool)"
+}
+
+signatures {
+  id: "entity-system.find-class"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 54 24 ?? 57 48 83 EC ?? 49 8B D8 48 8B F9 48 85 D2 0F 84 ?? ?? ?? ?? 80 3A 00 0F 84 ?? ?? ?? ?? 48 81 C1"
+  shape: "CEntityClass* (CGameEntitySystem*, const char* designer_name, CUtlString* resolved_alias); the alias may be null"
+}
+
+signatures {
+  id: "entity-system.create-entity-by-name"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 83 EC ?? 48 8B 0D ?? ?? ?? ?? 41 8B C0"
+  shape: "CEntityInstance* (void* ignored, const char* class_name, int edict); reads the global entity system itself"
+}
+
+signatures {
+  id: "entity-system.execute-queued-creation"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? FF 81 ?? ?? ?? ?? 48 8D 44 24"
+  shape: "void (CGameEntitySystem*)"
+}
+
+signatures {
+  id: "entity-system.queue-spawn-entity"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 56 57 41 56 48 83 EC ?? F7 42"
+  shape: "void (CGameEntitySystem*, CEntityIdentity*, CEntityKeyValues*)"
+}
+
+# The VScript GetVelocity binding. For a MOVETYPE_VPHYSICS entity it reads the
+# first physics body's velocity; for any other, m_vecAbsVelocity.
+signatures {
+  id: "entity.abs-velocity"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 57 48 83 EC 30 80 B9 F5 02 00 00 05"
+  shape: "Vector* GetAbsVelocity(CBaseEntity*, Vector* out)"
+}
+
+# The VScript ApplyAbsVelocityImpulse binding. For a MOVETYPE_VPHYSICS entity
+# it adds the velocity to each physics body; for any other, to m_vecAbsVelocity.
+signatures {
+  id: "entity.apply-abs-velocity-impulse"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 18 56 48 83 EC 50 0F 57 C0"
+  shape: "void ApplyAbsVelocityImpulse(CBaseEntity*, const Vector*)"
+}
+
+# The VScript ApplyLocalAngularVelocityImpulse binding. For a MOVETYPE_VPHYSICS
+# entity it adds the angular velocity to each physics body; for any other, to
+# m_vecAngVelocity.
+signatures {
+  id: "entity.apply-local-angular-velocity-impulse"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 56 48 83 EC 70 F3 0F 10 05 ?? ?? ?? ??"
+  shape: "void ApplyLocalAngularVelocityImpulse(CBaseEntity*, const AngularImpulse*)"
+}
+
+signatures {
+  id: "entity.remove"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 85 C9 74 ? 48 8B D1 48 8B 0D"
+  shape: "void UTIL_Remove(CEntityInstance*); queues removal at the next entity frame"
+}
+
+# The teleport of an entity and its children, which calls this setter and then
+# SetAbsOrigin on the entity. The setter's own body also belongs to two sibling
+# setters, which differ from it only in the scene node call they make.
+signatures {
+  id: "entity.set-abs-angles"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 3B EB 75 ?? 4D 85 F6 74 ?? 49 8B D6 48 8B CB E8 ?? ?? ?? ?? 4D 85 FF 74 ?? 49 8B D7 48 8B CB E8"
+  call_at: 0x10
+  shape: "void SetAbsAngles(CBaseEntity*, const QAngle*)"
+}
+
+# SetAbsOrigin's own entry, which survived build 6861 unchanged where
+# Teleport's call to it moved.
+signatures {
+  id: "entity.set-abs-origin"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 57 48 83 EC 40 48 8B 01 48 8B FA 48 8B D9 FF 90 C0 02 00 00 84 C0 0F 85 ?? 00 00 00 48 8B 8B 70 02 00 00"
+  shape: "void SetAbsOrigin(CBaseEntity*, const Vector*)"
+}
+
+# SetAbsVelocity's own entry, which survived build 6861 unchanged where
+# Teleport's call to it moved.
+signatures {
+  id: "entity.set-abs-velocity"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 81 EC 80 00 00 00 80 B9 F5 02 00 00 05 48 8B FA 48 8B D9 75 74 48 8B"
+  shape: "void SetAbsVelocity(CBaseEntity*, const Vector*)"
+}
+
+signatures {
+  id: "entity.set-move-type"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 41 0F B6 F0 0F B6 EA 48 8B F9 38 91 F3 02 00 00"
+  shape: "void SetMoveType(CBaseEntity*, uint8 move_type, uint8 move_collide)"
+}
+
+signatures {
+  id: "entity.take-damage"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 53 56 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 49 8B D8"
+  shape: "CBaseEntity::TakeDamageOld(CTakeDamageInfo*)"
+}
+
+signatures {
+  id: "game-rules.add-resource"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 57 48 83 EC ?? 48 8B FA 48 8B D9 48 85 C9 74 ?? ?? ?? ?? 74"
+  shape: "adds one resource path to the session manifest"
+}
+
+# The citadel_force_koth_spawn callback: push rsi; sub rsp,30; mov rsi,[rip+disp32].
+signatures {
+  id: "game-rules.current"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 56 48 83 EC 30 48 8B 35 ?? ?? ?? ?? 48 85 F6 0F 84"
+  rip_relative_at: 6
+  shape: "CCitadelGameRules** global loaded by the force-KOTH callback"
+}
+
+# CCitadelGameRules::BuildGameSessionManifest.
+signatures {
+  id: "game-rules.manifest-builder"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B 02"
+  shape: "CCitadelGameRules::BuildGameSessionManifest"
+}
+
+# The hero precache call inside CCitadelGameRules::BuildGameSessionManifest,
+# matched at the call because edits elsewhere in the function move its offset.
+signatures {
+  id: "game-rules.precache-call"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 48 20 48 8D 15 ?? ?? ?? ?? 48 85 C9 4C 8D 44 24 ?? 48 0F 45 D1 48 8D 0D ?? ?? ?? ?? E8"
+  call_at: 0x1E
+  shape: "hero precache helper called by the manifest builder"
+}
+
+# The precache context that the same call passes.
+signatures {
+  id: "game-rules.precache-global"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 48 20 48 8D 15 ?? ?? ?? ?? 48 85 C9 4C 8D 44 24 ?? 48 0F 45 D1 48 8D 0D ?? ?? ?? ?? E8"
+  rip_relative_at: 0x17
+  shape: "hero precache context loaded by the manifest builder"
+}
+
+# The citadel_toggle_server_pause callback.
+signatures {
+  id: "game-rules.refresh-pause"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 20 48 8B 1D ?? ?? ?? ?? 48 85 DB 74 ?? 80 BB ?? ?? ?? ?? 00"
+  call_at: 0x51
+  shape: "void (CCitadelGameRules*); pause-modifier reconciliation"
+}
+
+# The citadel_force_koth_spawn callback: push rsi; sub rsp,30; mov rsi,[rip+disp32].
+signatures {
+  id: "game-rules.start-koth"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 56 48 83 EC 30 48 8B 35 ?? ?? ?? ?? 48 85 F6 0F 84"
+  call_at: 0xcb
+  shape: "void (CCitadelGameRules*); KOTH warning and spawn routine"
+}
+
+# The citadel_toggle_server_pause callback.
+signatures {
+  id: "game-rules.toggle-server-pause"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 20 48 8B 1D ?? ?? ?? ?? 48 85 DB 74 ?? 80 BB ?? ?? ?? ?? 00"
+  shape: "citadel_toggle_server_pause callback"
+}
+
+signatures {
+  id: "hero-definition-manager.get-hero-by-id"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B C1 85 D2 74 04 3B 11 72 03 33 C0 C3 48 8B 40 08 48 63 CA 48 8B 04 C8 C3"
+  shape: "CHeroDefinition* GetHeroById(CHeroDefinitionManager*, unsigned hero_id)"
+}
+
+signatures {
+  id: "hero-definition-manager.get-manager"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 56 41 55 48 83 EC 30 8B DA 48 8B F1 E8"
+  call_at: 0xE
+  shape: "CHeroDefinitionManager* GetManager(); TLS-guarded getter"
+}
+
+signatures {
+  id: "hero-definition-manager.hero-name-to-id"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 57 48 83 EC ?? 49 8B C8"
+  shape: "int* HeroNameToId(CHeroDefinitionManager*, int* out_id, const char* name)"
+}
+
+# The item's imbue, which every item class shares: it records the ability in
+# the item's m_vecImbuedAbilities and applies the item to it.
+signatures {
+  id: "item.imbue"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 85 D2 0F 84 ?? ?? ?? ?? 41 56 41 57 48 83 EC 58 48 8B 82 20 03 00 00 4C 8B F2"
+  shape: "void CCitadel_Item::Imbue(CCitadelBaseAbility* ability)"
+}
+
+signatures {
+  id: "modifier.add"
+  modules: GAME_MODULE_SERVER
+  pattern: "44 89 44 24 ?? 48 89 54 24 ?? 53 55 56 57 41 55"
+  shape: "CModifierProperty::AddModifier"
+}
+
+# modifier_remove uses this property call with a subclass hash, no caster
+# filter, and removal reason 6. The property runs callbacks and replication.
+signatures {
+  id: "modifier.remove"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 20 8B 41 40"
+  shape: "bool CModifierProperty::RemoveModifier(uint32 subclass, CBaseEntity* caster, int reason)"
+}
+
+# A modifier's own deserializer calls this before it changes each networked
+# field.
+signatures {
+  id: "modifier.state-changed"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B D1 45 33 C9 48 8B 0D ?? ?? ?? ?? 41 B8 FF FF FF FF E9 08 00 00 00"
+  shape: "void ModifierStateChanged(CBaseModifier* modifier)"
+}
+
+# The source line stored at +0x1b changes between builds.
+signatures {
+  id: "movement.process"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 70 48 8D 05 ?? ?? ?? ?? 48 C7 44 24 28 ?? ?? 00 00 48 89 44 24 20 4C 8D 44 24 40 0F 10 44 24 20 48 8D 05 ?? ?? ?? ?? 48 8B F2"
+  shape: "ProcessMovement(movement services, CMoveData*)"
+}
+
+signatures {
+  id: "network-transmit.set-state"
+  modules: GAME_MODULE_SERVER
+  pattern: "4C 8B C1 F0 83 A1 80 01 00 00 E3"
+  shape: "CNetworkTransmitComponent::SetTransmitState(component, flags): 4 always, 8 never, 0x10 by PVS"
+}
+
+signatures {
+  id: "pawn.buy-item"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 44 89 44 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 45 0F B6 F1 45 8B F8 48 8B DA 48 8B F9 E8"
+  shape: "CCitadelBaseAbility* CCitadelPlayerPawn::BuyItem(const char* name, uint32 flags, uint8 source)"
+}
+
+signatures {
+  id: "pawn.train-or-upgrade-ability"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 85 D2 0F 84 ?? ?? ?? ?? 55 41 54 48 81 EC ?? ?? ?? ?? 48 8B EA 4C 8B E1 0F B7 92 ?? ?? ?? ?? E8"
+  shape: "void TrainOrUpgradeAbility(CCitadelPlayerPawn* pawn, CCitadelBaseAbility* ability)"
+}
+
+signatures {
+  id: "pawn.add-item"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B F9 49 8B E9 B9"
+  shape: "CCitadelBaseAbility* AddItem(CCitadelPlayerPawn*, const char* name, uint64 upgrade, KeyValues3* extra)"
+}
+
+signatures {
+  id: "pawn.initialize-hero"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 41 56 48 83 EC ?? 0F B6 81"
+  shape: "CCitadelPlayerPawn::InitializeHeroOnPawn"
+}
+
+signatures {
+  id: "pawn.modify-currency"
+  modules: GAME_MODULE_SERVER
+  pattern: "44 89 44 24 ?? 55 56 41 54 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B F1 4D 63 F9"
+  shape: "CCitadelPlayerPawn::ModifyCurrency"
+}
+
+# The souls a pawn's hero needs to reach a level: the hero data's
+# m_unRequiredGold for the level, clamped to the hero's last level, or zero
+# when the pawn has no hero.
+signatures {
+  id: "pawn.required-souls"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 20 8B DA E8 ?? ?? ?? ?? 48 85 C0 74 13 85 DB 7E 0F 8B D3 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 33 C0 48 83 C4 20 5B C3"
+  shape: "int RequiredSouls(CCitadelPlayerPawn*, int level)"
+}
+
+signatures {
+  id: "pawn.reset-hero"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 74 24 ?? 57 48 83 EC 20 0F B6 81 ?? ?? ?? ?? 0F B6 F2"
+  shape: "int64 ResetHero(CCitadelPlayerPawn*, bool reset_abilities)"
+}
+
+# Base pawn ChangeTeam, also used by OnControllerChangedTeam, updates native
+# team lists, networked team and OnTeamChanged without routing back to controller.
+signatures {
+  id: "pawn.change-team"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 6C 24 18 56 48 83 EC 20 48 8B F1 8B EA"
+  shape: "void CBasePlayerPawn::ChangeTeam(int team)"
+}
+
+signatures {
+  id: "pawn.respawn"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 0F B6 FA 48 8B 89 ?? ?? 00 00 48 85 C9"
+  shape: "void Respawn(CCitadelPlayerPawn*, bool force)"
+}
+
+signatures {
+  id: "pawn.select-hero-internal"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 41 54 41 55 41 56 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 8B E1 4C 8B EA"
+  shape: "void SelectHeroInternal(CCitadelPlayerPawn*, CHeroDefinition*)"
+}
+
+signatures {
+  id: "pawn.teleport-client-camera"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8D 6C 24 B9 48 81 EC D0 00 00 00 48 8B 02 49 8B F9 4D 8B D0"
+  shape: "teleports a pawn and its client camera together"
+}
+
+# The prologue alone matches a second function since build 6891, so the
+# pattern ends at TraceShape's frame base, lea rbp,[rsp-2400h].
+signatures {
+  id: "physics.trace-shape"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 56 41 57 48 8D AC 24 00 DC FF FF"
+  shape: "TraceShape(physics, Ray_t*, Vector* start, Vector* end, CTraceFilter*, CGameTrace*)"
+}
+
+# A trace caller: mov [rsp+20],rcx; lea rdx,[rbp+90]; mov rcx,[rip+disp32]; call TraceShape.
+signatures {
+  id: "physics.query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 4C 24 20 48 8D 95 90 00 00 00 48 8B 0D ?? ?? ?? ?? E8"
+  rip_relative_at: 12
+  shape: "CGamePhysicsQueryInterface* global passed to TraceShape"
+}
+
+# The common pickup completion: the direct collection path and the vacuum's
+# arrival both call it with the pickup and its collector; it applies the
+# pickup, possibly to the collector's whole team, then deactivates it.
+signatures {
+  id: "pickup.complete"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 56 41 54 41 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B 81 ?? ?? ?? ?? 45 33 E4 4C 8B F2"
+  shape: "void CompletePickup(CCitadel_Pickup* pickup, CBaseEntity* collector)"
+}
+
+signatures {
+  id: "preparation.damage-gate"
+  modules: GAME_MODULE_SERVER
+  pattern: "80 BE E0 02 00 00 00 0F 84 ?? ?? ?? ?? 4C 89 ?? 24"
+  shape: "TakeDamageOld's m_bTakesDamage test"
+}
+
+signatures {
+  id: "preparation.frozen-input"
+  modules: GAME_MODULE_SERVER
+  pattern: "F6 80 90 03 00 00 20 75 ?? 48 8D 94 24 ?? ?? ?? ?? 48 8B CE E8"
+  shape: "movement setup's FL_FROZEN test before it clears input"
+}
+
+signatures {
+  id: "projectile.contact"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 56 41 55 41 56 48 81 EC ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? 00 4D 8B E9 49 8B E8 4C 8B F2 48 8B F1 0F 85"
+  shape: "void(CCitadelProjectile* projectile, CBaseEntity* hit, const Vector* end, const Vector* normal, const RnCollisionAttr_t* attributes, const Vector* velocity, bool trigger)"
+}
+
+signatures {
+  id: "projectile.impact"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 50 44 8B 91 ?? ?? 00 00 45 33 ?? 41 0F B6 D9"
+  shape: "projectile impact handler"
+}
+
+# sv_fullupdate's callback, which walks the network game server's clients
+# (count at +0x268, elements at +0x270) and calls each one's Await (+0x250).
+# The entry resolves to the global that holds the server.
+signatures {
+  id: "server.clients"
+  modules: GAME_MODULE_ENGINE
+  pattern: "40 56 48 83 EC 20 48 8B 35 ?? ?? ?? ?? 48 85 F6 74 ?? 8B 86 68 02 00 00 48 89 5C 24 30 33 DB 85 C0 7E ?? 48 89 7C 24 38 85 DB 78 ?? 3B D8 7D ?? 48 8B 86 70 02 00 00 48 63 CB 48 8B 3C C8 48 85 FF 74 ?? 48 8B 07 48 8B CF FF 90 50 02 00 00"
+  rip_relative_at: 6
+  shape: "CNetworkGameServer* g_pNetworkGameServer, read by the sv_fullupdate callback"
+}
+
+signatures {
+  id: "server.reply-connection"
+  modules: GAME_MODULE_ENGINE
+  pattern: "48 8B C4 55 41 55 41 56"
+  shape: "CNetworkGameServerBase::ReplyConnection"
+}
+
+signatures {
+  id: "team.ability-query-filter"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 5C 24 50 8B F1 33 FF 48 8B CA 41 8B E8 4C 8B F2 66 C7 43 37 0E 03"
+  shape: "void BuildAbilityQueryFilter(int team, CBaseEntity* caster, uint32 target_types, void*, CTraceFilter* filter); filter+8 includes and +0x10 excludes collision layers"
+}
+
+signatures {
+  id: "team.classify-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 57 48 83 EC 20 4C 89 74 24 ?? 8B FA 4C 8B F1 E8 ?? ?? ?? ?? 41 0F B6 B6 ?? ?? ?? ?? 33 ?? 48 0F BA E0 25"
+  shape: "uint32 ClassifyTarget(CBaseEntity* target, int observer_team); 0x1 friendly hero, 0x100 enemy hero"
+}
+
+signatures {
+  id: "team.collision"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B F9 44 0F B6 F2 33 C9 E8 ?? ?? ?? ?? 48 BD 00 00 00 00 0C 00 00 00"
+  shape: "void SetTeamCollision(CBaseEntity*, bool keep_own_team); false skips the entity's own team layer"
+}
+
+signatures {
+  id: "vdata.lookup-by-hash"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC ?? 89 54 24 ?? 8B D9"
+  shape: "void* LookupVData(int kind, uint32 hash); EDX is the full 32-bit hash"
+}
+
+# The call through which an entity speaks a voice concept, from a kill to the
+# reminder to spend souls that ModifyCurrency raises on each gain. It names
+# the concept, builds the speaker's criteria and lets the response rules pick
+# a line; the low byte of its result reports whether one played.
+signatures {
+  id: "voice.speak"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4C 63 F2 49 8B F1 4D 8B F8 48 8B D9 48 85 C9 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 83 B8 ?? ?? ?? ?? FF 74 ?? 41 8D 46 F7 83 F8 01"
+  shape: "bool Speak(CBaseEntity* speaker, CitadelConcept_t, criteria, filter, output, bool split_by_team)"
+}
+
+# IVEngineServer2 counts IAppSystem's eleven slots, ISource2Engine's seven,
+# then its own declarations (sourcesdk public/eiface.h).
+slots {
+  id: "engine-server.globals"
+  module: "engine2.dll"
+  class_name: "CEngineServer"
+  index: 76
+  pattern: "48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 48 83 C0 58"
+  shape: "CGlobalVars* IVEngineServer2::GetServerGlobals()"
+}
+
+# GetPlayerNetInfo returns the client in the slot's net channel, the pointer
+# at +0x58 of its CServerSideClient, or null for an empty slot.
+slots {
+  id: "engine-server.player-net-info"
+  module: "engine2.dll"
+  class_name: "CEngineServer"
+  index: 41
+  pattern: "48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 85 D2 78 ?? 3B 90 68 02 00 00 7D ?? 48 8B 80 70 02 00 00 48 63 CA 48 8B 04 C8 48 85 C0 74 ?? 48 8B 40 58 C3"
+  shape: "INetChannelInfo* IVEngineServer2::GetPlayerNetInfo(CPlayerSlot slot)"
+}
+
+slots {
+  id: "engine-server.server-command"
+  module: "engine2.dll"
+  class_name: "CEngineServer"
+  index: 45
+  pattern: "48 8B 0D ?? ?? ?? ?? 4C 8B C2"
+  shape: "void IVEngineServer2::ServerCommand(const char* command)"
+}
+
+# DisconnectClient passes the reason and its internal text straight to the
+# slot's client. KickClient, nine entries later, starts with the same short
+# thunk as four other entries, so no entry pattern can tell it apart.
+slots {
+  id: "engine-server.disconnect-client"
+  module: "engine2.dll"
+  class_name: "CEngineServer"
+  index: 88
+  pattern: "48 8B 05 ?? ?? ?? ?? 45 8B D0 48 85 C0"
+  shape: "void IVEngineServer2::DisconnectClient(CPlayerSlot slot, ENetworkDisconnectionReason reason, const char* internal_reason)"
+}
+
+# The pawn overrides GetMaxHealth to evaluate progression and modifiers; the
+# base version reads m_iMaxHealth.
+slots {
+  id: "entity.max-health"
+  module: "server.dll"
+  class_name: "CBaseEntity"
+  index: 181
+  pattern: "8B 81 D4 02 00 00 C3"
+  shape: "int CBaseEntity::GetMaxHealth()"
+}
+
+# NetworkStateChanged follows RequiredEdictIndex in the current Windows ABI;
+# slot 27 writes an entity index to its hidden result.
+slots {
+  id: "entity.network-state-changed"
+  module: "server.dll"
+  class_name: "CBaseEntity"
+  index: 28
+  pattern: "48 8B C4 56 48 81 EC 40 01 00 00"
+  shape: "void CEntityInstance::NetworkStateChanged(const NetworkStateChangedData&)"
+}
+
+slots {
+  id: "entity.teleport"
+  module: "server.dll"
+  class_name: "CBaseEntity"
+  index: 163
+  pattern: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20"
+  shape: "void CBaseEntity::Teleport(const Vector*, const QAngle*, const Vector*)"
+}
+
+slots {
+  id: "game-clients.command"
+  module: "server.dll"
+  class_name: "CSource2GameClients"
+  index: 17
+  pattern: "48 89 74 24 10 57 48 81 EC 80 00 00 00"
+  shape: "void ISource2GameClients::ClientCommand(CPlayerSlot, const CCommand&)"
+}
+
+slots {
+  id: "game-clients.disconnect"
+  module: "server.dll"
+  class_name: "CSource2GameClients"
+  index: 16
+  pattern: "48 89 5C 24 18 48 89 74 24 20"
+  shape: "void ISource2GameClients::ClientDisconnect(CPlayerSlot, ENetworkDisconnectionReason, ...)"
+}
+
+slots {
+  id: "game-clients.fully-connect"
+  module: "server.dll"
+  class_name: "CSource2GameClients"
+  index: 15
+  pattern: "40 53 48 83 EC 30 48 8B 0D ?? ?? ?? ??"
+  shape: "void ISource2GameClients::ClientFullyConnect(CPlayerSlot)"
+}
+
+slots {
+  id: "game-clients.on-connected"
+  module: "server.dll"
+  class_name: "CSource2GameClients"
+  index: 11
+  pattern: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 41 56 48 83 EC 30 48 8B 0D"
+  shape: "void ISource2GameClients::OnClientConnected(CPlayerSlot, const char* name, uint64 xuid, const char* network_id, const char* address, bool fake)"
+}
+
+slots {
+  id: "game-clients.put-in-server"
+  module: "server.dll"
+  class_name: "CSource2GameClients"
+  index: 13
+  pattern: "48 89 5C 24 10 48 89 6C 24 18 56 48 83 EC 30"
+  shape: "void ISource2GameClients::ClientPutInServer(CPlayerSlot, const char*, int, uint64)"
+}
+
+# ISource2GameEntities::CheckTransmit follows the eleven IAppSystem entries
+# and ApplyGameSettings.
+slots {
+  id: "game-entities.check-transmit"
+  module: "server.dll"
+  class_name: "CSource2GameEntities"
+  index: 12
+  pattern: "48 8B C4 4C 89 48 20 44 89 40 18"
+  shape: "void ISource2GameEntities::CheckTransmit(CCheckTransmitInfo**, int, CBitVec&, ...)"
+}
+
+slots {
+  id: "game-event-system.post-event"
+  module: "engine2.dll"
+  class_name: "CGameEventSystem"
+  index: 16
+  pattern: "48 89 5C 24 10 48 89 74 24 18"
+  shape: "void IGameEventSystem::PostEventAbstract(CSplitScreenSlot, bool, int, const uint64*, INetworkMessageInternal*, const CNetMessage*, unsigned long, NetChannelBufType_t)"
+}
+
+slots {
+  id: "game-server.game-frame"
+  module: "server.dll"
+  class_name: "CSource2Server"
+  index: 20
+  pattern: "48 89 5C 24 20 88 54 24 10"
+  shape: "void ISource2Server::GameFrame(bool simulating, bool first_tick, bool last_tick)"
+}
+
+# The game holds a disconnected human's client in its slot for their reconnect
+# while the client's reservation (CServerSideClient +0x9c) is set: Disconnect
+# then keeps its address, and only the same player can take the slot. This
+# writes the reservation as !released for a human client (0 or 1) and leaves a
+# fake client's (2) alone.
+slots {
+  id: "network-game-server.set-client-released"
+  module: "engine2.dll"
+  class_name: "CNetworkGameServer"
+  index: 52
+  pattern: "85 D2 78 ?? 3B 91 68 02 00 00 7D ?? 48 8B 81 70 02 00 00 4C 63 CA 4A 8B 14 C8 8B 8A 9C 00 00 00"
+  shape: "void INetworkGameServer::SetClientReleased(CPlayerSlot slot, bool released)"
+}
+
+# The Deadlock SDK's public/iserver.h declares Shutdown fifth.
+slots {
+  id: "network-game-server.shutdown"
+  module: "engine2.dll"
+  class_name: "CNetworkGameServer"
+  index: 4
+  pattern: "40 55 48 83 EC 20 80 3D ?? ?? ?? ?? 00"
+  shape: "void INetworkGameServer::Shutdown()"
+}
+
+# INetChannelInfo declares GetTimeSinceLastReceived twenty-first (sourcesdk
+# public/inetchannelinfo.h). CNetChan returns the net time less the time of
+# the last packet it received, at least zero. Slot 4 has the same body with
+# a field 16 bytes higher, so only the field offset tells the two apart, and
+# the pattern keeps it: a CNetChan layout change needs a new pattern.
+slots {
+  id: "net-channel.time-since-last-received"
+  module: "networksystem.dll"
+  class_name: "CNetChan"
+  index: 20
+  pattern: "F2 0F 10 05 ?? ?? ?? ?? 0F 57 C9 F2 0F 5C 81 E0 8E 00 00 66 0F 5A C0 F3 0F 5F C1 C3"
+  shape: "float INetChannelInfo::GetTimeSinceLastReceived()"
+}
+# Since game build 6711 a message serializer is a plain record, and
+# INetworkMessages serializes and parses messages (sourcesdk
+# networksystem/inetworkmessages.h).
+slots {
+  id: "network-messages.find-by-id"
+  module: "networksystem.dll"
+  class_name: "CNetworkMessages"
+  index: 27
+  pattern: "48 89 5C 24 18 48 89 6C 24 20 56"
+  shape: "INetworkMessageInternal* INetworkMessages::FindNetworkMessageById(int)"
+}
+
+slots {
+  id: "network-messages.serialize"
+  module: "networksystem.dll"
+  class_name: "CNetworkMessages"
+  index: 4
+  pattern: "48 89 5C 24 18 56 48 83 EC 40"
+  shape: "bool INetworkMessages::SerializeAbstract(bf_write&, INetworkMessageInternal*, const CNetMessage*)"
+}
+
+slots {
+  id: "network-messages.unserialize"
+  module: "networksystem.dll"
+  class_name: "CNetworkMessages"
+  index: 3
+  pattern: "48 8B C4 53 48 81 EC ?? ?? ?? ?? 48 89 68 08"
+  shape: "bool INetworkMessages::UnserializeAbstract(bf_read&, INetworkMessageInternal*, CNetMessage*)"
+}
+
+slots {
+  id: "network-server-service.game-server"
+  module: "engine2.dll"
+  class_name: "CNetworkServerService"
+  index: 23
+  pattern: "48 8B 81 50 01 00 00 C3"
+  shape: "INetworkGameServer* INetworkServerService::GetIGameServer()"
+}
+
+slots {
+  id: "network-server-service.startup-server"
+  module: "engine2.dll"
+  class_name: "CNetworkServerService"
+  index: 26
+  pattern: "48 8B C4 55 57 41 57 48 83 EC 60"
+  shape: "void INetworkServerService::StartupServer(const GameSessionConfiguration_t&, ...)"
+}
+
+# The pawn's reaction to its controller's team change. While the controller
+# lets team changes strip the hero (it does except inside the change that keeps
+# the hero), it removes the pawn's abilities and items through UTIL_Remove,
+# clears its hero and respawns it empty, as the clearhero command does.
+slots {
+  id: "pawn.team-changed"
+  module: "server.dll"
+  class_name: "CCitadelPlayerPawn"
+  index: 107
+  pattern: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 41 8B F8 48 8B D9 E8 ?? ?? ?? ?? 33 D2 48 8B CB E8 ?? ?? ?? ?? 48 8D 8B ?? ?? 00 00 E8"
+  shape: "void CCitadelPlayerPawn::OnTeamChanged(int old_team, int new_team)"
+}
+
+slots {
+  id: "player-controller.change-team"
+  module: "server.dll"
+  class_name: "CBasePlayerController"
+  index: 105
+  pattern: "40 55 56 41 57 48 8B EC"
+  shape: "void CBasePlayerController::ChangeTeam(int team)"
+}
+
+# CheckTransmit asks each player's controller where that player sees from.
+# CCitadelPlayerController answers with the abs origin of the entity a
+# MODIFIER_VALUE_CAMERA_TARGET_OVERRIDE modifier on the pawn names, or else
+# the pawn's eye position, and the engine tests visibility from there.
+slots {
+  id: "player-controller.view-origin"
+  module: "server.dll"
+  class_name: "CCitadelPlayerController"
+  index: 250
+  pattern: "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 48 8B F0"
+  shape: "Vector* CCitadelPlayerController::GetViewOrigin(Vector* out)"
+}
+
+# ISchemaSystem appends FindTypeScopeForModule after IAppSystem's eleven
+# slots; ISchemaSystemTypeScope declares FindDeclaredClass third and
+# FindDeclaredEnum fourth.
+slots {
+  id: "schema-system.find-type-scope"
+  module: "schemasystem.dll"
+  class_name: "CSchemaSystem"
+  index: 13
+  pattern: "48 89 5C 24 10 48 89 74 24 18"
+  shape: "CSchemaSystemTypeScope* ISchemaSystem::FindTypeScopeForModule(const char*, int*)"
+}
+
+slots {
+  id: "schema-type-scope.find-declared-class"
+  module: "schemasystem.dll"
+  class_name: "CSchemaSystemTypeScope"
+  index: 2
+  pattern: "40 53 48 83 EC 20 48 8B 01 48 8B DA 49 8B D0 FF 90 C8 00 00 00"
+  shape: "SchemaClassInfoData_t* ISchemaSystemTypeScope::FindDeclaredClass(const char*)"
+}
+
+slots {
+  id: "schema-type-scope.find-declared-enum"
+  module: "schemasystem.dll"
+  class_name: "CSchemaSystemTypeScope"
+  index: 3
+  pattern: "40 53 48 83 EC 20 48 8B 01 48 8B DA 49 8B D0 FF 90 D8 00 00 00"
+  shape: "SchemaEnumInfoData_t* ISchemaSystemTypeScope::FindDeclaredEnum(const char*)"
+}
+
+# The engine registers this method for clc_RespondCvarValue through a delegate
+# thunk that jumps to the table's +0x130 entry. Deadlock's entry is the shared
+# stub that returns true, and it is the only entry of the table that starts
+# with that stub, so ClientConvarQueries hooks it only while it still is.
+slots {
+  id: "server-side-client.respond-cvar-value"
+  module: "engine2.dll"
+  class_name: "CServerSideClient"
+  index: 38
+  pattern: "B0 01 C3"
+  shape: "bool CServerSideClient::ProcessRespondCvarValue(const CNetMessagePB<clc_RespondCvarValue, CCLCMsg_RespondCvarValue>&)"
+}
