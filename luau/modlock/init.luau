@@ -7912,6 +7912,30 @@ local landeds: { (landing: LandedEvent) -> () } = {}
 local settingChanges: { (player: Player, key: string, value: string) -> () } = {}
 local languageChanges: { (player: Player, language: string) -> () } = {}
 
+-- asked holds the events the mod asked the host for, or nil before it starts.
+local asked: StartResult? = nil
+
+-- askedForModifier reports whether the mod asked for the modifier event of a
+-- name, or returns nil before it starts.
+local function askedForModifier(name: string): boolean?
+	if not asked then
+		return nil
+	end
+	return table.find(asked.modifierEvents or {}, name) ~= nil
+end
+
+-- warnLate logs that a handler registered with the named function never runs.
+-- The host sends some events only to a mod that asks for them, and it asks
+-- once, as the mod starts. sent is whether the mod asked for this handler's
+-- event, or nil before the start.
+local function warnLate(name: string, sent: boolean?)
+	if sent == false then
+		modlock.log(
+			name .. " was called after the mod started and has no effect: call it as the mod loads or in onStart"
+		)
+	end
+end
+
 -- roster is the player list the host last reported, or nil before one.
 local roster: { Connection }? = nil
 
@@ -8885,12 +8909,14 @@ end
 -- onDamage calls handler before each hit lands, so it can block the hit or
 -- change its damage. Later handlers see the earlier ones' amount.
 function modlock.onDamage(handler: (hit: DamageEvent) -> DamageResult?)
+	warnLate("onDamage", asked and asked.damage)
 	table.insert(damages, handler)
 end
 
 -- onChat calls handler with each chat line a player writes, commands
 -- included, on the next server frame.
 function modlock.onChat(handler: (line: ChatEvent) -> ())
+	warnLate("onChat", asked and asked.chat)
 	table.insert(chats, handler)
 end
 
@@ -8898,6 +8924,7 @@ end
 -- are ready: a human who finished joining, a bot once added, and at start
 -- each player already in the game.
 function modlock.onPlayerJoin(handler: (joined: PlayerJoinedEvent) -> ())
+	warnLate("onPlayerJoin", asked and asked.joins)
 	table.insert(joins, handler)
 end
 
@@ -8906,6 +8933,7 @@ end
 -- hero and controller stay in the game, and onPlayerReturn follows if they
 -- come back, so keep their seat as it stands rather than clear it.
 function modlock.onPlayerAway(handler: (away: PlayerAwayEvent) -> ())
+	warnLate("onPlayerAway", asked and asked.joins)
 	table.insert(aways, handler)
 end
 
@@ -8913,6 +8941,7 @@ end
 -- their seat and finishes joining again, with the same Player, generation and
 -- hero they left.
 function modlock.onPlayerReturn(handler: (returned: PlayerReturnedEvent) -> ())
+	warnLate("onPlayerReturn", asked and asked.joins)
 	table.insert(returns, handler)
 end
 
@@ -8925,6 +8954,7 @@ end
 -- and takes the controller off its team, so the mod need not clear them. A
 -- player the mod stops serving leaves too, with disconnected false.
 function modlock.onPlayerLeave(handler: (left: PlayerLeftEvent) -> ())
+	warnLate("onPlayerLeave", asked and asked.joins)
 	table.insert(leaves, handler)
 end
 
@@ -9047,6 +9077,7 @@ local spawnedAt: { [number]: number } = {}
 -- does not promise. The library hears it from the game's PLAYER_RESPAWNED
 -- event, before the frame handlers run.
 function modlock.onSpawn(handler: (player: Player, pawn: Pawn) -> ())
+	warnLate("onSpawn", askedForModifier(respawnedEvent))
 	table.insert(spawns, handler)
 end
 
@@ -9074,11 +9105,13 @@ end
 -- The handler runs inside the server's ping, so it decides at once and defers
 -- other work to a frame.
 function modlock.onPing(handler: (ping: PingEvent) -> PingResult?)
+	warnLate("onPing", asked and asked.pings)
 	table.insert(pings, handler)
 end
 
 -- onDamaged calls handler on the frame after each hit lands.
 function modlock.onDamaged(handler: (hit: DamagedEvent) -> ())
+	warnLate("onDamaged", asked and asked.damaged)
 	table.insert(damageds, handler)
 end
 
@@ -9086,6 +9119,7 @@ end
 -- next frame. The kill names both entities and the player of each: a slot of
 -- -1 is a unit's, or a hazard's for the attacker.
 function modlock.onKill(handler: (kill: KillEvent) -> ())
+	warnLate("onKill", asked and asked.kills)
 	table.insert(kills, handler)
 end
 
@@ -9096,24 +9130,28 @@ end
 -- The heal names the entity healed, the healer and ability when the game
 -- names them, and the player of each: a slot of -1 is a unit's, or no one's.
 function modlock.onHeal(handler: (heal: HealEvent) -> ())
+	warnLate("onHeal", asked and asked.heals)
 	table.insert(heals, handler)
 end
 
 -- onLevelChange calls handler as each hero reaches a new level, before the
 -- next frame.
 function modlock.onLevelChange(handler: (change: LevelEvent) -> ())
+	warnLate("onLevelChange", asked and asked.levels)
 	table.insert(levels, handler)
 end
 
 -- onMelee calls handler after each melee swing, before the next frame, with
 -- whether it was heavy and the entities it struck, none for a miss.
 function modlock.onMelee(handler: (swing: MeleeEvent) -> ())
+	warnLate("onMelee", asked and asked.melees)
 	table.insert(melees, handler)
 end
 
 -- onParry calls handler after each parry that catches a melee swing, before
 -- the next frame, naming the hero that parried and the attacker it caught.
 function modlock.onParry(handler: (parry: ParryEvent) -> ())
+	warnLate("onParry", asked and asked.parries)
 	table.insert(parries, handler)
 end
 
@@ -9121,6 +9159,7 @@ end
 -- the next frame: a hero's abilities and the items a player activates, at
 -- the moment the cast takes effect.
 function modlock.onAbilityCast(handler: (cast: AbilityCastEvent) -> ())
+	warnLate("onAbilityCast", asked and asked.casts)
 	table.insert(abilityCasts, handler)
 end
 
@@ -9129,6 +9168,7 @@ end
 -- or PLAYER_RESPAWNED, before the next frame. Register before the mod
 -- starts. A name the running game lacks is logged once and never fires.
 function modlock.onModifierEvent(name: string, handler: (event: ModifierFiredEvent) -> ())
+	warnLate("onModifierEvent", askedForModifier(name))
 	local named = modifierEvents[name] or {}
 	table.insert(named, handler)
 	modifierEvents[name] = named
@@ -9181,7 +9221,7 @@ local handlers: ModHandlers = {
 		end
 
 		-- Timers run from frames, so the library always takes them.
-		return {
+		local result: StartResult = {
 			frames = true,
 			damage = #damages ~= 0,
 			damaged = #damageds ~= 0,
@@ -9196,6 +9236,8 @@ local handlers: ModHandlers = {
 			pings = #pings ~= 0,
 			modifierEvents = watched,
 		}
+		asked = result
+		return result
 	end,
 
 	frame = function(event)

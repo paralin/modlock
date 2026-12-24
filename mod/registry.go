@@ -14,6 +14,7 @@ import (
 // Host entries and registrations run on the same serial frame thread, so a
 // Registry does not synchronize callers.
 type Registry struct {
+	subscription
 	playerEvents
 	combatEvents
 	uiEvents
@@ -33,6 +34,34 @@ type Registry struct {
 	worlds handlerList[string]
 	// npcRestores hear each RestoreNpcs end, with why it failed or nil.
 	npcRestores handlerList[error]
+}
+
+// subscription holds the events the mod asked the host for.
+type subscription struct {
+	// asked is Start's answer, or nil before the mod starts.
+	asked *StartResult
+}
+
+// misses reports whether the mod started without asking for the event that
+// wants reads, so the host never sends it.
+func (s subscription) misses(wants func(*StartResult) bool) bool {
+	return s.asked != nil && !wants(s.asked)
+}
+
+// warnLate logs that a handler registered with the named function never runs,
+// when the mod misses its event.
+func (s subscription) warnLate(name string, wants func(*StartResult) bool) {
+	if s.misses(wants) {
+		Log(name, " was called after the mod started and has no effect: call it from init or in OnStart")
+	}
+}
+
+// wantsModifier returns a reader of whether the mod asked for the modifier
+// event of a name.
+func wantsModifier(name string) func(*StartResult) bool {
+	return func(asked *StartResult) bool {
+		return slices.Contains(asked.GetModifierEvents(), name)
+	}
 }
 
 // handlerList holds one event's handlers in registration order.
@@ -85,7 +114,10 @@ func (r *Registry) OnStart(handler func(args []string)) { r.starts.add(handler) 
 func (r *Registry) OnFrame(handler func(f *FrameEvent)) { r.frames.add(handler) }
 
 // OnChat registers a handler of each chat line.
-func (r *Registry) OnChat(handler func(line *ChatEvent)) { r.chats.add(handler) }
+func (r *Registry) OnChat(handler func(line *ChatEvent)) {
+	r.warnLate("OnChat", (*StartResult).GetChat)
+	r.chats.add(handler)
+}
 
 // OnWorld registers a handler of each world that loads.
 func (r *Registry) OnWorld(handler func(mapName string)) { r.worlds.add(handler) }
@@ -100,7 +132,7 @@ func (r *Registry) Start(event *StartEvent) (*StartResult, error) {
 	_ = r.starts.run(event.GetArgs())
 
 	// Timers run from frames, so the library always takes them.
-	return &StartResult{
+	asked := &StartResult{
 		Frames:  true,
 		Damage:  len(r.damages) != 0,
 		Damaged: len(r.damageds) != 0,
@@ -115,7 +147,12 @@ func (r *Registry) Start(event *StartEvent) (*StartResult, error) {
 		Pings:   len(r.pings) != 0,
 
 		ModifierEvents: r.modifierEvents(),
-	}, nil
+	}
+
+	// Keep the answer where each group of handlers registers, so a handler
+	// added from now on can tell that its event never comes.
+	r.asked, r.playerEvents.asked, r.combatEvents.asked = asked, asked, asked
+	return asked, nil
 }
 
 // modifierEvents names the modifier events the mod's handlers watch. Spawns
@@ -177,6 +214,8 @@ func (r *Registry) Serve(event *ServiceCall) (*ServiceReply, error) {
 
 // playerEvents holds the handlers of what players do and of their seats.
 type playerEvents struct {
+	subscription
+
 	// joins hear each player who finishes joining.
 	joins handlerList[*PlayerJoinedEvent]
 	// aways hear each joined human whose client disconnects.
@@ -202,24 +241,37 @@ type playerEvents struct {
 }
 
 // OnPlayerJoin registers a handler of each player who joins.
-func (e *playerEvents) OnPlayerJoin(handler func(joined *PlayerJoinedEvent)) { e.joins.add(handler) }
+func (e *playerEvents) OnPlayerJoin(handler func(joined *PlayerJoinedEvent)) {
+	e.warnLate("OnPlayerJoin", (*StartResult).GetJoins)
+	e.joins.add(handler)
+}
 
 // OnPlayerAway registers a handler of each player who goes away.
-func (e *playerEvents) OnPlayerAway(handler func(away *PlayerAwayEvent)) { e.aways.add(handler) }
+func (e *playerEvents) OnPlayerAway(handler func(away *PlayerAwayEvent)) {
+	e.warnLate("OnPlayerAway", (*StartResult).GetJoins)
+	e.aways.add(handler)
+}
 
 // OnPlayerReturn registers a handler of each away player who returns.
 func (e *playerEvents) OnPlayerReturn(handler func(returned *PlayerReturnedEvent)) {
+	e.warnLate("OnPlayerReturn", (*StartResult).GetJoins)
 	e.returns.add(handler)
 }
 
 // OnPlayerLeave registers a handler of each player who leaves.
-func (e *playerEvents) OnPlayerLeave(handler func(left *PlayerLeftEvent)) { e.leaves.add(handler) }
+func (e *playerEvents) OnPlayerLeave(handler func(left *PlayerLeftEvent)) {
+	e.warnLate("OnPlayerLeave", (*StartResult).GetJoins)
+	e.leaves.add(handler)
+}
 
 // OnPlayers registers a handler of each player list.
 func (e *playerEvents) OnPlayers(handler func(players []*Connection)) { e.rosters.add(handler) }
 
 // OnSpawn registers a handler of each hero that enters play.
-func (e *playerEvents) OnSpawn(handler func(Player, *Pawn)) { e.spawns = append(e.spawns, handler) }
+func (e *playerEvents) OnSpawn(handler func(Player, *Pawn)) {
+	e.warnLate("OnSpawn", wantsModifier(respawnedEvent))
+	e.spawns = append(e.spawns, handler)
+}
 
 // OnInput registers a handler of each watched button's press and release.
 func (e *playerEvents) OnInput(handler func(p Player, pressed, released uint64)) {
@@ -251,6 +303,7 @@ func (e *playerEvents) OnPlayerLanguageChanged(handler func(p Player, language s
 
 // OnPing registers a handler that answers each ping.
 func (e *playerEvents) OnPing(handler func(ping *PingEvent) *PingResult) {
+	e.warnLate("OnPing", (*StartResult).GetPings)
 	e.pings = append(e.pings, handler)
 }
 
@@ -323,6 +376,8 @@ func (e *playerEvents) Ping(event *PingEvent) (*PingResult, error) {
 
 // combatEvents holds the handlers of hits, abilities and projectiles.
 type combatEvents struct {
+	subscription
+
 	// damages answer each hit before it lands.
 	damages []func(*DamageEvent) *DamageResult
 	// damageds hear each hit that landed.
@@ -351,32 +406,55 @@ type combatEvents struct {
 
 // OnDamage registers a handler that answers each hit before it lands.
 func (e *combatEvents) OnDamage(handler func(hit *DamageEvent) *DamageResult) {
+	e.warnLate("OnDamage", (*StartResult).GetDamage)
 	e.damages = append(e.damages, handler)
 }
 
 // OnDamaged registers a handler of each hit that landed.
-func (e *combatEvents) OnDamaged(handler func(hit *DamagedEvent)) { e.damageds.add(handler) }
+func (e *combatEvents) OnDamaged(handler func(hit *DamagedEvent)) {
+	e.warnLate("OnDamaged", (*StartResult).GetDamaged)
+	e.damageds.add(handler)
+}
 
 // OnKill registers a handler of each kill.
-func (e *combatEvents) OnKill(handler func(kill *KillEvent)) { e.kills.add(handler) }
+func (e *combatEvents) OnKill(handler func(kill *KillEvent)) {
+	e.warnLate("OnKill", (*StartResult).GetKills)
+	e.kills.add(handler)
+}
 
 // OnAbilityCast registers a handler of each ability cast.
-func (e *combatEvents) OnAbilityCast(handler func(cast *AbilityCastEvent)) { e.casts.add(handler) }
+func (e *combatEvents) OnAbilityCast(handler func(cast *AbilityCastEvent)) {
+	e.warnLate("OnAbilityCast", (*StartResult).GetCasts)
+	e.casts.add(handler)
+}
 
 // OnHeal registers a handler of each heal.
-func (e *combatEvents) OnHeal(handler func(heal *HealEvent)) { e.heals.add(handler) }
+func (e *combatEvents) OnHeal(handler func(heal *HealEvent)) {
+	e.warnLate("OnHeal", (*StartResult).GetHeals)
+	e.heals.add(handler)
+}
 
 // OnLevelChange registers a handler of each level a hero reaches.
-func (e *combatEvents) OnLevelChange(handler func(change *LevelEvent)) { e.levels.add(handler) }
+func (e *combatEvents) OnLevelChange(handler func(change *LevelEvent)) {
+	e.warnLate("OnLevelChange", (*StartResult).GetLevels)
+	e.levels.add(handler)
+}
 
 // OnMelee registers a handler of each melee swing.
-func (e *combatEvents) OnMelee(handler func(swing *MeleeEvent)) { e.melees.add(handler) }
+func (e *combatEvents) OnMelee(handler func(swing *MeleeEvent)) {
+	e.warnLate("OnMelee", (*StartResult).GetMelees)
+	e.melees.add(handler)
+}
 
 // OnParry registers a handler of each parry.
-func (e *combatEvents) OnParry(handler func(parry *ParryEvent)) { e.parries.add(handler) }
+func (e *combatEvents) OnParry(handler func(parry *ParryEvent)) {
+	e.warnLate("OnParry", (*StartResult).GetParries)
+	e.parries.add(handler)
+}
 
 // OnModifierEvent registers a handler of the game's modifier event of a name.
 func (e *combatEvents) OnModifierEvent(name string, handler func(event *ModifierFiredEvent)) {
+	e.warnLate("OnModifierEvent", wantsModifier(name))
 	if e.modifiers == nil {
 		e.modifiers = map[string]handlerList[*ModifierFiredEvent]{}
 	}

@@ -42,6 +42,7 @@ import {
   impacts,
   inputs,
   joins,
+  keepAsked,
   kills,
   landeds,
   languageChanges,
@@ -54,6 +55,7 @@ import {
   parries,
   pings,
   restoreds,
+  respawnedEvent,
   returns,
   services,
   settingChanges,
@@ -61,9 +63,6 @@ import {
   starts,
   worlds,
 } from './registry.js'
-
-/** respawnedEvent is the game's modifier event for a hero entering play. */
-const respawnedEvent = 'PLAYER_RESPAWNED'
 
 /** frameCount counts frames, so spawnedAt can tell one frame's events apart. */
 let frameCount = 0
@@ -99,7 +98,7 @@ export const handlers: ModHandlers = {
     // Frames also fade the notices toast shows, so the library always takes
     // them. Joins and leaves also start and clear what the library shows
     // each player, so it takes them too.
-    return {
+    return keepAsked({
       frames: true,
       damage: damages.length !== 0,
       damaged: damageds.length !== 0,
@@ -118,7 +117,7 @@ export const handlers: ModHandlers = {
           ...(spawns.length !== 0 ? [respawnedEvent] : []),
         ]),
       ],
-    }
+    })
   },
 
   frame(event) {
