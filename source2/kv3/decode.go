@@ -212,6 +212,8 @@ func (l *Limit) decode4(data []byte) (any, error) {
 	if !ok || stringsAt > len(buffer) {
 		return nil, errTruncated
 	}
+
+	// Read the strings, which leave the types behind them.
 	d.current = &main
 	stringCount := int(int32(d.u32()))
 	rest := lanes{buffer[stringsAt:]}

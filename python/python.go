@@ -77,12 +77,13 @@ func Node(ctx context.Context) (string, error) {
 		unpack = fetch.Unzip
 	}
 
-	// Unpack the executable into the cache, once its checksum matches.
+	// Install it in the cache.
 	dir, err := fetch.Cache("node", NodeVersion)
 	if err != nil {
 		return "", err
 	}
 	err = fetch.Install(dir, func(staging string) error {
+		// Download the release and check it.
 		downloaded := staging + filepath.Ext(archive)
 		url := "https://nodejs.org/dist/v" + NodeVersion + "/" + archive
 		if err := fetch.File(ctx, url, downloaded); err != nil {
@@ -91,6 +92,8 @@ func Node(ctx context.Context) (string, error) {
 		if err := fetch.Verify(downloaded, release.sum); err != nil {
 			return err
 		}
+
+		// Keep only the executable.
 		return unpack(downloaded, name, filepath.Join(staging, executable))
 	})
 	if err != nil {

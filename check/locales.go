@@ -192,6 +192,7 @@ func ParseLocaleCatalog(data []byte) (map[string]string, error) {
 
 // readLocaleKey reads the next key of the object dec is in.
 func readLocaleKey(dec *json.Decoder) (string, error) {
+	// Take the next token, which must be text.
 	tok, err := dec.Token()
 	if err != nil {
 		return "", errors.Wrap(err, "parse JSON key")
@@ -200,6 +201,8 @@ func readLocaleKey(dec *json.Decoder) (string, error) {
 	if !ok {
 		return "", errors.New("JSON object key must be a string")
 	}
+
+	// Refuse text that names no message.
 	return key, LocaleKey(key)
 }
 
@@ -285,10 +288,13 @@ type LocaleFinding struct {
 // CompareLocales compares every non-"en" catalog against "en" in deterministic
 // locale and key order. When "en" is absent, it returns no findings.
 func CompareLocales(catalogs map[string]map[string]string) []LocaleFinding {
+	// Everything compares against English.
 	base, ok := catalogs["en"]
 	if !ok {
 		return nil
 	}
+
+	// Compare each other catalog, in order of its tag.
 	var findings []LocaleFinding
 	keys := slices.Sorted(maps.Keys(base))
 	for _, tag := range slices.Sorted(maps.Keys(catalogs)) {

@@ -58,10 +58,13 @@ type service struct {
 
 // get answers Get.
 func (s *service) get(payload []byte) ([]byte, error) {
+	// Read the request.
 	req := &persistpb.GetRequest{}
 	if err := decode("Get", payload, req); err != nil {
 		return nil, err
 	}
+
+	// Answer with the record it names.
 	record, err := s.record(req.GetType(), req.GetKey(), req.GetPlayer(), req.GetGeneration())
 	if err != nil {
 		return nil, err
@@ -98,6 +101,7 @@ func (s *service) getMany(payload []byte) ([]byte, error) {
 
 // update answers Update.
 func (s *service) update(payload []byte) ([]byte, error) {
+	// Read the request, and find whose record it changes.
 	req := &persistpb.UpdateRequest{}
 	if err := decode("Update", payload, req); err != nil {
 		return nil, err
@@ -106,6 +110,8 @@ func (s *service) update(payload []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Apply the change, and answer with the record as it now is.
 	record, repeated, err := s.store.Update(steamID, recordType, req.GetOps(), req.GetUpdateKey())
 	if err != nil {
 		return nil, err

@@ -129,6 +129,7 @@ func (d *devServer) close() {
 
 // registerServer adds the tools that act on the mod and its server.
 func (t *Tools) registerServer(server *mcp.Server) {
+	// Build a mod and run it.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "mod_build", Title: "Build mod",
 		Description: "Check and build a mod project without running it. Returns the problems found, each with its file and line.",
@@ -148,6 +149,8 @@ func (t *Tools) registerServer(server *mcp.Server) {
 		Description: "Build the running project again and replace the running mod with the result, keeping the server and its players. " +
 			"A failed build leaves the old one running. Returns once the new build started or failed.",
 	}, t.modReload)
+
+	// Read what it does, and act in it.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "mod_log", Title: "Read mod log", ReadOnly: true,
 		Description: "Read what happened in the dev server, newest last: the mod's log lines, starts, failures, messages shown to " +

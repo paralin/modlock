@@ -75,6 +75,7 @@ const closeWait = 5 * time.Second
 // Close gives the client back its settings and disconnects from it, leaving it
 // running, and stops the dev server. End the calls in progress first.
 func (t *Tools) Close() {
+	// Each may wait for a call still in progress, so close both at once.
 	var closing sync.WaitGroup
 	closing.Go(t.client.close)
 	closing.Go(t.server.close)

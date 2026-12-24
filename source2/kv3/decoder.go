@@ -44,6 +44,7 @@ type decoder struct {
 // sizes of its blobs after them. It returns what follows the end marker: the
 // packed sizes of an LZ4 payload's blocks.
 func (d *decoder) readTail(buffer []byte, typesAt, typesEnd, blobs int) ([]byte, error) {
+	// The end marker follows the sizes.
 	endAt := typesEnd + 4*blobs
 	if blobs < 0 || typesEnd < typesAt || endAt+4 > len(buffer) {
 		return nil, errTruncated
@@ -51,6 +52,8 @@ func (d *decoder) readTail(buffer []byte, typesAt, typesEnd, blobs int) ([]byte,
 	if binary.LittleEndian.Uint32(buffer[endAt:]) != end {
 		return nil, errors.New("KeyValues3 data has no end marker")
 	}
+
+	// Keep the types and the sizes for root to read.
 	d.types, d.blobs = buffer[typesAt:typesEnd], buffer[typesEnd:endAt]
 	return buffer[endAt+4:], nil
 }
@@ -117,9 +120,12 @@ func (d *decoder) u64() uint64 {
 // length reads a string id or container length, which always come from the
 // main lanes, from the 1-byte lane when short or the 4-byte lane.
 func (d *decoder) length(short bool) int {
+	// Read from the main lanes, then go back to the current ones.
 	saved := d.current
 	d.current = d.main
 	defer func() { d.current = saved }()
+
+	// A short one takes one byte.
 	if short {
 		return int(d.u8())
 	}
@@ -180,10 +186,13 @@ func (d *decoder) pop(table *[]byte) int {
 
 // blob reads the next blob's size and takes its bytes from the payload.
 func (d *decoder) blob() Blob {
+	// Keep the size of a blob whose bytes are missing.
 	size := d.pop(&d.blobs)
 	if size < 0 || size > len(d.payload) {
 		return Blob{Size: size}
 	}
+
+	// Take the bytes, capped so an append does not reach the next blob's.
 	data := d.payload[:size:size]
 	d.payload = d.payload[size:]
 	return Blob{Size: size, Data: data}

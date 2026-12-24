@@ -41,6 +41,8 @@ func Mount(source []byte, name string, paths ...string) ([]byte, error) {
 	if bytes.Contains(source, []byte("\r\n")) {
 		newline = "\r\n"
 	}
+
+	// Name the paths between the block's markers, then the roles they take.
 	begin, end := markers(name)
 	line := newline + "\t\t\t"
 	var block strings.Builder

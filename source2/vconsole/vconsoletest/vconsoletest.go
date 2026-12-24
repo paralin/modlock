@@ -252,10 +252,13 @@ func (g *Game) list(entries []any) {
 
 // print sends one log line.
 func (g *Game) print(channel string, severity vconsole.Severity, text string) {
+	// Name the channel, the severity and a time.
 	payload := make([]byte, 28)
 	binary.BigEndian.PutUint32(payload, vconsole.ChannelID(channel))
 	binary.BigEndian.PutUint32(payload[8:], uint32(severity))
 	binary.BigEndian.PutUint32(payload[16:], 1234)
+
+	// The text ends in a zero byte.
 	g.send(vconsole.TagPrint, g.Version, append(payload, text+"\n\x00"...))
 }
 

@@ -68,10 +68,13 @@ func (s *Session) Screenshot(ctx context.Context, frames int) (*Screenshot, erro
 
 // PNG returns the picture encoded as a PNG.
 func (s *Screenshot) PNG() ([]byte, error) {
+	// Read the game's own picture.
 	picture, err := jpeg.Decode(bytes.NewReader(s.JPEG))
 	if err != nil {
 		return nil, errors.Wrap(err, "decode the game's picture")
 	}
+
+	// Write it again as a PNG.
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, picture); err != nil {
 		return nil, errors.Wrap(err, "encode the picture")

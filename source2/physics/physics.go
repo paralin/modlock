@@ -94,10 +94,13 @@ func (p *Physics) Shapes(fn func(Shape)) int {
 // pose returns the bind pose of the part at index, or nil when it has no
 // whole one.
 func (p *Physics) pose(index int) []float64 {
+	// A part past the list has none.
 	poses := kv3.List(p.data["m_bindPose"])
 	if index >= len(poses) {
 		return nil
 	}
+
+	// A pose is a matrix of three rows of four.
 	pose := numbers(poses[index])
 	if len(pose) != 12 {
 		return nil

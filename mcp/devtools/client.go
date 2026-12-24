@@ -179,6 +179,7 @@ func (g *gameClient) act(ctx context.Context) (*vconsole.Session, func(), error)
 
 // registerClient adds the tools that act on the game's client.
 func (t *Tools) registerClient(server *mcp.Server) {
+	// Reach a client.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "client_launch", Title: "Launch game client",
 		Description: "Launch the Deadlock client with its developer console open to these tools, and join the dev server when one " +
@@ -191,6 +192,8 @@ func (t *Tools) registerClient(server *mcp.Server) {
 		Description: "Connect to a Deadlock client that is already running with its developer console open, such as one started with " +
 			"-vconport. The console takes one connection, so close any other console program first.",
 	}, t.clientAttach)
+
+	// Use its console.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "client_console", Title: "Run console commands",
 		Description: "Run commands in the game client's developer console and return what they print, with any other line the game " +
@@ -208,6 +211,8 @@ func (t *Tools) registerClient(server *mcp.Server) {
 		Description: "Search the game client's console variables and commands, read variables' current values, or set variables. A " +
 			"value set here is kept for client_restore_cvars.",
 	}, t.clientCvars)
+
+	// Look at the game through it.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "client_camera", Title: "Read or move camera",
 		Description: "Read the game client's camera, or move it first. Needs a loaded map and sv_cheats 1, and noclip to stay in the " +
@@ -218,6 +223,8 @@ func (t *Tools) registerClient(server *mcp.Server) {
 		Description: "Take a picture of the game client with its interface, from the game itself, so nothing else on the screen shows. " +
 			"Returns the picture, or saves it when given a path. Set r_drawpanorama to 0 first to leave the interface out.",
 	}, t.clientScreenshot)
+
+	// Leave it as it was.
 	mcp.AddTool(server, mcp.Tool{
 		Name: "client_restore_cvars", Title: "Restore console variables",
 		Description: "Set every console variable these tools changed in the game client back to the value it had.",

@@ -71,6 +71,7 @@ func (b *treeBuild) visit(name string, entry fs.DirEntry, err error) error {
 
 // sheet compiles a style sheet, and the layout beside it.
 func (b *treeBuild) sheet(name string) error {
+	// Compile the sheet, which reads the ones it imports.
 	data, err := fs.ReadFile(b.tree, name)
 	if err != nil {
 		return err
@@ -78,6 +79,9 @@ func (b *treeBuild) sheet(name string) error {
 	if err := b.compile(name, data, b.read); err != nil {
 		return err
 	}
+
+	// Write the layout that loads it, which a sheet outside a directory of
+	// panorama/styles does not get.
 	wrapper, source, ok := SheetLayout(name)
 	if !ok {
 		return nil

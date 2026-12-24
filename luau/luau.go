@@ -47,12 +47,13 @@ func Analyzer(ctx context.Context) (string, error) {
 		executable += ".exe"
 	}
 
-	// Unpack the analyzer into the cache, once its checksum matches.
+	// Install it in the cache.
 	dir, err := fetch.Cache("luau", Version)
 	if err != nil {
 		return "", err
 	}
 	err = fetch.Install(dir, func(staging string) error {
+		// Download the release and check it.
 		archive := staging + ".zip"
 		url := "https://github.com/luau-lang/luau/releases/download/" + Version + "/" + release.asset
 		if err := fetch.File(ctx, url, archive); err != nil {
@@ -61,6 +62,8 @@ func Analyzer(ctx context.Context) (string, error) {
 		if err := fetch.Verify(archive, release.sum); err != nil {
 			return err
 		}
+
+		// Keep only the analyzer.
 		return fetch.Unzip(archive, executable, filepath.Join(staging, executable))
 	})
 	if err != nil {

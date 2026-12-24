@@ -124,6 +124,8 @@ func (c *stdio) take(ctx context.Context, line []byte) {
 func (c *stdio) start(id string, cancel context.CancelFunc) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	// An ID names one request at a time.
 	if _, taken := c.calls[id]; taken {
 		return false
 	}
