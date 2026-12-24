@@ -17,7 +17,7 @@ namespace {
 // would join the whole server, outside its players.
 constexpr std::array<std::string_view, 12> kServerWide = {
     "ServerCommand", "SetFreeForAll",  "BlockInput",  "Pause",  "HoldMatchClock", "StartRift",
-    "ClearMap",      "RemoveEntities", "RestoreNpcs", "AddBot", "SilenceVoice", "HideCues",
+    "ClearMap",      "RemoveEntities", "RestoreNpcs", "AddBot", "SilenceVoice",   "HideCues",
 };
 
 // RequestType returns the request message type of method in the named

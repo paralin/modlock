@@ -1,12 +1,13 @@
 #pragma once
 
+#include <wasmtime/profiling.h>
+
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <wasmtime.hh>
-#include <wasmtime/profiling.h>
 
 #include "src/wasm/profile/profile.pb.h"
 
@@ -66,6 +67,7 @@ class GuestSampler {
       wasmtime_guestprofiler_delete(profiler);
     }
   };
+
   std::unique_ptr<wasmtime_guestprofiler_t, Deleter> profiler_;
 };
 
