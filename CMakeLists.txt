@@ -223,6 +223,9 @@ add_library(modlock_sdk SHARED
   src/wasm/modifier_masks.cc
   src/wasm/roster.cc
   src/wasm/world.cc
+  src/wasm/world_entity_calls.cc
+  src/wasm/world_objects.cc
+  src/wasm/world_units.cc
   src/wasm/apart_players.cc
   src/wasm/fields.cc
   src/wasm/modifier_holds.cc

@@ -2,6 +2,7 @@
 
 #include <google/protobuf/repeated_field.h>
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <map>
@@ -181,6 +182,13 @@ class World final : public Module, public WorldSource, private TransmitSource, p
     std::optional<std::array<float, 3>> velocity;
   };
 
+  // kSetScale is the input that rescales an entity.
+  static constexpr char kSetScale[] = "SetAbsScale";
+
+  // Alive answers whether the entity a call acted on is still there.
+  static std::expected<entities::AliveResponse, std::string> Alive(
+      const std::expected<bool, std::string>& alive);
+
   // Withhold removes from set the entities the mod keeps from set's player.
   void Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& cameras) override;
 
@@ -218,6 +226,9 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   std::expected<void, std::string> ShowOnlyTo(
       uint32_t handle, const google::protobuf::RepeatedField<int32_t>& players);
 
+  // ShowToAll sends the mod's entity under handle to every player again.
+  std::expected<void, std::string> ShowToAll(uint32_t handle);
+
   // Limit readies the transmit pass to withhold entities and what is parented
   // to them.
   std::expected<void, std::string> Limit();
@@ -227,6 +238,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // the creation.
   gameinterop::WorldEntities::Prepare WriteBeforeSpawn(
       const google::protobuf::RepeatedPtrField<fields::FieldWrite>& fields);
+
+  // RecordScale notes the scale of an entity the mod did not create before
+  // the mod's first rescale of it, for Clear to put back.
+  void RecordScale(uint32_t entity);
 
   // RemoveWorld removes the entities and bots.
   void RemoveWorld();
