@@ -110,7 +110,7 @@ void WasmPlugin::ReportPlayers() {
   }
 
   // Report only a changed set of players.
-  if (!GameOpen() || !instance_) {
+  if (!WorldOpen() || !instance_) {
     return;
   }
   const auto revision = std::tuple(gameinterop::ConnectionTracker::Revision(), host_.roles_revision,
@@ -424,7 +424,7 @@ wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
   if (!refused.empty()) {
     reply.set_error(refused);
   } else {
-    reply = wasm::Dispatch(game_.Calls(GameOpen()), call);
+    reply = wasm::Dispatch(WithoutGame() ? game_.StandInCalls() : game_.Calls(GameOpen()), call);
   }
 
   // Its player list holds only its players.
@@ -442,6 +442,12 @@ wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
       std::chrono::steady_clock::now() - began);
   calls_.Count(call, reply, !refused.empty(),
                elapsed.count() > 0 ? static_cast<uint64_t>(elapsed.count()) : 0);
+  if (WithoutGame() && reply.error() == kNoGame) {
+    if (absent_calls_.insert(call.method()).second) {
+      Log(call.method() + " needs the game, which is not running; it answers empty");
+    }
+    reply.clear_error();
+  }
   if (!reply.error().empty()) {
     Log(reply.error());
   }
@@ -452,7 +458,7 @@ void WasmPlugin::OnPlayerLanguageChanged(int32_t slot, std::string_view language
   if (auto diff = ui_.Relocalize(slot, language); diff.has_value()) {
     ShowUi(slot, *diff);
   }
-  if (!instance_ || !GameOpen()) {
+  if (!instance_ || !WorldOpen()) {
     return;
   }
   wasm::players::PlayerLanguageChangedEvent event;
@@ -523,6 +529,10 @@ std::expected<wasm::ServiceCallStarted, std::string> WasmPlugin::StartServiceCal
 
 std::expected<wasm::players::ConvarQueryStarted, std::string> WasmPlugin::StartConvarQuery(
     const wasm::players::StartConvarQueryRequest& request) {
+  if (WithoutGame()) {
+    return std::unexpected(std::string(kNoGame));
+  }
+
   // The host installs its queries on the first one a mod starts.
   auto queries = host_.game.ConvarQueries();
   if (!queries) {
@@ -714,13 +724,25 @@ uint64_t WasmPlugin::SteamId(int32_t slot) {
   return state.occupied && !state.is_bot ? state.xuid : 0;
 }
 
+PluginGame::PluginGame(WasmPlugin& plugin, Mods& host, EngineHost* engine)
+    : Game(host.game, engine),
+      plugin_(plugin),
+      host_(host),
+      stand_in_(
+          *Calls().players, [this](const WasmMessage& message) { plugin_.Show(message); },
+          [this](std::string_view text) { plugin_.Log(text); }) {}
+
 wasm::HostCalls PluginGame::Calls(bool game_open) {
   if (!game_open) {
-    return {.plugin = this, .absent = "no game is running"};
+    return {.plugin = this, .absent = kNoGame};
   }
   auto calls = Calls();
   calls.plugin = this;
   return calls;
+}
+
+wasm::HostCalls PluginGame::StandInCalls() {
+  return {.plugin = this, .players = &stand_in_, .effects = &stand_in_, .absent = kNoGame};
 }
 
 void PluginGame::Describe(wasm::players::PlayersResponse& players) {

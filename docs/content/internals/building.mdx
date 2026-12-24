@@ -104,3 +104,20 @@ the host (the C++ code under `src/`) from the same checkout whenever you modify
 it or when the checkout's library adds host calls missing from the latest
 release. `scripts/win-build.ps1` installs the host to `build-win/sdk/bin`, and
 `scripts/proton-build.sh` installs it to `build-proton/sdk/bin`.
+
+## Run mods without the game
+
+A host built on Linux runs built mods on its own, with no Deadlock
+installation. Pass `--no-game` and it gives them a 60 Hz frame clock and one
+stand-in player, until you press Ctrl-C.
+
+```sh
+modlock build examples/hello-ts
+build/modlock-host --no-game --plugin examples/hello-ts/build
+```
+
+Set `MODLOCK_HOST` to that host to run the session tests against it.
+
+```sh
+MODLOCK_HOST="$PWD/build/modlock-host" go test ./session
+```

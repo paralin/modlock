@@ -151,28 +151,35 @@ bool WasmPlugin::Start() {
   if (!Begin(false)) {
     return false;
   }
-  if (!GameOpen()) {
+  if (!WorldOpen()) {
     return true;
   }
 
   // Player commands need the network system, which loads with the first world.
-  auto world = engine_->OnWorld([this](std::string_view) { host_.game.WorldStarting(); },
-                                [this](std::string_view map) {
-                                  // Record the map and start everything that waits for a world.
-                                  // Hero definitions belong to the world, so the definition
-                                  // changes are written again.
-                                  map_ = std::string(map);
-                                  tuned_ = false;
-                                  combat_unavailable_ = false;
+  auto world = engine_->OnWorld(
+      [this](std::string_view) {
+        if (GameOpen()) {
+          host_.game.WorldStarting();
+        }
+      },
+      [this](std::string_view map) {
+        // Record the map and start everything that waits for a world.
+        // Hero definitions belong to the world, so the definition
+        // changes are written again.
+        map_ = std::string(map);
+        tuned_ = false;
+        combat_unavailable_ = false;
 
-                                  // Attach game observers to the new world.
-                                  host_.game.WorldReady();
-                                  game_.WorldReady();
-                                  ListenForRestart();
-                                  ListenToPlayers();
-                                  ListenToCombat();
-                                  world_due_ = true;
-                                });
+        // Attach game observers to the new world.
+        if (GameOpen()) {
+          host_.game.WorldReady();
+          game_.WorldReady();
+        }
+        ListenForRestart();
+        ListenToPlayers();
+        ListenToCombat();
+        world_due_ = true;
+      });
   if (world) {
     world_.Add(std::move(*world));
   } else {
@@ -390,6 +397,7 @@ std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
   reported_.reset();
   attendance_.Clear();
   deferred_leaves_.clear();
+  absent_calls_.clear();
   game_.StartFreeForAll(manifest_.free_for_all());
   game_.StartContentAddon(ContentAddon(manifest_));
 
@@ -465,33 +473,32 @@ void WasmPlugin::ListenForRestart() {
   }
   auto chats = engine_->OnChat([this](const gameinterop::NativeChatHook::Message& line) {
     // Read this chat line without retaining the engine callback storage.
-    std::string_view text = line.text;
-
-    // Accept only the restart command, for this mod or for all.
+    const std::string_view text = line.text;
     if (text.empty() || !std::string_view("/.+-").contains(text.front())) {
       return;
     }
-    text.remove_prefix(1);
-    if (text.size() < kRestartCommand.size() ||
-        !std::ranges::equal(
-            text.substr(0, kRestartCommand.size()), kRestartCommand,
-            [](unsigned char a, unsigned char b) { return std::tolower(a) == b; })) {
-      return;
-    }
-    text.remove_prefix(kRestartCommand.size());
-    if (!text.empty() && text.front() != ' ') {
-      return;
-    }
-    const auto named = text.find_first_not_of(' ');
-    if (named == std::string_view::npos || text.substr(named) == name_) {
-      AskRestart();
-    }
+    HearRestart(text.substr(1));
   });
   if (!chats) {
     Log("the restart command is unavailable: " + chats.error());
     return;
   }
   restart_command_ = std::move(*chats);
+}
+
+bool WasmPlugin::HearRestart(std::string_view line) {
+  // Match the command's name in any case, alone or before a mod's name.
+  if (line.size() < kRestartCommand.size() ||
+      !std::ranges::equal(line.substr(0, kRestartCommand.size()), kRestartCommand,
+                          [](unsigned char a, unsigned char b) { return std::tolower(a) == b; })) {
+    return false;
+  }
+  line.remove_prefix(kRestartCommand.size());
+  if (!line.empty() && line.front() != ' ') {
+    return false;
+  }
+  const auto named = line.find_first_not_of(' ');
+  return (named == std::string_view::npos || line.substr(named) == name_) && AskRestart();
 }
 
 void WasmPlugin::Slowed(std::string_view report) {
@@ -524,8 +531,16 @@ void WasmPlugin::Stopped() {
 void WasmPlugin::Warn(std::string_view what) {
   // Address each player, since the game's chat goes to one slot at a time.
   warned_at_ = std::chrono::steady_clock::now();
-  auto messages = host_.game.Messages();
-  if (!messages) {
+  std::function<void(int32_t, const std::string&)> say;
+  if (WithoutGame()) {
+    say = [this](int32_t slot, const std::string& text) {
+      Show({.slot = slot, .text = text});
+    };
+  } else if (auto messages = host_.game.Messages()) {
+    say = [messages = *messages](int32_t slot, const std::string& text) {
+      static_cast<void>(messages->Chat(slot, text));
+    };
+  } else {
     return;
   }
   const auto& title = manifest_.name().empty() ? name_ : manifest_.name();
@@ -533,7 +548,7 @@ void WasmPlugin::Warn(std::string_view what) {
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     const auto player = gameinterop::ConnectionTracker::StateForSlot(slot);
     if (player.occupied && !player.is_bot) {
-      static_cast<void>((*messages)->Chat(slot, text));
+      say(slot, text);
     }
   }
 }
@@ -619,6 +634,10 @@ bool WasmPlugin::GameOpen() const {
   return engine_ && engine_->Opened();
 }
 
+bool WasmPlugin::WithoutGame() const {
+  return engine_ && engine_->WithoutGame();
+}
+
 void WasmPlugin::Play() {
   // Change the server's definitions once per world.
   if (!tuned_) {
@@ -634,6 +653,14 @@ void WasmPlugin::Play() {
 }
 
 void WasmPlugin::Observe(wasm::FrameEvent& frame) {
+  // A host without a game has its own clock, and nothing else to observe.
+  if (WithoutGame()) {
+    const auto time = engine_->Time();
+    frame.set_tick(time.tick);
+    frame.set_time_seconds(time.seconds);
+    return;
+  }
+
   // A frame without a clock reads tick zero, which stalls every timer a mod
   // keeps, so log each new reason the clock is unreadable.
   if (auto server = host_.game.Server()) {
@@ -735,7 +762,7 @@ void WasmPlugin::Tick() {
     return;
   }
   wasm::FrameEvent frame;
-  if (GameOpen()) {
+  if (WorldOpen()) {
     Observe(frame);
     observe_.Add(std::chrono::steady_clock::now() - began);
   }
@@ -837,6 +864,10 @@ void WasmPlugin::ReportCalls() {
 void WasmPlugin::Log(std::string_view text) {
   std::cerr << '[' << name_ << "] " << text << '\n';
   host_.Notify([&](WasmHostObserver& observer) { observer.Logged(name_, text); });
+}
+
+void WasmPlugin::Show(const WasmMessage& message) {
+  host_.Notify([&](WasmHostObserver& observer) { observer.Messaged(name_, message); });
 }
 
 void WasmPlugin::Failed(std::string_view error) {

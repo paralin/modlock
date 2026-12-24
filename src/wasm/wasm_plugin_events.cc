@@ -96,8 +96,9 @@ class Departures final : public gameinterop::ConnectionEventSink {
 }  // namespace
 
 void WasmPlugin::Move() {
-  // Only a running QuakeWorld mod moves players, and only once.
-  if (movement_ || !instance_ || manifest_.movement().model() != wasm::Movement::MODEL_QUAKEWORLD) {
+  // Only a running QuakeWorld mod moves players, in a game and only once.
+  if (movement_ || !instance_ || !GameOpen() ||
+      manifest_.movement().model() != wasm::Movement::MODEL_QUAKEWORLD) {
     return;
   }
 
@@ -244,9 +245,9 @@ void WasmPlugin::ListenToPlayers() {
 }
 
 void WasmPlugin::ListenToCombat() {
-  // Listen once, while a mod wants damage, casts, heals, levels, melee,
-  // parries or modifier events, moves players or serves some.
-  if (combat_.Active() || !instance_ || combat_unavailable_ ||
+  // Listen once in a game, while a mod wants damage, casts, heals, levels,
+  // melee, parries or modifier events, moves players or serves some.
+  if (combat_.Active() || !instance_ || combat_unavailable_ || !GameOpen() ||
       (!wants_.damage() && !wants_.damaged() && !wants_.kills() && !wants_.casts() &&
        !wants_.heals() && !wants_.levels() && !wants_.melees() && !wants_.parries() &&
        wants_.modifier_events().empty() && !game_.Moving() && !scope_.Limited())) {

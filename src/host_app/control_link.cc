@@ -44,8 +44,12 @@ int32_t FirstHuman() {
 // ReleaseHumans disconnects every human in the game with
 // NETWORK_DISCONNECT_SHUTDOWN, which restores the console variables the
 // server changed on each of them, and returns how many it disconnected. It
-// runs on the engine thread.
-int32_t ReleaseHumans() {
+// runs on the engine thread. A host without a game releases its stand-in
+// player.
+int32_t ReleaseHumans(EngineHost* engine) {
+  if (engine && engine->WithoutGame()) {
+    return engine->ReleaseStandIn() ? 1 : 0;
+  }
   auto server = gameinterop::EngineServer::Resolve();
   if (!server) {
     std::cerr << "control: release players: " << server.error() << '\n';
@@ -195,13 +199,15 @@ std::expected<std::unique_ptr<ControlLink>, std::string> ControlLink::Dial(
 }
 
 std::expected<void, std::string> ControlLink::Watch(EngineHost& engine) {
+  engine_ = &engine;
+
   // Player joins need the network system, which loads with the first world.
   auto world = engine.OnWorld(nullptr, [this, &engine](std::string_view map) {
     // Report the ready world, and watch its pause.
     control::HostEvent event;
     event.mutable_ready()->set_map(std::string(map));
     Push(std::move(event));
-    watching_ = true;
+    watching_ = engine.Opened();
     if (joining_) {
       return;
     }
@@ -364,7 +370,7 @@ void ControlLink::RunRequests(WasmHost& mods) {
       }
       case control::ControlRequest::kRelease: {
         control::HostEvent event;
-        event.mutable_released()->set_count(ReleaseHumans());
+        event.mutable_released()->set_count(ReleaseHumans(engine_));
         Push(std::move(event));
         break;
       }
@@ -381,6 +387,16 @@ void ControlLink::RunRequests(WasmHost& mods) {
       reply(std::unexpected(std::string("the program that answers this service has gone")));
     }
   }
+}
+
+bool ControlLink::Closed() {
+  std::lock_guard lock(mu_);
+  return closed_;
+}
+
+void ControlLink::Flush(std::chrono::milliseconds timeout) {
+  std::unique_lock lock(mu_);
+  sent_.wait_for(lock, timeout, [this] { return closed_ || (events_.empty() && !sending_); });
 }
 
 void ControlLink::Forward(std::string_view mod, std::string_view service, std::string_view method,
@@ -480,6 +496,27 @@ void ControlLink::Ui(std::string_view mod, int32_t slot, const wasm::ui::Change&
   Push(std::move(event));
 }
 
+void ControlLink::Messaged(std::string_view mod, const WasmMessage& message) {
+  control::HostEvent event;
+  auto* shown = event.mutable_message();
+  shown->set_mod(std::string(mod));
+  shown->set_slot(message.slot);
+  switch (message.kind) {
+    case WasmMessage::Kind::kChat:
+      shown->set_kind(control::MESSAGE_KIND_CHAT);
+      break;
+    case WasmMessage::Kind::kCenter:
+      shown->set_kind(control::MESSAGE_KIND_CENTER);
+      break;
+    case WasmMessage::Kind::kAnnouncement:
+      shown->set_kind(control::MESSAGE_KIND_ANNOUNCEMENT);
+      break;
+  }
+  shown->set_title(std::string(message.title));
+  shown->set_text(std::string(message.text));
+  Push(std::move(event));
+}
+
 void ControlLink::OnConnected(int32_t slot, uint64_t xuid, bool bot, const char* name) {
   // Report a human's join.
   if (bot) {
@@ -525,6 +562,7 @@ void ControlLink::Send(std::stop_token stop) {
     // Take the next event.
     auto event = std::move(events_.front());
     events_.pop_front();
+    sending_ = true;
     lock.unlock();
 
     // Send it, length first, outside the lock.
@@ -535,8 +573,12 @@ void ControlLink::Send(std::stop_token stop) {
     const bool sent = SendAll(socket_, header.data(), header.size()) &&
                       SendAll(socket_, data.data(), data.size());
     lock.lock();
+    sending_ = false;
     if (!sent) {
       closed_ = true;
+    }
+    if (events_.empty() || closed_) {
+      sent_.notify_all();
     }
   }
   events_.clear();
@@ -580,6 +622,7 @@ void ControlLink::Read() {
     pending_.store(true, std::memory_order_release);
   }
   wake_.notify_one();
+  sent_.notify_all();
 }
 
 }  // namespace modlock::host_app

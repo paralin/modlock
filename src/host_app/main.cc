@@ -1,4 +1,6 @@
 #include <charconv>
+#include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
@@ -33,6 +35,7 @@ namespace {
 void Help() {
   std::cout << "Modlock hosts Deadlock mods: sandboxed WebAssembly modules and native plugins.\n\n"
                "Usage: modlock-host --plugin PATH [options] [-- plugin arguments]\n"
+               "       modlock-host --no-game --plugin PATH [options] [-- mod arguments]\n"
                "       modlock-host --dump DIRECTORY [options]\n\n"
                "  --plugin PATH       Load a built mod (a directory with mod.json or a .wasm\n"
                "                      file) or a plugin library; may be repeated\n"
@@ -54,6 +57,9 @@ void Help() {
                "                      ADDRESS, a host and port\n"
                "  --dump DIRECTORY    Start the server, write its schemas, entity classes and\n"
                "                      console to DIRECTORY as JSON, and quit\n"
+               "  --no-game           Run built mods without the game, on a 60 Hz frame clock\n"
+               "                      with a stand-in player, until interrupted or the\n"
+               "                      controller at --control disconnects\n"
                "  --check-plugin      Check library compatibility and lifecycle without a game\n"
                "  --version           Print the framework source revision\n"
                "  --help              Show this help\n";
@@ -129,6 +135,7 @@ struct Options {
   modlock::net::LaunchConfig launch;
   modlock::wasm::Manifest::GameMode game_mode = modlock::wasm::Manifest::GAME_MODE_NORMAL;
   bool check_only = false;
+  bool no_game = false;
   int plugin_argc = 0;
   const char* const* plugin_argv = nullptr;
 };
@@ -228,6 +235,10 @@ std::expected<Options, ExitCode> ParseOptions(int argc, char** argv) {
       options.check_only = true;
       continue;
     }
+    if (argument == "--no-game") {
+      options.no_game = true;
+      continue;
+    }
     if (argument == "--") {
       options.plugin_argc = argc - index;
       options.plugin_argv = argv + index;
@@ -251,7 +262,59 @@ std::expected<Options, ExitCode> ParseOptions(int argc, char** argv) {
     }
   }
 
+  // A run without a game has none to check against or dump.
+  if (options.no_game && (options.check_only || !options.dump_directory.empty())) {
+    std::cerr << "--no-game runs without --check-plugin and --dump.\n";
+    return std::unexpected(2);
+  }
   return options;
+}
+
+// interrupted is set by the signals that end a run without a game.
+volatile std::sig_atomic_t interrupted = 0;
+
+void Interrupt(int) {
+  interrupted = 1;
+}
+
+// kFlushTimeout bounds how long a host about to exit waits for a slow
+// controller to take its last events.
+constexpr auto kFlushTimeout = std::chrono::seconds(1);
+
+// RunWithoutGame runs the started plugins on the engine's own frame clock until
+// a signal or, with a link, the controller's end stops it, and returns the
+// program's exit code.
+ExitCode RunWithoutGame(modlock::EngineHost& engine, const std::string& map,
+                        modlock::host::PluginHost& plugins, modlock::WasmHost& mods,
+                        modlock::host_app::ControlLink* link) {
+  // Tick the mods each frame.
+  auto frames = engine.OnFrame([&plugins, &mods, link] {
+    if (link) {
+      link->RunRequests(mods);
+    }
+    plugins.TickAll();
+  });
+  if (!frames) {
+    std::cerr << frames.error() << '\n';
+    return 1;
+  }
+
+  // Run until told to stop, then stop the mods while the link still reports
+  // them.
+  std::signal(SIGINT, Interrupt);
+  std::signal(SIGTERM, Interrupt);
+  auto result =
+      engine.RunWithoutGame(map, [link] { return interrupted != 0 || (link && link->Closed()); });
+  frames->Reset();
+  plugins.StopAll();
+  if (link) {
+    link->Flush(kFlushTimeout);
+  }
+  if (!result) {
+    std::cerr << result.error() << '\n';
+    return 1;
+  }
+  return plugins.ExitCode(*result);
 }
 
 }  // namespace
@@ -276,11 +339,18 @@ int main(int argc, char** argv) {
   // The game data file and the interpreter modules ship beside the executable;
   // a newer game data file may come from the launcher.
   const auto directory = std::filesystem::absolute(argv[0]).parent_path();
-  LoadSignatures({options.game_data, directory / "game_signatures.txtpb"});
+  if (!options.no_game) {
+    LoadSignatures({options.game_data, directory / "game_signatures.txtpb"});
+  }
 
-  // Open the game unless only checking the plugin.
+  // Open the game unless only checking the plugin or running without one.
   modlock::EngineHost engine;
-  if (!options.check_only) {
+  if (options.no_game) {
+    if (auto opened = engine.OpenWithoutGame(); !opened) {
+      std::cerr << opened.error() << '\n';
+      return 1;
+    }
+  } else if (!options.check_only) {
     if (options.game_dir.empty()) {
       std::cerr << "Set DEADLOCK_DIR or pass --game-dir with your Deadlock installation.\n";
       return 2;
@@ -300,6 +370,14 @@ int main(int argc, char** argv) {
     mods.KeepSettings(&settings.emplace(options.settings_file));
   }
   mods.KeepFiles(options.files_directory);
+  if (options.no_game) {
+    // The stand-in player develops and tests the mods, unless the controller
+    // sends other roles.
+    modlock::wasm::players::RolesTable roles;
+    roles.add_humans(modlock::wasm::players::MOD_ROLE_DEVELOPER);
+    roles.add_humans(modlock::wasm::players::MOD_ROLE_TESTER);
+    mods.SetRoles(std::move(roles));
+  }
   FailureRecorder failures;
   mods.Observe(&failures);
   std::unique_ptr<modlock::host_app::ControlLink> link;
@@ -373,6 +451,10 @@ int main(int argc, char** argv) {
     // Load each plugin, built mod or native library.
     const auto path = std::filesystem::absolute(library);
     const bool built = path.extension() == ".wasm" || std::filesystem::is_directory(path);
+    if (!built && options.no_game) {
+      std::cerr << path.string() << " is not a built mod, and --no-game runs only those\n";
+      return 1;
+    }
     auto plugin = built ? mods.Load(path, context) : modlock::LoadPluginLibrary(path, context);
     if (!plugin) {
       std::cerr << plugin.error() << '\n';
@@ -388,7 +470,13 @@ int main(int argc, char** argv) {
   std::string error;
   if (!plugins.StartAll(error)) {
     std::cerr << error << '\n';
+    if (link) {
+      link->Flush(kFlushTimeout);
+    }
     return 1;
+  }
+  if (options.no_game) {
+    return RunWithoutGame(engine, options.launch.map, plugins, mods, link.get());
   }
   if (options.check_only) {
     // A check runs one tick and stops.

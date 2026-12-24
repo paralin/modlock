@@ -98,6 +98,7 @@ modlock-host --game-dir <Deadlock installation> --plugin <hello library>
 | `--game-data PATH`   | Read game signatures and virtual slots from `PATH`, falling back to the `game_signatures.txtpb` beside the host when it cannot be read.                    |
 | `--dump DIR`         | Write the game's description of itself to `DIR` and quit. See [the game dump](/internals/entity-schema#the-game-dump).                                     |
 | `--check-plugin`     | Load, start, and stop the plugins without opening game modules.                                                                                            |
+| `--no-game`          | Run built mods without the game, on a 60 Hz clock with a stand-in player. Calls that need the game answer empty, each logged once.                         |
 | `--game-dir DIR`     | Run the server from the Deadlock installation at `DIR` (or `DEADLOCK_DIR`).                                                                                |
 | `--map NAME`         | Start on `NAME` (default `dl_midtown`).                                                                                                                    |
 | `--hostport PORT`    | Serve on UDP `PORT` (default 27067).                                                                                                                       |

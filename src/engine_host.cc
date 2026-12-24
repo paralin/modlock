@@ -4,9 +4,11 @@
 #include <chrono>
 #include <iostream>
 #include <optional>
+#include <thread>
 #include <utility>
 
 #include "callbacks.h"
+#include "frame_clock.h"
 #include "modlock/gameinterop/ability_owner_guard.h"
 #include "modlock/gameinterop/client_command_hook.h"
 #include "modlock/gameinterop/engine_server.h"
@@ -36,6 +38,12 @@ namespace {
 
 // kLeaveCommand is the command the renderer's Leave button sends.
 constexpr std::string_view kLeaveCommand = "modlockleave";
+
+// kStandInSteamId and kStandInName identify the stand-in player. The ID is
+// the first of the individual accounts, which Steam gives nobody, so mods see
+// a human whose settings and records keep.
+constexpr uint64_t kStandInSteamId = 76561197960265728;
+constexpr const char* kStandInName = "Player";
 
 // ConnectionDispatch is the one sink installed at the native lifecycle hook.
 class ConnectionDispatch final : public gameinterop::ConnectionEventSink {
@@ -71,6 +79,11 @@ struct EngineHost::Impl {
   std::vector<std::unique_ptr<host_app::LoadedModule>> modules;
   bool opened = false;
   bool ran = false;
+  // without_game is true for a host that runs no engine: its events come from
+  // RunWithoutGame, so no subscription installs a hook. clock is its frame
+  // clock once it runs.
+  bool without_game = false;
+  std::optional<FrameClock> clock;
   // world_map names the map of the world that is ready, if any.
   std::optional<std::string> world_map;
   std::expected<int, std::string> result = std::unexpected("engine has not run");
@@ -147,6 +160,9 @@ std::expected<void, std::string> EngineHost::Open(const std::filesystem::path& g
   // Open once, after the game install checks out.
   if (impl_->opened || !impl_->modules.empty()) {
     return std::unexpected("game modules already opened");
+  }
+  if (impl_->without_game) {
+    return std::unexpected("the host is open without a game");
   }
   impl_->paths = host_app::ResolveGamePaths(game_dir);
   if (auto problem = host_app::Validate(impl_->paths); !problem.empty()) {
@@ -226,8 +242,77 @@ std::expected<int, std::string> EngineHost::Run(const net::LaunchConfig& launch)
   return impl_->result;
 }
 
+std::expected<void, std::string> EngineHost::OpenWithoutGame() {
+  if (impl_->opened || !impl_->modules.empty() || impl_->without_game) {
+    return std::unexpected("the host is already open");
+  }
+  impl_->without_game = true;
+  return {};
+}
+
+bool EngineHost::WithoutGame() const {
+  return impl_->without_game;
+}
+
+std::expected<int, std::string> EngineHost::RunWithoutGame(const std::string& map,
+                                                           const std::function<bool()>& ended) {
+  // Run once, on a host opened without a game.
+  if (!impl_->without_game || impl_->ran) {
+    return std::unexpected("a run without a game requires an unused host opened without one");
+  }
+  impl_->ran = true;
+
+  // Start the world, then let the player join it, as a server does.
+  impl_->before_world.Dispatch(map);
+  impl_->world_map = map;
+  impl_->after_world.Dispatch(map);
+  gameinterop::ConnectionTracker::ApplyConnected(kStandInSlot, nullptr);
+  gameinterop::ConnectionTracker::DispatchPutInServer(kStandInSlot, kStandInSteamId,
+                                                      gameinterop::ClientType::kPlayer,
+                                                      kStandInName, {}, impl_->connections);
+  gameinterop::ConnectionTracker::DispatchFullyConnect(kStandInSlot, {});
+
+  // Run the frames on their clock.
+  impl_->clock.emplace(FrameClock::Clock::now());
+  while (!ended()) {
+    std::this_thread::sleep_until(impl_->clock->Due());
+    impl_->clock->Advance(FrameClock::Clock::now());
+    impl_->frames.Dispatch();
+  }
+
+  // The player leaves before their world ends.
+  ReleaseStandIn();
+  impl_->world_map.reset();
+  impl_->ending_world.Dispatch();
+  impl_->result = 0;
+  return impl_->result;
+}
+
+EngineHost::GamelessTime EngineHost::Time() const {
+  if (!impl_->clock) {
+    return {};
+  }
+  return {.tick = impl_->clock->Tick(), .seconds = impl_->clock->Seconds()};
+}
+
+bool EngineHost::ReleaseStandIn() {
+  // Only a host without a game seats one, and they leave once.
+  if (!impl_->without_game ||
+      !gameinterop::ConnectionTracker::StateForSlot(kStandInSlot).occupied) {
+    return false;
+  }
+
+  // Released first, the seat ends with the disconnect instead of waiting for
+  // the player to return.
+  gameinterop::ConnectionTracker::DispatchRelease(kStandInSlot, gameinterop::kDisconnectShutdown,
+                                                  impl_->connections);
+  gameinterop::ConnectionTracker::DispatchDisconnect(kStandInSlot, gameinterop::kDisconnectShutdown,
+                                                     {}, impl_->connections);
+  return true;
+}
+
 std::expected<Subscription, std::string> EngineHost::OnFrame(std::function<void()> callback) {
-  if (!impl_->frame_hook) {
+  if (!impl_->without_game && !impl_->frame_hook) {
     auto hook = gameinterop::EngineFrameHook::Install([this] { impl_->frames.Dispatch(); });
     if (!hook) {
       return std::unexpected(hook.error());
@@ -242,7 +327,7 @@ std::expected<Subscription, std::string> EngineHost::OnChat(
   if (auto tracked = EnsureConnectionHook(); !tracked) {
     return std::unexpected(tracked.error());
   }
-  if (!impl_->chat_hook) {
+  if (!impl_->without_game && !impl_->chat_hook) {
     auto hook = gameinterop::NativeChatHook::Install(
         [this](const gameinterop::NativeChatHook::Message& line) { impl_->chats.Dispatch(line); });
     if (!hook) {
@@ -266,6 +351,10 @@ std::expected<gameinterop::NativePostFilter*, std::string> EngineHost::Posts() {
 
 std::expected<Subscription, std::string> EngineHost::OnPing(
     gameinterop::NativePingFilter::Handler callback) {
+  if (impl_->without_game) {
+    return impl_->pings.Add(std::move(callback));
+  }
+
   // The filter reads each sender's connection from the tracker.
   if (auto tracked = EnsureConnectionHook(); !tracked) {
     return std::unexpected(tracked.error());
@@ -292,7 +381,7 @@ std::expected<void, std::string> EngineHost::EnsureCommandHook() {
   if (auto tracked = EnsureConnectionHook(); !tracked) {
     return std::unexpected(tracked.error());
   }
-  if (!impl_->command_hook) {
+  if (!impl_->without_game && !impl_->command_hook) {
     auto hook = gameinterop::ClientCommandHook::Install(
         [this](int32_t slot, std::string_view text) {
           return impl_->commands.Dispatch(slot, text);
@@ -416,7 +505,7 @@ std::expected<Subscription, std::string> EngineHost::OnConnection(
 }
 
 std::expected<void, std::string> EngineHost::EnsureConnectionHook() {
-  if (!impl_->connection_hook) {
+  if (!impl_->without_game && !impl_->connection_hook) {
     auto hook = gameinterop::ConnectionTracker::Install(impl_->connections);
     if (!hook) {
       return std::unexpected(hook.error());
@@ -493,7 +582,7 @@ void EngineHost::KeepSeats() {
 }
 
 std::expected<void, std::string> EngineHost::EnsureWorldHook() {
-  if (!impl_->world_hook) {
+  if (!impl_->without_game && !impl_->world_hook) {
     auto hook = gameinterop::StartupServerProbe::Install(
         [this](std::string_view map) { impl_->before_world.Dispatch(map); },
         [this](std::string_view map) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -40,13 +41,20 @@ class ControlLink final : public WasmHostObserver, public gameinterop::Connectio
       std::string_view address);
 
   // Watch reports server readiness, player joins and chat from engine, from the
-  // next world load on. It runs once, before the engine starts; engine must
-  // outlive the link.
+  // next world load on, and releases players through it. It runs once, before
+  // the engine starts; engine must outlive the link.
   [[nodiscard]] std::expected<void, std::string> Watch(EngineHost& engine);
 
   // RunRequests applies the requests received since the last call to mods. It
   // runs on the engine thread.
   void RunRequests(WasmHost& mods);
+
+  // Closed reports whether the controller disconnected. Any thread may ask.
+  [[nodiscard]] bool Closed();
+
+  // Flush waits until every event so far was sent, the controller disconnected
+  // or timeout passed, so a host about to exit loses none.
+  void Flush(std::chrono::milliseconds timeout);
 
   // Forward sends one mod's started service call to the controller, and ends
   // it with the controller's answer in a later RunRequests, or at once when
@@ -58,6 +66,7 @@ class ControlLink final : public WasmHostObserver, public gameinterop::Connectio
   void Logged(std::string_view mod, std::string_view text) override;
   void Failed(std::string_view mod, std::string_view error) override;
   void Ui(std::string_view mod, int32_t slot, const wasm::ui::Change& change) override;
+  void Messaged(std::string_view mod, const WasmMessage& message) override;
   void Called(std::string_view mod, const wasm::profile::CallProfile& calls) override;
   void SlowFrame(std::string_view mod, const wasm::profile::SlowFrame& report) override;
   void ControllersWanted(const wasm::controllers::ControllerWants& wants) override;
@@ -89,13 +98,18 @@ class ControlLink final : public WasmHostObserver, public gameinterop::Connectio
   intptr_t socket_;
   std::mutex mu_;
   std::condition_variable_any wake_;
-  // events_ waits for the sender; closed_ is true once the controller
-  // disconnected and events are dropped.
+  // events_ waits for the sender, and sending_ is true while it sends one it
+  // took; sent_ wakes Flush when neither is left. closed_ is true once the
+  // controller disconnected and events are dropped.
   std::deque<control::HostEvent> events_;
+  bool sending_ = false;
+  std::condition_variable sent_;
   bool closed_ = false;
   // requests_ holds the requests to run; pending_ is true while it has any.
   std::vector<control::ControlRequest> requests_;
   std::atomic<bool> pending_ = false;
+  // engine_ is the engine Watch follows, or null before it.
+  EngineHost* engine_ = nullptr;
   // world_, connections_ and chat_ follow the engine for the link's
   // lifetime; joining_ is true once connections_ subscribed.
   Subscription world_;

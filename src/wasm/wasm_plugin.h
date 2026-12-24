@@ -37,6 +37,7 @@
 #include "wasm/runtime.h"
 #include "wasm/service_calls.h"
 #include "wasm/settings.h"
+#include "wasm/stand_in_calls.h"
 #include "wasm/ui.h"
 #include "wasm/worker.h"
 
@@ -124,15 +125,18 @@ struct Mods {
 // its interface and the services the host provides.
 class PluginGame final : public wasm::Game, public wasm::PluginCalls {
  public:
-  PluginGame(WasmPlugin& plugin, Mods& host, EngineHost* engine)
-      : Game(host.game, engine), plugin_(plugin), host_(host) {}
+  PluginGame(WasmPlugin& plugin, Mods& host, EngineHost* engine);
 
   using Game::Calls;
 
   // Calls returns the parts that answer the mod's Host calls: the game's
   // modules and this plugin while a game is open, and only this plugin
-  // without one, when every other call fails with that no game is running.
+  // without one, when every other call fails with kNoGame.
   wasm::HostCalls Calls(bool game_open);
+  // StandInCalls returns the parts that answer them on a host without a game:
+  // this plugin and what the stand-in player can see. The rest fail with
+  // kNoGame.
+  wasm::HostCalls StandInCalls();
 
  private:
   bool Serves(int32_t slot) const override;
@@ -172,6 +176,8 @@ class PluginGame final : public wasm::Game, public wasm::PluginCalls {
   // plugin_ owns the game; host_ holds the players' roles.
   WasmPlugin& plugin_;
   Mods& host_;
+  // stand_in_ answers for the game on a host without one.
+  wasm::StandInCalls stand_in_;
 };
 
 // WasmPlugin connects one sandboxed mod to the engine. Frames arrive through
@@ -286,6 +292,10 @@ class WasmPlugin final : public Plugin {
   // slow event. It reports whether the restart was offered.
   bool AskRestart();
 
+  // HearRestart takes the players' restart command, "restartmod" for every
+  // mod or "restartmod <mod>", and reports whether it restarts this mod.
+  bool HearRestart(std::string_view line);
+
   // RequestRestart restarts the mod in a new instance on the next frame,
   // whether or not a restart is offered. While the running instance holds
   // itself the restart waits for the first frame after its release, unless
@@ -343,6 +353,9 @@ class WasmPlugin final : public Plugin {
 
   // Log writes one line to the server log under the mod's name.
   void Log(std::string_view text);
+
+  // Show reports a message the mod shows a player on a host without a game.
+  void Show(const WasmMessage& message);
 
   // ApplyUi changes the interface the mod shows one player.
   std::expected<void, std::string> ApplyUi(const wasm::ui::UiRequest& request);
@@ -493,6 +506,14 @@ class WasmPlugin final : public Plugin {
   // GameOpen reports whether the engine opened a game; a check opens none,
   // so its mod hears no game and reaches none.
   bool GameOpen() const;
+  // WithoutGame reports whether the host runs mods with no game, on its own
+  // clock and with a stand-in player.
+  bool WithoutGame() const;
+
+  // WorldOpen reports whether the mod lives in a world with players, a game's
+  // or that of a host without one; a check has neither.
+  bool WorldOpen() const { return GameOpen() || WithoutGame(); }
+
   // Play runs a frame's game work: the definitions, the game's own frame,
   // the movement model and the queued deliveries.
   void Play();
@@ -534,7 +555,9 @@ class WasmPlugin final : public Plugin {
   // HandOn hands the player's metric totals to the host's metrics, or logs
   // them, and forgets them.
   void HandOn(int32_t slot);
-  // Call answers one call from the mod and logs a failed one.
+  // Call answers one call from the mod and logs a failed one. On a host
+  // without a game, a call that needs one is answered empty and logged once
+  // per method, since a mod may make it every frame.
   wasm::Reply Call(const wasm::Call& call);
   void Failed(std::string_view error);
 
@@ -709,6 +732,10 @@ class WasmPlugin final : public Plugin {
   // workers_ holds the instance's compute workers by the file of their
   // script, started by the first call that names it.
   std::map<std::string, std::unique_ptr<wasm::Worker>> workers_;
+
+  // absent_calls_ holds the methods the running instance called that need the
+  // game its host does not run, each logged when it was added.
+  std::set<std::string, std::less<>> absent_calls_;
 
   // calls_ counts the mod's host calls since calls_reported_, the last time
   // they went to the observers.

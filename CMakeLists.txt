@@ -240,6 +240,7 @@ add_library(modlock_sdk SHARED
   src/wasm/effects_combat.cc
   src/wasm/call_profile.cc
   src/wasm/service_calls.cc
+  src/wasm/stand_in_calls.cc
   src/wasm/worker.cc
   src/wasm/console_lines.cc
   src/wasm/entity_rules.cc
@@ -601,6 +602,7 @@ if(BUILD_TESTING)
     tests/console_variables_test.cc
     tests/engine_server_test.cc
     tests/entity_rules_test.cc
+    tests/frame_clock_test.cc
     tests/game_symbols_test.cc
     tests/gameinterop_ability_owner_guard_test.cc
     tests/gameinterop_connection_tracker_test.cc
@@ -698,6 +700,7 @@ if(BUILD_TESTING)
     DEPENDS ${extension_go_sources} go.mod)
   add_custom_target(extension_go_wasm DEPENDS ${extension_go_wasm})
   add_executable(modlock_mod_tests
+    tests/gameless_host_test.cc
     tests/host_fixtures_test.cc
     tests/step_module_test.cc
     tests/wasm_host_test.cc

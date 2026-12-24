@@ -13,7 +13,8 @@ import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 // the --control address, after which the controller sends ControlRequest
 // messages and the host sends HostEvent messages, each prefixed with a
 // little-endian uint32 length. The link persists for the host's lifetime,
-// and the host continues running if the controller disconnects.
+// and the host continues running if the controller disconnects. A host started
+// without a game ends then.
 
 // ControlRequest is one request from the controller.
 message ControlRequest {
