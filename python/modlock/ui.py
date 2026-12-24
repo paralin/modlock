@@ -1332,7 +1332,7 @@ def _notices(stack: list[_Notice]) -> Element:
             "flow": "down",
             "horizontal_align": "left",
             "vertical_align": "bottom",
-            "margin": (0, 0, 260, 24),
+            "margin": (0, 0, 340, 24),
             "transition": _NOTICE_TRANSITION,
         },
         exit=_NOTICE_EXIT,

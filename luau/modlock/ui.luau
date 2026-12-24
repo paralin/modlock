@@ -1777,7 +1777,7 @@ local function notices(stack: { Notice }): Element
 			flow = "down",
 			horizontalAlign = "left",
 			verticalAlign = "bottom",
-			margin = { 0, 0, 260, 24 },
+			margin = { 0, 0, 340, 24 },
 			transition = noticeTransition,
 		},
 		exit = { opacity = 0 },
