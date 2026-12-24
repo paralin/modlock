@@ -5,7 +5,7 @@
 import { type Built, Input, Preview, type Stopped } from '../../cli/cli.pb.js'
 import { Drawing, type Layouts } from '../src/draw.js'
 import { DomPanel, domPanorama, onCommand } from './dom.js'
-import { layoutPress } from './layouts.js'
+import { layoutPress } from './layout/layouts.js'
 
 /** View is what the page shows, derived from modlock dev's latest state. */
 type View =

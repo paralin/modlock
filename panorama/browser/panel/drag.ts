@@ -16,7 +16,7 @@
 // DragLeave and DragDrop, which get the innermost panel under the pointer, as
 // in the game.
 
-import type { DomPanel } from './dom.js'
+import type { DomPanel } from '../dom.js'
 
 /**
  * DragSettings is the object the game passes a DragStart handler, which takes

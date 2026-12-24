@@ -3,8 +3,8 @@
 // shows, and the tooltip appears beside that panel until the matching hide
 // event, or until the panel leaves the page.
 
-import type { DomPanel } from './dom.js'
-import { top } from './drag.js'
+import type { DomPanel } from '../dom.js'
+import { top } from '../panel/drag.js'
 
 /**
  * tooltipEvents are the panel events that show and hide tooltips, with the

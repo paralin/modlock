@@ -4,7 +4,7 @@
 // layer that takes the click outside it. Escape closes it only when a focused
 // descendant's oncancel deletes it.
 
-import type { DomPanel } from './dom.js'
+import type { DomPanel } from '../dom.js'
 
 const sides = ['right', 'left', 'bottom', 'top'] as const
 

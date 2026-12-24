@@ -4,9 +4,9 @@ import {
   contextMenusOpen,
   dismissAllContextMenus,
   mountContextMenu,
-} from './context-script.js'
-import { bubble, type BubbleHost } from './bubble.js'
-import { Drags } from './drag.js'
+} from './popup/context-menu.js'
+import { bubble, type BubbleHost } from './panel/bubble.js'
+import { Drags } from './panel/drag.js'
 import {
   type Compile,
   fillPlaces,
@@ -14,9 +14,9 @@ import {
   localize,
   panelEvents,
   scriptPath,
-} from './layouts.js'
+} from './layout/layouts.js'
 import { cascade, parseSheet, type Rule, type Scope } from './sheets.js'
-import { tooltipEvents, Tooltips } from './tooltips.js'
+import { tooltipEvents, Tooltips } from './popup/tooltips.js'
 
 /** mouse is the last pointer position in window pixels, as Panorama reports it. */
 const mouse = { x: 0, y: 0 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { placeMenu, positionOrder } from './context-script.js'
+import { placeMenu, positionOrder } from './context-menu.js'
 
 test('a menu tries the anchor sides in order and takes the first that fits', () => {
   // The game's default order, and a named side followed by its opposite.

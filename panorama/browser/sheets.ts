@@ -3,7 +3,7 @@
 // declarations that win on each element, so the stand-in can write them
 // through the same mapping inline styles use.
 
-import { baseDefines } from './base-styles.js'
+import { baseDefines } from './style/base-styles.js'
 
 /** Rule is one selector of a sheet's rule, with its declarations. */
 export interface Rule {
