@@ -5,6 +5,7 @@
 #include <deque>
 #include <expected>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@
 
 #include "modlock/wasm_host.h"
 #include "wasm/files.h"
+#include "wasm/instance.h"
 #include "wasm/runtime.h"
 
 namespace modlock::wasm {
@@ -73,7 +75,20 @@ class Worker {
     WasmReply reply;
   };
 
+  // Run starts the script and answers requests until the mod stops.
   void Run(std::stop_token stop);
+
+  // Start loads the store, whose calls host answers, and starts the script.
+  std::expected<std::unique_ptr<Instance>, std::string> Start(Instance::HostCall host,
+                                                              std::stop_token stop);
+
+  // Next waits for a request, and returns nothing once the mod stops.
+  std::optional<Request> Next(std::stop_token stop);
+
+  // Answer gives instance the request numbered number and ends it with the
+  // script's answer. It returns false when the request ended the store.
+  bool Answer(Instance& instance, Request request, uint64_t number, std::stop_token stop);
+
   void Log(const std::string& text) const;
   void Fail(const std::string& failure, bool trapped);
 

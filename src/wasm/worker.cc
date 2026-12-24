@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "wasm/host_service.gen.h"
-#include "wasm/instance.h"
 
 namespace modlock::wasm {
 namespace {
@@ -197,48 +196,90 @@ void Worker::Fail(const std::string& failure, bool trapped) {
   }
 }
 
-void Worker::Run(std::stop_token stop) {
-  // Read the module and the script, load the store and start the script,
-  // timing each step.
+std::expected<std::unique_ptr<Instance>, std::string> Worker::Start(Instance::HostCall host,
+                                                                    std::stop_token stop) {
+  // Read the module and the script, and load the store.
   const auto began = Clock::now();
-  WorkerHost host(files_, [this](const std::string& text) { Log(text); });
+  const auto module = module_();
+  if (!module) {
+    return std::unexpected("the worker has no interpreter: " + module.error());
+  }
+  auto source = files_.Read(script_);
+  if (!source || !*source) {
+    return std::unexpected("the worker script " + script_ + " is not one of the mod's files");
+  }
   Limits limits;
   limits.memory_bytes = kWorkerMemory;
   limits.event_budget = kWorkerEvent;
   limits.slow_event = kWorkerEvent;
   limits.stop = stop;
-  double loaded = 0;
-  auto start = [&]() -> std::expected<std::unique_ptr<Instance>, std::string> {
-    auto module = module_();
-    if (!module) {
-      return std::unexpected("the worker has no interpreter: " + module.error());
+  auto instance = Instance::Load(runtime_, *module, limits, std::move(host));
+  const double loaded = Milliseconds(began);
+  if (!instance) {
+    return std::unexpected("the worker did not load: " + instance.error());
+  }
+
+  // Start the script.
+  StartEvent event;
+  event.set_source(std::move(**source));
+  Call call;
+  call.set_method("Start");
+  call.set_request(event.SerializeAsString());
+  const auto started = (*instance)->Deliver(call);
+  if (!started || !started->error().empty()) {
+    return std::unexpected("the worker's script did not start: " +
+                           (started ? started->error() : started.error()));
+  }
+  Log(std::format("worker ready in {:.1f} ms ({:.1f} ms to load the store), memory {} KiB",
+                  Milliseconds(began), loaded, (*instance)->MemoryBytes() >> 10));
+  return instance;
+}
+
+std::optional<Worker::Request> Worker::Next(std::stop_token stop) {
+  std::unique_lock lock(mu_);
+  if (!wake_.wait(lock, stop, [this] { return !queue_.empty(); })) {
+    return std::nullopt;
+  }
+  Request request = std::move(queue_.front());
+  queue_.pop_front();
+  return request;
+}
+
+bool Worker::Answer(Instance& instance, Request request, uint64_t number, std::stop_token stop) {
+  // Give the script the request, timing it.
+  const auto requested = Clock::now();
+  const auto in = request.payload.size();
+  Call call;
+  call.set_method("Request");
+  call.set_request(std::move(request.payload));
+  auto answered = instance.Deliver(call);
+  const double took = Milliseconds(requested);
+  if (!answered) {
+    request.reply(std::unexpected(answered.error()));
+    if (!stop.stop_requested()) {
+      Fail(std::format("request {} failed after {:.1f} ms: {}", number, took, answered.error()),
+           true);
     }
-    auto source = files_.Read(script_);
-    if (!source || !*source) {
-      return std::unexpected("the worker script " + script_ + " is not one of the mod's files");
-    }
-    auto instance =
-        Instance::Load(runtime_, *module, limits,
-                       [calls = host.Calls()](const Call& call) { return Dispatch(calls, call); });
-    loaded = Milliseconds(began);
-    if (!instance) {
-      return std::unexpected("the worker did not load: " + instance.error());
-    }
-    StartEvent event;
-    event.set_source(std::move(**source));
-    Call call;
-    call.set_method("Start");
-    call.set_request(event.SerializeAsString());
-    auto started = (*instance)->Deliver(call);
-    if (!started) {
-      return std::unexpected("the worker's script did not start: " + started.error());
-    }
-    if (!started->error().empty()) {
-      return std::unexpected("the worker's script did not start: " + started->error());
-    }
-    return std::move(*instance);
-  };
-  auto instance = start();
+    return false;
+  }
+
+  // End it with the script's answer.
+  if (took >= kSlowRequest.count()) {
+    Log(std::format("request {}: {:.1f} ms, {} bytes in, {} bytes out, memory {} KiB", number, took,
+                    in, answered->response().size(), instance.MemoryBytes() >> 10));
+  }
+  if (!answered->error().empty()) {
+    request.reply(std::unexpected(answered->error()));
+  } else {
+    request.reply(std::move(*answered->mutable_response()));
+  }
+  return true;
+}
+
+void Worker::Run(std::stop_token stop) {
+  WorkerHost host(files_, [this](const std::string& text) { Log(text); });
+  const auto instance =
+      Start([calls = host.Calls()](const Call& call) { return Dispatch(calls, call); }, stop);
   if (!instance) {
     // A stop during the start is the mod stopping, not a fault: the
     // destructor refuses what waits.
@@ -247,45 +288,12 @@ void Worker::Run(std::stop_token stop) {
     }
     return;
   }
-  Log(std::format("worker ready in {:.1f} ms ({:.1f} ms to load the store), memory {} KiB",
-                  Milliseconds(began), loaded, (*instance)->MemoryBytes() >> 10));
 
   // Answer requests one at a time until the mod stops.
-  uint64_t served = 0;
-  for (;;) {
-    Request request;
-    {
-      std::unique_lock lock(mu_);
-      if (!wake_.wait(lock, stop, [this] { return !queue_.empty(); })) {
-        return;
-      }
-      request = std::move(queue_.front());
-      queue_.pop_front();
-    }
-    const auto requested = Clock::now();
-    Call call;
-    call.set_method("Request");
-    const auto in = request.payload.size();
-    call.set_request(std::move(request.payload));
-    auto answered = (*instance)->Deliver(call);
-    const double took = Milliseconds(requested);
-    if (!answered) {
-      request.reply(std::unexpected(answered.error()));
-      if (!stop.stop_requested()) {
-        Fail(std::format("request {} failed after {:.1f} ms: {}", ++served, took, answered.error()),
-             true);
-      }
+  uint64_t number = 0;
+  while (auto request = Next(stop)) {
+    if (!Answer(**instance, std::move(*request), ++number, stop)) {
       return;
-    }
-    ++served;
-    if (took >= kSlowRequest.count()) {
-      Log(std::format("request {}: {:.1f} ms, {} bytes in, {} bytes out, memory {} KiB", served,
-                      took, in, answered->response().size(), (*instance)->MemoryBytes() >> 10));
-    }
-    if (!answered->error().empty()) {
-      request.reply(std::unexpected(answered->error()));
-    } else {
-      request.reply(std::move(*answered->mutable_response()));
     }
   }
 }
