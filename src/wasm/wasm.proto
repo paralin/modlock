@@ -23,7 +23,7 @@ import "github.com/paralin/modlock/src/wasm/settings/settings.proto";
 import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 
 // The two services below declare the whole boundary between the game and a
-// mod. cmd/modlock-sdkgen generates each language's mod library and the
+// mod. cmd/modlock-gen generates each language's mod library and the
 // host's dispatch from them, following these conventions:
 //
 //   - A request's first field named player, object, npc or pickup makes the

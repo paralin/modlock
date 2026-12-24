@@ -36,9 +36,5 @@ aptre --rpc none --language cpp --language go --targets './src/host_app/dump/*.p
 
 python3 scripts/restore-proto-exports.py
 
-if [[ -d cmd/modlock-gen ]]; then
-  GOFLAGS=-mod=mod go run -tags=purego ./cmd/modlock-gen all
-  if [[ -f src/wasm/host_service.gen.h ]]; then
-    clang-format -i src/wasm/host_service.gen.h
-  fi
-fi
+GOFLAGS=-mod=mod go run -tags=purego ./cmd/modlock-gen all
+clang-format -i src/wasm/host_service.gen.h

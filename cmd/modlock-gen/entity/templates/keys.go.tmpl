@@ -1,0 +1,8 @@
+
+import "github.com/paralin/modlock/mod"
+{{range .KeyMaps}}
+type {{.Name}}Keys struct {
+{{with .Base}}	{{.Name}}Keys
+{{end}}{{range keys .}}	{{.Name}} {{.Type}} `key:"{{.Field}}"`
+{{end}}}
+{{end}}

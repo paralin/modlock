@@ -1,0 +1,17 @@
+{{range $c := .}}{{if not .Base}}
+// {{.Name}} is the root of every entity class: one entity's handle.
+type {{.Name}} struct {
+	// Handle names the entity, as mod.Pawn.Entity does.
+	Handle uint32
+}
+{{else}}
+type {{.Name}} CEntityInstance
+{{if .Fields}}
+func (e {{.Name}}) field(name string) Field {
+	return Field{e.Handle, "{{.Name}}", name}
+}
+{{end}}{{range methods .}}
+func (e {{$c.Name}}) {{.Name}}() {{.Type}} {
+	return {{.Type}}{e.field("{{.Field}}")}
+}
+{{end}}{{end}}{{end}}

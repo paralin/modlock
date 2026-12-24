@@ -6,9 +6,22 @@
 *.gen.go linguist-generated
 *.gen.ts linguist-generated
 *.gen.h linguist-generated
+js/src/console.ts linguist-generated
 js/src/entities.ts linguist-generated
-mod/entity/entity.go linguist-generated
+mod/console/commands.go linguist-generated
+mod/console/variables.go linguist-generated
+mod/entity/abilities.go linguist-generated
+mod/entity/classes.go linguist-generated
+mod/entity/designers.go linguist-generated
+mod/entity/inputs.go linguist-generated
+mod/entity/keys.go linguist-generated
+mod/entity/models.go linguist-generated
+luau/modlock/console.luau linguist-generated
+luau/modlock/entities.luau linguist-generated
 luau/modlock/init.luau linguist-generated
 python/modlock/__init__.py linguist-generated
+python/modlock/console.py linguist-generated
+python/modlock/entities.py linguist-generated
+docs/content/reference/sdk-types.mdx linguist-generated
 
 third_party/** linguist-vendored

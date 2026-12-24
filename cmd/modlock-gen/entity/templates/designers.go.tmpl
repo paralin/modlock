@@ -1,0 +1,3 @@
+
+{{range .Designers}}{{if not (declared (camel .Name))}}var {{camel .Name}} = Designer[{{.Class}}, {{.Keys.Name}}Keys]{"{{.Name}}", "{{.Subclass}}"}
+{{end}}{{end}}

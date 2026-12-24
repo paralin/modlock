@@ -1,0 +1,7 @@
+
+import "github.com/paralin/modlock/mod"
+{{range $c := .Classes}}{{range inputs .}}
+{{with .Doc}}{{wrap "// " .}}{{end}}func (e {{$c.Name}}) {{.Name}}({{with .Type}}value {{.}}{{end}}) (bool, error) {
+	return mod.FireInput(e.Handle, "{{.Field}}", {{if .Type}}value{{else}}nil{{end}}, nil)
+}
+{{end}}{{end}}

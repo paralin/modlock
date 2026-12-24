@@ -1,0 +1,3 @@
+{{range .}}
+{{with .Doc}}{{wrap "// " .}}{{end}}var {{.Name}} = {{if .Type}}Variable[{{.Type}}]{{else}}Command{{end}}{"{{.Field}}"}
+{{end}}
