@@ -329,6 +329,12 @@ if(MSVC)
 else()
   target_compile_options(modlock_sdk PUBLIC -include modlock/export.h)
   target_compile_options(modlock_sdk PRIVATE -fno-exceptions)
+  # A source that defines a public function without its header leaves
+  # MODLOCK_API off it, and the Windows library then does not export it. So a
+  # function no header declares must be local to its source.
+  target_compile_options(modlock_sdk PRIVATE
+    $<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang>:-Werror=missing-prototypes>
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-Werror=missing-declarations>)
 endif()
 
 if(WIN32)
@@ -342,6 +348,10 @@ if(WIN32)
     third_party/safetyhook/safetyhook.cpp
     third_party/safetyhook/Zydis.c)
   target_include_directories(modlock_sdk SYSTEM PRIVATE third_party/safetyhook)
+  if(NOT MSVC)
+    set_source_files_properties(third_party/safetyhook/safetyhook.cpp
+      PROPERTIES COMPILE_OPTIONS -Wno-missing-prototypes)
+  endif()
   target_compile_definitions(modlock_sdk PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
   target_link_libraries(modlock_sdk PRIVATE ws2_32 psapi)
   # The native memory guard uses __try and __except, which Clang accepts only
