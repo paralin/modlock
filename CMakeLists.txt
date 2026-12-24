@@ -140,6 +140,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/bot_difficulty_definitions.cc
   src/gameinterop/command_hook.cc
   src/gameinterop/bot_hero_guard.cc
+  src/gameinterop/own_shot_guard.cc
   src/gameinterop/client_command_hook.cc
   src/gameinterop/server_addons.cc
   src/gameinterop/combat_events.cc
@@ -623,6 +624,7 @@ if(BUILD_TESTING)
     tests/client_convar_queries_test.cc
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
+    tests/own_shot_guard_test.cc
     tests/native_ping_filter_test.cc
     tests/net_listen_boot_test.cc
     tests/pawn_observer_ability_test.cc

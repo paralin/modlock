@@ -147,6 +147,15 @@ signatures {
   shape: "solo bot match test before the human hero comparison in the bot hero think"
 }
 
+# The store of the team layers a new bullet skips, which holds none when its
+# shooter has friendly fire. RDI is the bullet, R14 the shot and RCX the layers.
+signatures {
+  id: "bullet.skip-layers"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 8F A0 00 00 00 38 87 D3 00 00 00 0F 84 ?? ?? ?? ?? 8B 57 1C"
+  shape: "bullet+0x18 is the entity it ignores and +0xa0 the layers it skips; shot+0x4 is the shooter"
+}
+
 signatures {
   id: "combat.broadcast"
   modules: GAME_MODULE_SERVER

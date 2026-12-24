@@ -16,6 +16,7 @@
 #include <variant>
 #include <vector>
 
+#include "gameinterop/own_shot_guard.h"
 #include "modlock/engine_host.h"
 #include "modlock/gameinterop/ability_input_hook.h"
 #include "modlock/gameinterop/ability_modifier.h"
@@ -196,6 +197,9 @@ class GameServices {
   std::expected<const gameinterop::PawnMotion*, std::string> Motion();
   std::expected<const gameinterop::EntityDynamics*, std::string> Dynamics();
   std::expected<const gameinterop::BotCreation*, std::string> Bots();
+  // GuardOwnShots keeps a hero that holds friendly fire from shooting itself.
+  // It tries once and reports a failure, which leaves bullets stock.
+  void GuardOwnShots();
   std::expected<gameinterop::FreeForAllRelations*, std::string> Relations();
   // DisableRelations restores the stock team relations, if Relations
   // installed them.
@@ -360,6 +364,10 @@ class GameServices {
   std::optional<gameinterop::BotCreation> bots_;
   // bot_heroes_ lets bots keep a human's hero once a mod adds one.
   std::optional<gameinterop::BotHeroGuard> bot_heroes_;
+  // own_shots_ keeps a hero that holds friendly fire from shooting itself, and
+  // own_shots_tried_ is true once a mod held the state.
+  std::optional<gameinterop::OwnShotGuard> own_shots_;
+  bool own_shots_tried_ = false;
   // relations_ makes teammates enemies while a mod runs a free-for-all.
   std::optional<gameinterop::FreeForAllRelations> relations_;
   std::unique_ptr<render::WorldTextGameFactory> text_;

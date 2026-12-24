@@ -338,6 +338,18 @@ std::expected<const gameinterop::BotCreation*, std::string> GameServices::Bots()
   return &*bots_;
 }
 
+void GameServices::GuardOwnShots() {
+  if (own_shots_tried_) {
+    return;
+  }
+  own_shots_tried_ = true;
+  auto installed = Cache(own_shots_, &gameinterop::OwnShotGuard::Install);
+  if (!installed) {
+    std::cerr << "[modlock] friendly fire: " << installed.error()
+              << "; a hero's bullets may hit the hero itself\n";
+  }
+}
+
 std::expected<gameinterop::FreeForAllRelations*, std::string> GameServices::Relations() {
   if (auto cached = Cache(relations_, &gameinterop::FreeForAllRelations::Install); !cached) {
     return std::unexpected(cached.error());
