@@ -106,6 +106,23 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // else a hold on the hero itself, whose handle it returns.
   std::expected<std::optional<uint32_t>, std::string> Hold(int32_t slot, uint32_t pawn);
 
+  // CreateCameras creates the request's camera and, unless the view blends in,
+  // the lead camera that cuts to it.
+  std::expected<EntityView, std::string> CreateCameras(const players::EntityCameraRequest& request);
+
+  // Adjust moves the slot's open cameras to the request's pose, and gives or
+  // takes the controls as it asks.
+  std::expected<void, std::string> Adjust(int32_t slot, EntityView& view,
+                                          const players::EntityCameraRequest& request);
+
+  // MoveOne moves and turns one camera entity to each of the position and
+  // facing that is present.
+  std::expected<void, std::string> MoveOne(uint32_t camera, const geometry::Vec3* position,
+                                           const geometry::EulerAngles* facing);
+
+  // SetFov writes the field of view of view's cameras and replicates it.
+  std::expected<void, std::string> SetFov(const EntityView& view, float fov);
+
   // Place changes view's cameras to each of the position, facing and field
   // of view that is present.
   std::expected<void, std::string> Place(EntityView& view, const geometry::Vec3* position,

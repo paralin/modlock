@@ -25,10 +25,13 @@ constexpr std::array kCameraParams = {
 };
 
 // NetworkedHandle packs an entity handle as the game sends one in a message:
-// the index in the low 14 bits and the low 10 serial bits above it.
+// the index in the low bits and the low bits of the serial above it.
 constexpr uint32_t NetworkedHandle(uint32_t handle) {
-  const uint32_t serial = (handle >> gameinterop::kSerialShift) & 0x3FF;
-  return (gameinterop::EntityIndexOf(handle) & 0x3FFF) | (serial << 14);
+  constexpr uint32_t kIndexBits = 14;
+  constexpr uint32_t kSerialBits = 10;
+  const uint32_t index = gameinterop::EntityIndexOf(handle) & ((1u << kIndexBits) - 1);
+  const uint32_t serial = (handle >> gameinterop::kSerialShift) & ((1u << kSerialBits) - 1);
+  return index | (serial << kIndexBits);
 }
 
 // ContextId is the game's string token for a camera context's name.
@@ -53,79 +56,92 @@ void SetValue(const players::CameraValue& value, SetNumber set_number,
   vector->set_z(static_cast<float>(value.position().z()));
 }
 
-// SetMotion writes a camera motion as the message's operation and its fields.
-// Fields a mod omits stay unset, so the game's defaults apply.
+// Each Describe writes one motion as the message's operation and its fields. A
+// field a mod omits stays unset, so the game's default applies.
+void Describe(const players::CameraHold& in, engine::CameraController& message) {
+  message.set_operation(engine::CAMERA_OPERATION_MAINTAIN);
+  message.mutable_maintain()->set_duration(in.duration());
+}
+
+void Describe(const players::CameraApproach& in, engine::CameraController& message) {
+  message.set_operation(engine::CAMERA_OPERATION_APPROACH);
+  auto* out = message.mutable_approach();
+  SetValue(
+      in.value(), [&](float number) { out->set_approach_float(number); },
+      [&] { return out->mutable_approach_vector(); });
+  if (in.has_speed()) {
+    out->set_speed(in.speed());
+  }
+  if (in.has_default_speed()) {
+    out->set_default_speed(in.default_speed());
+  }
+  if (in.has_acceleration()) {
+    out->set_acceleration(in.acceleration());
+  }
+  out->set_min_duration(in.min_duration());
+  out->set_chase_default(in.chase_default());
+}
+
+void Describe(const players::CameraSpring& in, engine::CameraController& message) {
+  message.set_operation(engine::CAMERA_OPERATION_SPRING);
+  auto* out = message.mutable_spring();
+  SetValue(
+      in.value(), [&](float number) { out->set_target_float(number); },
+      [&] { return out->mutable_target_vector(); });
+  if (in.has_strength()) {
+    out->set_spring_strength(in.strength());
+  }
+  out->set_min_speed(in.min_speed());
+  out->set_max_duration(in.max_duration());
+}
+
+void Describe(const players::CameraLerp& in, engine::CameraController& message) {
+  message.set_operation(engine::CAMERA_OPERATION_LERP);
+  auto* out = message.mutable_lerp();
+  SetValue(
+      in.start(), [&](float number) { out->set_start_float(number); },
+      [&] { return out->mutable_start_vector(); });
+  SetValue(
+      in.end(), [&](float number) { out->set_end_float(number); },
+      [&] { return out->mutable_end_vector(); });
+  out->set_bias(in.bias());
+  out->set_gain(in.gain());
+  if (in.has_duration()) {
+    out->set_duration(in.duration());
+  }
+}
+
+void Describe(const players::CameraLag& in, engine::CameraController& message) {
+  message.set_operation(engine::CAMERA_OPERATION_LAG);
+  auto* out = message.mutable_lag();
+  out->set_min_duration(in.min_duration());
+  out->set_lag_time(in.lag_time());
+  out->set_max_speed(in.max_speed());
+  out->set_spring_strength(in.spring_strength());
+  if (in.has_keep_target_on_screen()) {
+    out->set_increase_spring_strength_to_keep_target_on_screen(in.keep_target_on_screen());
+  }
+}
+
+// SetMotion writes the motion a mod chose, and refuses a request without one.
 std::expected<void, std::string> SetMotion(const players::CameraMotion& motion,
                                            engine::CameraController& message) {
   switch (motion.motion_case()) {
     case players::CameraMotion::kHold:
-      message.set_operation(engine::CAMERA_OPERATION_MAINTAIN);
-      message.mutable_maintain()->set_duration(motion.hold().duration());
+      Describe(motion.hold(), message);
       return {};
-    case players::CameraMotion::kApproach: {
-      const auto& in = motion.approach();
-      auto* out = message.mutable_approach();
-      message.set_operation(engine::CAMERA_OPERATION_APPROACH);
-      SetValue(
-          in.value(), [&](float number) { out->set_approach_float(number); },
-          [&] { return out->mutable_approach_vector(); });
-      if (in.has_speed()) {
-        out->set_speed(in.speed());
-      }
-      if (in.has_default_speed()) {
-        out->set_default_speed(in.default_speed());
-      }
-      if (in.has_acceleration()) {
-        out->set_acceleration(in.acceleration());
-      }
-      out->set_min_duration(in.min_duration());
-      out->set_chase_default(in.chase_default());
+    case players::CameraMotion::kApproach:
+      Describe(motion.approach(), message);
       return {};
-    }
-    case players::CameraMotion::kSpring: {
-      const auto& in = motion.spring();
-      auto* out = message.mutable_spring();
-      message.set_operation(engine::CAMERA_OPERATION_SPRING);
-      SetValue(
-          in.value(), [&](float number) { out->set_target_float(number); },
-          [&] { return out->mutable_target_vector(); });
-      if (in.has_strength()) {
-        out->set_spring_strength(in.strength());
-      }
-      out->set_min_speed(in.min_speed());
-      out->set_max_duration(in.max_duration());
+    case players::CameraMotion::kSpring:
+      Describe(motion.spring(), message);
       return {};
-    }
-    case players::CameraMotion::kLerp: {
-      const auto& in = motion.lerp();
-      auto* out = message.mutable_lerp();
-      message.set_operation(engine::CAMERA_OPERATION_LERP);
-      SetValue(
-          in.start(), [&](float number) { out->set_start_float(number); },
-          [&] { return out->mutable_start_vector(); });
-      SetValue(
-          in.end(), [&](float number) { out->set_end_float(number); },
-          [&] { return out->mutable_end_vector(); });
-      out->set_bias(in.bias());
-      out->set_gain(in.gain());
-      if (in.has_duration()) {
-        out->set_duration(in.duration());
-      }
+    case players::CameraMotion::kLerp:
+      Describe(motion.lerp(), message);
       return {};
-    }
-    case players::CameraMotion::kLag: {
-      const auto& in = motion.lag();
-      auto* out = message.mutable_lag();
-      message.set_operation(engine::CAMERA_OPERATION_LAG);
-      out->set_min_duration(in.min_duration());
-      out->set_lag_time(in.lag_time());
-      out->set_max_speed(in.max_speed());
-      out->set_spring_strength(in.spring_strength());
-      if (in.has_keep_target_on_screen()) {
-        out->set_increase_spring_strength_to_keep_target_on_screen(in.keep_target_on_screen());
-      }
+    case players::CameraMotion::kLag:
+      Describe(motion.lag(), message);
       return {};
-    }
     case players::CameraMotion::MOTION_NOT_SET:
       break;
   }
