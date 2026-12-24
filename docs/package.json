@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "check:prose": "node check-prose.ts",
+    "check:site": "bun check-site.ts",
     "start": "serve out",
     "typecheck": "next typegen && tsc --noEmit"
   },
