@@ -1,4 +1,4 @@
-#include <cstring>
+#include <optional>
 
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
@@ -8,6 +8,100 @@
 #include "pawn_observer_internal.h"
 
 namespace modlock::gameinterop {
+
+#if defined(_WIN32)
+namespace {
+
+// The CBaseEntity fields a freeze writes. The game's own checks of them were
+// read at these offsets, so a build that moved one is refused.
+constexpr size_t kMoveCollideOffset = 0x2f2;
+constexpr size_t kMoveTypeOffset = 0x2f3;
+constexpr size_t kTakesDamageOffset = 0x2e0;
+constexpr size_t kFlagsOffset = 0x390;
+
+// kFrozenFlag is FL_FROZEN, which makes movement setup drop a player's input.
+constexpr uint32_t kFrozenFlag = 1u << 5;
+
+// The MoveType_t values a freeze reads and writes, besides walking.
+constexpr uint8_t kNoMovement = 0;
+constexpr uint8_t kFlying = 3;
+constexpr uint8_t kNoclip = 7;
+
+// CheckFreezeFields checks that the running build keeps the fields a freeze
+// writes where it expects them.
+std::expected<void, std::string> CheckFreezeFields(void* schema) {
+  constexpr char kMovementMissing[] = "native preparation movement fields unavailable";
+
+  const struct {
+    const char* name;
+    size_t offset;
+    size_t size;
+    bool networked;
+    const char* error;
+  } fields[] = {
+      {"m_bTakesDamage", kTakesDamageOffset, sizeof(uint8_t), false,
+       "native preparation damage field unavailable"},
+      {"m_fFlags", kFlagsOffset, sizeof(uint32_t), true, "native preparation flags unavailable"},
+      {"m_MoveType", kMoveTypeOffset, sizeof(uint8_t), false, kMovementMissing},
+      {"m_MoveCollide", kMoveCollideOffset, sizeof(uint8_t), false, kMovementMissing},
+  };
+
+  for (const auto& field : fields) {
+    const auto found = SchemaFieldOf(schema, "server.dll", "CBaseEntity", field.name);
+    if (!found || found->offset != field.offset || found->size < field.size ||
+        (field.networked && !found->networked)) {
+      return std::unexpected(field.error);
+    }
+  }
+  return {};
+}
+
+// Hold is the state a freeze changes in a pawn.
+struct Hold {
+  uint32_t flags;
+  uint8_t takes_damage;
+  uint8_t move_type;
+  friend bool operator==(const Hold&, const Hold&) = default;
+};
+
+Hold HoldOf(const unsigned char* pawn) {
+  return {ReadAt<uint32_t>(pawn, kFlagsOffset), pawn[kTakesDamageOffset], pawn[kMoveTypeOffset]};
+}
+
+// ReleasedMoveType returns the mode a pawn found in move_type returns to. A
+// pawn still spawning holds a passing mode, MOVETYPE_NONE or MOVETYPE_PUSH,
+// until the engine gives it walking, so only a player's own modes, flying and
+// noclip, come back, and any other becomes walking.
+uint8_t ReleasedMoveType(uint8_t move_type) {
+  return move_type == kFlying || move_type == kNoclip ? move_type : MovementHook::kWalking;
+}
+
+// PrepareFreeze returns the game's move type setter, which it resolves into
+// setter once, after checking the fields a freeze writes.
+std::expected<SetMoveType, std::string> PrepareFreeze(
+    std::optional<std::expected<SetMoveType, std::string>>& setter) {
+  if (!setter) {
+    const auto server = MappedModuleImage::ForModule(L"server.dll");
+    if (!server) {
+      return std::unexpected(server.error());
+    }
+    setter = ResolvePreparationMovement(*server);
+  }
+  if (!*setter) {
+    return *setter;
+  }
+  const auto schema = ResolveSchemaSystem();
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
+  if (auto checked = CheckFreezeFields(*schema); !checked) {
+    return std::unexpected(checked.error());
+  }
+  return *setter;
+}
+
+}  // namespace
+#endif
 
 std::expected<SetMoveType, std::string> ResolvePreparationMovement(const ModuleImage& server) {
   // Movement setup tests FL_FROZEN before clearing buttons and movement axes.
@@ -33,108 +127,60 @@ std::expected<SetMoveType, std::string> ResolvePreparationMovement(const ModuleI
 
 std::expected<void, std::string> PawnObserver::SetPreparationFrozen(int32_t slot, bool frozen) {
 #if defined(_WIN32)
-  // Drop the freeze of a pawn this player no longer owns.
+  // Find the pawn, and the freeze this observer holds on it. A replacement does
+  // not inherit the freeze of the pawn before it: dropping that ownership is
+  // enough, and leaves the flags of the new pawn alone.
   const auto sample = Observe(slot);
   if (!sample || !CurrentAbilitiesForSlot(slot)) {
     return std::unexpected("preparation pawn ownership unavailable");
   }
-  auto owned = frozen_pawns_.find(slot);
-  if (owned != frozen_pawns_.end() &&
-      (owned->second.handle != sample->pawn_handle || owned->second.steam_id != sample->steam_id)) {
-    frozen_pawns_.erase(owned);
-    owned = frozen_pawns_.end();
-    // A replacement does not inherit this observer's freeze. Releasing the old
-    // ownership is complete without touching flags belonging to the new pawn.
+  auto held = frozen_pawns_.find(slot);
+  if (held != frozen_pawns_.end() &&
+      (held->second.handle != sample->pawn_handle || held->second.steam_id != sample->steam_id)) {
+    frozen_pawns_.erase(held);
+    held = frozen_pawns_.end();
   }
-
-  // Releasing a pawn this observer never froze changes nothing.
-  if (!frozen && owned == frozen_pawns_.end()) {
+  if (!frozen && held == frozen_pawns_.end()) {
     return {};
   }
 
-  // Resolve the native move type setter once.
-  if (!preparation_movement_) {
-    const auto server = MappedModuleImage::ForModule(L"server.dll");
-    if (!server) {
-      return std::unexpected(server.error());
-    }
-    preparation_movement_ = ResolvePreparationMovement(*server);
-  }
-  if (!*preparation_movement_) {
-    return std::unexpected(preparation_movement_->error());
-  }
-  const auto set_move_type = **preparation_movement_;
-
-  // Resolve the schema and the damage field at its pinned offset.
-  auto schema = ResolveSchemaSystem();
-  if (!schema) {
-    return std::unexpected(schema.error());
-  }
-  auto damage = SchemaFieldOf(*schema, "server.dll", "CBaseEntity", "m_bTakesDamage");
-  if (!damage || damage->offset != 0x2e0 || damage->size < sizeof(uint8_t)) {
-    return std::unexpected("native preparation damage field unavailable");
+  const auto set_move_type = PrepareFreeze(preparation_movement_);
+  if (!set_move_type) {
+    return std::unexpected(set_move_type.error());
   }
 
-  // Resolve the flags and movement fields at their pinned offsets.
-  auto field = SchemaFieldOf(*schema, "server.dll", "CBaseEntity", "m_fFlags");
-  if (!field || field->offset != 0x390 || field->size < sizeof(uint32_t) || !field->networked) {
-    return std::unexpected("native preparation flags unavailable");
-  }
-  auto movement = SchemaFieldOf(*schema, "server.dll", "CBaseEntity", "m_MoveType");
-  auto collision = SchemaFieldOf(*schema, "server.dll", "CBaseEntity", "m_MoveCollide");
-  if (!movement || movement->offset != 0x2f3 || movement->size < sizeof(uint8_t) || !collision ||
-      collision->offset != 0x2f2 || collision->size < sizeof(uint8_t)) {
-    return std::unexpected("native preparation movement fields unavailable");
-  }
-
-  // Read the pawn's flags and damage state, refusing a freeze another action owns.
+  // Take the pawn, remembering what it goes back to, unless another engine
+  // action froze it. The original mode is kept across this pawn's respawns
+  // and reconnects.
   auto* pawn = static_cast<unsigned char*>(PawnForSlot(slot));
-  const auto flags = ReadAt<uint32_t>(pawn, field->offset);
-  constexpr uint32_t kFrozen = 1u << 5;
-  if (frozen && (flags & kFrozen) && owned == frozen_pawns_.end()) {
+  const auto now = HoldOf(pawn);
+  if (held == frozen_pawns_.end() && (now.flags & kFrozenFlag)) {
     return std::unexpected("pawn already frozen by another engine action");
   }
-  const uint8_t takes_damage = pawn[damage->offset];
-  if (takes_damage > 1) {
+  if (now.takes_damage > 1) {
     return std::unexpected("invalid native preparation damage Boolean");
   }
-
-  // Remember the original state of a pawn this freeze takes. A pawn still
-  // spawning holds a passing mode, MOVETYPE_NONE or MOVETYPE_PUSH, until the
-  // engine gives it walking, so release restores only a player's own modes,
-  // flying and noclip, and walks otherwise.
-  if (frozen && owned == frozen_pawns_.end()) {
-    // Record the flags, damage and movement it held.
-    constexpr uint8_t kFlying = 3;
-    constexpr uint8_t kNoclip = 7;
-    const uint8_t current = pawn[movement->offset];
-    const uint8_t move_type =
-        current == kFlying || current == kNoclip ? current : MovementHook::kWalking;
-    owned = frozen_pawns_
-                .emplace(slot, FrozenPawn{sample->pawn_handle, sample->steam_id, takes_damage,
-                                          move_type, pawn[collision->offset]})
-                .first;
+  if (held == frozen_pawns_.end()) {
+    const FrozenPawn original{sample->pawn_handle, sample->steam_id, now.takes_damage,
+                              ReleasedMoveType(now.move_type), pawn[kMoveCollideOffset]};
+    held = frozen_pawns_.emplace(slot, original).first;
   }
 
-  // Compute the desired flags, damage and movement.
-  const uint32_t desired_flags = frozen ? flags | kFrozen : flags & ~kFrozen;
-  const uint8_t desired_damage = frozen ? 0 : owned->second.takes_damage;
-
-  // MOVETYPE_NONE prevents preparation from running native walking physics.
-  // Keep the original mode across respawns and reconnects of this retained pawn.
-  const uint8_t desired_movement = frozen ? 0 : owned->second.move_type;
-  if (frozen && flags == desired_flags && takes_damage == desired_damage &&
-      pawn[movement->offset] == desired_movement) {
+  // A frozen pawn takes no input and no damage, and without a movement mode
+  // the game runs no walking physics for it.
+  const FrozenPawn original = held->second;
+  const Hold wanted =
+      frozen ? Hold{now.flags | kFrozenFlag, 0, kNoMovement}
+             : Hold{now.flags & ~kFrozenFlag, original.takes_damage, original.move_type};
+  if (frozen && now == wanted) {
     return {};
   }
-
-  // Write the state, release the ownership on unfreeze, and replicate it.
-  std::memcpy(pawn + field->offset, &desired_flags, sizeof(desired_flags));
-  pawn[damage->offset] = desired_damage;
-  set_move_type(pawn, desired_movement, owned->second.move_collide);
+  WriteAt(pawn, kFlagsOffset, wanted.flags);
+  WriteAt(pawn, kTakesDamageOffset, wanted.takes_damage);
+  (*set_move_type)(pawn, wanted.move_type, original.move_collide);
   SetEntityVelocity(pawn, {});
   if (!frozen) {
-    frozen_pawns_.erase(owned);
+    frozen_pawns_.erase(held);
   }
   if (!NotifyEntityStateChanged(pawn)) {
     return std::unexpected("preparation replication unavailable");

@@ -1,9 +1,52 @@
 #include <algorithm>
 #include <cstdio>
+#include <optional>
+#include <utility>
 
 #include "modlock/gameinterop/pawn_observer.h"
 
 namespace modlock::gameinterop {
+
+namespace {
+
+// The ECurrencyType values of a wallet, which index a sample's currencies.
+constexpr uint32_t kSouls = 0;
+constexpr uint32_t kAbilityPoints = 1;
+constexpr uint32_t kAbilityUnlocks = 2;
+
+// What ModifyCurrency records as a change's source: ECheats, or the source
+// of the souls a hero loses by dying.
+constexpr uint32_t kFromCheats = 7;
+constexpr uint32_t kFromDeath = 9;
+
+// Grant changes a wallet by amount as a gain the game cannot refuse. A
+// silent one plays no pickup feedback.
+void Grant(ModifyCurrency modify, void* pawn, uint32_t currency, int32_t amount,
+           bool silent = true) {
+  modify(pawn, currency, amount, kFromCheats, silent, true, false, nullptr, nullptr);
+}
+
+// Spend takes amount from a wallet as spending does.
+void Spend(ModifyCurrency modify, void* pawn, uint32_t currency, int32_t amount,
+           bool silent = true) {
+  modify(pawn, currency, -amount, kFromCheats, silent, false, true, nullptr, nullptr);
+}
+
+// Lose takes amount of souls from a wallet as a death does.
+void Lose(ModifyCurrency modify, void* pawn, int32_t amount) {
+  modify(pawn, kSouls, -amount, kFromDeath, true, false, false, nullptr, nullptr);
+}
+
+// SamePawn reports whether after is of the player and the pawn of before, and
+// has a wallet.
+bool SamePawn(const std::optional<PawnObserver::Sample>& after,
+              const PawnObserver::Sample& before) {
+  return after && after->pawn_handle == before.pawn_handle &&
+         after->session_generation == before.session_generation &&
+         after->steam_id == before.steam_id && after->currencies;
+}
+
+}  // namespace
 
 std::expected<ModifyCurrency, std::string> ResolveModifyCurrency(const ModuleImage& server) {
   auto address = ResolveSignature(server, "pawn.modify-currency");
@@ -36,9 +79,11 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::AdjustCurrency(
     return std::unexpected("the wallet holds less than the spend");
   }
 
-  // ECheats=7. A grant forces gain; a spend only removes the currency.
-  modify(PawnForSlot(slot), currency, delta, 7, silent ? 1 : 0, delta > 0 ? 1 : 0,
-         delta < 0 ? 1 : 0, nullptr, nullptr);
+  if (delta > 0) {
+    Grant(modify, PawnForSlot(slot), currency, delta, silent);
+  } else {
+    Spend(modify, PawnForSlot(slot), currency, -delta, silent);
+  }
   auto after = Observe(slot);
   if (!after || after->pawn_handle != before->pawn_handle || !after->currencies) {
     return std::unexpected("native wallet changed owner during adjustment");
@@ -46,15 +91,17 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::AdjustCurrency(
 
   // Native gain modifiers may scale a grant; a spend must remove exactly delta.
   const auto applied = (*after->currencies)[currency] - balance;
-  if (delta < 0 ? applied != delta : applied <= 0) {
-    // A spend that removed a different amount is rolled back to the balance.
-    if (delta < 0 && applied != 0) {
-      modify(PawnForSlot(slot), currency, -applied, 7, 1, applied < 0 ? 1 : 0, applied > 0 ? 1 : 0,
-             nullptr, nullptr);
-    }
-    return std::unexpected("native wallet did not apply the adjustment");
+  if (delta > 0 ? applied > 0 : applied == delta) {
+    return *after;
   }
-  return *after;
+
+  // Put back what a spend removed when it was a different amount.
+  if (delta < 0 && applied < 0) {
+    Grant(modify, PawnForSlot(slot), currency, -applied);
+  } else if (delta < 0 && applied > 0) {
+    Spend(modify, PawnForSlot(slot), currency, applied);
+  }
+  return std::unexpected("native wallet did not apply the adjustment");
 }
 
 std::expected<PawnObserver::Sample, std::string> PawnObserver::HoldLevelSouls(
@@ -75,7 +122,7 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::HoldLevelSouls(
 
   // The last level has no next threshold: the game clamps it to its own.
   const bool last_level = next <= low;
-  const int64_t wallet = (*before->currencies)[0];
+  const int64_t wallet = (*before->currencies)[kSouls];
   const int64_t worth = wallet + *before->spent_souls - starting_souls;
   if (worth >= low && (last_level || worth < next)) {
     return *before;
@@ -86,11 +133,11 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::HoldLevelSouls(
   // from the spent souls only for what the wallet cannot cover.
   const int64_t delta = low - worth;
   if (delta > 0) {
-    modify(pawn, 0, static_cast<int32_t>(delta), 7, 1, 1, 0, nullptr, nullptr);
+    Grant(modify, pawn, kSouls, static_cast<int32_t>(delta));
   } else {
     const int64_t from_wallet = std::min(std::max(wallet, int64_t{0}), -delta);
     if (from_wallet > 0) {
-      modify(pawn, 0, -static_cast<int32_t>(from_wallet), 9, 1, 0, 0, nullptr, nullptr);
+      Lose(modify, pawn, static_cast<int32_t>(from_wallet));
     }
     const int64_t from_spent = -delta - from_wallet;
     if (from_spent > 0 &&
@@ -105,7 +152,7 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::HoldLevelSouls(
       !after->spent_souls) {
     return std::unexpected("native wallet changed owner during the level adjustment");
   }
-  const int64_t held = (*after->currencies)[0] + *after->spent_souls - starting_souls;
+  const int64_t held = (*after->currencies)[kSouls] + *after->spent_souls - starting_souls;
   if (held < low || (!last_level && held >= next)) {
     return std::unexpected("native wallet did not reach the level's souls");
   }
@@ -119,7 +166,7 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::PrepareStartingSo
   if (souls < 0 || !modify || !before || !before->currencies) {
     return std::unexpected("native starting economy unavailable");
   }
-  const auto balance = (*before->currencies)[0];
+  const auto balance = (*before->currencies)[kSouls];
   if (balance >= souls) {
     return *before;
   }
@@ -127,18 +174,14 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::PrepareStartingSo
     return std::unexpected("starting pawn ownership changed");
   }
 
-  // EGold=0, ECheats=7. Setup grants are silent, with forceGain=true,
-  // spendOnly=false, no source ability/entity. Native net-worth progression runs.
-  modify(PawnForSlot(slot), 0, souls - balance, 7, 1, 1, 0, nullptr, nullptr);
+  // The game's own net worth progression runs on the grant.
+  Grant(modify, PawnForSlot(slot), kSouls, souls - balance);
   auto after = Observe(slot);
-  if (!after || after->pawn_handle != before->pawn_handle ||
-      after->session_generation != before->session_generation ||
-      after->steam_id != before->steam_id || !after->currencies ||
-      (*after->currencies)[0] < souls) {
+  if (!SamePawn(after, *before) || (*after->currencies)[kSouls] < souls) {
     return std::unexpected("native starting grant did not retain pawn and balance");
   }
   std::fprintf(stderr, "[modlock] starting souls slot=%d previous=%d granted=%d balance=%d\n", slot,
-               balance, souls - balance, (*after->currencies)[0]);
+               balance, souls - balance, (*after->currencies)[kSouls]);
   return *after;
 }
 
@@ -151,10 +194,8 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::ResetStartingSoul
     return std::unexpected("native starting economy reset unavailable");
   }
   const auto same_player = [&](const std::optional<Sample>& sample) {
-    return sample && sample->pawn_handle == before->pawn_handle &&
-           sample->session_generation == before->session_generation &&
-           sample->steam_id == before->steam_id && sample->hero_id == before->hero_id &&
-           sample->team == before->team && sample->currencies;
+    return SamePawn(sample, *before) && sample->hero_id == before->hero_id &&
+           sample->team == before->team;
   };
 
   // Reset the hero.
@@ -165,16 +206,17 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::ResetStartingSoul
   }
 
   // Bring the balance to the starting souls.
-  const int64_t delta = static_cast<int64_t>(souls) - (*sample->currencies)[0];
+  const int64_t delta = static_cast<int64_t>(souls) - (*sample->currencies)[kSouls];
   if (delta < INT32_MIN || delta > INT32_MAX) {
     return std::unexpected("native starting currency adjustment exceeds integer range");
   }
 
   // Native hero reset and currency mutation own progression recalculation.
   // Dispatch even a zero adjustment so the native currency path still runs.
-  modify(PawnForSlot(slot), 0, static_cast<int32_t>(delta), 7, 1, 1, 0, nullptr, nullptr);
+  Grant(modify, PawnForSlot(slot), kSouls, static_cast<int32_t>(delta));
   sample = Observe(slot);
-  if (!same_player(sample) || !CurrentAbilitiesForSlot(slot) || (*sample->currencies)[0] != souls) {
+  if (!same_player(sample) || !CurrentAbilitiesForSlot(slot) ||
+      (*sample->currencies)[kSouls] != souls) {
     return std::unexpected("native starting reset did not retain pawn and balance");
   }
   return *sample;
@@ -186,21 +228,26 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::PrepareAbilityPoi
   if (!modify || !sample || !sample->currencies || !CurrentAbilitiesForSlot(slot)) {
     return std::unexpected("native ability currency unavailable");
   }
-  // EAbilityPoints=1, EAbilityUnlocks=2. Each of four abilities costs 1+2+5
-  // points to upgrade; native ModifyCurrency owns replication and progression.
-  for (const auto [type, target] : {std::pair{1u, 32}, std::pair{2u, 4}}) {
+  // Each of the four abilities takes one unlock, and one, two and five points
+  // for its three upgrades. The game's own call owns replication and
+  // progression.
+  constexpr int32_t kAbilities = 4;
+  constexpr int32_t kPointsPerAbility = 1 + 2 + 5;
+  const std::pair<uint32_t, int32_t> targets[] = {
+      {kAbilityPoints, kAbilities * kPointsPerAbility},
+      {kAbilityUnlocks, kAbilities},
+  };
+  for (const auto& [currency, target] : targets) {
     // Grant each currency short of its target and check that it held.
-    const int32_t balance = (*sample->currencies)[type];
+    const int32_t balance = (*sample->currencies)[currency];
     if (balance >= target) {
       continue;
     }
     const auto before = *sample;
-    modify(PawnForSlot(slot), type, target - balance, 7, 1, 1, 0, nullptr, nullptr);
+    Grant(modify, PawnForSlot(slot), currency, target - balance);
     sample = Observe(slot);
-    if (!sample || sample->pawn_handle != before.pawn_handle ||
-        sample->session_generation != before.session_generation ||
-        sample->steam_id != before.steam_id || sample->hero_id != before.hero_id ||
-        !sample->currencies || (*sample->currencies)[type] < target) {
+    if (!SamePawn(sample, before) || sample->hero_id != before.hero_id ||
+        (*sample->currencies)[currency] < target) {
       return std::unexpected("native ability grant did not retain pawn and balance");
     }
   }
