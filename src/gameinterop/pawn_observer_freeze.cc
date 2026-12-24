@@ -84,6 +84,18 @@ uint8_t ReleasedMoveType(uint8_t move_type) {
   return move_type == kFlying || move_type == kNoclip ? move_type : MovementHook::kWalking;
 }
 
+// DropReplaced forgets the freeze held on slot's pawn when sample shows another
+// pawn or player there. A replacement does not inherit the freeze of the pawn
+// before it: dropping that ownership is enough, and leaves the flags of the
+// new pawn alone.
+void DropReplaced(auto& frozen_pawns, int32_t slot, const PawnObserver::Sample& sample) {
+  const auto held = frozen_pawns.find(slot);
+  if (held != frozen_pawns.end() &&
+      (held->second.handle != sample.pawn_handle || held->second.steam_id != sample.steam_id)) {
+    frozen_pawns.erase(held);
+  }
+}
+
 // PrepareFreeze returns the game's move type setter, which it resolves into
 // setter once, after checking the fields a freeze writes.
 std::expected<SetMoveType, std::string> PrepareFreeze(
@@ -135,18 +147,12 @@ std::expected<SetMoveType, std::string> ResolvePreparationMovement(const ModuleI
 
 std::expected<void, std::string> PawnObserver::SetPreparationFrozen(int32_t slot, bool frozen) {
 #if defined(_WIN32)
-  // Find the pawn, and the freeze this observer holds on it. A replacement does
-  // not inherit the freeze of the pawn before it: dropping that ownership is
-  // enough, and leaves the flags of the new pawn alone.
+  // Find the pawn, and the freeze this observer holds on it.
   const auto sample = Observe(slot);
   if (!sample || !CurrentAbilitiesForSlot(slot)) {
     return std::unexpected("preparation pawn ownership unavailable");
   }
-  std::erase_if(frozen_pawns_, [&](const auto& entry) {
-    const auto& [frozen_slot, pawn] = entry;
-    return frozen_slot == slot &&
-           (pawn.handle != sample->pawn_handle || pawn.steam_id != sample->steam_id);
-  });
+  DropReplaced(frozen_pawns_, slot, *sample);
   auto held = frozen_pawns_.find(slot);
   if (!frozen && held == frozen_pawns_.end()) {
     return {};
