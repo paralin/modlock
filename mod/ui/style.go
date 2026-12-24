@@ -209,3 +209,119 @@ func pickList[T any](over, base []T) []T {
 	}
 	return base
 }
+
+// Length is a size: pixels, a percentage of the parent, FitChildren to size to
+// the children, or Fill to share the space left in the parent's flow. The zero
+// Length is unset.
+type Length struct {
+	// kind is which form the length takes.
+	kind lengthKind
+	// value is the pixels or the percent.
+	value float32
+}
+
+// lengthKind is the form a Length takes.
+type lengthKind uint8
+
+const (
+	// unsetLength is the zero Length, which leaves the size to the renderer.
+	unsetLength lengthKind = iota
+	// pixelLength is a size in pixels.
+	pixelLength
+	// percentLength is a percentage of the parent.
+	percentLength
+	// fitLength sizes the element to its children.
+	fitLength
+	// fillLength shares the space left in the parent's flow.
+	fillLength
+)
+
+// FitChildren sizes an element to its children.
+var FitChildren = Length{kind: fitLength}
+
+// Fill shares the space left in the parent's flow.
+var Fill = Length{kind: fillLength}
+
+// Px returns a length of v pixels.
+func Px(v float32) Length {
+	return Length{kind: pixelLength, value: v}
+}
+
+// Percent returns a length of v percent of the parent.
+func Percent(v float32) Length {
+	return Length{kind: percentLength, value: v}
+}
+
+// Gradient blends colors across an element in place of its background. The
+// colors run down unless Shape is set; At places each color from 0 to 1,
+// spaced evenly where unset.
+type Gradient struct {
+	// Shape is the direction the colors run: Down, Right, Up, Left or Radial.
+	Shape Shape
+	// Colors are the colors in order, as "#rrggbb" or "#rrggbbaa".
+	Colors []string
+	// At places each color from 0 to 1; a color past its end is spaced evenly.
+	At []float32
+}
+
+// Shadow is a soft shadow, offset by X and Y and softened by Blur, in pixels.
+// Spread grows a box's shadow in pixels, or strengthens a text shadow, where 0
+// draws it at full strength; Inset draws a box's shadow inside its edge.
+type Shadow struct {
+	// X offsets the shadow across, in pixels.
+	X float32
+	// Y offsets the shadow down, in pixels.
+	Y float32
+	// Blur softens the shadow, in pixels.
+	Blur float32
+	// Spread grows a box's shadow or strengthens a text shadow.
+	Spread float32
+	// Color is the shadow's color, as "#rrggbb" or "#rrggbbaa".
+	Color string
+	// Inset draws a box's shadow inside its edge.
+	Inset bool
+}
+
+// Clipping draws only part of an element and its children. Rect is a box,
+// [top, right, bottom, left], each side a percent of the element's size from
+// its top or left edge. Without Rect, the clip is a slice of a circle about
+// Center, [x, y] percents of the element's size and its middle unless set,
+// through Sweep degrees from Start, as the game draws a cooldown ring. A
+// transition does not ease a clip; draw it again to fill a ring over time.
+type Clipping struct {
+	// Rect is the box, [top, right, bottom, left], in percents.
+	Rect []float32
+	// Center is the slice's center, [x, y] in percents.
+	Center []float32
+	// Start is the angle the slice starts at, in degrees.
+	Start float32
+	// Sweep is how far the slice runs from Start, in degrees.
+	Sweep float32
+}
+
+// Transition animates each change of an element's style, and the move to its
+// hover style and back, over Seconds after Delay. Easing is EaseOut unless
+// set.
+type Transition struct {
+	// Seconds is how long each change takes.
+	Seconds float32
+	// Delay is how long each change waits before it starts, in seconds.
+	Delay float32
+	// Easing is EaseOut, EaseIn, EaseInOut or Linear.
+	Easing Easing
+	// Curve shapes the change in place of Easing as a cubic Bezier curve's
+	// two control points, [x1, y1, x2, y2], as CSS's cubic-bezier: each x is a
+	// share of the time from 0 to 1, and a y outside 0 to 1 overshoots.
+	Curve []float32
+}
+
+// Cycle swings an element from its style to Style and back, each way taking
+// Seconds, Count times or, with a zero Count, while it shows.
+type Cycle struct {
+	// Style is the style the element swings to.
+	Style Style
+	// Seconds is how long each swing takes.
+	Seconds float32
+	// Count is how many times it swings, or 0 for as long as it shows.
+	Count uint32
+}

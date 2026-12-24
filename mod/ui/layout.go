@@ -3,141 +3,109 @@ package ui
 import (
 	"maps"
 	"slices"
-	"strconv"
 
+	"github.com/paralin/modlock/mod"
 	uipb "github.com/paralin/modlock/src/wasm/ui"
 )
 
-// layout holds one screen while place lays it out.
-type layout struct {
-	// previous is the screen the player holds, whose ids the layout keeps.
-	previous *screen
-	// screen is the screen being laid out.
-	screen *screen
-	// windows holds the player's windows of each list, by node id.
-	windows map[string]listWindow
+// Layout loads a layout from the mod's content addon: Src is its path there,
+// such as "shop.xml". The layout keeps the fonts, art and localized strings
+// its author drew, and Bindings set parts of its panels by their ids, so a
+// layout needs no script. Data is the JSON text a layout's own script reads
+// with Modlock.data.
+type Layout struct {
+	// Key keeps the layout's node in a list while the list changes.
+	Key string
+	// Class names the layout's classes in the mod's sheets, separated by spaces.
+	Class string
+	// Style lays out and paints the layout.
+	Style Style
+	// Src is the layout's path in the mod's content addon.
+	Src string
+	// Data is the JSON text the layout's script reads, or "" for none.
+	Data string
+	// Measure names the layout in the placement reports of FollowPlacement.
+	Measure string
+	// Bindings set parts of the layout's panels, by each panel's id: at most
+	// 64. A layout with bindings takes presses only from the bindings with
+	// an OnPress.
+	Bindings map[string]Binding
 }
 
-// newLayout builds a candidate against the previous accepted screen.
-func newLayout(previous *screen, windows map[string]listWindow) *layout {
-	next := 0
-	if previous != nil {
-		next = previous.next
-	}
-	return &layout{previous: previous, screen: newScreen(next), windows: windows}
+// Binding sets parts of one panel of a layout and leaves the rest as the
+// layout's author drew it. A nil or empty field keeps the author's value, and
+// one the mod stops setting returns to it, except Src. A panel the layout
+// lacks leaves the binding undrawn and the rest drawn.
+type Binding struct {
+	// Text replaces a label's words.
+	Text *string
+	// Token replaces a label's words with the game's text for it in the
+	// player's language, each {s:name} place filled from Variables.
+	Token string
+	// Variables supplies the named values used by the layout.
+	Variables map[string]string
+	// Visible shows or hides the panel.
+	Visible *bool
+	// Class adds classes from the layout's sheets, separated by spaces.
+	Class string
+	// Style sets inline style; a property it drops returns to the author's.
+	Style *Style
+	// Src sets an image's picture from the game's content. The game cannot
+	// read a picture back, so the last one set stays until the layout loads
+	// again.
+	Src string
+	// OnPress runs when the player presses the panel.
+	OnPress func(p mod.Player)
 }
 
-// record binds a node's callbacks to this candidate screen.
-func (l *layout) record(id string, h handlers) {
-	l.screen.handlers[id] = h
+// Render returns the layout itself.
+func (e Layout) Render() Node {
+	return e
 }
 
-// window returns the requested list window, or the initial window.
-func (l *layout) window(id string) listWindow {
-	if w, ok := l.windows[id]; ok {
-		return w
-	}
-	return defaultWindow
+// key returns the layout's key.
+func (e Layout) key() string {
+	return e.Key
 }
 
-// finish returns the completed screen, transferring ownership to the caller.
-func (l *layout) finish() *screen {
-	return l.screen
-}
+// draw fills the layout's node.
+func (e Layout) draw(l *layout, n *uipb.Node, _ string) {
+	// Encode the props every element shares, then the element's own.
+	s := shared{class: e.Class, style: &e.Style, measure: e.Measure}
+	s.fill(n)
+	n.Kind = uipb.Kind_KIND_LAYOUT
+	n.Layout = e.Src
+	n.Data = e.Data
 
-// render lays root out as nodes, keeping the ids of elements that stayed in
-// place, beside a node for each route.
-func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sheets []string) *screen {
-	// The root is the full-screen panel the elements hang from, and it lists
-	// the parts of the game's HUD to hide, whether the cursor is free, the
-	// mod's sheets and its last sounds.
-	l := newLayout(previous, v.windows)
-	l.add(&uipb.Node{
-		Id:                "",
-		Kind:              uipb.Kind_KIND_PANEL,
-		Children:          l.place(root, "/", nil),
-		HideHud:           slices.Clone(v.hud),
-		FreeCursor:        v.cursor,
-		FreeCursorAsks:    v.asks,
-		Sheets:            slices.Clone(sheets),
-		Cues:              slices.Clone(v.cues),
-		Timelines:         slices.Clone(v.timelines),
-		AbilityBarPresses: v.bar != nil,
-		GameActions:       slices.Sorted(maps.Keys(v.actions)),
-		FollowsOverlay:    v.overlay != nil,
-		FollowsPlacement:  v.placement != nil,
-		Frame:             frame(v.hudFrame),
-		AbilityDisplay:    display,
-	})
-
-	// A route's id holds a colon, which no element's id does.
-	for _, r := range v.routes {
-		l.add(&uipb.Node{Id: "route:" + r.name, Kind: uipb.Kind_KIND_ROUTE, Route: r.name, Data: r.data})
-	}
-	return l.finish()
-}
-
-// add records a node.
-func (l *layout) add(n *uipb.Node) {
-	l.screen.nodes[n.Id] = n
-	l.screen.order = append(l.screen.order, n)
-}
-
-// id returns the node id for the element at place.
-func (l *layout) id(place string) string {
-	// Keep the id the place had on the screen the player holds.
-	found, ok := "", false
-	if l.previous != nil {
-		found, ok = l.previous.ids[place]
-	}
-	if !ok {
-		found = strconv.FormatInt(int64(l.screen.next), 36)
-		l.screen.next++
-	}
-	l.screen.ids[place] = found
-	return found
-}
-
-// place lays out child at place at and appends its nodes' ids to ids.
-func (l *layout) place(child Node, at string, ids []string) []string {
-	switch c := child.(type) {
-	case nil:
-		return ids
-	case Nodes:
-		// A keyed child keeps its place by key, the rest by index.
-		for i, item := range c {
-			where := at + "," + strconv.Itoa(i)
-			if k, ok := item.(keyed); ok && k.key() != "" {
-				where = at + ",=" + k.key()
-			}
-			ids = l.place(item, where, ids)
+	// Encode the bindings in the panels' order, so a redraw sends the same
+	// node, and keep each press's handler.
+	bound := map[string]func(p mod.Player){}
+	for _, panel := range slices.Sorted(maps.Keys(e.Bindings)) {
+		b := e.Bindings[panel]
+		n.Bindings = append(n.Bindings, &uipb.Binding{
+			Panel:     panel,
+			Text:      b.Text,
+			Token:     optional(b.Token),
+			Variables: maps.Clone(b.Variables),
+			Visible:   b.Visible,
+			Classes:   classes(b.Class),
+			Style:     wireStyle(b.Style),
+			Image:     optional(b.Src),
+			Press:     b.OnPress != nil,
+		})
+		if b.OnPress != nil {
+			bound[panel] = b.OnPress
 		}
-		return ids
-	case Text:
-		n := &uipb.Node{Id: l.id(at), Kind: uipb.Kind_KIND_LABEL, Text: string(c)}
-		l.add(n)
-		return append(ids, n.Id)
-	case element:
-		n := &uipb.Node{Id: l.id(at)}
-		c.draw(l, n, at)
-		l.add(n)
-		return append(ids, n.Id)
 	}
-
-	// A component's nodes hang under its place.
-	return l.place(child.Render(), at+">", ids)
+	if len(bound) != 0 {
+		l.record(n.Id, handlers{bound: bound})
+	}
 }
 
-// template lays out one row and gives its root the template's empty id.
-func (l *layout) template(row Node) []*uipb.Node {
-	// A row template must have exactly one root.
-	ids := l.place(row, "", nil)
-	if len(ids) != 1 {
+// optional returns a pointer to value, or nil when it is empty.
+func optional(value string) *string {
+	if value == "" {
 		return nil
 	}
-
-	// The root is laid out after its children, so it is the last node.
-	order := l.screen.order
-	order[len(order)-1].Id = ""
-	return order
+	return &value
 }
