@@ -72,6 +72,7 @@ func develop(c *cli.Context, out *output.Printer, command string, offer Offer) e
 	}, func(ctx context.Context) (server.Server, error) {
 		return server.Start(ctx, out, options, mods, filepath.Join(opened.Output(), "server.log"))
 	})
+	out.Tap(dev.observe)
 	if port := c.Uint("preview-port"); port != 0 {
 		servePreview(c.Context, out, int(port), opened.Output(), dev.watch, dev.input)
 	}
