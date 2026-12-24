@@ -119,7 +119,7 @@ func Start(ctx context.Context, config Config) *Sandbox {
 	// Make the session and run it on its own goroutine.
 	ctx, stop := context.WithCancel(ctx)
 	s := newSandbox(config)
-	s.cache = compilationCache(config.Compiled)
+	s.cache = CompilationCache(config.Compiled)
 	s.actions = make(chan func(context.Context))
 	s.stop = stop
 	s.done = make(chan struct{})
@@ -138,18 +138,6 @@ func newSandbox(config Config) *Sandbox {
 		worlds:   map[string]*modWorld{},
 		binder:   boards.Binder{Seat: standIn},
 	}
-}
-
-// compilationCache returns a cache that keeps compiled modules in dir, or in
-// memory when dir is empty or cannot hold them; a missing cache only costs
-// compile time.
-func compilationCache(dir string) wazero.CompilationCache {
-	if dir != "" {
-		if cache, err := wazero.NewCompilationCacheWithDir(dir); err == nil {
-			return cache
-		}
-	}
-	return wazero.NewCompilationCache()
 }
 
 // Reload replaces the running mod with the build at path, or reports why it
