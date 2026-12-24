@@ -1,9 +1,17 @@
 package main
 
 import (
+	"flag"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/wasm"
 )
 
@@ -45,5 +53,36 @@ func TestGivenSession(t *testing.T) {
 		if _, err := givenSession("-", strings.NewReader(input)); err == nil || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%q gave %v, want an error without its content", input, err)
 		}
+	}
+}
+
+// TestPublishHyperlineNamesThePage checks that an upload prints the address of
+// the mod's page, on the service it was published to.
+func TestPublishHyperlineNamesThePage(t *testing.T) {
+	// Serve a store that holds each release for review.
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		data, _ := (&publish.Release{Slug: "zombie-tag", Version: "1.0.0"}).MarshalVT()
+		_, _ = w.Write(data)
+	}))
+	defer service.Close()
+
+	// Publish a small build with a given sign-in.
+	dir := t.TempDir()
+	for name, content := range map[string]string{"mod.json": "{}", "mod.wasm": "module"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flags := flag.NewFlagSet("publish", flag.ContinueOnError)
+	flags.String("origin", service.URL, "")
+	mod := &publish.Mod{Dir: dir, Manifest: &wasm.Manifest{Slug: "zombie-tag", Version: "1.0.0", Entry: "mod.wasm"}}
+	session := &publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}
+	printed, _ := capture(t, func() (string, error) {
+		return "", publishHyperline(cli.NewContext(nil, flags, nil), &printer{}, mod, "zombie-tag 1.0.0", session)
+	})
+
+	// The page's address is among what it printed.
+	if want := service.URL + "/creators/mods/zombie-tag"; !strings.Contains(printed, want) {
+		t.Errorf("printed %q, want %s", printed, want)
 	}
 }

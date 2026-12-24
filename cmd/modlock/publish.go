@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
@@ -138,8 +139,12 @@ func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name st
 		return err
 	}
 
-	// Report the review.
+	// Name the mod's page, which every release has, even one without a game to
+	// play.
 	out.published("hyperline", release, "")
+	out.note("uploaded " + name + "; open it at " + strings.TrimSuffix(service.Origin, "/") + "/creators/mods/" + mod.Manifest.GetSlug())
+
+	// Report the review.
 	if mod.Prerelease && !release.GetPrerelease() {
 		return errors.Errorf("%s was published as a release, because %s does not know prereleases yet; choose an earlier release current or withdraw it on hyperline.gg", name, c.String("origin"))
 	}
