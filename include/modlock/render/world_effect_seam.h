@@ -56,9 +56,9 @@ class MODLOCK_API WorldEffect {
  public:
   virtual ~WorldEffect() = default;
 
-  // Move updates the effect origin through the entity's proven Teleport slot,
-  // turning it to angles when given.
-  virtual void Move(const modlock::geometry::Vec3& origin,
+  // Move places the effect at origin and turns it to angles, keeping either
+  // one that is absent.
+  virtual void Move(const std::optional<modlock::geometry::Vec3>& origin,
                     const std::optional<std::array<float, 3>>& angles) = 0;
 
   // Handle returns the entity's packed handle while it is live.

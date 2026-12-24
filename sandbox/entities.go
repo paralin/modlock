@@ -31,6 +31,7 @@ import (
 	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
+	"github.com/paralin/modlock/src/wasm/npcs"
 )
 
 // firstMapEntity is the first map entity handle, past every stand-in pawn
@@ -84,9 +85,18 @@ type mapEntity struct {
 	// lists holds the list fields WriteFieldList replaced, such as
 	// m_TargetEntities, keyed by the field's leaf name.
 	lists map[string]*fieldList
-	// object is the world object this entity backs, or nil for an ordinary
-	// entity. Removing the entity detaches it from that object.
-	object *worldObject
+}
+
+// move updates the entity's position and facing when given and refreshes its
+// origin/angles keyvalues.
+func (e *mapEntity) move(position *geometry.Vec3, facing *geometry.EulerAngles) {
+	if position != nil {
+		e.position = copyVec3(position)
+	}
+	if facing != nil {
+		e.facing = copyAngles(facing)
+	}
+	e.placeKeys()
 }
 
 // fieldList is one list field, stored as ReadFieldList returns it.
@@ -532,22 +542,103 @@ func (s *Sandbox) createEntity(from *caller, request *entities.EntityOptions) (m
 	if err := rules.RefuseEntityClass(entity.class); err != nil {
 		return nil, err
 	}
-	entity.placeKeys()
-	handle := s.entities.add(entity)
-	s.worldOf(from).created[handle] = struct{}{}
+	handle := s.placeEntity(from, placedEntity, entity)
 	return &entities.EntityResponse{Entity: handle}, nil
 }
 
-// removeEntity takes an entity the calling mod's CreateEntity made out of the
-// index. Any other entity, including one already removed and one another mod
-// created, is refused.
-func (s *Sandbox) removeEntity(from *caller, request *entities.EntityRequest) (message, error) {
-	created, handle := s.worldOf(from).created, request.GetEntity()
-	if _, ok := created[handle]; !ok {
+// spawnNpc indexes a unit where the request puts it.
+func (s *Sandbox) spawnNpc(from *caller, request *npcs.NpcOptions) (message, error) {
+	reply, err := s.createEntity(from, &entities.EntityOptions{
+		DesignerName: request.GetClassName(),
+		Subclass:     request.GetUnit(),
+		Team:         request.GetTeam(),
+		Position:     request.GetPosition(),
+		Facing:       request.GetFacing(),
+		Fields:       request.GetFields(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &npcs.NpcResponse{Npc: reply.(*entities.EntityResponse).GetEntity()}, nil
+}
+
+// createPickup indexes a pickup where the request puts it.
+func (s *Sandbox) createPickup(from *caller, request *entities.CreatePickupRequest) (message, error) {
+	class := "citadel_item_pickup"
+	subclass := "movement_powerup_pickup"
+	if request.GetKind() == entities.PickupKind_PICKUP_KIND_URN {
+		class = "citadel_item_pickup_idol"
+		subclass = "citadel_item_pickup_idol"
+	}
+	reply, err := s.createEntity(from, &entities.EntityOptions{
+		DesignerName: class,
+		Subclass:     subclass,
+		Position:     request.GetPosition(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &entities.PickupResponse{Pickup: reply.(*entities.EntityResponse).GetEntity()}, nil
+}
+
+// pickupPresent reports whether the pickup entity is still live.
+func (s *Sandbox) pickupPresent(_ *caller, request *entities.PickupRequest) (message, error) {
+	return &entities.AliveResponse{Alive: s.entities.entity(request.GetPickup()) != nil}, nil
+}
+
+// moveEntity places any live entity, updating position and facing when given.
+func (s *Sandbox) moveEntity(_ *caller, request *entities.MoveEntityRequest) error {
+	if err := checkPlacement(request.GetPosition(), request.GetFacing()); err != nil {
+		return err
+	}
+	entity, err := s.entities.live(request.GetEntity())
+	if err != nil {
+		return err
+	}
+	entity.move(request.Position, request.Facing)
+	return nil
+}
+
+// moveNpc places a live unit and reports whether it was still there.
+func (s *Sandbox) moveNpc(_ *caller, request *npcs.MoveNpcRequest) (message, error) {
+	if err := checkPlacement(request.GetPosition(), request.GetFacing()); err != nil {
+		return nil, err
+	}
+	entity := s.entities.entity(request.GetNpc())
+	if entity == nil {
+		return &entities.AliveResponse{Alive: false}, nil
+	}
+	entity.move(request.Position, request.Facing)
+	return &entities.AliveResponse{Alive: true}, nil
+}
+
+// limitEntity verifies that handle belongs to the calling mod and that all
+// player slots are in range.
+func (s *Sandbox) limitEntity(from *caller, handle uint32, players []int32) error {
+	if s.worldOf(from).placed[handle] == placedNone {
+		return errors.New("the mod did not create the entity")
+	}
+	for _, slot := range players {
+		if slot < 0 || slot >= 64 {
+			return errors.New("player slot out of range")
+		}
+	}
+	return nil
+}
+
+// removePlaced takes any entity the calling mod placed out of the index.
+func (s *Sandbox) removePlaced(from *caller, handle uint32) (message, error) {
+	placed := s.worldOf(from).placed
+	if placed[handle] == placedNone {
 		return nil, errors.New("the mod did not create the entity")
 	}
-	delete(created, handle)
-	return &entities.AliveResponse{Alive: s.forgetEntity(handle)}, nil
+	delete(placed, handle)
+	return &entities.AliveResponse{Alive: s.entities.drop(handle) != nil}, nil
+}
+
+// removeEntity takes an entity the calling mod made out of the index.
+func (s *Sandbox) removeEntity(from *caller, request *entities.EntityRequest) (message, error) {
+	return s.removePlaced(from, request.GetEntity())
 }
 
 // fireInput delivers an input to a live entity. Kill and KillHierarchy take
@@ -569,19 +660,9 @@ func (s *Sandbox) fireInput(_ *caller, request *entities.FireInputRequest) (mess
 	// Remove an entity the input kills.
 	switch strings.ToLower(request.GetInput()) {
 	case "kill", "killhierarchy":
-		s.forgetEntity(request.GetEntity())
+		s.entities.drop(request.GetEntity())
 	}
 	return &entities.AliveResponse{Alive: true}, nil
-}
-
-// forgetEntity drops an entity from the index, detaching a world object it
-// backs, and reports whether it was live.
-func (s *Sandbox) forgetEntity(handle uint32) bool {
-	entity := s.entities.drop(handle)
-	if entity != nil && entity.object != nil {
-		entity.object.entity = 0
-	}
-	return entity != nil
 }
 
 // writable returns the live entity handle names when a mod may write field

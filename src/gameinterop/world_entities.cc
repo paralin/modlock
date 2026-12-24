@@ -7,7 +7,6 @@
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
-#include "try.h"
 #include "world_entities_internal.h"
 
 namespace modlock::gameinterop {
@@ -81,7 +80,10 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
   calls.schema = schema_system;
 
   // Resolve the key values calls.
-  MODLOCK_TRY(key_values, ResolveKeyValuesCalls(server));
+  auto key_values = ResolveKeyValuesCalls(server);
+  if (!key_values) {
+    return std::unexpected(key_values.error());
+  }
   calls.key_values = *key_values;
 
   // Resolve each native call by its signature, or fail at the first missing one.
@@ -98,7 +100,10 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
       {"entity.set-abs-angles", &calls.set_angles},
       {"entity.set-abs-velocity", &calls.set_velocity},
   };
-  MODLOCK_TRY(resolved, ResolveSignatures(server, signatures));
+  auto resolved = ResolveSignatures(server, signatures);
+  if (!resolved) {
+    return std::unexpected(resolved.error());
+  }
 
   // Resolve each field the NPCs read and write, with its minimum width.
   auto& offsets = calls.offsets;
@@ -118,7 +123,9 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
       {"CNetworkTransmitComponent", "m_nTransmitStateOwnedCounter", sizeof(uint8_t),
        &offsets.transmit_owned},
   };
-  MODLOCK_CHECK(ResolveSchemaOffsets(schema_system, "server.dll", fields));
+  if (auto resolved = ResolveSchemaOffsets(schema_system, "server.dll", fields); !resolved) {
+    return std::unexpected(resolved.error());
+  }
   return calls;
 }
 
@@ -156,7 +163,7 @@ std::expected<WorldEntities::Sample, std::string> WorldEntities::ReadEntity(
 
 std::optional<size_t> WorldEntities::LaneOffset(void* entity) const {
   // Read the entity's class; each class's lane field resolves once.
-  auto schema = SchemaClassOfEntity(entity, ReadMapped);
+  auto schema = SchemaClassOfEntity(entity, ReadNative);
   if (!schema) {
     return std::nullopt;
   }
@@ -177,7 +184,10 @@ std::optional<size_t> WorldEntities::LaneOffset(void* entity) const {
 
 std::expected<std::vector<WorldEntities::Sample>, std::string> WorldEntities::Read() const {
   // Sample every living restored NPC.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   std::vector<Sample> result;
   for (void* entity : EntityInstances(*system)) {
     // Collect each live restored NPC.
@@ -185,7 +195,10 @@ std::expected<std::vector<WorldEntities::Sample>, std::string> WorldEntities::Re
     if (!IsRestoredNpc(name)) {
       continue;
     }
-    MODLOCK_TRY(sample, ReadEntity(entity, std::string(name)));
+    auto sample = ReadEntity(entity, std::string(name));
+    if (!sample) {
+      return std::unexpected(sample.error());
+    }
     if (sample->state.health > 0) {
       result.push_back(std::move(*sample));
     }
@@ -208,7 +221,10 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
                                                         std::span<const EntityKeyValue> key_values,
                                                         const Prepare& prepare) {
   // Resolve the entity system and the subclass definition.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   // Without a subclass, use the game data entry named for the class when one
   // exists: classes such as citadel_hideout_ball read theirs while spawning
   // and fault on a null entry.
@@ -290,13 +306,16 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
 }
 
 std::expected<bool, std::string> WorldEntities::Exists(uint32_t handle) const {
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   return EntityInstance(*system, handle) != nullptr;
 }
 
 void* WorldEntities::SceneNodeOf(uint32_t handle) const {
   // Follow the live entity to its body and the body to its node.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   void* entity = system ? EntityInstance(*system, handle) : nullptr;
   void* body = entity ? ReadAt<void*>(entity, calls_.offsets.body) : nullptr;
   return body ? ReadAt<void*>(body, calls_.offsets.scene_node) : nullptr;
@@ -324,12 +343,18 @@ std::optional<uint32_t> WorldEntities::OwnerOf(const void* node) const {
 std::expected<std::optional<WorldEntities::Sample>, std::string> WorldEntities::ReadNpc(
     uint32_t handle) const {
   // Sample the NPC if it still lives.
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return std::nullopt;
   }
-  MODLOCK_TRY(sample, ReadEntity(entity, std::string(DesignerName(entity))));
+  auto sample = ReadEntity(entity, std::string(DesignerName(entity)));
+  if (!sample) {
+    return std::unexpected(sample.error());
+  }
   if (sample->state.health <= 0) {
     return std::nullopt;
   }
@@ -342,7 +367,10 @@ std::expected<bool, std::string> WorldEntities::SetHealth(uint32_t handle, int32
   if (health <= 0 || max_health < health) {
     return std::unexpected("NPC health is invalid");
   }
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
@@ -354,11 +382,14 @@ std::expected<bool, std::string> WorldEntities::SetHealth(uint32_t handle, int32
 }
 
 std::expected<bool, std::string> WorldEntities::Move(
-    uint32_t handle, const std::array<float, 3>& position,
+    uint32_t handle, const std::optional<std::array<float, 3>>& position,
     const std::optional<std::array<float, 3>>& facing,
     const std::optional<std::array<float, 3>>& velocity) {
   // Find the entity if it still exists.
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
@@ -372,7 +403,9 @@ std::expected<bool, std::string> WorldEntities::Move(
   if (velocity) {
     calls_.set_velocity(entity, velocity->data());
   }
-  calls_.set_origin(entity, position.data());
+  if (position) {
+    calls_.set_origin(entity, position->data());
+  }
   return true;
 }
 

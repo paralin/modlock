@@ -190,7 +190,7 @@ Result<objects::ObjectResponse> World::CreateText(const objects::TextOptions& re
 }
 
 Result<> World::MoveObject(const objects::MoveObjectRequest& request) {
-  MODLOCK_TRY(object, placed_.Find(PlacedKey::Object(request.object())));
+  MODLOCK_TRY(object, placed_.Find(request.object(), true));
   auto& body = (*object)->body;
   if (auto* model = std::get_if<std::unique_ptr<render::WorldEffect>>(&body)) {
     std::optional<std::array<float, 3>> angles;
@@ -199,8 +199,13 @@ Result<> World::MoveObject(const objects::MoveObjectRequest& request) {
     }
     (*model)->Move(request.position(), angles);
   } else {
-    std::get<std::unique_ptr<render::WorldTextEntity>>(body)->SetOrigin(request.position(),
-                                                                        request.facing());
+    std::optional<geometry::EulerAngles> facing;
+    if (request.has_facing()) {
+      facing = request.facing();
+    } else {
+      facing = geometry::EulerAngles{};
+    }
+    std::get<std::unique_ptr<render::WorldTextEntity>>(body)->SetOrigin(request.position(), facing);
   }
   return {};
 }
@@ -210,9 +215,7 @@ Result<> World::SetText(const objects::SetTextRequest& request) {
 }
 
 Result<> World::SetObjectHidden(const objects::SetObjectHiddenRequest& request) {
-  // The engine sends only what its transmit pass allows, so hiding needs the
-  // shared transmit hook.
-  MODLOCK_TRY(object, placed_.Find(PlacedKey::Object(request.object())));
+  MODLOCK_TRY(object, placed_.Find(request.object(), true));
   if (request.hidden()) {
     MODLOCK_CHECK(sight_.Transmit());
   }
@@ -225,32 +228,25 @@ Result<> World::RemoveObject(const objects::ObjectRequest& request) {
 }
 
 Result<> World::ShowObjectOnlyTo(const objects::ShowObjectOnlyToRequest& request) {
-  // Find the object and collect the audience's slot bits.
-  MODLOCK_TRY(object, placed_.Find(PlacedKey::Object(request.object())));
+  MODLOCK_TRY(object, placed_.Find(request.object(), true));
   MODLOCK_TRY(slots, SlotBits(request.players()));
-
-  // The engine sends only what its transmit pass allows, so an audience
-  // needs the shared transmit hook.
   MODLOCK_CHECK(sight_.Transmit());
   placed_.ShowOnlyTo(**object, *slots);
   return {};
 }
 
 Result<> World::ShowObjectToAll(const objects::ObjectRequest& request) {
-  MODLOCK_TRY(object, placed_.Find(PlacedKey::Object(request.object())));
+  MODLOCK_TRY(object, placed_.Find(request.object(), true));
   placed_.ShowToAll(**object);
   return {};
 }
 
 Result<entities::EntityResponse> World::ObjectEntity(const objects::ObjectRequest& request) {
-  // Find the object and check it is a model or particle.
-  MODLOCK_TRY(object, placed_.Find(PlacedKey::Object(request.object())));
+  MODLOCK_TRY(object, placed_.Find(request.object(), true));
   auto* effect = std::get_if<std::unique_ptr<render::WorldEffect>>(&(*object)->body);
   if (effect == nullptr) {
     return std::unexpected("the object is text, which has no entity");
   }
-
-  // Answer its live entity.
   auto handle = (*effect)->Handle();
   if (!handle) {
     return std::unexpected("the object is no longer live");
@@ -391,7 +387,7 @@ Result<bool> World::FireInput(uint32_t entity, const std::string& input,
   // The first rescale of an entity the mod did not create records the scale
   // it had, which a stop puts back. Source matches input names in any case.
   MODLOCK_TRY(world, Entities());
-  if (!placed_.Contains(PlacedKey::Entity(entity)) && !scaled_.Contains(entity) &&
+  if (!placed_.Contains(entity) && !scaled_.Contains(entity) &&
       EqualsInput(input, "SetAbsScale")) {
     fields::ReadFieldRequest read;
     read.set_entity(entity);
@@ -415,18 +411,35 @@ Result<entities::AliveResponse> World::RemoveEntity(const entities::EntityReques
 Result<bool> World::RemoveEntity(uint32_t entity) {
   // Only the mod's own entities are removed, so a stale or mistaken handle
   // cannot take a player or the map's entities out of the world.
+  MODLOCK_TRY(thing, placed_.Find(entity));
+  if (!std::holds_alternative<std::monostate>((*thing)->body)) {
+    std::visit(
+        [](auto& wrapper) {
+          if constexpr (requires { wrapper->Remove(); }) {
+            wrapper->Remove();
+          }
+        },
+        (*thing)->body);
+    placed_.Retire(entity);
+    return true;
+  }
   MODLOCK_TRY(world, Entities());
-  const auto key = PlacedKey::Entity(entity);
-  MODLOCK_CHECK(placed_.Find(key));
-
-  // Forget the entity only once the engine was told to remove it.
   MODLOCK_TRY(alive, (*world)->RemoveEntity(entity));
-  placed_.Retire(key);
+  placed_.Retire(entity);
   return *alive;
 }
 
+Result<> World::SetEntityHidden(const entities::SetEntityHiddenRequest& request) {
+  MODLOCK_TRY(thing, placed_.Find(request.entity()));
+  if (request.hidden()) {
+    MODLOCK_CHECK(sight_.Transmit());
+  }
+  placed_.SetHidden(**thing, request.player(), request.hidden());
+  return {};
+}
+
 Result<> World::ShowEntityOnlyTo(const entities::ShowEntityOnlyToRequest& request) {
-  MODLOCK_CHECK(placed_.Find(PlacedKey::Entity(request.entity())));
+  MODLOCK_CHECK(placed_.Find(request.entity()));
   MODLOCK_TRY(slots, SlotBits(request.players()));
   return ShowEntityOnlyTo(request.entity(), *slots);
 }
@@ -434,7 +447,7 @@ Result<> World::ShowEntityOnlyTo(const entities::ShowEntityOnlyToRequest& reques
 Result<> World::ShowEntityOnlyTo(uint32_t entity, uint64_t slots) {
   // Only the mod's own entities take an audience, so a mod cannot keep a
   // player's hero or the map's entities from a client.
-  MODLOCK_TRY(thing, placed_.Find(PlacedKey::Entity(entity)));
+  MODLOCK_TRY(thing, placed_.Find(entity));
 
   // The engine sends only what its transmit pass allows, so an audience
   // needs the shared transmit hook.
@@ -444,7 +457,7 @@ Result<> World::ShowEntityOnlyTo(uint32_t entity, uint64_t slots) {
 }
 
 Result<> World::ShowEntityToAll(const entities::EntityRequest& request) {
-  MODLOCK_TRY(thing, placed_.Find(PlacedKey::Entity(request.entity())));
+  MODLOCK_TRY(thing, placed_.Find(request.entity()));
   placed_.ShowToAll(**thing);
   return {};
 }
@@ -473,7 +486,7 @@ Result<npcs::NpcResponse> World::SpawnNpc(const npcs::NpcOptions& request) {
 
   // Spawn the NPC and keep it as the mod's own.
   MODLOCK_TRY(entity, (*world)->Spawn(target, WriteBeforeSpawn(request.fields())));
-  placed_.AddEntity(*entity);
+  placed_.AddEntity(*entity, PlacedThing::Kind::kUnit);
   spawned_ = true;
   npcs::NpcResponse response;
   response.set_npc(*entity);
@@ -651,6 +664,53 @@ Result<objects::ObjectResponse> World::CreateFog(const objects::FogOptions& requ
 }
 
 Result<> World::MoveEntity(const entities::MoveEntityRequest& request) {
+  if (auto found = placed_.Find(request.entity())) {
+    auto* thing = *found;
+    if (auto* effect = std::get_if<std::unique_ptr<render::WorldEffect>>(&thing->body)) {
+      std::optional<geometry::Vec3> origin;
+      if (request.has_position()) {
+        origin = request.position();
+      }
+      std::optional<std::array<float, 3>> angles;
+      if (request.has_facing()) {
+        angles = Floats(request.facing());
+      }
+      (*effect)->Move(origin, angles);
+      return {};
+    }
+    if (auto* text = std::get_if<std::unique_ptr<render::WorldTextEntity>>(&thing->body)) {
+      std::optional<geometry::Vec3> origin;
+      if (request.has_position()) {
+        origin = request.position();
+      }
+      std::optional<geometry::EulerAngles> facing;
+      if (request.has_facing()) {
+        facing = request.facing();
+      }
+      (*text)->SetOrigin(origin, facing);
+      return {};
+    }
+    if (thing->kind == PlacedThing::Kind::kUnit) {
+      MODLOCK_TRY(world, Entities());
+      std::optional<Vector> position;
+      if (request.has_position()) {
+        position = Floats(request.position());
+      }
+      std::optional<Vector> facing;
+      if (request.has_facing()) {
+        facing = Floats(request.facing());
+      }
+      std::optional<Vector> velocity;
+      if (request.has_velocity()) {
+        velocity = Floats(request.velocity());
+      }
+      MODLOCK_TRY(alive, (*world)->Move(request.entity(), position, facing, velocity));
+      if (!*alive) {
+        return std::unexpected("the entity is gone");
+      }
+      return {};
+    }
+  }
   std::optional<Vector> position;
   if (request.has_position()) {
     position = Floats(request.position());
@@ -689,9 +749,10 @@ Result<> World::PushEntity(const entities::PushEntityRequest& request) {
   return {};
 }
 
-objects::ObjectResponse World::Keep(PlacedThing::Body object) {
+Result<objects::ObjectResponse> World::Keep(PlacedThing::Body object) {
+  MODLOCK_TRY(handle, placed_.AddObject(std::move(object)));
   objects::ObjectResponse response;
-  response.set_object(placed_.AddObject(std::move(object)));
+  response.set_object(*handle);
   return response;
 }
 

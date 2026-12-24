@@ -166,8 +166,9 @@ class MODLOCK_API WorldEntities {
   std::expected<std::optional<Sample>, std::string> ReadNpc(uint32_t handle) const;
   // Move places one live NPC through the absolute-state setters, so a mode
   // that steers its units each frame keeps their models drawn. A missing
-  // facing or velocity stays as it is. False when the NPC is gone.
-  std::expected<bool, std::string> Move(uint32_t handle, const std::array<float, 3>& position,
+  // position, facing or velocity stays as it is. False when the NPC is gone.
+  std::expected<bool, std::string> Move(uint32_t handle,
+                                        const std::optional<std::array<float, 3>>& position,
                                         const std::optional<std::array<float, 3>>& facing,
                                         const std::optional<std::array<float, 3>>& velocity);
   // SetHealth sets one live NPC's health and maximum; false when it is gone.

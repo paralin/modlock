@@ -127,6 +127,7 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   Result<entities::EntityResponse> CreateEntity(const entities::EntityOptions& request) override;
   Result<entities::AliveResponse> FireInput(const entities::FireInputRequest& request) override;
   Result<entities::AliveResponse> RemoveEntity(const entities::EntityRequest& request) override;
+  Result<> SetEntityHidden(const entities::SetEntityHiddenRequest& request) override;
   Result<> ShowEntityOnlyTo(const entities::ShowEntityOnlyToRequest& request) override;
   Result<> ShowEntityToAll(const entities::EntityRequest& request) override;
   Result<> MoveEntity(const entities::MoveEntityRequest& request) override;
@@ -164,7 +165,7 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   void Withhold(gameinterop::TransmitSet& set, const Sight& sight) override;
 
   // Keep stores a created object and returns its response.
-  objects::ObjectResponse Keep(PlacedThing::Body object);
+  Result<objects::ObjectResponse> Keep(PlacedThing::Body object);
 
   // Disconnect disconnects the client in slot, a bot the mod removed.
   Result<> Disconnect(int32_t slot);

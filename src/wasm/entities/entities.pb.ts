@@ -796,6 +796,76 @@ export const EntityValue: MessageType<EntityValue> =
   )
 
 /**
+ * SetEntityHiddenRequest hides one entity from one player or shows it again.
+ *
+ * @generated from message modlock.wasm.entities.SetEntityHiddenRequest
+ */
+export interface SetEntityHiddenRequest {
+  /**
+   * Entity is the handle of an entity the mod created.
+   */
+  entity?: number
+  /**
+   * Player is the server slot of the player who stops or resumes seeing it.
+   */
+  player?: number
+  /**
+   * Hidden is true to hide the entity and false to show it.
+   */
+  hidden?: boolean
+}
+
+export const SetEntityHiddenRequest: MessageType<SetEntityHiddenRequest> =
+  /* @__PURE__ */ createMessageType<SetEntityHiddenRequest>(
+    'modlock.wasm.entities.SetEntityHiddenRequest',
+    () => [
+      [1, 'entity', 13],
+      [2, 'player', 5],
+      [3, 'hidden', 8],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: SetEntityHiddenRequest,
+      ): SetEntityHiddenRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.entity = r.uint32()
+              break
+            case 2:
+              m.player = r.int32()
+              break
+            case 3:
+              m.hidden = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SetEntityHiddenRequest, w: Writer): void => {
+        {
+          const v = m.entity
+          if (v) w.uint32(8).uint32(v)
+        }
+        {
+          const v = m.player
+          if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.hidden
+          if (v) w.uint32(24).bool(v)
+        }
+      },
+    },
+  )
+
+/**
  * ShowEntityOnlyToRequest names the only players who receive an entity.
  *
  * @generated from message modlock.wasm.entities.ShowEntityOnlyToRequest

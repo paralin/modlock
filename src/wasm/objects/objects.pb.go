@@ -515,7 +515,7 @@ func (x *ObjectResponse) GetObject() uint32 {
 // ObjectRequest addresses one object the mod created.
 type ObjectRequest struct {
 	unknownFields []byte
-	// Object identifies the object among the mod's objects.
+	// Object is the target object entity handle.
 	Object uint32 `protobuf:"varint,1,opt,name=object,proto3" json:"object,omitempty"`
 }
 

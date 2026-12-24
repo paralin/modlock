@@ -523,6 +523,44 @@ func (*EntityValue_Vector) isEntityValue_Value() {}
 
 func (*EntityValue_Color) isEntityValue_Value() {}
 
+// SetEntityHiddenRequest hides one entity from one player or shows it again.
+type SetEntityHiddenRequest struct {
+	unknownFields []byte
+	// Entity is the handle of an entity the mod created.
+	Entity uint32 `protobuf:"varint,1,opt,name=entity,proto3" json:"entity,omitempty"`
+	// Player is the server slot of the player who stops or resumes seeing it.
+	Player int32 `protobuf:"varint,2,opt,name=player,proto3" json:"player,omitempty"`
+	// Hidden is true to hide the entity and false to show it.
+	Hidden bool `protobuf:"varint,3,opt,name=hidden,proto3" json:"hidden,omitempty"`
+}
+
+func (x *SetEntityHiddenRequest) Reset() {
+	*x = SetEntityHiddenRequest{}
+}
+
+func (*SetEntityHiddenRequest) ProtoMessage() {}
+
+func (x *SetEntityHiddenRequest) GetEntity() uint32 {
+	if x != nil {
+		return x.Entity
+	}
+	return 0
+}
+
+func (x *SetEntityHiddenRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *SetEntityHiddenRequest) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
+	}
+	return false
+}
+
 // ShowEntityOnlyToRequest names the only players who receive an entity.
 type ShowEntityOnlyToRequest struct {
 	unknownFields []byte
@@ -1081,6 +1119,24 @@ func (m *EntityValue_Color) CloneVT() *EntityValue_Color {
 }
 
 func (m *EntityValue_Color) CloneOneofVT() isEntityValue_Value {
+	return m.CloneVT()
+}
+
+func (m *SetEntityHiddenRequest) CloneVT() *SetEntityHiddenRequest {
+	if m == nil {
+		return (*SetEntityHiddenRequest)(nil)
+	}
+	r := new(SetEntityHiddenRequest)
+	r.Entity = m.Entity
+	r.Player = m.Player
+	r.Hidden = m.Hidden
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *SetEntityHiddenRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1658,6 +1714,32 @@ func (this *EntityValue_Color) EqualVT(thatIface isEntityValue_Value) bool {
 		return false
 	}
 	return true
+}
+
+func (this *SetEntityHiddenRequest) EqualVT(that *SetEntityHiddenRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Entity != that.Entity {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Hidden != that.Hidden {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *SetEntityHiddenRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*SetEntityHiddenRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
 }
 
 func (this *ShowEntityOnlyToRequest) EqualVT(that *ShowEntityOnlyToRequest) bool {
@@ -2695,6 +2777,64 @@ func (x *EntityValue) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the EntityValue from JSON.
 func (x *EntityValue) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the SetEntityHiddenRequest message to JSON.
+func (x *SetEntityHiddenRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Entity != 0 || s.HasField("entity") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entity")
+		s.WriteUint32(x.Entity)
+	}
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Hidden || s.HasField("hidden") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hidden")
+		s.WriteBool(x.Hidden)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the SetEntityHiddenRequest to JSON.
+func (x *SetEntityHiddenRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the SetEntityHiddenRequest message from JSON.
+func (x *SetEntityHiddenRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entity":
+			s.AddField("entity")
+			x.Entity = s.ReadUint32()
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "hidden":
+			s.AddField("hidden")
+			x.Hidden = s.ReadBool()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the SetEntityHiddenRequest from JSON.
+func (x *SetEntityHiddenRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3922,6 +4062,53 @@ func (m *EntityValue_Color) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *SetEntityHiddenRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *SetEntityHiddenRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SetEntityHiddenRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Hidden {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Hidden)
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Entity != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Entity))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ShowEntityOnlyToRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4650,6 +4837,19 @@ func (m *EntityValue_Color) SizeVT() (n int) {
 	return n
 }
 
+func (m *SetEntityHiddenRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Entity)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Hidden)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *ShowEntityOnlyToRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -5081,6 +5281,31 @@ func (x *EntityValue) MarshalProtoText() string {
 }
 
 func (x *EntityValue) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *SetEntityHiddenRequest) MarshalProtoText() string {
+	if x == nil {
+		return "SetEntityHiddenRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "SetEntityHiddenRequest")
+	if x.Entity != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "entity")
+		protobuf_go_lite.TextWriteUint(&sb, x.Entity)
+	}
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Hidden != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hidden")
+		protobuf_go_lite.TextWriteBool(&sb, x.Hidden)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *SetEntityHiddenRequest) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -6168,6 +6393,77 @@ func (m *EntityValue) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Value = &EntityValue_Color{Color: v}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *SetEntityHiddenRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: SetEntityHiddenRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: SetEntityHiddenRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entity", wireType)
+			}
+			m.Entity = 0
+			m.Entity, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Hidden", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Hidden = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

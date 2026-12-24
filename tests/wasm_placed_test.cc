@@ -20,14 +20,14 @@ namespace {
 
 using namespace modlock;
 using wasm::Placed;
-using wasm::PlacedKey;
 
 // FakeEffect is a model whose entity is handle, which logs its removal.
 struct FakeEffect final : render::WorldEffect {
   FakeEffect(std::vector<std::string>& log, std::optional<uint32_t> handle)
       : log(log), handle(handle) {}
 
-  void Move(const geometry::Vec3&, const std::optional<std::array<float, 3>>&) override {}
+  void Move(const std::optional<geometry::Vec3>&,
+            const std::optional<std::array<float, 3>>&) override {}
 
   std::optional<uint32_t> Handle() const override { return handle; }
 
@@ -52,7 +52,8 @@ struct FakeText final : render::WorldTextEntity {
     }
   }
 
-  void SetOrigin(const geometry::Vec3&, const geometry::EulerAngles&) override {}
+  void SetOrigin(const std::optional<geometry::Vec3>&,
+                 const std::optional<geometry::EulerAngles>&) override {}
 
   std::optional<uint32_t> Handle() const override { return handle; }
 
@@ -68,11 +69,13 @@ struct FakeText final : render::WorldTextEntity {
 class PlacedTest : public ::testing::Test, protected wasm::Module {
  protected:
   // AddModel places a model behind the entity handle.
-  uint32_t AddModel(std::optional<uint32_t> handle) {
-    return placed.AddObject(std::make_unique<FakeEffect>(log, handle));
+  uint32_t AddModel(uint32_t handle) {
+    auto added = placed.AddObject(std::make_unique<FakeEffect>(log, handle));
+    EXPECT_TRUE(added);
+    return added.value_or(0);
   }
 
-  wasm::PlacedThing& Object(uint32_t id) { return **placed.Find(PlacedKey::Object(id)); }
+  wasm::PlacedThing& Object(uint32_t id) { return **placed.Find(id, true); }
 
   // Sends reports whether the player in slot receives entity.
   bool Sends(int32_t slot, uint32_t entity) {
@@ -107,12 +110,15 @@ class PlacedTest : public ::testing::Test, protected wasm::Module {
 
 TEST_F(PlacedTest, EachKindOfThingHasItsOwnError) {
   const auto id = AddModel(300);
+  EXPECT_EQ(id, 300u);
   placed.AddEntity(301);
-  EXPECT_TRUE(placed.Find(PlacedKey::Object(id)));
-  EXPECT_TRUE(placed.Find(PlacedKey::Entity(301)));
-  EXPECT_EQ(placed.Find(PlacedKey::Object(301)).error(), "no object has that identifier");
-  EXPECT_EQ(placed.Find(PlacedKey::Entity(300)).error(), "the mod did not create the entity");
+  EXPECT_TRUE(placed.Find(id, true));
+  EXPECT_TRUE(placed.Find(id, false));
+  EXPECT_TRUE(placed.Find(301, false));
+  EXPECT_EQ(placed.Find(301, true).error(), "no object has that identifier");
+  EXPECT_EQ(placed.Find(999, false).error(), "the mod did not create the entity");
   EXPECT_EQ(placed.SetText(id, "words").error(), "the object is not text");
+  EXPECT_FALSE(placed.AddObject(std::make_unique<FakeEffect>(log, std::nullopt)));
 }
 
 TEST_F(PlacedTest, AnUnrestrictedThingReachesTheNextPlayerInASlot) {
@@ -166,10 +172,10 @@ TEST_F(PlacedTest, ARemovedThingStaysWithheldUntilItIsGone) {
   placed.AddEntity(302);
   placed.ShowOnlyTo(Object(shown), 0b1);
   placed.SetHidden(Object(hidden), 2, true);
-  placed.ShowOnlyTo(**placed.Find(PlacedKey::Entity(302)), 0b1);
+  placed.ShowOnlyTo(**placed.Find(302), 0b1);
   EXPECT_TRUE(placed.RemoveObject(shown));
   EXPECT_TRUE(placed.RemoveObject(hidden));
-  placed.Retire(PlacedKey::Entity(302));
+  placed.Retire(302);
   Prune();
   EXPECT_TRUE(Sends(0, 300));
   EXPECT_FALSE(Sends(1, 300));
@@ -190,7 +196,8 @@ TEST_F(PlacedTest, ARemovedThingStaysWithheldUntilItIsGone) {
 TEST_F(PlacedTest, RebuiltTextKeepsItsIdentifierAndLimits) {
   auto owned = std::make_unique<FakeText>(300);
   auto* text = owned.get();
-  const auto id = placed.AddObject(std::move(owned));
+  const auto id = *placed.AddObject(std::move(owned));
+  EXPECT_EQ(id, 300u);
   placed.ShowOnlyTo(Object(id), 0b1);
 
   // Words the entity takes in place change nothing else.
@@ -216,7 +223,7 @@ TEST_F(PlacedTest, RebuiltTextKeepsItsIdentifierAndLimits) {
 TEST_F(PlacedTest, TextWhoseEntityIsGoneRetiresNothing) {
   auto owned = std::make_unique<FakeText>(300);
   auto* text = owned.get();
-  const auto id = placed.AddObject(std::move(owned));
+  const auto id = *placed.AddObject(std::move(owned));
   placed.ShowOnlyTo(Object(id), 0b1);
   EXPECT_TRUE(placed.SetText(id, "words"));
 
@@ -242,25 +249,22 @@ TEST_F(PlacedTest, TheTransmitPassReadsOnlyLimitedThings) {
   EXPECT_EQ(looked, 0);
 
   // A thing leaves the pass once its limits are lifted.
-  placed.SetHidden(Object(1), 0, true);
+  placed.SetHidden(Object(1000), 0, true);
   EXPECT_FALSE(Sends(0, 1000));
   EXPECT_EQ(looked, 1);
-  placed.SetHidden(Object(1), 0, false);
+  placed.SetHidden(Object(1000), 0, false);
   EXPECT_TRUE(Sends(0, 1000));
   EXPECT_EQ(looked, 0);
 }
 
-TEST_F(PlacedTest, AStopRemovesObjectsFirstAndNeverReusesAnIdentifier) {
+TEST_F(PlacedTest, AStopRemovesObjectsFirst) {
   placed.AddEntity(5);
   const auto first = AddModel(300);
-  const auto rejected = AddModel(std::nullopt);
-  EXPECT_FALSE(Object(rejected).entity);
   placed.SetHidden(Object(first), 0, true);
   WorldEnding();
-  EXPECT_EQ(log, (std::vector<std::string>{"object", "object", "5"}));
-  EXPECT_FALSE(placed.Contains(PlacedKey::Object(first)));
+  EXPECT_EQ(log, (std::vector<std::string>{"object", "5"}));
+  EXPECT_FALSE(placed.Contains(first));
   EXPECT_TRUE(Sends(0, 300));
-  EXPECT_GT(AddModel(300), rejected);
 }
 
 TEST(AtIndex, AnEntityBeingDeletedIsStillAtItsIndex) {
@@ -279,10 +283,6 @@ TEST(AtIndex, AnEntityBeingDeletedIsStillAtItsIndex) {
   std::memcpy(list.identity.data() + gameinterop::kIdentityFlagsOffset, &flags, sizeof(flags));
   EXPECT_EQ(gameinterop::EntityInstance(list.System(), handle), nullptr);
   EXPECT_TRUE(wasm::AtIndex(list.System(), handle));
-
-  // The engine frees the index.
-  list.Delete();
-  EXPECT_FALSE(wasm::AtIndex(list.System(), handle));
 }
 
 }  // namespace

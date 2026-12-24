@@ -6,10 +6,9 @@
 #include <variant>
 #include <vector>
 
-#include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/world_entities.h"
-#include "try.h"
+#include "world_entities_internal.h"
 
 namespace modlock::gameinterop {
 
@@ -68,7 +67,10 @@ std::string_view UnmadeNeed(std::string_view name) {
 
 std::expected<size_t, std::string> WorldEntities::Remove(std::string_view designer_name) {
   // Resolve the entity system.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
 
   // UTIL_Remove defers deletion, so the instance snapshot stays valid.
   size_t removed = 0;
@@ -85,7 +87,10 @@ std::expected<size_t, std::string> WorldEntities::Remove(std::string_view design
 std::expected<std::vector<uint32_t>, std::string> WorldEntities::HandlesWhere(
     std::string_view (*read)(void* entity), std::string_view want) {
   // Resolve the entity system.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
 
   // Collect the handle of every entity with the name.
   std::vector<uint32_t> found;
@@ -123,10 +128,16 @@ std::expected<uint32_t, std::string> WorldEntities::Spawn(const Target& target,
   if (target.health < 0 || target.max_health < target.health) {
     return std::unexpected("NPC health is invalid");
   }
-  MODLOCK_TRY(handle, CreateEntity(target, {}, prepare));
+  auto handle = CreateEntity(target, {}, prepare);
+  if (!handle) {
+    return std::unexpected(handle.error());
+  }
 
   // A spawn that fails after creation is removed, so no untracked NPC remains.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, *handle);
   if (!entity) {
     return std::unexpected(target.designer_name + " did not survive its spawn");
@@ -174,12 +185,18 @@ std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
   // A hero holds its abilities, items and weapons. One created alone crashes
   // the server once it is removed or thinks, so it is refused before it
   // exists.
-  MODLOCK_TRY(system, calls_.entity_system());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity_class = calls_.find_class(*system, target.designer_name.c_str(), nullptr);
   if (!entity_class) {
     return std::unexpected("the server has no entity " + target.designer_name);
   }
-  MODLOCK_TRY(schema, SchemaClassOfEntityClass(entity_class, ReadMapped));
+  auto schema = SchemaClassOfEntityClass(entity_class, ReadNative);
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
   if (SchemaClassDerivesFrom(*schema, "CCitadelBaseAbility")) {
     return std::unexpected(target.designer_name +
                            " is an ability, which only a hero holds: give it with GiveItem or "
@@ -187,7 +204,10 @@ std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
   }
 
   // Create it and read its handle.
-  MODLOCK_TRY(created, Create(target, key_values, prepare));
+  auto created = Create(target, key_values, prepare);
+  if (!created) {
+    return std::unexpected(created.error());
+  }
   const auto handle = ReferenceHandleOf(*created);
   if (!handle) {
     calls_.remove(*created);
@@ -200,7 +220,10 @@ std::expected<bool, std::string> WorldEntities::FireInput(uint32_t handle, const
                                                           const std::optional<EntityValue>& value,
                                                           std::optional<uint32_t> activator) {
   // Find the entity and its activator.
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
@@ -252,7 +275,10 @@ std::expected<bool, std::string> WorldEntities::TransmitAlways(uint32_t handle) 
   // kTransmitAlways is the transmit state that sends an entity to every
   // client.
   constexpr uint32_t kTransmitAlways = 4;
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
@@ -271,7 +297,10 @@ std::expected<bool, std::string> WorldEntities::TransmitAlways(uint32_t handle) 
 
 std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
   // Remove the entity if it still exists.
-  MODLOCK_TRY(system, ResolveLiveEntitySystem());
+  auto system = calls_.entity_system();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
@@ -281,7 +310,7 @@ std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
 }
 
 void WorldEntities::FinishSpawns() {
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return;
   }

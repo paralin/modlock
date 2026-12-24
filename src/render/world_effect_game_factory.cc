@@ -11,16 +11,12 @@
 #include <utility>
 #include <vector>
 
-#include "gameinterop/memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
-#include "try.h"
 
 namespace modlock::render {
 namespace {
 
 using gameinterop::InteropTraceEnabled;
-using gameinterop::ReadAt;
-using gameinterop::WriteAt;
 
 constexpr size_t kMaxTraceFailures = 32;
 constexpr const char* kShippedEffects[] = {
@@ -69,10 +65,16 @@ WorldEffectGameFactory::TryCreate(const modlock::gameinterop::ModuleImage& serve
       {"entity.set-abs-origin", &calls.set_abs_origin},
       {"entity.set-abs-angles", &calls.set_abs_angles},
   };
-  MODLOCK_CHECK(modlock::gameinterop::ResolveSignatures(server, signatures));
+  auto resolved = modlock::gameinterop::ResolveSignatures(server, signatures);
+  if (!resolved) {
+    return std::unexpected(resolved.error());
+  }
 
   // Resolve the keyvalue calls.
-  MODLOCK_TRY(key_values, modlock::gameinterop::ResolveKeyValuesCalls(server));
+  auto key_values = modlock::gameinterop::ResolveKeyValuesCalls(server);
+  if (!key_values) {
+    return std::unexpected(key_values.error());
+  }
   calls.key_values = *key_values;
   return std::unique_ptr<WorldEffectGameFactory>(new WorldEffectGameFactory(calls));
 }
@@ -110,12 +112,22 @@ class GameWorldEffect final : public WorldParticle {
 
   ~GameWorldEffect() override { Remove(); }
 
-  void Move(const modlock::geometry::Vec3& origin,
+  void Move(const std::optional<geometry::Vec3>& origin,
             const std::optional<std::array<float, 3>>& angles) override {
-    if (!entity_.Get()) {
+    // A move places it as Transform does.
+    void* entity = entity_.Get();
+    if (origin) {
+      (void)Transform(*origin, angles.value_or(settings_.angles));
       return;
     }
-    (void)Transform(origin, angles.value_or(settings_.angles));
+
+    // Turning it alone leaves a particle that follows a parent in place.
+    if (entity && angles &&
+        std::ranges::all_of(*angles, [](float v) { return std::isfinite(v); })) {
+      constexpr std::array<float, 3> still{};
+      gameinterop::TeleportEntity(entity, nullptr, angles->data(), still.data());
+      settings_.angles = *angles;
+    }
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }
@@ -151,8 +163,13 @@ class GameWorldEffect final : public WorldParticle {
     if (tint.control_point < 0 || tint.control_point >= 64) {
       return std::unexpected("particle tint control point must be between 0 and 63");
     }
-    MODLOCK_TRY(fields, factory_.ResolveParticleFields());
-    MODLOCK_CHECK(Write((*fields)->tint, tint.rgba));
+    auto fields = factory_.ResolveParticleFields();
+    if (!fields) {
+      return std::unexpected(fields.error());
+    }
+    if (auto wrote = Write((*fields)->tint, tint.rgba); !wrote) {
+      return wrote;
+    }
     return Write((*fields)->tint_control_point, tint.control_point);
   }
 
@@ -165,8 +182,13 @@ class GameWorldEffect final : public WorldParticle {
         !std::ranges::all_of(data.value, [](float v) { return std::isfinite(v); })) {
       return std::unexpected("particle data control point or value is invalid");
     }
-    MODLOCK_TRY(fields, factory_.ResolveParticleFields());
-    MODLOCK_CHECK(Write((*fields)->data_control_point, data.control_point));
+    auto fields = factory_.ResolveParticleFields();
+    if (!fields) {
+      return std::unexpected(fields.error());
+    }
+    if (auto wrote = Write((*fields)->data_control_point, data.control_point); !wrote) {
+      return wrote;
+    }
     return Write((*fields)->data, data.value);
   }
 
@@ -175,7 +197,10 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    MODLOCK_TRY(fields, factory_.ResolveParticleFields());
+    auto fields = factory_.ResolveParticleFields();
+    if (!fields) {
+      return std::unexpected(fields.error());
+    }
 
     // The index must fall inside the native array, and the entity must be live.
     auto field = (*fields)->control_points;
@@ -243,7 +268,7 @@ class GameWorldEffect final : public WorldParticle {
           "accept-input, or remove)");
     }
 
-    // Create the entity and hold it by handle.
+    // Create the entity, hold it by handle, and build its keyvalues.
     void* entity = factory_.calls_.create_entity_by_name(nullptr, "info_particle_system", -1);
     if (entity == nullptr) {
       return std::unexpected("create info_particle_system returned null");
@@ -253,22 +278,6 @@ class GameWorldEffect final : public WorldParticle {
       factory_.calls_.util_remove(entity);
       return std::unexpected("info_particle_system has no live handle");
     }
-
-    // Apply the tint, data and control points, then place it.
-    if (settings_.tint) {
-      MODLOCK_CHECK(Tint(*settings_.tint));
-    }
-    if (settings_.data) {
-      MODLOCK_CHECK(Data(*settings_.data));
-    }
-    for (const auto& [index, handle] : settings_.control_points) {
-      MODLOCK_CHECK(ControlPoint(index, handle));
-    }
-
-    MODLOCK_CHECK(Transform(settings_.origin, settings_.angles));
-
-    // Build the keyvalues last, since only the spawn call frees them, then
-    // spawn it.
     const modlock::gameinterop::EntityKeyValue pairs[] = {
         {.key = "effect_name", .value = std::string_view(settings_.resource)},
         {.key = "start_active", .value = settings_.start_active},
@@ -277,16 +286,42 @@ class GameWorldEffect final : public WorldParticle {
     if (!built) {
       return std::unexpected("effect: " + built.error());
     }
+
+    // Apply the tint, data and control points.
+    if (settings_.tint) {
+      if (auto applied = Tint(*settings_.tint); !applied) {
+        return applied;
+      }
+    }
+    if (settings_.data) {
+      if (auto applied = Data(*settings_.data); !applied) {
+        return applied;
+      }
+    }
+    for (const auto& [index, handle] : settings_.control_points) {
+      if (auto applied = ControlPoint(index, handle); !applied) {
+        return applied;
+      }
+    }
+
+    // Place it, then spawn it.
+    if (auto moved = Transform(settings_.origin, settings_.angles); !moved) {
+      return moved;
+    }
     factory_.calls_.queue_spawn_entity(factory_.calls_.entity_system,
                                        modlock::gameinterop::IdentityOf(entity), *built);
     factory_.calls_.execute_queued_creation(factory_.calls_.entity_system);
 
     // Start and attach it as configured.
     if (settings_.start_active) {
-      MODLOCK_CHECK(Start());
+      if (auto started = Start(); !started) {
+        return started;
+      }
     }
     if (settings_.parent) {
-      MODLOCK_CHECK(Attach(*settings_.parent));
+      if (auto attached = Attach(*settings_.parent); !attached) {
+        return attached;
+      }
     }
     return {};
   }
@@ -313,7 +348,9 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity || !fields) {
       return true;
     }
-    const auto active = ReadAt<bool>(entity, (*fields)->active.offset);
+    bool active = true;
+    std::memcpy(&active, static_cast<const std::byte*>(entity) + (*fields)->active.offset,
+                sizeof(active));
     return active;
   }
 
@@ -329,7 +366,7 @@ class GameWorldEffect final : public WorldParticle {
     }
 
     // Write it, notifying the network when the field is networked.
-    WriteAt(entity, field.offset, value);
+    std::memcpy(static_cast<std::byte*>(entity) + field.offset, &value, sizeof(value));
     if (field.networked && !gameinterop::NotifyEntityStateChanged(entity)) {
       return std::unexpected("particle network state notification unavailable");
     }
@@ -350,18 +387,23 @@ class GameWorldEntity final : public WorldEffect {
 
   ~GameWorldEntity() override { Remove(); }
 
-  void Move(const geometry::Vec3& origin,
+  void Move(const std::optional<geometry::Vec3>& origin,
             const std::optional<std::array<float, 3>>& angles) override {
+    // Only a live entity given a place or a turn moves.
     void* entity = entity_.Get();
-    if (!entity) {
+    if (!entity || (!origin && !angles)) {
       return;
     }
     if (angles) {
       angles_ = *angles;
     }
-    const float position[] = {static_cast<float>(origin.x()), static_cast<float>(origin.y()),
-                              static_cast<float>(origin.z())};
-    factory_.calls_.set_abs_origin(entity, position);
+
+    // Set its pose without a teleport, so a solid model strikes what it meets.
+    if (origin) {
+      const float position[] = {static_cast<float>(origin->x()), static_cast<float>(origin->y()),
+                                static_cast<float>(origin->z())};
+      factory_.calls_.set_abs_origin(entity, position);
+    }
     factory_.calls_.set_abs_angles(entity, angles_.data());
   }
 
@@ -391,7 +433,17 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
     return std::unexpected("visual entity: native entity creation is unavailable");
   }
 
-  // Create the entity.
+  // Build the keyvalues with the classname a map would give, and create the
+  // entity. Spawn reads the key, not the factory: prop_dynamic_override marks
+  // itself an override prop only when its classname key names it.
+  std::vector<gameinterop::EntityKeyValue> keyed;
+  keyed.reserve(properties.size() + 1);
+  keyed.push_back({.key = "classname", .value = std::string_view(class_name)});
+  keyed.insert(keyed.end(), properties.begin(), properties.end());
+  auto values = gameinterop::BuildEntityKeyValues(calls_.key_values, keyed);
+  if (!values) {
+    return std::unexpected(std::string(class_name) + ": " + values.error());
+  }
   auto* entity = calls_.create_entity_by_name(nullptr, class_name, -1);
   if (!entity) {
     return std::unexpected(std::string("create ") + class_name + " returned null");
@@ -404,25 +456,12 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
     return std::unexpected(std::string(class_name) + " has no live handle");
   }
 
-  // Build the keyvalues last, since only the spawn call frees them. They
-  // carry the classname a map would give: Spawn reads the key, not the
-  // factory, and prop_dynamic_override marks itself an override prop only when
-  // its classname key names it.
-  std::vector<gameinterop::EntityKeyValue> keyed;
-  keyed.reserve(properties.size() + 1);
-  keyed.push_back({.key = "classname", .value = std::string_view(class_name)});
-  keyed.insert(keyed.end(), properties.begin(), properties.end());
-  auto values = gameinterop::BuildEntityKeyValues(calls_.key_values, keyed);
-  if (!values) {
-    calls_.util_remove(entity);
-    return std::unexpected(std::string(class_name) + ": " + values.error());
-  }
-
   // Place it, then spawn it.
+  auto effect = std::make_unique<GameWorldEntity>(*this, ref, angles);
   Teleport(entity, origin, angles);
   calls_.queue_spawn_entity(calls_.entity_system, gameinterop::IdentityOf(entity), *values);
   calls_.execute_queued_creation(calls_.entity_system);
-  return std::make_unique<GameWorldEntity>(*this, ref, angles);
+  return effect;
 }
 
 std::expected<std::unique_ptr<WorldEffect>, std::string>
@@ -541,7 +580,10 @@ std::expected<const ParticleFields*, std::string> WorldEffectGameFactory::Resolv
   if (particle_fields_) {
     return &*particle_fields_;
   }
-  MODLOCK_TRY(schema, gameinterop::ResolveSchemaSystem());
+  auto schema = gameinterop::ResolveSchemaSystem();
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
 
   // Look up each particle field.
   ParticleFields fields;
@@ -554,7 +596,10 @@ std::expected<const ParticleFields*, std::string> WorldEffectGameFactory::Resolv
       {"m_hControlPointEnts", &fields.control_points},
   };
   for (const auto& [name, destination] : entries) {
-    MODLOCK_TRY(field, gameinterop::SchemaFieldOf(*schema, "server.dll", "CParticleSystem", name));
+    auto field = gameinterop::SchemaFieldOf(*schema, "server.dll", "CParticleSystem", name);
+    if (!field) {
+      return std::unexpected(field.error());
+    }
     *destination = *field;
   }
   particle_fields_ = fields;

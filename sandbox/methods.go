@@ -6,6 +6,8 @@ import (
 	"github.com/paralin/modlock/src/wasm/effects"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
+	"github.com/paralin/modlock/src/wasm/npcs"
+	objectspb "github.com/paralin/modlock/src/wasm/objects"
 	"github.com/paralin/modlock/src/wasm/players"
 	"github.com/paralin/modlock/src/wasm/ui"
 	"github.com/pkg/errors"
@@ -129,7 +131,27 @@ var methods = map[string]method{
 	"WriteField":     do((*Sandbox).writeField),
 	"WriteFieldList": do((*Sandbox).writeFieldList),
 	"CreateEntity":   on((*Sandbox).createEntity),
+	"SpawnNpc":       on((*Sandbox).spawnNpc),
+	"CreatePickup":   on((*Sandbox).createPickup),
+	"PickupPresent":  on((*Sandbox).pickupPresent),
+	"MoveEntity":     do((*Sandbox).moveEntity),
+	"MoveNpc":        on((*Sandbox).moveNpc),
 	"RemoveEntity":   on((*Sandbox).removeEntity),
+	"RemoveNpc": on(func(s *Sandbox, from *caller, r *npcs.NpcRequest) (message, error) {
+		return s.removePlaced(from, r.GetNpc())
+	}),
+	"RemovePickup": on(func(s *Sandbox, from *caller, r *entities.PickupRequest) (message, error) {
+		return s.removePlaced(from, r.GetPickup())
+	}),
+	"SetEntityHidden": do(func(s *Sandbox, from *caller, r *entities.SetEntityHiddenRequest) error {
+		return s.limitEntity(from, r.GetEntity(), nil)
+	}),
+	"ShowEntityOnlyTo": do(func(s *Sandbox, from *caller, r *entities.ShowEntityOnlyToRequest) error {
+		return s.limitEntity(from, r.GetEntity(), r.GetPlayers())
+	}),
+	"ShowEntityToAll": do(func(s *Sandbox, from *caller, r *entities.EntityRequest) error {
+		return s.limitEntity(from, r.GetEntity(), nil)
+	}),
 	"FireInput":      on((*Sandbox).fireInput),
 
 	// The models, particles, text and fog a mod places.
@@ -139,6 +161,15 @@ var methods = map[string]method{
 	"CreateFog":      on((*Sandbox).createFog),
 	"MoveObject":     do((*Sandbox).moveObject),
 	"SetText":        do((*Sandbox).setText),
+	"SetObjectHidden": do(func(s *Sandbox, from *caller, r *objectspb.SetObjectHiddenRequest) error {
+		return s.limitObject(from, r.GetObject(), nil)
+	}),
+	"ShowObjectOnlyTo": do(func(s *Sandbox, from *caller, r *objectspb.ShowObjectOnlyToRequest) error {
+		return s.limitObject(from, r.GetObject(), r.GetPlayers())
+	}),
+	"ShowObjectToAll": do(func(s *Sandbox, from *caller, r *objectspb.ObjectRequest) error {
+		return s.limitObject(from, r.GetObject(), nil)
+	}),
 	"RemoveObject":   do((*Sandbox).removeObject),
 	"ObjectEntity":   on((*Sandbox).objectEntity),
 

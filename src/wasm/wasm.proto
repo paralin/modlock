@@ -707,11 +707,9 @@ service Host {
     option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
   }
 
-  // MoveObject places the object at position, turning it to facing. The
-  // physics step pulls a solid model to its new place over one tick, so a
-  // model moved each frame strikes physics props such as the Hideout ball
-  // with its speed instead of passing through them.
+  // MoveObject moves an object as MoveEntity does. Use MoveEntity.
   rpc MoveObject(modlock.wasm.objects.MoveObjectRequest) returns (Empty) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
   }
 
@@ -720,38 +718,35 @@ service Host {
     option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
   }
 
-  // SetObjectHidden hides the object from one player or shows it again.
-  // Other players still see it. A player who leaves sees every object when
-  // they return.
+  // SetObjectHidden hides an object from one player. Use SetEntityHidden.
   rpc SetObjectHidden(modlock.wasm.objects.SetObjectHiddenRequest) returns (Empty) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
   }
 
-  // ShowObjectOnlyTo sends the object only to the players with the listed
-  // server slots; every other client drops it, or never receives it when the
-  // call follows its creation in the same frame. With no players no client
-  // receives it. The list replaces any earlier one and follows the object
-  // when its entity changes. A player who leaves is taken off every list, so
-  // whoever joins in their slot does not receive the object. A removed object
-  // reaches no client while the engine retires its entity.
+  // ShowObjectOnlyTo shows an object only to listed players. Use
+  // ShowEntityOnlyTo.
   rpc ShowObjectOnlyTo(modlock.wasm.objects.ShowObjectOnlyToRequest) returns (Empty) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
   }
 
-  // ShowObjectToAll sends the object to every player again, undoing
-  // ShowObjectOnlyTo.
+  // ShowObjectToAll shows an object to every player. Use ShowEntityToAll.
   rpc ShowObjectToAll(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
   }
 
-  // RemoveObject takes the object out of the world.
+  // RemoveObject takes an object out of the world. Use RemoveEntity.
   rpc RemoveObject(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
   }
 
-  // ObjectEntity returns the entity handle of a model or particle, as traces
-  // report it and particle anchors take it.
+  // ObjectEntity returns the entity handle of a model or particle. An object's
+  // identifier is now its entity handle.
   rpc ObjectEntity(modlock.wasm.objects.ObjectRequest) returns (modlock.wasm.entities.EntityResponse) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -861,9 +856,18 @@ service Host {
   }
 
   // RemoveEntity takes an entity the mod created out of the world without
-  // rewards. It reports false when the entity was already gone.
+  // rewards, whichever call created it. It reports false when the entity was
+  // already gone.
   rpc RemoveEntity(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.AliveResponse) {
     option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
+
+  // SetEntityHidden hides an entity the mod created from one player or shows
+  // it again. Other players still see it. The rule covers the entities
+  // parented to it too. A player who leaves sees every entity when they
+  // return.
+  rpc SetEntityHidden(modlock.wasm.entities.SetEntityHiddenRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
   }
 
   // ShowEntityOnlyTo sends an entity the mod created only to the players with
@@ -899,11 +903,10 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // MoveNpc places the unit and sets its velocity, which drives its walk
-  // animation. It sets the pose without a teleport, which would reset the
-  // unit's animation, so a mode can steer its units every frame. It reports
-  // false once the unit is gone.
+  // MoveNpc moves a unit as MoveEntity does. It reports false once the unit
+  // is gone. Use MoveEntity.
   rpc MoveNpc(modlock.wasm.npcs.MoveNpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD};
   }
 
@@ -913,9 +916,10 @@ service Host {
     option (sdk.call) = {part: PART_WORLD reach: WORLD};
   }
 
-  // RemoveNpc takes a unit the mod spawned out of the world without rewards.
-  // It reports false when the unit was already gone.
+  // RemoveNpc takes a unit the mod spawned out of the world. Use
+  // RemoveEntity.
   rpc RemoveNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD};
   }
 
@@ -932,9 +936,9 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // RemovePickup takes the pickup out of the world. It reports false when a
-  // player had collected it.
+  // RemovePickup takes a pickup out of the world. Use RemoveEntity.
   rpc RemovePickup(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
     option (sdk.call) = {part: PART_WORLD reach: WORLD};
   }
 

@@ -5,28 +5,30 @@ import (
 	"slices"
 )
 
-// modWorld is what one mod placed in the session's world. The host keeps one
-// world per mod: a mod removes only the entities it created, numbers its own
-// world objects from 1, and loses all of them when it unloads. A reload takes
-// the running instance's world out before the new build starts, and a build
-// that fails to start gets the old world back with the old instance.
-type modWorld struct {
-	// created holds the handles the mod's CreateEntity allocated. Kill leaves
-	// a handle here, so a later RemoveEntity reports the entity already gone
-	// instead of refusing it.
-	created map[uint32]struct{}
-	// objects holds the mod's world objects by the ids its Create calls
-	// returned.
-	objects map[uint32]*worldObject
-	// last is the id of the last object placed.
-	last uint32
-}
+// placedKind is which call placed an entity a mod made.
+type placedKind int
 
-// keep holds object under the mod's next id, which it returns.
-func (w *modWorld) keep(object *worldObject) uint32 {
-	w.last++
-	w.objects[w.last] = object
-	return w.last
+const (
+	// placedNone is the zero value for a handle the mod did not place.
+	placedNone placedKind = iota
+	// placedEntity is an entity from CreateEntity, SpawnNpc or CreatePickup.
+	placedEntity
+	// placedText is floating text from CreateText.
+	placedText
+	// placedEffect is a model, a particle or a fog box.
+	placedEffect
+)
+
+// modWorld is what one mod placed in the session's world. The host keeps one
+// world per mod: a mod removes and hides only the entities it created, and
+// loses all of them when it unloads. A reload takes the running instance's
+// world out before the new build starts, and a build that fails to start gets
+// the old world back with the old instance.
+type modWorld struct {
+	// placed holds how the mod made each entity, by the handle its create call
+	// returned. Kill leaves a handle here, so a later RemoveEntity reports the
+	// entity already gone instead of refusing it.
+	placed map[uint32]placedKind
 }
 
 // takenWorld is a mod's world taken out of the session, with the entities
@@ -43,30 +45,32 @@ type takenWorld struct {
 func (s *Sandbox) worldOf(from *caller) *modWorld {
 	world := s.worlds[from.slug()]
 	if world == nil {
-		world = &modWorld{created: map[uint32]struct{}{}, objects: map[uint32]*worldObject{}}
+		world = &modWorld{placed: map[uint32]placedKind{}}
 		s.worlds[from.slug()] = world
 	}
 	return world
 }
 
+// placeEntity indexes entity as one the calling mod made, and returns its
+// handle.
+func (s *Sandbox) placeEntity(from *caller, kind placedKind, entity *mapEntity) uint32 {
+	entity.placeKeys()
+	handle := s.entities.add(entity)
+	s.worldOf(from).placed[handle] = kind
+	return handle
+}
+
 // takeWorld takes mod's world out of the session, as the host clears it when
-// the mod unloads: its entities, including those behind its world objects,
-// leave the index. It returns nil when the mod placed nothing.
+// the mod unloads: its entities leave the index. It returns nil when the mod
+// placed nothing.
 func (s *Sandbox) takeWorld(mod string) *takenWorld {
-	// Take the world from the session.
 	world := s.worlds[mod]
 	if world == nil {
 		return nil
 	}
 	delete(s.worlds, mod)
-
-	// Drop the entities it still holds.
-	handles := slices.Collect(maps.Keys(world.created))
-	for _, object := range world.objects {
-		handles = append(handles, object.entity)
-	}
 	taken := &takenWorld{world: world, entities: map[uint32]*mapEntity{}}
-	for _, handle := range handles {
+	for handle := range world.placed {
 		if entity := s.entities.drop(handle); entity != nil {
 			taken.entities[handle] = entity
 		}

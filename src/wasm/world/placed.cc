@@ -37,33 +37,37 @@ bool AtIndex(void* entity_system, uint32_t handle) {
   return gameinterop::LiveHandleOf(stored, flags & ~gameinterop::kEfDeleteFlags) == handle;
 }
 
-uint32_t Placed::AddObject(PlacedThing::Body body) {
-  // Read the entity behind the object; the engine may have rejected it.
-  PlacedThing thing{.body = std::move(body)};
+Result<uint32_t> Placed::AddObject(PlacedThing::Body body) {
+  // Read the entity behind the object; one that did not survive its spawn has
+  // no handle to answer with.
+  std::optional<uint32_t> handle;
   std::visit(
       [&](const auto& wrapper) {
         if constexpr (requires { wrapper->Handle(); }) {
-          thing.entity = wrapper->Handle();
+          handle = wrapper->Handle();
         }
       },
-      thing.body);
+      body);
+  if (!handle) {
+    return std::unexpected("the object did not survive its spawn");
+  }
 
-  // Store the object under the next identifier.
-  const auto id = next_object_++;
-  things_.emplace(PlacedKey::Object(id), std::move(thing));
-  return id;
+  // Store the object under its creation handle.
+  things_.emplace(*handle, PlacedThing{.kind = PlacedThing::Kind::kObject,
+                                       .body = std::move(body),
+                                       .entity = *handle});
+  return *handle;
 }
 
-void Placed::AddEntity(uint32_t handle) {
-  things_.try_emplace(PlacedKey::Entity(handle), PlacedThing{.entity = handle});
+void Placed::AddEntity(uint32_t handle, PlacedThing::Kind kind) {
+  things_.try_emplace(handle, PlacedThing{.kind = kind, .entity = handle});
 }
 
-Result<PlacedThing*> Placed::Find(PlacedKey key) {
-  const auto found = things_.find(key);
-  if (found == things_.end()) {
-    return std::unexpected(key.kind == PlacedKey::Kind::kObject
-                               ? "no object has that identifier"
-                               : "the mod did not create the entity");
+Result<PlacedThing*> Placed::Find(uint32_t handle, bool as_object) {
+  const auto found = things_.find(handle);
+  if (found == things_.end() || (as_object && found->second.kind != PlacedThing::Kind::kObject)) {
+    return std::unexpected(as_object ? "no object has that identifier"
+                                     : "the mod did not create the entity");
   }
   return &found->second;
 }
@@ -87,9 +91,9 @@ void Placed::SetHidden(PlacedThing& thing, int32_t slot, bool hidden) {
   Relist(thing);
 }
 
-Result<> Placed::SetText(uint32_t id, std::string_view words) {
+Result<> Placed::SetText(uint32_t handle, std::string_view words) {
   // Find the object and check it is text.
-  MODLOCK_TRY(thing, Find(PlacedKey::Object(id)));
+  MODLOCK_TRY(thing, Find(handle, true));
   auto* text = std::get_if<std::unique_ptr<render::WorldTextEntity>>(&(*thing)->body);
   if (text == nullptr) {
     return std::unexpected("the object is not text");
@@ -113,9 +117,8 @@ Result<> Placed::SetText(uint32_t id, std::string_view words) {
   return {};
 }
 
-Result<> Placed::RemoveObject(uint32_t id) {
-  const auto key = PlacedKey::Object(id);
-  MODLOCK_TRY(thing, Find(key));
+Result<> Placed::RemoveObject(uint32_t handle) {
+  MODLOCK_TRY(thing, Find(handle, true));
   std::visit(
       [](auto& wrapper) {
         if constexpr (requires { wrapper->Remove(); }) {
@@ -123,12 +126,12 @@ Result<> Placed::RemoveObject(uint32_t id) {
         }
       },
       (*thing)->body);
-  Retire(key);
+  Retire(handle);
   return {};
 }
 
-void Placed::Retire(PlacedKey key) {
-  const auto found = things_.find(key);
+void Placed::Retire(uint32_t handle) {
+  const auto found = things_.find(handle);
   if (found == things_.end()) {
     return;
   }
@@ -169,16 +172,20 @@ void Placed::Hide(uint32_t entity, uint64_t allowed) {
 }
 
 void Placed::RemoveAll() {
+  // Remove wrapped objects first, then plain entities, units and pickups.
   for (auto& [key, thing] : things_) {
     std::visit(
-        [&](auto& wrapper) {
+        [](auto& wrapper) {
           if constexpr (requires { wrapper->Remove(); }) {
             wrapper->Remove();
-          } else {
-            remove_(key.id);
           }
         },
         thing.body);
+  }
+  for (auto& [key, thing] : things_) {
+    if (std::holds_alternative<std::monostate>(thing.body)) {
+      remove_(key);
+    }
   }
   limited_.clear();
   things_.clear();
