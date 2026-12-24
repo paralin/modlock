@@ -15,7 +15,7 @@ import {
   routeAttribute,
 } from '../../wire/data.js'
 import type { Drawn } from '../drawn.js'
-import type { Painter } from '../paint.js'
+import type { Painter } from '../look/paint.js'
 import type { Panel, Panorama } from '../panel.js'
 import {
   addonPlace,

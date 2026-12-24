@@ -3,7 +3,7 @@
 // calls the mod only after the final line completes the whole document.
 
 import type { DocumentInput } from '../../../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from '../button.js'
+import { buttonRest } from '../look/button.js'
 import { base64Url, isNodeId, isSlug, utf8 } from '../../wire/text.js'
 import type { MenuHost } from '../menu.js'
 import type { Panel, Panorama } from '../panel.js'

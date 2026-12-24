@@ -8,7 +8,7 @@ import type { RangeControl } from './input/range.js'
 import type { LayoutBindings } from './layout/binding.js'
 import type { Surface } from './menu.js'
 import type { Panel } from './panel.js'
-import type { Control, Cycling } from './style.js'
+import type { Control, Cycling } from './look/style.js'
 
 /**
  * Tip is what a node's panel shows under the pointer: nothing, its text, its

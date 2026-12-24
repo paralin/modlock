@@ -6,7 +6,7 @@ import type { Node, Slider } from '../../../../src/wasm/ui/ui.pb.js'
 import { encodeInput, type InputValue } from '../../wire/commands.js'
 import { clamp, finite, trackFraction, trackValue } from '../number.js'
 import type { Panel, Panorama } from '../panel.js'
-import { type Control, entryLook } from '../style.js'
+import { type Control, entryLook } from '../look/style.js'
 
 /** Change reports a change the player made to a mod's input. */
 export type Change = (mod: string, node: string, value: InputValue) => void

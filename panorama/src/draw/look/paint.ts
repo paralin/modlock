@@ -4,8 +4,8 @@
 // phase over all of them. A property a style drops returns to its resting
 // value, so a transition eases it.
 
-import type { Drawn } from './drawn.js'
-import type { Panel, Panorama } from './panel.js'
+import type { Drawn } from '../drawn.js'
+import type { Panel, Panorama } from '../panel.js'
 import { entryFocused, rest } from './style.js'
 
 /** refused holds the kinds of call the game refused, each logged once. */

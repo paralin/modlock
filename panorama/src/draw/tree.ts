@@ -17,7 +17,7 @@ import { RangeControl } from './input/range.js'
 import { LayoutBindings } from './layout/binding.js'
 import { type LayoutLoader, subtree } from './layout/loader.js'
 import type { Menus, Surface } from './menu.js'
-import { classNames, type Painter, reclass } from './paint.js'
+import { classNames, type Painter, reclass } from './look/paint.js'
 import type { Panel, Panorama } from './panel.js'
 import {
   keeps,
@@ -32,7 +32,7 @@ import {
   resolveNode,
   soundOf,
   styleOf,
-} from './style.js'
+} from './look/style.js'
 import type { ModTimelines } from './timeline.js'
 
 /** Pass is one drawing of a mod's tree: its nodes, those drawn before and those drawn now. */

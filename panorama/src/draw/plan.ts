@@ -6,7 +6,7 @@ import type { Drawn } from './drawn.js'
 import type { Sheet } from './layout/loader.js'
 import type { Surface } from './menu.js'
 import type { Panel } from './panel.js'
-import { type NodeLook, type PanelSpec, rest } from './style.js'
+import { type NodeLook, type PanelSpec, rest } from './look/style.js'
 
 /**
  * Place is where a node hangs: its parent's panel, how that lays it out, the
