@@ -102,11 +102,7 @@ func (p *Project) writeSources(runtime wasm.Manifest_Runtime, sources []string, 
 	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
 		return errors.Wrap(err, "create the build directory")
 	}
-	staged := filepath.Join(p.Output(), SourcesEntry+".tmp")
-	if err := os.WriteFile(staged, archive.Bytes(), 0o644); err != nil {
-		return errors.Wrap(err, "write the sources")
-	}
-	if err := fileretry.Rename(staged, filepath.Join(p.Output(), SourcesEntry)); err != nil {
+	if err := fileretry.WriteFile(filepath.Join(p.Output(), SourcesEntry), archive.Bytes(), 0o644); err != nil {
 		return errors.Wrap(err, "write the sources")
 	}
 	return p.writeBuiltManifest(runtime, SourcesEntry)

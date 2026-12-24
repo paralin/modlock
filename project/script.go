@@ -343,15 +343,11 @@ func (p *Project) sheetPlugin() api.Plugin {
 // sidecar), then updates the manifest and removes the other runtime's stale
 // entry.
 func (p *Project) writeBuild(content, sourceMap, wasmSymbols []byte, runtime wasm.Manifest_Runtime, entry, stale string) error {
-	// Stage the entry so a failed write leaves the previous build in place.
+	// Replace the entry. A failed write leaves the previous build in place.
 	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
 		return errors.Wrap(err, "create the build directory")
 	}
-	staged := filepath.Join(p.Output(), entry+".tmp")
-	if err := os.WriteFile(staged, content, 0o644); err != nil {
-		return errors.Wrap(err, "write the build")
-	}
-	if err := fileretry.Rename(staged, filepath.Join(p.Output(), entry)); err != nil {
+	if err := fileretry.WriteFile(filepath.Join(p.Output(), entry), content, 0o644); err != nil {
 		return errors.Wrap(err, "write the build")
 	}
 
