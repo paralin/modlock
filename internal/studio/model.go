@@ -33,7 +33,7 @@ const recentModels = 16
 func (a *Assets) model(w http.ResponseWriter, r *http.Request) {
 	// Read the model's meshes and keep them for its buffer requests.
 	name := r.PathValue("name")
-	_, blocks, err := a.read(name)
+	blocks, err := a.read(name)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -123,7 +123,7 @@ func (a *Assets) modelMeshes(name string) ([]mesh, error) {
 	a.mu.Unlock()
 
 	// Read the model and keep it for its other buffer requests.
-	_, blocks, err := a.read(name)
+	blocks, err := a.read(name)
 	if err != nil {
 		return nil, err
 	}
@@ -445,7 +445,7 @@ func (a *Assets) skin(model, skin string) map[uint32]string {
 	if skin == "" || skin == "default" || skin == "0" {
 		return nil
 	}
-	_, blocks, err := a.read(model)
+	blocks, err := a.read(model)
 	if err != nil {
 		return nil
 	}
@@ -456,7 +456,8 @@ func (a *Assets) skin(model, skin string) map[uint32]string {
 	groups := kv3.List(data["m_materialGroups"])
 	at := slices.IndexFunc(groups, func(item any) bool {
 		group, _ := item.(map[string]any)
-		return strings.EqualFold(cmp.Or(asString(group["m_name"]), "default"), skin)
+		name, _ := group["m_name"].(string)
+		return strings.EqualFold(cmp.Or(name, "default"), skin)
 	})
 	if at < 1 {
 		return nil
@@ -468,8 +469,9 @@ func (a *Assets) skin(model, skin string) map[uint32]string {
 	from, to := kv3.List(base["m_materials"]), kv3.List(worn["m_materials"])
 	swaps := map[string]string{}
 	for i := range min(len(from), len(to)) {
-		if f, t := asString(from[i]), asString(to[i]); f != "" && t != "" && f != t {
-			swaps[f] = t
+		drawn, _ := from[i].(string)
+		if material, _ := to[i].(string); drawn != "" && material != "" && material != drawn {
+			swaps[drawn] = material
 		}
 	}
 

@@ -18,24 +18,6 @@ func near(got, want []float32) bool {
 	return true
 }
 
-// TestEntityTransform checks that an entity's yaw turns x toward y, that its
-// pitch turns x down, and that its scales apply along its own axes.
-func TestEntityTransform(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		values map[string]any
-		want   []float32
-	}{
-		{"unturned", map[string]any{"origin": "1 2 3"}, []float32{1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3}},
-		{"yaw", map[string]any{"angles": "0 90 0", "scales": "2 1 1"}, []float32{0, -1, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0}},
-		{"pitch", map[string]any{"angles": []any{90.0, 0.0, 0.0}}, []float32{0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0}},
-	} {
-		if got := entityTransform(test.values, 1); !near(got, test.want) {
-			t.Errorf("%s: got %v, want %v", test.name, got, test.want)
-		}
-	}
-}
-
 // TestRuntimeLight checks which lights draw at runtime, and that the physical
 // classes read brightness in stops and fall off with the square of distance.
 func TestRuntimeLight(t *testing.T) {

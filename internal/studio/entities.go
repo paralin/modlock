@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"math"
 	"slices"
-	"strings"
 
+	"github.com/paralin/modlock/internal/studio/entity"
 	"github.com/paralin/modlock/source2/entitylump"
 	"github.com/paralin/modlock/source2/kv3"
 )
@@ -15,7 +15,7 @@ import (
 // read adds nothing.
 func (b *worldBuilder) entities(data map[string]any) {
 	// Gather the entities, since fog names a sky that may follow it.
-	var all []map[string]any
+	var all []entity.Values
 	read := func(name string) ([]byte, error) { return b.assets.archiveOf(name).ReadFile(name) }
 	for _, lump := range entitylump.Lumps(data) {
 		_ = entitylump.Walk(read, lump, func(values map[string]any) { all = append(all, values) })
@@ -24,10 +24,10 @@ func (b *worldBuilder) entities(data map[string]any) {
 	// Take each entity by its class; one that starts disabled adds nothing.
 	probes := probeSet{assets: b.assets, out: &Probes{}}
 	for _, values := range all {
-		if startsDisabled(values) {
+		if values.StartsDisabled() {
 			continue
 		}
-		class, _ := values["classname"].(string)
+		class := values.Class()
 		switch class {
 		case "light_environment", "light_omni", "light_omni2", "light_spot", "light_barn", "light_rect":
 			if light := runtimeLight(class, values); light != nil {
@@ -63,11 +63,6 @@ func (b *worldBuilder) entities(data map[string]any) {
 	b.out.Probes = probes.sorted()
 }
 
-// startsDisabled reports whether an entity waits for the game to turn it on.
-func startsDisabled(values map[string]any) bool {
-	return entitylump.Number(values["StartDisabled"]) != 0 || values["StartDisabled"] == "true"
-}
-
 // directDynamic and directStationary are the directlight values of a light the
 // game draws at runtime: one with shadows of its own, and one through baked
 // shadows. Any other light is baked into the lightmaps and probes, or gives no
@@ -82,9 +77,9 @@ const lightUnit = 100.0
 
 // runtimeLight returns the light an entity's values describe, or nil for a
 // light the game does not draw at runtime.
-func runtimeLight(class string, values map[string]any) *Light {
+func runtimeLight(class string, values entity.Values) *Light {
 	// Keep the lights drawn at runtime; the rest are baked, or off.
-	mode := entitylump.Number(values["directlight"])
+	mode := values.Number("directlight", 0)
 	if values["enabled"] == false || values["enabled"] == "0" || mode != directDynamic && mode != directStationary {
 		return nil
 	}
@@ -93,7 +88,7 @@ func runtimeLight(class string, values map[string]any) *Light {
 	// in stops and dim with the square of the distance. The older ones give it
 	// as a factor and name how they dim.
 	light := &Light{Kind: Light_KIND_POINT, Inner: 180, Outer: 180, Attenuation: []float32{0, 0, 1 / (lightUnit * lightUnit)}}
-	brightness := entitylump.Number(values["brightness"])
+	brightness := values.Number("brightness", 0)
 	switch class {
 	case "light_environment":
 		light.Kind = Light_KIND_SUN
@@ -101,30 +96,30 @@ func runtimeLight(class string, values map[string]any) *Light {
 		light.Attenuation = attenuation(values)
 	case "light_spot":
 		light.Attenuation = attenuation(values)
-		light.Inner = float32(entitylump.Number(values["innerconeangle"]))
-		light.Outer = float32(entitylump.Number(values["outerconeangle"]))
+		light.Inner = values.Float("innerconeangle", 0)
+		light.Outer = values.Float("outerconeangle", 0)
 	case "light_omni2":
 		brightness = math.Exp2(brightness)
-		light.Inner = float32(entityNumberOr(values["inner_angle"], 180))
-		light.Outer = float32(entityNumberOr(values["outer_angle"], 180))
+		light.Inner = values.Float("inner_angle", 180)
+		light.Outer = values.Float("outer_angle", 180)
 	case "light_barn", "light_rect":
 		brightness = math.Exp2(brightness)
 		light.Kind = Light_KIND_AREA
 	}
-	brightness *= entityNumberOr(values["brightnessscale"], 1)
+	brightness *= values.Number("brightnessscale", 1)
 	if brightness <= 0 {
 		return nil
 	}
-	light.Color = linearColor(values["color"], brightness)
+	light.Color = values.Light("color", brightness)
 
 	// Place it and aim it along its forward axis.
-	light.Origin = vector(values["origin"])
-	light.Direction = forward(vector(values["angles"]))
-	light.Range = float32(entitylump.Number(values["range"]))
+	light.Origin = values.Vector("origin")
+	light.Direction = values.Forward()
+	light.Range = values.Float("range", 0)
 	light.Bounds = lightBounds(values)
 
 	// Only a stationary light has a channel of baked shadows.
-	if index := entityNumberOr(values["bakedshadowindex"], -1); mode == directStationary && index >= 0 {
+	if index := values.Number("bakedshadowindex", -1); mode == directStationary && index >= 0 {
 		light.Shadow = uint32(index) + 1
 	}
 	return light
@@ -133,8 +128,8 @@ func runtimeLight(class string, values map[string]any) *Light {
 // attenuation returns how an older light dims: by the factors it names, and
 // not at all short of its range when it names none. Its brightness is what
 // reaches a surface, which gives back one part in pi of it.
-func attenuation(values map[string]any) []float32 {
-	near, square := entitylump.Number(values["attenuation1"]), entitylump.Number(values["attenuation2"])
+func attenuation(values entity.Values) []float32 {
+	near, square := values.Number("attenuation1", 0), values.Number("attenuation2", 0)
 	if near <= 0 && square <= 0 {
 		return []float32{math.Pi, 0, 0}
 	}
@@ -143,19 +138,19 @@ func attenuation(values map[string]any) []float32 {
 
 // lightBounds returns the 3x4 row-major transform from the world into the unit
 // box an area light stays inside, or nil for a light without one.
-func lightBounds(values map[string]any) []float32 {
+func lightBounds(values entity.Values) []float32 {
 	// Read the box: its center, its half sizes and its angles.
-	if entitylump.Number(values["precomputedfieldsvalid"]) == 0 {
+	if values.Number("precomputedfieldsvalid", 0) == 0 {
 		return nil
 	}
-	center, extent := vector(values["precomputedobborigin"]), vector(values["precomputedobbextent"])
+	center, extent := values.Vector("precomputedobborigin"), values.Vector("precomputedobbextent")
 	if len(center) != 3 || len(extent) != 3 || min(extent[0], extent[1], extent[2]) <= 0 {
 		return nil
 	}
 
 	// Its axes in the world are the columns of its turn, so each row of the
 	// inverse is one axis over that axis's half size.
-	turn := entityTransform(map[string]any{"angles": values["precomputedobbangles"]}, 1)
+	turn := entity.Values{"angles": values["precomputedobbangles"]}.Transform(1)
 	var out []float32
 	for axis := range 3 {
 		x, y, z := turn[axis]/extent[axis], turn[4+axis]/extent[axis], turn[8+axis]/extent[axis]
@@ -179,15 +174,15 @@ type probeBox struct {
 
 // add adds an entity's volume, unless the map holds neither its light nor its
 // reflections.
-func (p *probeSet) add(class string, values map[string]any) {
+func (p *probeSet) add(class string, values entity.Values) {
 	// Place the box. A round reflection's box holds its radius.
 	volume := &ProbeVolume{
-		Transform: entityTransform(values, 1),
-		Mins:      vector(values["box_mins"]),
-		Maxs:      vector(values["box_maxs"]),
-		Fade:      vector(values["edge_fade_dists"]),
+		Transform: values.Transform(1),
+		Mins:      values.Vector("box_mins"),
+		Maxs:      values.Vector("box_maxs"),
+		Fade:      values.Vector("edge_fade_dists"),
 	}
-	if radius := float32(entitylump.Number(values["influenceradius"])); class == "env_cubemap" {
+	if radius := values.Float("influenceradius", 0); class == "env_cubemap" {
 		volume.Mins = []float32{-radius, -radius, -radius}
 		volume.Maxs = []float32{radius, radius, radius}
 	}
@@ -199,26 +194,26 @@ func (p *probeSet) add(class string, values map[string]any) {
 	}
 
 	// Find its grid in the light textures and its cube in the array.
-	if atlas := p.texture(values["lightprobetexture"]); atlas != "" && cmp.Or(p.out.Irradiance, atlas) == atlas {
+	if atlas := p.texture(values.Text("lightprobetexture")); atlas != "" && cmp.Or(p.out.Irradiance, atlas) == atlas {
 		p.out.Irradiance = atlas
-		p.out.Shadows = cmp.Or(p.out.Shadows, p.texture(values["lightprobetexture_dlshd"]))
-		volume.Atlas = counts(values, "light_probe_atlas_x", "light_probe_atlas_Y", "light_probe_atlas_Z")
-		volume.Grid = counts(values, "light_probe_size_x", "light_probe_size_y", "light_probe_size_z")
+		p.out.Shadows = cmp.Or(p.out.Shadows, p.texture(values.Text("lightprobetexture_dlshd")))
+		volume.Atlas = values.Counts("light_probe_atlas_x", "light_probe_atlas_Y", "light_probe_atlas_Z")
+		volume.Grid = values.Counts("light_probe_size_x", "light_probe_size_y", "light_probe_size_z")
 	}
-	if array := p.texture(values["cubemaptexture"]); array != "" && cmp.Or(p.out.Cubemaps, array) == array {
+	if array := p.texture(values.Text("cubemaptexture")); array != "" && cmp.Or(p.out.Cubemaps, array) == array {
 		p.out.Cubemaps = array
-		volume.Cubemap = uint32(entitylump.Number(values["array_index"])) + 1
+		volume.Cubemap = uint32(values.Number("array_index", 0)) + 1
 	}
 	if len(volume.Grid) != 0 || volume.Cubemap != 0 {
-		p.boxes = append(p.boxes, probeBox{volume, entitylump.Number(values["indoor_outdoor_level"])})
+		p.boxes = append(p.boxes, probeBox{volume, values.Number("indoor_outdoor_level", 0)})
 	}
 }
 
 // texture returns the archive path of a texture an entity names, or empty when
 // no archive holds it: an entity keeps the names of textures never baked.
-func (p *probeSet) texture(value any) string {
-	name := asString(value) + "_c"
-	if _, ok := p.assets.archiveOf(name).Size(strings.ToLower(name)); !ok {
+func (p *probeSet) texture(name string) string {
+	name += "_c"
+	if !p.assets.holds(name) {
 		return ""
 	}
 	return name
@@ -249,9 +244,9 @@ func (p *probeSet) sorted() *Probes {
 
 // sky returns the cube map an env_sky draws, or nil when its material cannot
 // be read.
-func (a *Assets) sky(values map[string]any) *Sky {
+func (a *Assets) sky(values entity.Values) *Sky {
 	// Read the material's cube map and its brightness in stops.
-	material := a.material(asString(values["skyname"]))
+	material := a.material(values.Text("skyname"))
 	texture := material.Textures["g_tSkyTexture"]
 	if texture == "" {
 		return nil
@@ -259,44 +254,41 @@ func (a *Assets) sky(values map[string]any) *Sky {
 	stops := float64(material.Floats["g_flBrightnessExposureBias"] + material.Floats["g_flRenderOnlyExposureBias"])
 
 	// Scale it by the entity's tint and brightness.
-	scale := math.Exp2(stops) * entityNumberOr(values["brightnessscale"], 1)
-	out := &Sky{Texture: texture, Color: linearColor(values["tint_color"], scale)}
-	if angles := vector(values["angles"]); len(angles) == 3 {
+	scale := math.Exp2(stops) * values.Number("brightnessscale", 1)
+	out := &Sky{Texture: texture, Color: values.Light("tint_color", scale)}
+	if angles := values.Vector("angles"); len(angles) == 3 {
 		out.Yaw = angles[1]
 	}
 	return out
 }
 
 // gradientFog returns the fog an env_gradient_fog draws.
-func gradientFog(values map[string]any) *GradientFog {
-	number := func(key string, fallback float64) float32 {
-		return float32(entityNumberOr(values[key], fallback))
-	}
+func gradientFog(values entity.Values) *GradientFog {
 	return &GradientFog{
-		Color:           linearColor(values["fogcolor"], entityNumberOr(values["fogstrength"], 1)),
-		Start:           number("fogstart", 0),
-		End:             number("fogend", 0),
-		Falloff:         number("fogfalloffexponent", 1),
-		Bottom:          number("fogstartheight", 0),
-		Top:             number("fogendheight", 0),
-		VerticalFalloff: number("fogverticalexponent", 1),
-		Opacity:         number("fogmaxopacity", 1),
+		Color:           values.Light("fogcolor", values.Number("fogstrength", 1)),
+		Start:           values.Float("fogstart", 0),
+		End:             values.Float("fogend", 0),
+		Falloff:         values.Float("fogfalloffexponent", 1),
+		Bottom:          values.Float("fogstartheight", 0),
+		Top:             values.Float("fogendheight", 0),
+		VerticalFalloff: values.Float("fogverticalexponent", 1),
+		Opacity:         values.Float("fogmaxopacity", 1),
 	}
 }
 
 // cubemapFog returns the fog an env_cubemap_fog draws in the colors of the sky
 // or the texture it names, or nil when it names neither.
-func (a *Assets) cubemapFog(values map[string]any, all []map[string]any) *CubemapFog {
+func (a *Assets) cubemapFog(values entity.Values, all []entity.Values) *CubemapFog {
 	// Find the sky, and otherwise the texture.
 	var sky *Sky
-	name := asString(values["cubemapfogskyentity"])
+	name := values.Text("cubemapfogskyentity")
 	for _, other := range all {
-		if name != "" && other["classname"] == "env_sky" && other["targetname"] == name {
+		if name != "" && other.Class() == "env_sky" && other["targetname"] == name {
 			sky = a.sky(other)
 			break
 		}
 	}
-	if texture := asString(values["cubemapfogtexture"]); sky == nil && texture != "" {
+	if texture := values.Text("cubemapfogtexture"); sky == nil && texture != "" {
 		sky = &Sky{Texture: texture + "_c", Color: []float32{1, 1, 1}}
 	}
 	if sky == nil {
@@ -304,30 +296,26 @@ func (a *Assets) cubemapFog(values map[string]any, all []map[string]any) *Cubema
 	}
 
 	// Read how it thickens.
-	number := func(key string, fallback float64) float32 {
-		return float32(entityNumberOr(values[key], fallback))
-	}
 	return &CubemapFog{
 		Sky:           sky,
-		Start:         number("cubemapfogstartdistance", 0),
-		End:           number("cubemapfogenddistance", 0),
-		Falloff:       number("cubemapfogfalloffexponent", 1),
-		HeightStart:   number("cubemapfogheightstart", 0),
-		HeightWidth:   number("cubemapfogheightwidth", 0),
-		HeightFalloff: number("cubemapfogheightexponent", 1),
-		Blur:          number("cubemapfoglodbiase", 0),
+		Start:         values.Float("cubemapfogstartdistance", 0),
+		End:           values.Float("cubemapfogenddistance", 0),
+		Falloff:       values.Float("cubemapfogfalloffexponent", 1),
+		HeightStart:   values.Float("cubemapfogheightstart", 0),
+		HeightWidth:   values.Float("cubemapfogheightwidth", 0),
+		HeightFalloff: values.Float("cubemapfogheightexponent", 1),
+		Blur:          values.Float("cubemapfoglodbiase", 0),
 	}
 }
 
 // volumetricFog returns the haze an env_volumetric_fog_controller lights with
 // its baked light in the map's fog volumes, or nil when it uses no baked light
 // or no archive holds it.
-func (a *Assets) volumetricFog(values map[string]any, all []map[string]any) *VolumetricFog {
+func (a *Assets) volumetricFog(values entity.Values, all []entity.Values) *VolumetricFog {
 	// Find the baked light and the box it fills.
-	name := asString(values["fogirradiancevolume"]) + "_c"
-	_, baked := a.archiveOf(name).Size(strings.ToLower(name))
-	origin, mins, maxs := vector(values["origin"]), vector(values["box_mins"]), vector(values["box_maxs"])
-	if entitylump.Number(values["IndirectEnabled"]) == 0 || !baked || len(origin) != 3 || len(mins) != 3 || len(maxs) != 3 {
+	name := values.Text("fogirradiancevolume") + "_c"
+	origin, mins, maxs := values.Vector("origin"), values.Vector("box_mins"), values.Vector("box_maxs")
+	if values.Number("IndirectEnabled", 0) == 0 || !a.holds(name) || len(origin) != 3 || len(mins) != 3 || len(maxs) != 3 {
 		return nil
 	}
 	for i, at := range origin {
@@ -336,22 +324,19 @@ func (a *Assets) volumetricFog(values map[string]any, all []map[string]any) *Vol
 	}
 
 	// Read the haze, then the volumes it hangs in, in the game's order.
-	number := func(key string, fallback float64) float32 {
-		return float32(entityNumberOr(values[key], fallback))
-	}
 	out := &VolumetricFog{
 		Irradiance:   name,
 		Mins:         mins,
 		Maxs:         maxs,
-		Strength:     number("FogStrength", 1),
-		Color:        linearColor(values["TintColor"], 1),
-		Indirect:     number("IndirectStrength", 1),
-		DrawDistance: number("DrawDistance", 0),
-		FadeStart:    number("FadeInStart", 0),
-		FadeEnd:      number("FadeInEnd", 0),
+		Strength:     values.Float("FogStrength", 1),
+		Color:        values.Light("TintColor", 1),
+		Indirect:     values.Float("IndirectStrength", 1),
+		DrawDistance: values.Float("DrawDistance", 0),
+		FadeStart:    values.Float("FadeInStart", 0),
+		FadeEnd:      values.Float("FadeInEnd", 0),
 	}
 	for _, other := range all {
-		if other["classname"] == "env_volumetric_fog_volume" && !startsDisabled(other) {
+		if other.Class() == "env_volumetric_fog_volume" && !other.StartsDisabled() {
 			if volume := fogVolume(other); volume != nil {
 				out.Volumes = append(out.Volumes, volume)
 			}
@@ -365,24 +350,21 @@ func (a *Assets) volumetricFog(values map[string]any, all []map[string]any) *Vol
 
 // fogVolume returns the box of haze an env_volumetric_fog_volume holds, or nil
 // for one without a box.
-func fogVolume(values map[string]any) *FogVolume {
-	number := func(key string, fallback float64) float32 {
-		return float32(entityNumberOr(values[key], fallback))
-	}
+func fogVolume(values entity.Values) *FogVolume {
 	out := &FogVolume{
-		Transform: entityTransform(values, 1),
-		Mins:      vector(values["box_mins"]),
-		Maxs:      vector(values["box_maxs"]),
-		Shape:     FogVolume_Shape(number("Shape", 0)),
-		Falloff:   number("FalloffExponent", 1),
-		Strength:  number("FogStrength", 1),
-		Relit:     entitylump.Number(values["OverrideFogIndirectStrength"]) != 0,
-		Indirect:  number("FogIndirectStrength", 1),
-		Depth:     number("HeightFogDepth", 0),
-		EdgeWidth: number("HeightFogEdgeWidth", 0),
+		Transform: values.Transform(1),
+		Mins:      values.Vector("box_mins"),
+		Maxs:      values.Vector("box_maxs"),
+		Shape:     FogVolume_Shape(values.Float("Shape", 0)),
+		Falloff:   values.Float("FalloffExponent", 1),
+		Strength:  values.Float("FogStrength", 1),
+		Relit:     values.Number("OverrideFogIndirectStrength", 0) != 0,
+		Indirect:  values.Float("FogIndirectStrength", 1),
+		Depth:     values.Float("HeightFogDepth", 0),
+		EdgeWidth: values.Float("HeightFogEdgeWidth", 0),
 	}
-	if entitylump.Number(values["OverrideTintColor"]) != 0 {
-		out.Color = linearColor(values["TintColor"], 1)
+	if values.Number("OverrideTintColor", 0) != 0 {
+		out.Color = values.Light("TintColor", 1)
 	}
 	if len(out.Mins) != 3 || len(out.Maxs) != 3 {
 		return nil
@@ -392,15 +374,11 @@ func fogVolume(values map[string]any) *FogVolume {
 
 // postProcess returns what a post processing volume sets: its exposure, and
 // the curve, bloom and color lookup of the resource it names.
-func (a *Assets) postProcess(values map[string]any) *PostProcess {
+func (a *Assets) postProcess(values entity.Values) *PostProcess {
 	out := &PostProcess{Exposure: exposure(values)}
 
 	// Read the resource it names; without one the engine's own curve stands.
-	_, blocks, err := a.read(asString(values["postprocessing"]) + "_c")
-	if err != nil {
-		return out
-	}
-	data, err := decodeTag(blocks, "DATA")
+	data, err := a.readData(values.Text("postprocessing") + "_c")
 	if err != nil {
 		return out
 	}
@@ -436,147 +414,16 @@ func (a *Assets) postProcess(values map[string]any) *PostProcess {
 }
 
 // exposure returns the stops a post processing volume brightens its frame by.
-func exposure(values map[string]any) float32 {
+func exposure(values entity.Values) float32 {
 	// The game measures the frame and keeps its exposure between two limits,
 	// so take the point between them nearest to none. Older maps give the
 	// limits as factors instead of stops.
 	limit := func(stops, factor string) float64 {
 		if values[stops] != nil {
-			return entitylump.Number(values[stops])
+			return values.Number(stops, 0)
 		}
-		return math.Log2(max(entityNumberOr(values[factor], 1), 1.0/1024))
+		return math.Log2(max(values.Number(factor, 1), 1.0/1024))
 	}
 	low, high := limit("minlogexposure", "minexposure"), limit("maxlogexposure", "maxexposure")
-	return float32(min(max(0, low), max(low, high)) + entitylump.Number(values["exposurecompensation"]))
-}
-
-// entityTransform returns an entity's 3x4 row-major transform into the world,
-// from its origin, Source angles and scales, times scale.
-func entityTransform(values map[string]any, scale float64) []float32 {
-	// Read the scales, where a missing or zero one leaves the size alone.
-	scales := [3]float64{scale, scale, scale}
-	for i, v := range vector(values["scales"]) {
-		if i < 3 && v != 0 {
-			scales[i] *= float64(v)
-		}
-	}
-
-	// Turn by yaw, then pitch, then roll.
-	var sin, cos [3]float64
-	for i, angle := range vector(values["angles"]) {
-		if i < 3 {
-			sin[i], cos[i] = math.Sincos(float64(angle) * math.Pi / 180)
-		}
-	}
-	if len(vector(values["angles"])) == 0 {
-		cos = [3]float64{1, 1, 1}
-	}
-	sp, sy, sr, cp, cy, cr := sin[0], sin[1], sin[2], cos[0], cos[1], cos[2]
-	turn := [3][3]float64{
-		{cp * cy, sr*sp*cy - cr*sy, cr*sp*cy + sr*sy},
-		{cp * sy, sr*sp*sy + cr*cy, cr*sp*sy - sr*cy},
-		{-sp, sr * cp, cr * cp},
-	}
-
-	// Scale the axes and move to the origin.
-	origin := vector(values["origin"])
-	var out []float32
-	for row := range 3 {
-		for axis := range 3 {
-			out = append(out, float32(turn[row][axis]*scales[axis]))
-		}
-		at := float32(0)
-		if row < len(origin) {
-			at = origin[row]
-		}
-		out = append(out, at)
-	}
-	return out
-}
-
-// forward returns the unit forward axis of Source pitch, yaw and roll angles
-// in degrees.
-func forward(angles []float32) []float32 {
-	if len(angles) < 2 {
-		return []float32{1, 0, 0}
-	}
-	pitch := float64(angles[0]) * math.Pi / 180
-	yaw := float64(angles[1]) * math.Pi / 180
-	return []float32{
-		float32(math.Cos(pitch) * math.Cos(yaw)),
-		float32(math.Cos(pitch) * math.Sin(yaw)),
-		float32(-math.Sin(pitch)),
-	}
-}
-
-// entityColor returns an entity's sRGB color of bytes as fractions, or nil for
-// white and for an entity without one.
-func entityColor(value any) []float32 {
-	color := vector(value)
-	if len(color) < 3 || color[0] == 255 && color[1] == 255 && color[2] == 255 {
-		return nil
-	}
-	return []float32{color[0] / 255, color[1] / 255, color[2] / 255}
-}
-
-// linearColor returns an entity's sRGB color of bytes as linear light times
-// scale, and white for an entity without one.
-func linearColor(value any, scale float64) []float32 {
-	color := vector(value)
-	out := []float32{float32(scale), float32(scale), float32(scale)}
-	for i := range min(len(color), 3) {
-		out[i] = float32(linear(float64(color[i])/255) * scale)
-	}
-	return out
-}
-
-// linear converts an sRGB component to linear light.
-func linear(c float64) float64 {
-	if c <= 0.04045 {
-		return c / 12.92
-	}
-	return math.Pow((c+0.055)/1.055, 2.4)
-}
-
-// vector returns the numbers of an entity value as floats: a decoded list, or
-// text of numbers with spaces between.
-func vector(value any) []float32 {
-	if text, ok := value.(string); ok {
-		fields := strings.Fields(text)
-		out := make([]float32, len(fields))
-		for i, field := range fields {
-			out[i] = float32(entitylump.Number(field))
-		}
-		return out
-	}
-	items := kv3.List(value)
-	out := make([]float32, len(items))
-	for i, item := range items {
-		out[i] = float32(entitylump.Number(item))
-	}
-	return out
-}
-
-// entityNumberOr returns an entity value as a number, or fallback when it
-// is missing.
-func entityNumberOr(value any, fallback float64) float64 {
-	if value == nil {
-		return fallback
-	}
-	return entitylump.Number(value)
-}
-
-// counts returns the values of the keys as whole numbers.
-func counts(values map[string]any, keys ...string) []uint32 {
-	out := make([]uint32, len(keys))
-	for i, key := range keys {
-		out[i] = uint32(max(entitylump.Number(values[key]), 0))
-	}
-	return out
-}
-
-// asString returns a decoded value as text, or empty for any other kind.
-func asString(value any) string {
-	text, _ := value.(string)
-	return text
+	return float32(min(max(0, low), max(low, high)) + values.Number("exposurecompensation", 0))
 }

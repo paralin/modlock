@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/paralin/modlock/internal/studio/entity"
 	"github.com/paralin/modlock/source2/kv3"
 )
 
@@ -13,7 +14,7 @@ import (
 // entities add.
 func (a *Assets) world(w http.ResponseWriter, r *http.Request) {
 	// Read the world's list of nodes.
-	_, blocks, err := a.read(r.PathValue("name"))
+	blocks, err := a.read(r.PathValue("name"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -33,12 +34,8 @@ func (a *Assets) world(w http.ResponseWriter, r *http.Request) {
 		if prefix == "" {
 			continue
 		}
-		_, nodeBlocks, err := a.read(strings.ReplaceAll(prefix, "\\", "/") + ".vwnod_c")
-		if err != nil {
-			continue
-		}
-		if nodeData, err := decodeTag(nodeBlocks, "DATA"); err == nil {
-			b.node(nodeData)
+		if placed, err := a.readData(strings.ReplaceAll(prefix, "\\", "/") + ".vwnod_c"); err == nil {
+			b.node(placed)
 		}
 	}
 	b.out.Lighting = lighting(data)
@@ -111,13 +108,7 @@ func (b *worldBuilder) node(data map[string]any) {
 		if index < 0 || index >= len(placed) || placed[index] == nil || material == "" {
 			continue
 		}
-		if placed[index].Materials == nil {
-			placed[index].Materials = map[uint32]string{}
-		}
-		placed[index].Materials[uint32(kv3.Number(override["m_nDrawCallIndex"]))] = material
-		if _, ok := b.out.Materials[material]; !ok {
-			b.out.Materials[material] = b.assets.material(material)
-		}
+		b.override(placed[index], uint32(kv3.Number(override["m_nDrawCallIndex"])), material)
 	}
 
 	// Aggregates draw chosen draw calls of one merged model.
@@ -126,6 +117,17 @@ func (b *worldBuilder) node(data map[string]any) {
 		if name, _ := aggregate["m_renderableModel"].(string); name != "" {
 			b.aggregate(name, aggregate, lightmapped(data, aggregate["m_anyFlags"]))
 		}
+	}
+}
+
+// override draws one of a placement's draw calls in another material.
+func (b *worldBuilder) override(placement *Placement, call uint32, material string) {
+	if placement.Materials == nil {
+		placement.Materials = map[uint32]string{}
+	}
+	placement.Materials[call] = material
+	if _, ok := b.out.Materials[material]; !ok {
+		b.out.Materials[material] = b.assets.material(material)
 	}
 }
 
@@ -162,37 +164,29 @@ const breakables = "scripts/misc.vdata_c"
 
 // prop places the model an entity spawns, in the skin and color it names. An
 // entity without a model, or one the game hides, adds nothing.
-func (b *worldBuilder) prop(class string, values map[string]any) {
+func (b *worldBuilder) prop(class string, values entity.Values) {
 	// Find the model on the entity, or on the subclass it names.
-	name, _ := values["model"].(string)
+	name := values.Text("model")
 	scale := 1.0
 	if name == "" {
-		subclass, _ := values["subclass_name"].(string)
-		name, scale = b.subclassModel(class, subclass)
+		name, scale = b.subclassModel(class, values.Text("subclass_name"))
 	}
-	if name == "" || values["rendermode"] == "kRenderNone" || entityNumberOr(values["renderamt"], 255) == 0 {
+	if name == "" || values["rendermode"] == "kRenderNone" || values.Number("renderamt", 255) == 0 {
 		return
 	}
 
 	// Place it, in its color.
 	placement := &Placement{
 		Model:     b.model(name),
-		Transform: entityTransform(values, scale),
-		Tint:      entityColor(values["rendercolor"]),
+		Transform: values.Transform(scale),
+		Tint:      values.Color("rendercolor"),
 		Entity:    class,
 	}
 	b.out.Placements = append(b.out.Placements, placement)
 
 	// Swap the materials of the skin it wears.
-	skin, _ := values["skin"].(string)
-	for call, material := range b.assets.skin(name+"_c", skin) {
-		if placement.Materials == nil {
-			placement.Materials = map[uint32]string{}
-		}
-		placement.Materials[call] = material
-		if _, ok := b.out.Materials[material]; !ok {
-			b.out.Materials[material] = b.assets.material(material)
-		}
+	for call, material := range b.assets.skin(name+"_c", values.Text("skin")) {
+		b.override(placement, call, material)
 	}
 }
 
@@ -205,17 +199,15 @@ func (b *worldBuilder) subclassModel(class, subclass string) (string, float64) {
 	}
 	if b.subclasses == nil {
 		b.subclasses = map[string]any{}
-		if _, blocks, err := b.assets.read(breakables); err == nil {
-			if table, err := decodeTag(blocks, "DATA"); err == nil {
-				b.subclasses = table
-			}
+		if table, err := b.assets.readData(breakables); err == nil {
+			b.subclasses = table
 		}
 	}
 
 	// A compiled table repeats what each entry inherits.
 	entry, _ := b.subclasses[subclass].(map[string]any)
 	name, _ := entry["m_hModel"].(string)
-	return name, entityNumberOr(entry["m_flModelScale"], 1)
+	return name, entity.Values(entry).Number("m_flModelScale", 1)
 }
 
 // lighting names a world's lightmaps, or returns nil for a world built without
@@ -226,7 +218,7 @@ func lighting(data map[string]any) *Lighting {
 	if info == nil || info["m_bHasLightmaps"] != true {
 		return nil
 	}
-	out := &Lighting{UvScale: vector(info["m_vLightmapUvScale"])}
+	out := &Lighting{UvScale: entity.Values(info).Vector("m_vLightmapUvScale")}
 	for _, item := range kv3.List(info["m_lightMaps"]) {
 		name, _ := item.(string)
 		switch {

@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/paralin/modlock/internal/studio/sound"
 	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/resource"
 	"github.com/paralin/modlock/source2/texture"
@@ -208,14 +210,28 @@ func (a *Assets) archiveOf(name string) *vpk.Archive {
 	return a.game
 }
 
+// holds reports whether an archive holds name.
+func (a *Assets) holds(name string) bool {
+	_, ok := a.archiveOf(name).Size(strings.ToLower(name))
+	return ok
+}
+
 // read reads a compiled resource's blocks.
-func (a *Assets) read(name string) ([]byte, []resource.Block, error) {
+func (a *Assets) read(name string) ([]resource.Block, error) {
 	data, err := a.archiveOf(name).ReadFile(name)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	blocks, err := resource.Read(data)
-	return data, blocks, err
+	return resource.Read(data)
+}
+
+// readData decodes the DATA block of a compiled resource.
+func (a *Assets) readData(name string) (map[string]any, error) {
+	blocks, err := a.read(name)
+	if err != nil {
+		return nil, err
+	}
+	return decodeTag(blocks, "DATA")
 }
 
 // decodeBlock decodes the KeyValues3 block at index.
@@ -250,11 +266,7 @@ func (a *Assets) material(name string) *Material {
 		Floats:   map[string]float32{},
 		Vectors:  map[string]*Vector{},
 	}
-	_, blocks, err := a.read(name + "_c")
-	if err != nil {
-		return out
-	}
-	data, err := decodeTag(blocks, "DATA")
+	data, err := a.readData(name + "_c")
 	if err != nil {
 		return out
 	}
@@ -342,11 +354,49 @@ func (a *Assets) mips(w http.ResponseWriter, r *http.Request) {
 	writeBytes(w, "application/octet-stream", stored)
 }
 
+// sound answers what a sound holds, or its audio for a browser to play.
+func (a *Assets) sound(w http.ResponseWriter, r *http.Request) {
+	// Read only the selected archive entry; sounds are never cached on disk.
+	name := r.PathValue("name")
+	data, err := a.archiveOf(name).ReadFile(name)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	header, audio, err := sound.Read(data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	if r.URL.Query().Get("audio") != "1" {
+		writeMessage(w, &Sound{
+			Format:      header.Format,
+			SampleRate:  header.SampleRate,
+			Channels:    header.Channels,
+			Duration:    header.Duration,
+			Unavailable: header.Unavailable,
+		})
+		return
+	}
+	if header.Unavailable != "" {
+		http.Error(w, header.Unavailable, http.StatusUnprocessableEntity)
+		return
+	}
+
+	// ServeContent handles byte ranges used by the browser to seek and resume.
+	mime, extension := "audio/wav", ".wav"
+	if header.Format == sound.MP3 {
+		mime, extension = "audio/mpeg", ".mp3"
+	}
+	w.Header().Set("Content-Type", mime)
+	http.ServeContent(w, r, "sound"+extension, time.Time{}, bytes.NewReader(audio))
+}
+
 // resource answers a resource's block tags and its KeyValues3 blocks as
 // JSON.
 func (a *Assets) resource(w http.ResponseWriter, r *http.Request) {
 	// Decode every block that is KeyValues3.
-	_, blocks, err := a.read(r.PathValue("name"))
+	blocks, err := a.read(r.PathValue("name"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
