@@ -758,7 +758,7 @@ if(BUILD_TESTING)
   # modlock_mod_tests holds the cases that run built mods: the Go example and
   # the Luau and Python examples on their runtimes, and a Go mod that serves
   # and calls extension services, against the host and its fixtures.
-  # instance_test runs the Go example mod, so it builds it with Go, and
+  # language_mods_test runs the Go example mod, so it builds it with Go, and
   # the Luau example on the Luau runtime.
   set(hello_go_wasm ${CMAKE_CURRENT_BINARY_DIR}/hello-go.wasm)
   file(GLOB_RECURSE hello_go_sources CONFIGURE_DEPENDS mod/*.go examples/hello-go/*.go src/*.pb.go)
@@ -784,6 +784,8 @@ if(BUILD_TESTING)
     tests/step/step_module_test.cc
     tests/wasm/plugin/wasm_host_test.cc
     tests/wasm/runtime/instance_test.cc
+    tests/wasm/runtime/language_mods_test.cc
+    tests/wasm/runtime/stack_samples_test.cc
     tests/wasm/mod_log_test.cc
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
