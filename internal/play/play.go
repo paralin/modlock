@@ -76,6 +76,8 @@ type Options struct {
 	Program bool
 	// Output receives the build tools' own output.
 	Output io.Writer
+	// LogFile overrides the server console log path when non-empty.
+	LogFile string
 }
 
 // run is one Run. Its loop alone starts, reloads and stops the game.

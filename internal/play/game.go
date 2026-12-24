@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/paralin/modlock/cli"
@@ -142,13 +143,42 @@ func (r *run) startSandbox(ctx context.Context, mods []mod, dirs []string, reaso
 	})}
 }
 
+// Handle is a started set of mods managed by the caller rather than Run's
+// watch loop. It shares startGame with Run.
+type Handle struct {
+	game
+	// Sandbox is true when the mods run in the Go sandbox rather than a server.
+	Sandbox bool
+	// Address is the server's loopback address when running a server.
+	Address string
+}
+
+// Start starts options.Mods in a local server or the sandbox and returns a
+// Handle to reload, feed input to, wait for, and stop it.
+func Start(ctx context.Context, options Options, send report.Func) (*Handle, error) {
+	r := &run{Options: options, send: send}
+	started, err := r.startGame(ctx, options.Mods)
+	if err != nil {
+		return nil, err
+	}
+	_, isSandbox := started.(*sandboxed)
+	handle := &Handle{game: started, Sandbox: isSandbox}
+	if !isSandbox && !options.SandboxHost {
+		handle.Address = "127.0.0.1:" + strconv.Itoa(int(options.Port))
+	}
+	return handle, nil
+}
+
 // startServer starts a local server with mods.
 func (r *run) startServer(ctx context.Context, mods []mod, dirs []string) (game, error) {
 	// Keep the server's console in a file; the mods' own lines arrive as
 	// events.
-	path, err := r.logPath()
-	if err != nil {
-		return nil, err
+	path := r.LogFile
+	if path == "" {
+		var err error
+		if path, err = r.logPath(); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err

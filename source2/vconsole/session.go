@@ -140,6 +140,40 @@ func (s *Session) Run(ctx context.Context, commands string, how Execution) (*Res
 	return result, nil
 }
 
+// Get returns the values of variables by the name given. One the game did not
+// list is left out.
+func (s *Session) Get(ctx context.Context, names ...string) (map[string]string, error) {
+	// Ask only for listed variables, since a bare name runs a command.
+	names = slices.DeleteFunc(slices.Clone(names), func(name string) bool {
+		listed, ok := s.client.ConVar(name)
+		return !ok || listed.Command
+	})
+	if len(names) == 0 {
+		return nil, nil
+	}
+	end, err := s.take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer end()
+	values, err := s.query(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	return byName(names, values), nil
+}
+
+// byName returns values, which are by lowercase name, by the names given.
+func byName(names []string, values map[string]string) map[string]string {
+	named := make(map[string]string, len(names))
+	for _, name := range names {
+		if value, ok := values[key(name)]; ok {
+			named[name] = value
+		}
+	}
+	return named
+}
+
 // Set records and sets variables in one batch, and returns the value each then
 // holds by the name given. One the game did not list is left out.
 func (s *Session) Set(ctx context.Context, sets ...Set) (map[string]string, error) {
@@ -173,13 +207,7 @@ func (s *Session) Set(ctx context.Context, sets ...Set) (map[string]string, erro
 	if err != nil {
 		return nil, err
 	}
-	held := make(map[string]string, len(names))
-	for _, name := range names {
-		if value, ok := values[key(name)]; ok {
-			held[name] = value
-		}
-	}
-	return held, nil
+	return byName(names, values), nil
 }
 
 // command returns the console command that sets the variable, or false when

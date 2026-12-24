@@ -33,6 +33,11 @@ const NoBrowser = "none"
 // when browser is empty, or in none for NoBrowser. A shot that fails leaves the
 // others to finish, and is an error at the end.
 func Shoot(ctx context.Context, listener net.Listener, page string, assets *Assets, pictures []Picture, browser string, send report.Func) error {
+	return ShootEach(ctx, listener, page, assets, pictures, browser, send, nil)
+}
+
+// ShootEach is Shoot, calling each (when non-nil) after every shot result.
+func ShootEach(ctx context.Context, listener net.Listener, page string, assets *Assets, pictures []Picture, browser string, send report.Func, each func(Picture, *ShotResult)) error {
 	// Save each picture as the page sends it, counting failures.
 	failed := 0
 	shots := make([]*Shot, len(pictures))
@@ -43,6 +48,9 @@ func Shoot(ctx context.Context, listener net.Listener, page string, assets *Asse
 		drawn, err := pictures[index].save(result, send)
 		if !drawn {
 			failed++
+		}
+		if each != nil {
+			each(pictures[index], result)
 		}
 		return err
 	})
