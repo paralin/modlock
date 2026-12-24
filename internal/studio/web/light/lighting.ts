@@ -9,8 +9,8 @@ import {
   type ProbeVolume,
   type Sky,
   type World,
-} from '../studio.pb.js'
-import type { TextureCache } from './textures.js'
+} from '../../studio.pb.js'
+import type { TextureCache } from '../textures.js'
 
 // The table holds a row of texels for each light and then for each volume.
 const tableWidth = 8

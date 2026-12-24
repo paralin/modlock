@@ -1,9 +1,9 @@
 // The properties editor: what the selected file is, and the controls that
 // change how the viewport draws it.
 import type { Dispatch, ReactNode } from 'react'
-import { collisionCounts, hasCollision } from './models.js'
-import { formatName } from './scene.js'
-import type { Asset, Event } from './state.js'
+import { collisionCounts, hasCollision } from '../scene/models.js'
+import { formatName } from '../scene/scene.js'
+import type { Asset, Event } from '../state.js'
 
 // Properties shows the selected asset's properties.
 export function Properties(props: {

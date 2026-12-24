@@ -3,9 +3,9 @@
 // view and samples it; this marches each pixel's ray to the surface behind it.
 // The haze of runtime lights and the sun is not drawn, nor is moving noise.
 import * as THREE from 'three'
-import { type FogVolume, type VolumetricFog } from '../studio.pb.js'
+import { type FogVolume, type VolumetricFog } from '../../studio.pb.js'
 import { layered, tableOf } from './lighting.js'
-import type { TextureCache } from './textures.js'
+import type { TextureCache } from '../textures.js'
 
 // density is the share of light that a unit of the thickest haze stops at a
 // strength of one: the engine's own constant.

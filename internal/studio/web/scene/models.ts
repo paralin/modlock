@@ -2,17 +2,17 @@
 // built once from buffers shared between calls, and each material, made
 // once per asset.
 import * as THREE from 'three'
-import type { Buffer, DrawCall, Material, Model } from '../studio.pb.js'
-import { route } from './api.js'
+import type { Buffer, DrawCall, Material, Model } from '../../studio.pb.js'
+import { route } from '../api.js'
 import {
   buildGeometry,
   decodeBuffer,
   readVertices,
   type Vertices,
 } from './geometry.js'
-import type { MapLight } from './lighting.js'
+import type { MapLight } from '../light/lighting.js'
 import { createMaterial } from './material.js'
-import type { TextureCache } from './textures.js'
+import type { TextureCache } from '../textures.js'
 
 // Materials makes each named material once for an asset.
 export class Materials {

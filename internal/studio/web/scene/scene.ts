@@ -6,9 +6,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { Model, Texture, World } from '../studio.pb.js'
+import type { Model, Texture, World } from '../../studio.pb.js'
 import { Frame } from './frame.js'
-import { MapLight } from './lighting.js'
+import { MapLight } from '../light/lighting.js'
 import {
   calls,
   collisionGeometry,
@@ -16,10 +16,10 @@ import {
   Materials,
   Parts,
 } from './models.js'
-import { loadTexture, TextureCache } from './textures.js'
+import { loadTexture, TextureCache } from '../textures.js'
 import { buildWorld, type WorldStats } from './world.js'
 
-export { formatName, Unavailable } from './textures.js'
+export { formatName, Unavailable } from '../textures.js'
 export type { WorldStats } from './world.js'
 
 // Shading is how the viewport draws a model's surfaces.

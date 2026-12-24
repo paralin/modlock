@@ -2,8 +2,8 @@
 // which arrive meshopt-encoded with each attribute in its DXGI format.
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import type { Buffer, DrawCall } from '../studio.pb.js'
-import { fetchBytes } from './api.js'
+import type { Buffer, DrawCall } from '../../studio.pb.js'
+import { fetchBytes } from '../api.js'
 
 // decodeBuffer fetches a mesh buffer and decodes it.
 export async function decodeBuffer(

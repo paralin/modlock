@@ -7,8 +7,8 @@ import {
   Model,
   type Placement,
   type World,
-} from '../studio.pb.js'
-import { fetchMessage, route } from './api.js'
+} from '../../studio.pb.js'
+import { fetchMessage, route } from '../api.js'
 import { calls, Parts, type Call, type Materials } from './models.js'
 
 // WorldStats counts what a map draws.

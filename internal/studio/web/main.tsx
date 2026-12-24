@@ -11,12 +11,12 @@ import {
   World,
 } from '../studio.pb.js'
 import { fetchMessage, kindOf, route } from './api.js'
-import { Icon } from './icons.js'
-import { collisionCounts, hasCollision, hasMeshes } from './models.js'
-import { Outliner } from './outliner.js'
-import { Properties } from './properties.js'
-import { runRender } from './render.js'
-import { formatName, Unavailable, Viewer, type Shading } from './scene.js'
+import { Icon } from './panels/icons.js'
+import { collisionCounts, hasCollision, hasMeshes } from './scene/models.js'
+import { Outliner } from './panels/outliner.js'
+import { Properties } from './panels/properties.js'
+import { runRender } from './shots/render.js'
+import { formatName, Unavailable, Viewer, type Shading } from './scene/scene.js'
 import {
   initial,
   reduce,
@@ -24,7 +24,7 @@ import {
   type Event,
   type Studio,
 } from './state.js'
-import { SoundPreview } from './sound-preview.js'
+import { SoundPreview } from './panels/sound-preview.js'
 import { buildTree } from './tree.js'
 
 // select puts a file in the address's hash, which selects it, so a link or

@@ -2,13 +2,13 @@
 // opaque picture for each. The map loads once and stays for every shot that
 // names it.
 import * as THREE from 'three'
-import { type MapShot, ShotResult, World } from '../studio.pb.js'
-import { fetchMessage, route } from './api.js'
-import { Frame } from './frame.js'
-import { MapLight } from './lighting.js'
-import { Materials } from './models.js'
-import { TextureCache } from './textures.js'
-import { buildWorld } from './world.js'
+import { type MapShot, ShotResult, World } from '../../studio.pb.js'
+import { fetchMessage, route } from '../api.js'
+import { Frame } from '../scene/frame.js'
+import { MapLight } from '../light/lighting.js'
+import { Materials } from '../scene/models.js'
+import { TextureCache } from '../textures.js'
+import { buildWorld } from '../scene/world.js'
 
 // Map textures load up to this size, so a large map fits a common GPU.
 const textureLimit = 1024

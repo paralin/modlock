@@ -11,12 +11,12 @@ import {
   RenderJob,
   type Shot,
   ShotResult,
-} from '../studio.pb.js'
-import { fetchMessage, route } from './api.js'
+} from '../../studio.pb.js'
+import { fetchMessage, route } from '../api.js'
 import { MapStage } from './map-shot.js'
-import { calls, Materials, Parts } from './models.js'
-import { defaultGroups } from './state.js'
-import { TextureCache } from './textures.js'
+import { calls, Materials, Parts } from '../scene/models.js'
+import { defaultGroups } from '../state.js'
+import { TextureCache } from '../textures.js'
 
 // A shot is drawn at least this many times its final size, so the
 // downscale smooths every edge.

@@ -8,16 +8,16 @@ import {
   type Dispatch,
   type KeyboardEvent,
 } from 'react'
-import { kindOf } from './api.js'
+import { kindOf } from '../api.js'
 import { Icon } from './icons.js'
-import type { Archive, Event, Outliner as OutlinerState } from './state.js'
+import type { Archive, Event, Outliner as OutlinerState } from '../state.js'
 import {
   searchRows,
   treeRows,
   type Filter,
   type Row,
   type Tree,
-} from './tree.js'
+} from '../tree.js'
 
 // filters are the outliner's kind choices.
 const filters: { filter: Filter; label: string }[] = [

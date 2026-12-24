@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
-import type { Sound } from '../studio.pb.js'
-import { route } from './api.js'
+import type { Sound } from '../../studio.pb.js'
+import { route } from '../api.js'
 
 // SoundPreview leaves playback, seeking and volume to the browser's media controls.
 // A new selection unmounts the player and releases its request and playback.

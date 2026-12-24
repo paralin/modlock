@@ -4,10 +4,10 @@
 // color's alpha, a masked color tint, the scene object's tint and self
 // illumination.
 import * as THREE from 'three'
-import type { Material } from '../studio.pb.js'
-import { type MapLight, mapFragment, mapVertex } from './lighting.js'
-import type { TextureCache } from './textures.js'
-import { createEnvironmentLayers } from './environment.js'
+import type { Material } from '../../studio.pb.js'
+import { type MapLight, mapFragment, mapVertex } from '../light/lighting.js'
+import type { TextureCache } from '../textures.js'
+import { createEnvironmentLayers } from '../environment.js'
 
 // Params reads a material's parameters, by the name with or without the
 // layer suffix 1 the game's shaders use.
