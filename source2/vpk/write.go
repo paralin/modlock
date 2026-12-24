@@ -56,7 +56,7 @@ func Write(w io.Writer, tree fs.FS) error {
 	if err != nil {
 		return err
 	}
-	var header [12]byte
+	var header [headerSize]byte
 	binary.LittleEndian.PutUint32(header[0:4], signature)
 	binary.LittleEndian.PutUint32(header[4:8], 1)
 	binary.LittleEndian.PutUint32(header[8:12], uint32(len(dir)))
@@ -85,7 +85,7 @@ func Size(tree fs.FS) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	size := int64(12 + len(dir))
+	size := int64(headerSize + len(dir))
 	for _, file := range members {
 		size += file.size
 	}
@@ -165,12 +165,12 @@ func directory(members []member) ([]byte, error) {
 		if offset+file.size > math.MaxUint32 {
 			return nil, errors.New("archive data exceeds 4 GiB")
 		}
-		var record [18]byte
+		var record [recordSize]byte
 		binary.LittleEndian.PutUint32(record[0:4], file.crc)
 		binary.LittleEndian.PutUint16(record[6:8], embedded)
 		binary.LittleEndian.PutUint32(record[8:12], uint32(offset))
 		binary.LittleEndian.PutUint32(record[12:16], uint32(file.size))
-		binary.LittleEndian.PutUint16(record[16:18], 0xffff)
+		binary.LittleEndian.PutUint16(record[16:18], recordEnd)
 		dir.WriteString(file.name + "\x00")
 		dir.Write(record[:])
 		offset += file.size

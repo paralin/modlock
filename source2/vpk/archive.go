@@ -24,11 +24,14 @@ type Archive struct {
 
 // OpenArchive reads the directory of the archive at path.
 func OpenArchive(path string) (*Archive, error) {
+	// Open the directory file.
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+
+	// Keep each file's record by its name.
 	archive := &Archive{path: path, entries: make(map[string]entry)}
 	archive.dataStart, err = walk(f, func(file entry) {
 		archive.entries[file.name] = file
