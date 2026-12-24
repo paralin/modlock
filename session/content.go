@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"testing/fstest"
 
@@ -31,10 +32,52 @@ func ReadContent(mods []string) (fstest.MapFS, error) {
 	return files, nil
 }
 
+// ContentStamp identifies the files ReadContent would read of the mods built at
+// mods, by name, size and time, without reading them. A new build changes it.
+func ContentStamp(mods []string) (string, error) {
+	var stamp strings.Builder
+	for _, dir := range mods {
+		// Describe each of the mod's files.
+		built := os.DirFS(dir)
+		names, err := contentNames(built)
+		if err != nil {
+			return "", err
+		}
+		for _, name := range names {
+			info, err := fs.Stat(built, name)
+			if err != nil {
+				return "", errors.Wrap(err, "read the mod's content")
+			}
+			stamp.WriteString(strconv.Quote(name) + " " + strconv.FormatInt(info.Size(), 10) + " " +
+				strconv.FormatInt(info.ModTime().UnixNano(), 10) + "\n")
+		}
+		stamp.WriteString("\n")
+	}
+	return stamp.String(), nil
+}
+
 // addContent adds the content addon of the mod built at dir to files.
 func addContent(files fstest.MapFS, dir string) error {
-	// Walk each addon directory the mod built, copying its regular files.
 	built := os.DirFS(dir)
+	names, err := contentNames(built)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		data, err := fs.ReadFile(built, name)
+		if err != nil {
+			return errors.Wrap(err, "read the mod's content")
+		}
+		files[name] = &fstest.MapFile{Data: data, Mode: 0o644}
+	}
+	return nil
+}
+
+// contentNames lists the files of the built mod's content addon and its map
+// archives.
+func contentNames(built fs.FS) ([]string, error) {
+	// Walk each addon directory the mod built, listing its regular files.
+	var names []string
 	for _, kind := range check.AddonDirs() {
 		err := fs.WalkDir(built, kind, func(name string, entry fs.DirEntry, err error) error {
 			// Skip a missing addon directory, anything but a regular file,
@@ -45,28 +88,17 @@ func addContent(files fstest.MapFS, dir string) error {
 			case err != nil || !entry.Type().IsRegular() || check.MapArchive(name):
 				return err
 			}
-
-			// Copy the file's content.
-			data, err := fs.ReadFile(built, name)
-			if err != nil {
-				return err
-			}
-			files[name] = &fstest.MapFile{Data: data, Mode: 0o644}
+			names = append(names, name)
 			return nil
 		})
 		if err != nil {
-			return errors.Wrap(err, "read the mod's content")
+			return nil, errors.Wrap(err, "read the mod's content")
 		}
 	}
+
+	// Add the archive of each map the mod ships.
 	archives, _ := fs.Glob(built, path.Join(check.MapsDir, "*.vpk"))
-	for _, name := range archives {
-		data, err := fs.ReadFile(built, name)
-		if err != nil {
-			return errors.Wrap(err, "read the mod's map")
-		}
-		files[name] = &fstest.MapFile{Data: data, Mode: 0o644}
-	}
-	return nil
+	return append(names, archives...), nil
 }
 
 // ContentAddons returns the content addon of each mod whose layouts content
