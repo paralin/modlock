@@ -32,7 +32,6 @@ import {
   type LevelEvent,
   log as logLine,
   type MeleeEvent,
-  type ModHandlers,
   type ModifierFiredEvent,
   type ParryEvent,
   type Pawn,
@@ -45,30 +44,42 @@ import {
   type PlayerReturnedEvent,
   serveMod,
 } from './host.gen.js'
-import { serveEvents } from './host.js'
-import { Cast, type Want } from './cast.js'
-import { connection, keepPlayers } from './players.js'
-import { settleRestore } from './restore.js'
-import { endConvarQuery } from './convar-later.js'
-import { endServiceCall } from './service-later.js'
-import { advance, after } from './timer.js'
-import { beginFrame, endFrame } from './budget.js'
-import { chatShown } from './chat.js'
+import type { Seating } from './cast.js'
+import { handlers } from './events/dispatch.js'
 import {
-  acted,
-  overlaid,
-  placed,
-  windowed,
-  away,
-  change,
-  heard,
-  joined,
-  left,
-  press,
-  returned,
-  submitted,
-  tick,
-} from './ui.js'
+  abilityCasts,
+  aways,
+  chats,
+  commands,
+  damageds,
+  damages,
+  frames,
+  heals,
+  impacts,
+  inputs,
+  joins,
+  kills,
+  landeds,
+  languageChanges,
+  launches,
+  leaves,
+  levels,
+  melees,
+  modifierEvents,
+  npcsRestoreds,
+  parries,
+  pings,
+  restoreds,
+  returns,
+  services,
+  settingChanges,
+  spawns,
+  starts,
+  worlds,
+} from './events/registry.js'
+import { delayRespawns, seat } from './events/seating.js'
+import { serveEvents } from './host.js'
+import { connection } from './players.js'
 export * as vector from './vector.js'
 
 export {
@@ -79,10 +90,11 @@ export {
   setRenderAlpha,
   setRenderColor,
 } from './atmosphere.js'
+export { animationTrack, playModelAnimation } from './animation.js'
 export { Buttons, Layers } from './bits.js'
 export { callServiceLater, type ServiceDone } from './service-later.js'
 export { after, every, sequence, type Timer } from './timer.js'
-export { late } from './budget.js'
+export { type FramePhases, lastFramePhases, late } from './budget.js'
 export { task, type Task } from './tasks.js'
 export { worker, type Worker } from './workers.js'
 export {
@@ -160,7 +172,7 @@ export {
 export * as theme from './theme.js'
 export type { Face, PipShape, TextRole, Tone } from './theme.js'
 export * from './host.gen.js'
-export { Cast, type CastOptions, type Want } from './cast.js'
+export { Cast, type CastOptions, type Seating, type Want } from './cast.js'
 export { frameClock } from './frameclock.js'
 export { ground, type GroundOptions } from './ground.js'
 export {
@@ -178,7 +190,6 @@ export {
 } from './surface.js'
 export { connection, players } from './players.js'
 export { decodeSpot, encodeSpot, type Spot, type SpotObject } from './spot.js'
-import { pawnCacheRebuilds, resetPawnBatchReads } from './pawns.js'
 export { setPawnCache } from './pawns.js'
 export {
   type ChatLinesOptions,
@@ -384,105 +395,6 @@ export function onSpawn(handler: (player: Player, pawn: Pawn) => void): void {
   spawns.push(handler)
 }
 
-/** respawnedEvent is the game's modifier event for a hero entering play. */
-const respawnedEvent = 'PLAYER_RESPAWNED'
-
-/** frameCount counts frames, so spawnedAt can tell one frame's events apart. */
-let frameCount = 0
-
-/** FramePhases holds the timing breakdown (microseconds) of the last Frame event. */
-export interface FramePhases {
-  readonly timersMicros: number
-  readonly uiAdvanceMicros: number
-  readonly modFramesMicros: number
-  readonly pawnCacheRebuilds: number
-}
-
-let lastPhases: FramePhases = {
-  timersMicros: 0,
-  uiAdvanceMicros: 0,
-  modFramesMicros: 0,
-  pawnCacheRebuilds: 0,
-}
-
-/** lastFramePhases returns the phase timing breakdown of the last Frame event. */
-export function lastFramePhases(): FramePhases {
-  return lastPhases
-}
-
-/**
- * spawnedAt maps each slot to the frame the spawn handlers last heard of its
- * hero; the game repeats the event as a player's hero is built.
- */
-const spawnedAt = new Map<number, number>()
-
-/** Seating is the hero and team seat gives one player. */
-export interface Seating {
-  /**
-   * hero is the hero's name as players know it or as the game does, such as
-   * 'haze' or 'hero_haze', its id, or 'any' for the hero the player has or
-   * else a random one. 'any' is the default.
-   */
-  readonly hero?: string | number
-  /**
-   * team is the team, 2 or 3. Without one the player keeps their hero's team
-   * or joins the side with fewer heroes.
-   */
-  readonly team?: number
-}
-
-/**
- * seated holds what each seated player wants by slot, with the generation of
- * the connection it was asked for, so a wish never passes to the next player
- * in the slot.
- */
-const seated = new Map<number, { generation: number; want: Want }>()
-
-/** respawnDelay is the seconds a fallen hero waits, or undefined for the game's own time. */
-let respawnDelay: number | undefined
-
-/** unseated is the want of a player the mod did not seat: only the respawn delay. */
-let unseated: Want = {}
-
-/** seating is the Cast that seats players, once the mod uses seating. */
-let seating: Cast<Connection> | undefined
-
-/**
- * startSeating makes the seating Cast and runs it with the mod's frames. Bots
- * are members, so the mod can seat one and the respawn delay brings theirs
- * back too. It starts with the first seat or respawn delay, so a mod that uses
- * neither pays nothing.
- */
-function startSeating(): void {
-  if (seating) {
-    return
-  }
-  const cast = new Cast<Connection>({
-    join: (connection) => connection,
-    leave(member) {
-      if (seated.get(member.player.slot)?.generation === member.generation) {
-        seated.delete(member.player.slot)
-      }
-    },
-    want(member) {
-      const held = seated.get(member.player.slot)
-      return held?.generation === member.generation ? held.want : unseated
-    },
-    bots: 'join',
-  })
-  seating = cast
-  onFrame(({ timeSeconds }) => cast.frame(timeSeconds))
-}
-
-/** wantOf returns a seating with the respawn delay as the seating Cast's want. */
-function wantOf(seating: Seating): Want {
-  return {
-    hero: seating.hero ?? 'any',
-    ...(seating.team === undefined ? {} : { team: seating.team }),
-    ...(respawnDelay === undefined ? {} : { respawn: respawnDelay }),
-  }
-}
-
 // The library adds the methods below to the generated Player.
 declare module './host.gen.js' {
   interface Player {
@@ -517,16 +429,7 @@ Player.prototype.seat = function (
   this: Player,
   seating: Seating = {},
 ): boolean {
-  // Find the connection the seat is for.
-  const held = connection(this)
-  if (!held) {
-    return false
-  }
-
-  // Keep the seat for the seating Cast to ask for.
-  seated.set(this.slot, { generation: held.generation, want: wantOf(seating) })
-  startSeating()
-  return true
+  return seat(this, seating)
 }
 
 /**
@@ -535,29 +438,7 @@ Player.prototype.seat = function (
  * game again.
  */
 export function setRespawnDelay(seconds?: number): void {
-  respawnDelay = seconds
-  unseated = seconds === undefined ? {} : { respawn: seconds }
-  for (const held of seated.values()) {
-    const { respawn: _, ...want } = held.want
-    held.want = { ...want, ...unseated }
-  }
-  startSeating()
-}
-
-/** respawned tells the spawn handlers that the player's hero entered play. */
-function respawned(player: Player): void {
-  // Skip a placeholder pawn, which has hero 0, and a hero already told of this frame.
-  const pawn = player.slot < 0 ? undefined : player.pawn()
-  if (pawn === undefined || pawn.hero === 0 || pawn.health <= 0) {
-    return
-  }
-  if (spawnedAt.get(player.slot) === frameCount) {
-    return
-  }
-  spawnedAt.set(player.slot, frameCount)
-  for (const handler of spawns) {
-    handler(player, pawn)
-  }
+  delayRespawns(seconds)
 }
 
 /** onFrame calls handler once per server frame. */
@@ -781,365 +662,4 @@ export function settingNumber(player: Player, key: string): number | undefined {
   return value === undefined ? undefined : Number(value)
 }
 
-// Maps hold each handler in a record, since scriptc has no Map slot for a
-// function.
-
-/** commands maps each registered command name to its handler. */
-const commands = new Map<
-  string,
-  { readonly handler: (player: Player, args: string) => void }
->()
-
-/** services maps each service the mod serves to its handler. */
-const services = new Map<string, { readonly handler: Service }>()
-
-// Each list runs in registration order.
-const starts: ((args: readonly string[]) => void)[] = []
-const frames: ((frame: FrameEvent) => void)[] = []
-const chats: ((line: ChatEvent) => void)[] = []
-const joins: ((joined: PlayerJoinedEvent) => void)[] = []
-const leaves: ((left: PlayerLeftEvent) => void)[] = []
-const aways: ((away: PlayerAwayEvent) => void)[] = []
-const returns: ((returned: PlayerReturnedEvent) => void)[] = []
-const spawns: ((player: Player, pawn: Pawn) => void)[] = []
-const worlds: ((map: string) => void)[] = []
-const inputs: ((player: Player, pressed: bigint, released: bigint) => void)[] =
-  []
-const restoreds: ((player: Player, error: string | undefined) => void)[] = []
-const npcsRestoreds: ((error: string | undefined) => void)[] = []
-const damages: ((hit: DamageEvent) => DamageResult | void)[] = []
-const damageds: ((hit: DamagedEvent) => void)[] = []
-const pings: ((ping: PingEvent) => PingResult | void)[] = []
-const kills: ((kill: KillEvent) => void)[] = []
-const abilityCasts: ((cast: AbilityCastEvent) => void)[] = []
-const heals: ((heal: HealEvent) => void)[] = []
-const levels: ((change: LevelEvent) => void)[] = []
-const melees: ((swing: MeleeEvent) => void)[] = []
-const parries: ((parry: ParryEvent) => void)[] = []
-const modifierEvents = new Map<
-  string,
-  ((event: ModifierFiredEvent) => void)[]
->()
-const launches: ((projectile: LaunchEvent) => void)[] = []
-const impacts: ((impact: ImpactEvent) => void)[] = []
-const landeds: ((landing: LandedEvent) => void)[] = []
-const settingChanges: ((player: Player, key: string, value: string) => void)[] =
-  []
-const languageChanges: ((player: Player, language: string) => void)[] = []
-
-/** handlers delivers each event to the handlers the mod registered. */
-const handlers: ModHandlers = {
-  start(event) {
-    for (const handler of starts) {
-      handler(event.args)
-    }
-    // Frames also fade the notices toast shows, so the library always takes
-    // them. Joins and leaves also start and clear what the library shows
-    // each player, so it takes them too.
-    return {
-      frames: true,
-      damage: damages.length !== 0,
-      damaged: damageds.length !== 0,
-      chat: chats.length !== 0 || chatShown(),
-      joins: true,
-      casts: abilityCasts.length !== 0,
-      kills: kills.length !== 0,
-      heals: heals.length !== 0,
-      levels: levels.length !== 0,
-      melees: melees.length !== 0,
-      parries: parries.length !== 0,
-      pings: pings.length !== 0,
-      modifierEvents: [
-        ...new Set([
-          ...modifierEvents.keys(),
-          ...(spawns.length !== 0 ? [respawnedEvent] : []),
-        ]),
-      ],
-    }
-  },
-
-  frame(event) {
-    // Start the frame's budget, then advance the library's own clocks before
-    // the mod's handlers run, recording each phase's duration.
-    resetPawnBatchReads()
-    beginFrame(event.budgetMicroseconds)
-    const t0 = performance.now()
-    tick(event.timeSeconds)
-    const t1 = performance.now()
-    advance(event.timeSeconds)
-    const t2 = performance.now()
-
-    // Count the frame and tell the mod, then resume its tasks with what is
-    // left of the budget.
-    frameCount++
-    for (const handler of frames) {
-      handler(event)
-    }
-    const t3 = performance.now()
-    endFrame()
-    lastPhases = {
-      timersMicros: Math.max(0, Math.round((t1 - t0) * 1000)),
-      uiAdvanceMicros: Math.max(0, Math.round((t2 - t1) * 1000)),
-      modFramesMicros: Math.max(0, Math.round((t3 - t2) * 1000)),
-      pawnCacheRebuilds: pawnCacheRebuilds(),
-    }
-  },
-
-  command(event) {
-    // Split the command line into its name and arguments.
-    const line = event.line.trim()
-    const space = line.indexOf(' ')
-    const registered = commands.get(
-      (space < 0 ? line : line.slice(0, space)).toLowerCase(),
-    )
-    if (!registered) {
-      return { claimed: false }
-    }
-
-    // Claim the command and run its handler with the next frame. The server
-    // reads a client's commands under a CPU budget and drops the client when
-    // one handler spends it; slow work in a frame only delays that frame.
-    const args = space < 0 ? '' : line.slice(space + 1).trim()
-    after(0, () => registered.handler(event.player, args))
-    return { claimed: true }
-  },
-
-  chat(event) {
-    // A line arrives under the same CPU budget as a command, so its handlers
-    // run with the next frame.
-    after(0, () => {
-      heard(event)
-      for (const handler of chats) {
-        handler(event)
-      }
-    })
-  },
-
-  ping(event): PingResult {
-    // The first handler that blocks the ping ends its dispatch; the others
-    // add the players they mute its voice line for.
-    const muteVoice = new Set<number>()
-    for (const handler of pings) {
-      const result = handler(event)
-      if (result?.block) {
-        return { block: true }
-      }
-      for (const slot of result?.muteVoice ?? []) {
-        muteVoice.add(slot)
-      }
-    }
-    return { block: false, muteVoice: [...muteVoice] }
-  },
-
-  world(event) {
-    for (const handler of worlds) {
-      handler(event.map)
-    }
-  },
-
-  uiPress(event) {
-    // A press arrives under the same CPU budget as a command, so its handler
-    // also runs with the next frame.
-    after(0, () => press(event.player, event.node, event.action, event.payload))
-  },
-
-  uiInput(event) {
-    // A change runs with the next frame, as a press does.
-    after(0, () => change(event.player, event.node, event.value))
-  },
-
-  uiDocument(event) {
-    // A submission's end runs with the next frame, as a change does.
-    after(0, () => submitted(event))
-  },
-
-  uiAction(event) {
-    // A game action runs with the next frame, as a press does.
-    after(0, () => acted(event))
-  },
-
-  uiOverlay(event) {
-    // An overlay change runs with the next frame, as a press does.
-    after(0, () => overlaid(event))
-  },
-
-  uiPlacement(event) {
-    // A placement runs with the next frame, as a press does.
-    after(0, () => placed(event))
-  },
-
-  uiWindow(event) {
-    // A list's window draws with the next frame, as a press does.
-    after(0, () => windowed(event))
-  },
-
-  serve(event) {
-    const registered = services.get(event.service)
-    if (!registered) {
-      throw new Error(`the mod serves no service ${event.service}`)
-    }
-    return { payload: registered.handler(event.method, event.payload) }
-  },
-
-  serviceReplied(event) {
-    endServiceCall(event)
-  },
-
-  convarAnswered(event) {
-    endConvarQuery(event)
-  },
-
-  // scriptc types an unannotated method that returns literals of different
-  // shapes by those literals rather than by ModHandlers, and the call throws.
-  damage(event): DamageResult {
-    let amount = event.amount
-    for (const handler of damages) {
-      const change = handler({ ...event, amount })
-      if (change?.block) {
-        return { block: true }
-      }
-      amount = change?.amount ?? amount
-    }
-    return amount === event.amount ? {} : { amount }
-  },
-
-  damaged(event) {
-    for (const handler of damageds) {
-      handler(event)
-    }
-  },
-
-  killed(event) {
-    for (const handler of kills) {
-      handler(event)
-    }
-  },
-
-  abilityCast(event) {
-    for (const handler of abilityCasts) {
-      handler(event)
-    }
-  },
-
-  healed(event) {
-    for (const handler of heals) {
-      handler(event)
-    }
-  },
-
-  levelChanged(event) {
-    for (const handler of levels) {
-      handler(event)
-    }
-  },
-
-  melee(event) {
-    for (const handler of melees) {
-      handler(event)
-    }
-  },
-
-  parried(event) {
-    for (const handler of parries) {
-      handler(event)
-    }
-  },
-
-  modifierFired(event) {
-    if (event.name === respawnedEvent && spawns.length !== 0) {
-      respawned(event.player)
-    }
-    for (const handler of modifierEvents.get(event.name) ?? []) {
-      handler(event)
-    }
-  },
-
-  input(event) {
-    for (const handler of inputs) {
-      handler(event.player, event.pressed, event.released)
-    }
-  },
-
-  restored(event) {
-    settleRestore(event.player, event.error || undefined)
-    for (const handler of restoreds) {
-      handler(event.player, event.error || undefined)
-    }
-  },
-
-  npcsRestored(event) {
-    for (const handler of npcsRestoreds) {
-      handler(event.error || undefined)
-    }
-  },
-
-  launch(event) {
-    for (const handler of launches) {
-      handler(event)
-    }
-  },
-
-  impact(event) {
-    for (const handler of impacts) {
-      handler(event)
-    }
-  },
-
-  landed(event) {
-    for (const handler of landeds) {
-      handler(event)
-    }
-  },
-
-  settingChanged(event) {
-    for (const handler of settingChanges) {
-      handler(event.player, event.key, event.value)
-    }
-  },
-
-  playerLanguageChanged(event) {
-    for (const handler of languageChanges) {
-      handler(event.player, event.language)
-    }
-  },
-
-  playersChanged(event) {
-    keepPlayers(event.players)
-  },
-
-  // A join and a leave run at once, so the leaving player's hero still reads.
-  playerJoined(event) {
-    joined(event.connection.player)
-    for (const handler of joins) {
-      handler(event)
-    }
-  },
-
-  // An away player's client lost its screen; a returning one gets it whole
-  // before the mod hears them back.
-  playerAway(event) {
-    away(event.connection.player)
-    for (const handler of aways) {
-      handler(event)
-    }
-  },
-
-  playerReturned(event) {
-    returned(event.connection.player)
-    for (const handler of returns) {
-      handler(event)
-    }
-  },
-
-  // The library forgets what it showed a player who left once the mod has
-  // heard the leave.
-  playerLeft(event) {
-    for (const handler of leaves) {
-      handler(event)
-    }
-    if (event.disconnected) left(event.connection.player)
-  },
-}
-
 serveEvents((call) => serveMod(handlers, call))
-export { animationTrack, playModelAnimation } from './animation.js'

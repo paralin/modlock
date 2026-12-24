@@ -42,6 +42,21 @@ export interface Want {
   readonly respawn?: number
 }
 
+/** Seating is the hero and team seat gives one player. */
+export interface Seating {
+  /**
+   * hero is the hero's name as players know it or as the game does, such as
+   * 'haze' or 'hero_haze', its id, or 'any' for the hero the player has or
+   * else a random one. 'any' is the default.
+   */
+  readonly hero?: string | number
+  /**
+   * team is the team, 2 or 3. Without one the player keeps their hero's team
+   * or joins the side with fewer heroes.
+   */
+  readonly team?: number
+}
+
 /**
  * changeSeconds is how long Cast leaves a member without a hero after they
  * had one, or after they joined when their hero is free. The game's own

@@ -31,5 +31,5 @@
     "src/scriptc.ts",
     "src/worker.ts"
   ],
-  "include": ["src/kit/*.ts", "src/ui/*.ts"]
+  "include": ["src/events/*.ts", "src/kit/*.ts", "src/ui/*.ts"]
 }

@@ -40,3 +40,28 @@ export function endFrame(): void {
 export function onEndFrame(hook: () => void): void {
   resume = hook
 }
+
+/** FramePhases holds the timing breakdown (microseconds) of the last Frame event. */
+export interface FramePhases {
+  readonly timersMicros: number
+  readonly uiAdvanceMicros: number
+  readonly modFramesMicros: number
+  readonly pawnCacheRebuilds: number
+}
+
+let lastPhases: FramePhases = {
+  timersMicros: 0,
+  uiAdvanceMicros: 0,
+  modFramesMicros: 0,
+  pawnCacheRebuilds: 0,
+}
+
+/** lastFramePhases returns the phase timing breakdown of the last Frame event. */
+export function lastFramePhases(): FramePhases {
+  return lastPhases
+}
+
+/** keepPhases keeps a frame's timing for lastFramePhases once the frame ends. */
+export function keepPhases(phases: FramePhases): void {
+  lastPhases = phases
+}
