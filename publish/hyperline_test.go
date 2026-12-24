@@ -97,6 +97,25 @@ func TestPublish(t *testing.T) {
 	}
 	mod.Prerelease = false
 
+	// A given session is used alone: a refused, expired or foreign one fails
+	// instead of reading the saved session or opening a browser.
+	later := time.Now().Add(time.Hour).UnixMilli()
+	given := &Hyperline{Origin: service.URL, SessionFile: sessionFile, Output: io.Discard}
+	for _, c := range []struct {
+		session *Session
+		ok      bool
+	}{
+		{&Session{Origin: service.URL, Token: "saved", ExpiresAt: later}, true},
+		{&Session{Origin: service.URL, Token: "refused", ExpiresAt: later}, false},
+		{&Session{Origin: service.URL, Token: "saved", ExpiresAt: 1}, false},
+		{&Session{Origin: DefaultOrigin, Token: "saved", ExpiresAt: later}, false},
+	} {
+		given.Session = c.session
+		if _, err := given.Publish(context.Background(), mod); (err == nil) != c.ok {
+			t.Errorf("publishing with the given session %v returned %v, want ok %v", c.session, err, c.ok)
+		}
+	}
+
 	// A refusal returns the service's message.
 	refuse = true
 	if _, err := hyperline.Publish(context.Background(), mod); err == nil || err.Error() != "the version 1.0.0 is already published" {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/paralin/modlock/src/wasm"
@@ -26,6 +27,23 @@ func TestCheckRuntime(t *testing.T) {
 		err := checkRuntime(c.asked, c.built, c.allowFallback)
 		if (err != nil) != c.refused {
 			t.Errorf("%s: checkRuntime returned %v, want refused %v", c.name, err, c.refused)
+		}
+	}
+}
+
+// TestGivenSession checks that --session-file - reads standard input, and that
+// an error never repeats what it read.
+func TestGivenSession(t *testing.T) {
+	session, err := givenSession("-", strings.NewReader(`{"origin":"https://example.com","token":"secret","expiresAt":"5"}`))
+	if err != nil || session.GetToken() != "secret" || session.GetExpiresAt() != 5 {
+		t.Fatalf("standard input gave %v: %v", session, err)
+	}
+	if session, err := givenSession("", nil); session != nil || err != nil {
+		t.Errorf("no flag gave %v: %v", session, err)
+	}
+	for _, input := range []string{"", "{}", `{"token":"secret"`} {
+		if _, err := givenSession("-", strings.NewReader(input)); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%q gave %v, want an error without its content", input, err)
 		}
 	}
 }

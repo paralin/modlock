@@ -52,6 +52,9 @@ type Hyperline struct {
 	Origin string
 	// SessionFile holds the saved sign-in, readable only by the creator.
 	SessionFile string
+	// Session, when set, is the only sign-in used: the service neither reads
+	// SessionFile nor signs in through the browser.
+	Session *Session
 	// Output receives the sign-in instructions.
 	Output io.Writer
 }
@@ -189,21 +192,31 @@ func (h *Hyperline) send(ctx context.Context, path, token string, body []byte, o
 // SavedSession returns the session saved at path for origin, or nil when
 // none is saved, it is for another origin, or it has expired.
 func SavedSession(path, origin string) *Session {
-	// Read the saved session, then keep it only while it is usable here.
 	saved := &Session{}
 	data, err := os.ReadFile(path)
-	if err != nil || saved.UnmarshalJSON(data) != nil {
-		return nil
-	}
-	if saved.GetOrigin() != origin || saved.GetToken() == "" || saved.GetExpiresAt() <= time.Now().UnixMilli() {
+	if err != nil || saved.UnmarshalJSON(data) != nil || !usable(saved, origin) {
 		return nil
 	}
 	return saved
 }
 
+// usable reports whether session signs in to origin and has not expired.
+func usable(session *Session, origin string) bool {
+	return session.GetOrigin() == origin && session.GetToken() != "" && session.GetExpiresAt() > time.Now().UnixMilli()
+}
+
 // token returns the saved session's credential, signing in when it is
-// missing, expired, from another origin, or refused.
+// missing, expired, from another origin, or refused. A given session is used
+// or fails.
 func (h *Hyperline) token(ctx context.Context, refused bool) (string, error) {
+	// Use a given session alone.
+	if h.Session != nil {
+		if refused || !usable(h.Session, h.Origin) {
+			return "", errors.Errorf("the given sign-in is not valid for %s", h.Origin)
+		}
+		return h.Session.GetToken(), nil
+	}
+
 	// Reuse the saved session while the service still takes it.
 	if saved := SavedSession(h.SessionFile, h.Origin); saved != nil && !refused {
 		return saved.GetToken(), nil
