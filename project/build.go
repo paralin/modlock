@@ -12,10 +12,12 @@ import (
 
 	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/internal/filelock"
 	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -103,25 +105,52 @@ func (p *Project) Build(ctx context.Context, output io.Writer, mode Mode) error 
 	}
 }
 
+// CheckError is a build that failed on problems in the sources. Diagnostics
+// locates each problem the checks and compilers reported.
+type CheckError struct {
+	// Err describes the failure in one line.
+	Err error
+	// Diagnostics lists the problems.
+	Diagnostics []*cli.Diagnostic
+}
+
+// Error returns the one-line description.
+func (e *CheckError) Error() string {
+	return e.Err.Error()
+}
+
+// Unwrap returns the one-line description's error.
+func (e *CheckError) Unwrap() error {
+	return e.Err
+}
+
+// errTypes describes a mod whose sources do not type check.
+var errTypes = errors.New("the mod has type errors")
+
+// run runs tool in the project directory, printing to output. A failed run
+// returns the problems locate finds in what the tool printed.
+func (p *Project) run(tool *exec.Cmd, output io.Writer, locate func(dir string, printed []byte) []*cli.Diagnostic) ([]*cli.Diagnostic, error) {
+	var printed bytes.Buffer
+	tool.Dir = p.Dir
+	tool.Stdout = io.MultiWriter(output, &printed)
+	tool.Stderr = tool.Stdout
+	if err := tool.Run(); err != nil {
+		return locate(p.Dir, printed.Bytes()), err
+	}
+	return nil, nil
+}
+
 // buildGo vets the Go project and compiles it to a WebAssembly module.
 func (p *Project) buildGo(ctx context.Context, output io.Writer) error {
-	// Vet and compile for WASI, in the project directory, locating the
-	// problems a failed step reports.
+	// Vet and compile for WASI.
 	run := func(source string, arguments ...string) error {
-		// Run the step, keeping a copy of its output.
-		var printed bytes.Buffer
 		cmd := exec.CommandContext(ctx, "go", arguments...)
-		cmd.Dir = p.Dir
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
-		cmd.Stdout = io.MultiWriter(output, &printed)
-		cmd.Stderr = cmd.Stdout
-
-		// Locate the problems a failed step reports.
-		if err := cmd.Run(); err != nil {
-			return &CheckError{
-				Err:         errors.Wrap(err, source),
-				Diagnostics: goDiagnostics(p.Dir, source, printed.Bytes()),
-			}
+		problems, err := p.run(cmd, output, func(dir string, printed []byte) []*cli.Diagnostic {
+			return diagnostic.Go(dir, source, printed)
+		})
+		if err != nil {
+			return &CheckError{Err: errors.Wrap(err, source), Diagnostics: problems}
 		}
 		return nil
 	}

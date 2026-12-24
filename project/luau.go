@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/paralin/modlock/luau"
+	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -52,16 +53,8 @@ func (p *Project) buildLuau(ctx context.Context, output io.Writer) error {
 	}
 
 	// Check the types, locating each error.
-	var printed bytes.Buffer
-	check := exec.CommandContext(ctx, analyzer, sources...)
-	check.Dir = p.Dir
-	check.Stdout = io.MultiWriter(output, &printed)
-	check.Stderr = check.Stdout
-	if err := check.Run(); err != nil {
-		return &CheckError{
-			Err:         errors.New("the mod has type errors"),
-			Diagnostics: luauDiagnostics(p.Dir, printed.Bytes()),
-		}
+	if problems, err := p.run(exec.CommandContext(ctx, analyzer, sources...), output, diagnostic.Luau); err != nil {
+		return &CheckError{Err: errTypes, Diagnostics: problems}
 	}
 
 	// Zip the sources with the library under @modlock, leaving out each

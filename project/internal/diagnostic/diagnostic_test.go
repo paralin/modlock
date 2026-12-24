@@ -1,4 +1,4 @@
-package project
+package diagnostic
 
 import (
 	"path/filepath"
@@ -20,7 +20,7 @@ func TestDiagnostics(t *testing.T) {
 	}{
 		{
 			name: "tsgo",
-			got: tsgoDiagnostics(dir, []byte("main.ts(7,29): error TS2322: Type 'string' is not assignable to type 'number'.\n"+
+			got: Tsgo(dir, []byte("main.ts(7,29): error TS2322: Type 'string' is not assignable to type 'number'.\n"+
 				"  The expected type comes from here.\n"+
 				"Found 1 error in main.ts:7\n")),
 			want: []*cli.Diagnostic{{
@@ -30,7 +30,7 @@ func TestDiagnostics(t *testing.T) {
 		},
 		{
 			name: "go",
-			got: goDiagnostics(dir, "go vet", []byte("# demo\n"+
+			got: Go(dir, "go vet", []byte("# demo\n"+
 				"vet: ./main.go:17:28: cannot use \"s\" as int value\n"+
 				"main.go:19: missing return\n")),
 			want: []*cli.Diagnostic{
@@ -40,7 +40,7 @@ func TestDiagnostics(t *testing.T) {
 		},
 		{
 			name: "luau-analyze",
-			got: luauDiagnostics(dir, []byte("./main.luau(4,2): TypeError: Key 'nope' not found in table 'Player'\n"+
+			got: Luau(dir, []byte("./main.luau(4,2): TypeError: Key 'nope' not found in table 'Player'\n"+
 				"the mod has type errors\n")),
 			want: []*cli.Diagnostic{{
 				File: filepath.Join(dir, "main.luau"), Line: 4, Column: 2, Source: "luau-analyze", Code: "TypeError",
@@ -49,7 +49,7 @@ func TestDiagnostics(t *testing.T) {
 		},
 		{
 			name: "pyright",
-			got: pyrightDiagnostics([]byte(`{"generalDiagnostics": [` +
+			got: Pyright([]byte(`{"generalDiagnostics": [` +
 				`{"file": "/mods/demo/main.py", "severity": "error", "message": "Cannot access attribute \"nope\"", ` +
 				`"range": {"start": {"line": 3, "character": 4}}, "rule": "reportAttributeAccessIssue"}, ` +
 				`{"file": "/mods/demo/main.py", "severity": "information", "message": "note", "range": {"start": {"line": 0, "character": 0}}}]}`)),
@@ -60,7 +60,7 @@ func TestDiagnostics(t *testing.T) {
 		},
 		{
 			name: "esbuild",
-			got: esbuildDiagnostics(dir, []api.Message{{
+			got: Esbuild(dir, []api.Message{{
 				Text:     `Could not resolve "./missing"`,
 				Location: &api.Location{File: "main.ts", Line: 1, Column: 18},
 			}}),

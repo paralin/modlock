@@ -19,6 +19,7 @@ import (
 	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/internal/npm"
 	"github.com/paralin/modlock/js"
+	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -117,16 +118,9 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 	}
 
 	// Check the types, locating each error.
-	var printed bytes.Buffer
 	check := exec.CommandContext(ctx, tsgo, "--project", p.Dir, "--pretty", "false")
-	check.Dir = p.Dir
-	check.Stdout = io.MultiWriter(output, &printed)
-	check.Stderr = check.Stdout
-	if err := check.Run(); err != nil {
-		return &CheckError{
-			Err:         errors.New("the mod has type errors"),
-			Diagnostics: tsgoDiagnostics(p.Dir, printed.Bytes()),
-		}
+	if problems, err := p.run(check, output, diagnostic.Tsgo); err != nil {
+		return &CheckError{Err: errTypes, Diagnostics: problems}
 	}
 
 	// Bundle and minify a release with Rolldown, then compile it with scriptc
@@ -159,38 +153,21 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		return nil
 	}
 
-	// Bundle a dev build's sources and the library into one script, with a
-	// map of its lines named from the build directory.
-	result := api.Build(api.BuildOptions{
+	// Bundle a dev build with a map of its lines, named from the build
+	// directory.
+	files, err := p.bundleDev(library, output, errors.New("the mod does not bundle"), api.BuildOptions{
 		EntryPoints:     []string{p.scriptEntry()},
-		AbsWorkingDir:   p.Dir,
 		Outfile:         filepath.Join(p.Output(), ScriptEntry),
 		Sourcemap:       api.SourceMapExternal,
-		SourcesContent:  api.SourcesContentExclude,
-		Bundle:          true,
-		Format:          api.FormatIIFE,
-		Platform:        api.PlatformNeutral,
-		MainFields:      []string{"module", "main"},
-		Target:          api.ES2023,
 		JSX:             api.JSXAutomatic,
 		JSXImportSource: "modlock",
-		Alias:           map[string]string{"modlock": library},
 		Plugins:         []api.Plugin{p.sheetPlugin()},
-		LogLevel:        api.LogLevelSilent,
 	})
-
-	// Print and locate each bundling error.
-	messages := api.FormatMessages(result.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
-	if len(messages) != 0 {
-		_, _ = io.WriteString(output, strings.Join(messages, ""))
-		return &CheckError{
-			Err:         errors.New("the mod does not bundle"),
-			Diagnostics: esbuildDiagnostics(p.Dir, result.Errors),
-		}
+	if err != nil {
+		return err
 	}
-
 	var script, sourceMap []byte
-	for _, file := range result.OutputFiles {
+	for _, file := range files {
 		if strings.HasSuffix(file.Path, ".map") {
 			sourceMap = file.Contents
 		} else {
@@ -198,6 +175,32 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		}
 	}
 	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+}
+
+// bundleDev bundles a script and the library into one readable script for
+// QuickJS with esbuild, and returns the files it makes. options name the entry
+// and the output and add to what every bundle sets. A script that does not
+// bundle fails with failure and the problems, which it prints to output.
+func (p *Project) bundleDev(library string, output io.Writer, failure error, options api.BuildOptions) ([]api.OutputFile, error) {
+	// Bundle it.
+	options.AbsWorkingDir = p.Dir
+	options.SourcesContent = api.SourcesContentExclude
+	options.Bundle = true
+	options.Format = api.FormatIIFE
+	options.Platform = api.PlatformNeutral
+	options.MainFields = []string{"module", "main"}
+	options.Target = api.ES2023
+	options.Alias = map[string]string{"modlock": library}
+	options.LogLevel = api.LogLevelSilent
+	result := api.Build(options)
+
+	// Print and locate each error.
+	messages := api.FormatMessages(result.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
+	if len(messages) != 0 {
+		_, _ = io.WriteString(output, strings.Join(messages, ""))
+		return nil, &CheckError{Err: failure, Diagnostics: diagnostic.Esbuild(p.Dir, result.Errors)}
+	}
+	return result.OutputFiles, nil
 }
 
 // workerSuffix ends the name of a source a mod's worker runs, such as
@@ -246,27 +249,14 @@ func (p *Project) buildWorkers(ctx context.Context, library string, output io.Wr
 				return errors.Wrap(err, entry)
 			}
 		} else {
-			result := api.Build(api.BuildOptions{
-				EntryPoints:    []string{entry},
-				AbsWorkingDir:  p.Dir,
-				Outfile:        filepath.Join(data, name),
-				SourcesContent: api.SourcesContentExclude,
-				Bundle:         true,
-				Format:         api.FormatIIFE,
-				Platform:       api.PlatformNeutral,
-				MainFields:     []string{"module", "main"},
-				Target:         api.ES2023,
-				Alias:          map[string]string{"modlock": library},
-				LogLevel:       api.LogLevelSilent,
+			files, err := p.bundleDev(library, output, errors.Errorf("the worker %s does not bundle", entry), api.BuildOptions{
+				EntryPoints: []string{entry},
+				Outfile:     filepath.Join(data, name),
 			})
-			if messages := api.FormatMessages(result.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage}); len(messages) != 0 {
-				_, _ = io.WriteString(output, strings.Join(messages, ""))
-				return &CheckError{
-					Err:         errors.Errorf("the worker %s does not bundle", entry),
-					Diagnostics: esbuildDiagnostics(p.Dir, result.Errors),
-				}
+			if err != nil {
+				return err
 			}
-			script = result.OutputFiles[0].Contents
+			script = files[0].Contents
 		}
 		if err := os.WriteFile(filepath.Join(data, name), script, 0o644); err != nil {
 			return err

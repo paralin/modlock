@@ -3,7 +3,6 @@ package project
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -13,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/python"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -109,7 +108,7 @@ func (p *Project) buildPython(ctx context.Context, output io.Writer) error {
 	err = check.Run()
 
 	// Print each problem where an editor's terminal links it.
-	diagnostics := pyrightDiagnostics(report.Bytes())
+	diagnostics := diagnostic.Pyright(report.Bytes())
 	unannotated := false
 	for _, d := range diagnostics {
 		fmt.Fprintf(output, "%s:%d:%d: %s (%s)\n", d.GetFile(), d.GetLine(), d.GetColumn(), d.GetMessage(), d.GetCode())
@@ -122,7 +121,7 @@ func (p *Project) buildPython(ctx context.Context, output io.Writer) error {
 		fmt.Fprintln(output, "give each parameter its type, such as def frame(event: modlock.FrameEvent) -> None; each decorator's documentation shows its handler")
 	}
 	if err != nil {
-		return &CheckError{Err: errors.New("the mod has type errors"), Diagnostics: diagnostics}
+		return &CheckError{Err: errTypes, Diagnostics: diagnostics}
 	}
 
 	// Zip the sources with the library's package; the runtime builds in its
@@ -133,53 +132,4 @@ func (p *Project) buildPython(ctx context.Context, output io.Writer) error {
 		}
 		return name
 	})
-}
-
-// pyrightReport is the part of Pyright's --outputjson report that locates
-// problems. Lines and characters count from zero.
-type pyrightReport struct {
-	// GeneralDiagnostics lists each problem with its file, rule and place.
-	GeneralDiagnostics []struct {
-		File     string `json:"file"`
-		Severity string `json:"severity"`
-		Message  string `json:"message"`
-		Rule     string `json:"rule"`
-		Range    struct {
-			Start struct {
-				Line      uint32 `json:"line"`
-				Character uint32 `json:"character"`
-			} `json:"start"`
-		} `json:"range"`
-	} `json:"generalDiagnostics"`
-}
-
-// pyrightDiagnostics reads Pyright's JSON report. It leaves out
-// informational notes and marks each warning, which does not fail the build.
-func pyrightDiagnostics(output []byte) []*cli.Diagnostic {
-	// Read the report; output that is not one locates nothing.
-	var report pyrightReport
-	if json.Unmarshal(output, &report) != nil {
-		return nil
-	}
-
-	// Keep each warning and error with its place, counted from one.
-	var found []*cli.Diagnostic
-	for _, d := range report.GeneralDiagnostics {
-		if d.Severity == "information" {
-			continue
-		}
-		message := d.Message
-		if d.Severity == "warning" {
-			message = "warning: " + message
-		}
-		found = append(found, &cli.Diagnostic{
-			File:    d.File,
-			Line:    d.Range.Start.Line + 1,
-			Column:  d.Range.Start.Character + 1,
-			Message: message,
-			Source:  "pyright",
-			Code:    d.Rule,
-		})
-	}
-	return found
 }

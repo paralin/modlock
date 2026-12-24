@@ -15,6 +15,7 @@ import (
 
 	"github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/internal/npm"
+	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/python"
 	"github.com/pkg/errors"
 )
@@ -117,14 +118,14 @@ func (p *Project) bundleRolldown(ctx context.Context, library, entry string, out
 		if json.Unmarshal(lines.Bytes(), &found) != nil {
 			continue
 		}
-		diagnostic := &cli.Diagnostic{Message: found.Message, Source: "rolldown"}
+		problem := &cli.Diagnostic{Message: found.Message, Source: "rolldown"}
 		if found.File != "" {
-			diagnostic.File = absolute(p.Dir, found.File)
-			diagnostic.Line = found.Line
-			diagnostic.Column = found.Column + 1
-			_, _ = fmt.Fprintf(output, "%s:%d:%d: ", diagnostic.File, diagnostic.Line, diagnostic.Column)
+			problem.File = diagnostic.Absolute(p.Dir, found.File)
+			problem.Line = found.Line
+			problem.Column = found.Column + 1
+			_, _ = fmt.Fprintf(output, "%s:%d:%d: ", problem.File, problem.Line, problem.Column)
 		}
-		diagnostics = append(diagnostics, diagnostic)
+		diagnostics = append(diagnostics, problem)
 		_, _ = fmt.Fprintln(output, found.Message)
 	}
 	return nil, nil, &CheckError{Err: errors.New("the mod does not bundle"), Diagnostics: diagnostics}
