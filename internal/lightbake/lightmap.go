@@ -10,6 +10,113 @@ import (
 	"github.com/pkg/errors"
 )
 
+// texel is one light sample as the shaders read it: a lightmap texel, or a
+// whole triangle when pixel is none.
+type texel struct{ Pixel, Triangle uint32 }
+
+// texels returns every light sample and the atlas that finds them: each used
+// lightmap texel, matched to the nearest triangle of its chart, then one for
+// each triangle outside the lightmap.
+func (s *Scene) texels() ([]texel, []uint32) {
+	// Split the lightmapped triangles where the chart changes, so no two
+	// threads write one texel.
+	owner := make([]uint32, len(s.chartOf))
+	distance := make([]float32, len(s.chartOf))
+	for i := range owner {
+		owner[i], distance[i] = none, math.MaxFloat32
+	}
+	var starts []int
+	for i := range s.charts {
+		if i == 0 || s.charts[i] != s.charts[i-1] {
+			starts = append(starts, i)
+		}
+	}
+	starts = append(starts, len(s.charts))
+
+	// Give each texel the triangle its center is in or nearest.
+	parallel(len(starts)-1, 64, func(from, to int) {
+		for i := starts[from]; i < starts[to]; i++ {
+			s.cover(uint32(i), owner, distance)
+		}
+	})
+
+	// Number the samples, tile by tile so that neighbors light together.
+	atlas := make([]uint32, len(owner))
+	for i := range atlas {
+		atlas[i] = none
+	}
+	var out []texel
+	const tile = 32
+	for ty := 0; ty < s.size; ty += tile {
+		for tx := 0; tx < s.size; tx += tile {
+			for y := ty; y < min(ty+tile, s.size); y++ {
+				for x := tx; x < min(tx+tile, s.size); x++ {
+					i := y*s.size + x
+					if owner[i] == none {
+						continue
+					}
+					atlas[i] = uint32(len(out))
+					out = append(out, texel{Pixel: uint32(x) | uint32(y)<<16, Triangle: owner[i]})
+				}
+			}
+		}
+	}
+	for i := s.lightmapped; i < len(s.triangles); i++ {
+		s.triangles[i].Texel = uint32(len(out))
+		out = append(out, texel{Pixel: none, Triangle: uint32(i)})
+	}
+	return out, atlas
+}
+
+// cover offers a triangle to every texel of its chart it is on or beside.
+func (s *Scene) cover(index uint32, owner []uint32, distance []float32) {
+	// Bound the triangle, with a margin for the texels it only touches.
+	const margin = 1.5
+	uv := s.triangles[index].UV
+	chart := s.charts[index]
+	low := func(a int) int { return max(int(min(uv[0][a], uv[1][a], uv[2][a])-margin), 0) }
+	high := func(a int) int { return min(int(max(uv[0][a], uv[1][a], uv[2][a])+margin), s.size-1) }
+	for y := low(1); y <= high(1); y++ {
+		for x := low(0); x <= high(0); x++ {
+			i := y*s.size + x
+			if s.chartOf[i] != chart {
+				continue
+			}
+			if d := apart(uv, vec2{float32(x) + 0.5, float32(y) + 0.5}); d < distance[i] {
+				owner[i], distance[i] = index, d
+			}
+		}
+	}
+}
+
+// apart returns the squared distance from a point to a triangle, zero inside.
+func apart(t [3]vec2, p vec2) float32 {
+	inside, best := 0, float32(math.MaxFloat32)
+	for k := range 3 {
+		// Note which side of the edge the point is on.
+		a, b := t[k], t[(k+1)%3]
+		ex, ey, px, py := b[0]-a[0], b[1]-a[1], p[0]-a[0], p[1]-a[1]
+		side := ex*py - ey*px
+		if side > 0 {
+			inside++
+		} else if side < 0 {
+			inside--
+		}
+
+		// Measure to the nearest point of the edge.
+		along := float32(0)
+		if n := ex*ex + ey*ey; n > 0 {
+			along = min(max((px*ex+py*ey)/n, 0), 1)
+		}
+		dx, dy := px-ex*along, py-ey*along
+		best = min(best, dx*dx+dy*dy)
+	}
+	if inside == 3 || inside == -3 {
+		return 0
+	}
+	return best
+}
+
 // Lightmap is a finished lightmap: each texel's light and the direction it
 // comes from, as the first two bands of spherical harmonics.
 type Lightmap struct {
@@ -195,70 +302,5 @@ func writeWhite(path string, width, height int) error {
 		for i := range out {
 			out[i] = 0x3c00
 		}
-	})
-}
-
-// WriteVolume writes a volume's probes: a block of rows for each of six
-// sides, with the slices of the volume side by side, then a block that marks
-// the probes standing in the open.
-func WriteVolume(path string, v Volume, probes []float32) error {
-	// Fill each buried probe from its nearest neighbors in the open.
-	nx, ny, nz := v.Cells[0], v.Cells[1], v.Cells[2]
-	count := nx * ny * nz
-	open := make([]bool, count)
-	for i := range open {
-		open[i] = probes[i*probeFloats+probeFloats-1] < buried
-	}
-	valid := append([]bool(nil), open...)
-	for changed := true; changed; {
-		changed = false
-		next := append([]bool(nil), open...)
-		for i := range count {
-			if open[i] {
-				continue
-			}
-			x, y, z := i%nx, i/nx%ny, i/(nx*ny)
-			weight := float32(0)
-			var sum [18]float32
-			for _, step := range [][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
-				a, b, c := x+step[0], y+step[1], z+step[2]
-				if a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz {
-					continue
-				}
-				if j := (c*ny+b)*nx + a; open[j] {
-					for k := range sum {
-						sum[k] += probes[j*probeFloats+k]
-					}
-					weight++
-				}
-			}
-			if weight > 0 {
-				for k := range sum {
-					probes[i*probeFloats+k] = sum[k] / weight
-				}
-				next[i], changed = true, true
-			}
-		}
-		open = next
-	}
-
-	// Write them.
-	const sides, mark = 6, 0.3
-	return writeEXR(path, "ABGR", nx*nz, ny*(sides+1), func(x, y int, out []uint16) {
-		i := (x/nx*ny+y%ny)*nx + x%nx
-		out[0] = half(1)
-		if y/ny == sides {
-			c := half(0)
-			if valid[i] {
-				c = half(mark)
-			}
-			out[1], out[2], out[3] = c, c, c
-			return
-		}
-		if valid[i] {
-			out[0] = 0
-		}
-		at := i*probeFloats + y/ny*3
-		out[1], out[2], out[3] = half(probes[at+2]), half(probes[at+1]), half(probes[at])
 	})
 }

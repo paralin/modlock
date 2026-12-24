@@ -5,6 +5,9 @@ import (
 	stderrors "errors"
 	"fmt"
 	"io"
+	"runtime"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/paralin/modlock/internal/vulkan"
@@ -262,58 +265,21 @@ func (b *Baker) bounce(rays, smooth int, seed uint32) error {
 	return over(b, "settle", len(b.texels), &settle, &settle.span)
 }
 
-// Volume is a box of light probes.
-type Volume struct {
-	// Cells is how many probes stand along each axis.
-	Cells [3]int
-	// Low and High are the box's corners in its own space, and Place moves
-	// it into the world.
-	Low, High vec3
-	Place     []float32
-}
-
-// probeFloats is what the shader writes for each probe: six colors and the
-// share of its rays that met a surface's back.
-const probeFloats = 19
-
-// buried is the share of such rays that marks a probe as inside a solid.
-const buried = 0.4
-
-// Probes lights a volume's probes, after Light.
-func (b *Baker) Probes(v Volume, q Quality) ([]float32, error) {
-	// Find the first probe and the steps between them.
-	probes := struct {
-		span
-		Samples, Seed uint32
-		Corner        vec3
-		Across        uint32
-		StepX         vec3
-		Deep          uint32
-		StepY         vec3
-		Brightest     float32
-		StepZ         vec3
-	}{Samples: uint32(q.Probe), Seed: 77, Across: uint32(v.Cells[0]), Deep: uint32(v.Cells[1]), Brightest: 64}
-	corner := v.Low
-	for a, step := range []*vec3{&probes.StepX, &probes.StepY, &probes.StepZ} {
-		var along vec3
-		along[a] = (v.High[a] - v.Low[a]) / float32(v.Cells[a])
-		corner[a] += along[a] / 2
-		*step = move(v.Place, along, 0)
+// parallel calls work for every index below n across the CPU's threads, in
+// runs of step.
+func parallel(n, step int, work func(from, to int)) {
+	var next atomic.Int64
+	var group sync.WaitGroup
+	for range runtime.NumCPU() {
+		group.Go(func() {
+			for {
+				from := int(next.Add(int64(step))) - step
+				if from >= n {
+					return
+				}
+				work(from, min(from+step, n))
+			}
+		})
 	}
-	probes.Corner = move(v.Place, corner, 1)
-
-	// Light them.
-	count := v.Cells[0] * v.Cells[1] * v.Cells[2]
-	buffer, err := room(b.device, &b.job.Probes, count*probeFloats*4)
-	if err != nil {
-		return nil, err
-	}
-	defer buffer.Free()
-	if err := b.sendJob(); err != nil {
-		return nil, err
-	}
-	if err := over(b, "probe", count, &probes, &probes.span); err != nil {
-		return nil, err
-	}
-	return vulkan.Receive[float32](b.device, buffer)
+	group.Wait()
 }

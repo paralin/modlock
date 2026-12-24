@@ -67,3 +67,31 @@ func writeEXR(path, names string, width, height int, at func(x, y int, out []uin
 	}
 	return file.Close()
 }
+
+// half converts to a 16 bit float.
+func half(f float32) uint16 {
+	bits := math.Float32bits(f)
+	sign := uint16(bits >> 16 & 0x8000)
+	exponent := int(bits>>23&0xff) - 127 + 15
+	mantissa := bits & 0x7fffff
+	switch {
+	case exponent <= 0:
+		return sign
+	case exponent >= 31:
+		return sign | 0x7bff
+	}
+	return sign | uint16((uint32(exponent)<<10|mantissa>>13)+(mantissa>>12&1))
+}
+
+// unhalf converts from a 16 bit float.
+func unhalf(h uint16) float32 {
+	exponent, mantissa := int(h>>10&31), float64(h&1023)
+	value := math.Ldexp(mantissa, -24)
+	if exponent > 0 {
+		value = math.Ldexp(mantissa+1024, exponent-25)
+	}
+	if h&0x8000 != 0 {
+		value = -value
+	}
+	return float32(value)
+}
