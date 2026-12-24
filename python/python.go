@@ -4,8 +4,9 @@
 // modlock-sdkgen writes modlock/__init__.py from the schema and library.py,
 // and modlock-entitygen writes modlock/console.py and modlock/entities.py
 // from the game dump, which a mod imports only when it asks for them;
-// modlock/wire.py, the hero table modlock/heroes.py and the runtime
-// bridge's stub _modlock.pyi are handwritten.
+// the other modules, such as the hero table modlock/heroes.py, and the
+// runtime bridge's stub _modlock.pyi are handwritten. modlock/_interface
+// holds the parts of modlock.ui.
 package python
 
 import (
@@ -22,7 +23,7 @@ import (
 // Library holds the library's package under modlock/ and the stub
 // _modlock.pyi.
 //
-//go:embed modlock/*.py _modlock.pyi
+//go:embed modlock/*.py modlock/_interface/*.py _modlock.pyi
 var Library embed.FS
 
 // PyrightVersion is the Pyright release that checks mods.
@@ -45,10 +46,13 @@ var nodes = map[string]struct{ platform, sum string }{
 // Checker returns Node.js and the Pyright script it runs, downloading both
 // into the user cache the first time.
 func Checker(ctx context.Context) (node, pyright string, err error) {
+	// Pyright runs on Node.js.
 	node, err = Node(ctx)
 	if err != nil {
 		return "", "", err
 	}
+
+	// Fetch its package, whose entry is a script.
 	dir, err := npm.Package(ctx, "pyright", PyrightVersion)
 	if err != nil {
 		return "", "", err
@@ -58,10 +62,13 @@ func Checker(ctx context.Context) (node, pyright string, err error) {
 
 // Node returns the Node.js executable for this system.
 func Node(ctx context.Context) (string, error) {
+	// Find the release for this system.
 	release, ok := nodes[runtime.GOOS+"/"+runtime.GOARCH]
 	if !ok {
 		return "", errors.Errorf("Node.js publishes no build for %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
+
+	// Name its archive and the executable inside, which Windows has in a zip.
 	base := "node-v" + NodeVersion + "-" + release.platform
 	archive, name, executable := base+".tar.gz", base+"/bin/node", "node"
 	unpack := fetch.Untar
@@ -69,6 +76,8 @@ func Node(ctx context.Context) (string, error) {
 		archive, name, executable = base+".zip", base+"/node.exe", "node.exe"
 		unpack = fetch.Unzip
 	}
+
+	// Unpack the executable into the cache, once its checksum matches.
 	dir, err := fetch.Cache("node", NodeVersion)
 	if err != nil {
 		return "", err
