@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
 )
@@ -42,6 +43,17 @@ type Config struct {
 	Answer func(ctx context.Context, call *control.ServiceCall) ([]byte, error)
 	// Launch starts the Deadlock client once the server is ready.
 	Launch bool
+	// VConsole launches the client with its developer console open to
+	// Modlock. The client then runs insecure, so the player cannot join
+	// matchmaking until they restart it.
+	VConsole bool
+	// VConsolePort is the TCP port of the client's console, or zero for a
+	// free one.
+	VConsolePort int
+	// VConsoleReady receives the connection to the client's console once the
+	// client runs commands, or why there is none. Stop closes the
+	// connection. Nil reports neither.
+	VConsoleReady func(console *vconsole.Session, err error)
 	// HostOutput receives the host's console output.
 	HostOutput io.Writer
 	// Interface is the loopback address the player's game reads the mods'

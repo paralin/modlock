@@ -20,6 +20,7 @@ import (
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -37,6 +38,11 @@ var sessionFlags = append([]cli.Flag{
 		Name:  "sandbox-host",
 		Usage: "like --sandbox, but in modlock-host, the game server's own program, which MODLOCK_HOST names",
 	},
+	&cli.BoolFlag{
+		Name:  "vconsole",
+		Usage: "open the game's developer console to Modlock; the game starts insecure and cannot join matchmaking until you restart it",
+	},
+	&cli.UintFlag{Name: "vconsole-port", Usage: "the game's developer console `PORT` with --vconsole, or 0 for a free one"},
 }, interfaceFlags...)
 
 // interfaceFlags configure how the game shows the mods' interfaces.
@@ -158,6 +164,11 @@ type server interface {
 // run the game or --sandbox asks for it. With --sandbox-host the server's own
 // program runs them without the game instead.
 func startSession(c *cli.Context, out *printer, mods []string, logPath string) (server, error) {
+	// Refuse a console with no launched game to open it.
+	if err := checkVConsole(c); err != nil {
+		return nil, err
+	}
+
 	// Load the first map and the first game mode a mod names.
 	var mapName string
 	var gameMode wasm.Manifest_GameMode
@@ -202,6 +213,9 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 	if c.String("forward-services") != "" {
 		out.mark("!", yellow, "the sandbox answers services from fixtures; --forward-services works only in the game")
 	}
+	if c.Bool("vconsole") {
+		out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
+	}
 	compiled := ""
 	if cache, err := os.UserCacheDir(); err == nil {
 		compiled = filepath.Join(cache, "modlock", "compiled")
@@ -221,6 +235,30 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 		Fixtures: projectFixtures,
 		Persist:  persistDir,
 	}), nil
+}
+
+// checkVConsole refuses --vconsole options that contradict each other.
+func checkVConsole(c *cli.Context) error {
+	switch {
+	case c.Uint("vconsole-port") > 65535:
+		return errors.New("--vconsole-port takes a port up to 65535")
+	case !c.Bool("vconsole") && c.Uint("vconsole-port") != 0:
+		return errors.New("--vconsole-port needs --vconsole")
+	case c.Bool("vconsole") && c.Bool("no-game"):
+		return errors.New("--vconsole opens the console of the game modlock launches, so it does not go with --no-game")
+	}
+	return nil
+}
+
+// showVConsole returns the report of the connection to the game's console.
+func showVConsole(out *printer) func(*vconsole.Session, error) {
+	return func(console *vconsole.Session, err error) {
+		if err != nil {
+			out.mark("!", yellow, "the game's console is off: "+err.Error())
+			return
+		}
+		out.mark("●", green, "connected to the game's console at "+console.Client().Address())
+	}
 }
 
 // projectFixtures is the service fixture directory of the project whose build
@@ -310,12 +348,19 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 		Relay:       c.String("ui-relay"),
 		Renderer:    renderer,
 		Events:      events,
+
+		VConsole:      c.Bool("vconsole"),
+		VConsolePort:  int(c.Uint("vconsole-port")),
+		VConsoleReady: showVConsole(out),
 	})
 	if err != nil {
 		return nil, err
 	}
 	if withoutGame {
 		out.sandbox("--sandbox-host asked for it")
+		if c.Bool("vconsole") {
+			out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
+		}
 		out.field("host", running.Executable)
 		out.field("console", logPath)
 		return running, nil
@@ -327,6 +372,9 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	out.field("console", logPath)
 	out.field("run", runHint)
 	out.field("join", "connect 127.0.0.1:"+strconv.Itoa(int(c.Uint("port")))+" in a running game's console")
+	if c.Bool("vconsole") {
+		out.mark("!", yellow, "the game starts insecure for its console; restart it without --vconsole before you queue for a match")
+	}
 	out.mark("…", dim, "starting the server")
 	return running, nil
 }

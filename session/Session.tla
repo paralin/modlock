@@ -7,7 +7,8 @@
 \*
 \* Each goroutine's step is one action: the link's reader (Connect, Handle,
 \* LinkEnds, LinkCanceled), Stop's steps, and Wait's. Not modeled: reloads,
-\* which queue until the host connects; the screen server; and Proton.
+\* which queue until the host connects; the screen server; the client's
+\* console, which Stop and Wait close after they unmount; and Proton.
 
 EXTENDS Naturals
 

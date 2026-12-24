@@ -58,6 +58,10 @@ In an interactive terminal it also offers to install the extension and open VS C
 <dd>Run in the sandbox even when the game is installed.</dd>
 <dt>`--sandbox-host`</dt>
 <dd>Run without the game in the `modlock-host` that `MODLOCK_HOST` names, the program that runs mods on a game server. Releases include it only for Windows, so [build it](/internals/building#run-mods-without-the-game) on Linux.</dd>
+<dt>`--vconsole`</dt>
+<dd>Launch Deadlock with its developer console open to Modlock. The game then starts with `-insecure`, so it can't join matchmaking until you restart it. Without this flag, Modlock never passes `-insecure`.</dd>
+<dt>`--vconsole-port PORT`</dt>
+<dd>Open that console on a chosen TCP port instead of a free one.</dd>
 <dt>`--watch=false`</dt>
 <dd>Build once instead of reloading on each save. `play` then runs existing builds and can run several mods.</dd>
 <dt>`--release`</dt>
@@ -85,6 +89,13 @@ In the sandbox, type in the terminal to send chat as the simulated player.
 In a live game, the same text runs as a console command. Modlock sends it on
 behalf of the connected player with the lowest slot number. Buttons and
 commands on the preview page use that same player.
+
+With `--vconsole`, Modlock connects to the game's own console once the game
+runs. The game accepts one console at a time, so close `vconsole2.exe` first,
+and quit Deadlock before you start, since Steam ignores new options for a
+running game. The console has no password and listens on every network
+interface. When the session stops, Modlock restores the console variables it
+changed.
 
 The terminal tells you if nobody is connected or if no mod handled the
 command.

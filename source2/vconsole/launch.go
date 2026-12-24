@@ -102,7 +102,23 @@ func AttachWhenReady(ctx context.Context, address string) (*Session, error) {
 		}
 		return nil, err
 	}
-	return attach(ctx, client)
+
+	// A game that joins a server as it starts stops running commands while it
+	// loads the map, so try again until it takes one.
+	session := NewSession(client)
+	for {
+		err := session.KeepRendering(ctx)
+		if err == nil {
+			return session, nil
+		}
+		if !errors.Is(err, errStalled) {
+			_ = session.Close()
+			if ctx.Err() != nil {
+				err = context.Cause(ctx)
+			}
+			return nil, err
+		}
+	}
 }
 
 // Attach connects to a running game's console at address, a host with an
@@ -115,12 +131,6 @@ func Attach(ctx context.Context, address string) (*Session, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "reach the game's console at %s", address)
 	}
-	return attach(ctx, client)
-}
-
-// attach returns a session over client that keeps the game drawing. It closes
-// client on a failure.
-func attach(ctx context.Context, client *Client) (*Session, error) {
 	session := NewSession(client)
 	if err := session.KeepRendering(ctx); err != nil {
 		_ = client.Close()
