@@ -105,6 +105,34 @@ For Python mods, start a line with `>` to run it in the interactive REPL in
 your code raises an exception, you'll see the traceback in the terminal and
 the mod will keep running. Only Python mods support the REPL.
 
+## Coding assistants
+
+`modlock mcp [DIR]` lets a coding assistant build, run and inspect your mod
+over the [Model Context Protocol](https://modelcontextprotocol.io). Add it to
+the assistant as a server it starts itself:
+
+```json
+{
+  "mcpServers": {
+    "modlock": { "command": "modlock", "args": ["mcp", "path/to/my-mod"] }
+  }
+}
+```
+
+The assistant can start the mod in a local server or the sandbox, reload it,
+read its log, press its buttons and run code in a Python mod. It can also
+launch Deadlock with its developer console open to run commands, read the
+client's log, move the camera and take screenshots. That game starts with
+`-insecure`, as with `--vconsole`. When the assistant ends the server, Modlock
+stops the mod and restores the console variables it changed.
+
+<dl className="cli-list">
+<dt>`--http ADDRESS`</dt>
+<dd>Serve HTTP at a loopback address, such as `127.0.0.1:7778`, instead of standard input and output. The endpoint is `/mcp`. Modlock refuses requests from web pages on other sites, but any program on your computer can use it.</dd>
+<dt>`--port PORT`</dt>
+<dd>Run the local server on a UDP port other than 27067.</dd>
+</dl>
+
 ## Editor and settings
 
 <dl className="cli-list">

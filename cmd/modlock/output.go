@@ -332,8 +332,10 @@ func describeLoad(load *publish.PlaytestLoad) string {
 
 // sandbox reports that the session runs in the sandbox, and why.
 func (p *printer) sandbox(reason string) {
+	event := &cli.Event{Body: &cli.Event_Sandbox{Sandbox: &cli.Sandbox{Reason: reason}}}
+	p.observe(event)
 	if p.json {
-		p.emit(&cli.Event{Body: &cli.Event_Sandbox{Sandbox: &cli.Sandbox{Reason: reason}}})
+		p.emit(event)
 		return
 	}
 	p.mark("●", yellow, reason+"; running the mods in the sandbox, without the game, with a stand-in player")

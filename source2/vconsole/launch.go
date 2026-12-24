@@ -77,9 +77,11 @@ func LocalAddress(port int) string {
 }
 
 // AttachWhenReady connects to a game that is starting up, once it listens at
-// address and runs commands, and keeps it drawing behind other windows.
+// address, a host with an optional port, and runs commands. It keeps the game
+// drawing behind other windows.
 func AttachWhenReady(ctx context.Context, address string) (*Session, error) {
 	// Try until the game listens.
+	address = withPort(address)
 	ctx, cancel := context.WithTimeoutCause(ctx, launchWait, errors.Errorf(
 		"no game opened its console at %s within %s; quit Deadlock if it was already running, since Steam then ignores new options", address, launchWait))
 	defer cancel()
@@ -121,12 +123,19 @@ func AttachWhenReady(ctx context.Context, address string) (*Session, error) {
 	}
 }
 
+// withPort returns address, a host with an optional port, with the default
+// port when it names none.
+func withPort(address string) string {
+	if _, _, err := net.SplitHostPort(address); err != nil {
+		return net.JoinHostPort(address, strconv.Itoa(DefaultPort))
+	}
+	return address
+}
+
 // Attach connects to a running game's console at address, a host with an
 // optional port, and keeps the game drawing behind other windows.
 func Attach(ctx context.Context, address string) (*Session, error) {
-	if _, _, err := net.SplitHostPort(address); err != nil {
-		address = net.JoinHostPort(address, strconv.Itoa(DefaultPort))
-	}
+	address = withPort(address)
 	client, err := Dial(ctx, address)
 	if err != nil {
 		return nil, errors.Wrapf(err, "reach the game's console at %s", address)

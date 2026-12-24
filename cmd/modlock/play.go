@@ -127,11 +127,15 @@ func playCommand(out *printer) *cli.Command {
 			feedControllers := observeControllers(c, out, feed)
 
 			// Run the session until the server stops.
+			options, err := readSessionOptions(c)
+			if err != nil {
+				return err
+			}
 			cache, err := os.UserCacheDir()
 			if err != nil {
 				return err
 			}
-			running, err := startSession(c, out, mods, filepath.Join(cache, "modlock", "server.log"))
+			running, err := startSession(c.Context, out, options, mods, filepath.Join(cache, "modlock", "server.log"))
 			if err != nil {
 				return err
 			}
@@ -158,17 +162,63 @@ type server interface {
 	Stop()
 }
 
+// sessionOptions configure a session: what sessionFlags choose, and the words
+// for the mods.
+type sessionOptions struct {
+	// port is the server's UDP port.
+	port uint
+	// noGame runs only the server, and sandbox runs neither.
+	noGame, sandbox bool
+	// sandboxHost runs the mods without the game in modlock-host.
+	sandboxHost bool
+	// vconsole opens the launched game's console, on vconsolePort or on a free
+	// port when that is zero.
+	vconsole     bool
+	vconsolePort uint
+	// uiPort is the loopback port that serves the mods' interfaces, or zero to
+	// serve none, and uiRelay the origin of the page the game reads them
+	// through.
+	uiPort  uint
+	uiRelay string
+	// forward is the origin that answers the mods' services, or empty.
+	forward string
+	// args are passed to the mods' start handlers.
+	args []string
+}
+
+// readSessionOptions reads a command's sessionFlags.
+func readSessionOptions(c *cli.Context) (sessionOptions, error) {
+	options := sessionOptions{
+		port:         c.Uint("port"),
+		noGame:       c.Bool("no-game"),
+		sandbox:      c.Bool("sandbox"),
+		sandboxHost:  c.Bool("sandbox-host"),
+		vconsole:     c.Bool("vconsole"),
+		vconsolePort: c.Uint("vconsole-port"),
+		uiPort:       c.Uint("ui-port"),
+		uiRelay:      c.String("ui-relay"),
+		forward:      c.String("forward-services"),
+		args:         startArgs(c.Context),
+	}
+
+	// Refuse a console with no launched game to open it.
+	switch {
+	case options.vconsolePort > 65535:
+		return options, errors.New("--vconsole-port takes a port up to 65535")
+	case !options.vconsole && options.vconsolePort != 0:
+		return options, errors.New("--vconsole-port needs --vconsole")
+	case options.vconsole && options.noGame:
+		return options, errors.New("--vconsole opens the console of the game modlock launches, so it does not go with --no-game")
+	}
+	return options, nil
+}
+
 // startSession starts mods on the first map a mod names, in the first game
 // mode a mod names other than the standard match: in a local server that
 // writes its console to logPath, or in the sandbox when this computer cannot
 // run the game or --sandbox asks for it. With --sandbox-host the server's own
 // program runs them without the game instead.
-func startSession(c *cli.Context, out *printer, mods []string, logPath string) (server, error) {
-	// Refuse a console with no launched game to open it.
-	if err := checkVConsole(c); err != nil {
-		return nil, err
-	}
-
+func startSession(ctx context.Context, out *printer, options sessionOptions, mods []string, logPath string) (server, error) {
 	// Load the first map and the first game mode a mod names.
 	var mapName string
 	var gameMode wasm.Manifest_GameMode
@@ -188,16 +238,16 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 	// Start a server unless the game cannot run here, naming the source
 	// lines of the mods' slow frames.
 	events := locateFrames(mods, out.host)
-	if c.Bool("sandbox-host") {
-		running, err := startServer(c, out, events, mods, mapName, gameMode, logPath)
+	if options.sandboxHost {
+		running, err := startServer(ctx, out, options, events, mods, mapName, gameMode, logPath)
 		if err != nil {
 			return nil, err
 		}
 		return running, nil
 	}
 	reason := "--sandbox asked for it"
-	if !c.Bool("sandbox") {
-		running, err := startServer(c, out, events, mods, mapName, gameMode, logPath)
+	if !options.sandbox {
+		running, err := startServer(ctx, out, options, events, mods, mapName, gameMode, logPath)
 		if err == nil {
 			return running, nil
 		}
@@ -210,20 +260,20 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 	// Run the mods in the sandbox, with the interpreters from the host's
 	// package and the modules compiled in earlier sessions.
 	out.sandbox(reason)
-	if c.String("forward-services") != "" {
+	if options.forward != "" {
 		out.mark("!", yellow, "the sandbox answers services from fixtures; --forward-services works only in the game")
 	}
-	if c.Bool("vconsole") {
+	if options.vconsole {
 		out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
 	}
 	compiled := ""
 	if cache, err := os.UserCacheDir(); err == nil {
 		compiled = filepath.Join(cache, "modlock", "compiled")
 	}
-	return sandbox.Start(c.Context, sandbox.Config{
+	return sandbox.Start(ctx, sandbox.Config{
 		Mods:     mods,
 		Map:      mapName,
-		Args:     startArgs(c.Context),
+		Args:     options.args,
 		Settings: configPath("settings.json"),
 		Files:    configPath("files"),
 		Compiled: compiled,
@@ -235,19 +285,6 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 		Fixtures: projectFixtures,
 		Persist:  persistDir,
 	}), nil
-}
-
-// checkVConsole refuses --vconsole options that contradict each other.
-func checkVConsole(c *cli.Context) error {
-	switch {
-	case c.Uint("vconsole-port") > 65535:
-		return errors.New("--vconsole-port takes a port up to 65535")
-	case !c.Bool("vconsole") && c.Uint("vconsole-port") != 0:
-		return errors.New("--vconsole-port needs --vconsole")
-	case c.Bool("vconsole") && c.Bool("no-game"):
-		return errors.New("--vconsole opens the console of the game modlock launches, so it does not go with --no-game")
-	}
-	return nil
 }
 
 // showVConsole returns the report of the connection to the game's console.
@@ -279,7 +316,7 @@ func projectFixtures(path string) string {
 // its console to logPath and passing the host's events to events. With
 // --sandbox-host the server runs no game, so none launches or shows the mods'
 // interfaces.
-func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
+func startServer(ctx context.Context, out *printer, options sessionOptions, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
 	// Keep the server's console in a file; the mods' own lines arrive as
 	// events.
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
@@ -289,15 +326,15 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	if err != nil {
 		return nil, err
 	}
-	context.AfterFunc(c.Context, func() { _ = log.Close() })
+	context.AfterFunc(ctx, func() { _ = log.Close() })
 
 	// Serve the mods' interfaces unless they are off or no game shows them.
-	withoutGame := c.Bool("sandbox-host")
+	withoutGame := options.sandboxHost
 	var ui string
 	var renderer *session.Renderer
-	if port := c.Uint("ui-port"); port != 0 && !withoutGame {
+	if port := options.uiPort; port != 0 && !withoutGame {
 		ui = "127.0.0.1:" + strconv.Itoa(int(port))
-		renderer, err = readRenderer(c.Context)
+		renderer, err = readRenderer(ctx)
 		if err != nil {
 			out.mark("!", yellow, "mod interfaces show only in the browser preview: "+err.Error())
 		}
@@ -306,7 +343,7 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	// Answer persist here from the projects' files, whatever else is
 	// forwarded, and rank scores on the mods' boards here unless the session
 	// forwards services.
-	forward := strings.TrimSuffix(c.String("forward-services"), "/")
+	forward := strings.TrimSuffix(options.forward, "/")
 	records, err := newLocalPersist(out, mods)
 	if err != nil {
 		return nil, err
@@ -330,27 +367,27 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	events = records.follow(scores.follow(events))
 
 	// Start the server, which launches the client once it is ready.
-	running, err := session.Start(c.Context, session.Config{
+	running, err := session.Start(ctx, session.Config{
 		Version:     Version,
 		WithoutGame: withoutGame,
 		Mods:        mods,
-		Port:        uint16(c.Uint("port")),
+		Port:        uint16(options.port),
 		Map:         mapName,
 		GameMode:    gameMode,
-		Args:        startArgs(c.Context),
+		Args:        options.args,
 		Settings:    configPath("settings.json"),
 		Files:       configPath("files"),
 		Fixtures:    fixtures,
 		Answer:      answer,
-		Launch:      !c.Bool("no-game"),
+		Launch:      !options.noGame,
 		HostOutput:  log,
 		Interface:   ui,
-		Relay:       c.String("ui-relay"),
+		Relay:       options.uiRelay,
 		Renderer:    renderer,
 		Events:      events,
 
-		VConsole:      c.Bool("vconsole"),
-		VConsolePort:  int(c.Uint("vconsole-port")),
+		VConsole:      options.vconsole,
+		VConsolePort:  int(options.vconsolePort),
 		VConsoleReady: showVConsole(out),
 	})
 	if err != nil {
@@ -358,7 +395,7 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	}
 	if withoutGame {
 		out.sandbox("--sandbox-host asked for it")
-		if c.Bool("vconsole") {
+		if options.vconsole {
 			out.mark("!", yellow, "the sandbox has no game console; --vconsole works only in the game")
 		}
 		out.field("host", running.Executable)
@@ -371,8 +408,8 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	out.field("host", running.Executable)
 	out.field("console", logPath)
 	out.field("run", runHint)
-	out.field("join", "connect 127.0.0.1:"+strconv.Itoa(int(c.Uint("port")))+" in a running game's console")
-	if c.Bool("vconsole") {
+	out.field("join", "connect 127.0.0.1:"+strconv.Itoa(int(options.port))+" in a running game's console")
+	if options.vconsole {
 		out.mark("!", yellow, "the game starts insecure for its console; restart it without --vconsole before you queue for a match")
 	}
 	out.mark("…", dim, "starting the server")

@@ -178,7 +178,11 @@ func startSandboxHost(t *testing.T, out *printer, mod string) (running server, e
 		Name:  "play",
 		Flags: slices.Clone(sessionFlags),
 		Action: func(c *cli.Context) error {
-			running, err = startSession(c, out, []string{mod}, filepath.Join(t.TempDir(), "server.log"))
+			options, optionsErr := readSessionOptions(c)
+			if optionsErr != nil {
+				return optionsErr
+			}
+			running, err = startSession(c.Context, out, options, []string{mod}, filepath.Join(t.TempDir(), "server.log"))
 			return nil
 		},
 	}}}

@@ -55,6 +55,10 @@ func devCommand(out *printer) *cli.Command {
 // rebuilding and reloading it on each save when watching. Hosting is optional.
 func runDev(c *cli.Context, out *printer, command string) error {
 	// Open the project.
+	options, err := readSessionOptions(c)
+	if err != nil {
+		return err
+	}
 	opened, err := openProject(c)
 	if err != nil {
 		return err
@@ -124,7 +128,7 @@ func runDev(c *cli.Context, out *printer, command string) error {
 			return
 		}
 		loaded = built
-		running, err = startSession(c, out, []string{opened.Output()}, filepath.Join(opened.Output(), "server.log"))
+		running, err = startSession(c.Context, out, options, []string{opened.Output()}, filepath.Join(opened.Output(), "server.log"))
 		if sandboxed, ok := running.(*sandbox.Sandbox); ok {
 			box.Store(sandboxed)
 		}

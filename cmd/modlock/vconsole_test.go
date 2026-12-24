@@ -16,8 +16,9 @@ func TestVConsoleIsOptIn(t *testing.T) {
 			Name:  command.Name,
 			Flags: command.Flags,
 			Action: func(c *cli.Context) error {
-				open = c.Bool("vconsole")
-				return checkVConsole(c)
+				options, err := readSessionOptions(c)
+				open = options.vconsole
+				return err
 			},
 		}}}
 		err = app.RunContext(t.Context(), append([]string{"modlock", command.Name}, args...))

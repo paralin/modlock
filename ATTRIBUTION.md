@@ -57,7 +57,8 @@ Copyright (c) 2026 Source 2 Viewer (ValveResourceFormat). Its VConsole2
 documentation describes the packets, the connection's order and the history
 replay. Its client is the reference for the echo marker that ends a command's
 output, the `BUGS` screenshot request, recording and restoring console
-variables, and removing Deadlock's hideout intro. The notice is in
+variables, and removing Deadlock's hideout intro. The MCP server in `mcp`
+follows its loopback `Host` and `Origin` checks. The notice is in
 [LICENSE](LICENSE).
 
 ## Third-party libraries

@@ -82,6 +82,7 @@ func main() {
 			editorCommand(out),
 			versionCommand(),
 		}, tools(
+			mcpCommand(),
 			studioCommand(out),
 			localesCommand(),
 			panoramaCommand(out),
