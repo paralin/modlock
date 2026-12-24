@@ -336,7 +336,7 @@ To keep the hero in place, call
 closes. A frozen hero also can't take damage.
 
 The player can also dismiss the cursor with the game's own keys. Once dismissed,
-it stays hidden—even across redraws—until your mod calls
+it stays hidden, even across redraws, until your mod calls
 `freeCursor(player, true)` again. `cursorFree(player)` reports whether the
 cursor is currently visible (returning `undefined` when the player has no hero,
 since the game stores cursor state on the hero). To restore it, check
@@ -689,8 +689,9 @@ waits behind the alert.
 
 A request always waits while another mod's menu is
 open, and the game's own interface always comes first. Put a `<menuClose>`
-inside a menu to give it a button that closes it. The menu also closes client-side—without notifying the mod—when the player
-presses Escape, a stock overlay takes focus, or its parent panel is removed.
+inside a menu to give it a button that closes it. The menu also closes
+client-side, without notifying the mod, when the player presses Escape, a stock
+overlay takes focus, or its parent panel is removed.
 
 `<documentOutput text={text} />` shows plain text that the player can select and
 copy with the game's usual controls, such as an export. `<documentInput>` gives

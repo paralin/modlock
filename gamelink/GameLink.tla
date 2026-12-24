@@ -4,7 +4,7 @@
 \* must authenticate the expected host; the host compares the guest's session
 \* capability to the running generation before forwarding. AcceptGeneration
 \* follows the UDP socket reservation; the guest binds only after acceptance.
-\* Callers: peernet hosted game and Hyperline's connector host forwarding.
+\* Callers: peernet's hosted game, and any other host that forwards a game.
 \* The generation is a bearer capability, not per-player authorization.
 \* Rendezvous admission and eventual transport reachability are outside this
 \* handshake model (Relay.tla covers route availability). A deadline/cancel

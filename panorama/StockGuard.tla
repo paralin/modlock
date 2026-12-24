@@ -7,15 +7,15 @@
 \* without the mod doing anything.
 \*
 \* Callers, from source: panorama/src/main.ts hands the StockGuard
-\* (src/guard.ts) the parts each screen the Bridge reads (bridge.ts) claims,
+\* (src/guard.ts) the parts each screen the Bridge reads (wire/bridge.ts) claims,
 \* the relay's keepalive, and the game's disconnect and shutdown events. The
 \* relay (session/relay.go) streams the screen of the local player:
 \* Screens.Screen on the host, the Mirror of Screens.Player on a guest. Both
 \* are empty once the server no longer lists the player, and a guest's Mirror
 \* is cleared when its stream from the host is lost (peernet/host.go watch).
-\* Hyperline's resident embeds the same Drawing and is left out here: its own
-\* StockHud.tla covers its lease, and it runs this guard's HudParts, the same
-\* hide and restore, under that lease.
+\* A host that embeds the same Drawing under a lease of its own is left out
+\* here: it runs this guard's HudParts, the same hide and restore, under that
+\* lease.
 \*
 \* Design "edge" is Modlock's Hud before the guard: it hides when a screen lists a part,
 \* sweeps every 0.1 s, and shows a part again only when a later screen, or the
