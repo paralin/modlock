@@ -1,14 +1,19 @@
 // Package toolchain downloads and runs the tools that build mods. It takes
-// pinned npm packages from the registry: the TypeScript checker and the
-// packages the TypeScript library bundles.
+// pinned npm packages from the registry: the TypeScript checker, the packages
+// the TypeScript library bundles, and the bundler of release builds. It also
+// optimizes WebAssembly modules and compiles the QuickJS runtime.
 package toolchain
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 
 	"github.com/paralin/modlock/internal/dist"
 	"github.com/pkg/errors"
@@ -33,6 +38,33 @@ func Package(ctx context.Context, name, version string) (string, error) {
 		return "", errors.Wrapf(err, "install %s", name)
 	}
 	return dir, nil
+}
+
+// Modules returns a directory whose node_modules holds each of packages, a
+// name to version map, so the packages resolve one another as an npm install
+// lays them out. It installs no dependencies packages leaves out.
+func Modules(ctx context.Context, packages map[string]string) (string, error) {
+	// Key the tree by its packages.
+	names := slices.Sorted(maps.Keys(packages))
+	key := sha256.New()
+	for _, name := range names {
+		_, _ = key.Write([]byte(name + "@" + packages[name] + "\x00"))
+	}
+	dir, err := dist.Cache("npm", "modules", hex.EncodeToString(key.Sum(nil))[:16])
+	if err != nil {
+		return "", err
+	}
+
+	// Unpack each package into the tree the first time it is asked for.
+	return dir, dist.Install(dir, func(staging string) error {
+		for _, name := range names {
+			target := filepath.Join(staging, "node_modules", filepath.FromSlash(name))
+			if err := unpack(ctx, name, packages[name], staging+".tgz", target); err != nil {
+				return errors.Wrapf(err, "install %s", name)
+			}
+		}
+		return nil
+	})
 }
 
 // unpack downloads the registry's archive of name at version to archive, then

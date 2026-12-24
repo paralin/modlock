@@ -42,6 +42,7 @@ import (
 	_ "github.com/paralin/modlock/cli"
 	_ "github.com/paralin/modlock/internal/studio"
 	_ "github.com/paralin/modlock/mod/spot"
+	_ "github.com/paralin/modlock/panorama"
 	_ "github.com/paralin/modlock/src/wasm"
 )
 
