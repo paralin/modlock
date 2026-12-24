@@ -417,7 +417,7 @@ bool HeroRestore::ItemsMatch(int32_t slot) const {
     if (!definition) {
       return false;
     }
-    if (!definition->name.starts_with("upgrade_")) {
+    if (!definition->IsItem()) {
       continue;
     }
     if (definition->disabled) {

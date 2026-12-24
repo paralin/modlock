@@ -316,7 +316,7 @@ std::expected<abilities::AbilitiesResponse, std::string> Heroes::Abilities(
     out->set_entity(ability.handle);
 
     // Then its upgrades, charges and timers.
-    out->set_upgrades(ability.upgrade_info >> 16);
+    out->set_upgrades(gameinterop::UpgradeBits(ability.upgrade_info));
     out->set_charges(ability.charges);
     out->set_cooldown_end(ability.cooldown_end);
     out->set_id(ability.subclass_id);
@@ -371,7 +371,8 @@ std::expected<void, std::string> Heroes::SetAbility(const abilities::AbilityOpti
     const gameinterop::AbilityUpgrade upgrade{
         .subclass_id = ability->subclass_id,
         .slot = ability->slot,
-        .upgrade_info = (ability->upgrade_info & 0xffff) | (request.upgrades() << 16),
+        .upgrade_info = gameinterop::PackUpgradeInfo(
+            gameinterop::UpgradeLowWord(ability->upgrade_info), request.upgrades()),
     };
     if (auto applied = players_.Observer().ApplyAbilityUpgrades(
             request.player(), std::span(&upgrade, 1), (*items)->set_bits);
@@ -614,7 +615,8 @@ std::expected<void, std::string> Heroes::ReplaceAbility(
   }
 
   // Replace the ability, created with the old one's upgrade bits.
-  const uint16_t upgrades = old ? static_cast<uint16_t>(old->upgrade_info >> 16) : 0;
+  const auto upgrades =
+      static_cast<uint16_t>(old ? gameinterop::UpgradeBits(old->upgrade_info) : 0);
   if (auto replaced = (*slots)->Replace(players_.Observer(), player, slot,
                                         gameinterop::MakeMemberName(request.ability()).hash,
                                         upgrades, **definitions, *create);

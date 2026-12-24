@@ -435,8 +435,13 @@ class MODLOCK_API PawnObserver {
                                                   const ItemFunctions& functions);
 
  private:
-  // PlayerJoin takes one player through SelectPlayer or SeatForChoice.
+  // PlayerJoin takes one player through SelectPlayer or SeatForChoice, and
+  // AbilityChange and ItemChange take a HeldPawn through a change to its
+  // abilities or its items.
   class PlayerJoin;
+  class HeldPawn;
+  class AbilityChange;
+  class ItemChange;
 
   // A successful creation may precede controller-handle publication. Never
   // create another actor while that connection is awaiting its first pawn.

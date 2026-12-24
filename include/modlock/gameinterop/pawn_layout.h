@@ -121,6 +121,20 @@ struct AbilitySlotNumbers {
 // at slot 0.
 inline constexpr uint16_t kLastSignatureSlot = 3;
 
+// An ability's m_nUpgradeInfo packs two words: the bits of the upgrades it
+// holds, above a low word that a grant sets and the bits' setter leaves alone.
+constexpr uint32_t UpgradeBits(uint32_t upgrade_info) {
+  return upgrade_info >> 16;
+}
+
+constexpr uint32_t UpgradeLowWord(uint32_t upgrade_info) {
+  return upgrade_info & 0xffff;
+}
+
+constexpr uint32_t PackUpgradeInfo(uint32_t low_word, uint32_t bits) {
+  return low_word | (bits << 16);
+}
+
 // AbilityLayout carries the schema-resolved offsets of a pawn's ability list,
 // which are relative to the pawn, and of the fields each ability holds.
 struct AbilityLayout {

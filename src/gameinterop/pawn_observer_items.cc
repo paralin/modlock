@@ -1,5 +1,8 @@
 #include <algorithm>
-#include <cstring>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_memory.h"
@@ -7,6 +10,71 @@
 #include "pawn_observer_internal.h"
 
 namespace modlock::gameinterop {
+
+namespace {
+
+// kMaxItems bounds the items one restore may ask for.
+constexpr size_t kMaxItems = 64;
+
+// CheckItems returns the definition name of every target's item. Each must be
+// an enabled item, asked for once, with an active slot of its own or none.
+std::expected<std::vector<std::string>, std::string> CheckItems(
+    std::span<const ItemTarget> targets, const AbilityDefinitions& definitions,
+    const AbilitySlotNumbers& slots, bool can_swap) {
+  std::vector<std::string> names;
+  std::vector<uint16_t> active;
+  for (const auto& target : targets) {
+    // Check the item.
+    auto definition = definitions.Find(target.subclass_id);
+    if (!definition) {
+      return std::unexpected(definition.error());
+    }
+    if (definition->disabled || !definition->IsItem()) {
+      return std::unexpected("replay item is not an enabled upgrade definition");
+    }
+    if (std::ranges::contains(names, definition->name)) {
+      return std::unexpected("duplicate replay item definition");
+    }
+    names.push_back(std::move(definition->name));
+
+    // Check its slot.
+    if (!target.slot || *target.slot == slots.unbound) {
+      continue;
+    }
+    if (!slots.IsActiveItem(*target.slot)) {
+      return std::unexpected("invalid replay item slot");
+    }
+    if (!can_swap) {
+      return std::unexpected("engine item slot swap is unavailable");
+    }
+    if (std::ranges::contains(active, *target.slot)) {
+      return std::unexpected("duplicate replay active item slot");
+    }
+    active.push_back(*target.slot);
+  }
+  return names;
+}
+
+// Replaced returns the items to remove: each that no target names, each copy
+// after the first, and each whose upgrade low word differs from its target's,
+// which only a fresh grant sets.
+std::vector<PawnObserver::Ability> Replaced(std::span<const PawnObserver::Ability> items,
+                                            std::span<const ItemTarget> targets) {
+  std::vector<uint32_t> kept;
+  std::vector<PawnObserver::Ability> replaced;
+  for (const auto& item : items) {
+    const auto target = std::ranges::find(targets, item.subclass_id, &ItemTarget::subclass_id);
+    if (target != targets.end() && !std::ranges::contains(kept, item.subclass_id) &&
+        UpgradeLowWord(item.upgrade_info) == UpgradeLowWord(target->upgrade_info)) {
+      kept.push_back(item.subclass_id);
+    } else {
+      replaced.push_back(item);
+    }
+  }
+  return replaced;
+}
+
+}  // namespace
 
 std::expected<PawnObserver::Ability, std::string> PawnObserver::TrainAbility(
     int32_t slot, uint16_t target, const TrainFunctions& functions) {
@@ -130,7 +198,7 @@ std::expected<PawnObserver::Ability, std::string> PawnObserver::BuyItem(
   if (!definition) {
     return std::unexpected(definition.error());
   }
-  if (definition->disabled || !definition->name.starts_with("upgrade_") || !functions.buy) {
+  if (definition->disabled || !definition->IsItem() || !functions.buy) {
     return std::unexpected("enabled native item and the shop's purchase required");
   }
   std::optional<Ability> ability;
@@ -179,7 +247,7 @@ std::expected<PawnObserver::Ability, std::string> PawnObserver::GrantItem(
   if (!definition) {
     return std::unexpected(definition.error());
   }
-  if (definition->disabled || !definition->name.starts_with("upgrade_") || !functions.add) {
+  if (definition->disabled || !definition->IsItem() || !functions.add) {
     return std::unexpected("enabled native item and grant function required");
   }
 
@@ -218,204 +286,145 @@ std::expected<PawnObserver::Ability, std::string> PawnObserver::GrantItem(
   return *granted;
 }
 
-std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
-                                                              std::span<const ItemTarget> targets,
-                                                              const AbilityDefinitions& definitions,
-                                                              const ItemFunctions& functions) {
-  // Check the functions and every target's definition and slot.
-  if (!functions.add || !functions.remove || !functions.set_bits) {
-    return std::unexpected("engine item functions are unavailable");
+class PawnObserver::ItemChange {
+ public:
+  ItemChange(HeldPawn pawn, const AbilityDefinitions& definitions, const ItemFunctions& functions)
+      : pawn_(pawn), definitions_(definitions), functions_(functions) {}
+
+  // Items reads the items the pawn owns now, without its other abilities.
+  std::expected<std::vector<Ability>, std::string> Items() const;
+
+  // Remove takes item from the pawn.
+  std::expected<void, std::string> Remove(const Ability& item);
+
+  // Grant gives the pawn target's item, whose name is name, unless it has it,
+  // and returns the item.
+  std::expected<Ability, std::string> Grant(const ItemTarget& target, const std::string& name);
+
+  // Place moves target's item to its slot, when target has one.
+  std::expected<void, std::string> Place(const ItemTarget& target);
+
+  // Confirm checks that the pawn owns the targets and nothing else.
+  std::expected<void, std::string> Confirm(std::span<const ItemTarget> targets) const;
+
+ private:
+  HeldPawn pawn_;
+  const AbilityDefinitions& definitions_;
+  const ItemFunctions& functions_;
+};
+
+std::expected<std::vector<PawnObserver::Ability>, std::string> PawnObserver::ItemChange::Items()
+    const {
+  auto owned = pawn_.Abilities();
+  if (!owned) {
+    return owned;
   }
-  if (targets.size() > 64) {
-    return std::unexpected("too many replay items");
-  }
-  const auto slots = SlotNumbers();
-  if (!slots) {
-    return std::unexpected(slots.error());
-  }
-  std::vector<std::string> names;
-  std::vector<uint16_t> active_slots;
-  for (const auto& target : targets) {
-    // Each item must be an enabled, unique upgrade with a valid slot.
-    auto definition = definitions.Find(target.subclass_id);
+  std::vector<Ability> items;
+  for (const auto& ability : *owned) {
+    const auto definition = definitions_.Find(ability.subclass_id);
     if (!definition) {
       return std::unexpected(definition.error());
     }
-    if (definition->disabled || !definition->name.starts_with("upgrade_")) {
-      return std::unexpected("replay item is not an enabled upgrade definition");
+    if (definition->IsItem()) {
+      items.push_back(ability);
     }
-    if (std::find(names.begin(), names.end(), definition->name) != names.end()) {
-      return std::unexpected("duplicate replay item definition");
-    }
-    if (target.slot && *target.slot != slots->unbound) {
-      if (!slots->IsActiveItem(*target.slot)) {
-        return std::unexpected("invalid replay item slot");
-      }
-      if (!functions.swap_slots) {
-        return std::unexpected("engine item slot swap is unavailable");
-      }
-      if (std::find(active_slots.begin(), active_slots.end(), *target.slot) != active_slots.end()) {
-        return std::unexpected("duplicate replay active item slot");
-      }
-      active_slots.push_back(*target.slot);
-    }
-    names.push_back(std::move(definition->name));
   }
+  return items;
+}
 
-  // Read the located pawn's items.
-  const auto here = Locate(slot);
-  if (!here) {
-    return std::unexpected(here.error());
-  }
-  const auto read_items = [&]() -> std::expected<std::vector<Ability>, std::string> {
-    // Keep the owned abilities that are items.
-    auto owned = PinnedAbilities(slot, *here);
-    if (!owned) {
-      return std::unexpected(owned.error());
-    }
-    std::vector<Ability> items;
-    for (const auto& ability : *owned) {
-      auto definition = definitions.Find(ability.subclass_id);
-      if (!definition) {
-        return std::unexpected(definition.error());
-      }
-      if (definition->name.starts_with("upgrade_")) {
-        items.push_back(ability);
-      }
-    }
-    return items;
-  };
-  auto items = read_items();
+std::expected<void, std::string> PawnObserver::ItemChange::Remove(const Ability& item) {
+  // Find the item again.
+  auto items = Items();
   if (!items) {
     return std::unexpected(items.error());
   }
-
-  // Remove each item no target keeps, and each whose low word differs.
-  std::vector<uint32_t> kept;
-  std::vector<Ability> removals;
-  for (const auto& item : *items) {
-    const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& t) {
-      return t.subclass_id == item.subclass_id;
-    });
-    if (target == targets.end() ||
-        std::find(kept.begin(), kept.end(), item.subclass_id) != kept.end()) {
-      removals.push_back(item);
-    } else if ((item.upgrade_info & 0xffff) != (target->upgrade_info & 0xffff)) {
-      // Only a fresh grant sets the packed low word; replace the item.
-      removals.push_back(item);
-    } else {
-      kept.push_back(item.subclass_id);
-    }
+  const auto found = std::ranges::find(*items, item.handle, &Ability::handle);
+  if (found == items->end() || found->subclass_id != item.subclass_id) {
+    return std::unexpected("item changed before removal");
   }
-  for (const auto& removal : removals) {
-    // Find the item again.
-    items = read_items();
-    if (!items) {
-      return std::unexpected(items.error());
-    }
-    const auto found = std::find_if(items->begin(), items->end(), [&](const auto& item) {
-      return item.handle == removal.handle && item.subclass_id == removal.subclass_id;
-    });
-    if (found == items->end()) {
-      return std::unexpected("item changed before removal");
-    }
-    auto* identity = IdentityOfHandle(here->entity_list, found->handle);
-    if (!identity) {
-      return std::unexpected("item expired before removal");
-    }
-
-    // Remove it and check that it left.
-    functions.remove(static_cast<unsigned char*>(here->pawn) + ability_layout_->component,
-                     InstanceOf(identity), 0);
-    items = read_items();
-    if (!items) {
-      return std::unexpected(items.error());
-    }
-    if (std::any_of(items->begin(), items->end(),
-                    [&](const auto& item) { return item.handle == removal.handle; })) {
-      return std::unexpected("engine item removal did not change the loadout");
-    }
+  void* entity = pawn_.Entity(item.handle);
+  if (!entity) {
+    return std::unexpected("item expired before removal");
   }
 
-  // Grant each missing target and apply its upgrades.
-  for (size_t i = 0; i < targets.size(); ++i) {
-    // Grant the item unless it is owned.
-    items = read_items();
+  // Remove it and check that it left.
+  functions_.remove(pawn_.Component(), entity, 0);
+  items = Items();
+  if (!items) {
+    return std::unexpected(items.error());
+  }
+  if (std::ranges::contains(*items, item.handle, &Ability::handle)) {
+    return std::unexpected("engine item removal did not change the loadout");
+  }
+  return {};
+}
+
+std::expected<PawnObserver::Ability, std::string> PawnObserver::ItemChange::Grant(
+    const ItemTarget& target, const std::string& name) {
+  // Grant the item unless it is owned.
+  auto items = Items();
+  if (!items) {
+    return std::unexpected(items.error());
+  }
+  if (!std::ranges::contains(*items, target.subclass_id, &Ability::subclass_id)) {
+    // The returned pointer is borrowed engine storage. Ownership readback,
+    // rather than that pointer, determines whether the grant took effect.
+    // The upgrade value's low word holds the initial upgrade bits and its
+    // high dword the packed low word of m_nUpgradeInfo.
+    const uint64_t upgrade =
+        uint64_t{UpgradeLowWord(target.upgrade_info)} << 32 | UpgradeBits(target.upgrade_info);
+    functions_.add(pawn_.Pawn(), name.c_str(), upgrade, nullptr);
+    items = Items();
     if (!items) {
       return std::unexpected(items.error());
-    }
-    const auto matches = [&](const auto& item) {
-      return item.subclass_id == targets[i].subclass_id;
-    };
-    if (std::none_of(items->begin(), items->end(), matches)) {
-      // The returned pointer is borrowed engine storage. Ownership readback,
-      // rather than that pointer, determines whether the grant took effect.
-      // The upgrade value's low word holds the initial upgrade bits and its
-      // high dword the packed low word of m_nUpgradeInfo.
-      const uint64_t upgrade =
-          (uint64_t{targets[i].upgrade_info & 0xffffu} << 32) | (targets[i].upgrade_info >> 16);
-      functions.add(here->pawn, names[i].c_str(), upgrade, nullptr);
-      items = read_items();
-      if (!items) {
-        return std::unexpected(items.error());
-      }
-    }
-
-    // Then apply its upgrades.
-    if (std::count_if(items->begin(), items->end(), matches) != 1) {
-      return std::unexpected("engine item grant did not produce one owned item");
-    }
-    const auto& item = *std::find_if(items->begin(), items->end(), matches);
-    const AbilityUpgrade upgrade{item.subclass_id, item.slot, targets[i].upgrade_info};
-    auto applied = ApplyAbilityUpgrades(slot, std::span(&upgrade, 1), functions.set_bits);
-    if (!applied) {
-      return applied;
     }
   }
+  if (std::ranges::count(*items, target.subclass_id, &Ability::subclass_id) != 1) {
+    return std::unexpected("engine item grant did not produce one owned item");
+  }
+  return *std::ranges::find(*items, target.subclass_id, &Ability::subclass_id);
+}
 
-  // Move each item to its target slot.
-  for (const auto& target : targets) {
-    // Find each slotted item.
-    if (!target.slot) {
-      continue;
-    }
-    items = read_items();
-    if (!items) {
-      return std::unexpected(items.error());
-    }
-    const auto found = std::find_if(items->begin(), items->end(), [&](const auto& item) {
-      return item.subclass_id == target.subclass_id;
-    });
-    if (found == items->end()) {
-      return std::unexpected("item disappeared before slot restoration");
-    }
-
-    // Swap it into its slot unless it is there.
-    if (found->slot == *target.slot) {
-      continue;
-    }
-    if (!slots->IsActiveItem(found->slot) || *target.slot == slots->unbound) {
-      return std::unexpected("item active/passive slot class differs from replay");
-    }
-    const auto handle = found->handle;
-    functions.swap_slots(static_cast<unsigned char*>(here->pawn) + ability_layout_->component,
-                         found->slot, *target.slot);
-
-    // Check that the swap held.
-    items = read_items();
-    if (!items) {
-      return std::unexpected(items.error());
-    }
-    if (std::none_of(items->begin(), items->end(), [&](const auto& item) {
-          return item.handle == handle && item.subclass_id == target.subclass_id &&
-                 item.slot == *target.slot;
-        })) {
-      return std::unexpected("engine item slot swap did not persist");
-    }
+std::expected<void, std::string> PawnObserver::ItemChange::Place(const ItemTarget& target) {
+  // Leave an item that has no slot to take or is there already.
+  if (!target.slot) {
+    return {};
+  }
+  auto items = Items();
+  if (!items) {
+    return std::unexpected(items.error());
+  }
+  const auto found = std::ranges::find(*items, target.subclass_id, &Ability::subclass_id);
+  if (found == items->end()) {
+    return std::unexpected("item disappeared before slot restoration");
+  }
+  if (found->slot == *target.slot) {
+    return {};
   }
 
-  // Confirm the final loadout.
-  items = read_items();
+  // Swap it into its slot and check that the swap held.
+  const auto& slots = pawn_.Layout().slots;
+  if (!slots.IsActiveItem(found->slot) || *target.slot == slots.unbound) {
+    return std::unexpected("item active/passive slot class differs from replay");
+  }
+  const auto handle = found->handle;
+  functions_.swap_slots(pawn_.Component(), found->slot, *target.slot);
+  items = Items();
+  if (!items) {
+    return std::unexpected(items.error());
+  }
+  if (std::ranges::none_of(*items, [&](const auto& item) {
+        return item.handle == handle && item.subclass_id == target.subclass_id &&
+               item.slot == *target.slot;
+      })) {
+    return std::unexpected("engine item slot swap did not persist");
+  }
+  return {};
+}
+
+std::expected<void, std::string> PawnObserver::ItemChange::Confirm(
+    std::span<const ItemTarget> targets) const {
+  const auto items = Items();
   if (!items) {
     return std::unexpected(items.error());
   }
@@ -423,7 +432,7 @@ std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
     return std::unexpected("restored item count differs");
   }
   for (const auto& target : targets) {
-    if (std::count_if(items->begin(), items->end(), [&](const auto& item) {
+    if (std::ranges::count_if(*items, [&](const auto& item) {
           return item.subclass_id == target.subclass_id &&
                  item.upgrade_info == target.upgrade_info &&
                  (!target.slot || item.slot == *target.slot);
@@ -432,6 +441,64 @@ std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
     }
   }
   return {};
+}
+
+std::expected<void, std::string> PawnObserver::ReconcileItems(int32_t slot,
+                                                              std::span<const ItemTarget> targets,
+                                                              const AbilityDefinitions& definitions,
+                                                              const ItemFunctions& functions) {
+  // Check the functions and every target.
+  if (!functions.add || !functions.remove || !functions.set_bits) {
+    return std::unexpected("engine item functions are unavailable");
+  }
+  if (targets.size() > kMaxItems) {
+    return std::unexpected("too many replay items");
+  }
+  const auto slots = SlotNumbers();
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
+  const auto names = CheckItems(targets, definitions, *slots, functions.swap_slots != nullptr);
+  if (!names) {
+    return std::unexpected(names.error());
+  }
+
+  // Remove each item no target keeps.
+  const auto here = Locate(slot);
+  if (!here) {
+    return std::unexpected(here.error());
+  }
+  ItemChange change(HeldPawn(*this, slot, *here), definitions, functions);
+  const auto items = change.Items();
+  if (!items) {
+    return std::unexpected(items.error());
+  }
+  for (const auto& item : Replaced(*items, targets)) {
+    if (auto removed = change.Remove(item); !removed) {
+      return removed;
+    }
+  }
+
+  // Grant each missing target and apply its upgrades.
+  for (size_t i = 0; i < targets.size(); ++i) {
+    const auto item = change.Grant(targets[i], (*names)[i]);
+    if (!item) {
+      return std::unexpected(item.error());
+    }
+    const AbilityUpgrade upgrade{item->subclass_id, item->slot, targets[i].upgrade_info};
+    if (auto applied = ApplyAbilityUpgrades(slot, std::span(&upgrade, 1), functions.set_bits);
+        !applied) {
+      return applied;
+    }
+  }
+
+  // Move each item to its target slot, once every item is there.
+  for (const auto& target : targets) {
+    if (auto placed = change.Place(target); !placed) {
+      return placed;
+    }
+  }
+  return change.Confirm(targets);
 }
 
 }  // namespace modlock::gameinterop

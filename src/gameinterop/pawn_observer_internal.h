@@ -5,6 +5,7 @@
 #include <expected>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "modlock/gameinterop/pawn_observer.h"
 
@@ -76,6 +77,38 @@ std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabl
 // ResolveAbilityLayout resolves the ability fields the observer reads and
 // writes through the game's schema system.
 std::expected<AbilityLayout, std::string> ResolveAbilityLayout();
+
+// HeldPawn is a pawn held through several native calls. A call can change its
+// abilities or lose the pawn, so each reading finds the same pawn again, and
+// no entity pointer is kept across a call.
+class PawnObserver::HeldPawn {
+ public:
+  HeldPawn(PawnObserver& observer, int32_t slot, const Located& here)
+      : observer_(observer), slot_(slot), here_(here) {}
+
+  // Abilities reads the abilities and items the pawn owns now.
+  std::expected<std::vector<Ability>, std::string> Abilities() const {
+    return observer_.PinnedAbilities(slot_, here_);
+  }
+
+  // Entity returns the live entity of an ability, or null.
+  void* Entity(uint32_t handle) const { return EntityOfHandle(here_.entity_list, handle); }
+
+  void* Pawn() const { return here_.pawn; }
+
+  // Component returns the pawn's ability component, which the game's own
+  // ability calls take.
+  void* Component() const {
+    return static_cast<unsigned char*>(here_.pawn) + observer_.ability_layout_->component;
+  }
+
+  const AbilityLayout& Layout() const { return *observer_.ability_layout_; }
+
+ private:
+  PawnObserver& observer_;
+  int32_t slot_;
+  Located here_;
+};
 
 // PrepareUpgradeBonuses locates the upgrade bonus modifier's layout ahead of
 // its first use, since locating it costs a frame.
