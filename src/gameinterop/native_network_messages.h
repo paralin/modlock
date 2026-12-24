@@ -55,11 +55,9 @@ inline constexpr int16_t kPingWheelMessageId = 312;
 inline constexpr int16_t kQuickResponseMessageId = 315;
 inline constexpr int16_t kAbilityPingMessageId = 331;
 
-// The net messages that query a client's console variable and carry its
-// answer: svc_GetCvarValue (CSVCMsg_GetCvarValue) and clc_RespondCvarValue
-// (CCLCMsg_RespondCvarValue).
+// svc_GetCvarValue (CSVCMsg_GetCvarValue), the net message that queries a
+// client's console variable. The client's answer is known by its class.
 inline constexpr int16_t kGetCvarValueMessageId = 58;
-inline constexpr int16_t kRespondCvarValueMessageId = 25;
 
 // net_SetConVar (CNETMsg_SetConVar) sets a client's replicated console
 // variables. A client accepts it for any variable flagged replicated,

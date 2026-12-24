@@ -56,7 +56,7 @@ std::optional<modlock::StaminaEvidence> StaminaEvidenceTracker::Bind(
     const std::optional<PawnObserver::Sample>& sample) {
   // Without an identified pawn there is nothing to bind.
   if (!sample || sample->steam_id == 0 || sample->pawn_handle == 0 ||
-      sample->pawn_handle == 0xffffffff) {
+      sample->pawn_handle == kInvalidEHandleIndex) {
     identity_.reset();
     ResetHeadshots();
     return std::nullopt;

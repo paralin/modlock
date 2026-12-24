@@ -30,7 +30,6 @@ safetyhook::InlineHook* g_hook = nullptr;
 
 // Rate-safety counters: the only mutable state the observation carries.
 size_t g_lines_emitted = 0;
-size_t g_line_budget = 256;
 bool g_overflow_logged = false;
 
 // OverflowMarker emits the single typed overflow marker once the budget is
@@ -49,7 +48,7 @@ void LogLine(const char* text) {
   if (g_overflow_logged) {
     return;
   }
-  if (g_lines_emitted >= g_line_budget) {
+  if (g_lines_emitted >= SetPawnObservation::kDefaultLineBudget) {
     OverflowMarker();
     return;
   }

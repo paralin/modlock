@@ -30,8 +30,8 @@ namespace modlock::gameinterop {
 // marker is emitted and further calls are logged no further. Every line is
 // flushed immediately, so evidence survives a crash or kill.
 //
-// The hook is default-off: Install is only called when MODLOCK_SETPAWN_OBSERVE
-// is explicitly enabled (host_app main.cc).
+// The hook is default-off: a host asks for it through
+// EngineHost::ObservePawnAssignment.
 //
 // Any install failure (module not mapped, signature unresolved, hook refused)
 // is fail-closed: the host runs on with observation disabled and a named
@@ -49,7 +49,7 @@ class MODLOCK_API SetPawnObservation {
   SetPawnObservation(const SetPawnObservation&) = delete;
   SetPawnObservation& operator=(const SetPawnObservation&) = delete;
 
-  // LineBudget is the maximum number of SetPawn lines this hook will emit.
+  // kDefaultLineBudget is how many SetPawn lines the hook emits before it stops.
   static constexpr size_t kDefaultLineBudget = 256;
 
  private:

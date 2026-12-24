@@ -16,10 +16,6 @@
 namespace modlock::gameinterop {
 namespace {
 
-// kIdentityClass is CEntityIdentity::m_pClass, the CEntityClass of the
-// entity's designer name.
-constexpr size_t kIdentityClass = 0x08;
-
 // kAbilityClass is the schema class every hero ability and item derives from.
 constexpr std::string_view kAbilityClass = "CCitadelBaseAbility";
 
