@@ -1,0 +1,37 @@
+[
+  {
+    "name": "The visible pair: restore writes visible true, which keeps a panel the game shows by class drawn after the class goes",
+    "replace": [["Layer == Design = \"layer\"", "Layer == FALSE"]],
+    "expect": "Exact"
+  },
+  {
+    "name": "Restore to null: a value the game wrote inline before the hide is lost",
+    "replace": [["ELSE Before(mark)", "ELSE \"none\""]],
+    "expect": "Exact"
+  },
+  {
+    "name": "Record once: a value the game writes while the panel is hidden is lost",
+    "replace": [
+      [
+        "ELSE IF inline # \"collapse\" THEN inline\n                  ELSE IF mark = \"unmarked\"",
+        "ELSE IF mark = \"unmarked\" /\\ inline # \"collapse\" THEN inline\n                  ELSE IF mark = \"unmarked\""
+      ]
+    ],
+    "expect": "Recorded"
+  },
+  {
+    "name": "Record on every panel: a script's inline value from before the hide is written back on a panel drawn by sheets",
+    "replace": [["BySheets == sheets", "BySheets == FALSE"]],
+    "expect": "Handed"
+  },
+  {
+    "name": "Sheets for every panel: an inline value the game wrote before the hide is lost",
+    "replace": [["BySheets == sheets", "BySheets == TRUE"]],
+    "expect": "Exact"
+  },
+  {
+    "name": "Clear to null alone: a panel whose sheets name no visibility keeps the guard's collapse after the restore",
+    "replace": [["Through == TRUE", "Through == FALSE"]],
+    "expect": "Handed"
+  }
+]

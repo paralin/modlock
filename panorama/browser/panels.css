@@ -1,0 +1,329 @@
+/* Panorama layout approximated with CSS for DomPanel, the browser stand-in for
+   game panels. A page that draws DomPanels links this sheet. */
+
+.p {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  flex-shrink: 0;
+  /* A panel that ignores hits still passes them to its children, as in
+     Panorama, so each panel sets its own instead of inheriting its parent's. */
+  pointer-events: auto;
+}
+
+.p-Label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  /* Panorama sets a line from the font's metrics, floored to whole pixels;
+     dom.ts sets the ratio for each font family. */
+  line-height: round(down, calc(var(--line-ratio, 1.2) * 1em), 1px);
+}
+
+.p-Button {
+  cursor: pointer;
+  outline: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* A panel that ignores its parent's flow sits on top of it, at its x/y
+   offsets and margins, and does not take a slot in flow-children. */
+.ignore-parent-flow {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.no-hit,
+.no-hit-children * {
+  pointer-events: none;
+}
+
+.disabled {
+  cursor: default;
+}
+
+/* A label holds only text; as a block its overflow can end in an ellipsis. */
+.p-Label.flow-none {
+  display: block;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shrink {
+  overflow: hidden;
+}
+
+/* Without a flow direction, children overlap at their alignment. */
+.flow-none {
+  display: grid;
+  /* minmax keeps an overflowing child from growing the screen. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.flow-none > .p {
+  grid-area: 1 / 1;
+  justify-self: start;
+  align-self: start;
+}
+.flow-none > [data-ha='center'] {
+  justify-self: center;
+}
+.flow-none > [data-ha='right'] {
+  justify-self: end;
+}
+.flow-none > [data-va='center'] {
+  align-self: center;
+}
+.flow-none > [data-va='bottom'] {
+  align-self: end;
+}
+
+.flow-down,
+.flow-down-wrap {
+  display: flex;
+  flex-direction: column;
+}
+.flow-down > .p {
+  align-self: flex-start;
+}
+.flow-down > [data-ha='center'] {
+  align-self: center;
+}
+.flow-down > [data-ha='right'] {
+  align-self: flex-end;
+}
+
+.flow-right,
+.flow-right-wrap {
+  display: flex;
+  flex-direction: row;
+}
+.flow-right-wrap {
+  flex-wrap: wrap;
+}
+.flow-right > .p,
+.flow-right-wrap > .p {
+  align-self: flex-start;
+}
+.flow-right > [data-va='center'],
+.flow-right-wrap > [data-va='center'] {
+  align-self: center;
+}
+.flow-right > [data-va='bottom'],
+.flow-right-wrap > [data-va='bottom'] {
+  align-self: flex-end;
+}
+
+/* flow-children: up stacks the first child at the bottom, later ones above. */
+.flow-up,
+.flow-up-wrap {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.flow-up-wrap {
+  flex-wrap: wrap;
+}
+.flow-up > .p,
+.flow-up-wrap > .p {
+  align-self: flex-start;
+}
+.flow-up > [data-ha='center'],
+.flow-up-wrap > [data-ha='center'] {
+  align-self: center;
+}
+.flow-up > [data-ha='right'],
+.flow-up-wrap > [data-ha='right'] {
+  align-self: flex-end;
+}
+
+/* flow-children: left stacks the first child at the right, later ones to the left. */
+.flow-left,
+.flow-left-wrap {
+  display: flex;
+  flex-direction: row-reverse;
+}
+.flow-left-wrap {
+  flex-wrap: wrap;
+}
+.flow-left > .p,
+.flow-left-wrap > .p {
+  align-self: flex-start;
+}
+.flow-left > [data-va='center'],
+.flow-left-wrap > [data-va='center'] {
+  align-self: center;
+}
+.flow-left > [data-va='bottom'],
+.flow-left-wrap > [data-va='bottom'] {
+  align-self: flex-end;
+}
+
+.flow-right > .grow-width,
+.flow-left > .grow-width,
+.flow-down > .grow-height,
+.flow-up > .grow-height {
+  flex: var(--grow) 1 0;
+}
+.flow-right > .grow-height,
+.flow-left > .grow-height,
+.flow-down > .grow-width,
+.flow-up > .grow-width,
+.flow-none > .grow-width,
+.flow-none > .grow-height {
+  flex: none;
+}
+.flow-down > .grow-width,
+.flow-up > .grow-width,
+.flow-none > .grow-width {
+  width: 100%;
+}
+.flow-right > .grow-height,
+.flow-left > .grow-height,
+.flow-none > .grow-height {
+  height: 100%;
+}
+
+/* An image fills its box the way Panorama scales an Image panel by default. */
+.p-Image {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* A hero image stands in as a framed box with the hero's id, since the
+   preview has no hero portraits. */
+.p-CitadelHeroImage {
+  display: grid;
+  place-items: center;
+  background: #2a2f36;
+  color: #9aa3ad;
+  font-size: 11px;
+}
+.p-CitadelHeroImage::after {
+  content: attr(data-hero);
+}
+
+/* An avatar or user name stands in as a box with the account's id, since
+   the preview has no Steam pictures or names. */
+.p-CitadelAvatarImage,
+.p-CitadelUserName {
+  display: grid;
+  place-items: center;
+  background: #2a2f36;
+  color: #9aa3ad;
+  font-size: 11px;
+}
+.p-CitadelAvatarImage::after,
+.p-CitadelUserName::after {
+  content: attr(data-account);
+}
+
+/* Inputs draw on the page's own form controls, in the game's dark look. */
+.p-TextEntry,
+.p-NumberEntry,
+.p-DropDown,
+.p-ToggleButton {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid #ffffff33;
+  border-radius: 4px;
+  background: #00000080;
+  color: #ffffff;
+  font: inherit;
+}
+.p-ToggleButton[aria-pressed='true'] {
+  background: #3a7a4f;
+}
+
+/* A number entry is a text field beside stacked + and - buttons, as the
+   game draws it. The wrapper holds both, so it drops the input padding. */
+.p-NumberEntry {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  padding: 0;
+  min-height: 0;
+}
+.p-NumberEntryField {
+  box-sizing: border-box;
+  width: 48px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.p-NumberEntryButtons {
+  display: flex;
+  flex-flow: column nowrap;
+  border-left: 1px solid #ffffff33;
+}
+.p-NumberEntryStep {
+  flex: 1 1 0;
+  min-width: 16px;
+  padding: 0 3px;
+  border: 0;
+  background: #ffffff14;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.p-NumberEntryStep + .p-NumberEntryStep {
+  border-top: 1px solid #ffffff33;
+}
+.p-Slider {
+  accent-color: #efd71a;
+}
+
+/* A context menu sits over the page under ContextMenuManager, above the
+   layer that takes the click outside it. Its look is on ContextMenuBody, the
+   class of its Contents panel, so a mod rule on #Contents overrides it and
+   no other panel with that id, such as a tooltip's, picks it up. */
+[data-id='ContextMenuManager'] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+}
+.ContextMenuDismiss {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+/* The manager lays its children out as flow-none, whose start alignment
+   shrinks a child to its content. This layer has no content, so it would
+   take no space and the outside click would fall through to the page.
+   Stretch it over the manager, under the menu. */
+.flow-none > .ContextMenuDismiss {
+  justify-self: stretch;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+.p-ContextMenuScript,
+.SimpleContextMenu {
+  pointer-events: auto;
+}
+.p-ContextMenuScript {
+  z-index: 1;
+}
+.ContextMenuBody {
+  min-width: 160px;
+  padding: 4px 0;
+  background: #1c2026;
+  border: 1px solid #ffffff33;
+  box-shadow: 0 8px 24px #00000080;
+}

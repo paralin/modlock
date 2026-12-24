@@ -1,0 +1,68 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
+// Draws what a camera sees of the lit scene, each surface in its one color.
+layout(push_constant, scalar) uniform Push {
+  Job job;
+  uint first;
+  uint count;
+  uint samples;
+  uint width;
+  vec3 eye;
+  uint height;
+  vec3 forward;
+  float slope;   // the tangent of half the vertical field of view
+  vec3 right;
+  vec3 up;
+};
+
+// sent returns the light a lightmapped point sends out, blended between the
+// four texels around it that lie on its chart's surface.
+vec3 sent(Triangle t, vec2 at) {
+  vec2 corner = at - 0.5;
+  ivec2 base = ivec2(floor(corner));
+  vec2 part = corner - vec2(base);
+  vec3 total = vec3(0.0);
+  float weight = 0.0;
+  for (int k = 0; k < 4; k++) {
+    ivec2 o = ivec2(k & 1, k >> 1);
+    ivec2 p = clamp(base + o, ivec2(0), ivec2(job.width - 1u));
+    uint texel = job.atlas.at[uint(p.y) * job.width + uint(p.x)];
+    if (texel == NONE) continue;
+    float w = (o.x == 1 ? part.x : 1.0 - part.x) * (o.y == 1 ? part.y : 1.0 - part.y) + 1e-4;
+    total += unpackShared(job.radiosity.at[texel]) * w;
+    weight += w;
+  }
+  return weight > 0.0 ? total / weight : vec3(0.0);
+}
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= count) return;
+  i += first;
+  vec2 pixel = vec2(i % width, i / width);
+  vec3 total = vec3(0.0);
+  for (uint n = 0; n < samples; n++) {
+    // Aim a ray through the pixel.
+    vec2 p = (pixel + sequence(hash(i), n)) / vec2(width, height) * 2.0 - 1.0;
+    vec3 toward = normalize(forward + right * p.x * slope * float(width) / float(height) - up * p.y * slope);
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, accelerationStructureEXT(job.scene), gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT,
+      0xff, eye, 1.0, toward, 1e6);
+    while (rayQueryProceedEXT(ray)) {}
+    if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT) {
+      total += job.sky;
+      continue;
+    }
+
+    // Read the light its surface sends out.
+    Triangle t = job.triangles.at[rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
+    vec2 b = rayQueryGetIntersectionBarycentricsEXT(ray, true);
+    total += unpackShared(t.emission);
+    total += t.texel != NONE ? unpackShared(job.radiosity.at[t.texel])
+      : sent(t, t.uv[0] * (1.0 - b.x - b.y) + t.uv[1] * b.x + t.uv[2] * b.y);
+  }
+  total /= float(samples);
+  for (int c = 0; c < 3; c++) job.probes.at[i * 3u + uint(c)] = total[c];
+}
