@@ -4,6 +4,8 @@
 // uniforms, filled in as the textures load.
 import * as THREE from 'three'
 import {
+  type CubemapFog,
+  type GradientFog,
   type Light,
   Light_Kind,
   type ProbeVolume,
@@ -119,12 +121,122 @@ export function skyUniforms(sky: Sky | undefined) {
   }
 }
 
+// skyFogUniforms returns the uniforms of the fog that takes the sky's colors:
+// its sky, its distances and power, and its height and power.
+function skyFogUniforms(fog: CubemapFog | undefined) {
+  const sky = skyUniforms(fog?.sky)
+  const start = fog?.start ?? 0
+  return {
+    s2Mist: sky.faces,
+    s2MistColor: sky.color,
+    s2MistTurn: sky.turn,
+    s2MistRange: {
+      value: new THREE.Vector4(
+        start,
+        Math.max(fog?.end ?? 0, start + 1),
+        fog?.falloff ?? 1,
+        fog?.blur ?? 0,
+      ),
+    },
+    s2MistHeight: {
+      value: new THREE.Vector3(
+        fog?.heightStart ?? 0,
+        fog?.heightWidth ?? 0,
+        fog?.heightFalloff ?? 1,
+      ),
+    },
+  }
+}
+
+// plainFogUniforms returns the uniforms of the fog of one color: its color and
+// opacity, its distances and power, and its heights and power.
+function plainFogUniforms(fog: GradientFog | undefined) {
+  const [r = 0, g = 0, b = 0] = fog?.color ?? []
+  const start = fog?.start ?? 0
+  return {
+    s2Haze: { value: new THREE.Vector4(r, g, b, fog?.opacity ?? 0) },
+    s2HazeRange: {
+      value: new THREE.Vector3(
+        start,
+        Math.max(fog?.end ?? 0, start + 1),
+        fog?.falloff ?? 1,
+      ),
+    },
+    s2HazeHeight: {
+      value: new THREE.Vector3(
+        fog?.bottom ?? 0,
+        fog?.top ?? 0,
+        fog?.verticalFalloff ?? 1,
+      ),
+    },
+  }
+}
+
+// mapUniforms returns the uniforms of a map's light, over the packed table.
+// space is the group that places the map. Every texture is a stand-in.
+function mapUniforms(
+  world: World,
+  table: THREE.DataTexture,
+  space: THREE.Object3D,
+) {
+  // Read the transforms between three.js's world and the game's.
+  space.updateWorldMatrix(true, false)
+  const source = space.matrixWorld.clone().invert()
+  const turn = new THREE.Matrix3().setFromMatrix4(space.matrixWorld)
+
+  // The sky lights a surface no volume reaches, and stands in for the
+  // reflections of a map without any.
+  const [u = 1, v = 1] = world.lighting?.uvScale ?? []
+  const sky = skyUniforms(world.sky)
+  return {
+    s2Source: { value: source },
+    s2World: { value: turn },
+    s2Table: { value: table },
+    s2Irradiance: { value: texel(0, 0, 0, 255) as THREE.Texture },
+    s2Direction: { value: texel(128, 128, 128, 255) as THREE.Texture },
+    s2Shadows: { value: texel(0, 0, 0, 0) as THREE.Texture },
+    s2LightmapScale: { value: new THREE.Vector2(u, v) },
+    s2ProbeLight: { value: layered() as THREE.Texture },
+    s2ProbeShadow: { value: layered() as THREE.Texture },
+    s2Cubes: { value: layered() as THREE.Texture },
+    s2Sky: sky.faces,
+    s2SkyColor: sky.color,
+    s2SkyTurn: sky.turn,
+    ...skyFogUniforms(world.cubemapFog),
+    ...plainFogUniforms(world.gradientFog),
+  }
+}
+
+// mapDefines leaves out of the shader what a map lacks and what a GPU that
+// reads only units textures at once has no room for.
+function mapDefines(world: World, units: number): Record<string, string> {
+  // Count the table's rows.
+  const { lighting, probes } = world
+  const defines: Record<string, string> = {
+    S2_LIGHTS: String(world.lights?.length ?? 0),
+    S2_VOLUMES: String(probes?.volumes?.length ?? 0),
+  }
+
+  // Turn on each part the map has.
+  const rich = units >= leanUnits
+  const baked = !!lighting || !!probes?.irradiance
+  const flags: Record<string, boolean> = {
+    S2_PROBES: !!probes?.irradiance,
+    S2_CUBES: rich && !!probes?.cubemaps,
+    S2_SKY: rich && baked && !!world.sky,
+    S2_MIST: rich && !!world.cubemapFog,
+    S2_HAZE: !!world.gradientFog,
+  }
+  for (const [name, on] of Object.entries(flags)) if (on) defines[name] = ''
+  return defines
+}
+
 // MapLight holds the uniforms every surface of one map shares.
 export class MapLight {
   // defines fix, when a shader compiles, what the map has.
   readonly defines: Record<string, string>
 
-  readonly uniforms
+  readonly uniforms: ReturnType<typeof mapUniforms>
 
   constructor(
     world: World,
@@ -132,94 +244,22 @@ export class MapLight {
     space: THREE.Object3D,
     units: number,
   ) {
-    // Read the transforms between three.js's world and the game's.
-    const { lighting, probes, gradientFog: haze, cubemapFog: fog } = world
-    space.updateWorldMatrix(true, false)
-    const source = space.matrixWorld.clone().invert()
-    const turn = new THREE.Matrix3().setFromMatrix4(space.matrixWorld)
-
     // Pack the lights, brightest first, and the volumes into the table.
     const lights = [...(world.lights ?? [])].sort(
       (a, b) => luminance(b.color) - luminance(a.color),
     )
-    const volumes = probes?.volumes ?? []
+    const volumes = world.probes?.volumes ?? []
     const table = tableOf([...lights.map(lightRow), ...volumes.map(volumeRow)])
+    this.uniforms = mapUniforms(world, table, space)
+    this.defines = mapDefines(world, units)
+    this.load(world, textures)
+  }
 
-    // The sky lights a surface no volume reaches, and stands in for the
-    // reflections of a map without any.
-    const [u = 1, v = 1] = lighting?.uvScale ?? []
-    const sky = skyUniforms(world.sky)
-    const mist = skyUniforms(fog?.sky)
-    this.uniforms = {
-      s2Source: { value: source },
-      s2World: { value: turn },
-      s2Table: { value: table },
-      s2Irradiance: { value: texel(0, 0, 0, 255) as THREE.Texture },
-      s2Direction: { value: texel(128, 128, 128, 255) as THREE.Texture },
-      s2Shadows: { value: texel(0, 0, 0, 0) as THREE.Texture },
-      s2LightmapScale: { value: new THREE.Vector2(u, v) },
-      s2ProbeLight: { value: layered() as THREE.Texture },
-      s2ProbeShadow: { value: layered() as THREE.Texture },
-      s2Cubes: { value: layered() as THREE.Texture },
-      s2Sky: sky.faces,
-      s2SkyColor: sky.color,
-      s2SkyTurn: sky.turn,
-      s2Mist: mist.faces,
-      s2MistColor: mist.color,
-      s2MistTurn: mist.turn,
-      // The fogs' distances and powers, and their heights and powers.
-      s2MistRange: {
-        value: new THREE.Vector4(
-          fog?.start ?? 0,
-          Math.max(fog?.end ?? 0, (fog?.start ?? 0) + 1),
-          fog?.falloff ?? 1,
-          fog?.blur ?? 0,
-        ),
-      },
-      s2MistHeight: {
-        value: new THREE.Vector3(
-          fog?.heightStart ?? 0,
-          fog?.heightWidth ?? 0,
-          fog?.heightFalloff ?? 1,
-        ),
-      },
-      s2Haze: {
-        value: new THREE.Vector4(...hazeColor(haze?.color), haze?.opacity ?? 0),
-      },
-      s2HazeRange: {
-        value: new THREE.Vector3(
-          haze?.start ?? 0,
-          Math.max(haze?.end ?? 0, (haze?.start ?? 0) + 1),
-          haze?.falloff ?? 1,
-        ),
-      },
-      s2HazeHeight: {
-        value: new THREE.Vector3(
-          haze?.bottom ?? 0,
-          haze?.top ?? 0,
-          haze?.verticalFalloff ?? 1,
-        ),
-      },
-    }
-
-    // Leave out what the map lacks and what the GPU has no room for.
-    const rich = units >= leanUnits
-    const baked = !!lighting || !!probes?.irradiance
-    this.defines = {
-      S2_LIGHTS: String(lights.length),
-      S2_VOLUMES: String(volumes.length),
-    }
-    const flags: Record<string, boolean> = {
-      S2_PROBES: !!probes?.irradiance,
-      S2_CUBES: rich && !!probes?.cubemaps,
-      S2_SKY: rich && baked && !!world.sky,
-      S2_MIST: rich && !!fog,
-      S2_HAZE: !!haze,
-    }
-    for (const [name, on] of Object.entries(flags))
-      if (on) this.defines[name] = ''
-
-    // Swap each texture in as it loads.
+  // load swaps each of the map's own textures in as it loads.
+  private load(world: World, textures: TextureCache) {
+    // The lightmaps are flat atlases, and the rest have layers.
+    const { lighting, probes, sky, cubemapFog } = world
+    const { uniforms } = this
     const swap = (
       name: string | undefined,
       uniform: { value: THREE.Texture },
@@ -229,18 +269,16 @@ export class MapLight {
       const load = flat ? textures.lightmap(name) : textures.layers(name)
       swapIn(load, (texture) => (uniform.value = texture))
     }
+    swap(lighting?.irradiance, uniforms.s2Irradiance, true)
+    swap(lighting?.direction, uniforms.s2Direction, true)
+    swap(lighting?.shadows, uniforms.s2Shadows, true)
 
-    // The lightmaps are flat atlases.
-    swap(lighting?.irradiance, this.uniforms.s2Irradiance, true)
-    swap(lighting?.direction, this.uniforms.s2Direction, true)
-    swap(lighting?.shadows, this.uniforms.s2Shadows, true)
-
-    // The probe volumes, the cube maps and the skies have layers.
-    swap(probes?.irradiance, this.uniforms.s2ProbeLight)
-    swap(probes?.shadows, this.uniforms.s2ProbeShadow)
-    swap(probes?.cubemaps, this.uniforms.s2Cubes)
-    swap(world.sky?.texture, this.uniforms.s2Sky)
-    swap(fog?.sky?.texture, this.uniforms.s2Mist)
+    // The probe volumes, the cube maps and the skies.
+    swap(probes?.irradiance, uniforms.s2ProbeLight)
+    swap(probes?.shadows, uniforms.s2ProbeShadow)
+    swap(probes?.cubemaps, uniforms.s2Cubes)
+    swap(sky?.texture, uniforms.s2Sky)
+    swap(cubemapFog?.sky?.texture, uniforms.s2Mist)
   }
 
   // dispose frees the table; the texture cache owns the rest.
@@ -248,10 +286,6 @@ export class MapLight {
     this.uniforms.s2Table.value.dispose()
   }
 }
-
-// hazeColor is a fog's color as three numbers.
-const hazeColor = ([r = 0, g = 0, b = 0]: number[] = []) =>
-  [r, g, b] as [number, number, number]
 
 // cubeSampling is the shader's cube map lookup. The game stores a cube as six
 // faces, +x, -x, +y, -y, +z and -z in its own axes.
