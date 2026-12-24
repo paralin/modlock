@@ -10,6 +10,7 @@ import (
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/pkg/errors"
@@ -78,7 +79,7 @@ func WatchCommand(out *output.Printer) *cli.Command {
 
 			// Print the last batch again, if one is still saved.
 			watch := modpublish.NewPlaytestWatch(links, link, out.Playtest, func(lost error) {
-				fmt.Fprintf(os.Stderr, "%v; connecting again\n", lost)
+				fmt.Fprintf(os.Stderr, "%s; connecting again\n", plaintext.Text(lost.Error()))
 			})
 			if c.Bool("again") {
 				found, err := watch.Again()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/internal/fileretry"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/pkg/errors"
 )
 
@@ -56,8 +57,8 @@ func (l *Links) Redeem(ctx context.Context, origin, code string) (*Link, error) 
 		Origin:     origin,
 		Key:        answer.GetKey(),
 		Slug:       answer.GetSlug(),
-		ModName:    cleanLine(answer.GetModName()),
-		Repository: cleanLine(answer.GetRepository()),
+		ModName:    plaintext.Line(answer.GetModName()),
+		Repository: plaintext.Line(answer.GetRepository()),
 	}
 	if err := writePrivate(l.path(link.GetSlug(), linkSuffix), link); err != nil {
 		return nil, errors.Wrap(err, "save the link")

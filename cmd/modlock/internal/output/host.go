@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/profile"
 )
@@ -36,15 +37,15 @@ func (p *Printer) Host(event *control.HostEvent) {
 	case event.GetLeft() != nil && name != "":
 		p.Mark(Left, name+" left")
 	case event.GetChat() != nil:
-		p.Line(p.pad() + paint(p.color, bold, event.GetChat().GetName()+":") + " " + event.GetChat().GetText())
+		p.Line(p.pad() + paint(p.color, bold, plaintext.Line(event.GetChat().GetName())+":") + " " + plaintext.Line(event.GetChat().GetText()))
 	case event.GetStarted() != nil && event.GetStarted().GetReloaded():
 		p.Mark(Reloaded, event.GetStarted().GetMod()+" reloaded")
 	case event.GetStarted() != nil:
 		p.Mark(Done, event.GetStarted().GetMod()+" started")
 	case event.GetLog() != nil:
-		p.Line(p.pad() + paint(p.color, dim, "["+event.GetLog().GetMod()+"]") + " " + event.GetLog().GetText())
+		p.Line(p.pad() + paint(p.color, dim, "["+plaintext.Line(event.GetLog().GetMod())+"]") + " " + foreign(event.GetLog().GetText()))
 	case event.GetMessage() != nil:
-		p.Line(p.pad() + paint(p.color, dim, "["+event.GetMessage().GetMod()+"]") + " " + shown(event.GetMessage()))
+		p.Line(p.pad() + paint(p.color, dim, "["+plaintext.Line(event.GetMessage().GetMod())+"]") + " " + foreign(shown(event.GetMessage())))
 	case event.GetFailed() != nil:
 		p.failed(event.GetFailed().GetMod(), event.GetFailed().GetError())
 	case event.GetCalls() != nil:
@@ -54,7 +55,7 @@ func (p *Printer) Host(event *control.HostEvent) {
 	case event.GetSlowFrame() != nil:
 		p.slowFrame(event.GetSlowFrame())
 	case event.GetCommandFailed() != nil:
-		p.Mark(Warning, event.GetCommandFailed().GetLine()+": "+event.GetCommandFailed().GetReason())
+		p.Mark(Warning, plaintext.Line(event.GetCommandFailed().GetLine())+": "+event.GetCommandFailed().GetReason())
 	}
 }
 
@@ -79,7 +80,7 @@ func (p *Printer) called(result *control.ModCallResult) {
 		p.Mark(Failure, failure)
 	case len(result.GetPayload()) != 0:
 		for _, line := range strings.Split(strings.TrimRight(string(result.GetPayload()), "\n"), "\n") {
-			p.Line(p.pad() + line)
+			p.Line(p.pad() + plaintext.Text(line))
 		}
 	}
 }
@@ -101,7 +102,7 @@ func (p *Printer) slowFrame(slow *control.ModSlowFrame) {
 	samples := report.GetSamples()
 	for _, stack := range samples.GetStacks() {
 		line := fmt.Sprintf("%d of %d samples in %s", stack.GetSamples(), samples.GetTotal(), describeFrames(stack.GetFrames(), 4))
-		p.Line(p.pad() + "  " + paint(p.color, dim, line))
+		p.Line(p.pad() + "  " + paint(p.color, dim, plaintext.Line(line)))
 	}
 }
 
@@ -164,7 +165,7 @@ func (p *Printer) refused(calls *control.ModCalls) {
 }
 
 // name follows each player's name through joins and leaves, and returns the
-// name of the player who joined or left in event.
+// name of the player who joined or left in event, safe to print on one line.
 func (p *Printer) name(event *control.HostEvent) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -173,8 +174,9 @@ func (p *Printer) name(event *control.HostEvent) string {
 		if p.names == nil {
 			p.names = make(map[int32]string)
 		}
-		p.names[event.GetJoined().GetSlot()] = event.GetJoined().GetName()
-		return event.GetJoined().GetName()
+		name := plaintext.Line(event.GetJoined().GetName())
+		p.names[event.GetJoined().GetSlot()] = name
+		return name
 	case event.GetLeft() != nil:
 		name := p.names[event.GetLeft().GetSlot()]
 		delete(p.names, event.GetLeft().GetSlot())

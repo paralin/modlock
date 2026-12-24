@@ -16,6 +16,7 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/play"
 	"github.com/paralin/modlock/cmd/modlock/internal/published"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/project"
 )
@@ -112,7 +113,8 @@ func main() {
 	// Run the command.
 	ctx, args := cutStartArgs(ctx, app.Commands, flagsFirst(app.Commands, os.Args))
 	if err := app.RunContext(ctx, args); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		// The error may quote another PC, such as the host a join reached.
+		fmt.Fprintln(os.Stderr, plaintext.Text(err.Error()))
 		os.Exit(1)
 	}
 }
