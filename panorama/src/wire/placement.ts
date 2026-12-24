@@ -16,7 +16,7 @@ import type { Box, Measured } from '../draw.js'
 export const maxPlacementLine = 480
 
 /** placementTick is how often, in seconds, a follower reads the layout again. */
-export const placementTick = 0.25
+const placementTick = 0.25
 
 /**
  * placementCommands are the console commands that report a change of

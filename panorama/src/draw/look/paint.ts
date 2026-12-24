@@ -6,7 +6,8 @@
 
 import type { Drawn } from '../drawn.js'
 import type { Panel, Panorama } from '../panel.js'
-import { entryFocused, rest } from './style.js'
+import { rest } from './css.js'
+import { entryFocused } from './stock.js'
 
 /** refused holds the kinds of call the game refused, each logged once. */
 const refused = new Set<string>()

@@ -8,13 +8,14 @@ import type { RangeControl } from './input/range.js'
 import type { LayoutBindings } from './layout/binding.js'
 import type { Surface } from './menu.js'
 import type { Panel } from './panel.js'
-import type { Control, Cycling } from './look/style.js'
+import type { Control } from './look/spec.js'
+import type { Cycling } from './look/style.js'
 
 /**
  * Tip is what a node's panel shows under the pointer: nothing, its text, its
  * item's shop card or its ability's window.
  */
-export type Tip = '' | 'text' | 'item' | 'ability'
+type Tip = '' | 'text' | 'item' | 'ability'
 
 /**
  * Drawn is one node's panel, its parent, the properties it was made with as

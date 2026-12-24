@@ -9,6 +9,7 @@ import {
   type Range,
 } from '../../../src/wasm/ui/ui.pb.js'
 import type { LabelClocks } from './clock.js'
+import { soundOf } from './cues.js'
 import type { Drawn } from './drawn.js'
 import { isGated } from './gate.js'
 import type { Change, InputControls } from './input/controls.js'
@@ -26,13 +27,9 @@ import {
   takesPointer,
   type TimedLook,
 } from './plan.js'
-import {
-  layerOf,
-  type NodeLook,
-  resolveNode,
-  soundOf,
-  styleOf,
-} from './look/style.js'
+import { styleOf } from './look/css.js'
+import { specOf } from './look/spec.js'
+import { layerOf, lookOf, type NodeLook } from './look/style.js'
 import type { ModTimelines } from './timeline.js'
 
 /** Pass is one drawing of a mod's tree: its nodes, those drawn before and those drawn now. */
@@ -159,9 +156,11 @@ export class TreeDrawer {
 
   /** plan resolves what a node asks of its panel at a place. */
   private plan(mod: string, node: Node, place: Place): Plan {
+    // A root is always a plain panel, and the only node with sheets.
     const id = node.id ?? ''
     const kind = id === '' ? Kind.PANEL : (node.kind ?? Kind.PANEL)
-    const { spec, look } = resolveNode(kind, node, id, place.region, place.flow)
+    const spec = specOf(kind, node)
+    const look = lookOf(kind, node, spec, place.region, place.flow)
     return {
       id,
       kind,

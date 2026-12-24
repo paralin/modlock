@@ -3,17 +3,17 @@
 // calls the mod only after the final line completes the whole document.
 
 import type { DocumentInput } from '../../../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from '../look/button.js'
+import { buttonRest } from '../look/stock.js'
 import { base64Url, isNodeId, isSlug, utf8 } from '../../wire/text.js'
 import type { MenuHost } from '../menu.js'
 import type { Panel, Panorama } from '../panel.js'
 
 /** maxDocument is the byte limit for input and output, including newlines. */
-export const maxDocument = 262144
+const maxDocument = 262144
 
 /** documentProperties gives stock multiline entries one sentinel character
  * beyond the byte limit, so a pasted value cannot look valid after clipping. */
-export const documentProperties = { multiline: 'true', maxchars: '262145' }
+const documentProperties = { multiline: 'true', maxchars: '262145' }
 
 /** Form is one local draft and the host control lifetime that can accept it. */
 export interface Form {

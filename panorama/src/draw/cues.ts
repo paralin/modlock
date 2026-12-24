@@ -118,3 +118,8 @@ export class SoundCues {
     memory.playing = []
   }
 }
+
+/** soundOf returns a sound event's name, or nothing for a name the game cannot hold. */
+export function soundOf(sound: string | undefined): string {
+  return sound && /^[\w.-]{1,128}$/.test(sound) ? sound : ''
+}

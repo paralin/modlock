@@ -7,7 +7,7 @@ import { clamp, finite } from '../draw/number.js'
 import { base64Url, isNodeId, isSlug, utf8 } from './text.js'
 
 /** maxKey is the most bytes a list row's key holds. */
-export const maxKey = 64
+const maxKey = 64
 
 /** maxInput is the most text the host takes from an entry, in bytes. */
 const maxInput = 240

@@ -25,10 +25,10 @@ import {
 } from '../../../src/wasm/ui/ui.pb.js'
 
 /** MAX_WINDOW is the most rows one window request asks the host for. */
-export const MAX_WINDOW = 256
+const MAX_WINDOW = 256
 
 /** SCROLL_ROWS is the number of rows one wheel step moves a list. */
-export const SCROLL_ROWS = 3
+const SCROLL_ROWS = 3
 
 /** FALLBACK_ROWS is the viewport in rows of a list not yet laid out. */
 const FALLBACK_ROWS = 10
@@ -49,7 +49,7 @@ export type Window = (
  * Focus is the row a player focuses in one list: none, a place whose row the
  * renderer does not hold yet, or a held row's key and place.
  */
-export interface Focus {
+interface Focus {
   /** key is the focused row's key, or "" while no held row is focused. */
   key: string
   /** at is the focused row's place, or -1 for none. */
@@ -125,13 +125,13 @@ function placeholder(image: string): string | null {
 /**
  * Span is a run of row places: from first, up to but not including end.
  */
-export interface Span {
+interface Span {
   first: number
   end: number
 }
 
 /** visible returns the rows a list at scroll shows. */
-export function visible(
+function visible(
   total: number,
   height: number,
   offset: number,
@@ -154,7 +154,7 @@ function covers(outer: Span, inner: Span): boolean {
  * MAX_WINDOW. It returns null while they cover that margin, so the next rows
  * arrive before they scroll in, and a scroll waiting on the host asks once.
  */
-export function wanted(
+function wanted(
   total: number,
   held: Span,
   asked: Span,

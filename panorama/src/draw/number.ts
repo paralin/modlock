@@ -15,7 +15,7 @@ export function clamp(value: number, low: number, high: number): number {
  * Track is the bounds a slider or a range shares: min to max, and the step
  * between the values it stops at.
  */
-export interface Track {
+interface Track {
   min?: number
   max?: number
   step?: number
