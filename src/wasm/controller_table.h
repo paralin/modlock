@@ -104,6 +104,13 @@ class ControllerTable {
   // ApplyFrame applies one frame of stream's epoch.
   static void ApplyFrame(Stream& stream, const controllers::ControllerFrame& frame);
 
+  // KeepListed detaches every device frame does not list, or lists as removed.
+  static void KeepListed(Stream& stream, const controllers::ControllerFrame& frame);
+
+  // Keep replaces the kept state of state's device, and hands its presses and
+  // releases to every watcher.
+  static void Keep(Stream& stream, const controllers::ControllerState& state);
+
   // Drop forgets stream's copy and every unread edge.
   static void Drop(Stream& stream);
 
