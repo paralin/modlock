@@ -33,7 +33,9 @@ const (
 // through mod reloads until the process exits. Its mutex serializes opens;
 // per-store updates use Store.mu instead.
 type storeSet struct {
-	mu     sync.Mutex
+	// mu guards stores.
+	mu sync.Mutex
+	// stores maps each directory's absolute path to its store.
 	stores map[string]*Store
 }
 
@@ -49,7 +51,7 @@ func Open(dir string) (*Store, error) {
 
 // open returns the set's store of dir, opening and locking it first if the
 // set has none.
-func (set *storeSet) open(dir string) (_ *Store, err error) {
+func (set *storeSet) open(dir string) (*Store, error) {
 	// Return this process's store of dir if it has one.
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -74,33 +76,9 @@ func (set *storeSet) open(dir string) (_ *Store, err error) {
 	if err != nil {
 		return nil, err
 	}
-	var lock *os.File
-	defer func() {
-		if err != nil {
-			if lock != nil {
-				_ = lock.Close()
-			}
-			_ = root.Close()
-		}
-	}()
-
-	// Acquire the directory lock, or report the process currently holding it.
-	lock, err = openFile(root, abs, LockFile, os.O_RDWR|os.O_CREATE, privateMode)
+	lock, err := lockDir(root, abs)
 	if err != nil {
-		return nil, errors.Wrapf(err, "lock %s", abs)
-	}
-	if err := filelock.LockOpen(lock, true, false); err != nil {
-		if errors.Is(err, filelock.ErrLocked) {
-			return nil, errors.Errorf("another modlock keeps these records in %s: %s; stop it, then start this one again", abs, holder(root, abs))
-		}
-		return nil, errors.Wrapf(err, "lock %s", abs)
-	}
-
-	// Name this process for the next one by its ID and program name, never
-	// its arguments, which may carry a path or a token. Only the next modlock
-	// of the same user reads the name.
-	name := fmt.Sprintf("process %d, %s", os.Getpid(), filepath.Base(os.Args[0]))
-	if err := writeHolder(root, abs, name); err != nil {
+		_ = root.Close()
 		return nil, err
 	}
 
@@ -108,6 +86,37 @@ func (set *storeSet) open(dir string) (_ *Store, err error) {
 	store := &Store{dir: abs, root: root, lock: lock}
 	set.stores[abs] = store
 	return store, nil
+}
+
+// lockDir locks the store directory root, which is at dir, for this process
+// and names the process as its holder. The lock lasts until the returned file
+// closes.
+func lockDir(root *os.Root, dir string) (_ *os.File, err error) {
+	// Acquire the directory lock, or report the process currently holding it.
+	lock, err := openFile(root, dir, LockFile, os.O_RDWR|os.O_CREATE, privateMode)
+	if err != nil {
+		return nil, errors.Wrapf(err, "lock %s", dir)
+	}
+	defer func() {
+		if err != nil {
+			_ = lock.Close()
+		}
+	}()
+	if err := filelock.LockOpen(lock, true, false); err != nil {
+		if errors.Is(err, filelock.ErrLocked) {
+			return nil, errors.Errorf("another modlock keeps these records in %s: %s; stop it, then start this one again", dir, holder(root, dir))
+		}
+		return nil, errors.Wrapf(err, "lock %s", dir)
+	}
+
+	// Name this process for the next one by its ID and program name, never
+	// its arguments, which may carry a path or a token. Only the next modlock
+	// of the same user reads the name.
+	name := fmt.Sprintf("process %d, %s", os.Getpid(), filepath.Base(os.Args[0]))
+	if err := writeHolder(root, dir, name); err != nil {
+		return nil, err
+	}
+	return lock, nil
 }
 
 // writeHolder replaces the contents of dir's HolderFile with name. The file
