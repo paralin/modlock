@@ -1,4 +1,4 @@
-package main
+package published
 
 import (
 	"archive/tar"
@@ -98,7 +98,7 @@ func TestPlaytestCommands(t *testing.T) {
 				Flags:  []cli.Flag{&cli.BoolFlag{Name: "json"}},
 				Before: func(c *cli.Context) error { out.JSON = c.Bool("json"); return nil },
 				Commands: []*cli.Command{
-					linkCommand(out), publishCommand(out), problemsCommand(), problemCommand(), watchCommand(out),
+					LinkCommand(out), PublishCommand(out), ProblemsCommand(), ProblemCommand(), WatchCommand(out),
 				},
 			}
 			return "", app.RunContext(t.Context(), append([]string{"modlock"}, args...))

@@ -1,4 +1,4 @@
-package main
+package published
 
 import (
 	"context"
@@ -8,9 +8,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
-	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/cmd/modlock/internal/account"
-	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
@@ -20,8 +18,8 @@ import (
 // modFlag chooses one of several linked mods.
 var modFlag = &cli.StringFlag{Name: "mod", Usage: "the linked mod's slug; defaults to the mod.json here, or the only linked mod"}
 
-// linkCommand trades a code for a playtest link to one mod.
-func linkCommand(out *output.Printer) *cli.Command {
+// LinkCommand trades a code for a playtest link to one mod.
+func LinkCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "link",
 		Usage:     "link this PC to one mod's playtests, with a code from the mod's page",
@@ -53,8 +51,8 @@ func linkCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// watchCommand waits for events from a linked mod's playtests.
-func watchCommand(out *output.Printer) *cli.Command {
+// WatchCommand waits for events from a linked mod's playtests.
+func WatchCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "watch",
 		Usage: "wait for the linked mod's next playtest events, print them and exit",
@@ -100,8 +98,8 @@ func watchCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// sayCommand posts the mod's line to a lobby.
-func sayCommand(out *output.Printer) *cli.Command {
+// SayCommand posts the mod's line to a lobby.
+func SayCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "say",
 		Usage:     "post a line from the linked mod in its playtest's lobby chat",
@@ -131,8 +129,8 @@ func sayCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// problemCommand prints one problem in full.
-func problemCommand() *cli.Command {
+// ProblemCommand prints one problem in full.
+func ProblemCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "problem",
 		Usage:     "show one of the linked mod's problems in full: its error, stacks and log lines",
@@ -160,57 +158,6 @@ func problemCommand() *cli.Command {
 			return nil
 		},
 	}
-}
-
-// publishPlaytest builds the project for QuickJS, which takes a moment, and
-// publishes it through the mod's link as the next playtest version. The
-// version goes into the built mod only, and the project's mod.json keeps its
-// own.
-func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Project) error {
-	// Find the link to this mod.
-	_, link, err := chooseLink(opened.Manifest.GetSlug())
-	if err != nil {
-		return err
-	}
-	linked := &modpublish.Linked{Link: link}
-
-	// Choose the version, and stamp it into the build.
-	versions, err := linked.Versions(c.Context)
-	if err != nil {
-		return errors.Wrap(err, "read the published versions")
-	}
-	version, err := modpublish.NextPlaytestVersion(opened.Manifest.GetVersion(), versions)
-	if err != nil {
-		return err
-	}
-	opened.Manifest.Version = version
-	if err := build.Project(c.Context, out, opened, project.Dev); err != nil {
-		return err
-	}
-
-	// Check the built mod. Another build, such as modlock dev's, may have
-	// replaced it with one that has the project's own version.
-	manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
-	if err != nil {
-		return errors.Wrap(err, "check the built mod")
-	}
-	if manifest.GetVersion() != version {
-		return errors.New("another build replaced this one before it was published; run the command again")
-	}
-
-	// Publish it.
-	mod := &modpublish.Mod{Dir: opened.Output(), Manifest: manifest, Notes: c.String("notes"), Prerelease: true}
-	release, err := linked.Publish(c.Context, mod)
-	if err != nil {
-		return err
-	}
-	out.Published("hyperline", release, "")
-	name := manifest.GetSlug() + " " + version
-	if release.GetReviewState() == modpublish.ReviewState_REVIEW_STATE_REJECTED {
-		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
-	}
-	out.Note("published " + name + " for playtests; an open playtest loads it in place")
-	return nil
 }
 
 // playtestLinks returns the saved links, which stay apart from the saved

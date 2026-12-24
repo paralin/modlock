@@ -14,6 +14,7 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/play"
+	"github.com/paralin/modlock/cmd/modlock/internal/published"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/project"
 )
@@ -72,15 +73,15 @@ func main() {
 			build.Command(out),
 			play.Command(out, offerExtensionOnce),
 			play.JoinCommand(out),
-			publishCommand(out),
-			linkCommand(out),
-			watchCommand(out),
-			sayCommand(out),
-			problemCommand(),
-			problemsCommand(),
-			perfCommand(),
-			lobbiesCommand(),
-			logsCommand(),
+			published.PublishCommand(out),
+			published.LinkCommand(out),
+			published.WatchCommand(out),
+			published.SayCommand(out),
+			published.ProblemCommand(),
+			published.ProblemsCommand(),
+			published.PerfCommand(),
+			published.LobbiesCommand(),
+			published.LogsCommand(),
 			account.LoginCommand(out),
 			account.LogoutCommand(out),
 			updateCommand(out),

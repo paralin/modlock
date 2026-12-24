@@ -1,6 +1,7 @@
 package output
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -115,23 +116,25 @@ func describeFrames(frames []*profile.StackFrame, limit int) string {
 			parts = append(parts, "...")
 			break
 		}
-		name := frame.GetFunction()
-		if name == "" {
-			name = "<anonymous>"
+		file := frame.GetFile()
+		if rel, err := filepath.Rel(wd, file); err == nil && filepath.IsAbs(file) && filepath.IsLocal(rel) {
+			file = filepath.ToSlash(rel)
 		}
-		if file := frame.GetFile(); file != "" {
-			if rel, err := filepath.Rel(wd, file); err == nil && filepath.IsAbs(file) && filepath.IsLocal(rel) {
-				file = filepath.ToSlash(rel)
-			}
-			name += " (" + file
-			if frame.GetLine() > 0 {
-				name += fmt.Sprintf(":%d", frame.GetLine())
-			}
-			name += ")"
-		}
-		parts = append(parts, name)
+		parts = append(parts, FrameName(frame.GetFunction(), file, frame.GetLine()))
 	}
 	return strings.Join(parts, " < ")
+}
+
+// FrameName names one frame of a stack, such as "update (src/main.ts:12)".
+func FrameName(function, file string, line uint32) string {
+	name := cmp.Or(function, "<anonymous>")
+	switch {
+	case file == "":
+		return name
+	case line == 0:
+		return name + " (" + file + ")"
+	}
+	return fmt.Sprintf("%s (%s:%d)", name, file, line)
 }
 
 // refused prints the calls the host refused in one report of a mod's calls,

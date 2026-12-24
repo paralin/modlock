@@ -1,8 +1,11 @@
-package main
+// Package published holds the commands about mods on a publishing service:
+// publishing one, and reading and answering what happens in its games.
+package published
 
 import (
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/aperturerobotics/cli"
@@ -11,7 +14,6 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
-	"github.com/paralin/modlock/publish"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -20,8 +22,8 @@ import (
 // maxSessionBytes bounds the sign-in that --session-file reads.
 const maxSessionBytes = 64 << 10
 
-// publishCommand builds, checks and publishes a mod.
-func publishCommand(out *output.Printer) *cli.Command {
+// PublishCommand builds, checks and publishes a mod.
+func PublishCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "publish",
 		Usage:     "build and check the mod, then publish it",
@@ -83,7 +85,7 @@ func publishCommand(out *output.Printer) *cli.Command {
 			case "hyperline":
 				return publishHyperline(c, out, mod, name, session)
 			case "archive":
-				archive, err := modpublish.Archive(c.Context, mod, Version, c.String("out"))
+				archive, err := modpublish.Archive(c.Context, mod, out.Version, c.String("out"))
 				if err != nil {
 					return err
 				}
@@ -91,7 +93,7 @@ func publishCommand(out *output.Printer) *cli.Command {
 				out.Note("wrote", archive)
 				return nil
 			case "github":
-				archive, err := modpublish.Archive(c.Context, mod, Version, os.TempDir())
+				archive, err := modpublish.Archive(c.Context, mod, out.Version, os.TempDir())
 				if err != nil {
 					return err
 				}
@@ -167,21 +169,75 @@ func publishHyperline(c *cli.Context, out *output.Printer, mod *modpublish.Mod, 
 	if mod.Prerelease && !release.GetPrerelease() {
 		return errors.Errorf("%s was published as a release, because %s does not know prereleases yet; choose an earlier release current or withdraw it on hyperline.gg", name, c.String("origin"))
 	}
-	approved := release.GetReviewState() == publish.ReviewState_REVIEW_STATE_APPROVED || release.GetReviewState() == publish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS
-	if mod.Prerelease && approved {
+	approved := []modpublish.ReviewState{
+		modpublish.ReviewState_REVIEW_STATE_APPROVED,
+		modpublish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS,
+	}
+	if mod.Prerelease && slices.Contains(approved, release.GetReviewState()) {
 		out.Note("published " + name + " as the prerelease; the mod's testers play it in its Prerelease games, and choosing it current makes it the release")
 		return nil
 	}
 	switch release.GetReviewState() {
-	case publish.ReviewState_REVIEW_STATE_APPROVED:
+	case modpublish.ReviewState_REVIEW_STATE_APPROVED:
 		out.Note("published " + name + "; players can install it now")
-	case publish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS:
+	case modpublish.ReviewState_REVIEW_STATE_APPROVED_FOR_SERVERS:
 		out.Note("published " + name + "; it plays on hyperline.gg's game servers now, and on players' PCs once a reviewer approves it")
-	case publish.ReviewState_REVIEW_STATE_REJECTED:
+	case modpublish.ReviewState_REVIEW_STATE_REJECTED:
 		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
 	default:
 		out.Note("published " + name + "; it appears once a reviewer approves it")
 	}
+	return nil
+}
+
+// publishPlaytest builds the project for QuickJS, which takes a moment, and
+// publishes it through the mod's link as the next playtest version. The
+// version goes into the built mod only, and the project's mod.json keeps its
+// own.
+func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Project) error {
+	// Find the link to this mod.
+	_, link, err := chooseLink(opened.Manifest.GetSlug())
+	if err != nil {
+		return err
+	}
+	linked := &modpublish.Linked{Link: link}
+
+	// Choose the version, and stamp it into the build.
+	versions, err := linked.Versions(c.Context)
+	if err != nil {
+		return errors.Wrap(err, "read the published versions")
+	}
+	version, err := modpublish.NextPlaytestVersion(opened.Manifest.GetVersion(), versions)
+	if err != nil {
+		return err
+	}
+	opened.Manifest.Version = version
+	if err := build.Project(c.Context, out, opened, project.Dev); err != nil {
+		return err
+	}
+
+	// Check the built mod. Another build, such as modlock dev's, may have
+	// replaced it with one that has the project's own version.
+	manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
+	if err != nil {
+		return errors.Wrap(err, "check the built mod")
+	}
+	if manifest.GetVersion() != version {
+		return errors.New("another build replaced this one before it was published; run the command again")
+	}
+
+	// Publish it.
+	mod := &modpublish.Mod{Dir: opened.Output(), Manifest: manifest, Notes: c.String("notes"), Prerelease: true}
+	release, err := linked.Publish(c.Context, mod)
+	if err != nil {
+		return err
+	}
+	out.Published("hyperline", release, "")
+	name := manifest.GetSlug() + " " + version
+	if release.GetReviewState() == modpublish.ReviewState_REVIEW_STATE_REJECTED {
+		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
+	}
+	out.Note("published " + name + " for playtests; an open playtest loads it in place")
 	return nil
 }
 
