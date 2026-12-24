@@ -1,0 +1,29 @@
+---
+title: "Modlock play session"
+---
+stateDiagram-v2
+  s0: Starting: mods mounted, host starting
+  s1: Host gone: Wait cleans up
+  s2: Stopping: unmounting the mods
+  s3: Host up: waiting for Ready
+  s4: Stopping: releasing the players
+  s5: Stopping: ending the host
+  s6: Playing: the game runs
+  s7: Ended: mods unmounted
+  [*] --> s0
+  s0 --> s1: the host exits or crashes
+  s0 --> s2: the player ends the session or Start's context ends
+  s0 --> s3: the host dials the control link
+  s1 --> s2: the player ends the session or Start's context ends
+  s2 --> s4: Stop unmounts the mods
+  s3 --> s1: the host exits or crashes
+  s3 --> s2: the player ends the session or Start's context ends
+  s4 --> s5: the host answers or a second passes
+  s3 --> s6: Ready arrives and the game launches
+  s1 --> s7: the link's last events arrive
+  s5 --> s1: Stop ends the host
+  s6 --> s1: the host exits or crashes
+  s6 --> s2: the player ends the session or Start's context ends
+  s2 --> s7: the link's last events arrive
+  s4 --> s7: the link's last events arrive
+  s5 --> s7: the link's last events arrive

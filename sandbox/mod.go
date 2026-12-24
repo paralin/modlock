@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 	"github.com/tetratelabs/wazero"
@@ -16,18 +17,16 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// The limits match modlock-host's sandbox.
+// The host's time limits, as durations.
 const (
-	// memoryBytes caps the mod's linear memory.
-	memoryBytes = 256 << 20
 	// startBudget bounds module initialization and the Start event.
-	startBudget = 5 * time.Second
+	startBudget = rules.StartMilliseconds * time.Millisecond
 	// slowEvent is the time past which an event is slow; a slow event
 	// finishes and is reported.
-	slowEvent = 500 * time.Millisecond
+	slowEvent = rules.SlowEventMilliseconds * time.Millisecond
 	// eventBudget bounds one event, including its host calls, to stop a
 	// runaway loop.
-	eventBudget = 5 * time.Second
+	eventBudget = rules.EventMilliseconds * time.Millisecond
 )
 
 // message is a protobuf message with fast encoding.
@@ -65,7 +64,7 @@ func Load(ctx context.Context, module []byte, options Options) (*Mod, error) {
 	}
 	config = config.
 		WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesExceptionHandling).
-		WithMemoryLimitPages(memoryBytes / 65536).
+		WithMemoryLimitPages(rules.MemoryBytes / 65536).
 		WithCloseOnContextDone(true)
 	if options.Cache != nil {
 		config = config.WithCompilationCache(options.Cache)

@@ -45,8 +45,12 @@ func TestManifestRoundTrip(t *testing.T) {
 	}
 
 	// A store's field in the project's mod.json passes into the built one,
-	// which names the runtime and entry in place of the language.
-	source := strings.Replace(want, "{\n", "{\n  \"summary\": \"A ring duel.\",\n", 1)
+	// which names the runtime, the entry and this Modlock in place of the
+	// language and any version the source claims.
+	previous := Version
+	Version = "v1.2.3"
+	defer func() { Version = previous }()
+	source := strings.Replace(want, "{\n", "{\n  \"summary\": \"A ring duel.\",\n  \"modlockVersion\": \"v9.9.9\",\n", 1)
 	if err := os.WriteFile(filepath.Join(dir, ManifestFile), []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +64,7 @@ func TestManifestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{`"summary": "A ring duel."`, `"runtime": "RUNTIME_WASM"`, `"entry": "mod.wasm"`} {
+	for _, line := range []string{`"summary": "A ring duel."`, `"runtime": "RUNTIME_WASM"`, `"entry": "mod.wasm"`, `"modlockVersion": "v1.2.3"`} {
 		if !strings.Contains(string(built), line) {
 			t.Fatalf("built %s, want %s in it", built, line)
 		}

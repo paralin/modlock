@@ -3,6 +3,8 @@ package sandbox
 import (
 	"io/fs"
 
+	"github.com/paralin/modlock/internal/provide"
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -23,6 +25,8 @@ type Build struct {
 	Entry []byte
 	// Data holds the files the mod ships in its data/ directory.
 	Data fs.FS
+	// providers are who answers each service, by name.
+	providers map[string]provide.Provider
 	// fixtures answer the services the manifest names that have a fixture,
 	// by service name.
 	fixtures map[string]*fixture
@@ -51,6 +55,12 @@ func ReadBuild(dist fs.FS) (*Build, error) {
 	source, err := fs.ReadFile(dist, entry)
 	if err != nil {
 		return nil, errors.Wrap(err, "read the entry")
+	}
+
+	// Refuse a slug that is not one, since it names the directory of the
+	// mod's written files and its records.
+	if err := rules.Slug(manifest.GetSlug()); err != nil {
+		return nil, errors.Wrap(err, "mod.json")
 	}
 	shipped, err := fs.Sub(dist, DataDir)
 	if err != nil {

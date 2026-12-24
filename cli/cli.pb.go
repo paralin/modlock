@@ -30,6 +30,8 @@ type Event struct {
 	//	*Event_Sandbox
 	//	*Event_Update
 	//	*Event_Hosting
+	//	*Event_Playtest
+	//	*Event_Linked
 	Body isEvent_Body `protobuf_oneof:"body"`
 }
 
@@ -102,6 +104,20 @@ func (x *Event) GetHosting() *Hosting {
 	return nil
 }
 
+func (x *Event) GetPlaytest() *publish.PlaytestEvent {
+	if x, ok := x.GetBody().(*Event_Playtest); ok {
+		return x.Playtest
+	}
+	return nil
+}
+
+func (x *Event) GetLinked() *Linked {
+	if x, ok := x.GetBody().(*Event_Linked); ok {
+		return x.Linked
+	}
+	return nil
+}
+
 type isEvent_Body interface {
 	isEvent_Body()
 }
@@ -148,6 +164,16 @@ type Event_Hosting struct {
 	Hosting *Hosting `protobuf:"bytes,8,opt,name=hosting,proto3,oneof"`
 }
 
+type Event_Playtest struct {
+	// Playtest carries an event from the linked mod's playtests.
+	Playtest *publish.PlaytestEvent `protobuf:"bytes,9,opt,name=playtest,proto3,oneof"`
+}
+
+type Event_Linked struct {
+	// Linked reports a new playtest link.
+	Linked *Linked `protobuf:"bytes,10,opt,name=linked,proto3,oneof"`
+}
+
 func (*Event_Note) isEvent_Body() {}
 
 func (*Event_Building) isEvent_Body() {}
@@ -163,6 +189,48 @@ func (*Event_Sandbox) isEvent_Body() {}
 func (*Event_Update) isEvent_Body() {}
 
 func (*Event_Hosting) isEvent_Body() {}
+
+func (*Event_Playtest) isEvent_Body() {}
+
+func (*Event_Linked) isEvent_Body() {}
+
+// Linked describes a new playtest link. It never holds the link's key.
+type Linked struct {
+	unknownFields []byte
+	// Slug is the mod's slug.
+	Slug string `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	// ModName is the mod's name.
+	ModName string `protobuf:"bytes,2,opt,name=mod_name,json=modName,proto3" json:"modName,omitempty"`
+	// Repository is the address of the mod's source, if the creator gave one.
+	Repository string `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
+}
+
+func (x *Linked) Reset() {
+	*x = Linked{}
+}
+
+func (*Linked) ProtoMessage() {}
+
+func (x *Linked) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *Linked) GetModName() string {
+	if x != nil {
+		return x.ModName
+	}
+	return ""
+}
+
+func (x *Linked) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
 
 // Building identifies the project a build started for.
 type Building struct {
@@ -1066,6 +1134,50 @@ func (m *Event_Hosting) CloneOneofVT() isEvent_Body {
 	return m.CloneVT()
 }
 
+func (m *Event_Playtest) CloneVT() *Event_Playtest {
+	if m == nil {
+		return (*Event_Playtest)(nil)
+	}
+	r := new(Event_Playtest)
+	r.Playtest = protobuf_go_lite.CloneVTValue(m.Playtest)
+	return r
+}
+
+func (m *Event_Playtest) CloneOneofVT() isEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *Event_Linked) CloneVT() *Event_Linked {
+	if m == nil {
+		return (*Event_Linked)(nil)
+	}
+	r := new(Event_Linked)
+	r.Linked = protobuf_go_lite.CloneVTValue(m.Linked)
+	return r
+}
+
+func (m *Event_Linked) CloneOneofVT() isEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *Linked) CloneVT() *Linked {
+	if m == nil {
+		return (*Linked)(nil)
+	}
+	r := new(Linked)
+	r.Slug = m.Slug
+	r.ModName = m.ModName
+	r.Repository = m.Repository
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Linked) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *Building) CloneVT() *Building {
 	if m == nil {
 		return (*Building)(nil)
@@ -1671,6 +1783,66 @@ func (this *Event_Hosting) EqualVT(thatIface isEvent_Body) bool {
 		return false
 	}
 	return true
+}
+
+func (this *Event_Playtest) EqualVT(thatIface isEvent_Body) bool {
+	that, ok := thatIface.(*Event_Playtest)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Playtest, that.Playtest, func() *publish.PlaytestEvent { return &publish.PlaytestEvent{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *Event_Linked) EqualVT(thatIface isEvent_Body) bool {
+	that, ok := thatIface.(*Event_Linked)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Linked, that.Linked, func() *Linked { return &Linked{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *Linked) EqualVT(that *Linked) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Slug != that.Slug {
+		return false
+	}
+	if this.ModName != that.ModName {
+		return false
+	}
+	if this.Repository != that.Repository {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Linked) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Linked)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
 }
 
 func (this *Building) EqualVT(that *Building) bool {
@@ -2338,6 +2510,14 @@ func (x *Event) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("hosting")
 			ov.Hosting.MarshalProtoJSON(s.WithField("hosting"))
+		case *Event_Playtest:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("playtest")
+			ov.Playtest.MarshalProtoJSON(s.WithField("playtest"))
+		case *Event_Linked:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("linked")
+			ov.Linked.MarshalProtoJSON(s.WithField("linked"))
 		}
 	}
 	s.WriteObjectEnd()
@@ -2425,12 +2605,88 @@ func (x *Event) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.Hosting = &Hosting{}
 			ov.Hosting.UnmarshalProtoJSON(s.WithField("hosting", true))
+		case "playtest":
+			ov := &Event_Playtest{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Playtest = nil
+				return
+			}
+			ov.Playtest = &publish.PlaytestEvent{}
+			ov.Playtest.UnmarshalProtoJSON(s.WithField("playtest", true))
+		case "linked":
+			ov := &Event_Linked{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Linked = nil
+				return
+			}
+			ov.Linked = &Linked{}
+			ov.Linked.UnmarshalProtoJSON(s.WithField("linked", true))
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the Event from JSON.
 func (x *Event) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Linked message to JSON.
+func (x *Linked) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Slug != "" || s.HasField("slug") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slug")
+		s.WriteString(x.Slug)
+	}
+	if x.ModName != "" || s.HasField("modName") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("modName")
+		s.WriteString(x.ModName)
+	}
+	if x.Repository != "" || s.HasField("repository") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("repository")
+		s.WriteString(x.Repository)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Linked to JSON.
+func (x *Linked) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Linked message from JSON.
+func (x *Linked) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "slug":
+			s.AddField("slug")
+			x.Slug = s.ReadString()
+		case "mod_name", "modName":
+			s.AddField("mod_name")
+			x.ModName = s.ReadString()
+		case "repository":
+			s.AddField("repository")
+			x.Repository = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Linked from JSON.
+func (x *Linked) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3705,6 +3961,101 @@ func (m *Event_Hosting) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *Event_Playtest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Event_Playtest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Playtest != nil {
+		size, err := m.Playtest.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x4a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x4a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Event_Linked) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Event_Linked) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Linked != nil {
+		size, err := m.Linked.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x52
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x52
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Linked) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Linked) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Linked) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Repository) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Repository)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.ModName) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ModName)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Slug) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Slug)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *Building) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4845,6 +5196,49 @@ func (m *Event_Hosting) SizeVT() (n int) {
 	return n
 }
 
+func (m *Event_Playtest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Playtest != nil {
+		l = m.Playtest.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *Event_Linked) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Linked != nil {
+		l = m.Linked.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *Linked) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Slug)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ModName)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Repository)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *Building) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -5290,11 +5684,50 @@ func (x *Event) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Hosting)
 		}
+	case *Event_Playtest:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "playtest")
+		if body.Playtest == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &publish.PlaytestEvent{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Playtest)
+		}
+	case *Event_Linked:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "linked")
+		if body.Linked == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &Linked{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Linked)
+		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *Event) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Linked) MarshalProtoText() string {
+	if x == nil {
+		return "Linked {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Linked")
+	if x.Slug != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "slug")
+		protobuf_go_lite.TextWriteString(&sb, x.Slug)
+	}
+	if x.ModName != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod_name")
+		protobuf_go_lite.TextWriteString(&sb, x.ModName)
+	}
+	if x.Repository != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "repository")
+		protobuf_go_lite.TextWriteString(&sb, x.Repository)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Linked) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -5918,6 +6351,119 @@ func (m *Event) UnmarshalVT(dAtA []byte) error {
 				m.Body = &Event_Hosting{Hosting: v}
 			}
 			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Playtest", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*Event_Playtest); ok {
+				if err := oneof.Playtest.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &publish.PlaytestEvent{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &Event_Playtest{Playtest: v}
+			}
+			iNdEx = postIndex
+		case 10:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Linked", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*Event_Linked); ok {
+				if err := oneof.Linked.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &Linked{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &Event_Linked{Linked: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Linked) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Linked: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Linked: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Slug", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Slug = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModName", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ModName = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Repository", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Repository = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

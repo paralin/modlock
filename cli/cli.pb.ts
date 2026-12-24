@@ -3,6 +3,7 @@
 /* eslint-disable */
 
 import { HostEvent, ModFailed } from '../src/host_app/control/control.pb.js'
+import { PlaytestEvent, Release } from '../publish/publish.pb.js'
 import type { MessageType } from '@aptre/protobuf-es-lite/message'
 import { createMessageType } from '@aptre/protobuf-es-lite/message'
 import type {
@@ -10,7 +11,6 @@ import type {
   Writer,
 } from '@aptre/protobuf-es-lite/binary-encoding'
 import { Screen, UiInputEvent, UiWindowEvent } from '../src/wasm/ui/ui.pb.js'
-import { Release } from '../publish/publish.pb.js'
 
 /**
  * Event is an event reported by the modlock CLI.
@@ -33,6 +33,8 @@ export interface Event {
     | { value: Sandbox; case: 'sandbox' }
     | { value: Update; case: 'update' }
     | { value: Hosting; case: 'hosting' }
+    | { value: PlaytestEvent; case: 'playtest' }
+    | { value: Linked; case: 'linked' }
 }
 
 export const Event: MessageType<Event> =
@@ -47,6 +49,8 @@ export const Event: MessageType<Event> =
       [6, 'sandbox', 11, 0, Sandbox.codec, 'body'],
       [7, 'update', 11, 0, Update.codec, 'body'],
       [8, 'hosting', 11, 0, Hosting.codec, 'body'],
+      [9, 'playtest', 11, 0, PlaytestEvent.codec, 'body'],
+      [10, 'linked', 11, 0, Linked.codec, 'body'],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Event): Event => {
@@ -127,6 +131,26 @@ export const Event: MessageType<Event> =
                 ),
               }
               break
+            case 9:
+              m.body = {
+                case: 'playtest',
+                value: PlaytestEvent.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'playtest' ? m.body.value : {},
+                ),
+              }
+              break
+            case 10:
+              m.body = {
+                case: 'linked',
+                value: Linked.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'linked' ? m.body.value : {},
+                ),
+              }
+              break
             default:
               r.skip(t)
           }
@@ -173,6 +197,82 @@ export const Event: MessageType<Event> =
           const o = m.body
           if (o?.case === 'hosting' && o.value != null)
             Hosting.writeField(w, 8, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'playtest' && o.value != null)
+            PlaytestEvent.writeField(w, 9, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'linked' && o.value != null)
+            Linked.writeField(w, 10, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * Linked describes a new playtest link. It never holds the link's key.
+ *
+ * @generated from message modlock.cli.Linked
+ */
+export interface Linked {
+  /**
+   * Slug is the mod's slug.
+   */
+  slug?: string
+  /**
+   * ModName is the mod's name.
+   */
+  modName?: string
+  /**
+   * Repository is the address of the mod's source, if the creator gave one.
+   */
+  repository?: string
+}
+
+export const Linked: MessageType<Linked> =
+  /* @__PURE__ */ createMessageType<Linked>(
+    'modlock.cli.Linked',
+    () => [
+      [1, 'slug', 9],
+      [2, 'mod_name', 9],
+      [3, 'repository', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Linked): Linked => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.slug = r.string()
+              break
+            case 2:
+              m.modName = r.string()
+              break
+            case 3:
+              m.repository = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Linked, w: Writer): void => {
+        {
+          const v = m.slug
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.modName
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.repository
+          if (v) w.uint32(26).string(v)
         }
       },
     },

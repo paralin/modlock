@@ -42,7 +42,25 @@ message Event {
     // Hosting reports how remote players can join the hosted session, emitted on
     // each change.
     Hosting hosting = 8;
+
+    // Playtest carries an event from the linked mod's playtests.
+    modlock.publish.PlaytestEvent playtest = 9;
+
+    // Linked reports a new playtest link.
+    Linked linked = 10;
   }
+}
+
+// Linked describes a new playtest link. It never holds the link's key.
+message Linked {
+  // Slug is the mod's slug.
+  string slug = 1;
+
+  // ModName is the mod's name.
+  string mod_name = 2;
+
+  // Repository is the address of the mod's source, if the creator gave one.
+  string repository = 3;
 }
 
 // Building identifies the project a build started for.

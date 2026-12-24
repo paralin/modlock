@@ -9,9 +9,9 @@ package check
 import (
 	"context"
 	"io/fs"
-	"regexp"
 
 	"github.com/paralin/modlock/boards"
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/sandbox"
@@ -36,20 +36,14 @@ const NativeDir = "native"
 // unchanged, and a release carries.
 var ShippedDirs = []string{DataDir, NativeDir, LocalesDir}
 
-// slugPattern matches a valid slug.
-var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
 // Slug reports whether slug is a valid mod slug.
 func Slug(slug string) error {
-	if !slugPattern.MatchString(slug) {
-		return errors.Errorf("the slug %q must be lowercase letters, digits and single hyphens", slug)
-	}
-	return nil
+	return rules.Slug(slug)
 }
 
 // Mod checks the built mod in dist and returns its manifest.
 func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
-	// Read the build and check its manifest.
+	// Read the build, which checks its slug.
 	build, err := sandbox.ReadBuild(dist)
 	if err != nil {
 		return nil, err
@@ -57,9 +51,6 @@ func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
 	m := build.Manifest
 
 	// Check what it names and what it ships.
-	if err := Slug(m.GetSlug()); err != nil {
-		return nil, errors.Wrap(err, "mod.json")
-	}
 	if err := Version(m.GetVersion()); err != nil {
 		return nil, err
 	}

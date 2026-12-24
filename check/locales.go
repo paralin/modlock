@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/pkg/errors"
 )
 
@@ -22,54 +23,17 @@ const LocalesDir = "locales"
 
 const (
 	// MaxLocaleFileBytes caps one locale JSON file.
-	MaxLocaleFileBytes = 256 * 1024
+	MaxLocaleFileBytes = rules.LocaleFileBytes
 	// MaxLocalesTotalBytes caps all locale JSON files in one mod combined.
-	MaxLocalesTotalBytes = 4 * 1024 * 1024
+	MaxLocalesTotalBytes = rules.LocalesBytes
 	// MaxLocaleTagLen caps a BCP-47 locale tag's byte length.
-	MaxLocaleTagLen = 16
+	MaxLocaleTagLen = rules.LanguageTagBytes
 )
 
 var (
-	localeTagPattern   = regexp.MustCompile(`^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$`)
 	localeKeyPattern   = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,127}$`)
 	placeholderPattern = regexp.MustCompile(`\{(?:s:)?([a-zA-Z0-9_.-]+)\}`)
 )
-
-// steamLanguageTags maps Steam and Source 2 language names (as $.Language() and
-// cl_language return them) to canonical BCP-47 tags.
-var steamLanguageTags = map[string]string{
-	"arabic":     "ar",
-	"brazilian":  "pt-BR",
-	"bulgarian":  "bg",
-	"czech":      "cs",
-	"danish":     "da",
-	"dutch":      "nl",
-	"english":    "en",
-	"finnish":    "fi",
-	"french":     "fr",
-	"german":     "de",
-	"greek":      "el",
-	"hungarian":  "hu",
-	"indonesian": "id",
-	"italian":    "it",
-	"japanese":   "ja",
-	"koreana":    "ko",
-	"korean":     "ko",
-	"latam":      "es-419",
-	"norwegian":  "no",
-	"polish":     "pl",
-	"portuguese": "pt",
-	"romanian":   "ro",
-	"russian":    "ru",
-	"schinese":   "zh-Hans",
-	"spanish":    "es",
-	"swedish":    "sv",
-	"tchinese":   "zh-Hant",
-	"thai":       "th",
-	"turkish":    "tr",
-	"ukrainian":  "uk",
-	"vietnamese": "vi",
-}
 
 // NormalizeLocale converts a Steam language name or loose BCP-47 tag (such as
 // "spanish", "latam", "pt_br", or "zh-hans") into a canonical BCP-47 tag, or
@@ -80,7 +44,7 @@ func NormalizeLocale(raw string) string {
 	if len(trimmed) > 32 {
 		return ""
 	}
-	if tag, ok := steamLanguageTags[strings.ToLower(trimmed)]; ok {
+	if tag, ok := rules.SteamLanguageTags[strings.ToLower(trimmed)]; ok {
 		return tag
 	}
 
@@ -111,7 +75,7 @@ func NormalizeLocale(raw string) string {
 
 // LocaleTag reports whether tag is a canonical BCP-47 locale tag.
 func LocaleTag(tag string) error {
-	if len(tag) > MaxLocaleTagLen || !localeTagPattern.MatchString(tag) {
+	if !rules.IsLanguageTag(tag) {
 		return errors.Errorf("locale tag %q must be a canonical BCP-47 tag such as en, es, ja, es-419, or zh-Hans", tag)
 	}
 	return nil

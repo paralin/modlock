@@ -24,7 +24,7 @@ type File struct {
 
 // Open reads the settings file at path, or starts empty when path is empty
 // or the file does not exist. It always returns a File to use, and an error
-// that says what happened to a file it could not use:
+// that says what happened to a file it could not use.
 //
 //   - A file that does not decode moves to a name ending in .unreadable, so
 //     the first Store does not replace the only copy of a player's settings.

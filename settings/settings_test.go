@@ -47,6 +47,26 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+// TestNumbers takes a declared default as Go writes numbers, which an upload
+// always could, and reads every value as the host does.
+func TestNumbers(t *testing.T) {
+	number := &settings.Setting{Key: "speed", Label: "Speed", Kind: settings.Setting_KIND_NUMBER, Min: 1, Max: 1e6}
+	for _, c := range []struct{ value, starts string }{
+		{"100000", "1e+05"}, {"250", "250"}, {"+5", "1"}, {"1_0", "1"}, {"0x1p4", "1"},
+	} {
+		number.DefaultValue = c.value
+		if err := Validate(&wasm.Manifest{Settings: []*settings.Setting{number}}); err != nil {
+			t.Errorf("default %q: %v", c.value, err)
+		}
+		if starts := Default(number); starts != c.starts {
+			t.Errorf("default %q starts players at %q, want %q", c.value, starts, c.starts)
+		}
+	}
+	if value, ok := Canonical(number, "+5"); ok {
+		t.Errorf("took +5 as %q while the mod runs", value)
+	}
+}
+
 // TestFile keeps values across opens.
 func TestFile(t *testing.T) {
 	// Store two values in turn.

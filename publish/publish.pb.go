@@ -65,6 +65,51 @@ func (x ReviewState) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// PlaytestLoadState is what became of a version in a running lobby.
+type PlaytestLoadState int32
+
+const (
+	// PLAYTEST_LOAD_STATE_UNKNOWN is a state this command line does not know.
+	PlaytestLoadState_PLAYTEST_LOAD_STATE_UNKNOWN PlaytestLoadState = 0
+	// PLAYTEST_LOAD_STATE_LOADED runs in the lobby.
+	PlaytestLoadState_PLAYTEST_LOAD_STATE_LOADED PlaytestLoadState = 1
+	// PLAYTEST_LOAD_STATE_FAILED did not load; the lobby kept the last one.
+	PlaytestLoadState_PLAYTEST_LOAD_STATE_FAILED PlaytestLoadState = 2
+	// PLAYTEST_LOAD_STATE_NEXT_GAME changes the files players mount, so it
+	// plays from the next game.
+	PlaytestLoadState_PLAYTEST_LOAD_STATE_NEXT_GAME PlaytestLoadState = 3
+)
+
+// Enum value maps for PlaytestLoadState.
+var (
+	PlaytestLoadState_name = map[int32]string{
+		0: "PLAYTEST_LOAD_STATE_UNKNOWN",
+		1: "PLAYTEST_LOAD_STATE_LOADED",
+		2: "PLAYTEST_LOAD_STATE_FAILED",
+		3: "PLAYTEST_LOAD_STATE_NEXT_GAME",
+	}
+	PlaytestLoadState_value = map[string]int32{
+		"PLAYTEST_LOAD_STATE_UNKNOWN":   0,
+		"PLAYTEST_LOAD_STATE_LOADED":    1,
+		"PLAYTEST_LOAD_STATE_FAILED":    2,
+		"PLAYTEST_LOAD_STATE_NEXT_GAME": 3,
+	}
+)
+
+func (x PlaytestLoadState) Enum() *PlaytestLoadState {
+	p := new(PlaytestLoadState)
+	*p = x
+	return p
+}
+
+func (x PlaytestLoadState) String() string {
+	name, valid := PlaytestLoadState_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // SignInExchange exchanges the browser's one-time authorization code and
 // the PKCE verifier from this CLI for a session.
 type SignInExchange struct {
@@ -178,6 +223,9 @@ type Release struct {
 	// Prerelease is true if the release is restricted to testers (always false
 	// on older servers).
 	Prerelease bool `protobuf:"varint,38,opt,name=prerelease,proto3" json:"prerelease,omitempty"`
+	// Warnings are what the service found worth fixing in the release, one
+	// sentence or two each, for its author. They do not hold the release back.
+	Warnings []string `protobuf:"bytes,43,rep,name=warnings,proto3" json:"warnings,omitempty"`
 }
 
 func (x *Release) Reset() {
@@ -226,6 +274,13 @@ func (x *Release) GetPrerelease() bool {
 		return x.Prerelease
 	}
 	return false
+}
+
+func (x *Release) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
 }
 
 // Error is a refused request's explanation.
@@ -753,6 +808,9 @@ type Problem struct {
 	WorstMs       uint32        `protobuf:"varint,11,opt,name=worst_ms,json=worstMs,proto3" json:"worstMs,omitempty"`
 	LastLog       []string      `protobuf:"bytes,12,rep,name=last_log,json=lastLog,proto3" json:"lastLog,omitempty"`
 	LastSamples   *StackSamples `protobuf:"bytes,13,opt,name=last_samples,json=lastSamples,proto3" json:"lastSamples,omitempty"`
+	// Id names the problem, for `modlock problem`. It stays the same for one
+	// release, source and message.
+	Id string `protobuf:"bytes,15,opt,name=id,proto3" json:"id,omitempty"`
 }
 
 func (x *Problem) Reset() {
@@ -850,6 +908,13 @@ func (x *Problem) GetLastSamples() *StackSamples {
 		return x.LastSamples
 	}
 	return nil
+}
+
+func (x *Problem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
 }
 
 // DiagnosticsResponse mirrors ModDiagnosticsResponse.
@@ -1375,6 +1440,615 @@ func (x *LogsResponse) GetEntries() []*LogEntry {
 	return nil
 }
 
+// Releases lists a mod's published releases, in publication order.
+type Releases struct {
+	unknownFields []byte
+	Releases      []*Release `protobuf:"bytes,1,rep,name=releases,proto3" json:"releases,omitempty"`
+}
+
+func (x *Releases) Reset() {
+	*x = Releases{}
+}
+
+func (*Releases) ProtoMessage() {}
+
+func (x *Releases) GetReleases() []*Release {
+	if x != nil {
+		return x.Releases
+	}
+	return nil
+}
+
+// LinkRedeem trades a one-use code for a key.
+type LinkRedeem struct {
+	unknownFields []byte
+	// Code is the code from the mod's page.
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+}
+
+func (x *LinkRedeem) Reset() {
+	*x = LinkRedeem{}
+}
+
+func (*LinkRedeem) ProtoMessage() {}
+
+func (x *LinkRedeem) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+// LinkKey is the answer to LinkRedeem. The service never shows the key again.
+type LinkKey struct {
+	unknownFields []byte
+	// Key is the bearer credential. It opens the link routes for one mod only.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Slug is the mod's slug.
+	Slug string `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	// ModName is the mod's name.
+	ModName string `protobuf:"bytes,3,opt,name=mod_name,json=modName,proto3" json:"modName,omitempty"`
+	// Repository is the address of the mod's source, if the creator gave one.
+	Repository string `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
+	// Position is the mod's place in its events when the service made the key,
+	// where the link's first watch starts. Empty starts at the next event.
+	Position string `protobuf:"bytes,5,opt,name=position,proto3" json:"position,omitempty"`
+}
+
+func (x *LinkKey) Reset() {
+	*x = LinkKey{}
+}
+
+func (*LinkKey) ProtoMessage() {}
+
+func (x *LinkKey) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *LinkKey) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *LinkKey) GetModName() string {
+	if x != nil {
+		return x.ModName
+	}
+	return ""
+}
+
+func (x *LinkKey) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *LinkKey) GetPosition() string {
+	if x != nil {
+		return x.Position
+	}
+	return ""
+}
+
+// Link is a saved playtest link, stored as protobuf JSON in a file only the
+// creator can read.
+type Link struct {
+	unknownFields []byte
+	// Origin is the service that issued the key.
+	Origin string `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
+	// Key is the bearer credential.
+	Key string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	// Slug is the mod's slug.
+	Slug string `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
+	// ModName is the mod's name.
+	ModName string `protobuf:"bytes,4,opt,name=mod_name,json=modName,proto3" json:"modName,omitempty"`
+	// Repository is the address of the mod's source, if the creator gave one.
+	Repository string `protobuf:"bytes,5,opt,name=repository,proto3" json:"repository,omitempty"`
+}
+
+func (x *Link) Reset() {
+	*x = Link{}
+}
+
+func (*Link) ProtoMessage() {}
+
+func (x *Link) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *Link) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *Link) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *Link) GetModName() string {
+	if x != nil {
+		return x.ModName
+	}
+	return ""
+}
+
+func (x *Link) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+// PlaytestEvent is one thing that happened in the mod's playtests. An event
+// without a body only moves the reader's position.
+type PlaytestEvent struct {
+	unknownFields []byte
+	// Position orders events; a reader sends the last one it handled.
+	Position string `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
+	// AtUnixMillis is when it happened, in Unix milliseconds.
+	AtUnixMillis int64 `protobuf:"varint,2,opt,name=at_unix_millis,json=atUnixMillis,proto3" json:"atUnixMillis,omitempty"`
+	// LobbyId is the lobby it happened in.
+	LobbyId string `protobuf:"bytes,3,opt,name=lobby_id,json=lobbyId,proto3" json:"lobbyId,omitempty"`
+	// Version is the release the lobby plays.
+	Version string `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
+	// Body selects the event.
+	//
+	// Types that are assignable to Body:
+	//	*PlaytestEvent_Chat
+	//	*PlaytestEvent_Load
+	//	*PlaytestEvent_Problem
+	//	*PlaytestEvent_Presence
+	//	*PlaytestEvent_Lobby
+	//	*PlaytestEvent_Missed
+	//	*PlaytestEvent_Log
+	Body isPlaytestEvent_Body `protobuf_oneof:"body"`
+}
+
+func (x *PlaytestEvent) Reset() {
+	*x = PlaytestEvent{}
+}
+
+func (*PlaytestEvent) ProtoMessage() {}
+
+func (x *PlaytestEvent) GetPosition() string {
+	if x != nil {
+		return x.Position
+	}
+	return ""
+}
+
+func (x *PlaytestEvent) GetAtUnixMillis() int64 {
+	if x != nil {
+		return x.AtUnixMillis
+	}
+	return 0
+}
+
+func (x *PlaytestEvent) GetLobbyId() string {
+	if x != nil {
+		return x.LobbyId
+	}
+	return ""
+}
+
+func (x *PlaytestEvent) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (m *PlaytestEvent) GetBody() isPlaytestEvent_Body {
+	if m != nil {
+		return m.Body
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetChat() *PlaytestChat {
+	if x, ok := x.GetBody().(*PlaytestEvent_Chat); ok {
+		return x.Chat
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetLoad() *PlaytestLoad {
+	if x, ok := x.GetBody().(*PlaytestEvent_Load); ok {
+		return x.Load
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetProblem() *PlaytestProblem {
+	if x, ok := x.GetBody().(*PlaytestEvent_Problem); ok {
+		return x.Problem
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetPresence() *PlaytestPresence {
+	if x, ok := x.GetBody().(*PlaytestEvent_Presence); ok {
+		return x.Presence
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetLobby() *PlaytestLobby {
+	if x, ok := x.GetBody().(*PlaytestEvent_Lobby); ok {
+		return x.Lobby
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetMissed() *PlaytestMissed {
+	if x, ok := x.GetBody().(*PlaytestEvent_Missed); ok {
+		return x.Missed
+	}
+	return nil
+}
+
+func (x *PlaytestEvent) GetLog() *PlaytestLog {
+	if x, ok := x.GetBody().(*PlaytestEvent_Log); ok {
+		return x.Log
+	}
+	return nil
+}
+
+type isPlaytestEvent_Body interface {
+	isPlaytestEvent_Body()
+}
+
+type PlaytestEvent_Chat struct {
+	Chat *PlaytestChat `protobuf:"bytes,5,opt,name=chat,proto3,oneof"`
+}
+
+type PlaytestEvent_Load struct {
+	Load *PlaytestLoad `protobuf:"bytes,6,opt,name=load,proto3,oneof"`
+}
+
+type PlaytestEvent_Problem struct {
+	Problem *PlaytestProblem `protobuf:"bytes,7,opt,name=problem,proto3,oneof"`
+}
+
+type PlaytestEvent_Presence struct {
+	Presence *PlaytestPresence `protobuf:"bytes,8,opt,name=presence,proto3,oneof"`
+}
+
+type PlaytestEvent_Lobby struct {
+	Lobby *PlaytestLobby `protobuf:"bytes,9,opt,name=lobby,proto3,oneof"`
+}
+
+type PlaytestEvent_Missed struct {
+	Missed *PlaytestMissed `protobuf:"bytes,10,opt,name=missed,proto3,oneof"`
+}
+
+type PlaytestEvent_Log struct {
+	Log *PlaytestLog `protobuf:"bytes,11,opt,name=log,proto3,oneof"`
+}
+
+func (*PlaytestEvent_Chat) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Load) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Problem) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Presence) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Lobby) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Missed) isPlaytestEvent_Body() {}
+
+func (*PlaytestEvent_Log) isPlaytestEvent_Body() {}
+
+// PlaytestChat is a line a player wrote in the game's chat.
+type PlaytestChat struct {
+	unknownFields []byte
+	// SteamId is the player's Steam account, which the service verified.
+	SteamId uint64 `protobuf:"varint,1,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	// Name is the player's name, which the player chooses.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Text is the line.
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+}
+
+func (x *PlaytestChat) Reset() {
+	*x = PlaytestChat{}
+}
+
+func (*PlaytestChat) ProtoMessage() {}
+
+func (x *PlaytestChat) GetSteamId() uint64 {
+	if x != nil {
+		return x.SteamId
+	}
+	return 0
+}
+
+func (x *PlaytestChat) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PlaytestChat) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// PlaytestLoad reports that a lobby took or refused a version.
+type PlaytestLoad struct {
+	unknownFields []byte
+	// State is what became of the version.
+	State PlaytestLoadState `protobuf:"varint,1,opt,name=state,proto3" json:"state,omitempty"`
+	// Error explains a failed load.
+	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+}
+
+func (x *PlaytestLoad) Reset() {
+	*x = PlaytestLoad{}
+}
+
+func (*PlaytestLoad) ProtoMessage() {}
+
+func (x *PlaytestLoad) GetState() PlaytestLoadState {
+	if x != nil {
+		return x.State
+	}
+	return PlaytestLoadState_PLAYTEST_LOAD_STATE_UNKNOWN
+}
+
+func (x *PlaytestLoad) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// PlaytestProblem reports a failure or a slow event in the mod.
+type PlaytestProblem struct {
+	unknownFields []byte
+	// ProblemId names the problem, for `modlock problem`.
+	ProblemId string `protobuf:"bytes,1,opt,name=problem_id,json=problemId,proto3" json:"problemId,omitempty"`
+	// Message is the problem's headline.
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// Slow marks a slow event, which did not stop the mod.
+	Slow bool `protobuf:"varint,3,opt,name=slow,proto3" json:"slow,omitempty"`
+}
+
+func (x *PlaytestProblem) Reset() {
+	*x = PlaytestProblem{}
+}
+
+func (*PlaytestProblem) ProtoMessage() {}
+
+func (x *PlaytestProblem) GetProblemId() string {
+	if x != nil {
+		return x.ProblemId
+	}
+	return ""
+}
+
+func (x *PlaytestProblem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *PlaytestProblem) GetSlow() bool {
+	if x != nil {
+		return x.Slow
+	}
+	return false
+}
+
+// PlaytestPresence reports a player joining or leaving a lobby.
+type PlaytestPresence struct {
+	unknownFields []byte
+	// SteamId is the player's Steam account, which the service verified.
+	SteamId uint64 `protobuf:"varint,1,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
+	// Name is the player's name, which the player chooses.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Joined is true for a player who joined, false for one who left.
+	Joined bool `protobuf:"varint,3,opt,name=joined,proto3" json:"joined,omitempty"`
+}
+
+func (x *PlaytestPresence) Reset() {
+	*x = PlaytestPresence{}
+}
+
+func (*PlaytestPresence) ProtoMessage() {}
+
+func (x *PlaytestPresence) GetSteamId() uint64 {
+	if x != nil {
+		return x.SteamId
+	}
+	return 0
+}
+
+func (x *PlaytestPresence) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PlaytestPresence) GetJoined() bool {
+	if x != nil {
+		return x.Joined
+	}
+	return false
+}
+
+// PlaytestLobby reports a lobby opening or closing.
+type PlaytestLobby struct {
+	unknownFields []byte
+	// Open is true for a lobby that opened, false for one that closed.
+	Open bool `protobuf:"varint,1,opt,name=open,proto3" json:"open,omitempty"`
+	// GameName is the game the lobby plays.
+	GameName string `protobuf:"bytes,2,opt,name=game_name,json=gameName,proto3" json:"gameName,omitempty"`
+}
+
+func (x *PlaytestLobby) Reset() {
+	*x = PlaytestLobby{}
+}
+
+func (*PlaytestLobby) ProtoMessage() {}
+
+func (x *PlaytestLobby) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
+}
+
+func (x *PlaytestLobby) GetGameName() string {
+	if x != nil {
+		return x.GameName
+	}
+	return ""
+}
+
+// PlaytestMissed reports that events were lost between the reader's position
+// and the next event.
+type PlaytestMissed struct {
+	unknownFields []byte
+}
+
+func (x *PlaytestMissed) Reset() {
+	*x = PlaytestMissed{}
+}
+
+func (*PlaytestMissed) ProtoMessage() {}
+
+// PlaytestLog holds lines the mod logged.
+type PlaytestLog struct {
+	unknownFields []byte
+	// Lines are the log lines, oldest first.
+	Lines []string `protobuf:"bytes,1,rep,name=lines,proto3" json:"lines,omitempty"`
+}
+
+func (x *PlaytestLog) Reset() {
+	*x = PlaytestLog{}
+}
+
+func (*PlaytestLog) ProtoMessage() {}
+
+func (x *PlaytestLog) GetLines() []string {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+// PlaytestSay posts the mod's line to a lobby.
+type PlaytestSay struct {
+	unknownFields []byte
+	// LobbyId is the lobby. Empty means the only open playtest, and the service
+	// refuses it when several are open.
+	LobbyId string `protobuf:"bytes,1,opt,name=lobby_id,json=lobbyId,proto3" json:"lobbyId,omitempty"`
+	// Text is the line.
+	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// TransactionId is the same for each attempt to post one line, so the
+	// service posts it once.
+	TransactionId string `protobuf:"bytes,3,opt,name=transaction_id,json=transactionId,proto3" json:"transactionId,omitempty"`
+}
+
+func (x *PlaytestSay) Reset() {
+	*x = PlaytestSay{}
+}
+
+func (*PlaytestSay) ProtoMessage() {}
+
+func (x *PlaytestSay) GetLobbyId() string {
+	if x != nil {
+		return x.LobbyId
+	}
+	return ""
+}
+
+func (x *PlaytestSay) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *PlaytestSay) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+// PlaytestSaid is the answer to PlaytestSay.
+type PlaytestSaid struct {
+	unknownFields []byte
+}
+
+func (x *PlaytestSaid) Reset() {
+	*x = PlaytestSaid{}
+}
+
+func (*PlaytestSaid) ProtoMessage() {}
+
+// PlaytestInbox is `modlock watch`'s saved place in a mod's events, stored as
+// protobuf JSON.
+type PlaytestInbox struct {
+	unknownFields []byte
+	// Position is the last event acknowledged. Empty starts at the next event.
+	Position string `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
+	// Batch holds the events received after Position and not yet acknowledged.
+	Batch []*PlaytestEvent `protobuf:"bytes,2,rep,name=batch,proto3" json:"batch,omitempty"`
+	// Printed is true once the whole batch was printed, so the next run
+	// acknowledges it instead of printing it again.
+	Printed bool `protobuf:"varint,3,opt,name=printed,proto3" json:"printed,omitempty"`
+}
+
+func (x *PlaytestInbox) Reset() {
+	*x = PlaytestInbox{}
+}
+
+func (*PlaytestInbox) ProtoMessage() {}
+
+func (x *PlaytestInbox) GetPosition() string {
+	if x != nil {
+		return x.Position
+	}
+	return ""
+}
+
+func (x *PlaytestInbox) GetBatch() []*PlaytestEvent {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+func (x *PlaytestInbox) GetPrinted() bool {
+	if x != nil {
+		return x.Printed
+	}
+	return false
+}
+
 func (m *SignInExchange) CloneVT() *SignInExchange {
 	if m == nil {
 		return (*SignInExchange)(nil)
@@ -1438,6 +2112,7 @@ func (m *Release) CloneVT() *Release {
 	r.ReviewState = m.ReviewState
 	r.ReviewNote = m.ReviewNote
 	r.Prerelease = m.Prerelease
+	r.Warnings = protobuf_go_lite.CloneSlice(m.Warnings)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -1735,6 +2410,7 @@ func (m *Problem) CloneVT() *Problem {
 	r.LastError = m.LastError
 	r.Slow = m.Slow
 	r.WorstMs = m.WorstMs
+	r.Id = m.Id
 	r.FirstAt = protobuf_go_lite.CloneVTValue(m.FirstAt)
 	r.LastAt = protobuf_go_lite.CloneVTValue(m.LastAt)
 	r.LobbyIds = protobuf_go_lite.CloneSlice(m.LobbyIds)
@@ -1938,6 +2614,361 @@ func (m *LogsResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *Releases) CloneVT() *Releases {
+	if m == nil {
+		return (*Releases)(nil)
+	}
+	r := new(Releases)
+	r.Releases = protobuf_go_lite.CloneVTSlice(m.Releases)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Releases) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LinkRedeem) CloneVT() *LinkRedeem {
+	if m == nil {
+		return (*LinkRedeem)(nil)
+	}
+	r := new(LinkRedeem)
+	r.Code = m.Code
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LinkRedeem) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *LinkKey) CloneVT() *LinkKey {
+	if m == nil {
+		return (*LinkKey)(nil)
+	}
+	r := new(LinkKey)
+	r.Key = m.Key
+	r.Slug = m.Slug
+	r.ModName = m.ModName
+	r.Repository = m.Repository
+	r.Position = m.Position
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *LinkKey) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Link) CloneVT() *Link {
+	if m == nil {
+		return (*Link)(nil)
+	}
+	r := new(Link)
+	r.Origin = m.Origin
+	r.Key = m.Key
+	r.Slug = m.Slug
+	r.ModName = m.ModName
+	r.Repository = m.Repository
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Link) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent) CloneVT() *PlaytestEvent {
+	if m == nil {
+		return (*PlaytestEvent)(nil)
+	}
+	r := new(PlaytestEvent)
+	r.Position = m.Position
+	r.AtUnixMillis = m.AtUnixMillis
+	r.LobbyId = m.LobbyId
+	r.Version = m.Version
+	if m.Body != nil {
+		r.Body = m.Body.(interface{ CloneOneofVT() isPlaytestEvent_Body }).CloneOneofVT()
+	}
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Chat) CloneVT() *PlaytestEvent_Chat {
+	if m == nil {
+		return (*PlaytestEvent_Chat)(nil)
+	}
+	r := new(PlaytestEvent_Chat)
+	r.Chat = protobuf_go_lite.CloneVTValue(m.Chat)
+	return r
+}
+
+func (m *PlaytestEvent_Chat) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Load) CloneVT() *PlaytestEvent_Load {
+	if m == nil {
+		return (*PlaytestEvent_Load)(nil)
+	}
+	r := new(PlaytestEvent_Load)
+	r.Load = protobuf_go_lite.CloneVTValue(m.Load)
+	return r
+}
+
+func (m *PlaytestEvent_Load) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Problem) CloneVT() *PlaytestEvent_Problem {
+	if m == nil {
+		return (*PlaytestEvent_Problem)(nil)
+	}
+	r := new(PlaytestEvent_Problem)
+	r.Problem = protobuf_go_lite.CloneVTValue(m.Problem)
+	return r
+}
+
+func (m *PlaytestEvent_Problem) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Presence) CloneVT() *PlaytestEvent_Presence {
+	if m == nil {
+		return (*PlaytestEvent_Presence)(nil)
+	}
+	r := new(PlaytestEvent_Presence)
+	r.Presence = protobuf_go_lite.CloneVTValue(m.Presence)
+	return r
+}
+
+func (m *PlaytestEvent_Presence) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Lobby) CloneVT() *PlaytestEvent_Lobby {
+	if m == nil {
+		return (*PlaytestEvent_Lobby)(nil)
+	}
+	r := new(PlaytestEvent_Lobby)
+	r.Lobby = protobuf_go_lite.CloneVTValue(m.Lobby)
+	return r
+}
+
+func (m *PlaytestEvent_Lobby) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Missed) CloneVT() *PlaytestEvent_Missed {
+	if m == nil {
+		return (*PlaytestEvent_Missed)(nil)
+	}
+	r := new(PlaytestEvent_Missed)
+	r.Missed = protobuf_go_lite.CloneVTValue(m.Missed)
+	return r
+}
+
+func (m *PlaytestEvent_Missed) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestEvent_Log) CloneVT() *PlaytestEvent_Log {
+	if m == nil {
+		return (*PlaytestEvent_Log)(nil)
+	}
+	r := new(PlaytestEvent_Log)
+	r.Log = protobuf_go_lite.CloneVTValue(m.Log)
+	return r
+}
+
+func (m *PlaytestEvent_Log) CloneOneofVT() isPlaytestEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *PlaytestChat) CloneVT() *PlaytestChat {
+	if m == nil {
+		return (*PlaytestChat)(nil)
+	}
+	r := new(PlaytestChat)
+	r.SteamId = m.SteamId
+	r.Name = m.Name
+	r.Text = m.Text
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestChat) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestLoad) CloneVT() *PlaytestLoad {
+	if m == nil {
+		return (*PlaytestLoad)(nil)
+	}
+	r := new(PlaytestLoad)
+	r.State = m.State
+	r.Error = m.Error
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestLoad) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestProblem) CloneVT() *PlaytestProblem {
+	if m == nil {
+		return (*PlaytestProblem)(nil)
+	}
+	r := new(PlaytestProblem)
+	r.ProblemId = m.ProblemId
+	r.Message = m.Message
+	r.Slow = m.Slow
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestProblem) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestPresence) CloneVT() *PlaytestPresence {
+	if m == nil {
+		return (*PlaytestPresence)(nil)
+	}
+	r := new(PlaytestPresence)
+	r.SteamId = m.SteamId
+	r.Name = m.Name
+	r.Joined = m.Joined
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestPresence) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestLobby) CloneVT() *PlaytestLobby {
+	if m == nil {
+		return (*PlaytestLobby)(nil)
+	}
+	r := new(PlaytestLobby)
+	r.Open = m.Open
+	r.GameName = m.GameName
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestLobby) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestMissed) CloneVT() *PlaytestMissed {
+	if m == nil {
+		return (*PlaytestMissed)(nil)
+	}
+	r := new(PlaytestMissed)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestMissed) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestLog) CloneVT() *PlaytestLog {
+	if m == nil {
+		return (*PlaytestLog)(nil)
+	}
+	r := new(PlaytestLog)
+	r.Lines = protobuf_go_lite.CloneSlice(m.Lines)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestLog) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestSay) CloneVT() *PlaytestSay {
+	if m == nil {
+		return (*PlaytestSay)(nil)
+	}
+	r := new(PlaytestSay)
+	r.LobbyId = m.LobbyId
+	r.Text = m.Text
+	r.TransactionId = m.TransactionId
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestSay) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestSaid) CloneVT() *PlaytestSaid {
+	if m == nil {
+		return (*PlaytestSaid)(nil)
+	}
+	r := new(PlaytestSaid)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestSaid) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *PlaytestInbox) CloneVT() *PlaytestInbox {
+	if m == nil {
+		return (*PlaytestInbox)(nil)
+	}
+	r := new(PlaytestInbox)
+	r.Position = m.Position
+	r.Printed = m.Printed
+	r.Batch = protobuf_go_lite.CloneVTSlice(m.Batch)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *PlaytestInbox) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (this *SignInExchange) EqualVT(that *SignInExchange) bool {
 	if this == that {
 		return true
@@ -2032,6 +3063,9 @@ func (this *Release) EqualVT(that *Release) bool {
 		return false
 	}
 	if this.Prerelease != that.Prerelease {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Warnings, that.Warnings) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -2479,6 +3513,9 @@ func (this *Problem) EqualVT(that *Problem) bool {
 	if !protobuf_go_lite.IsEqualVT(this.LastSamples, that.LastSamples) {
 		return false
 	}
+	if this.Id != that.Id {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -2802,6 +3839,500 @@ func (this *LogsResponse) EqualMessageVT(thatMsg any) bool {
 	return this.EqualVT(that)
 }
 
+func (this *Releases) EqualVT(that *Releases) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Releases, that.Releases, func() *Release { return &Release{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Releases) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Releases)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LinkRedeem) EqualVT(that *LinkRedeem) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Code != that.Code {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LinkRedeem) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LinkRedeem)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *LinkKey) EqualVT(that *LinkKey) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Key != that.Key {
+		return false
+	}
+	if this.Slug != that.Slug {
+		return false
+	}
+	if this.ModName != that.ModName {
+		return false
+	}
+	if this.Repository != that.Repository {
+		return false
+	}
+	if this.Position != that.Position {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *LinkKey) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*LinkKey)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Link) EqualVT(that *Link) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Origin != that.Origin {
+		return false
+	}
+	if this.Key != that.Key {
+		return false
+	}
+	if this.Slug != that.Slug {
+		return false
+	}
+	if this.ModName != that.ModName {
+		return false
+	}
+	if this.Repository != that.Repository {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Link) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Link)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestEvent) EqualVT(that *PlaytestEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Body == nil && that.Body != nil {
+		return false
+	} else if this.Body != nil {
+		if that.Body == nil {
+			return false
+		}
+		if !this.Body.(interface {
+			EqualVT(isPlaytestEvent_Body) bool
+		}).EqualVT(that.Body) {
+			return false
+		}
+	}
+	if this.Position != that.Position {
+		return false
+	}
+	if this.AtUnixMillis != that.AtUnixMillis {
+		return false
+	}
+	if this.LobbyId != that.LobbyId {
+		return false
+	}
+	if this.Version != that.Version {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestEvent_Chat) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Chat)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Chat, that.Chat, func() *PlaytestChat { return &PlaytestChat{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Load) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Load)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Load, that.Load, func() *PlaytestLoad { return &PlaytestLoad{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Problem) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Problem)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Problem, that.Problem, func() *PlaytestProblem { return &PlaytestProblem{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Presence) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Presence)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Presence, that.Presence, func() *PlaytestPresence { return &PlaytestPresence{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Lobby) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Lobby)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Lobby, that.Lobby, func() *PlaytestLobby { return &PlaytestLobby{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Missed) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Missed)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Missed, that.Missed, func() *PlaytestMissed { return &PlaytestMissed{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestEvent_Log) EqualVT(thatIface isPlaytestEvent_Body) bool {
+	that, ok := thatIface.(*PlaytestEvent_Log)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Log, that.Log, func() *PlaytestLog { return &PlaytestLog{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *PlaytestChat) EqualVT(that *PlaytestChat) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.SteamId != that.SteamId {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if this.Text != that.Text {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestChat) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestChat)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestLoad) EqualVT(that *PlaytestLoad) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.State != that.State {
+		return false
+	}
+	if this.Error != that.Error {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestLoad) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestLoad)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestProblem) EqualVT(that *PlaytestProblem) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.ProblemId != that.ProblemId {
+		return false
+	}
+	if this.Message != that.Message {
+		return false
+	}
+	if this.Slow != that.Slow {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestProblem) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestProblem)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestPresence) EqualVT(that *PlaytestPresence) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.SteamId != that.SteamId {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if this.Joined != that.Joined {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestPresence) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestPresence)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestLobby) EqualVT(that *PlaytestLobby) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Open != that.Open {
+		return false
+	}
+	if this.GameName != that.GameName {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestLobby) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestLobby)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestMissed) EqualVT(that *PlaytestMissed) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestMissed) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestMissed)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestLog) EqualVT(that *PlaytestLog) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Lines, that.Lines) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestLog) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestLog)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestSay) EqualVT(that *PlaytestSay) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.LobbyId != that.LobbyId {
+		return false
+	}
+	if this.Text != that.Text {
+		return false
+	}
+	if this.TransactionId != that.TransactionId {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestSay) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestSay)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestSaid) EqualVT(that *PlaytestSaid) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestSaid) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestSaid)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *PlaytestInbox) EqualVT(that *PlaytestInbox) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Position != that.Position {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Batch, that.Batch, func() *PlaytestEvent { return &PlaytestEvent{} }) {
+		return false
+	}
+	if this.Printed != that.Printed {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *PlaytestInbox) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*PlaytestInbox)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
 // MarshalProtoJSON marshals the ReviewState to JSON.
 func (x ReviewState) MarshalProtoJSON(s *json.MarshalState) {
 	s.WriteEnum(int32(x), ReviewState_name)
@@ -2839,6 +4370,46 @@ func (x *ReviewState) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the ReviewState from JSON.
 func (x *ReviewState) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestLoadState to JSON.
+func (x PlaytestLoadState) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), PlaytestLoadState_name)
+}
+
+// MarshalText marshals the PlaytestLoadState to text.
+func (x PlaytestLoadState) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), PlaytestLoadState_name)), nil
+}
+
+// MarshalJSON marshals the PlaytestLoadState to JSON.
+func (x PlaytestLoadState) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestLoadState from JSON.
+func (x *PlaytestLoadState) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(PlaytestLoadState_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read PlaytestLoadState enum: %v", err)
+		return
+	}
+	*x = PlaytestLoadState(v)
+}
+
+// UnmarshalText unmarshals the PlaytestLoadState from text.
+func (x *PlaytestLoadState) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), PlaytestLoadState_value)
+	if err != nil {
+		return err
+	}
+	*x = PlaytestLoadState(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the PlaytestLoadState from JSON.
+func (x *PlaytestLoadState) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3042,6 +4613,11 @@ func (x *Release) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("prerelease")
 		s.WriteBool(x.Prerelease)
 	}
+	if len(x.Warnings) > 0 || s.HasField("warnings") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("warnings")
+		s.WriteStringArray(x.Warnings)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -3077,6 +4653,13 @@ func (x *Release) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "prerelease":
 			s.AddField("prerelease")
 			x.Prerelease = s.ReadBool()
+		case "warnings":
+			s.AddField("warnings")
+			if s.ReadNil() {
+				x.Warnings = nil
+				return
+			}
+			x.Warnings = s.ReadStringArray()
 		}
 	})
 }
@@ -4016,6 +5599,11 @@ func (x *Problem) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("lastSamples")
 		x.LastSamples.MarshalProtoJSON(s.WithField("lastSamples"))
 	}
+	if x.Id != "" || s.HasField("id") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("id")
+		s.WriteString(x.Id)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -4092,6 +5680,9 @@ func (x *Problem) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			x.LastSamples = &StackSamples{}
 			x.LastSamples.UnmarshalProtoJSON(s.WithField("last_samples", true))
+		case "id":
+			s.AddField("id")
+			x.Id = s.ReadString()
 		}
 	})
 }
@@ -4957,6 +6548,937 @@ func (x *LogsResponse) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the Releases message to JSON.
+func (x *Releases) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Releases) > 0 || s.HasField("releases") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("releases")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Releases {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("releases"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Releases to JSON.
+func (x *Releases) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Releases message from JSON.
+func (x *Releases) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "releases":
+			s.AddField("releases")
+			if s.ReadNil() {
+				x.Releases = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Releases = append(x.Releases, nil)
+					return
+				}
+				v := &Release{}
+				v.UnmarshalProtoJSON(s.WithField("releases", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Releases = append(x.Releases, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Releases from JSON.
+func (x *Releases) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LinkRedeem message to JSON.
+func (x *LinkRedeem) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Code != "" || s.HasField("code") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("code")
+		s.WriteString(x.Code)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LinkRedeem to JSON.
+func (x *LinkRedeem) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LinkRedeem message from JSON.
+func (x *LinkRedeem) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "code":
+			s.AddField("code")
+			x.Code = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LinkRedeem from JSON.
+func (x *LinkRedeem) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the LinkKey message to JSON.
+func (x *LinkKey) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Slug != "" || s.HasField("slug") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slug")
+		s.WriteString(x.Slug)
+	}
+	if x.ModName != "" || s.HasField("modName") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("modName")
+		s.WriteString(x.ModName)
+	}
+	if x.Repository != "" || s.HasField("repository") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("repository")
+		s.WriteString(x.Repository)
+	}
+	if x.Position != "" || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		s.WriteString(x.Position)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the LinkKey to JSON.
+func (x *LinkKey) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the LinkKey message from JSON.
+func (x *LinkKey) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "slug":
+			s.AddField("slug")
+			x.Slug = s.ReadString()
+		case "mod_name", "modName":
+			s.AddField("mod_name")
+			x.ModName = s.ReadString()
+		case "repository":
+			s.AddField("repository")
+			x.Repository = s.ReadString()
+		case "position":
+			s.AddField("position")
+			x.Position = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the LinkKey from JSON.
+func (x *LinkKey) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Link message to JSON.
+func (x *Link) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Origin != "" || s.HasField("origin") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("origin")
+		s.WriteString(x.Origin)
+	}
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Slug != "" || s.HasField("slug") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slug")
+		s.WriteString(x.Slug)
+	}
+	if x.ModName != "" || s.HasField("modName") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("modName")
+		s.WriteString(x.ModName)
+	}
+	if x.Repository != "" || s.HasField("repository") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("repository")
+		s.WriteString(x.Repository)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Link to JSON.
+func (x *Link) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Link message from JSON.
+func (x *Link) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "origin":
+			s.AddField("origin")
+			x.Origin = s.ReadString()
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "slug":
+			s.AddField("slug")
+			x.Slug = s.ReadString()
+		case "mod_name", "modName":
+			s.AddField("mod_name")
+			x.ModName = s.ReadString()
+		case "repository":
+			s.AddField("repository")
+			x.Repository = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Link from JSON.
+func (x *Link) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestEvent message to JSON.
+func (x *PlaytestEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Position != "" || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		s.WriteString(x.Position)
+	}
+	if x.AtUnixMillis != 0 || s.HasField("atUnixMillis") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("atUnixMillis")
+		s.WriteInt64(x.AtUnixMillis)
+	}
+	if x.LobbyId != "" || s.HasField("lobbyId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyId")
+		s.WriteString(x.LobbyId)
+	}
+	if x.Version != "" || s.HasField("version") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("version")
+		s.WriteString(x.Version)
+	}
+	if x.Body != nil {
+		switch ov := x.Body.(type) {
+		case *PlaytestEvent_Chat:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("chat")
+			ov.Chat.MarshalProtoJSON(s.WithField("chat"))
+		case *PlaytestEvent_Load:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("load")
+			ov.Load.MarshalProtoJSON(s.WithField("load"))
+		case *PlaytestEvent_Problem:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("problem")
+			ov.Problem.MarshalProtoJSON(s.WithField("problem"))
+		case *PlaytestEvent_Presence:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("presence")
+			ov.Presence.MarshalProtoJSON(s.WithField("presence"))
+		case *PlaytestEvent_Lobby:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("lobby")
+			ov.Lobby.MarshalProtoJSON(s.WithField("lobby"))
+		case *PlaytestEvent_Missed:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("missed")
+			ov.Missed.MarshalProtoJSON(s.WithField("missed"))
+		case *PlaytestEvent_Log:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("log")
+			ov.Log.MarshalProtoJSON(s.WithField("log"))
+		}
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestEvent to JSON.
+func (x *PlaytestEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestEvent message from JSON.
+func (x *PlaytestEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "position":
+			s.AddField("position")
+			x.Position = s.ReadString()
+		case "at_unix_millis", "atUnixMillis":
+			s.AddField("at_unix_millis")
+			x.AtUnixMillis = s.ReadInt64()
+		case "lobby_id", "lobbyId":
+			s.AddField("lobby_id")
+			x.LobbyId = s.ReadString()
+		case "version":
+			s.AddField("version")
+			x.Version = s.ReadString()
+		case "chat":
+			ov := &PlaytestEvent_Chat{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Chat = nil
+				return
+			}
+			ov.Chat = &PlaytestChat{}
+			ov.Chat.UnmarshalProtoJSON(s.WithField("chat", true))
+		case "load":
+			ov := &PlaytestEvent_Load{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Load = nil
+				return
+			}
+			ov.Load = &PlaytestLoad{}
+			ov.Load.UnmarshalProtoJSON(s.WithField("load", true))
+		case "problem":
+			ov := &PlaytestEvent_Problem{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Problem = nil
+				return
+			}
+			ov.Problem = &PlaytestProblem{}
+			ov.Problem.UnmarshalProtoJSON(s.WithField("problem", true))
+		case "presence":
+			ov := &PlaytestEvent_Presence{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Presence = nil
+				return
+			}
+			ov.Presence = &PlaytestPresence{}
+			ov.Presence.UnmarshalProtoJSON(s.WithField("presence", true))
+		case "lobby":
+			ov := &PlaytestEvent_Lobby{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Lobby = nil
+				return
+			}
+			ov.Lobby = &PlaytestLobby{}
+			ov.Lobby.UnmarshalProtoJSON(s.WithField("lobby", true))
+		case "missed":
+			ov := &PlaytestEvent_Missed{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Missed = nil
+				return
+			}
+			ov.Missed = &PlaytestMissed{}
+			ov.Missed.UnmarshalProtoJSON(s.WithField("missed", true))
+		case "log":
+			ov := &PlaytestEvent_Log{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Log = nil
+				return
+			}
+			ov.Log = &PlaytestLog{}
+			ov.Log.UnmarshalProtoJSON(s.WithField("log", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestEvent from JSON.
+func (x *PlaytestEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestChat message to JSON.
+func (x *PlaytestChat) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.SteamId != 0 || s.HasField("steamId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("steamId")
+		s.WriteUint64(x.SteamId)
+	}
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Text != "" || s.HasField("text") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("text")
+		s.WriteString(x.Text)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestChat to JSON.
+func (x *PlaytestChat) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestChat message from JSON.
+func (x *PlaytestChat) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "steam_id", "steamId":
+			s.AddField("steam_id")
+			x.SteamId = s.ReadUint64()
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "text":
+			s.AddField("text")
+			x.Text = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestChat from JSON.
+func (x *PlaytestChat) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestLoad message to JSON.
+func (x *PlaytestLoad) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.State != 0 || s.HasField("state") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("state")
+		x.State.MarshalProtoJSON(s)
+	}
+	if x.Error != "" || s.HasField("error") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("error")
+		s.WriteString(x.Error)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestLoad to JSON.
+func (x *PlaytestLoad) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestLoad message from JSON.
+func (x *PlaytestLoad) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "state":
+			s.AddField("state")
+			x.State.UnmarshalProtoJSON(s)
+		case "error":
+			s.AddField("error")
+			x.Error = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestLoad from JSON.
+func (x *PlaytestLoad) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestProblem message to JSON.
+func (x *PlaytestProblem) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.ProblemId != "" || s.HasField("problemId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("problemId")
+		s.WriteString(x.ProblemId)
+	}
+	if x.Message != "" || s.HasField("message") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("message")
+		s.WriteString(x.Message)
+	}
+	if x.Slow || s.HasField("slow") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slow")
+		s.WriteBool(x.Slow)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestProblem to JSON.
+func (x *PlaytestProblem) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestProblem message from JSON.
+func (x *PlaytestProblem) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "problem_id", "problemId":
+			s.AddField("problem_id")
+			x.ProblemId = s.ReadString()
+		case "message":
+			s.AddField("message")
+			x.Message = s.ReadString()
+		case "slow":
+			s.AddField("slow")
+			x.Slow = s.ReadBool()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestProblem from JSON.
+func (x *PlaytestProblem) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestPresence message to JSON.
+func (x *PlaytestPresence) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.SteamId != 0 || s.HasField("steamId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("steamId")
+		s.WriteUint64(x.SteamId)
+	}
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Joined || s.HasField("joined") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("joined")
+		s.WriteBool(x.Joined)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestPresence to JSON.
+func (x *PlaytestPresence) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestPresence message from JSON.
+func (x *PlaytestPresence) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "steam_id", "steamId":
+			s.AddField("steam_id")
+			x.SteamId = s.ReadUint64()
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "joined":
+			s.AddField("joined")
+			x.Joined = s.ReadBool()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestPresence from JSON.
+func (x *PlaytestPresence) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestLobby message to JSON.
+func (x *PlaytestLobby) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Open || s.HasField("open") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("open")
+		s.WriteBool(x.Open)
+	}
+	if x.GameName != "" || s.HasField("gameName") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gameName")
+		s.WriteString(x.GameName)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestLobby to JSON.
+func (x *PlaytestLobby) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestLobby message from JSON.
+func (x *PlaytestLobby) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "open":
+			s.AddField("open")
+			x.Open = s.ReadBool()
+		case "game_name", "gameName":
+			s.AddField("game_name")
+			x.GameName = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestLobby from JSON.
+func (x *PlaytestLobby) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestMissed message to JSON.
+func (x *PlaytestMissed) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestMissed to JSON.
+func (x *PlaytestMissed) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestMissed message from JSON.
+func (x *PlaytestMissed) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		// no fields
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestMissed from JSON.
+func (x *PlaytestMissed) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestLog message to JSON.
+func (x *PlaytestLog) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Lines) > 0 || s.HasField("lines") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lines")
+		s.WriteStringArray(x.Lines)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestLog to JSON.
+func (x *PlaytestLog) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestLog message from JSON.
+func (x *PlaytestLog) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "lines":
+			s.AddField("lines")
+			if s.ReadNil() {
+				x.Lines = nil
+				return
+			}
+			x.Lines = s.ReadStringArray()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestLog from JSON.
+func (x *PlaytestLog) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestSay message to JSON.
+func (x *PlaytestSay) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.LobbyId != "" || s.HasField("lobbyId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("lobbyId")
+		s.WriteString(x.LobbyId)
+	}
+	if x.Text != "" || s.HasField("text") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("text")
+		s.WriteString(x.Text)
+	}
+	if x.TransactionId != "" || s.HasField("transactionId") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("transactionId")
+		s.WriteString(x.TransactionId)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestSay to JSON.
+func (x *PlaytestSay) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestSay message from JSON.
+func (x *PlaytestSay) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "lobby_id", "lobbyId":
+			s.AddField("lobby_id")
+			x.LobbyId = s.ReadString()
+		case "text":
+			s.AddField("text")
+			x.Text = s.ReadString()
+		case "transaction_id", "transactionId":
+			s.AddField("transaction_id")
+			x.TransactionId = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestSay from JSON.
+func (x *PlaytestSay) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestSaid message to JSON.
+func (x *PlaytestSaid) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestSaid to JSON.
+func (x *PlaytestSaid) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestSaid message from JSON.
+func (x *PlaytestSaid) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		// no fields
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestSaid from JSON.
+func (x *PlaytestSaid) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the PlaytestInbox message to JSON.
+func (x *PlaytestInbox) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Position != "" || s.HasField("position") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("position")
+		s.WriteString(x.Position)
+	}
+	if len(x.Batch) > 0 || s.HasField("batch") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("batch")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Batch {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("batch"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.Printed || s.HasField("printed") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("printed")
+		s.WriteBool(x.Printed)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the PlaytestInbox to JSON.
+func (x *PlaytestInbox) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the PlaytestInbox message from JSON.
+func (x *PlaytestInbox) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "position":
+			s.AddField("position")
+			x.Position = s.ReadString()
+		case "batch":
+			s.AddField("batch")
+			if s.ReadNil() {
+				x.Batch = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Batch = append(x.Batch, nil)
+					return
+				}
+				v := &PlaytestEvent{}
+				v.UnmarshalProtoJSON(s.WithField("batch", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Batch = append(x.Batch, v)
+			})
+		case "printed":
+			s.AddField("printed")
+			x.Printed = s.ReadBool()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the PlaytestInbox from JSON.
+func (x *PlaytestInbox) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 func (m *SignInExchange) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5121,6 +7643,15 @@ func (m *Release) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Warnings) > 0 {
+		for iNdEx := len(m.Warnings) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Warnings[iNdEx])
+			i--
+			dAtA[i] = 0x2
+			i--
+			dAtA[i] = 0xda
+		}
 	}
 	if m.Prerelease {
 		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Prerelease)
@@ -5888,6 +8419,11 @@ func (m *Problem) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Id) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Id)
+		i--
+		dAtA[i] = 0x7a
+	}
 	if m.LastSamples != nil {
 		size, err := m.LastSamples.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -6580,6 +9116,859 @@ func (m *LogsResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *Releases) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Releases) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Releases) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Releases) > 0 {
+		for iNdEx := len(m.Releases) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Releases[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LinkRedeem) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LinkRedeem) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LinkRedeem) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Code) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Code)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *LinkKey) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LinkKey) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *LinkKey) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Position) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Position)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if len(m.Repository) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Repository)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.ModName) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ModName)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Slug) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Slug)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Key) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Key)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Link) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Link) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Link) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Repository) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Repository)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if len(m.ModName) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ModName)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Slug) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Slug)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Key) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Key)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Origin) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Origin)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if vtmsg, ok := m.Body.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	if len(m.Version) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Version)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.LobbyId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyId)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.AtUnixMillis != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.AtUnixMillis))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Position) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Position)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Chat) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Chat) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Chat != nil {
+		size, err := m.Chat.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x2a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x2a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Load) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Load) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Load != nil {
+		size, err := m.Load.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x32
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x32
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Problem) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Problem) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Problem != nil {
+		size, err := m.Problem.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x3a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Presence) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Presence) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Presence != nil {
+		size, err := m.Presence.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x42
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x42
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Lobby) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Lobby) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Lobby != nil {
+		size, err := m.Lobby.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x4a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x4a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Missed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Missed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Missed != nil {
+		size, err := m.Missed.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x52
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x52
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestEvent_Log) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestEvent_Log) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Log != nil {
+		size, err := m.Log.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x5a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x5a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestChat) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestChat) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestChat) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Text) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Text)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.SteamId != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.SteamId))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestLoad) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestLoad) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestLoad) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Error) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Error)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.State != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.State))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestProblem) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestProblem) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestProblem) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Slow {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Slow)
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Message) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Message)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.ProblemId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ProblemId)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestPresence) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestPresence) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestPresence) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Joined {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Joined)
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.SteamId != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.SteamId))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestLobby) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestLobby) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestLobby) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.GameName) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.GameName)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Open {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Open)
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestMissed) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestMissed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestMissed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestLog) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestLog) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestLog) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Lines) > 0 {
+		for iNdEx := len(m.Lines) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Lines[iNdEx])
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestSay) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestSay) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestSay) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.TransactionId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.TransactionId)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Text) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Text)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.LobbyId) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.LobbyId)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestSaid) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestSaid) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestSaid) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PlaytestInbox) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PlaytestInbox) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *PlaytestInbox) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Printed {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Printed)
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Batch) > 0 {
+		for iNdEx := len(m.Batch) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Batch[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if len(m.Position) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Position)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *SignInExchange) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -6632,6 +10021,7 @@ func (m *Release) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.ReviewState)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ReviewNote)
 	n += protobuf_go_lite.SizeBoolNonZero(2, m.Prerelease)
+	n += protobuf_go_lite.SizeStringSlice(2, m.Warnings)
 	n += len(m.unknownFields)
 	return n
 }
@@ -6882,6 +10272,7 @@ func (m *Problem) SizeVT() (n int) {
 		l = m.LastSamples.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Id)
 	n += len(m.unknownFields)
 	return n
 }
@@ -7047,7 +10438,311 @@ func (m *LogsResponse) SizeVT() (n int) {
 	return n
 }
 
+func (m *Releases) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Releases {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LinkRedeem) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Code)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *LinkKey) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Key)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Slug)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ModName)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Repository)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Position)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Link) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Origin)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Key)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Slug)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ModName)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Repository)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Position)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.AtUnixMillis)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LobbyId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Version)
+	if vtmsg, ok := m.Body.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestEvent_Chat) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Chat != nil {
+		l = m.Chat.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Load) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Load != nil {
+		l = m.Load.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Problem) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Problem != nil {
+		l = m.Problem.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Presence) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Presence != nil {
+		l = m.Presence.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Lobby) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Lobby != nil {
+		l = m.Lobby.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Missed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Missed != nil {
+		l = m.Missed.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestEvent_Log) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Log != nil {
+		l = m.Log.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *PlaytestChat) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.SteamId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Text)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestLoad) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.State)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Error)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestProblem) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ProblemId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Message)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Slow)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestPresence) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.SteamId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Joined)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestLobby) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Open)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.GameName)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestMissed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestLog) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringSlice(1, m.Lines)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestSay) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.LobbyId)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Text)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.TransactionId)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestSaid) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *PlaytestInbox) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Position)
+	for _, e := range m.Batch {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Printed)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (x ReviewState) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x PlaytestLoadState) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -7147,6 +10842,14 @@ func (x *Release) MarshalProtoText() string {
 	if x.Prerelease != false {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "prerelease")
 		protobuf_go_lite.TextWriteBool(&sb, x.Prerelease)
+	}
+	if len(x.Warnings) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "warnings")
+		for i, v := range x.Warnings {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -7583,6 +11286,10 @@ func (x *Problem) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "last_samples")
 		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.LastSamples)
 	}
+	if x.Id != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "id")
+		protobuf_go_lite.TextWriteString(&sb, x.Id)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -7967,6 +11674,416 @@ func (x *LogsResponse) String() string {
 	return x.MarshalProtoText()
 }
 
+func (x *Releases) MarshalProtoText() string {
+	if x == nil {
+		return "Releases {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Releases")
+	if len(x.Releases) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "releases")
+		for i, v := range x.Releases {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Release{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Releases) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LinkRedeem) MarshalProtoText() string {
+	if x == nil {
+		return "LinkRedeem {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LinkRedeem")
+	if x.Code != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "code")
+		protobuf_go_lite.TextWriteString(&sb, x.Code)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LinkRedeem) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *LinkKey) MarshalProtoText() string {
+	if x == nil {
+		return "LinkKey {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "LinkKey")
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if x.Slug != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "slug")
+		protobuf_go_lite.TextWriteString(&sb, x.Slug)
+	}
+	if x.ModName != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod_name")
+		protobuf_go_lite.TextWriteString(&sb, x.ModName)
+	}
+	if x.Repository != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "repository")
+		protobuf_go_lite.TextWriteString(&sb, x.Repository)
+	}
+	if x.Position != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		protobuf_go_lite.TextWriteString(&sb, x.Position)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *LinkKey) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Link) MarshalProtoText() string {
+	if x == nil {
+		return "Link {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Link")
+	if x.Origin != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "origin")
+		protobuf_go_lite.TextWriteString(&sb, x.Origin)
+	}
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if x.Slug != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "slug")
+		protobuf_go_lite.TextWriteString(&sb, x.Slug)
+	}
+	if x.ModName != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mod_name")
+		protobuf_go_lite.TextWriteString(&sb, x.ModName)
+	}
+	if x.Repository != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "repository")
+		protobuf_go_lite.TextWriteString(&sb, x.Repository)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Link) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestEvent) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestEvent {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestEvent")
+	if x.Position != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		protobuf_go_lite.TextWriteString(&sb, x.Position)
+	}
+	if x.AtUnixMillis != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "at_unix_millis")
+		protobuf_go_lite.TextWriteInt(&sb, x.AtUnixMillis)
+	}
+	if x.LobbyId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby_id")
+		protobuf_go_lite.TextWriteString(&sb, x.LobbyId)
+	}
+	if x.Version != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "version")
+		protobuf_go_lite.TextWriteString(&sb, x.Version)
+	}
+	switch body := x.Body.(type) {
+	case *PlaytestEvent_Chat:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "chat")
+		if body.Chat == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestChat{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Chat)
+		}
+	case *PlaytestEvent_Load:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "load")
+		if body.Load == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestLoad{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Load)
+		}
+	case *PlaytestEvent_Problem:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "problem")
+		if body.Problem == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestProblem{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Problem)
+		}
+	case *PlaytestEvent_Presence:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "presence")
+		if body.Presence == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestPresence{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Presence)
+		}
+	case *PlaytestEvent_Lobby:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby")
+		if body.Lobby == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestLobby{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Lobby)
+		}
+	case *PlaytestEvent_Missed:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "missed")
+		if body.Missed == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestMissed{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Missed)
+		}
+	case *PlaytestEvent_Log:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "log")
+		if body.Log == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestLog{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Log)
+		}
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestChat) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestChat {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestChat")
+	if x.SteamId != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "steam_id")
+		protobuf_go_lite.TextWriteUint(&sb, x.SteamId)
+	}
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Text != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "text")
+		protobuf_go_lite.TextWriteString(&sb, x.Text)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestChat) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestLoad) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestLoad {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestLoad")
+	if x.State != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "state")
+		protobuf_go_lite.TextWriteStringer(&sb, PlaytestLoadState(x.State))
+	}
+	if x.Error != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "error")
+		protobuf_go_lite.TextWriteString(&sb, x.Error)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestLoad) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestProblem) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestProblem {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestProblem")
+	if x.ProblemId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "problem_id")
+		protobuf_go_lite.TextWriteString(&sb, x.ProblemId)
+	}
+	if x.Message != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "message")
+		protobuf_go_lite.TextWriteString(&sb, x.Message)
+	}
+	if x.Slow != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "slow")
+		protobuf_go_lite.TextWriteBool(&sb, x.Slow)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestProblem) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestPresence) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestPresence {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestPresence")
+	if x.SteamId != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "steam_id")
+		protobuf_go_lite.TextWriteUint(&sb, x.SteamId)
+	}
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Joined != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "joined")
+		protobuf_go_lite.TextWriteBool(&sb, x.Joined)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestPresence) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestLobby) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestLobby {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestLobby")
+	if x.Open != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "open")
+		protobuf_go_lite.TextWriteBool(&sb, x.Open)
+	}
+	if x.GameName != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "game_name")
+		protobuf_go_lite.TextWriteString(&sb, x.GameName)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestLobby) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestMissed) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestMissed {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	protobuf_go_lite.TextStartMessage(&sb, "PlaytestMissed")
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestMissed) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestLog) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestLog {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestLog")
+	if len(x.Lines) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "lines")
+		for i, v := range x.Lines {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestLog) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestSay) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestSay {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestSay")
+	if x.LobbyId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "lobby_id")
+		protobuf_go_lite.TextWriteString(&sb, x.LobbyId)
+	}
+	if x.Text != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "text")
+		protobuf_go_lite.TextWriteString(&sb, x.Text)
+	}
+	if x.TransactionId != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "transaction_id")
+		protobuf_go_lite.TextWriteString(&sb, x.TransactionId)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestSay) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestSaid) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestSaid {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	protobuf_go_lite.TextStartMessage(&sb, "PlaytestSaid")
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestSaid) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *PlaytestInbox) MarshalProtoText() string {
+	if x == nil {
+		return "PlaytestInbox {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "PlaytestInbox")
+	if x.Position != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		protobuf_go_lite.TextWriteString(&sb, x.Position)
+	}
+	if len(x.Batch) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "batch")
+		for i, v := range x.Batch {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &PlaytestEvent{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Printed != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "printed")
+		protobuf_go_lite.TextWriteBool(&sb, x.Printed)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *PlaytestInbox) String() string {
+	return x.MarshalProtoText()
+}
+
 func (m *SignInExchange) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -8250,6 +12367,16 @@ func (m *Release) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Prerelease = bool(v)
+		case 43:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Warnings", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Warnings = append(m.Warnings, v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -9420,6 +13547,16 @@ func (m *Problem) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 15:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Id", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Id = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -10367,6 +14504,1155 @@ func (m *LogsResponse) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Releases) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Releases: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Releases: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Releases", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Releases = append(m.Releases, &Release{})
+			if err := m.Releases[len(m.Releases)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LinkRedeem) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LinkRedeem: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LinkRedeem: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Code", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Code = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *LinkKey) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LinkKey: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LinkKey: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Key", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Key = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Slug", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Slug = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModName", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ModName = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Repository", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Repository = v
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Position = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Link) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Link: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Link: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Origin", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Origin = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Key", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Key = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Slug", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Slug = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModName", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ModName = v
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Repository", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Repository = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Position = v
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AtUnixMillis", wireType)
+			}
+			m.AtUnixMillis = 0
+			m.AtUnixMillis, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyId = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Version", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Version = v
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Chat", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Chat); ok {
+				if err := oneof.Chat.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestChat{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Chat{Chat: v}
+			}
+			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Load", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Load); ok {
+				if err := oneof.Load.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestLoad{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Load{Load: v}
+			}
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Problem", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Problem); ok {
+				if err := oneof.Problem.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestProblem{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Problem{Problem: v}
+			}
+			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Presence", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Presence); ok {
+				if err := oneof.Presence.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestPresence{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Presence{Presence: v}
+			}
+			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Lobby", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Lobby); ok {
+				if err := oneof.Lobby.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestLobby{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Lobby{Lobby: v}
+			}
+			iNdEx = postIndex
+		case 10:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Missed", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Missed); ok {
+				if err := oneof.Missed.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestMissed{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Missed{Missed: v}
+			}
+			iNdEx = postIndex
+		case 11:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Log", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*PlaytestEvent_Log); ok {
+				if err := oneof.Log.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &PlaytestLog{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &PlaytestEvent_Log{Log: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestChat) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestChat: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestChat: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SteamId", wireType)
+			}
+			m.SteamId = 0
+			m.SteamId, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Text", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Text = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestLoad) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestLoad: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestLoad: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field State", wireType)
+			}
+			m.State = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.State = PlaytestLoadState(_v)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Error", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Error = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestProblem) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestProblem: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestProblem: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ProblemId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ProblemId = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Message", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Message = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Slow", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Slow = bool(v)
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestPresence) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestPresence: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestPresence: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SteamId", wireType)
+			}
+			m.SteamId = 0
+			m.SteamId, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Joined", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Joined = bool(v)
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestLobby) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestLobby: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestLobby: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Open", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Open = bool(v)
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GameName", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.GameName = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestMissed) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestMissed: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestMissed: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestLog) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestLog: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestLog: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Lines", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Lines = append(m.Lines, v)
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestSay) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestSay: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestSay: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field LobbyId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.LobbyId = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Text", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Text = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TransactionId", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.TransactionId = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestSaid) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestSaid: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestSaid: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *PlaytestInbox) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PlaytestInbox: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PlaytestInbox: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Position = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Batch", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Batch = append(m.Batch, &PlaytestEvent{})
+			if err := m.Batch[len(m.Batch)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Printed", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Printed = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -69,7 +69,9 @@ const places: Partial<Record<HudPart, readonly Place[]>> = {
   [HudPart.SOULS]: [{ ids: ['gold_and_ap_container'] }],
   [HudPart.MINIMAP]: [{ ids: ['minimap_persp'] }],
   [HudPart.ABILITIES]: [{ ids: ['AbilitiesContainer'] }],
-  [HudPart.STATS]: [{ ids: ['hudPlayerStats'] }],
+  // The game draws the block in hudActivePlayerStats, with the bonuses in
+  // effect, and keeps an older copy of it in hudPlayerStats collapsed.
+  [HudPart.STATS]: [{ ids: ['hudPlayerStats', 'hudActivePlayerStats'] }],
   // The corner mark sits outside the game's HUD, under the interface's root.
   [HudPart.STATUS]: [{ outside: true, ids: ['DefaultStatus'] }],
   // The game fades the picker out by a class once a team is joined, so

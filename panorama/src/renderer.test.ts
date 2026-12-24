@@ -1837,6 +1837,7 @@ function gameHud() {
   const minimap = add(game, 'minimap_persp')
   const abilities = add(game, 'AbilitiesContainer')
   const stats = add(game, 'hudPlayerStats')
+  const activeStats = add(game, 'hudActivePlayerStats')
   const castFailed = add(game, 'cast_failed_box')
   const indicators = add(game, 'HudEventIndicatorsPanel')
 
@@ -1890,6 +1891,7 @@ function gameHud() {
     minimap,
     abilities,
     stats,
+    activeStats,
     castFailed,
     indicators,
     killFeed,
@@ -2034,6 +2036,7 @@ test("hides the game's HUD parts while a live screen claims them", () => {
     hud.minimap,
     hud.abilities,
     hud.stats,
+    hud.activeStats,
     hud.castFailed,
     hud.indicators,
   ]

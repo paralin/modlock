@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/src/wasm"
 	settingspb "github.com/paralin/modlock/src/wasm/settings"
 	"github.com/pkg/errors"
@@ -53,19 +54,26 @@ func Canonical(setting *settingspb.Setting, value string) (string, bool) {
 	case settingspb.Setting_KIND_SWITCH:
 		return value, value == "true" || value == "false"
 	case settingspb.Setting_KIND_NUMBER:
-		number, err := strconv.ParseFloat(value, 64)
-		if err != nil || math.IsNaN(number) || number < setting.GetMin() || number > setting.GetMax() {
+		number, ok := rules.Number(value)
+		if !ok || !holds(setting, number) {
 			return "", false
 		}
-		if step := setting.GetStep(); step > 0 {
-			steps := (number - setting.GetMin()) / step
-			if math.Abs(steps-math.Round(steps)) > 1e-9 {
-				return "", false
-			}
-		}
-		return numberText(number), true
+		return rules.NumberText(number), true
 	}
 	return "", false
+}
+
+// holds reports whether number is from setting's min to its max, on a step
+// from its min.
+func holds(setting *settingspb.Setting, number float64) bool {
+	if !(number >= setting.GetMin() && number <= setting.GetMax()) {
+		return false
+	}
+	steps := 0.0
+	if step := setting.GetStep(); step > 0 {
+		steps = (number - setting.GetMin()) / step
+	}
+	return math.Abs(steps-math.Round(steps)) <= 1e-9
 }
 
 // Default returns the value a player starts with: the declared default, or
@@ -82,7 +90,7 @@ func Default(setting *settingspb.Setting) string {
 	case settingspb.Setting_KIND_SWITCH:
 		return "false"
 	case settingspb.Setting_KIND_NUMBER:
-		return numberText(setting.GetMin())
+		return rules.NumberText(setting.GetMin())
 	}
 	return ""
 }
@@ -145,15 +153,21 @@ func validate(setting *settingspb.Setting) error {
 	}
 
 	// Check that a declared default is one of those values.
-	if value := setting.GetDefaultValue(); value != "" {
-		if _, ok := Canonical(setting, value); !ok {
-			return errors.Errorf("setting %q default %q is not one of its values", key, value)
-		}
+	if value := setting.GetDefaultValue(); value != "" && !declares(setting, value) {
+		return errors.Errorf("setting %q default %q is not one of its values", key, value)
 	}
 	return nil
 }
 
-// numberText writes the shortest text that reads back as number.
-func numberText(number float64) string {
-	return strconv.FormatFloat(number, 'g', -1, 64)
+// declares reports whether a manifest may declare value as setting's default.
+// A number may be written as Go reads it, such as +5 or 1_0, which published
+// mods rely on. Canonical does not take those, so their players start at the
+// setting's min, as on a server.
+func declares(setting *settingspb.Setting, value string) bool {
+	if setting.GetKind() != settingspb.Setting_KIND_NUMBER {
+		_, ok := Canonical(setting, value)
+		return ok
+	}
+	number, err := strconv.ParseFloat(value, 64)
+	return err == nil && holds(setting, number)
 }

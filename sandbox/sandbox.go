@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/files"
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/host_app/control"
@@ -86,10 +86,6 @@ type Sandbox struct {
 	// boards ranks each mod's scores for the session, by slug.
 	boards map[string]*boards.Local
 }
-
-// handoffLimit is the most handoff state a mod sets in one call, as a server
-// allows.
-const handoffLimit = 64 * 1024
 
 // handoffKey names one mod's handoff state: the game's, or the player's.
 type handoffKey struct {
@@ -181,7 +177,7 @@ func (s *Sandbox) Command(ctx context.Context, line string) (bool, error) {
 // refuses an action or payload the game's host would not pass on.
 func (s *Sandbox) Press(ctx context.Context, mod string, slot int32, node, action, payload string) (bool, error) {
 	// Hold a layout's press to what the game carries.
-	if action != "" && !layoutAction.MatchString(action) {
+	if action != "" && !rules.IsActionName(action) {
 		return false, errors.Errorf("%s cannot name a layout's press", action)
 	}
 	if len(payload) > maxActionPayload || !utf8.ValidString(payload) || (action == "" && payload != "") {
@@ -191,10 +187,6 @@ func (s *Sandbox) Press(ctx context.Context, mod string, slot int32, node, actio
 	// Deliver the press to the mod that shows it.
 	return s.deliverTo(ctx, mod, "UiPress", &ui.UiPressEvent{Player: slot, Node: node, Action: action, Payload: payload})
 }
-
-// layoutAction matches the name of a layout's press, as the game's host
-// takes it.
-var layoutAction = regexp.MustCompile(`^[\w.-]{1,64}$`)
 
 // maxActionPayload is the most bytes of text a layout's press carries.
 const maxActionPayload = 180
@@ -528,8 +520,8 @@ func (s *Sandbox) failed(mod string, err error) {
 // is empty. Only the stand-in player's slot has any: a bot's does not.
 func (s *Sandbox) setHandoff(key handoffKey, slot int32, text string) error {
 	// Refuse what a server would, and ignore a bot's.
-	if len(text) > handoffLimit {
-		return errors.New("handoff state is limited to 64 KiB")
+	if len(text) > rules.HandoffBytes {
+		return errors.Errorf("handoff state of %d bytes passes the limit of %d", len(text), rules.HandoffBytes)
 	}
 	if slot != player.GetPlayer() {
 		return nil

@@ -62,6 +62,10 @@ message Release {
   // Prerelease is true if the release is restricted to testers (always false
   // on older servers).
   bool prerelease = 38;
+
+  // Warnings are what the service found worth fixing in the release, one
+  // sentence or two each, for its author. They do not hold the release back.
+  repeated string warnings = 43;
 }
 
 // ReviewState is a release's review decision.
@@ -243,6 +247,10 @@ message Problem {
   uint32 worst_ms = 11;
   repeated string last_log = 12;
   StackSamples last_samples = 13;
+
+  // Id names the problem, for `modlock problem`. It stays the same for one
+  // release, source and message.
+  string id = 15;
 }
 
 // DiagnosticsResponse mirrors ModDiagnosticsResponse.
@@ -332,4 +340,194 @@ message LogEntry {
 // LogsResponse mirrors ModLogsResponse.
 message LogsResponse {
   repeated LogEntry entries = 1;
+}
+
+// Releases lists a mod's published releases, in publication order.
+message Releases {
+  repeated Release releases = 1;
+}
+
+// Messages for a playtest link, which lets one tool follow and answer the
+// playtests of one mod with a key of its own instead of the creator's sign-in.
+
+// LinkRedeem trades a one-use code for a key.
+message LinkRedeem {
+  // Code is the code from the mod's page.
+  string code = 1;
+}
+
+// LinkKey is the answer to LinkRedeem. The service never shows the key again.
+message LinkKey {
+  // Key is the bearer credential. It opens the link routes for one mod only.
+  string key = 1;
+
+  // Slug is the mod's slug.
+  string slug = 2;
+
+  // ModName is the mod's name.
+  string mod_name = 3;
+
+  // Repository is the address of the mod's source, if the creator gave one.
+  string repository = 4;
+
+  // Position is the mod's place in its events when the service made the key,
+  // where the link's first watch starts. Empty starts at the next event.
+  string position = 5;
+}
+
+// Link is a saved playtest link, stored as protobuf JSON in a file only the
+// creator can read.
+message Link {
+  // Origin is the service that issued the key.
+  string origin = 1;
+
+  // Key is the bearer credential.
+  string key = 2;
+
+  // Slug is the mod's slug.
+  string slug = 3;
+
+  // ModName is the mod's name.
+  string mod_name = 4;
+
+  // Repository is the address of the mod's source, if the creator gave one.
+  string repository = 5;
+}
+
+// PlaytestEvent is one thing that happened in the mod's playtests. An event
+// without a body only moves the reader's position.
+message PlaytestEvent {
+  // Position orders events; a reader sends the last one it handled.
+  string position = 1;
+
+  // AtUnixMillis is when it happened, in Unix milliseconds.
+  int64 at_unix_millis = 2;
+
+  // LobbyId is the lobby it happened in.
+  string lobby_id = 3;
+
+  // Version is the release the lobby plays.
+  string version = 4;
+
+  // Body selects the event.
+  oneof body {
+    PlaytestChat chat = 5;
+    PlaytestLoad load = 6;
+    PlaytestProblem problem = 7;
+    PlaytestPresence presence = 8;
+    PlaytestLobby lobby = 9;
+    PlaytestMissed missed = 10;
+    PlaytestLog log = 11;
+  }
+}
+
+// PlaytestChat is a line a player wrote in the game's chat.
+message PlaytestChat {
+  // SteamId is the player's Steam account, which the service verified.
+  uint64 steam_id = 1;
+
+  // Name is the player's name, which the player chooses.
+  string name = 2;
+
+  // Text is the line.
+  string text = 3;
+}
+
+// PlaytestLoadState is what became of a version in a running lobby.
+enum PlaytestLoadState {
+  // PLAYTEST_LOAD_STATE_UNKNOWN is a state this command line does not know.
+  PLAYTEST_LOAD_STATE_UNKNOWN = 0;
+
+  // PLAYTEST_LOAD_STATE_LOADED runs in the lobby.
+  PLAYTEST_LOAD_STATE_LOADED = 1;
+
+  // PLAYTEST_LOAD_STATE_FAILED did not load; the lobby kept the last one.
+  PLAYTEST_LOAD_STATE_FAILED = 2;
+
+  // PLAYTEST_LOAD_STATE_NEXT_GAME changes the files players mount, so it
+  // plays from the next game.
+  PLAYTEST_LOAD_STATE_NEXT_GAME = 3;
+}
+
+// PlaytestLoad reports that a lobby took or refused a version.
+message PlaytestLoad {
+  // State is what became of the version.
+  PlaytestLoadState state = 1;
+
+  // Error explains a failed load.
+  string error = 2;
+}
+
+// PlaytestProblem reports a failure or a slow event in the mod.
+message PlaytestProblem {
+  // ProblemId names the problem, for `modlock problem`.
+  string problem_id = 1;
+
+  // Message is the problem's headline.
+  string message = 2;
+
+  // Slow marks a slow event, which did not stop the mod.
+  bool slow = 3;
+}
+
+// PlaytestPresence reports a player joining or leaving a lobby.
+message PlaytestPresence {
+  // SteamId is the player's Steam account, which the service verified.
+  uint64 steam_id = 1;
+
+  // Name is the player's name, which the player chooses.
+  string name = 2;
+
+  // Joined is true for a player who joined, false for one who left.
+  bool joined = 3;
+}
+
+// PlaytestLobby reports a lobby opening or closing.
+message PlaytestLobby {
+  // Open is true for a lobby that opened, false for one that closed.
+  bool open = 1;
+
+  // GameName is the game the lobby plays.
+  string game_name = 2;
+}
+
+// PlaytestMissed reports that events were lost between the reader's position
+// and the next event.
+message PlaytestMissed {}
+
+// PlaytestLog holds lines the mod logged.
+message PlaytestLog {
+  // Lines are the log lines, oldest first.
+  repeated string lines = 1;
+}
+
+// PlaytestSay posts the mod's line to a lobby.
+message PlaytestSay {
+  // LobbyId is the lobby. Empty means the only open playtest, and the service
+  // refuses it when several are open.
+  string lobby_id = 1;
+
+  // Text is the line.
+  string text = 2;
+
+  // TransactionId is the same for each attempt to post one line, so the
+  // service posts it once.
+  string transaction_id = 3;
+}
+
+// PlaytestSaid is the answer to PlaytestSay.
+message PlaytestSaid {}
+
+// PlaytestInbox is `modlock watch`'s saved place in a mod's events, stored as
+// protobuf JSON.
+message PlaytestInbox {
+  // Position is the last event acknowledged. Empty starts at the next event.
+  string position = 1;
+
+  // Batch holds the events received after Position and not yet acknowledged.
+  repeated PlaytestEvent batch = 2;
+
+  // Printed is true once the whole batch was printed, so the next run
+  // acknowledges it instead of printing it again.
+  bool printed = 3;
 }

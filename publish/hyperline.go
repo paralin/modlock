@@ -39,6 +39,12 @@ const maxUploadBytes = 96 << 20
 // maxResponseBytes bounds one response the command line reads.
 const maxResponseBytes = 1 << 20
 
+// uploadTimeout bounds a request that may carry a built mod.
+const uploadTimeout = 10 * time.Minute
+
+// readTimeout bounds every other request.
+const readTimeout = 30 * time.Second
+
 // contentType is the media type of every request and response body.
 const contentType = "application/octet-stream"
 
@@ -52,6 +58,9 @@ type Hyperline struct {
 	Origin string
 	// SessionFile holds the saved sign-in, readable only by the creator.
 	SessionFile string
+	// Session is the only sign-in used when it is set: the service then neither
+	// reads SessionFile nor signs in through the browser.
+	Session *Session
 	// Output receives the sign-in instructions.
 	Output io.Writer
 }
@@ -61,12 +70,9 @@ type Hyperline struct {
 // when no saved session is valid.
 func (h *Hyperline) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 	// Pack the build for the service.
-	body, err := packTar(mod)
+	body, err := packUpload(mod)
 	if err != nil {
 		return nil, err
-	}
-	if len(body) > maxUploadBytes {
-		return nil, errors.New("the built mod exceeds 96 MiB compressed")
 	}
 
 	// Upload it.
@@ -75,7 +81,7 @@ func (h *Hyperline) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 	if mod.Prerelease {
 		query.Set("prerelease", "1")
 	}
-	return release, h.signedSend(ctx, releasesPath+"?"+query.Encode(), body, release)
+	return release, h.signed(ctx, post(releasesPath+"?"+query.Encode(), body), release)
 }
 
 // JoinDevLobby returns the host session of the dev lobby with id lobby, whose
@@ -87,7 +93,7 @@ func (h *Hyperline) JoinDevLobby(ctx context.Context, lobby string) (*DevLobbyHo
 		return nil, err
 	}
 	host := &DevLobbyHost{}
-	return host, h.signedSend(ctx, devLobbyJoinPath, body, host)
+	return host, h.signed(ctx, post(devLobbyJoinPath, body), host)
 }
 
 // CallService sends one call a mod in a local session made to a service its
@@ -104,13 +110,17 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 		return nil, errors.Errorf("no saved sign-in for %s; run modlock login first", h.Origin)
 	}
 
-	// Send the call; a refused session needs a new sign-in.
+	// Send the call.
 	body, err := call.MarshalVT()
 	if err != nil {
 		return nil, err
 	}
+	request := post(serviceCallPath, body)
+	request.token = saved.GetToken()
 	answer := &ServiceAnswer{}
-	err = h.send(ctx, serviceCallPath, saved.GetToken(), body, answer)
+	err = h.call(ctx, request, answer)
+
+	// Name the way to sign in again.
 	if errors.Is(err, errSignIn) {
 		return nil, errors.Errorf("you need to sign in to %s again; sign in with modlock login", h.Origin)
 	}
@@ -123,97 +133,147 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 // errSignIn reports that the service refused the session.
 var errSignIn = errors.New("sign in again")
 
-// message is a protobuf message an answer decodes into.
-type message interface {
+// decoder is a message that decodes itself from an answer.
+type decoder interface {
 	// UnmarshalVT decodes the message from its binary encoding.
-	UnmarshalVT([]byte) error
+	UnmarshalVT(data []byte) error
 }
 
-// sendClient carries uploads, which can be large. A redirect must not carry
-// the session to another origin.
-var sendClient = &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error {
-	return http.ErrUseLastResponse
-}}
+// serviceRequest is one request to the service.
+type serviceRequest struct {
+	// method is the HTTP method.
+	method string
+	// path is the path with its query.
+	path string
+	// token is the bearer credential, or empty to send none.
+	token string
+	// body is the encoded message to send.
+	body []byte
+	// limit is the largest answer to read, in bytes.
+	limit int64
+	// timeout bounds the whole request, or is zero for a stream.
+	timeout time.Duration
+	// identity asks for an answer without compression.
+	identity bool
+}
 
-// signed calls send with the saved session's token, or a new session's, and
-// signs in again once when the service refuses it.
-func (h *Hyperline) signed(ctx context.Context, send func(token string) error) error {
-	// Send with the saved session, or a new one.
-	err := CheckOrigin(h.Origin)
-	if err != nil {
-		return err
-	}
-	session := SavedSession(h.SessionFile, h.Origin)
-	if session == nil {
-		if session, err = h.SignIn(ctx); err != nil {
-			return err
-		}
-	}
-	err = send(session.GetToken())
+// get returns the request that reads path.
+func get(path string) serviceRequest {
+	return serviceRequest{method: http.MethodGet, path: path, limit: maxResponseBytes, timeout: readTimeout}
+}
 
-	// Sign in again once if the service refused it.
-	if errors.Is(err, errSignIn) {
-		if session, err = h.SignIn(ctx); err != nil {
-			return err
+// post returns the request that sends body to path.
+func post(path string, body []byte) serviceRequest {
+	return serviceRequest{method: http.MethodPost, path: path, body: body, limit: maxResponseBytes, timeout: uploadTimeout}
+}
+
+// signed sends request with the creator's sign-in and decodes the answer into
+// out. It signs in again once when the service refuses the session.
+func (h *Hyperline) signed(ctx context.Context, request serviceRequest, out decoder) error {
+	err := errSignIn
+	for attempt := 0; attempt < 2 && errors.Is(err, errSignIn); attempt++ {
+		session, signErr := h.session(ctx, attempt > 0)
+		if signErr != nil {
+			return signErr
 		}
-		err = send(session.GetToken())
+		request.token = session.GetToken()
+		err = h.call(ctx, request, out)
 	}
 	return err
 }
 
-// signedSend posts body to path as signed sends and decodes the answer into
-// out.
-func (h *Hyperline) signedSend(ctx context.Context, path string, body []byte, out message) error {
-	return h.signed(ctx, func(token string) error { return h.send(ctx, path, token, body, out) })
+// session returns the given session, else the saved one, and signs in when
+// none is saved or the service refused it. A given session is used or fails.
+func (h *Hyperline) session(ctx context.Context, refused bool) (*Session, error) {
+	// Read a sign-in only for a service that keeps it private.
+	if err := CheckOrigin(h.Origin); err != nil {
+		return nil, err
+	}
+
+	// Use a given session alone.
+	if h.Session != nil {
+		if refused || !usable(h.Session, h.Origin) {
+			return nil, errors.Errorf("the given sign-in is not valid for %s", h.Origin)
+		}
+		return h.Session, nil
+	}
+
+	// Use the saved session while the service takes it.
+	if saved := SavedSession(h.SessionFile, h.Origin); saved != nil && !refused {
+		return saved, nil
+	}
+	return h.SignIn(ctx)
 }
 
-// send posts body to path on the service and decodes the answer into out.
-func (h *Hyperline) send(ctx context.Context, path, token string, body []byte, out message) error {
-	return h.request(ctx, sendClient, http.MethodPost, path, token, body, out)
-}
-
-// request asks the service for path with the session token, if any, and
-// decodes the answer into out. It returns errSignIn when the service refuses
-// the session, and the service's own explanation of any other refusal.
-func (h *Hyperline) request(ctx context.Context, client *http.Client, method, path, token string, body []byte, out message) error {
-	// Address the request to the service with the session, if any.
-	request, err := http.NewRequestWithContext(ctx, method, h.Origin+path, bytes.NewReader(body))
+// call sends one request to the service and decodes the answer into out. It
+// returns errSignIn when the service refuses the request's token, and the
+// service's own explanation of any other refusal.
+func (h *Hyperline) call(ctx context.Context, call serviceRequest, out decoder) error {
+	// Send the request, and nothing it carries, only to a private service.
+	response, err := h.do(ctx, call)
 	if err != nil {
 		return err
 	}
-	if method == http.MethodPost {
-		request.Header.Set("Content-Type", contentType)
-	}
-	if token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
-	}
+	defer response.Body.Close()
 
 	// Read the whole answer, within its bound.
-	response, err := client.Do(request)
-	if err != nil {
-		return errors.Wrap(err, "reach "+h.Origin)
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, call.limit+1))
 	if err != nil {
 		return errors.Wrap(err, "read the answer from "+h.Origin)
 	}
-	if len(data) > maxResponseBytes {
-		return errors.Errorf("the answer from %s exceeds 1 MiB", h.Origin)
+	if int64(len(data)) > call.limit {
+		return errors.Errorf("the answer from %s is larger than %d MiB", h.Origin, call.limit>>20)
 	}
 
 	// Decode the answer, or the service's explanation of a refusal.
 	switch {
 	case response.StatusCode == http.StatusOK:
 		return errors.Wrap(out.UnmarshalVT(data), "decode the answer from "+h.Origin)
-	case response.StatusCode == http.StatusUnauthorized && token != "":
+	case response.StatusCode == http.StatusUnauthorized && call.token != "":
 		return errSignIn
+	default:
+		return refusal(h.Origin, response.Status, data)
 	}
-	refusal := &Error{}
-	if refusal.UnmarshalVT(data) != nil || refusal.GetMessage() == "" {
-		return errors.Errorf("%s answered %s", h.Origin, response.Status)
+}
+
+// do checks the service's origin, sends call to it with its credential, if
+// any, and returns the response, whose body the caller closes. It follows no
+// redirect, which must not carry a credential to another origin.
+func (h *Hyperline) do(ctx context.Context, call serviceRequest) (*http.Response, error) {
+	// Address the request to the service.
+	if err := CheckOrigin(h.Origin); err != nil {
+		return nil, err
 	}
-	return errors.New(refusal.GetMessage())
+	request, err := http.NewRequestWithContext(ctx, call.method, h.Origin+call.path, bytes.NewReader(call.body))
+	if err != nil {
+		return nil, err
+	}
+	if call.method == http.MethodPost {
+		request.Header.Set("Content-Type", contentType)
+	}
+	if call.token != "" {
+		request.Header.Set("Authorization", "Bearer "+call.token)
+	}
+	if call.identity {
+		request.Header.Set("Accept-Encoding", "identity")
+	}
+
+	// Send it, keeping a redirect as the answer.
+	client := &http.Client{Timeout: call.timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	response, err := client.Do(request)
+	return response, errors.Wrap(err, "reach "+h.Origin)
+}
+
+// refusal returns the explanation in data, the body of a refused request's
+// answer from origin, or its status when data explains nothing.
+func refusal(origin, status string, data []byte) error {
+	explained := &Error{}
+	if explained.UnmarshalVT(data) != nil || explained.GetMessage() == "" {
+		return errors.Errorf("%s answered %s", origin, status)
+	}
+	return errors.New(explained.GetMessage())
 }
 
 // SavedSession returns the session saved at path for origin, or nil when
@@ -222,13 +282,15 @@ func SavedSession(path, origin string) *Session {
 	// Read the saved session, then keep it only while it is usable here.
 	saved := &Session{}
 	data, err := os.ReadFile(path)
-	if err != nil || saved.UnmarshalJSON(data) != nil {
-		return nil
-	}
-	if saved.GetOrigin() != origin || saved.GetToken() == "" || saved.GetExpiresAt() <= time.Now().UnixMilli() {
+	if err != nil || saved.UnmarshalJSON(data) != nil || !usable(saved, origin) {
 		return nil
 	}
 	return saved
+}
+
+// usable reports whether session signs in to origin and has not expired.
+func usable(session *Session, origin string) bool {
+	return session.GetOrigin() == origin && session.GetToken() != "" && session.GetExpiresAt() > time.Now().UnixMilli()
 }
 
 // SignIn signs the creator in through the browser and saves the session for
@@ -322,7 +384,7 @@ func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
 		return nil, err
 	}
 	signedIn := &SignedIn{}
-	if err := h.send(ctx, "/api/identity/desktop/exchange", "", exchange, signedIn); err != nil {
+	if err := h.call(ctx, post("/api/identity/desktop/exchange", exchange), signedIn); err != nil {
 		return nil, errors.Wrap(err, "finish the sign-in")
 	}
 	if signedIn.GetToken() == "" {
@@ -368,6 +430,20 @@ func openURL(page string) error {
 	default:
 		return exec.Command("xdg-open", page).Start()
 	}
+}
+
+// packUpload returns mod packed for the service, or an error when it is larger
+// than the service takes.
+func packUpload(mod *Mod) ([]byte, error) {
+	// Pack the mod, then hold it to the service's bound.
+	body, err := packTar(mod)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxUploadBytes {
+		return nil, errors.New("the built mod exceeds 96 MiB compressed")
+	}
+	return body, nil
 }
 
 // packTar returns mod's shipped files plus any private symbol sidecars as a

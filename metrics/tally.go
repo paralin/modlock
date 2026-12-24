@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
+	"github.com/paralin/modlock/internal/rules"
 	metricspb "github.com/paralin/modlock/src/wasm/metrics"
 )
 
@@ -69,7 +69,7 @@ func (t *Tally) Text() string {
 		if label := total.GetLabel(); label != "" {
 			name += "[" + label + "]"
 		}
-		parts = append(parts, name+" "+strconv.FormatFloat(total.GetValue(), 'g', -1, 64))
+		parts = append(parts, name+" "+rules.NumberText(total.GetValue()))
 	}
 	return strings.Join(parts, ", ")
 }

@@ -51,10 +51,13 @@ func WriteFile(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 
-	// Write and close it, then rename it over path.
+	// Write it to the disk before it replaces the previous file.
 	_, err = staged.Write(data)
 	if err == nil {
 		err = staged.Chmod(mode)
+	}
+	if err == nil {
+		err = staged.Sync()
 	}
 	if closed := staged.Close(); err == nil {
 		err = closed

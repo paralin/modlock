@@ -44,6 +44,7 @@ func TestScript(t *testing.T) {
 		`{"slug": "js", "version": "1", "runtime": "RUNTIME_QUICKJS", "entry": "main.js"}`:    "",
 		`{"slug": "js", "version": "1", "runtime": "RUNTIME_UNKNOWN", "entry": "main.js"}`:    "does not run",
 		`{"slug": "js", "version": "1", "runtime": "RUNTIME_QUICKJS", "entry": "../main.js"}`: "not a file",
+		`{"slug": "../js", "version": "1", "runtime": "RUNTIME_QUICKJS", "entry": "main.js"}`: "mod.json: the slug \"../js\" must be",
 	} {
 		dist := fstest.MapFS{"mod.json": {Data: []byte(manifest)}, "main.js": {Data: []byte("1")}}
 		_, err := Mod(context.Background(), dist)

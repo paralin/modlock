@@ -7,7 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/paralin/modlock/boards"
+	"github.com/paralin/modlock/internal/provide"
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -27,56 +28,46 @@ type fixture struct {
 	replies map[string]json.RawMessage
 }
 
-// provide finds the provider of each service build's manifest names, logs
-// which answers each, and keeps the fixtures on build. It fails, naming the
-// service, when a service the mod needs has no provider.
+// provide finds the provider of each service of build's manifest, logs which
+// answers each, and keeps the fixtures and records on build. It fails, naming
+// the service, when a service the mod needs has no provider.
 func (s *Sandbox) provide(path string, build *Build) error {
 	// Find the mod's fixtures, if its build has a project.
-	mod := build.Manifest.GetSlug()
 	var dir string
 	if s.config.Fixtures != nil {
 		dir = s.config.Fixtures(path)
 	}
-
-	// Keep the records of the persist service in the mod's directory, or for
-	// the session when it has none.
-	if len(build.Manifest.GetPersist()) != 0 {
-		var dir string
-		var err error
-		if s.config.Persist != nil {
-			if dir, err = s.config.Persist(path, mod); err != nil {
-				return err
-			}
+	build.fixtures = map[string]*fixture{}
+	services, err := provide.Services(build.Manifest, provide.Available{Scores: true, Fixture: func(name string) (bool, error) {
+		found, err := readFixture(dir, name)
+		if found != nil {
+			build.fixtures[name] = found
 		}
-		if dir == "" {
-			if dir, err = os.MkdirTemp("", "modlock-persist-"); err != nil {
-				return err
-			}
-		}
-		if build.records, err = persist.Open(dir); err != nil {
-			return err
-		}
-		s.log(mod, "service "+persist.Service+": the sandbox, kept in "+dir)
+		return found != nil, err
+	}})
+	if err != nil {
+		return err
 	}
 
 	// Name each service's provider: the sandbox itself, a fixture or nobody.
 	var missing error
-	for _, service := range build.Manifest.GetServices() {
-		name := service.GetName()
-		provider, err := readFixture(dir, name)
+	mod := build.Manifest.GetSlug()
+	build.providers = make(map[string]provide.Provider, len(services))
+	for _, service := range services {
+		name := service.Name
+		build.providers[name] = service.Provider
 		switch {
-		case err != nil:
-			return err
-		case provider == nil && name == boards.Service:
-			s.log(mod, "service "+name+": the sandbox")
-		case provider == nil && name == persist.Service && build.records != nil:
-		case provider != nil:
-			s.log(mod, "service "+name+": fixture "+provider.path)
-			if build.fixtures == nil {
-				build.fixtures = map[string]*fixture{}
+		case service.Provider == provide.Here && name == persist.Service:
+			if err := s.openRecords(path, build); err != nil {
+				return err
 			}
-			build.fixtures[name] = provider
-		case service.GetOptional():
+		case service.Provider == provide.Here:
+			if service.Named {
+				s.log(mod, "service "+name+": the sandbox")
+			}
+		case service.Provider == provide.Fixture:
+			s.log(mod, "service "+name+": fixture "+build.fixtures[name].path)
+		case service.Optional:
 			s.log(mod, "service "+name+": nobody (optional)")
 		default:
 			s.log(mod, "service "+name+": nobody")
@@ -86,6 +77,29 @@ func (s *Sandbox) provide(path string, build *Build) error {
 		}
 	}
 	return missing
+}
+
+// openRecords opens the records of the persist service in the directory of the
+// mod built at path, or in one for the session when it has none.
+func (s *Sandbox) openRecords(path string, build *Build) error {
+	// Find the mod's directory.
+	mod, dir, err := build.Manifest.GetSlug(), "", error(nil)
+	if s.config.Persist != nil {
+		dir, err = s.config.Persist(path, mod)
+	}
+	if err == nil && dir == "" {
+		dir, err = os.MkdirTemp("", "modlock-persist-")
+	}
+	if err != nil {
+		return err
+	}
+
+	// Open its records.
+	if build.records, err = persist.Open(dir); err != nil {
+		return err
+	}
+	s.log(mod, "service "+persist.Service+": the sandbox, kept in "+dir)
+	return nil
 }
 
 // ReadFixture reads the fixture of service name in dir: its file and each
@@ -150,10 +164,6 @@ func (f *fixture) answer(method string) ([]byte, error) {
 	return compact.Bytes(), nil
 }
 
-// maxServiceCalls bounds the calls a mod starts between frames, as the host
-// does.
-const maxServiceCalls = 256
-
 // serviceCalls holds one mod instance's started service calls. Every
 // provider here answers at once, so each call ends in the next frame.
 type serviceCalls struct {
@@ -170,21 +180,21 @@ type serviceCalls struct {
 func (s *Sandbox) callService(build *Build, request *wasm.ServiceCall) (payload []byte, provided bool, err error) {
 	// Rank a score, or read and write the stand-in player's records.
 	mod, name, method := build.Manifest.GetSlug(), request.GetService(), request.GetMethod()
-	switch provider := build.fixtures[name]; {
-	case name == boards.Service:
-		if payload, err = s.scores(build.Manifest, request); err != nil {
-			s.log(mod, err.Error())
-		}
-		return payload, true, err
-	case name == persist.Service && build.records != nil:
+	switch provider := build.providers[name]; {
+	case provider == provide.Here && name == persist.Service:
 		if payload, err = persist.Answer(build.records, build.Manifest, standIn, method, request.GetPayload()); err != nil {
 			s.log(mod, "persist "+method+": "+err.Error())
 		}
 		return payload, true, err
+	case provider == provide.Here:
+		if payload, err = s.scores(build.Manifest, request); err != nil {
+			s.log(mod, err.Error())
+		}
+		return payload, true, err
 
 	// Answer from the mod's fixture, if it has one.
-	case provider != nil:
-		payload, err = provider.answer(method)
+	case provider == provide.Fixture:
+		payload, err = build.fixtures[name].answer(method)
 		return payload, true, err
 	default:
 		return nil, false, errors.New("this host provides no service " + name)
@@ -198,8 +208,8 @@ func (s *Sandbox) callService(build *Build, request *wasm.ServiceCall) (payload 
 func (s *Sandbox) startServiceCall(from *caller, request *wasm.StartServiceCallRequest) (message, error) {
 	// Number the call, refusing one past the bound.
 	calls := from.calls
-	if len(calls.ended) >= maxServiceCalls {
-		return nil, errors.Errorf("the mod already holds %d service calls", maxServiceCalls)
+	if len(calls.ended) >= rules.ServiceCalls {
+		return nil, errors.Errorf("the mod already holds %d service calls", rules.ServiceCalls)
 	}
 	calls.next++
 

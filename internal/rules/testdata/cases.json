@@ -1,0 +1,28 @@
+{
+  "numbers": [
+    { "text": "0", "written": "0" },
+    { "text": "1000", "written": "1000" },
+    { "text": "100000", "written": "1e+05" },
+    { "text": "123456789", "written": "123456789" },
+    { "text": "0.0001", "written": "1e-04" },
+    { "text": "0.25", "written": "0.25" },
+    { "text": "-1.5e+3", "written": "-1500" },
+    { "text": "+5" },
+    { "text": "1_0" },
+    { "text": "0x1p4" },
+    { "text": " 5" },
+    { "text": "5 " },
+    { "text": "nan" },
+    { "text": "" }
+  ],
+  "slugs": [
+    { "text": "gun-game", "taken": true },
+    { "text": "duel2", "taken": true },
+    { "text": "../../escaped" },
+    { "text": "a/b" },
+    { "text": "Duel" },
+    { "text": "-duel" },
+    { "text": "a--b" },
+    { "text": "" }
+  ]
+}

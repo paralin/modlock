@@ -2,9 +2,7 @@ package publish
 
 import (
 	"context"
-	"net/http"
 	"net/url"
-	"time"
 )
 
 // Where the service answers a mod's developer about the mod.
@@ -14,9 +12,6 @@ const (
 	lobbiesPath     = "/api/mods/lobbies"
 	logsPath        = "/api/mods/logs"
 )
-
-// readClient reads a developer's answers, which are small and quick.
-var readClient = &http.Client{Timeout: 30 * time.Second}
 
 // PerfQuery selects which performance telemetry to fetch for a mod.
 type PerfQuery struct {
@@ -38,7 +33,9 @@ type PerfQuery struct {
 // (with symbolicated hot stacks when available).
 func (h *Hyperline) Diagnostics(ctx context.Context, slug string) (*DiagnosticsResponse, error) {
 	out := &DiagnosticsResponse{}
-	return out, h.read(ctx, diagnosticsPath, slug, nil, out)
+	err := h.read(ctx, diagnosticsPath, slug, nil, out)
+	out.clean()
+	return out, err
 }
 
 // Perf fetches per-minute performance telemetry, optional player-band release
@@ -63,19 +60,26 @@ func (h *Hyperline) Lobbies(ctx context.Context, slug string) (*LobbiesResponse,
 // Logs fetches recent PII-scrubbed mod log and [perf] lines for a mod.
 func (h *Hyperline) Logs(ctx context.Context, slug, lobby, grep string) (*LogsResponse, error) {
 	out := &LogsResponse{}
-	return out, h.read(ctx, logsPath, slug, map[string]string{"lobby": lobby, "grep": grep}, out)
+	err := h.read(ctx, logsPath, slug, map[string]string{"lobby": lobby, "grep": grep}, out)
+	out.clean()
+	return out, err
 }
 
 // read asks path about the mod slug with each parameter that is set, signing
 // in when no saved session is valid, and decodes the answer into out.
-func (h *Hyperline) read(ctx context.Context, path, slug string, params map[string]string, out message) error {
-	query := url.Values{"slug": {slug}}
+func (h *Hyperline) read(ctx context.Context, path, slug string, params map[string]string, out decoder) error {
+	query := setValues(params)
+	query.Set("slug", slug)
+	return h.signed(ctx, get(path+"?"+query.Encode()), out)
+}
+
+// setValues returns the parameters of params that are set.
+func setValues(params map[string]string) url.Values {
+	query := url.Values{}
 	for name, value := range params {
 		if value != "" {
 			query.Set(name, value)
 		}
 	}
-	return h.signed(ctx, func(token string) error {
-		return h.request(ctx, readClient, http.MethodGet, path+"?"+query.Encode(), token, nil, out)
-	})
+	return query
 }

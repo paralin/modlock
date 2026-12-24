@@ -12,6 +12,7 @@ import (
 
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
+	"github.com/paralin/modlock/src/wasm/scores"
 )
 
 // TestServiceFixture answers a service the manifest names from the fixture
@@ -56,6 +57,44 @@ func TestServiceFixture(t *testing.T) {
 	}
 	if reply, want := serve("example.other.v1", "read"), "this host provides no service example.other.v1"; reply.GetError() != want {
 		t.Fatalf("error %q, want %q", reply.GetError(), want)
+	}
+}
+
+// TestScoresFixture answers scores from the project's fixture for a mod without
+// boards, and from the boards for a mod with them, and logs the one that
+// answers.
+func TestScoresFixture(t *testing.T) {
+	// Write a fixture of the service the sandbox has boards for.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "scores.json")
+	if err := os.WriteFile(path, []byte(`{"Top": 1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ask each mod's scores for a method only the fixture has.
+	for _, c := range []struct {
+		boards []*scores.Board
+		log    string
+		ok     bool
+	}{
+		{nil, "service scores: fixture " + path, true},
+		{[]*scores.Board{{Name: "best"}}, "service scores: the sandbox", false},
+	} {
+		var logged []string
+		s := &Sandbox{config: Config{
+			Fixtures: func(string) string { return dir },
+			Events:   func(event *control.HostEvent) { logged = append(logged, event.GetLog().GetText()) },
+		}}
+		build := &Build{Manifest: &wasm.Manifest{Slug: "trial", Boards: c.boards, Services: []*wasm.Service{{Name: "scores"}}}}
+		if err := s.provide("build", build); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(logged, []string{c.log}) {
+			t.Errorf("logged %q, want %q", logged, c.log)
+		}
+		if _, _, err := s.callService(build, &wasm.ServiceCall{Service: "scores", Method: "Top"}); (err == nil) != c.ok {
+			t.Errorf("Top returned %v, want ok %v", err, c.ok)
+		}
 	}
 }
 

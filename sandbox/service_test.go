@@ -29,6 +29,9 @@ func TestCallService(t *testing.T) {
 		Name: "trial.pairs", Unit: scorespb.Board_UNIT_NUMBER, Order: scorespb.Board_ORDER_DESCENDING,
 		Keep: scorespb.Board_KEEP_BEST, TeamSize: 2,
 	}}}}
+	if err := s.provide("build", build); err != nil {
+		t.Fatal(err)
+	}
 	serve := func(service, method string, payload interface{ MarshalVT() ([]byte, error) }) *wasm.Reply {
 		data, _ := payload.MarshalVT()
 		request, _ := (&wasm.ServiceCall{Service: service, Method: method, Payload: data}).MarshalVT()

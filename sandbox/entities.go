@@ -25,6 +25,7 @@ import (
 
 	"github.com/pkg/errors"
 
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/source2/entitylump"
 	"github.com/paralin/modlock/source2/vpk"
 	"github.com/paralin/modlock/src/geometry"
@@ -474,61 +475,18 @@ func threeNumbers(value any) (x, y, z float64, ok bool) {
 	return entitylump.Number(parts[0]), entitylump.Number(parts[1]), entitylump.Number(parts[2]), true
 }
 
-// The refusals below copy the host's entity rules in src/wasm/entity_rules.cc,
-// lists and wording, and change only with them: each names what runs console
-// lines, or loads entities and scripts, where no check of the mod's calls
-// sees it. Names match in any case.
-var (
-	// refusedClasses are the designer classes a mod may not create or send
-	// inputs to.
-	refusedClasses = []string{"point_servercommand", "point_clientcommand", "point_broadcastclientcommand",
-		"point_commentary_node", "logic_script", "point_prefab"}
-	// refusedKeys are the spawn key values a mod may not set, beside every
-	// key ending in _script_func.
-	refusedKeys = []string{"vscripts", "precommands", "postcommands"}
-	// refusedFields are the schema fields a mod may not write.
-	refusedFields = []string{"m_iszprivatevscripts", "m_iszprecommands", "m_iszpostcommands"}
-	// refusedInputs are the inputs a mod may not send to any entity.
-	refusedInputs = []string{"addoutput", "runscriptcode", "runscriptfile", "callscriptfunction",
-		"callprivatescriptfunction", "callglobalscriptfunction"}
-)
-
-// refuseClass refuses a designer class in refusedClasses.
-func refuseClass(designer string) error {
-	if name := strings.ToLower(designer); slices.Contains(refusedClasses, name) {
-		return errors.New(name + " runs console lines or loads entities past a mod's checks, which a mod may not use")
-	}
-	return nil
-}
-
-// refuseKey refuses a spawn key value in refusedKeys.
-func refuseKey(key string) error {
-	if name := strings.ToLower(key); slices.Contains(refusedKeys, name) || strings.HasSuffix(name, "_script_func") {
-		return errors.New("key value " + name + " names a console line or a script, which a mod may not set")
-	}
-	return nil
-}
-
-// refuseField refuses a schema field in refusedFields.
-func refuseField(field string) error {
-	if slices.Contains(refusedFields, strings.ToLower(field)) {
-		return errors.New("field " + field + " names a console line or a script, which a mod may not write")
-	}
-	return nil
-}
-
 // createEntity allocates a handle and indexes the entity by its designer name
 // and targetname, with the placement and keyvalues the request gives.
 func (s *Sandbox) createEntity(from *caller, request *entities.EntityOptions) (message, error) {
 	// Refuse a class that runs console lines, then key values the host
 	// refuses, before the entity exists.
 	designer, addon := request.GetDesignerName(), contentAddon(from.build)
-	if err := refuseClass(designer); err != nil {
+	if err := rules.RefuseEntityClass(designer); err != nil {
 		return nil, err
 	}
 	raws := make([]any, len(request.GetKeyValues()))
 	for i, pair := range request.GetKeyValues() {
-		if err := refuseKey(pair.GetKey()); err != nil {
+		if err := rules.RefuseKeyValue(pair.GetKey()); err != nil {
 			return nil, err
 		}
 		if raws[i] = rawOfEntity(pair.GetValue()); raws[i] == nil {
@@ -559,7 +517,7 @@ func (s *Sandbox) createEntity(from *caller, request *entities.EntityOptions) (m
 	// Write the fields the host writes before spawn. A failure leaves no
 	// entity behind.
 	for _, write := range request.GetFields() {
-		if err := refuseField(write.GetField()); err != nil {
+		if err := rules.RefuseField(write.GetField()); err != nil {
 			return nil, err
 		}
 		raw, err := prepareField(write.GetType(), write.GetValue(), addon)
@@ -571,7 +529,7 @@ func (s *Sandbox) createEntity(from *caller, request *entities.EntityOptions) (m
 
 	// A key or field can rename the class onto one the host refuses. That
 	// spawn is rejected whole, so the index never holds it.
-	if err := refuseClass(entity.class); err != nil {
+	if err := rules.RefuseEntityClass(entity.class); err != nil {
 		return nil, err
 	}
 	entity.placeKeys()
@@ -597,20 +555,20 @@ func (s *Sandbox) removeEntity(from *caller, request *entities.EntityRequest) (m
 // entity answers not alive, as the host's world does.
 func (s *Sandbox) fireInput(_ *caller, request *entities.FireInputRequest) (message, error) {
 	// Refuse an input that runs a script, and any to a refused class.
-	input := strings.ToLower(request.GetInput())
-	if slices.Contains(refusedInputs, input) {
-		return nil, errors.New("input " + input + " rewires an entity or runs a script, which a mod may not send")
+	if err := rules.RefuseInput(request.GetInput()); err != nil {
+		return nil, err
 	}
 	entity := s.entities.entity(request.GetEntity())
 	if entity == nil {
 		return &entities.AliveResponse{}, nil
 	}
-	if err := refuseClass(entity.class); err != nil {
+	if err := rules.RefuseEntityClass(entity.class); err != nil {
 		return nil, err
 	}
 
 	// Remove an entity the input kills.
-	if input == "kill" || input == "killhierarchy" {
+	switch strings.ToLower(request.GetInput()) {
+	case "kill", "killhierarchy":
 		s.forgetEntity(request.GetEntity())
 	}
 	return &entities.AliveResponse{Alive: true}, nil
@@ -630,7 +588,7 @@ func (s *Sandbox) forgetEntity(handle uint32) bool {
 // on it. It refuses a script field before looking the entity up, as the host
 // does.
 func (s *Sandbox) writable(handle uint32, field string) (*mapEntity, error) {
-	if err := refuseField(field); err != nil {
+	if err := rules.RefuseField(field); err != nil {
 		return nil, err
 	}
 	return s.entities.live(handle)
@@ -650,7 +608,7 @@ func (s *Sandbox) writeField(from *caller, request *fields.WriteFieldRequest) er
 	}
 	leaf := leafName(request.GetField())
 	if text, ok := raw.(string); ok && isOneOf(leaf, "classname") {
-		if err := refuseClass(text); err != nil {
+		if err := rules.RefuseEntityClass(text); err != nil {
 			return err
 		}
 	}

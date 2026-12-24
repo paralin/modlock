@@ -10,12 +10,12 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing/fstest"
 
 	"github.com/evanw/esbuild/pkg/api"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/internal/toolchain"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/src/wasm"
@@ -244,10 +244,6 @@ func (p *Project) buildWorkers(ctx context.Context, library string, output io.Wr
 // sheetNamespace is the esbuild namespace of a style sheet import.
 const sheetNamespace = "modlock-sheet"
 
-// sheetPart matches one segment of a style sheet's path, as the library's
-// sheet call accepts it.
-var sheetPart = regexp.MustCompile(`^[\w.-]+$`)
-
 // sheetPath returns the path, under the project's content/styles/ directory,
 // of the style sheet at file, as the library's sheet call names it, or why a
 // script cannot import file as a sheet.
@@ -270,10 +266,8 @@ func (p *Project) sheetPath(file string) (string, error) {
 		return "", outside
 	}
 	rest = filepath.ToSlash(rest)
-	for part := range strings.SplitSeq(rest, "/") {
-		if !sheetPart.MatchString(part) {
-			return "", errors.Errorf("a style sheet's path is letters, digits, '_', '-' and '.': %s", rest)
-		}
+	if !rules.IsSheetPath(rest) {
+		return "", errors.Errorf("a style sheet's path is letters, digits, '_', '-' and '.': %s", rest)
 	}
 	return rest, nil
 }
