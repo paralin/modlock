@@ -4,42 +4,41 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "modlock/engine_host.h"
 #include "modlock/gameinterop/movement_hook.h"
 #include "modlock/plugin.h"
 #include "modlock/wasm_host.h"
-#include "modlock/wasm_settings.h"
 #include "quake/player_movement.h"
 #include "wasm/attendance.h"
 #include "wasm/build.h"
 #include "wasm/call_profile.h"
+#include "wasm/combat_queue.h"
 #include "wasm/convar_queries.h"
-#include "wasm/definition_changes.h"
+#include "wasm/definition_tuning.h"
 #include "wasm/files.h"
 #include "wasm/frame_pacer.h"
 #include "wasm/game.h"
+#include "wasm/handoff_state.h"
 #include "wasm/instance.h"
 #include "wasm/locales.h"
 #include "wasm/metrics.h"
 #include "wasm/mods.h"
 #include "wasm/player_scope.h"
 #include "wasm/plugin_game.h"
-#include "wasm/runtime.h"
+#include "wasm/restart_offer.h"
 #include "wasm/service_calls.h"
-#include "wasm/settings.h"
-#include "wasm/stand_in_calls.h"
+#include "wasm/skipped_frames.h"
 #include "wasm/ui.h"
 #include "wasm/worker.h"
 
@@ -93,18 +92,11 @@ class WasmPlugin final : public Plugin {
     collision_ = std::move(build.collision);
     game_.UseStepModule(std::move(build.step));
     data_ = std::move(build.data);
-    if (!data_.empty()) {
-      if (auto loaded = LocaleCatalog::Load(data_.parent_path()); loaded) {
-        locales_ = std::move(*loaded);
-      } else {
-        locales_ = LocaleCatalog();
-      }
-    } else {
-      locales_ = LocaleCatalog();
-    }
+    locales_ = data_.empty() ? LocaleCatalog()
+                             : LocaleCatalog::Load(data_.parent_path()).value_or(LocaleCatalog());
     ui_.SetLocales(&locales_);
-    tuned_ = false;
-    Withdraw();
+    tuning_.Renew();
+    offer_.Withdraw();
   }
 
   // Locales returns this mod's immutable localization catalog.
@@ -170,10 +162,7 @@ class WasmPlugin final : public Plugin {
 
   // Restarting reports whether a requested restart waits for the next frame
   // or for the hold's release.
-  bool Restarting() const {
-    return std::holds_alternative<RestartAsked>(offer_) ||
-           std::holds_alternative<RestartHeld>(offer_);
-  }
+  bool Restarting() const { return offer_.Asked(); }
 
   // Press delivers a press on a button the mod shows the player in slot.
   std::expected<void, std::string> Press(int32_t slot, std::string_view node);
@@ -313,8 +302,8 @@ class WasmPlugin final : public Plugin {
   // Warn tells every player in the game what happened to the mod, after its
   // name.
   void Warn(std::string_view what);
-  // Withdraw ends the restart offer, and a request for it.
-  void Withdraw();
+  // WarnStopped tells the players that the mod stopped and how to start it.
+  void WarnStopped();
   // FollowOffer restarts the mod when asked and no hold delays it, or reminds
   // the players that a stopped mod stopped.
   void FollowOffer();
@@ -328,6 +317,15 @@ class WasmPlugin final : public Plugin {
   // Arrive starts the instance that Succeed holds back, when its
   // predecessor's bots have left or kDepartWait passed.
   std::expected<void, std::string> Arrive();
+  // ReplaceInstance starts the build that waited for a hold's release, and the
+  // successor of a halted instance.
+  void ReplaceInstance();
+  // DeliverFrame sends the mod a frame that its pace lets run, and reports the
+  // frames that slow ones cost.
+  void DeliverFrame();
+  // OnWorld records that map loaded and starts everything that waits for a
+  // world.
+  void OnWorld(std::string_view map);
   // World restarts movement and sends the mod its world event. Tick calls it
   // on the first frame after world_due_ is set.
   void World();
@@ -340,23 +338,37 @@ class WasmPlugin final : public Plugin {
   // ReportPlayers delivers PlayersChanged when the player slots changed
   // since the instance last heard of them.
   void ReportPlayers();
+  // Listen adds a subscription to subscriptions, or logs what the mod loses
+  // without it.
+  void Listen(Subscription& subscriptions, std::expected<Subscription, std::string> made,
+              std::string_view lost);
+  // ChatCommand returns the command in a chat line, which starts with a slash,
+  // or with ".", "+" or "-" for players whose chat keeps a slash line to
+  // itself.
+  static std::optional<std::string_view> ChatCommand(std::string_view text);
   void ListenToPlayers();
   void ListenToCombat();
+  // WantsCombat reports whether the mod hears or rules fights: it wants one of
+  // their events, moves players or serves some.
+  bool WantsCombat() const;
+  // WatchModifierEvents watches the modifier events the mod named. A name the
+  // game lacks disables only that event.
+  void WatchModifierEvents();
   bool Hit(const gameinterop::DamageContactEvent& contact);
   // Contact returns what the mod does with a hit between the entities with
   // the handles attacker and victim.
   PlayerScope::Contact Contact(uint32_t attacker, uint32_t victim) const;
-  // Fought queues an applied hit, a cast, a heal, a level, a swing, a parry
-  // or a watched modifier event for a mod whose wants ask for it, and a
-  // movement fact or completed interaction for the movement samples.
-  void Fought(const gameinterop::CombatEvent& event, const wasm::StartResult& wants);
   void DeliverDamaged();
   // DeliverCombat tells the mod the casts, heals, levels, swings, parries and
   // watched modifier events queued since the last frame.
   void DeliverCombat();
-  // DeliverTyped tells the mod one queued heal, level, swing or parry it
-  // hears.
-  void DeliverTyped(const gameinterop::CombatEvent& fact);
+  // Deliver tells the mod one queued event if it serves an entity the event
+  // names. A watched event goes out under each of the names the mod gave it.
+  void Deliver(const gameinterop::HealedEvent& heal);
+  void Deliver(const gameinterop::LevelChangedEvent& level);
+  void Deliver(const gameinterop::MeleeEvent& melee);
+  void Deliver(const gameinterop::ParryEvent& parry);
+  void Deliver(const gameinterop::ModifierFiredEvent& fired, const std::vector<std::string>& names);
   // EntityOf reads a game handle as the wire's entity, zero for none.
   static uint32_t EntityOf(uint32_t handle);
   // SlotOf returns the slot of the player whose hero has this handle, or -1.
@@ -410,6 +422,13 @@ class WasmPlugin final : public Plugin {
   // whether the mod blocks it, and adds the slots it mutes the voice line
   // for to voice_muted.
   bool Ping(const gameinterop::NativePingFilter::Ping& ping, uint64_t& voice_muted);
+  // Report hands the running mod, through send, the event that read makes of
+  // what a player's game reported.
+  template <typename Read, typename Event>
+  std::expected<void, std::string> Report(
+      Read read, std::expected<void, std::string> (wasm::ModClient::*send)(const Event&));
+  // SpeakLanguage records the language that a player's game reports.
+  void SpeakLanguage(int32_t slot, const std::string& language);
   void ShowUi(int32_t slot, const ui::Change& change);
   // Leave drops the player in slot from the mod, which hears them leave if
   // they joined. reason is the engine's disconnect reason when they leave
@@ -450,14 +469,11 @@ class WasmPlugin final : public Plugin {
   // again; source_ is its interpreted entry, sent at each start.
   std::vector<uint8_t> module_;
   std::vector<uint8_t> source_;
-  // manifest_ and collision_ are the running build's; tuned_ is true once the
-  // manifest's definition changes are written in the current world, and
-  // untuned_ keeps the game's own values they overwrote until the instance
-  // halts.
+  // manifest_ and collision_ are the running build's, and tuning_ keeps the
+  // manifest's definition changes in the game until the instance halts.
   wasm::Manifest manifest_;
   std::vector<uint8_t> collision_;
-  bool tuned_ = false;
-  wasm::DefinitionUndo untuned_;
+  DefinitionTuning tuning_;
   // data_ is the running build's data/ directory.
   std::filesystem::path data_;
   // locales_ holds the running build's optional locales/*.json catalogs.
@@ -481,32 +497,9 @@ class WasmPlugin final : public Plugin {
 
   std::optional<Successor> successor_;
 
-  // SlowOffer is the restart a slow event offers until a deadline.
-  struct SlowOffer {
-    std::chrono::steady_clock::time_point until;
-  };
-
-  // StoppedOffer is the restart a failed instance offers until a player
-  // asks for it.
-  struct StoppedOffer {};
-
-  // RestartAsked is a player's or the host's request, which the next frame
-  // carries out.
-  struct RestartAsked {};
-
-  // RestartHeld is the host's request made while the running instance held
-  // itself, which the first frame after the hold's release carries out.
-  struct RestartHeld {};
-
-  // Offer is where a restart stands: none offered, a slow event's or a
-  // stopped instance's offer, or one already asked for, due now or after the
-  // hold.
-  using Offer = std::variant<std::monostate, SlowOffer, StoppedOffer, RestartAsked, RestartHeld>;
-
-  // offer_ is the current restart offer, and warned_at_ the players' last
-  // warning. restart_command_ hears the request once it is active.
-  Offer offer_;
-  std::chrono::steady_clock::time_point warned_at_;
+  // offer_ is where a restart of the mod stands. restart_command_ hears the
+  // players ask for it.
+  RestartOffer offer_;
   Subscription restart_command_;
   // movement_ steps every hero while a world is loaded. hero_slots_ maps
   // this frame's heroes to their slots, and floor_known_ is true once the
@@ -541,29 +534,18 @@ class WasmPlugin final : public Plugin {
   bool world_due_ = false;
   // players_ holds the instance's player callbacks.
   Subscription players_;
-  // combat_ holds the instance's damage subscription, which starts with a
-  // loaded world. adjusted_ carries the
-  // amount the mod chose for the hit being decided, from suppression to
-  // adjustment, which the engine runs back to back.
+  // combat_ holds the instance's combat subscription, which starts with a
+  // loaded world. adjusted_ carries the amount the mod chose for the hit being
+  // decided, from suppression to adjustment, which the engine runs back to
+  // back.
   Subscription combat_;
   // combat_unavailable_ is true once the combat hook failed to install in this
   // world; the next world and a new scope try again.
   bool combat_unavailable_ = false;
   std::optional<float> adjusted_;
-  // damaged_ queues applied hits and facts_ movement facts, which the engine
-  // may report off the engine thread, until a frame delivers them.
-  std::mutex damaged_lock_;
-  std::vector<gameinterop::DamageTakenEvent> damaged_;
-  std::vector<wasm::HeroMovement::MovementFact> facts_;
-  // casts_ and fired_ queue the casts and watched modifier events the same
-  // way. watched_ holds, by the running game's value for each watched event,
-  // the names the mod gave it, and changes only under the lock.
-  std::vector<gameinterop::AbilityExecutedEvent> casts_;
-  std::vector<gameinterop::ModifierFiredEvent> fired_;
-  // typed_ queues heals, levels, swings and parries the same way, in the
-  // order the game fired them.
-  std::vector<gameinterop::CombatEvent> typed_;
-  std::unordered_map<uint32_t, std::vector<std::string>> watched_;
+  // fought_ queues what the mod hears of the game's fights until a frame
+  // delivers it.
+  CombatQueue fought_;
   // sampled_ is the last tick the movement samples went out on.
   std::optional<uint64_t> sampled_;
   // ui_ follows the interface the running instance shows each player.
@@ -571,23 +553,13 @@ class WasmPlugin final : public Plugin {
   // tallies_ holds each player's metric totals by slot, with the account
   // they belong to, until the player leaves or the mod stops.
   std::map<int32_t, std::pair<uint64_t, wasm::Tally>> tallies_;
-  // handoff_ is the game's handoff state, and handoff_players_ each player's
-  // by slot, with the account it belongs to. Both outlive instances until
-  // the mod stops; a player's ends when they leave.
-  std::string handoff_;
-  std::map<int32_t, std::pair<uint64_t, std::string>> handoff_players_;
-  // pacer_ decides which of the mod's frames run. paced_ counts the frames
-  // due since shed_logged_, the last log of the skipped ones, and skipped_
-  // those of them that pacer_ skipped; slowest_ is the slowest frame since
-  // then, slowest_report_ describes where that frame's processor time went,
-  // and slowest_frame_ holds the same with the stacks sampled during it.
+  // handoff_ is what the running build hands the next one. It outlives
+  // instances until the mod stops; a player's part ends when they leave.
+  HandoffState handoff_;
+  // pacer_ decides which of the mod's frames run, and skipped_ reports the
+  // ones that do not.
   wasm::FramePacer pacer_;
-  std::chrono::steady_clock::time_point shed_logged_;
-  uint32_t paced_ = 0;
-  uint32_t skipped_ = 0;
-  std::chrono::steady_clock::duration slowest_{};
-  std::string slowest_report_;
-  wasm::profile::SlowFrame slowest_frame_;
+  SkippedFrames skipped_;
 
   // service_calls_ holds the running instance's started service calls until
   // a frame delivers their ends.

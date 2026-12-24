@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -23,69 +21,17 @@ namespace {
 // out.
 constexpr std::string_view kModifierEventPrefix = "MODIFIER_EVENT_";
 
-// kMaxDamaged bounds the applied hits, casts and the movement facts queued between
-// frames.
-constexpr size_t kMaxDamaged = 1024;
-
-// MovementActionOf names a movement execution the game announced.
-wasm::movement::MovementAction MovementActionOf(gameinterop::MovementExecution execution) {
-  using enum gameinterop::MovementExecution;
-  switch (execution) {
-    case kLandedOnGround:
-      return wasm::movement::MOVEMENT_ACTION_LANDED;
-    case kAttachedToZipline:
-      return wasm::movement::MOVEMENT_ACTION_ZIPLINE_ATTACHED;
-    case kGroundDash:
-      return wasm::movement::MOVEMENT_ACTION_GROUND_DASH;
-    case kSlide:
-      return wasm::movement::MOVEMENT_ACTION_SLIDE;
-    case kBouncePadActivated:
-      return wasm::movement::MOVEMENT_ACTION_BOUNCE_PAD;
-    case kDashJump:
-      return wasm::movement::MOVEMENT_ACTION_DASH_JUMP;
-    case kAirJump:
-      return wasm::movement::MOVEMENT_ACTION_AIR_JUMP;
-    case kWallJump:
-      return wasm::movement::MOVEMENT_ACTION_WALL_JUMP;
-    case kAirDash:
-      return wasm::movement::MOVEMENT_ACTION_AIR_DASH;
-    case kMeleeAttackStarted:
-      return wasm::movement::MOVEMENT_ACTION_MELEE_STARTED;
-  }
-  return wasm::movement::MOVEMENT_ACTION_UNKNOWN;
-}
-
-// InteractionOf describes a completed interaction to a mod.
-wasm::movement::Interaction InteractionOf(const gameinterop::InteractionEvent& event) {
-  wasm::movement::Interaction out;
-  out.set_kind(event.kind == gameinterop::InteractionKind::kPropBroken
-                   ? wasm::movement::INTERACTION_KIND_PROP_BROKEN
-                   : wasm::movement::INTERACTION_KIND_PICKUP_COLLECTED);
-  out.set_entity(event.object_handle);
-  out.set_designer_name(event.designer_name);
-  out.set_subclass_id(event.subclass_id);
-  auto* origin = out.mutable_origin();
-  origin->set_x(event.origin[0]);
-  origin->set_y(event.origin[1]);
-  origin->set_z(event.origin[2]);
-  if (event.vacuum_start) {
-    out.set_vacuum_start(*event.vacuum_start);
-  }
-  if (event.inflictor_handle != gameinterop::kInvalidEHandleIndex) {
-    out.set_inflictor(event.inflictor_handle);
-  }
-  return out;
-}
-
 }  // namespace
 
+bool WasmPlugin::WantsCombat() const {
+  return wants_.damage() || wants_.damaged() || wants_.kills() || wants_.casts() ||
+         wants_.heals() || wants_.levels() || wants_.melees() || wants_.parries() ||
+         !wants_.modifier_events().empty() || game_.Moving() || scope_.Limited();
+}
+
 void WasmPlugin::ListenToCombat() {
-  // Listen once in a game, while a mod wants damage, casts, heals, levels,
-  // melee, parries or modifier events, moves players or serves some.
-  if (combat_.Active() || !instance_ || combat_unavailable_ || !GameOpen() ||
-      (!wants_.damage() && !wants_.damaged() && !wants_.kills() && !wants_.casts() &&
-       !wants_.heals() && !wants_.levels() && !wants_.melees() && !wants_.parries() &&
-       wants_.modifier_events().empty() && !game_.Moving() && !scope_.Limited())) {
+  // Listen once in a game.
+  if (combat_.Active() || !instance_ || combat_unavailable_ || !GameOpen() || !WantsCombat()) {
     return;
   }
 
@@ -108,19 +54,20 @@ void WasmPlugin::ListenToCombat() {
 
   // Subscribe to combat.
   auto combat = engine_->OnCombat(
-      [this, wants = wants_](const gameinterop::CombatEvent& event) { Fought(event, wants); },
+      [this, wants = wants_](const gameinterop::CombatEvent& event) { fought_.Push(event, wants); },
       std::move(suppress), std::move(adjust));
   if (!combat) {
     // The hook installs from the game's code, so it fails the same way until
     // the next world; trying again on every frame would only repeat the log.
     combat_unavailable_ = true;
-    Log(std::string("damage events are unavailable: ") + combat.error());
+    Log("damage events are unavailable: " + combat.error());
     return;
   }
   combat_ = std::move(*combat);
+  WatchModifierEvents();
+}
 
-  // Watch the modifier events the mod named. A name the game lacks disables
-  // only that event.
+void WasmPlugin::WatchModifierEvents() {
   for (const auto& name : wants_.modifier_events()) {
     const auto full =
         name.starts_with(kModifierEventPrefix) ? name : std::string(kModifierEventPrefix) + name;
@@ -132,12 +79,9 @@ void WasmPlugin::ListenToCombat() {
 
     // An event named twice, with and without the prefix, keeps one watch and
     // answers to both names.
-    std::lock_guard lock(damaged_lock_);
-    auto& names = watched_[*id];
-    if (!names.empty()) {
+    if (!fought_.Watch(*id, name)) {
       engine_->UnwatchModifierEvent(*id);
     }
-    names.push_back(name);
   }
 }
 
@@ -191,48 +135,8 @@ PlayerScope::Contact WasmPlugin::Contact(uint32_t attacker, uint32_t victim) con
   return scope_.Hit(game_.SlotOfPawn(attacker), game_.SlotOfPawn(victim));
 }
 
-void WasmPlugin::Fought(const gameinterop::CombatEvent& event, const wasm::StartResult& wants) {
-  // Queue damage, casts, heals, levels, melee, parries, watched events and
-  // movement facts under the lock, up to a bound.
-  std::lock_guard lock(damaged_lock_);
-  if (event.damage && (wants.damaged() || wants.kills()) && damaged_.size() < kMaxDamaged) {
-    damaged_.push_back(*event.damage);
-  }
-  if (event.ability && wants.casts() && casts_.size() < kMaxDamaged) {
-    casts_.push_back(*event.ability);
-  }
-  const bool typed = (event.heal && wants.heals()) || (event.level && wants.levels()) ||
-                     (event.melee && wants.melees()) || (event.parry && wants.parries());
-  if (typed && typed_.size() < kMaxDamaged) {
-    typed_.push_back(event);
-  }
-  if (event.modifier && fired_.size() < kMaxDamaged && watched_.contains(event.modifier->id)) {
-    fired_.push_back(*event.modifier);
-  }
-  if (facts_.size() >= kMaxDamaged) {
-    return;
-  }
-  if (event.movement) {
-    facts_.push_back({event.movement->pawn_handle, MovementActionOf(event.movement->execution)});
-  }
-  if (event.ability) {
-    facts_.push_back({event.ability->caster_handle,
-                      wasm::movement::MOVEMENT_ACTION_ABILITY_EXECUTED,
-                      event.ability->ability_handle});
-  }
-  if (event.interaction) {
-    facts_.push_back({.pawn = event.interaction->actor_handle,
-                      .interaction = InteractionOf(*event.interaction)});
-  }
-}
-
 void WasmPlugin::DeliverDamaged() {
-  std::vector<gameinterop::DamageTakenEvent> hits;
-  {
-    std::lock_guard lock(damaged_lock_);
-    hits.swap(damaged_);
-  }
-  for (const auto& hit : hits) {
+  for (const auto& hit : fought_.TakeHits()) {
     // Stop once the mod is gone.
     if (!instance_) {
       return;
@@ -269,23 +173,9 @@ void WasmPlugin::DeliverDamaged() {
 }
 
 void WasmPlugin::DeliverCombat() {
-  // Take what the game queued, and the names of the watched events.
-  std::vector<gameinterop::AbilityExecutedEvent> casts;
-  std::vector<gameinterop::CombatEvent> typed;
-  std::vector<gameinterop::ModifierFiredEvent> fired;
-  std::unordered_map<uint32_t, std::vector<std::string>> watched;
-  {
-    std::lock_guard lock(damaged_lock_);
-    casts.swap(casts_);
-    typed.swap(typed_);
-    fired.swap(fired_);
-    if (!fired.empty()) {
-      watched = watched_;
-    }
-  }
-
-  // Tell the mod about each cast it hears.
-  for (const auto& cast : casts) {
+  // Tell the mod about each cast it hears, until it is gone.
+  const auto fights = fought_.TakeFights();
+  for (const auto& cast : fights.casts) {
     if (!instance_) {
       return;
     }
@@ -296,103 +186,98 @@ void WasmPlugin::DeliverCombat() {
   }
 
   // Then about each heal, level, swing and parry.
-  for (const auto& event : typed) {
+  for (const auto& event : fights.typed) {
     if (!instance_) {
       return;
     }
-    DeliverTyped(event);
+    if (event.heal) {
+      Deliver(*event.heal);
+    } else if (event.level) {
+      Deliver(*event.level);
+    } else if (event.melee) {
+      Deliver(*event.melee);
+    } else if (event.parry) {
+      Deliver(*event.parry);
+    }
   }
 
-  // Then about each watched event, naming it as the mod did. A limited mod
-  // hears the events of its own players' heroes.
-  for (const auto& fact : fired) {
-    if (!instance_) {
-      return;
-    }
-    const auto names = watched.find(fact.id);
-    if (names == watched.end() || (!Serves(fact.caster_handle) && !Serves(fact.target_handle))) {
-      continue;
-    }
-    wasm::combat::ModifierFiredEvent event;
-    event.set_caster(EntityOf(fact.caster_handle));
-    event.set_player(SlotOf(fact.caster_handle));
-    event.set_target(EntityOf(fact.target_handle));
-    event.set_ability(EntityOf(fact.ability_handle));
-
-    // Report it under each name the mod gave it.
-    for (const auto& name : names->second) {
-      if (!instance_) {
-        return;
-      }
-      event.set_name(name);
-      static_cast<void>(mod_.ModifierFired(event));
+  // Then about each watched event.
+  for (const auto& event : fights.fired) {
+    if (const auto names = fights.watched.find(event.id); names != fights.watched.end()) {
+      Deliver(event, names->second);
     }
   }
 }
 
-void WasmPlugin::DeliverTyped(const gameinterop::CombatEvent& fact) {
-  // A heal goes to a mod that serves its target or healer.
-  if (fact.heal) {
-    const auto& heal = *fact.heal;
-    if (!Serves(heal.target_handle) && !Serves(heal.healer_handle)) {
-      return;
-    }
-    wasm::combat::HealEvent event;
-    event.set_target(EntityOf(heal.target_handle));
-    event.set_target_player(SlotOf(heal.target_handle));
-    event.set_healer(EntityOf(heal.healer_handle));
-    event.set_healer_player(SlotOf(heal.healer_handle));
-    event.set_ability(EntityOf(heal.ability_handle));
-    event.set_applied(heal.applied);
-    event.set_requested(heal.requested);
-    static_cast<void>(mod_.Healed(event));
+void WasmPlugin::Deliver(const gameinterop::HealedEvent& heal) {
+  if (!Serves(heal.target_handle) && !Serves(heal.healer_handle)) {
     return;
   }
+  wasm::combat::HealEvent event;
+  event.set_target(EntityOf(heal.target_handle));
+  event.set_target_player(SlotOf(heal.target_handle));
+  event.set_healer(EntityOf(heal.healer_handle));
+  event.set_healer_player(SlotOf(heal.healer_handle));
+  event.set_ability(EntityOf(heal.ability_handle));
+  event.set_applied(heal.applied);
+  event.set_requested(heal.requested);
+  static_cast<void>(mod_.Healed(event));
+}
 
-  // A level change goes to a mod that serves the hero.
-  if (fact.level) {
-    const auto& level = *fact.level;
-    if (!Serves(level.hero_handle)) {
-      return;
-    }
-    wasm::combat::LevelEvent event;
-    event.set_hero(EntityOf(level.hero_handle));
-    event.set_player(SlotOf(level.hero_handle));
-    event.set_level(level.level);
-    static_cast<void>(mod_.LevelChanged(event));
+void WasmPlugin::Deliver(const gameinterop::LevelChangedEvent& level) {
+  if (!Serves(level.hero_handle)) {
     return;
   }
+  wasm::combat::LevelEvent event;
+  event.set_hero(EntityOf(level.hero_handle));
+  event.set_player(SlotOf(level.hero_handle));
+  event.set_level(level.level);
+  static_cast<void>(mod_.LevelChanged(event));
+}
 
-  // A swing goes to a mod that serves its attacker or any entity it hit.
-  if (fact.melee) {
-    const auto& melee = *fact.melee;
-    if (!Serves(melee.attacker_handle) &&
-        std::ranges::none_of(melee.hit_handles, [this](uint32_t hit) { return Serves(hit); })) {
-      return;
-    }
-    wasm::combat::MeleeEvent event;
-    event.set_attacker(EntityOf(melee.attacker_handle));
-    event.set_attacker_player(SlotOf(melee.attacker_handle));
-    event.set_heavy(melee.heavy);
-    for (const auto hit : melee.hit_handles) {
-      event.add_hits(EntityOf(hit));
-    }
-    static_cast<void>(mod_.Melee(event));
+void WasmPlugin::Deliver(const gameinterop::MeleeEvent& melee) {
+  if (!Serves(melee.attacker_handle) &&
+      std::ranges::none_of(melee.hit_handles, [this](uint32_t hit) { return Serves(hit); })) {
     return;
   }
+  wasm::combat::MeleeEvent event;
+  event.set_attacker(EntityOf(melee.attacker_handle));
+  event.set_attacker_player(SlotOf(melee.attacker_handle));
+  event.set_heavy(melee.heavy);
+  for (const auto hit : melee.hit_handles) {
+    event.add_hits(EntityOf(hit));
+  }
+  static_cast<void>(mod_.Melee(event));
+}
 
-  // A parry goes to a mod that serves the parrier or the attacker.
-  if (fact.parry) {
-    const auto& parry = *fact.parry;
-    if (!Serves(parry.parrier_handle) && !Serves(parry.attacker_handle)) {
+void WasmPlugin::Deliver(const gameinterop::ParryEvent& parry) {
+  if (!Serves(parry.parrier_handle) && !Serves(parry.attacker_handle)) {
+    return;
+  }
+  wasm::combat::ParryEvent event;
+  event.set_parrier(EntityOf(parry.parrier_handle));
+  event.set_player(SlotOf(parry.parrier_handle));
+  event.set_attacker(EntityOf(parry.attacker_handle));
+  event.set_attacker_player(SlotOf(parry.attacker_handle));
+  static_cast<void>(mod_.Parried(event));
+}
+
+void WasmPlugin::Deliver(const gameinterop::ModifierFiredEvent& fired,
+                         const std::vector<std::string>& names) {
+  if (!Serves(fired.caster_handle) && !Serves(fired.target_handle)) {
+    return;
+  }
+  wasm::combat::ModifierFiredEvent event;
+  event.set_caster(EntityOf(fired.caster_handle));
+  event.set_player(SlotOf(fired.caster_handle));
+  event.set_target(EntityOf(fired.target_handle));
+  event.set_ability(EntityOf(fired.ability_handle));
+  for (const auto& name : names) {
+    if (!instance_) {
       return;
     }
-    wasm::combat::ParryEvent event;
-    event.set_parrier(EntityOf(parry.parrier_handle));
-    event.set_player(SlotOf(parry.parrier_handle));
-    event.set_attacker(EntityOf(parry.attacker_handle));
-    event.set_attacker_player(SlotOf(parry.attacker_handle));
-    static_cast<void>(mod_.Parried(event));
+    event.set_name(name);
+    static_cast<void>(mod_.ModifierFired(event));
   }
 }
 
@@ -403,14 +288,8 @@ void WasmPlugin::Sample(wasm::FrameEvent& frame) {
   }
   sampled_ = frame.tick();
 
-  // Take the queued facts.
-  std::vector<wasm::HeroMovement::MovementFact> facts;
-  {
-    std::lock_guard lock(damaged_lock_);
-    facts.swap(facts_);
-  }
-
   // Sample movement while the mod moves players.
+  const auto facts = fought_.TakeFacts();
   if (!game_.Moving()) {
     return;
   }

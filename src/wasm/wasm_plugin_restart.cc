@@ -20,12 +20,8 @@ namespace modlock::wasm {
 namespace {
 
 // kRestartCommand is the chat command that restarts a stopped or slow mod,
-// alone for every such mod or followed by one mod's name. kWarnPeriod is how
-// often the players hear of it, and kOfferWindow how long a slow event keeps
-// the restart offered.
+// alone for every such mod or followed by one mod's name.
 constexpr std::string_view kRestartCommand = "restartmod";
-constexpr auto kWarnPeriod = std::chrono::minutes(1);
-constexpr auto kOfferWindow = std::chrono::minutes(5);
 
 }  // namespace
 
@@ -36,12 +32,9 @@ void WasmPlugin::ListenForRestart() {
     return;
   }
   auto chats = engine_->OnChat([this](const gameinterop::NativeChatHook::Message& line) {
-    // Read this chat line without retaining the engine callback storage.
-    const std::string_view text = line.text;
-    if (text.empty() || !std::string_view("/.+-").contains(text.front())) {
-      return;
+    if (const auto command = ChatCommand(line.text)) {
+      HearRestart(*command);
     }
-    HearRestart(text.substr(1));
   });
   if (!chats) {
     Log("the restart command is unavailable: " + chats.error());
@@ -66,31 +59,12 @@ bool WasmPlugin::HearRestart(std::string_view line) {
 }
 
 bool WasmPlugin::AskRestart() {
-  // Take the request while a restart is offered.
-  const auto* slow = std::get_if<SlowOffer>(&offer_);
-  const bool offered = std::holds_alternative<StoppedOffer>(offer_) ||
-                       std::holds_alternative<RestartAsked>(offer_) ||
-                       (slow && std::chrono::steady_clock::now() < slow->until);
-  if (offered) {
-    offer_ = RestartAsked{};
-  }
-  return offered;
+  return offer_.Ask(std::chrono::steady_clock::now());
 }
 
 void WasmPlugin::RequestRestart(bool force) {
-  // A hold delays the restart unless forced, and force stops a pending one
-  // waiting.
-  if (force || !held_) {
-    offer_ = RestartAsked{};
-  } else if (!std::holds_alternative<RestartAsked>(offer_)) {
-    offer_ = RestartHeld{};
-  }
-  Log(std::holds_alternative<RestartHeld>(offer_) ? "restarts once it releases its hold"
-                                                  : "restarts on the next frame");
-}
-
-void WasmPlugin::Withdraw() {
-  offer_ = std::monostate{};
+  Log(offer_.Request(force, held_) ? "restarts once it releases its hold"
+                                   : "restarts on the next frame");
 }
 
 void WasmPlugin::Slowed(std::string_view report) {
@@ -99,10 +73,8 @@ void WasmPlugin::Slowed(std::string_view report) {
   Log(std::string("slow: ") + std::string(report));
   host_.Notify([&](WasmHostObserver& observer) { observer.Slowed(name_, report); });
   const auto now = std::chrono::steady_clock::now();
-  if (std::holds_alternative<std::monostate>(offer_) || std::holds_alternative<SlowOffer>(offer_)) {
-    offer_ = SlowOffer{now + kOfferWindow};
-  }
-  if (now - warned_at_ >= kWarnPeriod) {
+  offer_.Slow(now);
+  if (offer_.WarnDue(now)) {
     Warn(std::format("is running slowly. If it seems stuck, type /{} to restart it.",
                      kRestartCommand));
   }
@@ -112,17 +84,20 @@ void WasmPlugin::Stopped() {
   // A restart runs the mod's start on the engine thread, which a mod that
   // keeps failing would hold, so the players choose when it happens. A
   // restart already asked for still runs on the next frame.
-  if (Restarting()) {
+  if (!offer_.Stop()) {
     return;
   }
-  offer_ = StoppedOffer{};
   Log(std::format("stays stopped until a player types /{}", kRestartCommand));
+  WarnStopped();
+}
+
+void WasmPlugin::WarnStopped() {
   Warn(std::format("stopped. Type /{} to start it again.", kRestartCommand));
 }
 
 void WasmPlugin::Warn(std::string_view what) {
   // Address each player, since the game's chat goes to one slot at a time.
-  warned_at_ = std::chrono::steady_clock::now();
+  offer_.Warned(std::chrono::steady_clock::now());
   std::function<void(int32_t, const std::string&)> say;
   if (WithoutGame()) {
     say = [this](int32_t slot, const std::string& text) {
@@ -146,18 +121,16 @@ void WasmPlugin::Warn(std::string_view what) {
 }
 
 void WasmPlugin::FollowOffer() {
-  if (std::holds_alternative<RestartAsked>(offer_) ||
-      (std::holds_alternative<RestartHeld>(offer_) && !held_)) {
+  if (offer_.Ready(held_)) {
     Restart();
-  } else if (std::holds_alternative<StoppedOffer>(offer_) &&
-             std::chrono::steady_clock::now() - warned_at_ >= kWarnPeriod) {
-    Warn(std::format("stopped. Type /{} to start it again.", kRestartCommand));
+  } else if (offer_.Stopped() && offer_.WarnDue(std::chrono::steady_clock::now())) {
+    WarnStopped();
   }
 }
 
 void WasmPlugin::Restart() {
   // A successor already on its way is the restart.
-  Withdraw();
+  offer_.Withdraw();
   if (successor_) {
     return;
   }

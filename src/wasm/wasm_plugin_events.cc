@@ -5,7 +5,6 @@
 #include <expected>
 #include <format>
 #include <iostream>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -16,6 +15,14 @@
 
 // How events reach a running mod, and those that no player or fight causes.
 namespace modlock::wasm {
+
+namespace {
+
+// kLargeReply is the size in bytes past which a service reply's delivery is
+// logged with the time it took.
+constexpr size_t kLargeReply = 64 * 1024;
+
+}  // namespace
 
 std::expected<wasm::Reply, std::string> WasmPlugin::Send(const wasm::Call& call) {
   // Every event after Start sees the current players, which the report
@@ -207,7 +214,7 @@ void WasmPlugin::DeliverServiceReplies() {
     }
     const auto delivered = std::chrono::steady_clock::now();
     static_cast<void>(mod_.ServiceReplied(replied));
-    if (replied.payload().size() > (64 << 10)) {
+    if (replied.payload().size() > kLargeReply) {
       std::cerr << std::format(
           "[modlock] delivered a {} KiB service reply in {:.1f} ms\n",
           replied.payload().size() >> 10,
@@ -252,18 +259,11 @@ void WasmPlugin::Unsubscribe() {
   adjusted_.reset();
   sampled_.reset();
 
-  // Drop the queued damage and facts, and stop the game reporting the
-  // modifier events the mod watched.
-  std::lock_guard lock(damaged_lock_);
-  damaged_.clear();
-  facts_.clear();
-  casts_.clear();
-  typed_.clear();
-  fired_.clear();
-  for (const auto& [id, names] : watched_) {
+  // Drop the queued fights, and stop the game reporting the modifier events
+  // the mod watched.
+  for (const auto id : fought_.Clear()) {
     engine_->UnwatchModifierEvent(id);
   }
-  watched_.clear();
 }
 
 }  // namespace modlock::wasm

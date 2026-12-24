@@ -20,14 +20,6 @@
 // from services and workers to a player's settings, metrics and handoff state.
 namespace modlock::wasm {
 
-namespace {
-
-// kHandoffLimit is the most bytes of handoff state a mod holds for the game
-// or for one player.
-constexpr size_t kHandoffLimit = 64 * 1024;
-
-}  // namespace
-
 wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
   // A mod that serves some players reaches only them.
   const auto began = std::chrono::steady_clock::now();
@@ -247,36 +239,13 @@ void WasmPlugin::HandOn(int32_t slot) {
 
 std::expected<void, std::string> WasmPlugin::Handoff(std::optional<int32_t> slot,
                                                      std::string text) {
-  // Refuse state past the limit, which the mod's memory limit does not cover.
-  if (text.size() > kHandoffLimit) {
-    return std::unexpected(std::format("handoff state of {} bytes passes the limit of {}",
-                                       text.size(), kHandoffLimit));
-  }
-
-  // Hold the game's state, or the player's with their account.
-  if (!slot) {
-    handoff_ = std::move(text);
-    return {};
-  }
-  const auto steam_id = SteamId(*slot);
-  if (steam_id == 0 || text.empty()) {
-    handoff_players_.erase(*slot);
-    return {};
-  }
-  handoff_players_.insert_or_assign(*slot, std::pair{steam_id, std::move(text)});
-  return {};
+  return slot ? handoff_.SetPlayer(*slot, SteamId(*slot), std::move(text))
+              : handoff_.SetGame(std::move(text));
 }
 
 std::string WasmPlugin::HandedOff(std::optional<int32_t> slot) const {
   // A player reads only what was handed off for their own account in the slot.
-  if (!slot) {
-    return handoff_;
-  }
-  const auto found = handoff_players_.find(*slot);
-  if (found == handoff_players_.end() || found->second.first != SteamId(*slot)) {
-    return {};
-  }
-  return found->second.second;
+  return slot ? handoff_.Player(*slot, SteamId(*slot)) : handoff_.Game();
 }
 
 uint64_t WasmPlugin::SteamId(int32_t slot) {

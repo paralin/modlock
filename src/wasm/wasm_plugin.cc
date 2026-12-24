@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <expected>
 #include <format>
-#include <functional>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -17,8 +16,6 @@
 #include <utility>
 
 #include "modlock/gameinterop/entity_abi.h"
-#include "modlock/gameinterop/mapped_module_image.h"
-#include "wasm/definition_changes.h"
 #include "wasm/frame_pacer.h"
 #include "wasm/text_values.h"
 
@@ -36,80 +33,12 @@ constexpr auto kFrameBudget = kFrameAllowance / 2;
 // kFrameBudget.
 constexpr auto kBudgetFloor = std::chrono::milliseconds(1);
 
-// kShedLogPeriod is how often the log reports the frames a slow mod skipped.
-constexpr auto kShedLogPeriod = std::chrono::minutes(1);
-
-// Hottest describes the stack with the most samples for the log line that
-// reports a slow frame, such as "; hottest hotLoop (mod.js:5), 8 of 9 samples".
-// It returns nothing when the frame took no sample.
-std::string Hottest(const profile::StackSamples& samples) {
-  // A frame without a sampled leaf has nothing to attribute.
-  if (samples.stacks().empty() || samples.stacks(0).frames().empty()) {
-    return {};
-  }
-  const auto& stack = samples.stacks(0);
-  const auto& leaf = stack.frames(0);
-  std::string text =
-      std::format("; hottest {}", leaf.function().empty() ? "<anonymous>" : leaf.function());
-  if (!leaf.file().empty()) {
-    text += std::format(" ({}", leaf.file());
-    if (leaf.line() > 0) {
-      text += std::format(":{}", leaf.line());
-    }
-    text += ')';
-  }
-  return text + std::format(", {} of {} samples", stack.samples(), samples.total());
-}
-
 // kCallsPeriod is how often a mod's host calls are reported while it runs.
 constexpr auto kCallsPeriod = std::chrono::minutes(1);
 
 // kDepartWait bounds how long a new instance waits for the bots its
 // predecessor removed to leave.
 constexpr auto kDepartWait = std::chrono::seconds(5);
-
-// Tune writes manifest's definition changes into the loaded server.dll,
-// keeping what they overwrite in undo, and returns whether that is done.
-// Definitions that have not loaded yet are tried again on a later call.
-bool Tune(const wasm::Manifest& manifest, wasm::DefinitionUndo& undo,
-          const std::function<void(std::string_view)>& log) {
-  // A manifest without definition changes needs no tuning.
-  if (manifest.definitions().empty()) {
-    return true;
-  }
-
-  // Wait for the server and the schema system to load.
-  auto image = gameinterop::MappedModuleImage::ForModule(L"server.dll");
-  auto schema = gameinterop::ResolveSchemaSystem();
-  if (!image || !schema) {
-    return false;
-  }
-
-  // Change the definitions, log each problem, and report the result once, so
-  // a log shows whether the changes reached the game.
-  auto problems = wasm::ChangeDefinitions(*image, *schema, "server.dll", manifest.definitions(),
-                                          undo, {.addon = ContentAddon(manifest)});
-  if (!problems) {
-    return false;
-  }
-  for (const auto& problem : *problems) {
-    log("definition change: " + problem);
-  }
-  log(std::format("definition changes: {} in server.dll, {} problems",
-                  manifest.definitions().size(), problems->size()));
-  return true;
-}
-
-// Untune writes back the game's own definition values that undo keeps, while
-// server.dll is still loaded.
-void Untune(wasm::DefinitionUndo& undo) {
-  // A server already unloaded took its definitions with it.
-  if (!gameinterop::MappedModuleImage::ForModule(L"server.dll")) {
-    undo = {};
-    return;
-  }
-  undo.Restore();
-}
 
 }  // namespace
 
@@ -132,46 +61,42 @@ bool WasmPlugin::Start() {
   }
 
   // Player commands need the network system, which loads with the first world.
-  auto world = engine_->OnWorld(
-      [this](std::string_view) {
-        if (GameOpen()) {
-          host_.game.WorldStarting();
-        }
-      },
-      [this](std::string_view map) {
-        // Record the map and start everything that waits for a world.
-        // Hero definitions belong to the world, so the definition
-        // changes are written again.
-        map_ = std::string(map);
-        tuned_ = false;
-        combat_unavailable_ = false;
-
-        // Attach game observers to the new world.
-        if (GameOpen()) {
-          host_.game.WorldReady();
-          game_.WorldReady();
-        }
-        ListenForRestart();
-        ListenToPlayers();
-        ListenToCombat();
-        world_due_ = true;
-      });
-  if (world) {
-    world_.Add(std::move(*world));
-  } else {
-    Log(std::string("player commands are unavailable: ") + world.error());
-  }
-  if (auto ending = engine_->OnWorldEnding([this] {
-        // The world's hero definitions end with it.
-        untuned_.ForgetWorld();
-        world_due_ = false;
-        game_.WorldEnding();
-      })) {
-    world_.Add(std::move(*ending));
-  } else {
-    Log(std::string("world objects may outlive their world: ") + ending.error());
-  }
+  Listen(world_,
+         engine_->OnWorld(
+             [this](std::string_view) {
+               if (GameOpen()) {
+                 host_.game.WorldStarting();
+               }
+             },
+             [this](std::string_view map) { OnWorld(map); }),
+         "player commands are unavailable");
+  Listen(world_, engine_->OnWorldEnding([this] {
+    // The world's hero definitions end with it.
+    tuning_.ForgetWorld();
+    world_due_ = false;
+    game_.WorldEnding();
+  }),
+         "world objects may outlive their world");
   return true;
+}
+
+void WasmPlugin::OnWorld(std::string_view map) {
+  // Hero definitions belong to the world, so the definition changes are
+  // written again.
+  map_ = std::string(map);
+  tuning_.Renew();
+  combat_unavailable_ = false;
+
+  // Attach game observers to the new world, and start everything that waits
+  // for one.
+  if (GameOpen()) {
+    host_.game.WorldReady();
+    game_.WorldReady();
+  }
+  ListenForRestart();
+  ListenToPlayers();
+  ListenToCombat();
+  world_due_ = true;
 }
 
 std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
@@ -284,8 +209,7 @@ void WasmPlugin::Halt() {
 
   // The game's own definitions come back, and the next instance writes its
   // build's changes again.
-  Untune(untuned_);
-  tuned_ = false;
+  tuning_.Undo();
 
   // Drop the movement, the subscriptions, the started service calls and
   // console variable queries, and the game state.
@@ -318,7 +242,7 @@ void WasmPlugin::Stop() {
   // Drop the waiting builds and the restart command.
   waiting_.reset();
   successor_.reset();
-  Withdraw();
+  offer_.Withdraw();
   restart_command_.Reset();
 
   // Stop the mod, hand on every player's metrics and drop the handoff state.
@@ -327,8 +251,7 @@ void WasmPlugin::Stop() {
   while (!tallies_.empty()) {
     HandOn(tallies_.begin()->first);
   }
-  handoff_.clear();
-  handoff_players_.clear();
+  handoff_.Clear();
 }
 
 void WasmPlugin::Tick() {
@@ -340,21 +263,8 @@ void WasmPlugin::Tick() {
     }
   }
 
-  // A build that waited for the hold's release replaces the running one
-  // outside the mod's own calls.
-  if (waiting_ && !held_) {
-    auto build = std::move(*waiting_);
-    waiting_.reset();
-    if (auto reloaded = Reload(std::move(build)); !reloaded) {
-      Log("the waiting build did not load: " + reloaded.error());
-    }
-  }
-  if (successor_) {
-    if (auto started = Arrive(); !started) {
-      Log("did not start: " + started.error());
-    }
-  }
-
+  // Replace the instance outside the mod's own calls.
+  ReplaceInstance();
   FollowOffer();
 
   // Tell the mod of its world on the world's first frame: the server starts
@@ -386,17 +296,35 @@ void WasmPlugin::Tick() {
   if (wants_.joins() && !wants_.frames()) {
     ReportPlayers();
   }
-  if (!wants_.frames() || !instance_) {
-    return;
+  if (WantsFrames()) {
+    DeliverFrame();
   }
+}
 
+void WasmPlugin::ReplaceInstance() {
+  // A build that waited for the hold's release replaces the running one.
+  if (waiting_ && !held_) {
+    auto build = std::move(*waiting_);
+    waiting_.reset();
+    if (auto reloaded = Reload(std::move(build)); !reloaded) {
+      Log("the waiting build did not load: " + reloaded.error());
+    }
+  }
+  if (successor_) {
+    if (auto started = Arrive(); !started) {
+      Log("did not start: " + started.error());
+    }
+  }
+}
+
+void WasmPlugin::DeliverFrame() {
   // A mod that runs past half of the engine thread skips frames, so no
   // player times out behind it. A mod reads the game clock, so a skipped
   // frame delays its work without losing it.
   const auto began = std::chrono::steady_clock::now();
-  ++paced_;
-  if (!pacer_.Due(began)) {
-    ++skipped_;
+  const bool due = pacer_.Due(began);
+  skipped_.Due(!due);
+  if (!due) {
     return;
   }
   wasm::FrameEvent frame;
@@ -407,41 +335,19 @@ void WasmPlugin::Tick() {
   frame.set_budget_microseconds(FrameBudget());
   static_cast<void>(mod_.Frame(frame));
 
-  // Charge the frame to the frames after it. The slowest frame keeps its
-  // processor time report, since time the engine thread spent waiting, as
-  // on a page fault or a lock, is in the frame but not in its report.
+  // Charge the frame to the frames after it, and report those it cost.
   const auto ended = std::chrono::steady_clock::now();
-  const auto spent = ended - began;
-  if (spent > slowest_ && instance_) {
-    slowest_ = spent;
-    slowest_report_ = instance_->Report();
-    slowest_frame_ = instance_->Describe();
-  }
-  pacer_.Ran(spent);
-
-  // Log the skipped frames at most once a period.
-  if (skipped_ > 0 && ended - shed_logged_ >= kShedLogPeriod) {
-    // Report the count and the slowest frame, then count afresh.
-    const auto slowest = std::chrono::duration_cast<std::chrono::milliseconds>(slowest_);
-    slowest_frame_.set_skipped(skipped_);
-    slowest_frame_.set_frames(paced_);
-    Log(std::format("skipped {} of {} frames to repay slow ones; the slowest took {} ms: {}{}",
-                    skipped_, paced_, slowest.count(), slowest_report_,
-                    Hottest(slowest_frame_.samples())));
-    host_.Notify([&](WasmHostObserver& observer) { observer.SlowFrame(name_, slowest_frame_); });
-    slowest_frame_.Clear();
-    skipped_ = 0;
-    paced_ = 0;
-    slowest_ = {};
-    shed_logged_ = ended;
+  skipped_.Ran(ended - began, instance_.get());
+  pacer_.Ran(ended - began);
+  if (const auto report = skipped_.Take(ended)) {
+    Log(report->text);
+    host_.Notify([&](WasmHostObserver& observer) { observer.SlowFrame(name_, report->slowest); });
   }
 }
 
 void WasmPlugin::Play() {
   // Change the server's definitions once per world.
-  if (!tuned_) {
-    tuned_ = Tune(manifest_, untuned_, [this](std::string_view text) { Log(text); });
-  }
+  tuning_.Apply(manifest_, [this](std::string_view text) { Log(text); });
 
   // Run the game's frame work.
   game_.Frame();

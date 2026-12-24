@@ -40,6 +40,23 @@ class Departures final : public gameinterop::ConnectionEventSink {
 
 }  // namespace
 
+void WasmPlugin::Listen(Subscription& subscriptions, std::expected<Subscription, std::string> made,
+                        std::string_view lost) {
+  if (made) {
+    subscriptions.Add(std::move(*made));
+  } else {
+    Log(std::string(lost) + ": " + made.error());
+  }
+}
+
+std::optional<std::string_view> WasmPlugin::ChatCommand(std::string_view text) {
+  constexpr std::string_view kPrefixes = "/.+-";
+  if (text.empty() || !kPrefixes.contains(text.front())) {
+    return std::nullopt;
+  }
+  return text.substr(1);
+}
+
 void WasmPlugin::ListenToPlayers() {
   // Listen once, while a mod runs.
   if (players_.Active() || !instance_) {
@@ -48,54 +65,37 @@ void WasmPlugin::ListenToPlayers() {
 
   // Offer the mod every chat line it asked for, then every player command:
   // "/hello there" in chat arrives as "hello there", as does the console
-  // command of the same line. Chat also accepts ".", "+" or "-" in place of
-  // the slash, for players whose chat keeps a slash line to itself.
-  // Each subscription stands alone: a hook that cannot install disables its
-  // feature and leaves the others running.
-  if (auto chats = engine_->OnChat([this](const gameinterop::NativeChatHook::Message& line) {
-        if (wants_.chat()) {
-          Chat(line);
-        }
-        const std::string_view text = line.text;
-        if (!text.empty() && std::string_view("/.+-").contains(text.front())) {
-          Command(line.slot, text.substr(1));
-        }
-      })) {
-    players_.Add(std::move(*chats));
-  } else {
-    Log(std::string("chat commands are unavailable: ") + chats.error());
-  }
-  if (auto commands = engine_->OnCommand([this](int32_t slot, std::string_view line) {
-        game_.ClientCommand(slot, line);
-        return game_.ReportStepModule(slot, line) || Command(slot, line);
-      })) {
-    players_.Add(std::move(*commands));
-  } else {
-    Log(std::string("console commands are unavailable: ") + commands.error());
-  }
-  if (auto choices = engine_->OnTeamChoice([this](int32_t slot, int32_t& team) {
-        return scope_.Serves(slot) && game_.RouteTeam(slot, team);
-      })) {
-    players_.Add(std::move(*choices));
-  } else {
-    Log(std::string("team choices are unavailable: ") + choices.error());
-  }
-  if (wants_.pings()) {
-    if (auto pings =
-            engine_->OnPing([this](const gameinterop::NativePingFilter::Ping& ping,
-                                   uint64_t& voice_muted) { return Ping(ping, voice_muted); })) {
-      players_.Add(std::move(*pings));
-    } else {
-      Log(std::string("pings are unavailable: ") + pings.error());
+  // command of the same line. Each subscription stands alone: a hook that
+  // cannot install disables its feature and leaves the others running.
+  Listen(players_, engine_->OnChat([this](const gameinterop::NativeChatHook::Message& line) {
+    if (wants_.chat()) {
+      Chat(line);
     }
+    if (const auto command = ChatCommand(line.text)) {
+      Command(line.slot, *command);
+    }
+  }),
+         "chat commands are unavailable");
+  Listen(players_, engine_->OnCommand([this](int32_t slot, std::string_view line) {
+    game_.ClientCommand(slot, line);
+    return game_.ReportStepModule(slot, line) || Command(slot, line);
+  }),
+         "console commands are unavailable");
+  Listen(players_, engine_->OnTeamChoice([this](int32_t slot, int32_t& team) {
+    return scope_.Serves(slot) && game_.RouteTeam(slot, team);
+  }),
+         "team choices are unavailable");
+  if (wants_.pings()) {
+    Listen(players_,
+           engine_->OnPing([this](const gameinterop::NativePingFilter::Ping& ping,
+                                  uint64_t& voice_muted) { return Ping(ping, voice_muted); }),
+           "pings are unavailable");
   }
-  if (auto departures = engine_->OnConnection(std::make_shared<Departures>(
-          [this](int32_t slot) { Away(slot); },
-          [this](int32_t slot, int32_t reason) { Leave(slot, reason); }))) {
-    players_.Add(std::move(*departures));
-  } else {
-    Log(std::string("interfaces may outlive their players: ") + departures.error());
-  }
+  Listen(players_,
+         engine_->OnConnection(std::make_shared<Departures>(
+             [this](int32_t slot) { Away(slot); },
+             [this](int32_t slot, int32_t reason) { Leave(slot, reason); })),
+         "interfaces may outlive their players");
   if (players_.Active()) {
     std::cerr << name_ << ": player commands ready\n";
   }
@@ -271,7 +271,7 @@ void WasmPlugin::Leave(int32_t slot, std::optional<int32_t> reason) {
 
   // Hand on the player's metrics and drop their state.
   HandOn(slot);
-  handoff_players_.erase(slot);
+  handoff_.Leave(slot);
   game_.Leave(slot);
   DropUi(slot);
 }

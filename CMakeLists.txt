@@ -272,8 +272,13 @@ add_library(modlock_sdk SHARED
   src/wasm/build.cc
   src/wasm/player_scope.cc
   src/wasm/step_table.cc
+  src/wasm/combat_queue.cc
+  src/wasm/definition_tuning.cc
+  src/wasm/handoff_state.cc
   src/wasm/mods.cc
   src/wasm/plugin_game.cc
+  src/wasm/restart_offer.cc
+  src/wasm/skipped_frames.cc
   src/wasm/wasm_plugin.cc
   src/wasm/wasm_plugin_calls.cc
   src/wasm/wasm_plugin_combat.cc
@@ -658,21 +663,25 @@ if(BUILD_TESTING)
     tests/stdio_guard_test.cc
     tests/step_table_test.cc
     tests/team_seating_test.cc
+    tests/wasm_combat_queue_test.cc
     tests/wasm_definition_changes_test.cc
     tests/wasm_definition_text_fields_test.cc
     tests/wasm_field_storage_test.cc
     tests/wasm_files_test.cc
     tests/wasm_frame_pacer_test.cc
+    tests/wasm_handoff_state_test.cc
     tests/wasm_hero_picks_test.cc
     tests/wasm_hero_restore_test.cc
     tests/wasm_locales_test.cc
     tests/wasm_metrics_test.cc
     tests/wasm_module_cache_test.cc
     tests/wasm_npc_restore_test.cc
+    tests/wasm_restart_offer_test.cc
     tests/wasm_settings_test.cc
     tests/wasm_ui_test.cc
     tests/world_effect_game_factory_test.cc
     tests/world_text_game_factory_test.cc
+    src/wasm/combat_queue.cc
     src/wasm/console_lines.cc
     src/wasm/definition_changes.cc
     src/wasm/definition_entries.cc
@@ -681,10 +690,12 @@ if(BUILD_TESTING)
     src/wasm/field_storage.cc
     src/wasm/files.cc
     src/wasm/locales.cc
+    src/wasm/handoff_state.cc
     src/wasm/hero_restore.cc
     src/wasm/metrics.cc
     src/wasm/module_cache.cc
     src/wasm/npc_restore.cc
+    src/wasm/restart_offer.cc
     src/wasm/settings.cc
     src/wasm/client_text.cc
     src/wasm/ui.cc

@@ -5,11 +5,13 @@
 #include <chrono>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "wasm/client_text.h"
 #include "wasm/wasm_plugin.h"
 
 // The interface a mod shows its players, and the console commands their games
@@ -18,44 +20,44 @@ namespace modlock::wasm {
 
 namespace {
 
-// kPressCommand starts the console command a player's game sends when they
-// press a mod's button: "modlockpress <mod> <node>". The engine names the
-// player who sent it, so a press reaches the mod from any player's game.
-constexpr std::string_view kPressCommand = "modlockpress ";
+// UiCommand is a console command that a player's game sends from a mod's
+// interface: name, the mod's build, and a report that deliver hands the mod.
+// The engine names the player who sent it, so it reaches the mod from any
+// player's game.
+struct UiCommand {
+  std::string_view name;
+  std::expected<void, std::string> (WasmPlugin::*deliver)(int32_t slot, std::string_view report);
+};
 
-// kInputCommand starts the console command a player's game sends when they
-// change an input in a mod's interface: "modlockinput <mod> <node> <value>",
-// with the value as UiTrees::Input reads it.
-constexpr std::string_view kInputCommand = "modlockinput ";
-
-// kActionCommand starts the console command a mod's layout script sends to
-// press back to its mod: "modlockaction <mod> <node> <action> [payload]",
-// with the rest as UiTrees::Action reads it.
-constexpr std::string_view kActionCommand = "modlockaction ";
-
-// kGameActionCommand starts the console command a player's game sends at
-// each phase of a game action the mod's root follows: "modlockgame <mod>
-// <action> <phase>", as UiTrees::GameAction reads it.
-constexpr std::string_view kGameActionCommand = "modlockgame ";
-
-// kOverlayCommand starts the console command a player's game sends when a
-// different stock overlay holds the player's input: "modlockoverlay <mod>
-// <overlay>", as UiTrees::Overlay reads it.
-constexpr std::string_view kOverlayCommand = "modlockoverlay ";
-
-// kPlacementCommand starts the console command a player's game sends when the
-// placement a mod's root follows changes: "modlockplacement <mod> <report>", as
-// UiTrees::Placement reads the report.
-constexpr std::string_view kPlacementCommand = "modlockplacement ";
-
-// kWindowCommand starts the console command a player's game sends when the
-// run of a list's rows near its visible box changes: "modlockwindow <mod>
-// <node> <first> <count>", as UiTrees::Window reads the rest.
-constexpr std::string_view kWindowCommand = "modlockwindow ";
+// kUiCommands lists them:
+//
+//   modlockpress <mod> <node>                    a press of a button
+//   modlockinput <mod> <node> <value>            a change of an input
+//   modlockaction <mod> <node> <action> [data]   a press a layout's script sent
+//   modlockgame <mod> <action> <phase>           a phase of a game action
+//   modlockoverlay <mod> <overlay>               the stock overlay that holds
+//                                                the player's input
+//   modlockplacement <mod> <report>              where the game placed the
+//                                                interface
+//   modlockwindow <mod> <node> <first> <count>   the rows of a list near its
+//                                                visible box
+//
+// The mod's root chooses whether it hears of game actions, overlays and
+// placement. UiTrees reads each report.
+constexpr UiCommand kUiCommands[] = {
+    {"modlockpress", &WasmPlugin::Press},     {"modlockinput", &WasmPlugin::Input},
+    {"modlockaction", &WasmPlugin::Action},   {"modlockgame", &WasmPlugin::GameAction},
+    {"modlockoverlay", &WasmPlugin::Overlay}, {"modlockplacement", &WasmPlugin::Placement},
+    {"modlockwindow", &WasmPlugin::Window},
+};
 
 // kLanguageCommand starts the console command a player's game sends when
 // reporting its normalized BCP-47 language tag: "modlocklang <tag>".
 constexpr std::string_view kLanguageCommand = "modlocklang ";
+
+// kDocumentPrefix starts the value of an input that carries part of a
+// document.
+constexpr std::string_view kDocumentPrefix = "d:";
 
 }  // namespace
 
@@ -74,111 +76,23 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
     return false;
   }
 
-  // A press names its mod's build; the other mods leave it alone and never
-  // see it. Instances of one build serve different players, so the scope
-  // above already kept the press to the player's own instance.
-  if (line.starts_with(kPressCommand)) {
-    // A press names this mod, then its command.
-    const auto pressed = line.substr(kPressCommand.size());
-    const auto space = pressed.find(' ');
-    if (space == std::string_view::npos || pressed.substr(0, space) != slug_) {
+  // A report from an interface names its mod's build; the other mods leave it
+  // alone and never see it. Instances of one build serve different players, so
+  // the scope above already kept it to the player's own instance.
+  const auto [name, rest, spaced] = Cut(line, ' ');
+  const auto command = std::ranges::find(kUiCommands, name, &UiCommand::name);
+  if (spaced && command != std::end(kUiCommands)) {
+    const auto [build, report, reported] = Cut(rest, ' ');
+    if (!reported || build != slug_) {
       return false;
     }
-    if (auto refused = Press(slot, pressed.substr(space + 1)); !refused) {
+    if (auto refused = (this->*command->deliver)(slot, report); !refused) {
       Log(refused.error());
     }
     return true;
   }
-  if (line.starts_with(kInputCommand)) {
-    // A change names this mod, then its input and the value.
-    const auto changed = line.substr(kInputCommand.size());
-    const auto space = changed.find(' ');
-    if (space == std::string_view::npos || changed.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = Input(slot, changed.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
-  if (line.starts_with(kActionCommand)) {
-    // A layout's press names this mod, then its layout, action and payload.
-    const auto sent = line.substr(kActionCommand.size());
-    const auto space = sent.find(' ');
-    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = Action(slot, sent.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
-  if (line.starts_with(kGameActionCommand)) {
-    // A game action names this mod, then the action and its phase.
-    const auto sent = line.substr(kGameActionCommand.size());
-    const auto space = sent.find(' ');
-    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = GameAction(slot, sent.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
-  if (line.starts_with(kOverlayCommand)) {
-    // An overlay report names this mod, then the overlay.
-    const auto sent = line.substr(kOverlayCommand.size());
-    const auto space = sent.find(' ');
-    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = Overlay(slot, sent.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
-  if (line.starts_with(kPlacementCommand)) {
-    // A placement report names this mod, then what changed.
-    const auto sent = line.substr(kPlacementCommand.size());
-    const auto space = sent.find(' ');
-    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = Placement(slot, sent.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
-  if (line.starts_with(kWindowCommand)) {
-    // A window names this mod, then the list and its rows.
-    const auto sent = line.substr(kWindowCommand.size());
-    const auto space = sent.find(' ');
-    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
-      return false;
-    }
-    if (auto refused = Window(slot, sent.substr(space + 1)); !refused) {
-      Log(refused.error());
-    }
-    return true;
-  }
-
   if (line.starts_with(kLanguageCommand)) {
-    // A language report applies to the player across every running mod.
-    const auto tag = NormalizeLocale(line.substr(kLanguageCommand.size()));
-    if (!tag.empty() && host_.Language(slot) != tag) {
-      host_.languages[slot] = tag;
-      ++host_.languages_revision;
-      for (const auto& [name, plugin] : host_.plugins) {
-        if (plugin) {
-          plugin->OnPlayerLanguageChanged(slot, tag);
-        }
-      }
-    }
+    SpeakLanguage(slot, NormalizeLocale(line.substr(kLanguageCommand.size())));
     return true;
   }
 
@@ -193,114 +107,80 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
   return result && result->claimed();
 }
 
-std::expected<void, std::string> WasmPlugin::Press(int32_t slot, std::string_view node) {
-  // Refuse a press the running mod does not show.
+void WasmPlugin::SpeakLanguage(int32_t slot, const std::string& language) {
+  // The language applies to the player across every running mod.
+  if (language.empty() || host_.Language(slot) == language) {
+    return;
+  }
+  host_.languages[slot] = language;
+  ++host_.languages_revision;
+  for (const auto& [name, plugin] : host_.plugins) {
+    if (plugin) {
+      plugin->OnPlayerLanguageChanged(slot, language);
+    }
+  }
+}
+
+template <typename Read, typename Event>
+std::expected<void, std::string> WasmPlugin::Report(
+    Read read, std::expected<void, std::string> (wasm::ModClient::*send)(const Event&)) {
   if (!instance_) {
     return std::unexpected(name_ + " is not running");
   }
-  if (!ui_.IsButton(slot, node)) {
-    return std::unexpected(name_ + " shows no button " + std::string(node));
+  const auto event = read();
+  if (!event) {
+    return std::unexpected(name_ + " " + event.error());
   }
-
-  // Deliver the press to the mod.
-  wasm::ui::UiPressEvent event;
-  event.set_player(slot);
-  event.set_node(std::string(node));
-  static_cast<void>(mod_.UiPress(event));
+  static_cast<void>((mod_.*send)(*event));
   return {};
 }
 
+std::expected<void, std::string> WasmPlugin::Press(int32_t slot, std::string_view node) {
+  return Report(
+      [&]() -> std::expected<wasm::ui::UiPressEvent, std::string> {
+        if (!ui_.IsButton(slot, node)) {
+          return std::unexpected("shows no button " + std::string(node));
+        }
+        wasm::ui::UiPressEvent event;
+        event.set_player(slot);
+        event.set_node(std::string(node));
+        return event;
+      },
+      &wasm::ModClient::UiPress);
+}
+
 std::expected<void, std::string> WasmPlugin::Input(int32_t slot, std::string_view line) {
-  // Refuse a change the running mod's input cannot hold.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  const auto space = line.find(' ');
-  const auto node = line.substr(0, space);
-  const auto value = space == std::string_view::npos ? std::string_view() : line.substr(space + 1);
-  if (value.starts_with("d:")) {
-    if (auto document = ui_.Document(slot, node, value.substr(2), host_.documents,
-                                     wasm::UiDocuments::Clock::now())) {
+  // A document arrives in parts, whose end alone makes an event.
+  const auto [node, value, _] = Cut(line, ' ');
+  if (instance_ && value.starts_with(kDocumentPrefix)) {
+    if (auto document = ui_.Document(slot, node, value.substr(kDocumentPrefix.size()),
+                                     host_.documents, wasm::UiDocuments::Clock::now())) {
       static_cast<void>(mod_.UiDocument(*document));
     }
     return {};
   }
-  auto event = ui_.Input(slot, node, value);
-  if (!event) {
-    return std::unexpected(name_ + " " + event.error());
-  }
-
-  // Deliver the change to the mod.
-  static_cast<void>(mod_.UiInput(*event));
-  return {};
+  return Report([&] { return ui_.Input(slot, node, value); }, &wasm::ModClient::UiInput);
 }
 
 std::expected<void, std::string> WasmPlugin::Action(int32_t slot, std::string_view line) {
-  // Refuse a press the running mod's layout did not send.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  auto event = ui_.Action(slot, line, std::chrono::steady_clock::now());
-  if (!event) {
-    return std::unexpected(name_ + " " + event.error());
-  }
-
-  // Deliver the press to the mod.
-  static_cast<void>(mod_.UiPress(*event));
-  return {};
+  return Report([&] { return ui_.Action(slot, line, std::chrono::steady_clock::now()); },
+                &wasm::ModClient::UiPress);
 }
 
 std::expected<void, std::string> WasmPlugin::GameAction(int32_t slot, std::string_view line) {
-  // Refuse an action the running mod's root does not follow.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  auto event = ui_.GameAction(slot, line);
-  if (!event) {
-    return std::unexpected(name_ + " " + event.error());
-  }
-  static_cast<void>(mod_.UiAction(*event));
-  return {};
+  return Report([&] { return ui_.GameAction(slot, line); }, &wasm::ModClient::UiAction);
 }
 
 std::expected<void, std::string> WasmPlugin::Overlay(int32_t slot, std::string_view line) {
-  // Refuse an overlay the running mod's root does not follow.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  auto event = ui_.Overlay(slot, line);
-  if (!event) {
-    return std::unexpected(name_ + " " + event.error());
-  }
-  static_cast<void>(mod_.UiOverlay(*event));
-  return {};
+  return Report([&] { return ui_.Overlay(slot, line); }, &wasm::ModClient::UiOverlay);
 }
 
 std::expected<void, std::string> WasmPlugin::Placement(int32_t slot, std::string_view line) {
-  // Refuse a placement the running mod's root does not follow.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  auto event = ui_.Placement(slot, line);
-  if (!event) {
-    return std::unexpected(name_ + " " + event.error());
-  }
-  static_cast<void>(mod_.UiPlacement(*event));
-  return {};
+  return Report([&] { return ui_.Placement(slot, line); }, &wasm::ModClient::UiPlacement);
 }
 
 std::expected<void, std::string> WasmPlugin::Window(int32_t slot, std::string_view line) {
-  // Pass on a window only for a list the player's tree shows; the mod keeps
-  // the rows and answers by drawing the window.
-  if (!instance_) {
-    return std::unexpected(name_ + " is not running");
-  }
-  auto window = ui_.Window(slot, line);
-  if (!window) {
-    return std::unexpected(name_ + " " + window.error());
-  }
-  static_cast<void>(mod_.UiWindow(*window));
-  return {};
+  return Report([&] { return ui_.Window(slot, line); }, &wasm::ModClient::UiWindow);
 }
 
 std::expected<void, std::string> WasmPlugin::ApplyUi(const wasm::ui::UiRequest& request) {
