@@ -1,0 +1,222 @@
+// Package mount puts a session's package in the installed game: the renderer
+// that draws the mods' interfaces, and the mods' own content.
+package mount
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"io"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"testing/fstest"
+
+	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/devmount"
+	"github.com/paralin/modlock/source2/vpk"
+	"github.com/pkg/errors"
+)
+
+// packageArchive is the package's own archive, which gameinfo.gi names. The
+// game's own archive has the same name.
+const packageArchive = "pak01_dir.vpk"
+
+// Mount is a package mounted in a Deadlock installation for a session.
+type Mount struct {
+	// dir is the package's directory, which gameinfo.gi names.
+	dir string
+	// gameDir is the Deadlock installation.
+	gameDir string
+	// held holds the mount live until Close.
+	held io.Closer
+	// carried is the SHA-256 of each content file the package carries, in
+	// its archive or loose beside it.
+	carried map[string][sha256.Size]byte
+}
+
+// New mounts a package in the Deadlock installation at gameDir that draws the
+// mods' interfaces in the player's game and carries each mod's content addon,
+// and returns the mount, or nil when there is nothing to mount. renderer is
+// the built renderer, or nil to leave the interfaces out; bridge is the URL of
+// the relay page it reads the screen through, or empty for the renderer's
+// default; and content is the mods' content addons. A map archive in content,
+// maps/<map>.vpk, is written beside the package instead of into it, since the
+// game opens each map as its own archive on the search path, as it does the
+// stock maps.
+//
+// The renderer shadows the stock news layout, read from the installed game so
+// it follows game updates, with one script added. The package outranks every
+// other mounted package while the session runs, and the server and the game
+// load it only when they start. The session holds the mount live until it
+// unmounts, so another program clears the block only after a session that did
+// not end cleanly, and the next session replaces such a block too. Each
+// package goes in a directory named for its content, so a game still running
+// from an earlier session keeps its package while the next session mounts a
+// changed one.
+func New(gameDir string, renderer *Renderer, bridge string, content fstest.MapFS) (*Mount, error) {
+	// Build the package, named for its content, so a changed one goes beside
+	// the one a running game holds open instead of over it.
+	archives, err := packageArchives(gameDir, renderer, bridge, content)
+	if err != nil || archives == nil {
+		return nil, err
+	}
+	key := packageKey(archives)
+
+	// Prune the packages no game holds and hold the mount live.
+	if err := devmount.Prune(gameDir, key); err != nil {
+		return nil, err
+	}
+	held, err := devmount.Hold(gameDir)
+	if err != nil {
+		return nil, err
+	}
+
+	// Write the package, then mount it, releasing the hold if either fails.
+	dir := devmount.PackagePath(gameDir, key)
+	err = writePackage(dir, archives)
+	if err == nil {
+		err = devmount.Mount(gameDir, key)
+	}
+	if err != nil {
+		_ = held.Close()
+		return nil, err
+	}
+	return &Mount{dir: dir, gameDir: gameDir, held: held, carried: contentSums(content)}, nil
+}
+
+// packageArchives returns the package's files: pak01_dir.vpk holding the
+// renderer and the mods' content, beside each map archive in content. It
+// returns nil when there is nothing to mount.
+func packageArchives(gameDir string, renderer *Renderer, bridge string, content fstest.MapFS) (fstest.MapFS, error) {
+	// Compile the renderer, if any.
+	files := fstest.MapFS{}
+	if renderer != nil {
+		compiled, err := rendererFiles(filepath.Join(gameDir, "game", "citadel"), renderer, bridge)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, compiled)
+	}
+
+	// Set each map archive beside the package, and pack the rest of the
+	// content over the renderer.
+	archives := fstest.MapFS{}
+	for name, file := range content {
+		if isMapArchive(name) {
+			archives[name] = file
+		} else {
+			files[name] = file
+		}
+	}
+	if len(files) == 0 && len(archives) == 0 {
+		return nil, nil
+	}
+
+	// Pack the package's archive.
+	var archive bytes.Buffer
+	if err := vpk.Write(&archive, files); err != nil {
+		return nil, err
+	}
+	archives[packageArchive] = &fstest.MapFile{Data: archive.Bytes()}
+	return archives, nil
+}
+
+// Add writes the files of content the package does not yet carry, or carries
+// with other data, loose into its directory, where the server and the game
+// read a file their archives lack. A rebuilt content addon takes a new name
+// for changed content, so its files land at new paths a running game has not
+// opened yet and loads when an interface or map first asks for them; a
+// changed file at a path the archive already holds may stay shadowed by it.
+func (m *Mount) Add(content fstest.MapFS) error {
+	// Find the files that changed.
+	changed := fstest.MapFS{}
+	sums := make(map[string][sha256.Size]byte)
+	for name, file := range content {
+		if sum := sha256.Sum256(file.Data); m.carried[name] != sum {
+			changed[name], sums[name] = file, sum
+		}
+	}
+
+	// Write them, then carry them.
+	if err := writePackage(m.dir, changed); err != nil {
+		return err
+	}
+	maps.Copy(m.carried, sums)
+	return nil
+}
+
+// contentSums returns the SHA-256 of each file of content, by name.
+func contentSums(content fstest.MapFS) map[string][sha256.Size]byte {
+	sums := make(map[string][sha256.Size]byte, len(content))
+	for name, file := range content {
+		sums[name] = sha256.Sum256(file.Data)
+	}
+	return sums
+}
+
+// Close unmounts the package and releases the hold on the mount.
+func (m *Mount) Close() error {
+	defer m.held.Close()
+	return devmount.Unmount(m.gameDir)
+}
+
+// packageKey names a package for its files: the first 16 hex digits of a
+// SHA-256 over each file's name and content in name order.
+func packageKey(files fstest.MapFS) string {
+	hash := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		data := files[name].Data
+		_ = binary.Write(hash, binary.LittleEndian, uint64(len(name)))
+		hash.Write([]byte(name))
+		_ = binary.Write(hash, binary.LittleEndian, uint64(len(data)))
+		hash.Write(data)
+	}
+	return hex.EncodeToString(hash.Sum(nil))[:16]
+}
+
+// writePackage writes files into dir, skipping each one already there with
+// the same content, as it is when an earlier session wrote the same package.
+// It writes through a root at dir, so no name, however it reached here,
+// writes outside the package.
+func writePackage(dir string, files fstest.MapFS) error {
+	// Open a root at the package directory.
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return errors.Wrap(err, "write the mods' package")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return errors.Wrap(err, "write the mods' package")
+	}
+	defer root.Close()
+
+	// Write each file whose content changed.
+	for name, file := range files {
+		if current, err := root.ReadFile(name); err == nil && bytes.Equal(current, file.Data) {
+			continue
+		}
+		if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+			return errors.Wrap(err, "write the mods' package")
+		}
+		if err := root.WriteFile(name, file.Data, 0o644); err != nil {
+			return errors.Wrap(err, "write the mods' package")
+		}
+	}
+	return nil
+}
+
+// isMapArchive reports whether name in a content addon is a map archive (a
+// played map or a scene panel map) that must sit loose beside pak01_dir.vpk.
+func isMapArchive(name string) bool {
+	if path.Ext(name) != ".vpk" {
+		return false
+	}
+	if path.Dir(name) == check.MapsDir {
+		return true
+	}
+	_, _, ok := check.SceneMap(name)
+	return ok
+}

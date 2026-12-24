@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/paralin/modlock/session/host"
+	"github.com/paralin/modlock/session/mount"
 	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 )
@@ -43,7 +44,7 @@ type Config struct {
 	Relay string
 	// Renderer is the built renderer, which the session mounts in the game so
 	// it draws the interfaces, or nil to leave the game unchanged.
-	Renderer *Renderer
+	Renderer *mount.Renderer
 	// Events receives each host event, on one goroutine.
 	Events func(*control.HostEvent)
 }

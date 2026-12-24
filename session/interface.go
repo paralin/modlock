@@ -3,11 +3,9 @@ package session
 import (
 	"net"
 	"net/url"
-	"path"
-	"strings"
 	"testing/fstest"
 
-	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/session/mount"
 	"github.com/paralin/modlock/src/host_app/control"
 )
 
@@ -21,7 +19,7 @@ type Interface struct {
 	Relay string
 	// Renderer is the built renderer; nil leaves the game without it, so the
 	// interfaces show only in the browser preview.
-	Renderer *Renderer
+	Renderer *mount.Renderer
 	// Content is the mods' content addons the game loads, as ReadContent
 	// returns them.
 	Content fstest.MapFS
@@ -31,26 +29,6 @@ type Interface struct {
 	Screen ScreenSource
 	// Events receives a failure that turns part of the interfaces off.
 	Events func(*control.HostEvent)
-}
-
-// ContentAddons returns the content addon of each mod whose layouts content
-// carries, by mod: the directory under panorama/layout/ named for the mod's
-// slug and the digest of its content. Content built from one build of each mod
-// names one addon per mod.
-func ContentAddons(content fstest.MapFS) map[string]string {
-	addons := make(map[string]string)
-	layouts := path.Join(check.ContentDir, "layout") + "/"
-	for name := range content {
-		rest, ok := strings.CutPrefix(name, layouts)
-		if !ok {
-			continue
-		}
-		addon, _, _ := strings.Cut(rest, "/")
-		if slug, ok := check.AddonSlug(addon); ok {
-			addons[slug] = addon
-		}
-	}
-	return addons
 }
 
 // bridge returns the URL of the relay page that reads the screen from

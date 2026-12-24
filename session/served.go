@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/paralin/modlock/devmount"
+	"github.com/paralin/modlock/session/mount"
 	"github.com/paralin/modlock/src/wasm/ui"
 	"github.com/pkg/errors"
 )
@@ -15,7 +16,7 @@ import (
 type Served struct {
 	config Interface
 	// mounted is the package in the game, or nil when none mounted.
-	mounted *mount
+	mounted *mount.Mount
 	// server serves the screen, or is nil when it does not.
 	server *http.Server
 	// mu guards addons.
@@ -33,7 +34,7 @@ func StartInterface(config Interface) *Served {
 	// Mount the renderer and the content, so the game draws the screen and
 	// the server and the game load the mods' resources.
 	served := &Served{config: config, addons: ContentAddons(config.Content)}
-	mounted, err := mountRenderer(config.GameDir, config.Renderer, config.bridge(), config.Content)
+	mounted, err := mount.New(config.GameDir, config.Renderer, config.bridge(), config.Content)
 	if err != nil {
 		config.fail(errors.Wrap(err, "the game shows no mod interfaces or content"))
 	}

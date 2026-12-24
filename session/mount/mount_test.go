@@ -1,4 +1,4 @@
-package session
+package mount
 
 import (
 	"bytes"
@@ -12,42 +12,35 @@ import (
 	"github.com/paralin/modlock/source2/vpk"
 )
 
-// TestMountRendererCarriesMaps mounts a mod that ships its own map: the map's
+// TestMountCarriesMaps mounts a mod that ships its own map: the map's
 // archive lands beside the package where the game finds it, its assets go
 // into the package, a rebuild adds only its changed files loose beside it, and
 // the next session without the map removes it.
-func TestMountRendererCarriesMaps(t *testing.T) {
-	// A game with a stock gameinfo.gi, and a built mod with a map.
+func TestMountCarriesMaps(t *testing.T) {
+	// A game with a stock gameinfo.gi, and a mod's content with its maps.
 	gameDir := t.TempDir()
 	info := filepath.Join(gameDir, "game", "citadel", "gameinfo.gi")
 	stock := "\"GameInfo\"\n{\n\tFileSystem\n\t{\n\t\tSearchPaths\n\t\t{\n\t\t\tGame\t\t\t\tcitadel\n\t\t}\n\t}\n}\n"
-	mod := t.TempDir()
+	if err := os.MkdirAll(filepath.Dir(info), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(info, []byte(stock), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	arena := []byte("map archive")
 	scene := []byte("scene map archive")
-	for name, data := range map[string][]byte{
-		info: []byte(stock),
-		filepath.Join(mod, "maps", "hl_arena.vpk"):                       arena,
-		filepath.Join(mod, "maps", "hl_arena.bsp"):                       []byte("quake collision"),
-		filepath.Join(mod, "maps", "scene-arena", "board.vpk"):           scene,
-		filepath.Join(mod, "materials", "arena-0123abcd", "turf.vmat_c"): []byte("material"),
-	} {
-		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(name, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	content := fstest.MapFS{
+		"maps/hl_arena.vpk":                    {Data: arena},
+		"maps/scene-arena/board.vpk":           {Data: scene},
+		"materials/arena-0123abcd/turf.vmat_c": {Data: []byte("material")},
 	}
 
-	// The session mounts the map beside the package and the assets in it.
-	content, err := ReadContent([]string{mod})
+	// The session mounts the maps beside the package and the assets in it.
+	mounted, err := New(gameDir, nil, "", content)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mounted, err := mountRenderer(gameDir, nil, "", content)
-	if err != nil {
-		t.Fatal(err)
-	}
+
 	// Verify the played and scene map archives sit loose beside pak01_dir.vpk.
 	found, _ := filepath.Glob(filepath.Join(devmount.Path(gameDir), "*", "maps", "hl_arena.vpk"))
 	if len(found) != 1 {
@@ -70,7 +63,7 @@ func TestMountRendererCarriesMaps(t *testing.T) {
 	if _, err := pak.ReadFile("materials/arena-0123abcd/turf.vmat_c"); err != nil {
 		t.Fatalf("material in the package: %v", err)
 	}
-	for _, name := range []string{"maps/hl_arena.vpk", "maps/hl_arena.bsp", "maps/scene-arena/board.vpk"} {
+	for _, name := range []string{"maps/hl_arena.vpk", "maps/scene-arena/board.vpk"} {
 		if _, err := pak.ReadFile(name); err == nil {
 			t.Fatalf("%s is inside the package", name)
 		}
@@ -93,13 +86,9 @@ func TestMountRendererCarriesMaps(t *testing.T) {
 	}
 
 	// A session whose mods ship no map removes the one left behind.
-	if err := os.RemoveAll(filepath.Join(mod, "maps")); err != nil {
-		t.Fatal(err)
-	}
-	if content, err = ReadContent([]string{mod}); err != nil {
-		t.Fatal(err)
-	}
-	if mounted, err = mountRenderer(gameDir, nil, "", content); err != nil {
+	delete(content, "maps/hl_arena.vpk")
+	delete(content, "maps/scene-arena/board.vpk")
+	if mounted, err = New(gameDir, nil, "", content); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(mapped); !os.IsNotExist(err) {
