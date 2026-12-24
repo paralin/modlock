@@ -16,7 +16,8 @@ class Console {
   explicit Console(GameServices& services) : services_(services) {}
 
   // Run runs one console command line. A line that sets a variable may set a
-  // development-only or cheat-protected one.
+  // development-only or cheat-protected one. A cheat command runs with
+  // sv_cheats off, and players can then no longer run it themselves.
   Result<> Run(std::string line);
 
   // WorldStarting runs the waiting lines before a world's map spawns.

@@ -23,6 +23,7 @@
 #include "modlock/gameinterop/vacated_seats.h"
 #include "modlock/host_app/module_loader.h"
 #include "try.h"
+#include "wasm/reports.gen.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -35,9 +36,6 @@
 
 namespace modlock {
 namespace {
-
-// kLeaveCommand is the command the renderer's Leave button sends.
-constexpr std::string_view kLeaveCommand = "modlockleave";
 
 // ConnectionDispatch is the one sink installed at the native lifecycle hook.
 class ConnectionDispatch final : public gameinterop::ConnectionEventSink {
@@ -413,7 +411,7 @@ std::expected<void, std::string> EngineHost::EnsureConnectionHook() {
                 << '\n';
     } else {
       impl_->seats.Add(impl_->commands.Add([this](int32_t slot, std::string_view line) {
-        if (line != kLeaveCommand) {
+        if (!wasm::reports::ReadLeave(line)) {
           return false;
         }
         if (const auto* server = impl_->Server()) {

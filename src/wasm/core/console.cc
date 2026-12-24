@@ -22,11 +22,17 @@ Result<> Console::Run(std::string line) {
   MODLOCK_TRY(server, services_.server());
 
   // A command that sets a variable may name a development-only or
-  // cheat-protected one, which the console otherwise refuses. Exposing the
-  // name of any other command finds no variable and changes nothing.
+  // cheat-protected one, and a cheat command runs only with cheats on; the
+  // console otherwise refuses both. A name finds a variable or a command, and
+  // the other call changes nothing. With cheats on, clients keep the command.
   if (auto variables = gameinterop::ConsoleVariables::Resolve()) {
+    const auto cheats = variables->ReadBool("sv_cheats").value_or(false);
     for (const auto& run : SplitConsoleLine(line)) {
-      static_cast<void>(variables->AllowServerChanges(std::string(run.name).c_str()));
+      const std::string name(run.name);
+      static_cast<void>(variables->AllowServerChanges(name.c_str()));
+      if (!cheats) {
+        static_cast<void>(variables->AllowServerRun(name.c_str()));
+      }
     }
   }
   if (!(*server)->ServerCommand((line + '\n').c_str())) {

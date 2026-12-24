@@ -145,6 +145,35 @@ TEST(ConsoleVariables, ServerChangesPreserveReplicationAndOtherVariables) {
   EXPECT_FALSE(variables->AllowServerChanges("missing"));
 }
 
+TEST(ConsoleVariables, ServerRunTakesCheatCommandsFromClients) {
+  // Bind the registry, and make the command a cheat that clients may run.
+  Fixture fixture;
+  auto variables = ConsoleVariables::Bind(fixture.registry.data());
+  ASSERT_TRUE(variables);
+  constexpr uint64_t kGameDll = 1ull << 2;
+  constexpr uint64_t kClientRun = (1ull << 25) | (1ull << 28);
+  const uint64_t cheat = kGameDll | (1ull << 14) | kClientRun;
+  std::memcpy(fixture.commands.data() + 0x10, &cheat, sizeof(cheat));
+
+  // Allowing the server clears the cheat flag and the clients' right to it.
+  ASSERT_TRUE(variables->AllowServerRun("changelevel"));
+  uint64_t flags;
+  std::memcpy(&flags, fixture.commands.data() + 0x10, sizeof(flags));
+  EXPECT_EQ(flags, kGameDll);
+
+  // Clients keep a command that is no cheat.
+  const uint64_t ordinary = kGameDll | kClientRun;
+  std::memcpy(fixture.commands.data() + 0x10, &ordinary, sizeof(ordinary));
+  ASSERT_TRUE(variables->AllowServerRun("changelevel"));
+  std::memcpy(&flags, fixture.commands.data() + 0x10, sizeof(flags));
+  EXPECT_EQ(flags, ordinary);
+
+  // A missing command and a variable's name are refused.
+  EXPECT_FALSE(variables->AllowServerRun("missing"));
+  EXPECT_FALSE(variables->AllowServerRun("citadel_trooper_spawn_enabled"));
+  EXPECT_FALSE(variables->AllowServerRun(nullptr));
+}
+
 TEST(ConsoleVariables, TypedWritesRefuseOtherTypes) {
   // Bind the registry.
   Fixture fixture;

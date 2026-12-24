@@ -35,6 +35,9 @@ constexpr Registry kCommands{0x102, 0x108, 0x110, 0x38, 0x30, false};
 constexpr uint16_t kInvalidIndex = 0xffff;
 constexpr uint64_t kExposureFlags = (1ull << 1) | (1ull << 4) | (1ull << 32);
 constexpr uint64_t kCheatFlag = 1ull << 14;
+// kClientRunFlags are client_can_execute and clientcmd_can_execute, which let a
+// client run a server's command.
+constexpr uint64_t kClientRunFlags = (1ull << 25) | (1ull << 28);
 
 // ConVarData x64 layout from sourcesdk public/tier1/convar.h. Every entry
 // starts with its name.
@@ -249,6 +252,26 @@ std::expected<void, std::string> ConsoleVariables::Expose(const char* name) cons
 
 std::expected<void, std::string> ConsoleVariables::AllowServerChanges(const char* name) const {
   return ClearFlags(name, kExposureFlags | kCheatFlag);
+}
+
+std::expected<void, std::string> ConsoleVariables::AllowServerRun(const char* name) const {
+  // Find the command by name.
+  if (!name || !*name) {
+    return std::unexpected("console variables: empty name");
+  }
+  MODLOCK_TRY(data, Walk(instance_, kCommands, [name](const std::byte* data) {
+                return std::strcmp(Load<const char*>(data), name) == 0;
+              }));
+  if (!*data) {
+    return std::unexpected(std::string("console command not found: ") + name);
+  }
+
+  // Move a cheat command from everyone, under sv_cheats, to the server alone.
+  const auto flags = Load<uint64_t>(*data + kCommandFlagsOffset);
+  if (flags & kCheatFlag) {
+    WriteAt(*data, kCommandFlagsOffset, flags & ~(kCheatFlag | kClientRunFlags));
+  }
+  return {};
 }
 
 std::expected<bool, std::string> ConsoleVariables::ReadBool(const char* name) const {
