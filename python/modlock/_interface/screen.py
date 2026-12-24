@@ -122,7 +122,7 @@ def _display_rows(viewer: Player, rows: Sequence[AbilityRow]) -> list[dict[str, 
             )
         encoded.append(
             {
-                "player": row["player"].slot,
+                "player": row["player"],
                 # A Steam name is at most 32 characters, within the host's 128
                 # bytes.
                 "name": names.get(row["player"].slot, "")[:32],
