@@ -20,6 +20,12 @@ import (
 	"github.com/pkg/errors"
 )
 
+// exchangePath trades the code of a browser sign-in for a session.
+const exchangePath = "/api/identity/desktop/exchange"
+
+// signInTimeout is how long the creator has to finish signing in.
+const signInTimeout = 5 * time.Minute
+
 // SavedSession returns the session saved at path for origin, or nil when
 // none is saved, it is for another origin, or it has expired.
 func SavedSession(path, origin string) *Session {
@@ -63,7 +69,7 @@ func (h *Hyperline) token(ctx context.Context, refused bool) (string, error) {
 // every later command, replacing any saved one.
 func (h *Hyperline) SignIn(ctx context.Context) (*Session, error) {
 	// Sign in only to a service that keeps the session private.
-	if err := checkOrigin(h.Origin); err != nil {
+	if err := CheckOrigin(h.Origin); err != nil {
 		return nil, err
 	}
 
@@ -72,14 +78,7 @@ func (h *Hyperline) SignIn(ctx context.Context) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := session.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	if err := os.MkdirAll(filepath.Dir(h.SessionFile), 0o700); err != nil {
-		return nil, errors.Wrap(err, "save the sign-in")
-	}
-	if err := os.WriteFile(h.SessionFile, append(data, '\n'), 0o600); err != nil {
+	if err := writePrivate(h.SessionFile, session); err != nil {
 		return nil, errors.Wrap(err, "save the sign-in")
 	}
 	return session, nil
@@ -93,55 +92,16 @@ func (h *Hyperline) SignOut() error {
 	return nil
 }
 
-// signIn sends the creator to the service's sign-in page and trades the
-// code it hands back to a loopback listener for a session. A one-use state
-// binds the callback to this attempt, and the verifier proves it to the
-// service.
+// signIn signs the creator in through the browser and returns the session. The
+// verifier proves to the service that the code came back to this attempt.
 func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
-	// Listen on loopback for the callback with fresh secrets for this attempt.
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	// Get a code from the browser.
+	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
 	defer cancel()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	verifier := randomToken()
+	code, err := h.authorize(ctx, verifier)
 	if err != nil {
-		return nil, errors.Wrap(err, "listen for the sign-in")
-	}
-	defer listener.Close()
-	verifier, state := randomToken(), randomToken()
-	challenge := sha256.Sum256([]byte(verifier))
-	callback := "http://" + listener.Addr().String() + "/callback"
-
-	// Take the first callback that carries this attempt's state.
-	codes := make(chan string, 1)
-	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		values := r.URL.Query()
-		if r.URL.Path != "/callback" || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(state)) != 1 || values.Get("code") == "" {
-			http.Error(w, "This sign-in link is not for this modlock. Start publishing again.", http.StatusBadRequest)
-			return
-		}
-		select {
-		case codes <- values.Get("code"):
-			_, _ = io.WriteString(w, "Signed in. Return to modlock; you can close this tab.\n")
-		default:
-			http.Error(w, "This sign-in link was already used.", http.StatusConflict)
-		}
-	})}
-	go func() { _ = server.Serve(listener) }()
-	defer server.Close()
-
-	// Send the creator to the sign-in page, and print it in case no browser
-	// opens.
-	page := h.Origin + "/desktop/authorize?" + url.Values{
-		"callback":  {callback},
-		"challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"state":     {state},
-	}.Encode()
-	_, _ = io.WriteString(h.Output, "Sign in to "+h.Origin+" in your browser:\n  "+page+"\n")
-	_ = openURL(page)
-	var code string
-	select {
-	case code = <-codes:
-	case <-ctx.Done():
-		return nil, errors.Wrap(ctx.Err(), "wait for the sign-in")
+		return nil, err
 	}
 
 	// Trade the code and verifier for a session.
@@ -150,7 +110,7 @@ func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
 		return nil, err
 	}
 	signedIn := &SignedIn{}
-	if err := h.send(ctx, "/api/identity/desktop/exchange", "", exchange, signedIn); err != nil {
+	if err := h.call(ctx, post(exchangePath, exchange), signedIn); err != nil {
 		return nil, errors.Wrap(err, "finish the sign-in")
 	}
 	if signedIn.GetToken() == "" {
@@ -163,6 +123,58 @@ func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
 		ExpiresAt: signedIn.GetExpiresAt(),
 		Name:      signedIn.GetAccount().GetDisplayName(),
 	}, nil
+}
+
+// authorize sends the creator to the service's sign-in page, naming verifier's
+// hash, and returns the code the page hands back to a loopback listener. A
+// one-use state binds the callback to this attempt.
+func (h *Hyperline) authorize(ctx context.Context, verifier string) (string, error) {
+	// Listen on loopback for the callback.
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return "", errors.Wrap(err, "listen for the sign-in")
+	}
+	defer listener.Close()
+	state := randomToken()
+	codes := make(chan string, 1)
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: takeCode(state, codes)}
+	go func() { _ = server.Serve(listener) }()
+	defer server.Close()
+
+	// Send the creator to the sign-in page, and print it in case no browser
+	// opens.
+	challenge := sha256.Sum256([]byte(verifier))
+	page := h.Origin + "/desktop/authorize?" + url.Values{
+		"callback":  {"http://" + listener.Addr().String() + "/callback"},
+		"challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])},
+		"state":     {state},
+	}.Encode()
+	_, _ = io.WriteString(h.Output, "Sign in to "+h.Origin+" in your browser:\n  "+page+"\n")
+	_ = openURL(page)
+	select {
+	case code := <-codes:
+		return code, nil
+	case <-ctx.Done():
+		return "", errors.Wrap(ctx.Err(), "wait for the sign-in")
+	}
+}
+
+// takeCode returns the handler that sends codes the code of the first callback
+// carrying state, and refuses every other request.
+func takeCode(state string, codes chan<- string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		values := r.URL.Query()
+		if r.URL.Path != "/callback" || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(state)) != 1 || values.Get("code") == "" {
+			http.Error(w, "This sign-in link is not for this modlock. Start publishing again.", http.StatusBadRequest)
+			return
+		}
+		select {
+		case codes <- values.Get("code"):
+			_, _ = io.WriteString(w, "Signed in. Return to modlock; you can close this tab.\n")
+		default:
+			http.Error(w, "This sign-in link was already used.", http.StatusConflict)
+		}
+	}
 }
 
 // randomToken returns 256 random bits, URL-safe.
@@ -185,8 +197,8 @@ func openURL(page string) error {
 }
 
 // sessionSettle is how long the session file stays unchanged before
-// WatchSession reports it. A save truncates the file before it writes it, so
-// reading at the first event could see the file empty.
+// WatchSession reports it. A program that truncates the file before it writes
+// it, as earlier releases of modlock do, would otherwise be read halfway.
 const sessionSettle = 50 * time.Millisecond
 
 // WatchSession calls changed after the saved session at path is written or

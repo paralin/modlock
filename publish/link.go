@@ -32,7 +32,7 @@ type Links struct {
 // link to the same mod and that link's place in the events.
 func (l *Links) Redeem(ctx context.Context, origin, code string) (*Link, error) {
 	// Trade the code for a key.
-	if err := checkOrigin(origin); err != nil {
+	if err := CheckOrigin(origin); err != nil {
 		return nil, err
 	}
 	body, err := (&LinkRedeem{Code: strings.TrimSpace(code)}).MarshalVT()
@@ -40,7 +40,7 @@ func (l *Links) Redeem(ctx context.Context, origin, code string) (*Link, error) 
 		return nil, err
 	}
 	answer := &LinkKey{}
-	if err := (&Hyperline{Origin: origin}).send(ctx, linkRedeemPath, "", body, answer); err != nil {
+	if err := (&Hyperline{Origin: origin}).call(ctx, post(linkRedeemPath, body), answer); err != nil {
 		return nil, err
 	}
 

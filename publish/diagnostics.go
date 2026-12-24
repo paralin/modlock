@@ -2,10 +2,7 @@ package publish
 
 import (
 	"context"
-	"net/http"
 	"net/url"
-
-	"github.com/pkg/errors"
 )
 
 const (
@@ -29,7 +26,7 @@ type PerfQuery struct {
 func (h *Hyperline) Diagnostics(ctx context.Context, slug string) (*DiagnosticsResponse, error) {
 	q := url.Values{"slug": {slug}}
 	out := &DiagnosticsResponse{}
-	err := h.signedGet(ctx, diagnosticsPath+"?"+q.Encode(), out)
+	err := h.signed(ctx, get(diagnosticsPath+"?"+q.Encode()), out)
 	out.clean()
 	return out, err
 }
@@ -54,14 +51,14 @@ func (h *Hyperline) Perf(ctx context.Context, slug string, query PerfQuery) (*Pe
 		q.Set("calls", "1")
 	}
 	out := &PerfResponse{}
-	return out, h.signedGet(ctx, perfPath+"?"+q.Encode(), out)
+	return out, h.signed(ctx, get(perfPath+"?"+q.Encode()), out)
 }
 
 // Lobbies lists currently active lobbies of a mod without player PII.
 func (h *Hyperline) Lobbies(ctx context.Context, slug string) (*LobbiesResponse, error) {
 	q := url.Values{"slug": {slug}}
 	out := &LobbiesResponse{}
-	return out, h.signedGet(ctx, lobbiesPath+"?"+q.Encode(), out)
+	return out, h.signed(ctx, get(lobbiesPath+"?"+q.Encode()), out)
 }
 
 // Logs fetches recent PII-scrubbed mod log and [perf] lines for a mod.
@@ -69,36 +66,9 @@ func (h *Hyperline) Logs(ctx context.Context, slug, lobby, grep string) (*LogsRe
 	q := logsQuery(lobby, grep)
 	q.Set("slug", slug)
 	out := &LogsResponse{}
-	err := h.signedGet(ctx, logsPath+"?"+q.Encode(), out)
+	err := h.signed(ctx, get(logsPath+"?"+q.Encode()), out)
 	out.clean()
 	return out, err
-}
-
-// signedGet sends an authenticated GET request to path, signing in once if the
-// saved session was refused.
-func (h *Hyperline) signedGet(ctx context.Context, path string, out decoder) error {
-	if err := checkOrigin(h.Origin); err != nil {
-		return err
-	}
-	token, err := h.token(ctx, false)
-	if err != nil {
-		return err
-	}
-	err = h.get(ctx, path, token, out)
-	if errors.Is(err, errSignIn) {
-		if token, err = h.token(ctx, true); err != nil {
-			return err
-		}
-		err = h.get(ctx, path, token, out)
-	}
-	return err
-}
-
-// get reads path from the service into out.
-func (h *Hyperline) get(ctx context.Context, path, token string, out decoder) error {
-	return h.call(ctx, serviceRequest{
-		method: http.MethodGet, path: path, token: token, limit: maxResponseBytes, timeout: readTimeout,
-	}, out)
 }
 
 // logsQuery asks for log lines from one lobby or with one substring, when they

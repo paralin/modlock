@@ -254,7 +254,7 @@ func (w *PlaytestWatch) read(ctx context.Context, position string, events chan<-
 func (w *PlaytestWatch) stream(ctx context.Context, position *string, events chan<- *PlaytestEvent) (healthy bool, lost, err error) {
 	// End a connection that goes silent.
 	link := w.linked.Link
-	if err := checkOrigin(link.GetOrigin()); err != nil {
+	if err := CheckOrigin(link.GetOrigin()); err != nil {
 		return false, nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)

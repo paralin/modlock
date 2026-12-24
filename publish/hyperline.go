@@ -51,8 +51,9 @@ type Hyperline struct {
 	Output io.Writer
 }
 
-// Publish uploads mod with its notes, as a prerelease when it is one, and returns the release the service
-// recorded. It signs in through the browser when no saved session is valid.
+// Publish uploads mod with its notes, as a prerelease when it is one, and
+// returns the release the service recorded. It signs in through the browser
+// when no saved session is valid.
 func (h *Hyperline) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 	// Pack the build for the service.
 	body, err := packUpload(mod)
@@ -67,7 +68,7 @@ func (h *Hyperline) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 		query.Set("prerelease", "1")
 	}
 	path := releasesPath + "?" + query.Encode()
-	return release, h.signedSend(ctx, path, body, release)
+	return release, h.signed(ctx, post(path, body), release)
 }
 
 // JoinDevLobby returns the host session of the dev lobby with id lobby, whose
@@ -79,7 +80,7 @@ func (h *Hyperline) JoinDevLobby(ctx context.Context, lobby string) (*DevLobbyHo
 		return nil, err
 	}
 	host := &DevLobbyHost{}
-	return host, h.signedSend(ctx, devLobbyJoinPath, body, host)
+	return host, h.signed(ctx, post(devLobbyJoinPath, body), host)
 }
 
 // CallService sends one call a mod in a local session made to a service its
@@ -88,7 +89,7 @@ func (h *Hyperline) JoinDevLobby(ctx context.Context, lobby string) (*DevLobbyHo
 // login.
 func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte, error) {
 	// Use only the saved session.
-	if err := checkOrigin(h.Origin); err != nil {
+	if err := CheckOrigin(h.Origin); err != nil {
 		return nil, err
 	}
 	saved := SavedSession(h.SessionFile, h.Origin)
@@ -102,7 +103,9 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 		return nil, err
 	}
 	answer := &ServiceAnswer{}
-	err = h.send(ctx, serviceCallPath, saved.GetToken(), body, answer)
+	request := post(serviceCallPath, body)
+	request.token = saved.GetToken()
+	err = h.call(ctx, request, answer)
 	if errors.Is(err, errSignIn) {
 		return nil, errors.Errorf("you need to sign in to %s again; sign in with modlock login", h.Origin)
 	}
@@ -115,25 +118,25 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 // errSignIn reports that the service refused the session.
 var errSignIn = errors.New("sign in again")
 
-// signedSend posts body to path with the saved session and decodes the answer
-// into out, signing in again once when the service refuses the session.
-func (h *Hyperline) signedSend(ctx context.Context, path string, body []byte, out decoder) error {
+// signed sends request with the saved session and decodes the answer into out,
+// signing in again once when the service refuses the session.
+func (h *Hyperline) signed(ctx context.Context, request serviceRequest, out decoder) error {
 	// Send with the saved session, or a new one.
-	if err := checkOrigin(h.Origin); err != nil {
+	if err := CheckOrigin(h.Origin); err != nil {
 		return err
 	}
-	token, err := h.token(ctx, false)
-	if err != nil {
+	var err error
+	if request.token, err = h.token(ctx, false); err != nil {
 		return err
 	}
-	err = h.send(ctx, path, token, body, out)
+	err = h.call(ctx, request, out)
 
 	// Sign in again once if the service refused it.
 	if errors.Is(err, errSignIn) {
-		if token, err = h.token(ctx, true); err != nil {
+		if request.token, err = h.token(ctx, true); err != nil {
 			return err
 		}
-		err = h.send(ctx, path, token, body, out)
+		err = h.call(ctx, request, out)
 	}
 	return err
 }
@@ -160,11 +163,14 @@ type serviceRequest struct {
 	timeout time.Duration
 }
 
-// send posts body to path on the service and decodes the answer into out.
-func (h *Hyperline) send(ctx context.Context, path, token string, body []byte, out decoder) error {
-	return h.call(ctx, serviceRequest{
-		method: http.MethodPost, path: path, token: token, body: body, limit: maxResponseBytes, timeout: uploadTimeout,
-	}, out)
+// get asks for path.
+func get(path string) serviceRequest {
+	return serviceRequest{method: http.MethodGet, path: path, limit: maxResponseBytes, timeout: readTimeout}
+}
+
+// post sends body, which may hold a built mod, to path.
+func post(path string, body []byte) serviceRequest {
+	return serviceRequest{method: http.MethodPost, path: path, body: body, limit: maxResponseBytes, timeout: uploadTimeout}
 }
 
 // call sends one request to the service and decodes the answer into out. It
@@ -226,11 +232,6 @@ func refusal(origin, status string, data []byte) error {
 // CheckOrigin requires origin to be a service origin over HTTPS, or HTTP on
 // loopback for a local service.
 func CheckOrigin(origin string) error {
-	return checkOrigin(origin)
-}
-
-// checkOrigin requires HTTPS, except on loopback for a local service.
-func checkOrigin(origin string) error {
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Host == "" || parsed.Path != "" || parsed.RawQuery != "" || parsed.User != nil {
 		return errors.Errorf("%q is not a service origin such as %s", origin, DefaultOrigin)

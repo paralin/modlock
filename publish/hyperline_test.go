@@ -132,8 +132,8 @@ func TestCheckOrigin(t *testing.T) {
 		"https://hyperline.gg/api":  false,
 		"https://user@hyperline.gg": false,
 	} {
-		if err := checkOrigin(origin); (err == nil) != ok {
-			t.Errorf("checkOrigin(%q) = %v", origin, err)
+		if err := CheckOrigin(origin); (err == nil) != ok {
+			t.Errorf("CheckOrigin(%q) = %v", origin, err)
 		}
 	}
 }

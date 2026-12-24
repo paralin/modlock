@@ -2,7 +2,6 @@ package publish
 
 import (
 	"context"
-	"net/http"
 	"net/url"
 	"time"
 
@@ -47,7 +46,7 @@ type Linked struct {
 // Diagnostics fetches the mod's crashes, failures and slow events.
 func (l *Linked) Diagnostics(ctx context.Context, _ string) (*DiagnosticsResponse, error) {
 	out := &DiagnosticsResponse{}
-	err := l.get(ctx, linkProblemsPath, maxResponseBytes, out)
+	err := l.call(ctx, get(linkProblemsPath), out)
 	out.clean()
 	return out, err
 }
@@ -55,7 +54,7 @@ func (l *Linked) Diagnostics(ctx context.Context, _ string) (*DiagnosticsRespons
 // Problem fetches one problem in full.
 func (l *Linked) Problem(ctx context.Context, id string) (*Problem, error) {
 	out := &Problem{}
-	err := l.get(ctx, linkProblemsPath+"/"+url.PathEscape(id), maxResponseBytes, out)
+	err := l.call(ctx, get(linkProblemsPath+"/"+url.PathEscape(id)), out)
 	out.clean()
 	return out, err
 }
@@ -64,7 +63,7 @@ func (l *Linked) Problem(ctx context.Context, id string) (*Problem, error) {
 // substring when they are not empty.
 func (l *Linked) Logs(ctx context.Context, _, lobby, grep string) (*LogsResponse, error) {
 	out := &LogsResponse{}
-	err := l.get(ctx, linkLogsPath+"?"+logsQuery(lobby, grep).Encode(), maxResponseBytes, out)
+	err := l.call(ctx, get(linkLogsPath+"?"+logsQuery(lobby, grep).Encode()), out)
 	out.clean()
 	return out, err
 }
@@ -72,14 +71,16 @@ func (l *Linked) Logs(ctx context.Context, _, lobby, grep string) (*LogsResponse
 // Lobbies lists the mod's active lobbies.
 func (l *Linked) Lobbies(ctx context.Context, _ string) (*LobbiesResponse, error) {
 	out := &LobbiesResponse{}
-	return out, l.get(ctx, linkLobbiesPath, maxResponseBytes, out)
+	return out, l.call(ctx, get(linkLobbiesPath), out)
 }
 
 // Versions lists the mod's published versions.
 func (l *Linked) Versions(ctx context.Context) ([]string, error) {
 	// Read the releases.
+	request := get(linkReleasesPath)
+	request.limit = maxReleasesBytes
 	releases := &Releases{}
-	if err := l.get(ctx, linkReleasesPath, maxReleasesBytes, releases); err != nil {
+	if err := l.call(ctx, request, releases); err != nil {
 		return nil, err
 	}
 
@@ -99,13 +100,7 @@ func (l *Linked) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 		return nil, err
 	}
 	release := &Release{}
-	return release, l.call(ctx, serviceRequest{
-		method:  http.MethodPost,
-		path:    linkPublishPath + "?" + url.Values{"notes": {mod.Notes}}.Encode(),
-		body:    body,
-		limit:   maxResponseBytes,
-		timeout: uploadTimeout,
-	}, release)
+	return release, l.call(ctx, post(linkPublishPath+"?"+url.Values{"notes": {mod.Notes}}.Encode(), body), release)
 }
 
 // Say posts the mod's line to lobby, or to the only open playtest when lobby
@@ -117,12 +112,12 @@ func (l *Linked) Say(ctx context.Context, lobby, text string) error {
 	if err != nil {
 		return err
 	}
+	request := post(linkSayPath, body)
+	request.timeout = readTimeout
 
 	// Send the line until the service answers.
 	for attempt := 1; ; attempt++ {
-		err := l.call(ctx, serviceRequest{
-			method: http.MethodPost, path: linkSayPath, body: body, limit: maxResponseBytes, timeout: readTimeout,
-		}, &PlaytestSaid{})
+		err := l.call(ctx, request, &PlaytestSaid{})
 		var unreached *url.Error
 		if attempt == sayAttempts || !errors.As(err, &unreached) {
 			return err
@@ -136,16 +131,11 @@ func (l *Linked) Say(ctx context.Context, lobby, text string) error {
 	}
 }
 
-// get reads path, whose answer is at most limit bytes, into out.
-func (l *Linked) get(ctx context.Context, path string, limit int64, out decoder) error {
-	return l.call(ctx, serviceRequest{method: http.MethodGet, path: path, limit: limit, timeout: readTimeout}, out)
-}
-
 // call sends request with the link's key. It returns ErrLinkEnded once the
 // service refuses the key.
 func (l *Linked) call(ctx context.Context, request serviceRequest, out decoder) error {
 	// Send the key only to the service that issued it.
-	if err := checkOrigin(l.Link.GetOrigin()); err != nil {
+	if err := CheckOrigin(l.Link.GetOrigin()); err != nil {
 		return err
 	}
 	request.token = l.Link.GetKey()
