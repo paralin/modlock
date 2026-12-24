@@ -99,56 +99,69 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 	lights := scene.lightGrid()
 	b.step("charted", began, "%d samples, %d triangles, %d lights", len(b.texels), len(scene.triangles), len(scene.lights))
 
-	// Build the acceleration structure.
+	// Send it all.
 	began = time.Now()
-	positions := make([][3]vec3, len(scene.triangles))
-	for i := range positions {
-		positions[i] = scene.triangles[i].Position
-	}
-	soup, err := vulkan.Send(device, positions)
-	if err != nil {
+	if err := b.sendSurfaces(); err != nil {
 		return nil, err
 	}
-	traced, err := device.Scene(soup, len(positions))
-	if err != nil {
+	if err := b.sendScene(lights); err != nil {
 		return nil, err
 	}
-	soup.Free()
-
-	// Send everything else.
-	j := &b.job
-	j.Scene = traced.Address
-	j.GridOrigin, j.GridCell, j.GridSize = lights.origin, lights.cell, lights.size
-	j.LightCount, j.Width, j.Sky = uint32(len(scene.lights)), uint32(scene.size), scene.sky
-	j.Ground, j.Bias = scale(scene.sky, 0.2), 0.25
-	if err := stderrors.Join(
-		send(device, &j.Triangles, scene.triangles),
-		send(device, &j.Texels, b.texels),
-		send(device, &j.Atlas, b.atlas),
-		send(device, &j.Lights, append([]light{}, scene.lights...)),
-		send(device, &j.Glows, scene.glows),
-		send(device, &j.Cells, lights.first),
-		send(device, &j.CellLights, lights.items),
-	); err != nil {
-		return nil, err
-	}
-
-	// Make room for the light itself.
-	const sumSize = 24
-	if b.direct, err = room(device, &j.Direct, len(b.texels)*sumSize); err != nil {
-		return nil, err
-	}
-	if b.indirect, err = room(device, &j.Indirect, len(b.texels)*sumSize); err != nil {
-		return nil, err
-	}
-	if _, err = room(device, &j.Scratch, len(b.texels)*sumSize); err != nil {
-		return nil, err
-	}
-	if _, err = room(device, &j.Radiosity, len(b.texels)*4); err != nil {
+	if err := b.makeRoom(); err != nil {
 		return nil, err
 	}
 	b.step("loaded", began, "%s", device.Name)
 	return b, b.sendJob()
+}
+
+// sendSurfaces builds the structure rays are traced against.
+func (b *Baker) sendSurfaces() error {
+	positions := b.scene.positions()
+	soup, err := vulkan.Send(b.device, positions)
+	if err != nil {
+		return err
+	}
+	traced, err := b.device.Scene(soup, len(positions))
+	if err != nil {
+		return err
+	}
+	soup.Free()
+	b.job.Scene = traced.Address
+	return nil
+}
+
+// sendScene sends the rest of the scene, its lights sorted into cells.
+func (b *Baker) sendScene(lights *grid) error {
+	j, scene := &b.job, b.scene
+	j.GridOrigin, j.GridCell, j.GridSize = lights.origin, lights.cell, lights.size
+	j.LightCount, j.Width, j.Sky = uint32(len(scene.lights)), uint32(scene.size), scene.sky
+	j.Ground, j.Bias = scale(scene.sky, 0.2), 0.25
+	return stderrors.Join(
+		send(b.device, &j.Triangles, scene.triangles),
+		send(b.device, &j.Texels, b.texels),
+		send(b.device, &j.Atlas, b.atlas),
+		send(b.device, &j.Lights, append([]light{}, scene.lights...)),
+		send(b.device, &j.Glows, scene.glows),
+		send(b.device, &j.Cells, lights.first),
+		send(b.device, &j.CellLights, lights.items),
+	)
+}
+
+// makeRoom allocates the light itself: a sum of directions and colors for each
+// sample, and the light it sends back.
+func (b *Baker) makeRoom() (err error) {
+	const sumSize = 24
+	if b.direct, err = room(b.device, &b.job.Direct, len(b.texels)*sumSize); err != nil {
+		return err
+	}
+	if b.indirect, err = room(b.device, &b.job.Indirect, len(b.texels)*sumSize); err != nil {
+		return err
+	}
+	if _, err = room(b.device, &b.job.Scratch, len(b.texels)*sumSize); err != nil {
+		return err
+	}
+	_, err = room(b.device, &b.job.Radiosity, len(b.texels)*4)
+	return err
 }
 
 // send puts data on the device and notes its address.

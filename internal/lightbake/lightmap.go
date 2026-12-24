@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/paralin/modlock/internal/lightbake/exr"
 	"github.com/paralin/modlock/internal/vulkan"
 	"github.com/pkg/errors"
 )
@@ -156,7 +157,7 @@ func (b *Baker) Lightmap() (*Lightmap, error) {
 			var sum [6]float32
 			for k := range sum {
 				at := int(b.atlas[i])*halves + k
-				sum[k] = unhalf(direct[at]) + unhalf(indirect[at])
+				sum[k] = exr.Unhalf(direct[at]) + exr.Unhalf(indirect[at])
 			}
 			total := vec3(sum[:3])
 			m.filled[i] = true
@@ -193,37 +194,19 @@ func (m *Lightmap) Weld(path string) error {
 	}
 
 	// Sum, along every seam, what each side's texel should meet at.
-	type meeting struct {
-		light, toward vec3
-		weight        float32
-	}
 	meetings := map[int]*meeting{}
-	meet := func(i, j int) {
-		if i == j || !m.filled[i] || !m.filled[j] {
-			return
-		}
-		at := meetings[i]
-		if at == nil {
-			at = &meeting{}
-			meetings[i] = at
-		}
-		at.light = add(at.light, m.light[j])
-		at.toward = add(at.toward, m.toward[j])
-		at.weight++
-	}
-	texel := func(p vec2) int {
-		x, y := min(max(int(p[0]), 0), m.size-1), min(max(int(p[1]), 0), m.size-1)
-		return y*m.size + x
-	}
 	for at := 0; at < len(data); at += seamSize {
 		a, b, c, d := point(at), point(at+8), point(at+16), point(at+24)
 		steps := int(max(abs(b[0]-a[0]), abs(b[1]-a[1]), abs(d[0]-c[0]), abs(d[1]-c[1]))*2) + 1
 		for s := range steps + 1 {
 			t := float32(s) / float32(steps)
-			i := texel(vec2{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t})
-			j := texel(vec2{c[0] + (d[0]-c[0])*t, c[1] + (d[1]-c[1])*t})
-			meet(i, j)
-			meet(j, i)
+			i := m.texelAt(vec2{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t})
+			j := m.texelAt(vec2{c[0] + (d[0]-c[0])*t, c[1] + (d[1]-c[1])*t})
+			if i == j || !m.filled[i] || !m.filled[j] {
+				continue
+			}
+			m.meet(meetings, i, j)
+			m.meet(meetings, j, i)
 		}
 	}
 
@@ -233,6 +216,30 @@ func (m *Lightmap) Weld(path string) error {
 		m.toward[i] = scale(add(m.toward[i], scale(at.toward, 1/at.weight)), 0.5)
 	}
 	return nil
+}
+
+// meeting sums the light a texel meets across its seams.
+type meeting struct {
+	light, toward vec3
+	weight        float32
+}
+
+// meet adds the light of texel j to what texel i meets.
+func (m *Lightmap) meet(meetings map[int]*meeting, i, j int) {
+	at := meetings[i]
+	if at == nil {
+		at = &meeting{}
+		meetings[i] = at
+	}
+	at.light = add(at.light, m.light[j])
+	at.toward = add(at.toward, m.toward[j])
+	at.weight++
+}
+
+// texelAt returns the index of the texel a point is in, or the nearest one.
+func (m *Lightmap) texelAt(p vec2) int {
+	x, y := min(max(int(p[0]), 0), m.size-1), min(max(int(p[1]), 0), m.size-1)
+	return y*m.size + x
 }
 
 // Fill spreads the lit texels outward over the empty ones, steps texels far.
@@ -278,27 +285,27 @@ func (m *Lightmap) Fill(steps int) {
 
 // WriteLight writes the constant band.
 func (m *Lightmap) WriteLight(path string) error {
-	return writeEXR(path, "BGR", m.size, m.size, func(x, y int, out []uint16) {
+	return exr.Write(path, "BGR", m.size, m.size, func(x, y int, out []uint16) {
 		c := m.light[y*m.size+x]
-		out[0], out[1], out[2] = half(c[2]), half(c[1]), half(c[0])
+		out[0], out[1], out[2] = exr.Half(c[2]), exr.Half(c[1]), exr.Half(c[0])
 	})
 }
 
 // WriteToward writes the direction, as the linear band's coefficients in
 // their usual order and signs, -y, z and -x, each around one half.
 func (m *Lightmap) WriteToward(path string) error {
-	return writeEXR(path, "BGR", m.size, m.size, func(x, y int, out []uint16) {
+	return exr.Write(path, "BGR", m.size, m.size, func(x, y int, out []uint16) {
 		v := m.toward[y*m.size+x]
 		if n := length(v); n > 1 {
 			v = scale(v, 1/n)
 		}
-		out[0], out[1], out[2] = half(0.5-0.5*v[0]), half(0.5+0.5*v[2]), half(0.5-0.5*v[1])
+		out[0], out[1], out[2] = exr.Half(0.5-0.5*v[0]), exr.Half(0.5+0.5*v[2]), exr.Half(0.5-0.5*v[1])
 	})
 }
 
 // writeWhite writes an image of ones, for shadows no light bakes.
 func writeWhite(path string, width, height int) error {
-	return writeEXR(path, "ABGR", width, height, func(_, _ int, out []uint16) {
+	return exr.Write(path, "ABGR", width, height, func(_, _ int, out []uint16) {
 		for i := range out {
 			out[i] = 0x3c00
 		}

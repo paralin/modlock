@@ -359,6 +359,15 @@ func (s *Scene) match(surfaces []surface) {
 	}
 }
 
+// positions returns every triangle's corners.
+func (s *Scene) positions() [][3]vec3 {
+	out := make([][3]vec3, len(s.triangles))
+	for i := range out {
+		out[i] = s.triangles[i].Position
+	}
+	return out
+}
+
 // paint gives a triangle a surface's color and glow.
 func (t *triangle) paint(s *surface) {
 	var albedo vec3

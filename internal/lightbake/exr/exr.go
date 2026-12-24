@@ -1,4 +1,5 @@
-package lightbake
+// Package exr writes OpenEXR images of 16 bit floats.
+package exr
 
 import (
 	"bufio"
@@ -7,10 +8,10 @@ import (
 	"os"
 )
 
-// writeEXR writes an uncompressed OpenEXR image of 16 bit floats. names are
+// Write writes an uncompressed OpenEXR image of 16 bit floats. names are
 // the channels in alphabetical order, as the format stores them, and at
 // returns a texel's value for each.
-func writeEXR(path, names string, width, height int, at func(x, y int, out []uint16)) error {
+func Write(path, names string, width, height int, at func(x, y int, out []uint16)) error {
 	// Write the header.
 	header := []byte{0x76, 0x2f, 0x31, 0x01, 2, 0, 0, 0}
 	word := func(b []byte, v uint32) []byte { return binary.LittleEndian.AppendUint32(b, v) }
@@ -68,8 +69,8 @@ func writeEXR(path, names string, width, height int, at func(x, y int, out []uin
 	return file.Close()
 }
 
-// half converts to a 16 bit float.
-func half(f float32) uint16 {
+// Half converts to a 16 bit float.
+func Half(f float32) uint16 {
 	bits := math.Float32bits(f)
 	sign := uint16(bits >> 16 & 0x8000)
 	exponent := int(bits>>23&0xff) - 127 + 15
@@ -83,8 +84,8 @@ func half(f float32) uint16 {
 	return sign | uint16((uint32(exponent)<<10|mantissa>>13)+(mantissa>>12&1))
 }
 
-// unhalf converts from a 16 bit float.
-func unhalf(h uint16) float32 {
+// Unhalf converts from a 16 bit float.
+func Unhalf(h uint16) float32 {
 	exponent, mantissa := int(h>>10&31), float64(h&1023)
 	value := math.Ldexp(mantissa, -24)
 	if exponent > 0 {

@@ -124,6 +124,18 @@ type parameters struct {
 	vectors  map[string][]float32
 }
 
+// flag reports whether a feature is on.
+func (p *parameters) flag(name string) bool { return p.numbers[name] != 0 }
+
+// texture returns the path of a texture, by the setting's name or the name of
+// its first layer, or nothing when neither is set.
+func (p *parameters) texture(name string) string {
+	if path := p.textures[name]; path != "" {
+		return path
+	}
+	return p.textures[name+"1"]
+}
+
 // number returns a setting, by the name or the name of its first layer.
 func (p *parameters) number(name string, fallback float32) float32 {
 	for _, n := range []string{name, name + "1"} {
@@ -144,6 +156,23 @@ func (p *parameters) vector(name string) vec3 {
 	return vec3{1, 1, 1}
 }
 
+// readParameters reads the settings in a compiled material's decoded data.
+func readParameters(root map[string]any) *parameters {
+	p := &parameters{textures: map[string]string{}, numbers: map[string]float32{}, vectors: map[string][]float32{}}
+	each := func(field string, set func(name string, item map[string]any)) {
+		for _, one := range kv3.List(root[field]) {
+			item, _ := one.(map[string]any)
+			key, _ := item["m_name"].(string)
+			set(key, item)
+		}
+	}
+	each("m_textureParams", func(key string, item map[string]any) { p.textures[key], _ = item["m_pValue"].(string) })
+	each("m_intParams", func(key string, item map[string]any) { p.numbers[key] = float32(kv3.Number(item["m_nValue"])) })
+	each("m_floatParams", func(key string, item map[string]any) { p.numbers[key] = float32(kv3.Number(item["m_flValue"])) })
+	each("m_vectorParams", func(key string, item map[string]any) { p.vectors[key] = floats(item["m_value"]) })
+	return p
+}
+
 // load reads a material and averages what its textures do to light.
 func (g *GameMaterials) load(name string) (*Material, error) {
 	// Read its settings.
@@ -160,63 +189,59 @@ func (g *GameMaterials) load(name string) (*Material, error) {
 		return nil, err
 	}
 	root, _ := decoded.(map[string]any)
-	p := &parameters{textures: map[string]string{}, numbers: map[string]float32{}, vectors: map[string][]float32{}}
-	each := func(field string, set func(name string, item map[string]any)) {
-		for _, one := range kv3.List(root[field]) {
-			item, _ := one.(map[string]any)
-			key, _ := item["m_name"].(string)
-			set(key, item)
-		}
-	}
-	each("m_textureParams", func(key string, item map[string]any) { p.textures[key], _ = item["m_pValue"].(string) })
-	each("m_intParams", func(key string, item map[string]any) { p.numbers[key] = float32(kv3.Number(item["m_nValue"])) })
-	each("m_floatParams", func(key string, item map[string]any) { p.numbers[key] = float32(kv3.Number(item["m_flValue"])) })
-	each("m_vectorParams", func(key string, item map[string]any) { p.vectors[key] = floats(item["m_value"]) })
+	p := readParameters(root)
 
 	// See through a surface that blends with what is behind it.
 	m := &Material{}
 	shader, _ := root["m_shaderName"].(string)
-	if p.numbers["F_TRANSLUCENT"] != 0 || strings.Contains(shader, "overlay") || strings.Contains(shader, "glass") {
+	if p.flag("F_TRANSLUCENT") || strings.Contains(shader, "overlay") || strings.Contains(shader, "glass") {
 		m.Transparent = true
 		return m, nil
 	}
 
-	// Average its color, tinted.
-	color := vec3{0.4, 0.4, 0.4}
+	// Average its color, tinted, and add its glow.
+	color := gray.Albedo
 	if average, ok := g.average(p, "g_tColor"); ok {
 		color = average
 	}
 	tint := p.vector("g_vColorTint")
 	levels := p.vector("g_vAlbedoContrastSaturationBrightness")
+	strength, tinted := g.glow(p)
 	for c := range color {
 		m.Albedo[c] = min(color[c]*linear(tint[c])*levels[2], 0.9)
-	}
-
-	// Add its glow.
-	glow, tinted := float32(0), vec3{1, 1, 1}
-	if p.numbers["F_SELF_ILLUM"] != 0 {
-		glow, tinted = p.number("g_flSelfIllumScale", 1), p.vector("g_vSelfIllumTint")
-		if mask, ok := g.average(p, "g_tSelfIllumMask"); ok {
-			glow *= mask[0]
-		}
-	} else if scale, ok := p.numbers["g_fLayerSelfIllumScale1"]; ok {
-		if packed, ok := g.average(p, "g_tPacked"); ok {
-			glow, tinted = scale*packed[0], p.vector("g_vLayerSelfIllumTint")
-		}
-	}
-	for c := range color {
-		m.Emission[c] = glow * linear(tinted[c]) * m.Albedo[c]
+		m.Emission[c] = strength * linear(tinted[c]) * m.Albedo[c]
 	}
 	return m, nil
+}
+
+// glow returns how strongly a material glows, averaged over its mask, and the
+// glow's tint.
+func (g *GameMaterials) glow(p *parameters) (strength float32, tint vec3) {
+	// A layered material keeps its mask with other data.
+	if !p.flag("F_SELF_ILLUM") {
+		scale := p.number("g_fLayerSelfIllumScale1", 0)
+		if scale == 0 {
+			return 0, vec3{}
+		}
+		packed, ok := g.average(p, "g_tPacked")
+		if !ok {
+			return 0, vec3{}
+		}
+		return scale * packed[0], p.vector("g_vLayerSelfIllumTint")
+	}
+
+	// Any other glows all over without one.
+	strength = p.number("g_flSelfIllumScale", 1)
+	if mask, ok := g.average(p, "g_tSelfIllumMask"); ok {
+		strength *= mask[0]
+	}
+	return strength, p.vector("g_vSelfIllumTint")
 }
 
 // average returns the mean linear color of the texture a setting names, by
 // the name or the name of its first layer.
 func (g *GameMaterials) average(p *parameters, setting string) (vec3, bool) {
-	name := p.textures[setting]
-	if name == "" {
-		name = p.textures[setting+"1"]
-	}
+	name := p.texture(setting)
 	if name == "" {
 		return vec3{}, false
 	}

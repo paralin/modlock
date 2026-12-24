@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/paralin/modlock/internal/lightbake/exr"
 )
 
 // TestWriteFog checks that a cell blends the probes around it, leaving out the
@@ -33,7 +35,7 @@ func TestWriteFog(t *testing.T) {
 		t.Fatal(err)
 	}
 	reds := data[len(data)-12*4*2:]
-	red := func(x int) float32 { return unhalf(binary.LittleEndian.Uint16(reds[x*2:])) }
+	red := func(x int) float32 { return exr.Unhalf(binary.LittleEndian.Uint16(reds[x*2:])) }
 	for x, want := range []float32{0: 2, 3: 2, 5: 2, 8: 0, 11: 0} {
 		if x == 0 || x == 3 || x == 5 || x >= 8 {
 			if got := red(x); got != want {

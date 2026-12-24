@@ -3,7 +3,9 @@ package lightbake
 import (
 	_ "embed"
 	"math"
+	"slices"
 
+	"github.com/paralin/modlock/internal/lightbake/exr"
 	"github.com/paralin/modlock/internal/vulkan"
 )
 
@@ -17,9 +19,12 @@ type Volume struct {
 	Place     []float32
 }
 
-// probeFloats is what the shader writes for each probe: six colors and the
+// probeColors is the numbers in a probe's six colors, one for each side.
+const probeColors = 18
+
+// probeFloats is what the shader writes for each probe: its colors and the
 // share of its rays that met a surface's back.
-const probeFloats = 19
+const probeFloats = probeColors + 1
 
 // buried is the share of such rays that marks a probe as inside a solid.
 const buried = 0.4
@@ -80,55 +85,19 @@ func (b *Baker) Probes(v Volume, q Quality) ([]float32, error) {
 // sides, with the slices of the volume side by side, then a block that marks
 // the probes standing in the open.
 func WriteVolume(path string, v Volume, probes []float32) error {
-	// Fill each buried probe from its nearest neighbors in the open.
+	// Fill the buried probes, and keep which stood in the open.
 	nx, ny, nz := v.Cells[0], v.Cells[1], v.Cells[2]
-	count := nx * ny * nz
-	open := make([]bool, count)
-	for i := range open {
-		open[i] = probes[i*probeFloats+probeFloats-1] < buried
-	}
-	valid := append([]bool(nil), open...)
-	for changed := true; changed; {
-		changed = false
-		next := append([]bool(nil), open...)
-		for i := range count {
-			if open[i] {
-				continue
-			}
-			x, y, z := i%nx, i/nx%ny, i/(nx*ny)
-			weight := float32(0)
-			var sum [18]float32
-			for _, step := range [][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
-				a, b, c := x+step[0], y+step[1], z+step[2]
-				if a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz {
-					continue
-				}
-				if j := (c*ny+b)*nx + a; open[j] {
-					for k := range sum {
-						sum[k] += probes[j*probeFloats+k]
-					}
-					weight++
-				}
-			}
-			if weight > 0 {
-				for k := range sum {
-					probes[i*probeFloats+k] = sum[k] / weight
-				}
-				next[i], changed = true, true
-			}
-		}
-		open = next
-	}
+	valid := fillBuried(v.Cells, probes)
 
 	// Write them.
 	const sides, mark = 6, 0.3
-	return writeEXR(path, "ABGR", nx*nz, ny*(sides+1), func(x, y int, out []uint16) {
+	return exr.Write(path, "ABGR", nx*nz, ny*(sides+1), func(x, y int, out []uint16) {
 		i := (x/nx*ny+y%ny)*nx + x%nx
-		out[0] = half(1)
+		out[0] = exr.Half(1)
 		if y/ny == sides {
-			c := half(0)
+			c := exr.Half(0)
 			if valid[i] {
-				c = half(mark)
+				c = exr.Half(mark)
 			}
 			out[1], out[2], out[3] = c, c, c
 			return
@@ -137,7 +106,7 @@ func WriteVolume(path string, v Volume, probes []float32) error {
 			out[0] = 0
 		}
 		at := i*probeFloats + y/ny*3
-		out[1], out[2], out[3] = half(probes[at+2]), half(probes[at+1]), half(probes[at])
+		out[1], out[2], out[3] = exr.Half(probes[at+2]), exr.Half(probes[at+1]), exr.Half(probes[at])
 	})
 }
 
@@ -183,7 +152,7 @@ func WriteFog(path string, v, coarse Volume, probes []float32) error {
 	}
 
 	// Blend the eight around each cell.
-	return writeEXR(path, "BGR", v.Cells[0]*v.Cells[2], v.Cells[1], func(x, y int, out []uint16) {
+	return exr.Write(path, "BGR", v.Cells[0]*v.Cells[2], v.Cells[1], func(x, y int, out []uint16) {
 		px, py, pz := along[0][x%v.Cells[0]], along[1][y], along[2][x/v.Cells[0]]
 		var sum [4]float32
 		for corner := range 8 {
@@ -204,7 +173,55 @@ func WriteFog(path string, v, coarse Volume, probes []float32) error {
 			}
 		}
 		for c := range 3 {
-			out[c] = half(sum[2-c] / max(sum[3], 1e-6))
+			out[c] = exr.Half(sum[2-c] / max(sum[3], 1e-6))
 		}
 	})
+}
+
+// fillBuried gives each probe inside a solid the light of its nearest
+// neighbors in the open, a cell further each pass, and returns which probes
+// stood in the open.
+func fillBuried(cells [3]int, probes []float32) []bool {
+	// Mark the probes in the open.
+	nx, ny, nz := cells[0], cells[1], cells[2]
+	valid := make([]bool, nx*ny*nz)
+	for i := range valid {
+		valid[i] = probes[i*probeFloats+probeFloats-1] < buried
+	}
+
+	// Average the lit neighbors of each dark probe until none changes. A pass
+	// reads only what the last one lit.
+	open := valid
+	for changed := true; changed; {
+		changed = false
+		next := slices.Clone(open)
+		for i := range open {
+			if open[i] {
+				continue
+			}
+			x, y, z := i%nx, i/nx%ny, i/(nx*ny)
+			weight := float32(0)
+			var sum [probeColors]float32
+			for _, step := range [][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
+				a, b, c := x+step[0], y+step[1], z+step[2]
+				if a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz {
+					continue
+				}
+				if j := (c*ny+b)*nx + a; open[j] {
+					for k := range sum {
+						sum[k] += probes[j*probeFloats+k]
+					}
+					weight++
+				}
+			}
+			if weight > 0 {
+				for k := range sum {
+					probes[i*probeFloats+k] = sum[k] / weight
+				}
+				next[i], changed = true, true
+			}
+		}
+		open = next
+	}
+	return valid
 }

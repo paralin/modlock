@@ -44,85 +44,114 @@ func ReadScript(path string) (*Script, error) {
 		return nil, err
 	}
 	s := &Script{}
-	var volume *ScriptVolume
 	for number, line := range strings.Split(string(text), "\n") {
-		// Split the command from its arguments.
+		// A comment names the map.
 		if path := strings.TrimSpace(strings.TrimPrefix(line, "//")); s.Map == "" && path != line && strings.HasSuffix(path, ".vmap") {
 			s.Map = strings.TrimPrefix(strings.TrimSuffix(filepath.ToSlash(path), ".vmap"), "maps/")
 		}
+
+		// Any other line is a command.
 		fields := strings.Fields(line)
 		if len(fields) == 0 || strings.HasPrefix(fields[0], "//") {
 			continue
 		}
-		var numbers []float32
-		for _, field := range fields[1:] {
-			n, err := strconv.ParseFloat(field, 32)
-			if err != nil {
-				break
-			}
-			numbers = append(numbers, float32(n))
-		}
-		need := func(n int) error {
-			if len(numbers) < n {
-				return errors.Errorf("%s line %d: %s needs %d numbers", filepath.Base(path), number+1, fields[0], n)
-			}
-			return nil
-		}
-		argument := ""
-		if len(fields) > 1 {
-			argument = fields[1]
-		}
-
-		// Keep what shapes the output; how the tool gets there is its own.
-		err := error(nil)
-		switch fields[0] {
-		case "lightmap_image_gpu":
-			if err = need(3); err == nil {
-				s.Size, s.Tile = int(numbers[0]), int(numbers[2])
-			}
-		case "uber_weld":
-			s.Seams = argument
-		case "lightmap_image_write_sh2":
-			s.Light = argument
-		case "lightmap_image_write_sh2_lum":
-			s.Toward = argument
-		case "lightmap_image_write_direct_light_shadows":
-			s.Shadows = argument
-		case "lightmap_image_write_chart_color":
-			s.Charts = argument
-		case "lpv_cells":
-			if err = need(3); err == nil {
-				s.Volumes = append(s.Volumes, ScriptVolume{})
-				volume = &s.Volumes[len(s.Volumes)-1]
-				volume.Cells = [3]int{int(numbers[0]), int(numbers[1]), int(numbers[2])}
-			}
-		case "lpv_box", "lpv_local_to_world", "lpv_image_write_ambientcube", "lpv_image_write_direct_light_shadows", "lpv_image_write_fog":
-			if volume == nil {
-				return nil, errors.Errorf("%s line %d: %s comes before lpv_cells", filepath.Base(path), number+1, fields[0])
-			}
-			switch fields[0] {
-			case "lpv_box":
-				if err = need(6); err == nil {
-					volume.Low, volume.High = vec3(numbers[:3]), vec3(numbers[3:6])
-				}
-			case "lpv_local_to_world":
-				if err = need(12); err == nil {
-					volume.Place = numbers[:12]
-				}
-			case "lpv_image_write_ambientcube":
-				volume.Light = argument // the last write is the finished one
-				volume.Number = cubeNumber(argument)
-			case "lpv_image_write_fog":
-				volume.Fog = argument
-			default:
-				volume.Shadows = argument
-			}
-		}
-		if err != nil {
-			return nil, err
+		if err := s.run(command{name: fields[0], arguments: fields[1:]}); err != nil {
+			return nil, errors.Errorf("%s line %d: %s %v", filepath.Base(path), number+1, fields[0], err)
 		}
 	}
 	return s, nil
+}
+
+// command is one line of a lighting script.
+type command struct {
+	name      string
+	arguments []string
+}
+
+// argument returns the command's first argument, or nothing without any.
+func (c command) argument() string {
+	if len(c.arguments) == 0 {
+		return ""
+	}
+	return c.arguments[0]
+}
+
+// numbers returns the first n arguments, which must be numbers.
+func (c command) numbers(n int) ([]float32, error) {
+	var numbers []float32
+	for _, argument := range c.arguments {
+		number, err := strconv.ParseFloat(argument, 32)
+		if err != nil || len(numbers) == n {
+			break
+		}
+		numbers = append(numbers, float32(number))
+	}
+	if len(numbers) < n {
+		return nil, errors.Errorf("needs %d numbers", n)
+	}
+	return numbers, nil
+}
+
+// run keeps what a command says about the output; how the tool gets there is
+// its own.
+func (s *Script) run(c command) error {
+	switch c.name {
+	case "lightmap_image_gpu":
+		numbers, err := c.numbers(3)
+		if err != nil {
+			return err
+		}
+		s.Size, s.Tile = int(numbers[0]), int(numbers[2])
+	case "uber_weld":
+		s.Seams = c.argument()
+	case "lightmap_image_write_sh2":
+		s.Light = c.argument()
+	case "lightmap_image_write_sh2_lum":
+		s.Toward = c.argument()
+	case "lightmap_image_write_direct_light_shadows":
+		s.Shadows = c.argument()
+	case "lightmap_image_write_chart_color":
+		s.Charts = c.argument()
+	case "lpv_cells":
+		numbers, err := c.numbers(3)
+		if err != nil {
+			return err
+		}
+		s.Volumes = append(s.Volumes, ScriptVolume{Volume: Volume{Cells: [3]int{int(numbers[0]), int(numbers[1]), int(numbers[2])}}})
+	case "lpv_box", "lpv_local_to_world", "lpv_image_write_ambientcube", "lpv_image_write_direct_light_shadows", "lpv_image_write_fog":
+		if len(s.Volumes) == 0 {
+			return errors.New("comes before lpv_cells")
+		}
+		return s.Volumes[len(s.Volumes)-1].run(c)
+	}
+	return nil
+}
+
+// run keeps what a command says about the volume.
+func (v *ScriptVolume) run(c command) error {
+	switch c.name {
+	case "lpv_box":
+		numbers, err := c.numbers(6)
+		if err != nil {
+			return err
+		}
+		v.Low, v.High = vec3(numbers[:3]), vec3(numbers[3:])
+	case "lpv_local_to_world":
+		numbers, err := c.numbers(12)
+		if err != nil {
+			return err
+		}
+		v.Place = numbers
+	case "lpv_image_write_ambientcube":
+		// The last write is the finished one.
+		v.Light = c.argument()
+		v.Number = cubeNumber(v.Light)
+	case "lpv_image_write_direct_light_shadows":
+		v.Shadows = c.argument()
+	case "lpv_image_write_fog":
+		v.Fog = c.argument()
+	}
+	return nil
 }
 
 // cubeNumber returns the number in the name of a volume's light file, which
@@ -155,9 +184,21 @@ func Open(device *vulkan.Device, dir string, script *Script, materials Materials
 // Write writes the files a script asks for, after Open, and the reflections
 // the compiler leaves to the game.
 func (b *Baker) Write(dir string, script *Script, rig *Rig, q Quality) error {
-	// Finish the lightmap.
-	began := time.Now()
 	in := func(name string) string { return filepath.Join(dir, filepath.Base(name)) }
+	if err := b.writeLightmap(in, script); err != nil {
+		return err
+	}
+	if err := b.writeVolumes(in, script.Volumes, q); err != nil {
+		return err
+	}
+	return b.WriteReflections(dir, script, rig.Reflections, q)
+}
+
+// writeLightmap finishes the lightmap and writes its files, each where in
+// places it.
+func (b *Baker) writeLightmap(in func(name string) string, script *Script) error {
+	// Write the light and its direction.
+	began := time.Now()
 	if script.Light != "" {
 		m, err := b.Lightmap()
 		if err != nil {
@@ -179,6 +220,8 @@ func (b *Baker) Write(dir string, script *Script, rig *Rig, q Quality) error {
 			}
 		}
 	}
+
+	// Leave the rest white.
 	for _, name := range []string{script.Shadows, script.Charts} {
 		if name == "" {
 			continue
@@ -188,28 +231,33 @@ func (b *Baker) Write(dir string, script *Script, rig *Rig, q Quality) error {
 		}
 	}
 	b.step("wrote", began, "%d by %d", script.Size, script.Size)
+	return nil
+}
 
-	// Light the probe volumes.
-	began = time.Now()
+// writeVolumes lights the light probe volumes and writes their files, each
+// where in places it.
+func (b *Baker) writeVolumes(in func(name string) string, volumes []ScriptVolume, q Quality) error {
+	began := time.Now()
 	total := 0
-	for _, v := range script.Volumes {
+	for _, v := range volumes {
+		// The haze reads a coarser volume.
+		lit := v.Volume
 		if v.Fog != "" {
-			haze := v.Volume.coarser(fogStep)
-			probes, err := b.Probes(haze, q)
-			if err != nil {
-				return err
-			}
-			total += haze.Cells[0] * haze.Cells[1] * haze.Cells[2]
-			if err := WriteFog(in(v.Fog), v.Volume, haze, probes); err != nil {
+			lit = lit.coarser(fogStep)
+		}
+		probes, err := b.Probes(lit, q)
+		if err != nil {
+			return err
+		}
+		total += lit.Cells[0] * lit.Cells[1] * lit.Cells[2]
+
+		// Write what the volume is for.
+		if v.Fog != "" {
+			if err := WriteFog(in(v.Fog), v.Volume, lit, probes); err != nil {
 				return err
 			}
 			continue
 		}
-		probes, err := b.Probes(v.Volume, q)
-		if err != nil {
-			return err
-		}
-		total += v.Cells[0] * v.Cells[1] * v.Cells[2]
 		if err := WriteVolume(in(v.Light), v.Volume, probes); err != nil {
 			return err
 		}
@@ -219,8 +267,6 @@ func (b *Baker) Write(dir string, script *Script, rig *Rig, q Quality) error {
 			}
 		}
 	}
-	b.step("probes", began, "%d in %d volumes", total, len(script.Volumes))
-
-	// Draw what the map's metal and polish reflect.
-	return b.WriteReflections(dir, script, rig.Reflections, q)
+	b.step("probes", began, "%d in %d volumes", total, len(volumes))
+	return nil
 }
