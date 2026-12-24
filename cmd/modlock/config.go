@@ -10,6 +10,7 @@ import (
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/pkg/errors"
 )
@@ -160,15 +161,11 @@ func writeConfig(path string, config *modcli.Config) error {
 		return errors.Wrap(err, "save the settings")
 	}
 
-	// Write them beside the file, then move them over it.
+	// Write them to the file.
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return errors.Wrap(err, "save the settings")
 	}
-	staged := path + ".tmp"
-	if err := os.WriteFile(staged, append(data, '\n'), 0o644); err != nil {
-		return errors.Wrap(err, "save the settings")
-	}
-	return errors.Wrap(os.Rename(staged, path), "save the settings")
+	return errors.Wrap(fileretry.WriteFile(path, append(data, '\n'), 0o644), "save the settings")
 }
 
 // onOff names a switch's state.

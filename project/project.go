@@ -142,14 +142,11 @@ func (p *Project) writeBuiltManifest(runtime wasm.Manifest_Runtime, entry string
 // writeJSON writes data to path indented, one field per line, replacing path
 // whole.
 func writeJSON(path string, data []byte) error {
-	// Indent the data, then replace path through a staged copy.
+	// Indent the data, then replace path.
 	var buf bytes.Buffer
 	if err := stdjson.Indent(&buf, data, "", "  "); err != nil {
 		return errors.Wrap(err, "encode mod.json")
 	}
 	buf.WriteString("\n")
-	if err := os.WriteFile(path+".tmp", buf.Bytes(), 0o644); err != nil {
-		return errors.Wrap(err, "write mod.json")
-	}
-	return errors.Wrap(fileretry.Rename(path+".tmp", path), "write mod.json")
+	return errors.Wrap(fileretry.WriteFile(path, buf.Bytes(), 0o644), "write mod.json")
 }

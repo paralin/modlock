@@ -125,7 +125,6 @@ func readPrivate(path string, message interface{ UnmarshalJSON([]byte) error }) 
 // writePrivate saves message at path as JSON that only this user can read. It
 // replaces the file whole, so a reader or a crash never finds half of it.
 func writePrivate(path string, message interface{ MarshalJSON() ([]byte, error) }) error {
-	// Stage the file, which CreateTemp makes private.
 	data, err := message.MarshalJSON()
 	if err != nil {
 		return err
@@ -133,22 +132,5 @@ func writePrivate(path string, message interface{ MarshalJSON() ([]byte, error) 
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	staged, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(staged.Name())
-
-	// Write it to disk before it replaces the previous file.
-	_, err = staged.Write(append(data, '\n'))
-	if err == nil {
-		err = staged.Sync()
-	}
-	if closed := staged.Close(); err == nil {
-		err = closed
-	}
-	if err != nil {
-		return err
-	}
-	return fileretry.Rename(staged.Name(), path)
+	return fileretry.WriteFile(path, append(data, '\n'), 0o600)
 }
