@@ -110,17 +110,13 @@ TEST(PawnObserver, ResetsStartingEconomyBeforeGrantingHigherLowerAndZeroBudgets)
   // Seat a player with a controller and a hero pawn.
   Fixture fixture;
   fixture.occupied = true;
-  fixture.controller = MakeController(HandleOf(2, 7));
-  Instance pawn{}, body{}, scene{};
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
-  WritePointer(body.data() + kSceneNodeField, scene.data());
+  PlacedPawn placed{fixture};
+  Instance& pawn = placed.entity;
 
-  // Give the pawn a hero and a team, and register both entities.
+  // Give the pawn a hero and a team.
   const uint32_t hero = 14;
   std::memcpy(pawn.data() + kHeroField, &hero, sizeof(hero));
   pawn[kTeamField] = 2;
-  fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
 
   // Observe the pawn's wallet and abilities.
   auto seams = SeamsFor(fixture);
@@ -198,15 +194,11 @@ TEST(PawnObserver, HoldLevelSoulsMovesTheHeroIntoTheLevelsBand) {
   // Seat a player with a hero pawn whose wallet and spent souls are observed.
   Fixture fixture;
   fixture.occupied = true;
-  fixture.controller = MakeController(HandleOf(2, 7));
-  Instance pawn{}, body{}, scene{};
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
-  WritePointer(body.data() + kSceneNodeField, scene.data());
+  PlacedPawn placed{fixture};
+  Instance& pawn = placed.entity;
   const uint32_t hero = 14;
   std::memcpy(pawn.data() + kHeroField, &hero, sizeof(hero));
   pawn[kTeamField] = 2;
-  fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
   auto seams = SeamsFor(fixture);
   seams.layout = []() -> std::expected<EntityLayout, std::string> {
     auto layout = FixtureLayout();
@@ -561,20 +553,10 @@ TEST(PawnObserver, ResolvesAddressedSlotZeroControllerAndPawn) {
 }
 
 TEST(PawnObserver, MissingScoreSchemaLeavesScoreAbsentAndPoseIntact) {
-  // Seat a player with a controller.
+  // Seat a player with a positioned pawn.
   Fixture fixture;
   fixture.occupied = true;
-  const uint32_t pawn_handle = HandleOf(2, 7);
-  fixture.controller = MakeController(pawn_handle);
-
-  // Give the pawn an origin and register both entities.
-  Instance pawn{}, body{}, scene{};
-  const float origin[3] = {5.0f, 6.0f, 7.0f};
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-  std::memcpy(scene.data() + kAbsOriginField, origin, sizeof(origin));
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  PlacedPawn placed{fixture, {5, 6, 7}};
 
   // The default fixture layout carries no scoreboard capability: the sample
   // still resolves, with the score absent rather than zero.
@@ -593,21 +575,7 @@ TEST(PawnObserver, OccupancyComesFromTheGameClientsSeamNotEntityBytes) {
 
   // Full controller and pawn chains exist, but the game clients seam reports
   // the slot empty: nothing may be selected from raw entity bytes alone.
-  const uint32_t pawn_handle = HandleOf(2, 7);
-  fixture.controller = MakeController(pawn_handle);
-
-  // Give the pawn an origin.
-  Instance pawn{};
-  Instance pawn_body{};
-  Instance pawn_scene{};
-  const float origin[3] = {1.0f, 2.0f, 3.0f};
-  WritePointer(pawn_body.data() + kSceneNodeField, pawn_scene.data());
-  std::memcpy(pawn_scene.data() + kAbsOriginField, origin, sizeof(origin));
-  WritePointer(pawn.data() + kBodyComponentField, pawn_body.data());
-
-  // Register both entities.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  PlacedPawn placed{fixture, {1, 2, 3}};
 
   // Observing selects nothing.
   PawnObserver observer{SeamsFor(fixture)};
@@ -632,23 +600,10 @@ TEST(PawnObserver, SerialProofRejectsAMismatchedPawnHandle) {
 }
 
 TEST(PawnObserver, MissedFramesDoNotRearmDisconnectAndNewIdentityDo) {
-  // Seat a player with a controller.
+  // Seat a player with a positioned pawn.
   Fixture fixture;
-  const uint32_t pawn_handle = HandleOf(2, 7);
-  fixture.controller = MakeController(pawn_handle);
-
-  // Give the pawn an origin.
-  Instance pawn{};
-  Instance pawn_body{};
-  Instance pawn_scene{};
-  const float origin[3] = {1.0f, 2.0f, 3.0f};
-  WritePointer(pawn_body.data() + kSceneNodeField, pawn_scene.data());
-  std::memcpy(pawn_scene.data() + kAbsOriginField, origin, sizeof(origin));
-  WritePointer(pawn.data() + kBodyComponentField, pawn_body.data());
-
-  // Register both entities.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  PlacedPawn placed{fixture, {1, 2, 3}};
+  Instance& pawn = placed.entity;
 
   // Observe an occupied slot.
   PawnObserver observer{SeamsFor(fixture)};
@@ -690,23 +645,18 @@ TEST(PawnObserver, MissedFramesDoNotRearmDisconnectAndNewIdentityDo) {
 TEST(PawnObserver, DirectMovementFieldsAreFiniteAndGroundProvenanceIsExplicit) {
   // Seat a player with a pawn and modifiers.
   Fixture fixture;
-  fixture.controller = MakeController(HandleOf(2, 7));
-  Instance pawn{}, body{}, scene{}, modifiers{};
+  PlacedPawn placed{fixture, {1, 2, 3}};
+  Instance& pawn = placed.entity;
+  Instance modifiers{};
   WritePointer(pawn.data() + 0xa0, modifiers.data());
 
-  // Give the pawn a position, a velocity and no ground.
-  const float origin[3] = {1, 2, 3};
+  // Give the pawn a velocity and no ground.
   const float velocity[3] = {100, -2, 0.5f};
   const uint32_t ground = 0xffffffff;
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-  std::memcpy(scene.data() + kAbsOriginField, origin, sizeof(origin));
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
   std::memcpy(pawn.data() + kAbsVelocityField, velocity, sizeof(velocity));
   std::memcpy(pawn.data() + kGroundEntityField, &ground, sizeof(ground));
 
-  // Register them and observe movement with dash modifiers.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  // Observe movement with dash modifiers.
   fixture.occupied = true;
   PawnObserver::Seams seams = SeamsFor(fixture);
   seams.layout = []() -> std::expected<EntityLayout, std::string> {
@@ -756,20 +706,14 @@ TEST(PawnObserver, DirectMovementFieldsAreFiniteAndGroundProvenanceIsExplicit) {
 TEST(PawnObserver, NonfiniteVelocityIsAbsentRatherThanReconstructed) {
   // Seat a player with a pawn.
   Fixture fixture;
-  fixture.controller = MakeController(HandleOf(2, 7));
-  Instance pawn{}, body{}, scene{};
+  PlacedPawn placed{fixture, {1, 2, 3}};
+  Instance& pawn = placed.entity;
 
-  // Give the pawn a position and a velocity that is not finite.
-  const float origin[3] = {1, 2, 3};
+  // Give the pawn a velocity that is not finite.
   const float velocity[3] = {100, std::numeric_limits<float>::quiet_NaN(), 0.5f};
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-  std::memcpy(scene.data() + kAbsOriginField, origin, sizeof(origin));
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
   std::memcpy(pawn.data() + kAbsVelocityField, velocity, sizeof(velocity));
 
-  // Register them and observe movement.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  // Observe movement.
   fixture.occupied = true;
   PawnObserver::Seams seams = SeamsFor(fixture);
   seams.layout = []() -> std::expected<EntityLayout, std::string> {
@@ -787,16 +731,9 @@ TEST(PawnObserver, NonfiniteVelocityIsAbsentRatherThanReconstructed) {
 TEST(PawnObserver, MissingMovementFieldsRemainAbsentWithoutHidingIdentity) {
   // Seat a player with a positioned pawn.
   Fixture fixture;
-  fixture.controller = MakeController(HandleOf(2, 7));
-  Instance pawn{}, body{}, scene{};
-  const float origin[3] = {1, 2, 3};
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-  std::memcpy(scene.data() + kAbsOriginField, origin, sizeof(origin));
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
+  PlacedPawn placed{fixture, {1, 2, 3}};
 
   // Observe through a layout without velocity or ground.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 5, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
   fixture.occupied = true;
   PawnObserver::Seams seams = SeamsFor(fixture);
   seams.layout = []() -> std::expected<EntityLayout, std::string> {

@@ -118,6 +118,28 @@ struct Fixture {
   const void* observer_pawn = nullptr;
 };
 
+// PlacedPawn is the pawn of a fixture's controller, at entity index 2 with
+// serial 7. It has the body and scene node that the observer follows to the
+// pawn's origin. They store each other's addresses, so it can't be copied.
+struct PlacedPawn {
+  Instance entity{}, body{}, scene{};
+
+  explicit PlacedPawn(Fixture& fixture, const std::array<float, 3>& origin = {}) {
+    // Put the origin behind the pawn's body and scene node.
+    WritePointer(entity.data() + kBodyComponentField, body.data());
+    WritePointer(body.data() + kSceneNodeField, scene.data());
+    std::memcpy(scene.data() + kAbsOriginField, origin.data(), sizeof(origin));
+
+    // Name the pawn in the controller and register both entities.
+    fixture.controller = MakeController(HandleOf(2, 7));
+    fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
+    fixture.image.SetIdentity(2, entity.data(), 7, 0);
+  }
+
+  PlacedPawn(const PlacedPawn&) = delete;
+  PlacedPawn& operator=(const PlacedPawn&) = delete;
+};
+
 inline modlock::gameinterop::ScoreLayout FixtureScore() {
   return {.player_data_global = kPlayerDataGlobalField,
           .hero_damage = 0x00,
@@ -201,7 +223,9 @@ inline PawnObserver::Seams HeroSeamsFor(Fixture& fixture) {
 // Engine callback fixture over the same entity/handle memory used by the observer.
 struct ItemFixture {
   Fixture connection;
-  Instance pawn{}, body{}, scene{}, hero{}, item{}, granted_item{};
+  PlacedPawn placed{connection};
+  Instance& pawn = placed.entity;
+  Instance hero{}, item{}, granted_item{};
   std::array<uint32_t, 4> handles{};
   std::array<unsigned char, 0x30> definition{};
   int adds = 0, removes = 0, writes = 0, trains = 0, buys = 0, imbues = 0;
@@ -211,16 +235,9 @@ struct ItemFixture {
   static inline ItemFixture* current = nullptr;
 
   ItemFixture() {
-    // Seat the controller and give the pawn its body and scene.
+    // Connect the player and register both abilities.
     current = this;
     connection.occupied = true;
-    connection.controller = MakeController(HandleOf(2, 7));
-    WritePointer(pawn.data() + kBodyComponentField, body.data());
-    WritePointer(body.data() + kSceneNodeField, scene.data());
-
-    // Register the controller, the pawn and both abilities.
-    connection.image.SetIdentity(1, connection.controller.data(), 1, 0);
-    connection.image.SetIdentity(2, pawn.data(), 7, 0);
     connection.image.SetIdentity(3, hero.data(), 9, 0);
     connection.image.SetIdentity(4, item.data(), 10, 0);
 
