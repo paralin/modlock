@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { languageCommand, normalizeLanguage } from './language.js'
+import { languageCommand, normalizeLanguage } from '../src/language.js'
 
 describe('normalizeLanguage', () => {
   test('maps Steam language names and loose BCP-47 tags', () => {

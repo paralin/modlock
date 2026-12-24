@@ -2,7 +2,10 @@
 // data, and running unload handlers once when the renderer marks the panel.
 import { expect, test } from 'bun:test'
 
-import { layoutDataChanged, layoutUnloadingAttribute } from './wire/data.js'
+import {
+  layoutDataChanged,
+  layoutUnloadingAttribute,
+} from '../src/wire/data.js'
 
 /** attributes are the attributes the renderer set on the layout's panel. */
 const attributes = new Map<string, string>([
@@ -43,7 +46,7 @@ Object.assign(globalThis, {
     },
   },
 })
-const { data, onUnload, press } = await import('./layout.js')
+const { data, onUnload, press } = await import('../src/layout.js')
 
 test('a layout presses its mod with its own node and a JSON payload', () => {
   expect(press('vote', { vote: 1 })).toBe(true)
@@ -109,8 +112,8 @@ test('onUnload listens, runs once, survives errors and stops data', () => {
 
 test('a wake after the panel is gone unloads without the attribute', async () => {
   // A second module instance is a second layout on its own panel.
-  const fresh: string = './layout.js?gone'
-  const layout = (await import(fresh)) as typeof import('./layout.js')
+  const fresh: string = '../src/layout.js?gone'
+  const layout = (await import(fresh)) as typeof import('../src/layout.js')
   const calls: unknown[] = []
   attributes.delete(layoutUnloadingAttribute)
   attributes.set('modlock_data', '{"gold":5}')

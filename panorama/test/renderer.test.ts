@@ -8,8 +8,12 @@ import {
   Overlay,
   Screen,
 } from '../../src/wasm/ui/ui.pb.js'
-import { ClassAction, gameActionCommand, GameActions } from './wire/actions.js'
-import { Bridge } from './wire/bridge.js'
+import {
+  ClassAction,
+  gameActionCommand,
+  GameActions,
+} from '../src/wire/actions.js'
+import { Bridge } from '../src/wire/bridge.js'
 import {
   actionCommand,
   AddonLayouts,
@@ -21,7 +25,7 @@ import {
   layoutUnloadingAttribute,
   maxActionPayload,
   pressCommand,
-} from './draw.js'
+} from '../src/draw.js'
 import {
   ALL_MARK,
   CONNECTED_TO_HIDEOUT,
@@ -33,24 +37,24 @@ import {
   BAR_GATE,
   SAME_CLICK_SECONDS,
   type GuardPanel,
-} from './guard.js'
-import { DISPLAY_COVER, DISPLAY_IMAGE, DRAWN_MARK } from './abilities.js'
-import { Interfaces } from './interfaces.js'
-import { mountInterfaceLayer } from './mount.js'
-import { Cursor, readScreenHud } from './hud.js'
+} from '../src/guard.js'
+import { DISPLAY_COVER, DISPLAY_IMAGE, DRAWN_MARK } from '../src/abilities.js'
+import { Interfaces } from '../src/interfaces.js'
+import { mountInterfaceLayer } from '../src/mount.js'
+import { Cursor, readScreenHud } from '../src/hud.js'
 import {
   overlayCommand,
   OverlayFollow,
   OverlayReader,
   stockOf,
-} from './overlay.js'
+} from '../src/overlay.js'
 import {
   maxPlacementLine,
   PlacementFollow,
   placementCommands,
-} from './wire/placement.js'
-import { decodeUtf8 } from './packed.js'
-import { Timelines } from './draw/timeline.js'
+} from '../src/wire/placement.js'
+import { decodeUtf8 } from '../src/packed.js'
+import { Timelines } from '../src/draw/timeline.js'
 
 /** FakePanel records what the renderer does to one panel. */
 class FakePanel {

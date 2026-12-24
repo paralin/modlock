@@ -10,7 +10,7 @@ import {
   LeaveButton,
   type LeavePanel,
   STOCK_LEAVE_ID,
-} from './leave.js'
+} from '../src/leave.js'
 
 /** FakePanel is a panel tree node with the calls the button makes. */
 class FakePanel implements LeavePanel {
