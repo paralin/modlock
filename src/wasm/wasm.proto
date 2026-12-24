@@ -565,40 +565,42 @@ service Host {
   // box's boundary. Removing the object clears it; moving it moves the box.
   rpc CreateFog(modlock.wasm.objects.FogOptions) returns (modlock.wasm.objects.ObjectResponse);
 
-  // MoveObject places the object at position, turning it to facing. The
-  // physics step pulls a solid model to its new place over one tick, so a
-  // model moved each frame strikes physics props such as the Hideout ball
-  // with its speed instead of passing through them.
-  rpc MoveObject(modlock.wasm.objects.MoveObjectRequest) returns (Empty);
+  // MoveObject moves an object as MoveEntity does. Use MoveEntity.
+  rpc MoveObject(modlock.wasm.objects.MoveObjectRequest) returns (Empty) {
+    option deprecated = true;
+  }
 
   // SetText replaces a text object's words.
   rpc SetText(modlock.wasm.objects.SetTextRequest) returns (Empty);
 
-  // SetObjectHidden hides the object from one player or shows it again.
-  // Other players still see it. A player who leaves sees every object when
-  // they return.
-  rpc SetObjectHidden(modlock.wasm.objects.SetObjectHiddenRequest) returns (Empty);
+  // SetObjectHidden hides an object from one player or shows it again. Use
+  // SetEntityHidden.
+  rpc SetObjectHidden(modlock.wasm.objects.SetObjectHiddenRequest) returns (Empty) {
+    option deprecated = true;
+  }
 
-  // ShowObjectOnlyTo sends the object only to the players with the listed
-  // server slots; every other client drops it, or never receives it when the
-  // call follows its creation in the same frame. With no players no client
-  // receives it. The list replaces any earlier one and follows the object
-  // when its entity changes. A player who leaves is taken off every list, so
-  // whoever joins in their slot does not receive the object. A removed object
-  // reaches no client while the engine retires its entity.
-  rpc ShowObjectOnlyTo(modlock.wasm.objects.ShowObjectOnlyToRequest) returns (Empty);
+  // ShowObjectOnlyTo sends an object only to the listed players. Use
+  // ShowEntityOnlyTo.
+  rpc ShowObjectOnlyTo(modlock.wasm.objects.ShowObjectOnlyToRequest) returns (Empty) {
+    option deprecated = true;
+  }
 
-  // ShowObjectToAll sends the object to every player again, undoing
-  // ShowObjectOnlyTo.
-  rpc ShowObjectToAll(modlock.wasm.objects.ObjectRequest) returns (Empty);
+  // ShowObjectToAll sends an object to every player again. Use
+  // ShowEntityToAll.
+  rpc ShowObjectToAll(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option deprecated = true;
+  }
 
-  // RemoveObject takes the object out of the world.
-  rpc RemoveObject(modlock.wasm.objects.ObjectRequest) returns (Empty);
+  // RemoveObject takes an object out of the world. Use RemoveEntity.
+  rpc RemoveObject(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option deprecated = true;
+  }
 
-  // ObjectEntity returns the entity handle of a model or particle, as traces
-  // report it and particle anchors take it.
+  // ObjectEntity returns the entity handle of a live model, particle or fog
+  // box, which is the object's own number. Use that number.
   rpc ObjectEntity(modlock.wasm.objects.ObjectRequest) returns (modlock.wasm.entities.EntityResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
+    option deprecated = true;
   }
 
   // AddBot adds a bot player and returns it. The bot leaves when the world
@@ -680,18 +682,24 @@ service Host {
   rpc FireInput(modlock.wasm.entities.FireInputRequest) returns (modlock.wasm.entities.AliveResponse);
 
   // RemoveEntity takes an entity the mod created out of the world without
-  // rewards. It reports false when the entity was already gone.
+  // rewards, whichever call created it. It reports false when the entity was
+  // already gone.
   rpc RemoveEntity(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.AliveResponse);
+
+  // SetEntityHidden hides an entity the mod created from one player or shows
+  // it again. Other players still see it. The rule covers the entities
+  // parented to it too. A player who leaves sees every entity when they
+  // return.
+  rpc SetEntityHidden(modlock.wasm.entities.SetEntityHiddenRequest) returns (Empty);
 
   // ShowEntityOnlyTo sends an entity the mod created only to the players with
   // the listed server slots; every other client drops it, or never receives
   // it when the call follows its creation in the same frame. With no players
   // no client receives it. The list replaces any earlier one. A player who
   // leaves is taken off every list, so whoever joins in their slot does not
-  // receive the entity. The rule holds for an entity created with
-  // TransmitAlways too, but not for entities parented to it, which need their
-  // own call. Removing the entity, the world ending or the mod stopping drops
-  // the rule.
+  // receive the entity. The rule covers the entities parented to it too, and
+  // an entity created with TransmitAlways. A removed entity keeps its rule
+  // while the engine retires it.
   rpc ShowEntityOnlyTo(modlock.wasm.entities.ShowEntityOnlyToRequest) returns (Empty);
 
   // ShowEntityToAll sends an entity the mod created to every player the game
@@ -709,19 +717,21 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // MoveNpc places the unit and sets its velocity, which drives its walk
-  // animation. It sets the pose without a teleport, which would reset the
-  // unit's animation, so a mode can steer its units every frame. It reports
-  // false once the unit is gone.
-  rpc MoveNpc(modlock.wasm.npcs.MoveNpcRequest) returns (modlock.wasm.entities.AliveResponse);
+  // MoveNpc moves a unit as MoveEntity does. It reports false once the unit
+  // is gone. Use MoveEntity.
+  rpc MoveNpc(modlock.wasm.npcs.MoveNpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
+  }
 
   // SetNpcHealth sets the unit's health, and its maximum when given. It
   // reports false once the unit is gone.
   rpc SetNpcHealth(modlock.wasm.npcs.SetNpcHealthRequest) returns (modlock.wasm.entities.AliveResponse);
 
-  // RemoveNpc takes a unit the mod spawned out of the world without rewards.
-  // It reports false when the unit was already gone.
-  rpc RemoveNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.entities.AliveResponse);
+  // RemoveNpc takes a unit the mod spawned out of the world. Use
+  // RemoveEntity.
+  rpc RemoveNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
+  }
 
   // CreatePickup places an urn, which a hero carries once collected, or a
   // movement buff. Stopping the mod removes it.
@@ -733,9 +743,10 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // RemovePickup takes the pickup out of the world. It reports false when a
-  // player had collected it.
-  rpc RemovePickup(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse);
+  // RemovePickup takes a pickup out of the world. Use RemoveEntity.
+  rpc RemovePickup(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option deprecated = true;
+  }
 
   // FindEntities returns the handle of every live entity of a class, such as
   // zip_line_node.
@@ -800,10 +811,16 @@ service Host {
   // StartRift opens the Rift objective at position now.
   rpc StartRift(modlock.wasm.StartRiftRequest) returns (Empty);
 
-  // MoveEntity places any entity, such as a projectile, and replaces its
+  // MoveEntity places any live entity, such as a projectile, and replaces its
   // facing and motion when given. Without a position it leaves the entity
   // where it is, so a velocity alone steers a body the physics simulates, such
-  // as a prop_physics, which carries the motion on against the world.
+  // as a prop_physics, which carries the motion on against the world. It fails
+  // once the entity is gone. A unit from SpawnNpc moves without the teleport
+  // that would reset its animation, and its velocity drives its walk, so a
+  // mode can steer its units every frame. The physics step pulls a solid model
+  // from CreateModel to its new place over one tick, so a model moved each
+  // frame strikes physics props such as the Hideout ball with its speed
+  // instead of passing through them.
   rpc MoveEntity(modlock.wasm.entities.MoveEntityRequest) returns (Empty);
 
   // PushEntity adds a velocity and an angular velocity to any entity. On a

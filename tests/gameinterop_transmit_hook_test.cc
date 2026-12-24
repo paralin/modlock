@@ -121,43 +121,35 @@ TEST(TransmitHook, InstallFinalFailsClosedWithoutMappedServerModule) {
   EXPECT_FALSE(hook.error().empty());
 }
 
-TEST(Visibility, RemoveObjectPreservesAudienceForHeldClients) {
-  // An object shown only to slot 0 keeps sending to slot 0 while retiring,
+// Sends reports whether visibility lets the player in slot receive the entity
+// at index, with nothing parented to any entity.
+bool Sends(const modlock::wasm::Visibility& visibility, int32_t slot, uint32_t index) {
+  FakeInfo info(slot);
+  TransmitSet set(info.bytes.data());
+  visibility.Withhold(set, [](uint32_t, auto) {});
+  return info.Sends(index);
+}
+
+TEST(Visibility, RemovePreservesAudienceForHeldClients) {
+  // An entity shown only to slot 0 keeps sending to slot 0 while retiring,
   // and stays withheld from slot 1 until Prune drops it.
   modlock::wasm::Visibility visibility;
-  visibility.ShowObjectOnlyTo(10, uint64_t{1} << 0);
-  visibility.RemoveObject(10, 300);
+  visibility.ShowOnlyTo(300, uint64_t{1} << 0);
+  visibility.Remove(300);
+  EXPECT_TRUE(Sends(visibility, 0, 300));
+  EXPECT_FALSE(Sends(visibility, 1, 300));
 
-  const auto no_handle = [](uint32_t) -> std::optional<uint32_t> {
-    return std::nullopt;
-  };
-  const auto no_children = [](uint32_t, auto) {
-  };
-
-  FakeInfo viewer(0);
-  TransmitSet viewer_set(viewer.bytes.data());
-  visibility.Withhold(viewer_set, no_handle, no_children);
-  EXPECT_TRUE(viewer.Sends(300));
-
-  FakeInfo other(1);
-  TransmitSet other_set(other.bytes.data());
-  visibility.Withhold(other_set, no_handle, no_children);
-  EXPECT_FALSE(other.Sends(300));
-
-  // An object hidden only from slot 2 keeps sending to slot 0 while retiring
+  // An entity hidden only from slot 2 keeps sending to slot 0 while retiring
   // and stays withheld from slot 2.
-  visibility.Hide(2, 11);
-  visibility.RemoveObject(11, 301);
+  visibility.Hide(2, 301);
+  visibility.Remove(301);
+  EXPECT_TRUE(Sends(visibility, 0, 301));
+  EXPECT_FALSE(Sends(visibility, 2, 301));
 
-  FakeInfo unhidden(0);
-  TransmitSet unhidden_set(unhidden.bytes.data());
-  visibility.Withhold(unhidden_set, no_handle, no_children);
-  EXPECT_TRUE(unhidden.Sends(301));
-
-  FakeInfo hidden(2);
-  TransmitSet hidden_set(hidden.bytes.data());
-  visibility.Withhold(hidden_set, no_handle, no_children);
-  EXPECT_FALSE(hidden.Sends(301));
+  // Once both are gone, whatever takes their indexes reaches everyone.
+  visibility.Prune([](uint32_t) { return true; }, [](uint32_t) { return false; });
+  EXPECT_TRUE(visibility.Empty());
+  EXPECT_TRUE(Sends(visibility, 1, 300));
 }
 
 }  // namespace

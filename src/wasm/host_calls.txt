@@ -12,8 +12,8 @@ players: Players Pawn Pawns
 world: Precache CreateModel CreateText CreateParticle CreateFog MoveObject
     SetText SetObjectHidden ShowObjectOnlyTo ShowObjectToAll RemoveObject
     ObjectEntity AddBot RemoveBot CreateEntity FireInput RemoveEntity
-    ShowEntityOnlyTo ShowEntityToAll SpawnNpc ReadNpc MoveNpc SetNpcHealth
-    RemoveNpc CreatePickup PickupPresent RemovePickup FindEntities
+    SetEntityHidden ShowEntityOnlyTo ShowEntityToAll SpawnNpc ReadNpc MoveNpc
+    SetNpcHealth RemoveNpc CreatePickup PickupPresent RemovePickup FindEntities
     FindEntitiesByName RemoveEntities ClearMap MoveEntity PushEntity
 match: Pause MatchClock HoldMatchClock Rift StartRift
 fields: ReadField WriteField ReadFieldList WriteFieldList EntityClass EntityName

@@ -145,6 +145,18 @@ message EntityValue {
   }
 }
 
+// SetEntityHiddenRequest hides one entity from one player or shows it again.
+message SetEntityHiddenRequest {
+  // Entity is the handle of an entity the mod created.
+  uint32 entity = 1;
+
+  // Player is the server slot of the player who stops or resumes seeing it.
+  int32 player = 2;
+
+  // Hidden is true to hide the entity and false to show it.
+  bool hidden = 3;
+}
+
 // ShowEntityOnlyToRequest names the only players who receive an entity.
 message ShowEntityOnlyToRequest {
   // Entity is the handle of an entity the mod created.

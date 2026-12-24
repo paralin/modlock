@@ -753,7 +753,7 @@ export const ObjectResponse: MessageType<ObjectResponse> =
  */
 export interface ObjectRequest {
   /**
-   * Object identifies the object among the mod's objects.
+   * Object is the target object entity handle.
    */
   object?: number
 }

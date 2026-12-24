@@ -87,6 +87,7 @@ const keepsPawns = new Set([
   'ShowObjectOnlyTo',
   'ShowEntityToAll',
   'ShowEntityOnlyTo',
+  'SetEntityHidden',
   'BlockInput',
   'BlockPlayerInput',
   'RemapInput',

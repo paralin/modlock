@@ -5498,12 +5498,7 @@ export class WorldObject {
     this.id = id
   }
 
-  /**
-   * move places the object at position, turning it to facing. The
-   * physics step pulls a solid model to its new place over one tick, so a
-   * model moved each frame strikes physics props such as the Hideout ball
-   * with its speed instead of passing through them.
-   */
+  /** move moves an object as MoveEntity does. Use MoveEntity. */
   move(position: Vector, facing?: Angles): boolean {
     return call('MoveObject', objectsPb.MoveObjectRequest.toBinary({ object: this.id, position, facing })) !== undefined
   }
@@ -5514,43 +5509,37 @@ export class WorldObject {
   }
 
   /**
-   * setHidden hides the object from one player or shows it again.
-   * Other players still see it. A player who leaves sees every object when
-   * they return.
+   * setHidden hides an object from one player or shows it again. Use
+   * SetEntityHidden.
    */
   setHidden(player: Player, hidden: boolean): boolean {
     return call('SetObjectHidden', objectsPb.SetObjectHiddenRequest.toBinary({ object: this.id, player: player.slot, hidden })) !== undefined
   }
 
   /**
-   * showOnlyTo sends the object only to the players with the listed
-   * server slots; every other client drops it, or never receives it when the
-   * call follows its creation in the same frame. With no players no client
-   * receives it. The list replaces any earlier one and follows the object
-   * when its entity changes. A player who leaves is taken off every list, so
-   * whoever joins in their slot does not receive the object. A removed object
-   * reaches no client while the engine retires its entity.
+   * showOnlyTo sends an object only to the listed players. Use
+   * ShowEntityOnlyTo.
    */
   showOnlyTo(players?: readonly number[]): boolean {
     return call('ShowObjectOnlyTo', objectsPb.ShowObjectOnlyToRequest.toBinary({ object: this.id, players: players?.map((v) => int32(v)) })) !== undefined
   }
 
   /**
-   * showToAll sends the object to every player again, undoing
-   * ShowObjectOnlyTo.
+   * showToAll sends an object to every player again. Use
+   * ShowEntityToAll.
    */
   showToAll(): boolean {
     return call('ShowObjectToAll', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
   }
 
-  /** remove takes the object out of the world. */
+  /** remove takes an object out of the world. Use RemoveEntity. */
   remove(): boolean {
     return call('RemoveObject', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
   }
 
   /**
-   * entity returns the entity handle of a model or particle, as traces
-   * report it and particle anchors take it.
+   * entity returns the entity handle of a live model, particle or fog
+   * box, which is the object's own number. Use that number.
    */
   entity(): number | undefined {
     const reply = callRead('ObjectEntity', objectsPb.ObjectRequest.toBinary({ object: this.id }))
@@ -5578,10 +5567,8 @@ export class Npc {
   }
 
   /**
-   * move places the unit and sets its velocity, which drives its walk
-   * animation. It sets the pose without a teleport, which would reset the
-   * unit's animation, so a mode can steer its units every frame. It reports
-   * false once the unit is gone.
+   * move moves a unit as MoveEntity does. It reports false once the unit
+   * is gone. Use MoveEntity.
    */
   move(position: Vector, facing?: Angles, velocity?: Vector): boolean {
     const reply = call('MoveNpc', npcsPb.MoveNpcRequest.toBinary({ npc: this.entity, position, facing, velocity }))
@@ -5602,8 +5589,8 @@ export class Npc {
   }
 
   /**
-   * remove takes a unit the mod spawned out of the world without rewards.
-   * It reports false when the unit was already gone.
+   * remove takes a unit the mod spawned out of the world. Use
+   * RemoveEntity.
    */
   remove(): boolean {
     const reply = call('RemoveNpc', npcsPb.NpcRequest.toBinary({ npc: this.entity }))
@@ -5633,10 +5620,7 @@ export class Pickup {
     return response.alive ?? false
   }
 
-  /**
-   * remove takes the pickup out of the world. It reports false when a
-   * player had collected it.
-   */
+  /** remove takes a pickup out of the world. Use RemoveEntity. */
   remove(): boolean {
     const reply = call('RemovePickup', entitiesPb.PickupRequest.toBinary({ pickup: this.entity }))
     if (reply === undefined) return false
@@ -6097,7 +6081,8 @@ export function fireInput(entity: number, input: string, value?: EntityValue, ac
 
 /**
  * removeEntity takes an entity the mod created out of the world without
- * rewards. It reports false when the entity was already gone.
+ * rewards, whichever call created it. It reports false when the entity was
+ * already gone.
  */
 export function removeEntity(entity: number): boolean {
   const reply = call('RemoveEntity', entitiesPb.EntityRequest.toBinary({ entity }))
@@ -6107,15 +6092,24 @@ export function removeEntity(entity: number): boolean {
 }
 
 /**
+ * setEntityHidden hides an entity the mod created from one player or shows
+ * it again. Other players still see it. The rule covers the entities
+ * parented to it too. A player who leaves sees every entity when they
+ * return.
+ */
+export function setEntityHidden(entity: number, player: Player, hidden: boolean): boolean {
+  return call('SetEntityHidden', entitiesPb.SetEntityHiddenRequest.toBinary({ entity, player: player.slot, hidden })) !== undefined
+}
+
+/**
  * showEntityOnlyTo sends an entity the mod created only to the players with
  * the listed server slots; every other client drops it, or never receives
  * it when the call follows its creation in the same frame. With no players
  * no client receives it. The list replaces any earlier one. A player who
  * leaves is taken off every list, so whoever joins in their slot does not
- * receive the entity. The rule holds for an entity created with
- * TransmitAlways too, but not for entities parented to it, which need their
- * own call. Removing the entity, the world ending or the mod stopping drops
- * the rule.
+ * receive the entity. The rule covers the entities parented to it too, and
+ * an entity created with TransmitAlways. A removed entity keeps its rule
+ * while the engine retires it.
  */
 export function showEntityOnlyTo(entity: number, players?: readonly number[]): boolean {
   return call('ShowEntityOnlyTo', entitiesPb.ShowEntityOnlyToRequest.toBinary({ entity, players: players?.map((v) => int32(v)) })) !== undefined
@@ -6271,10 +6265,16 @@ export function startRift(position: Vector): boolean {
 }
 
 /**
- * moveEntity places any entity, such as a projectile, and replaces its
+ * moveEntity places any live entity, such as a projectile, and replaces its
  * facing and motion when given. Without a position it leaves the entity
  * where it is, so a velocity alone steers a body the physics simulates, such
- * as a prop_physics, which carries the motion on against the world.
+ * as a prop_physics, which carries the motion on against the world. It fails
+ * once the entity is gone. A unit from SpawnNpc moves without the teleport
+ * that would reset its animation, and its velocity drives its walk, so a
+ * mode can steer its units every frame. The physics step pulls a solid model
+ * from CreateModel to its new place over one tick, so a model moved each
+ * frame strikes physics props such as the Hideout ball with its speed
+ * instead of passing through them.
  */
 export function moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean {
   return call('MoveEntity', entitiesPb.MoveEntityRequest.toBinary({ entity, position, facing, velocity })) !== undefined

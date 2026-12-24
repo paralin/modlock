@@ -306,7 +306,7 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
 }
 
 std::expected<bool, std::string> WorldEntities::Exists(uint32_t handle) const {
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -315,7 +315,7 @@ std::expected<bool, std::string> WorldEntities::Exists(uint32_t handle) const {
 
 void* WorldEntities::SceneNodeOf(uint32_t handle) const {
   // Follow the live entity to its body and the body to its node.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   void* entity = system ? EntityInstance(*system, handle) : nullptr;
   void* body = entity ? ReadAt<void*>(entity, calls_.offsets.body) : nullptr;
   return body ? ReadAt<void*>(body, calls_.offsets.scene_node) : nullptr;
@@ -343,7 +343,7 @@ std::optional<uint32_t> WorldEntities::OwnerOf(const void* node) const {
 std::expected<std::optional<WorldEntities::Sample>, std::string> WorldEntities::ReadNpc(
     uint32_t handle) const {
   // Sample the NPC if it still lives.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -367,7 +367,7 @@ std::expected<bool, std::string> WorldEntities::SetHealth(uint32_t handle, int32
   if (health <= 0 || max_health < health) {
     return std::unexpected("NPC health is invalid");
   }
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -382,11 +382,11 @@ std::expected<bool, std::string> WorldEntities::SetHealth(uint32_t handle, int32
 }
 
 std::expected<bool, std::string> WorldEntities::Move(
-    uint32_t handle, const std::array<float, 3>& position,
+    uint32_t handle, const std::optional<std::array<float, 3>>& position,
     const std::optional<std::array<float, 3>>& facing,
     const std::optional<std::array<float, 3>>& velocity) {
   // Find the entity if it still exists.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -403,7 +403,9 @@ std::expected<bool, std::string> WorldEntities::Move(
   if (velocity) {
     calls_.set_velocity(entity, velocity->data());
   }
-  calls_.set_origin(entity, position.data());
+  if (position) {
+    calls_.set_origin(entity, position->data());
+  }
   return true;
 }
 

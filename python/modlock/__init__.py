@@ -4292,11 +4292,7 @@ class WorldObject:
     id: int
 
     def move(self, position: Vector, facing: Angles | None = None) -> bool:
-        """move places the object at position, turning it to facing. The
-        physics step pulls a solid model to its new place over one tick, so a
-        model moved each frame strikes physics props such as the Hideout ball
-        with its speed instead of passing through them.
-        """
+        """move moves an object as MoveEntity does. Use MoveEntity."""
         return _call("MoveObject", "MoveObjectRequest", {"object": self, "position": position, "facing": facing}) is not None
 
     def set_text(self, text: str) -> bool:
@@ -4304,36 +4300,30 @@ class WorldObject:
         return _call("SetText", "SetTextRequest", {"object": self, "text": text}) is not None
 
     def set_hidden(self, player: Player, hidden: bool) -> bool:
-        """set_hidden hides the object from one player or shows it again.
-        Other players still see it. A player who leaves sees every object when
-        they return.
+        """set_hidden hides an object from one player or shows it again. Use
+        SetEntityHidden.
         """
         return _call("SetObjectHidden", "SetObjectHiddenRequest", {"object": self, "player": player, "hidden": hidden}) is not None
 
     def show_only_to(self, players: list[int] | None = None) -> bool:
-        """show_only_to sends the object only to the players with the listed
-        server slots; every other client drops it, or never receives it when the
-        call follows its creation in the same frame. With no players no client
-        receives it. The list replaces any earlier one and follows the object
-        when its entity changes. A player who leaves is taken off every list, so
-        whoever joins in their slot does not receive the object. A removed object
-        reaches no client while the engine retires its entity.
+        """show_only_to sends an object only to the listed players. Use
+        ShowEntityOnlyTo.
         """
         return _call("ShowObjectOnlyTo", "ShowObjectOnlyToRequest", {"object": self, "players": players}) is not None
 
     def show_to_all(self) -> bool:
-        """show_to_all sends the object to every player again, undoing
-        ShowObjectOnlyTo.
+        """show_to_all sends an object to every player again. Use
+        ShowEntityToAll.
         """
         return _call("ShowObjectToAll", "ObjectRequest", {"object": self}) is not None
 
     def remove(self) -> bool:
-        """remove takes the object out of the world."""
+        """remove takes an object out of the world. Use RemoveEntity."""
         return _call("RemoveObject", "ObjectRequest", {"object": self}) is not None
 
     def entity(self) -> int | None:
-        """entity returns the entity handle of a model or particle, as traces
-        report it and particle anchors take it.
+        """entity returns the entity handle of a live model, particle or fog
+        box, which is the object's own number. Use that number.
         """
         response = _call("ObjectEntity", "ObjectRequest", {"object": self}, "EntityResponse")
         if response is None:
@@ -4356,10 +4346,8 @@ class Npc:
         return response["state"]
 
     def move(self, position: Vector, facing: Angles | None = None, velocity: Vector | None = None) -> bool:
-        """move places the unit and sets its velocity, which drives its walk
-        animation. It sets the pose without a teleport, which would reset the
-        unit's animation, so a mode can steer its units every frame. It reports
-        false once the unit is gone.
+        """move moves a unit as MoveEntity does. It reports false once the unit
+        is gone. Use MoveEntity.
         """
         response = _call("MoveNpc", "MoveNpcRequest", {"npc": self, "position": position, "facing": facing, "velocity": velocity}, "AliveResponse")
         if response is None:
@@ -4376,8 +4364,8 @@ class Npc:
         return response["alive"]
 
     def remove(self) -> bool:
-        """remove takes a unit the mod spawned out of the world without rewards.
-        It reports false when the unit was already gone.
+        """remove takes a unit the mod spawned out of the world. Use
+        RemoveEntity.
         """
         response = _call("RemoveNpc", "NpcRequest", {"npc": self}, "AliveResponse")
         if response is None:
@@ -4402,9 +4390,7 @@ class Pickup:
         return response["alive"]
 
     def remove(self) -> bool:
-        """remove takes the pickup out of the world. It reports false when a
-        player had collected it.
-        """
+        """remove takes a pickup out of the world. Use RemoveEntity."""
         response = _call("RemovePickup", "PickupRequest", {"pickup": self}, "AliveResponse")
         if response is None:
             return False
@@ -5068,6 +5054,14 @@ _SCHEMA: wire.Schema = {
             wire.Field(4, "text", "string", optional=True),
             wire.Field(5, "vector", "message", optional=True, message="Vec3"),
             wire.Field(6, "color", "fixed32", optional=True),
+        ],
+    ),
+    "SetEntityHiddenRequest": (
+        None,
+        [
+            wire.Field(1, "entity", "uint32"),
+            wire.Field(2, "player", "int32", cls=Player, key="slot"),
+            wire.Field(3, "hidden", "bool"),
         ],
     ),
     "ShowEntityOnlyToRequest": (
@@ -7413,12 +7407,22 @@ def fire_input(entity: int, input: str, value: EntityValue | None = None, activa
 
 def remove_entity(entity: int) -> bool:
     """remove_entity takes an entity the mod created out of the world without
-    rewards. It reports false when the entity was already gone.
+    rewards, whichever call created it. It reports false when the entity was
+    already gone.
     """
     response = _call("RemoveEntity", "EntityRequest", {"entity": entity}, "AliveResponse")
     if response is None:
         return False
     return response["alive"]
+
+
+def set_entity_hidden(entity: int, player: Player, hidden: bool) -> bool:
+    """set_entity_hidden hides an entity the mod created from one player or shows
+    it again. Other players still see it. The rule covers the entities
+    parented to it too. A player who leaves sees every entity when they
+    return.
+    """
+    return _call("SetEntityHidden", "SetEntityHiddenRequest", {"entity": entity, "player": player, "hidden": hidden}) is not None
 
 
 def show_entity_only_to(entity: int, players: list[int] | None = None) -> bool:
@@ -7427,10 +7431,9 @@ def show_entity_only_to(entity: int, players: list[int] | None = None) -> bool:
     it when the call follows its creation in the same frame. With no players
     no client receives it. The list replaces any earlier one. A player who
     leaves is taken off every list, so whoever joins in their slot does not
-    receive the entity. The rule holds for an entity created with
-    TransmitAlways too, but not for entities parented to it, which need their
-    own call. Removing the entity, the world ending or the mod stopping drops
-    the rule.
+    receive the entity. The rule covers the entities parented to it too, and
+    an entity created with TransmitAlways. A removed entity keeps its rule
+    while the engine retires it.
     """
     return _call("ShowEntityOnlyTo", "ShowEntityOnlyToRequest", {"entity": entity, "players": players}) is not None
 
@@ -7572,10 +7575,16 @@ def start_rift(position: Vector) -> bool:
 
 
 def move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool:
-    """move_entity places any entity, such as a projectile, and replaces its
+    """move_entity places any live entity, such as a projectile, and replaces its
     facing and motion when given. Without a position it leaves the entity
     where it is, so a velocity alone steers a body the physics simulates, such
-    as a prop_physics, which carries the motion on against the world.
+    as a prop_physics, which carries the motion on against the world. It fails
+    once the entity is gone. A unit from SpawnNpc moves without the teleport
+    that would reset its animation, and its velocity drives its walk, so a
+    mode can steer its units every frame. The physics step pulls a solid model
+    from CreateModel to its new place over one tick, so a model moved each
+    frame strikes physics props such as the Hideout ball with its speed
+    instead of passing through them.
     """
     return _call("MoveEntity", "MoveEntityRequest", {"entity": entity, "position": position, "facing": facing, "velocity": velocity}) is not None
 

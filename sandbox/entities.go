@@ -9,8 +9,9 @@ package sandbox
 // the first source that reads whole and holds an entity. Names drop the
 // prefab prefix [PR#] that lumps keep, because the game drops it.
 //
-// CreateEntity, RemoveEntity, WriteField and WriteFieldList then change that
-// index the way the host's world does for a mod. A created entity is findable
+// CreateEntity, SpawnNpc, CreatePickup, MoveEntity, RemoveEntity, WriteField
+// and WriteFieldList then change that index the way the host's world does for a
+// mod. A created entity is findable
 // by its designer name and targetname, a field write is what ReadField reads
 // back, and a list such as m_TargetEntities round-trips through ReadFieldList.
 
@@ -30,6 +31,7 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
+	"github.com/paralin/modlock/src/wasm/npcs"
 )
 
 // firstMapEntity is the first map entity handle, past every stand-in pawn
@@ -83,9 +85,6 @@ type mapEntity struct {
 	// lists holds the list fields WriteFieldList replaced, such as
 	// m_TargetEntities, keyed by the field's leaf name.
 	lists map[string]*fieldList
-	// object is the world object this entity backs, or nil for an ordinary
-	// entity. Removing the entity detaches it from that object.
-	object *worldObject
 }
 
 // fieldList is one list field, stored as ReadFieldList returns it.
@@ -262,9 +261,9 @@ func loadEntityFixture(file string) (*entityIndex, error) {
 	return idx, nil
 }
 
-// answerEntityCall handles lookups, field reads and writes, CreateEntity,
-// RemoveEntity and FireInput. It returns nil for a method this file does
-// not answer.
+// answerEntityCall handles lookups, field reads and writes, FireInput, and the
+// calls that create, move, hide and remove an entity, a unit or a pickup. It
+// returns nil for a method this file does not answer.
 func (s *Sandbox) answerEntityCall(build *Build, call *wasm.Call) *wasm.Reply {
 	// Answer the lookups from the index, including entities a mod created.
 	idx := s.entities
@@ -346,7 +345,73 @@ func (s *Sandbox) answerEntityCall(build *Build, call *wasm.Call) *wasm.Reply {
 		if request.UnmarshalVT(call.GetRequest()) != nil {
 			return malformed(method)
 		}
-		return s.removeEntity(build, request)
+		return s.removeEntity(build, request.GetEntity())
+	case "RemoveNpc":
+		request := &npcs.NpcRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.removeEntity(build, request.GetNpc())
+	case "RemovePickup", "PickupPresent":
+		request := &entities.PickupRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		if method == "PickupPresent" {
+			return aliveReply(idx.entity(request.GetPickup()) != nil)
+		}
+		return s.removeEntity(build, request.GetPickup())
+	case "SpawnNpc":
+		request := &npcs.NpcOptions{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.spawnNpc(build, request)
+	case "CreatePickup":
+		request := &entities.CreatePickupRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.createPickup(build, request)
+	case "MoveEntity":
+		request := &entities.MoveEntityRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		if entity := idx.entity(request.GetEntity()); entity != nil {
+			entity.move(request.GetPosition(), request.GetFacing())
+		} else if request.GetEntity() >= firstMapEntity {
+			return &wasm.Reply{Error: "no live entity has that handle"}
+		}
+		return &wasm.Reply{}
+	case "MoveNpc":
+		request := &npcs.MoveNpcRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		entity := idx.entity(request.GetNpc())
+		if entity != nil {
+			entity.move(request.GetPosition(), request.GetFacing())
+		}
+		return aliveReply(entity != nil)
+	case "SetEntityHidden":
+		request := &entities.SetEntityHiddenRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.limitEntity(build, request.GetEntity(), nil)
+	case "ShowEntityOnlyTo":
+		request := &entities.ShowEntityOnlyToRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.limitEntity(build, request.GetEntity(), request.GetPlayers())
+	case "ShowEntityToAll":
+		request := &entities.EntityRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.limitEntity(build, request.GetEntity(), nil)
 	case "FireInput":
 		request := &entities.FireInputRequest{}
 		if request.UnmarshalVT(call.GetRequest()) != nil {
@@ -682,25 +747,92 @@ func (s *Sandbox) createEntity(build *Build, request *entities.EntityOptions) *w
 	if reason := refuseEntityClass(entity.class); reason != "" {
 		return &wasm.Reply{Error: reason}
 	}
-	entity.placeKeys()
-
-	handle := s.liveEntities().add(entity)
-	s.worldOf(build).created[handle] = struct{}{}
+	handle := s.placeEntity(build, placedEntity, entity)
 	data, _ := (&entities.EntityResponse{Entity: handle}).MarshalVT()
 	return &wasm.Reply{Response: data}
 }
 
-// removeEntity takes an entity the calling mod's CreateEntity made out of the
-// index. Any other entity, including one already removed and one another mod
-// created, is refused.
-func (s *Sandbox) removeEntity(build *Build, request *entities.EntityRequest) *wasm.Reply {
-	created := s.worldOf(build).created
-	handle := request.GetEntity()
-	if _, ok := created[handle]; !ok {
+// spawnNpc indexes a unit where the request puts it. The sandbox does not run
+// units, so ReadNpc finds none of them.
+func (s *Sandbox) spawnNpc(build *Build, request *npcs.NpcOptions) *wasm.Reply {
+	reply := s.createEntity(build, &entities.EntityOptions{
+		DesignerName: request.GetClassName(),
+		Subclass:     request.GetUnit(),
+		Team:         request.GetTeam(),
+		Position:     request.GetPosition(),
+		Facing:       request.GetFacing(),
+		Fields:       request.GetFields(),
+	})
+	if reply.GetError() != "" {
+		return reply
+	}
+	created := &entities.EntityResponse{}
+	_ = created.UnmarshalVT(reply.GetResponse())
+	data, _ := (&npcs.NpcResponse{Npc: created.GetEntity()}).MarshalVT()
+	return &wasm.Reply{Response: data}
+}
+
+// createPickup indexes a pickup, which no one collects here.
+func (s *Sandbox) createPickup(build *Build, request *entities.CreatePickupRequest) *wasm.Reply {
+	class := "citadel_item_pickup"
+	if request.GetKind() == entities.PickupKind_PICKUP_KIND_URN {
+		class = "citadel_item_pickup_idol"
+	}
+	reply := s.createEntity(build, &entities.EntityOptions{DesignerName: class, Position: request.GetPosition()})
+	if reply.GetError() != "" {
+		return reply
+	}
+	created := &entities.EntityResponse{}
+	_ = created.UnmarshalVT(reply.GetResponse())
+	data, _ := (&entities.PickupResponse{Pickup: created.GetEntity()}).MarshalVT()
+	return &wasm.Reply{Response: data}
+}
+
+// removeEntity takes an entity the calling mod made out of the index. Any
+// other entity, including one already removed and one another mod made, is
+// refused.
+func (s *Sandbox) removeEntity(build *Build, handle uint32) *wasm.Reply {
+	if _, ok := s.worldOf(build).placed[handle]; !ok {
 		return &wasm.Reply{Error: "the mod did not create the entity"}
 	}
-	delete(created, handle)
-	return aliveReply(s.forgetEntity(handle) != nil)
+	return aliveReply(s.removePlaced(build, handle))
+}
+
+// removePlaced takes an entity the mod made out of its table and the index,
+// and reports whether it was live. The handle is not reused.
+func (s *Sandbox) removePlaced(build *Build, handle uint32) bool {
+	delete(s.worldOf(build).placed, handle)
+	return s.entities.drop(handle) != nil
+}
+
+// limitEntity answers a call that hides an entity from players or shows it to
+// them. The one player here plays no client that would draw it, so the call
+// only checks that the mod made the entity and that every slot is a player's.
+func (s *Sandbox) limitEntity(build *Build, handle uint32, players []int32) *wasm.Reply {
+	if _, ok := s.worldOf(build).placed[handle]; !ok {
+		return &wasm.Reply{Error: "the mod did not create the entity"}
+	}
+	for _, slot := range players {
+		if slot < 0 || slot >= hostPlayerSlots {
+			return &wasm.Reply{Error: "player slot out of range"}
+		}
+	}
+	return &wasm.Reply{}
+}
+
+// hostPlayerSlots is how many player slots a server addresses, past those the
+// sandbox seats.
+const hostPlayerSlots = 64
+
+// move places the entity and turns it, keeping either one that is nil.
+func (entity *mapEntity) move(position *geometry.Vec3, facing *geometry.EulerAngles) {
+	if position != nil {
+		entity.position = copyVec3(position)
+	}
+	if facing != nil {
+		entity.facing = copyAngles(facing)
+	}
+	entity.placeKeys()
 }
 
 // fireInput delivers an input to a live entity. Kill and KillHierarchy take
@@ -718,7 +850,7 @@ func (s *Sandbox) fireInput(request *entities.FireInputRequest) *wasm.Reply {
 		return &wasm.Reply{Error: reason}
 	}
 	if killing(request.GetInput()) {
-		s.forgetEntity(request.GetEntity())
+		s.entities.drop(request.GetEntity())
 	}
 	return aliveReply(true)
 }
@@ -732,16 +864,6 @@ func killing(input string) bool {
 	default:
 		return false
 	}
-}
-
-// forgetEntity drops a live entity from the index and detaches a world
-// object it backs. The handle is not reused.
-func (s *Sandbox) forgetEntity(handle uint32) *mapEntity {
-	entity := s.entities.drop(handle)
-	if entity != nil && entity.object != nil {
-		entity.object.entity = 0
-	}
-	return entity
 }
 
 // drop removes handle from the name and class indexes and leaves its slot

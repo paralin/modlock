@@ -1884,10 +1884,7 @@ func CreateFog(options *FogOptions) (WorldObject, error) {
 	return WorldObject{ID: response.GetObject()}, nil
 }
 
-// Move places the object at position, turning it to facing. The
-// physics step pulls a solid model to its new place over one tick, so a
-// model moved each frame strikes physics props such as the Hideout ball
-// with its speed instead of passing through them.
+// Move moves an object as MoveEntity does. Use MoveEntity.
 func (w WorldObject) Move(position *Vector, facing *Angles) error {
 	return invoke("MoveObject", &objectspb.MoveObjectRequest{Object: w.ID, Position: position, Facing: facing}, nil)
 }
@@ -1897,37 +1894,31 @@ func (w WorldObject) SetText(text string) error {
 	return invoke("SetText", &objectspb.SetTextRequest{Object: w.ID, Text: text}, nil)
 }
 
-// SetHidden hides the object from one player or shows it again.
-// Other players still see it. A player who leaves sees every object when
-// they return.
+// SetHidden hides an object from one player or shows it again. Use
+// SetEntityHidden.
 func (w WorldObject) SetHidden(player Player, hidden bool) error {
 	return invoke("SetObjectHidden", &objectspb.SetObjectHiddenRequest{Object: w.ID, Player: player.Slot(), Hidden: hidden}, nil)
 }
 
-// ShowOnlyTo sends the object only to the players with the listed
-// server slots; every other client drops it, or never receives it when the
-// call follows its creation in the same frame. With no players no client
-// receives it. The list replaces any earlier one and follows the object
-// when its entity changes. A player who leaves is taken off every list, so
-// whoever joins in their slot does not receive the object. A removed object
-// reaches no client while the engine retires its entity.
+// ShowOnlyTo sends an object only to the listed players. Use
+// ShowEntityOnlyTo.
 func (w WorldObject) ShowOnlyTo(players []int32) error {
 	return invoke("ShowObjectOnlyTo", &objectspb.ShowObjectOnlyToRequest{Object: w.ID, Players: players}, nil)
 }
 
-// ShowToAll sends the object to every player again, undoing
-// ShowObjectOnlyTo.
+// ShowToAll sends an object to every player again. Use
+// ShowEntityToAll.
 func (w WorldObject) ShowToAll() error {
 	return invoke("ShowObjectToAll", &objectspb.ObjectRequest{Object: w.ID}, nil)
 }
 
-// Remove takes the object out of the world.
+// Remove takes an object out of the world. Use RemoveEntity.
 func (w WorldObject) Remove() error {
 	return invoke("RemoveObject", &objectspb.ObjectRequest{Object: w.ID}, nil)
 }
 
-// Entity returns the entity handle of a model or particle, as traces
-// report it and particle anchors take it.
+// Entity returns the entity handle of a live model, particle or fog
+// box, which is the object's own number. Use that number.
 func (w WorldObject) Entity() (uint32, error) {
 	request := &objectspb.ObjectRequest{Object: w.ID}
 	response := &entitiespb.EntityResponse{}
@@ -2078,7 +2069,8 @@ func FireInput(entity uint32, input string, value any, activator *uint32) (bool,
 }
 
 // RemoveEntity takes an entity the mod created out of the world without
-// rewards. It reports false when the entity was already gone.
+// rewards, whichever call created it. It reports false when the entity was
+// already gone.
 func RemoveEntity(entity uint32) (bool, error) {
 	request := &entitiespb.EntityRequest{Entity: entity}
 	response := &entitiespb.AliveResponse{}
@@ -2088,15 +2080,22 @@ func RemoveEntity(entity uint32) (bool, error) {
 	return response.GetAlive(), nil
 }
 
+// SetEntityHidden hides an entity the mod created from one player or shows
+// it again. Other players still see it. The rule covers the entities
+// parented to it too. A player who leaves sees every entity when they
+// return.
+func SetEntityHidden(entity uint32, player Player, hidden bool) error {
+	return invoke("SetEntityHidden", &entitiespb.SetEntityHiddenRequest{Entity: entity, Player: player.Slot(), Hidden: hidden}, nil)
+}
+
 // ShowEntityOnlyTo sends an entity the mod created only to the players with
 // the listed server slots; every other client drops it, or never receives
 // it when the call follows its creation in the same frame. With no players
 // no client receives it. The list replaces any earlier one. A player who
 // leaves is taken off every list, so whoever joins in their slot does not
-// receive the entity. The rule holds for an entity created with
-// TransmitAlways too, but not for entities parented to it, which need their
-// own call. Removing the entity, the world ending or the mod stopping drops
-// the rule.
+// receive the entity. The rule covers the entities parented to it too, and
+// an entity created with TransmitAlways. A removed entity keeps its rule
+// while the engine retires it.
 func ShowEntityOnlyTo(entity uint32, players []int32) error {
 	return invoke("ShowEntityOnlyTo", &entitiespb.ShowEntityOnlyToRequest{Entity: entity, Players: players}, nil)
 }
@@ -2129,10 +2128,8 @@ func (n Npc) Read() (*NpcState, error) {
 	return response.GetState(), nil
 }
 
-// Move places the unit and sets its velocity, which drives its walk
-// animation. It sets the pose without a teleport, which would reset the
-// unit's animation, so a mode can steer its units every frame. It reports
-// false once the unit is gone.
+// Move moves a unit as MoveEntity does. It reports false once the unit
+// is gone. Use MoveEntity.
 func (n Npc) Move(position *Vector, facing *Angles, velocity *Vector) (bool, error) {
 	request := &npcspb.MoveNpcRequest{Npc: n.Entity, Position: position, Facing: facing, Velocity: velocity}
 	response := &entitiespb.AliveResponse{}
@@ -2153,8 +2150,8 @@ func (n Npc) SetHealth(health int32, maxHealth *int32) (bool, error) {
 	return response.GetAlive(), nil
 }
 
-// Remove takes a unit the mod spawned out of the world without rewards.
-// It reports false when the unit was already gone.
+// Remove takes a unit the mod spawned out of the world. Use
+// RemoveEntity.
 func (n Npc) Remove() (bool, error) {
 	request := &npcspb.NpcRequest{Npc: n.Entity}
 	response := &entitiespb.AliveResponse{}
@@ -2186,8 +2183,7 @@ func (p Pickup) Present() (bool, error) {
 	return response.GetAlive(), nil
 }
 
-// Remove takes the pickup out of the world. It reports false when a
-// player had collected it.
+// Remove takes a pickup out of the world. Use RemoveEntity.
 func (p Pickup) Remove() (bool, error) {
 	request := &entitiespb.PickupRequest{Pickup: p.Entity}
 	response := &entitiespb.AliveResponse{}
@@ -2303,10 +2299,16 @@ func StartRift(position *Vector) error {
 	return invoke("StartRift", &wasmpb.StartRiftRequest{Position: position}, nil)
 }
 
-// MoveEntity places any entity, such as a projectile, and replaces its
+// MoveEntity places any live entity, such as a projectile, and replaces its
 // facing and motion when given. Without a position it leaves the entity
 // where it is, so a velocity alone steers a body the physics simulates, such
-// as a prop_physics, which carries the motion on against the world.
+// as a prop_physics, which carries the motion on against the world. It fails
+// once the entity is gone. A unit from SpawnNpc moves without the teleport
+// that would reset its animation, and its velocity drives its walk, so a
+// mode can steer its units every frame. The physics step pulls a solid model
+// from CreateModel to its new place over one tick, so a model moved each
+// frame strikes physics props such as the Hideout ball with its speed
+// instead of passing through them.
 func MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error {
 	return invoke("MoveEntity", &entitiespb.MoveEntityRequest{Entity: entity, Position: position, Facing: facing, Velocity: velocity}, nil)
 }

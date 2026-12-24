@@ -7,6 +7,7 @@
 *.gen.ts linguist-generated
 *.gen.h linguist-generated
 js/src/entities.ts linguist-generated
+tests/wasm/entities-previous/build/mod.js linguist-generated
 mod/entity/entity.go linguist-generated
 luau/modlock/init.luau linguist-generated
 python/modlock/__init__.py linguist-generated

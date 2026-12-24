@@ -1,9 +1,11 @@
 #include "modlock/render/world_text_game_factory.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 #include "modlock/gameinterop/entity_abi.h"
 
@@ -15,15 +17,23 @@ using gameinterop::InteropTraceEnabled;
 
 constexpr size_t kMaxTraceFailures = 32;
 
-// PlaceEntity teleports a world-text entity to origin with angles and no motion.
-void PlaceEntity(void* entity, const modlock::geometry::Vec3& origin,
-                 const modlock::geometry::EulerAngles& angles) {
-  gameinterop::TeleportEntity(entity,
-                              {static_cast<float>(origin.x()), static_cast<float>(origin.y()),
-                               static_cast<float>(origin.z())},
-                              {static_cast<float>(angles.pitch()), static_cast<float>(angles.yaw()),
-                               static_cast<float>(angles.roll())},
-                              {});
+// PlaceEntity teleports a world-text entity to origin with angles and no
+// motion, keeping either one that is absent.
+void PlaceEntity(void* entity, const std::optional<modlock::geometry::Vec3>& origin,
+                 const std::optional<modlock::geometry::EulerAngles>& angles) {
+  std::array<float, 3> position{};
+  if (origin) {
+    position = {static_cast<float>(origin->x()), static_cast<float>(origin->y()),
+                static_cast<float>(origin->z())};
+  }
+  std::array<float, 3> rotation{};
+  if (angles) {
+    rotation = {static_cast<float>(angles->pitch()), static_cast<float>(angles->yaw()),
+                static_cast<float>(angles->roll())};
+  }
+  constexpr std::array<float, 3> still{};
+  gameinterop::TeleportEntity(entity, origin ? position.data() : nullptr,
+                              angles ? rotation.data() : nullptr, still.data());
 }
 
 using CreateEntityByNameFn = void* (*)(void*, const char*, int);
@@ -141,15 +151,15 @@ class GameWorldTextEntity final : public WorldTextEntity {
     message_ = std::string(message);
   }
 
-  void SetOrigin(const modlock::geometry::Vec3& position,
-                 const modlock::geometry::EulerAngles& angles) override {
+  void SetOrigin(const std::optional<modlock::geometry::Vec3>& position,
+                 const std::optional<modlock::geometry::EulerAngles>& angles) override {
     void* entity = entity_.Get();
-    if (entity == nullptr) {
+    if (entity == nullptr || (!position && !angles)) {
       return;
     }
-    PlaceEntity(entity, position, Placed(angles));
-    origin_ = position;
-    angles_ = angles;
+    PlaceEntity(entity, position, angles ? std::optional(Placed(*angles)) : std::nullopt);
+    origin_ = position.value_or(origin_);
+    angles_ = angles.value_or(angles_);
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }

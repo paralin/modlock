@@ -4506,32 +4506,23 @@ modlock.Player = Player
 export type WorldObject = {
 	-- id identifies the object among the mod's objects.
 	id: number,
-	-- move places the object at position, turning it to facing. The
-	-- physics step pulls a solid model to its new place over one tick, so a
-	-- model moved each frame strikes physics props such as the Hideout ball
-	-- with its speed instead of passing through them.
+	-- move moves an object as MoveEntity does. Use MoveEntity.
 	move: (self: WorldObject, position: Vector, facing: Angles?) -> boolean,
 	-- setText replaces a text object's words.
 	setText: (self: WorldObject, text: string) -> boolean,
-	-- setHidden hides the object from one player or shows it again.
-	-- Other players still see it. A player who leaves sees every object when
-	-- they return.
+	-- setHidden hides an object from one player or shows it again. Use
+	-- SetEntityHidden.
 	setHidden: (self: WorldObject, player: Player, hidden: boolean) -> boolean,
-	-- showOnlyTo sends the object only to the players with the listed
-	-- server slots; every other client drops it, or never receives it when the
-	-- call follows its creation in the same frame. With no players no client
-	-- receives it. The list replaces any earlier one and follows the object
-	-- when its entity changes. A player who leaves is taken off every list, so
-	-- whoever joins in their slot does not receive the object. A removed object
-	-- reaches no client while the engine retires its entity.
+	-- showOnlyTo sends an object only to the listed players. Use
+	-- ShowEntityOnlyTo.
 	showOnlyTo: (self: WorldObject, players: { number }?) -> boolean,
-	-- showToAll sends the object to every player again, undoing
-	-- ShowObjectOnlyTo.
+	-- showToAll sends an object to every player again. Use
+	-- ShowEntityToAll.
 	showToAll: (self: WorldObject) -> boolean,
-	-- remove takes the object out of the world.
+	-- remove takes an object out of the world. Use RemoveEntity.
 	remove: (self: WorldObject) -> boolean,
-	-- entity returns the entity handle of a model or particle, as traces
-	-- report it and particle anchors take it.
+	-- entity returns the entity handle of a live model, particle or fog
+	-- box, which is the object's own number. Use that number.
 	entity: (self: WorldObject) -> number?,
 }
 local WorldObject = {}
@@ -4542,10 +4533,7 @@ function WorldObject.new(id: number): WorldObject
 	return setmetatable({ id = id }, WorldObject) :: any
 end
 
--- move places the object at position, turning it to facing. The
--- physics step pulls a solid model to its new place over one tick, so a
--- model moved each frame strikes physics props such as the Hideout ball
--- with its speed instead of passing through them.
+-- move moves an object as MoveEntity does. Use MoveEntity.
 function WorldObject.move(self: WorldObject, position: Vector, facing: Angles?): boolean
 	return call("MoveObject", "MoveObjectRequest", { object = self, position = position, facing = facing }) ~= nil
 end
@@ -4555,37 +4543,31 @@ function WorldObject.setText(self: WorldObject, text: string): boolean
 	return call("SetText", "SetTextRequest", { object = self, text = text }) ~= nil
 end
 
--- setHidden hides the object from one player or shows it again.
--- Other players still see it. A player who leaves sees every object when
--- they return.
+-- setHidden hides an object from one player or shows it again. Use
+-- SetEntityHidden.
 function WorldObject.setHidden(self: WorldObject, player: Player, hidden: boolean): boolean
 	return call("SetObjectHidden", "SetObjectHiddenRequest", { object = self, player = player, hidden = hidden }) ~= nil
 end
 
--- showOnlyTo sends the object only to the players with the listed
--- server slots; every other client drops it, or never receives it when the
--- call follows its creation in the same frame. With no players no client
--- receives it. The list replaces any earlier one and follows the object
--- when its entity changes. A player who leaves is taken off every list, so
--- whoever joins in their slot does not receive the object. A removed object
--- reaches no client while the engine retires its entity.
+-- showOnlyTo sends an object only to the listed players. Use
+-- ShowEntityOnlyTo.
 function WorldObject.showOnlyTo(self: WorldObject, players: { number }?): boolean
 	return call("ShowObjectOnlyTo", "ShowObjectOnlyToRequest", { object = self, players = players }) ~= nil
 end
 
--- showToAll sends the object to every player again, undoing
--- ShowObjectOnlyTo.
+-- showToAll sends an object to every player again. Use
+-- ShowEntityToAll.
 function WorldObject.showToAll(self: WorldObject): boolean
 	return call("ShowObjectToAll", "ObjectRequest", { object = self }) ~= nil
 end
 
--- remove takes the object out of the world.
+-- remove takes an object out of the world. Use RemoveEntity.
 function WorldObject.remove(self: WorldObject): boolean
 	return call("RemoveObject", "ObjectRequest", { object = self }) ~= nil
 end
 
--- entity returns the entity handle of a model or particle, as traces
--- report it and particle anchors take it.
+-- entity returns the entity handle of a live model, particle or fog
+-- box, which is the object's own number. Use that number.
 function WorldObject.entity(self: WorldObject): number?
 	local response = call("ObjectEntity", "ObjectRequest", { object = self }, "EntityResponse")
 	if response == nil then
@@ -4602,16 +4584,14 @@ export type Npc = {
 	entity: number,
 	-- read returns the unit's state, or nothing once it is gone.
 	read: (self: Npc) -> NpcState?,
-	-- move places the unit and sets its velocity, which drives its walk
-	-- animation. It sets the pose without a teleport, which would reset the
-	-- unit's animation, so a mode can steer its units every frame. It reports
-	-- false once the unit is gone.
+	-- move moves a unit as MoveEntity does. It reports false once the unit
+	-- is gone. Use MoveEntity.
 	move: (self: Npc, position: Vector, facing: Angles?, velocity: Vector?) -> boolean,
 	-- setHealth sets the unit's health, and its maximum when given. It
 	-- reports false once the unit is gone.
 	setHealth: (self: Npc, health: number, maxHealth: number?) -> boolean,
-	-- remove takes a unit the mod spawned out of the world without rewards.
-	-- It reports false when the unit was already gone.
+	-- remove takes a unit the mod spawned out of the world. Use
+	-- RemoveEntity.
 	remove: (self: Npc) -> boolean,
 }
 local Npc = {}
@@ -4631,10 +4611,8 @@ function Npc.read(self: Npc): NpcState?
 	return response.state
 end
 
--- move places the unit and sets its velocity, which drives its walk
--- animation. It sets the pose without a teleport, which would reset the
--- unit's animation, so a mode can steer its units every frame. It reports
--- false once the unit is gone.
+-- move moves a unit as MoveEntity does. It reports false once the unit
+-- is gone. Use MoveEntity.
 function Npc.move(self: Npc, position: Vector, facing: Angles?, velocity: Vector?): boolean
 	local response = call("MoveNpc", "MoveNpcRequest", { npc = self, position = position, facing = facing, velocity = velocity }, "AliveResponse")
 	if response == nil then
@@ -4653,8 +4631,8 @@ function Npc.setHealth(self: Npc, health: number, maxHealth: number?): boolean
 	return response.alive
 end
 
--- remove takes a unit the mod spawned out of the world without rewards.
--- It reports false when the unit was already gone.
+-- remove takes a unit the mod spawned out of the world. Use
+-- RemoveEntity.
 function Npc.remove(self: Npc): boolean
 	local response = call("RemoveNpc", "NpcRequest", { npc = self }, "AliveResponse")
 	if response == nil then
@@ -4672,8 +4650,7 @@ export type Pickup = {
 	-- present reports whether the pickup still lies in the world,
 	-- uncollected.
 	present: (self: Pickup) -> boolean,
-	-- remove takes the pickup out of the world. It reports false when a
-	-- player had collected it.
+	-- remove takes a pickup out of the world. Use RemoveEntity.
 	remove: (self: Pickup) -> boolean,
 }
 local Pickup = {}
@@ -4694,8 +4671,7 @@ function Pickup.present(self: Pickup): boolean
 	return response.alive
 end
 
--- remove takes the pickup out of the world. It reports false when a
--- player had collected it.
+-- remove takes a pickup out of the world. Use RemoveEntity.
 function Pickup.remove(self: Pickup): boolean
 	local response = call("RemovePickup", "PickupRequest", { pickup = self }, "AliveResponse")
 	if response == nil then
@@ -5424,6 +5400,11 @@ schema.EntityValue = {
 	{ number = 4, name = "text", kind = "string", optional = true },
 	{ number = 5, name = "vector", kind = "message", optional = true, message = "Vec3" },
 	{ number = 6, name = "color", kind = "fixed32", optional = true },
+}
+schema.SetEntityHiddenRequest = {
+	{ number = 1, name = "entity", kind = "uint32" },
+	{ number = 2, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 3, name = "hidden", kind = "bool" },
 }
 schema.ShowEntityOnlyToRequest = {
 	{ number = 1, name = "entity", kind = "uint32" },
@@ -7095,7 +7076,8 @@ function modlock.fireInput(entity: number, input: string, value: EntityValue?, a
 end
 
 -- removeEntity takes an entity the mod created out of the world without
--- rewards. It reports false when the entity was already gone.
+-- rewards, whichever call created it. It reports false when the entity was
+-- already gone.
 function modlock.removeEntity(entity: number): boolean
 	local response = call("RemoveEntity", "EntityRequest", { entity = entity }, "AliveResponse")
 	if response == nil then
@@ -7104,15 +7086,22 @@ function modlock.removeEntity(entity: number): boolean
 	return response.alive
 end
 
+-- setEntityHidden hides an entity the mod created from one player or shows
+-- it again. Other players still see it. The rule covers the entities
+-- parented to it too. A player who leaves sees every entity when they
+-- return.
+function modlock.setEntityHidden(entity: number, player: Player, hidden: boolean): boolean
+	return call("SetEntityHidden", "SetEntityHiddenRequest", { entity = entity, player = player, hidden = hidden }) ~= nil
+end
+
 -- showEntityOnlyTo sends an entity the mod created only to the players with
 -- the listed server slots; every other client drops it, or never receives
 -- it when the call follows its creation in the same frame. With no players
 -- no client receives it. The list replaces any earlier one. A player who
 -- leaves is taken off every list, so whoever joins in their slot does not
--- receive the entity. The rule holds for an entity created with
--- TransmitAlways too, but not for entities parented to it, which need their
--- own call. Removing the entity, the world ending or the mod stopping drops
--- the rule.
+-- receive the entity. The rule covers the entities parented to it too, and
+-- an entity created with TransmitAlways. A removed entity keeps its rule
+-- while the engine retires it.
 function modlock.showEntityOnlyTo(entity: number, players: { number }?): boolean
 	return call("ShowEntityOnlyTo", "ShowEntityOnlyToRequest", { entity = entity, players = players }) ~= nil
 end
@@ -7248,10 +7237,16 @@ function modlock.startRift(position: Vector): boolean
 	return call("StartRift", "StartRiftRequest", { position = position }) ~= nil
 end
 
--- moveEntity places any entity, such as a projectile, and replaces its
+-- moveEntity places any live entity, such as a projectile, and replaces its
 -- facing and motion when given. Without a position it leaves the entity
 -- where it is, so a velocity alone steers a body the physics simulates, such
--- as a prop_physics, which carries the motion on against the world.
+-- as a prop_physics, which carries the motion on against the world. It fails
+-- once the entity is gone. A unit from SpawnNpc moves without the teleport
+-- that would reset its animation, and its velocity drives its walk, so a
+-- mode can steer its units every frame. The physics step pulls a solid model
+-- from CreateModel to its new place over one tick, so a model moved each
+-- frame strikes physics props such as the Hideout ball with its speed
+-- instead of passing through them.
 function modlock.moveEntity(entity: number, position: Vector?, facing: Angles?, velocity: Vector?): boolean
 	return call("MoveEntity", "MoveEntityRequest", { entity = entity, position = position, facing = facing, velocity = velocity }) ~= nil
 end

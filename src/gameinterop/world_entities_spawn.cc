@@ -220,7 +220,7 @@ std::expected<bool, std::string> WorldEntities::FireInput(uint32_t handle, const
                                                           const std::optional<EntityValue>& value,
                                                           std::optional<uint32_t> activator) {
   // Find the entity and its activator.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -275,7 +275,7 @@ std::expected<bool, std::string> WorldEntities::TransmitAlways(uint32_t handle) 
   // kTransmitAlways is the transmit state that sends an entity to every
   // client.
   constexpr uint32_t kTransmitAlways = 4;
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -297,7 +297,7 @@ std::expected<bool, std::string> WorldEntities::TransmitAlways(uint32_t handle) 
 
 std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
   // Remove the entity if it still exists.
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
   }
@@ -310,7 +310,7 @@ std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
 }
 
 void WorldEntities::FinishSpawns() {
-  auto system = ResolveLiveEntitySystem();
+  auto system = calls_.entity_system();
   if (!system) {
     return;
   }

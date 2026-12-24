@@ -18,59 +18,52 @@ std::expected<uint64_t, std::string> Visibility::Audience(
   return slots;
 }
 
-void Visibility::Unhide(int32_t slot, uint32_t object) {
+void Visibility::Unhide(int32_t slot, uint32_t entity) {
   auto hidden = hidden_.find(slot);
   if (hidden == hidden_.end()) {
     return;
   }
-  hidden->second.erase(object);
+  hidden->second.erase(entity);
   if (hidden->second.empty()) {
     hidden_.erase(hidden);
   }
 }
 
-void Visibility::RemoveObject(uint32_t object, std::optional<uint32_t> entity) {
-  // Keep each retiring entity hidden from the same players who could not see
-  // the object, without withholding it from clients that already hold it.
-  bool restricted = false;
+void Visibility::Remove(uint32_t entity) {
+  // Take the entity's limits out, collecting the players they allow.
+  const auto current = Current(entity);
+  replaced_.erase(entity);
+  bool limited = false;
   uint64_t allowed = ~uint64_t{0};
-  if (const auto audience = object_audiences_.find(object); audience != object_audiences_.end()) {
-    restricted = true;
-    allowed &= audience->second;
-    object_audiences_.erase(audience);
+  if (const auto audience = audiences_.find(entity); audience != audiences_.end()) {
+    limited = true;
+    allowed = audience->second;
+    audiences_.erase(audience);
   }
   for (auto it = hidden_.begin(); it != hidden_.end();) {
-    if (it->second.erase(object) != 0) {
-      restricted = true;
+    if (it->second.erase(entity) != 0) {
+      limited = true;
       if (gameinterop::IsPlayerSlot(it->first)) {
         allowed &= ~(uint64_t{1} << it->first);
       }
     }
-    if (it->second.empty()) {
-      it = hidden_.erase(it);
-    } else {
-      ++it;
-    }
+    it = it->second.empty() ? hidden_.erase(it) : std::next(it);
   }
-  if (restricted && entity) {
-    const auto [entry, added] = audiences_.try_emplace(*entity, allowed);
-    if (!added) {
-      entry->second &= allowed;
-    }
+
+  // Keep them as one audience on the entity that retires.
+  if (limited && current) {
+    audiences_[*current] = allowed;
   }
 }
 
 void Visibility::Leave(int32_t slot) {
-  // Show the slot every object, and take its bit out of every audience.
+  // Show the slot every entity, and take its bit out of every audience.
   hidden_.erase(slot);
   if (!gameinterop::IsPlayerSlot(slot)) {
     return;
   }
   const uint64_t bit = uint64_t{1} << slot;
   for (auto& [entity, slots] : audiences_) {
-    slots &= ~bit;
-  }
-  for (auto& [object, slots] : object_audiences_) {
     slots &= ~bit;
   }
 }

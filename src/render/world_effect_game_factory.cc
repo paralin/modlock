@@ -112,12 +112,22 @@ class GameWorldEffect final : public WorldParticle {
 
   ~GameWorldEffect() override { Remove(); }
 
-  void Move(const modlock::geometry::Vec3& origin,
+  void Move(const std::optional<geometry::Vec3>& origin,
             const std::optional<std::array<float, 3>>& angles) override {
-    if (!entity_.Get()) {
+    // A move places it as Transform does.
+    void* entity = entity_.Get();
+    if (origin) {
+      (void)Transform(*origin, angles.value_or(settings_.angles));
       return;
     }
-    (void)Transform(origin, angles.value_or(settings_.angles));
+
+    // Turning it alone leaves a particle that follows a parent in place.
+    if (entity && angles &&
+        std::ranges::all_of(*angles, [](float v) { return std::isfinite(v); })) {
+      constexpr std::array<float, 3> still{};
+      gameinterop::TeleportEntity(entity, nullptr, angles->data(), still.data());
+      settings_.angles = *angles;
+    }
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }
@@ -377,18 +387,23 @@ class GameWorldEntity final : public WorldEffect {
 
   ~GameWorldEntity() override { Remove(); }
 
-  void Move(const geometry::Vec3& origin,
+  void Move(const std::optional<geometry::Vec3>& origin,
             const std::optional<std::array<float, 3>>& angles) override {
+    // Only a live entity given a place or a turn moves.
     void* entity = entity_.Get();
-    if (!entity) {
+    if (!entity || (!origin && !angles)) {
       return;
     }
     if (angles) {
       angles_ = *angles;
     }
-    const float position[] = {static_cast<float>(origin.x()), static_cast<float>(origin.y()),
-                              static_cast<float>(origin.z())};
-    factory_.calls_.set_abs_origin(entity, position);
+
+    // Set its pose without a teleport, so a solid model strikes what it meets.
+    if (origin) {
+      const float position[] = {static_cast<float>(origin->x()), static_cast<float>(origin->y()),
+                                static_cast<float>(origin->z())};
+      factory_.calls_.set_abs_origin(entity, position);
+    }
     factory_.calls_.set_abs_angles(entity, angles_.data());
   }
 

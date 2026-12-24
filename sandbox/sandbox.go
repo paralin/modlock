@@ -592,9 +592,12 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 	case "Teleport", "MovePlayer", "WatchMovement":
 		return s.answerWorldCall(call)
 	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField",
-		"ReadFieldList", "WriteField", "WriteFieldList", "CreateEntity", "RemoveEntity", "FireInput":
+		"ReadFieldList", "WriteField", "WriteFieldList", "CreateEntity", "SpawnNpc", "CreatePickup", "PickupPresent",
+		"MoveEntity", "MoveNpc", "RemoveEntity", "RemoveNpc", "RemovePickup", "SetEntityHidden", "ShowEntityOnlyTo",
+		"ShowEntityToAll", "FireInput":
 		return s.answerEntityCall(build, call)
-	case "CreateModel", "CreateText", "CreateParticle", "CreateFog", "MoveObject", "SetText", "RemoveObject", "ObjectEntity":
+	case "CreateModel", "CreateText", "CreateParticle", "CreateFog", "MoveObject", "SetText", "SetObjectHidden",
+		"ShowObjectOnlyTo", "ShowObjectToAll", "RemoveObject", "ObjectEntity":
 		return s.answerObjectCall(build, call)
 	case "PlayerSetting":
 		request := &settingspb.PlayerSettingRequest{}

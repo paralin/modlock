@@ -216,42 +216,33 @@ class WorldCalls {
   virtual std::expected<objects::ObjectResponse, std::string> CreateFog(
       const objects::FogOptions& request) = 0;
 
-  // MoveObject places the object at position, turning it to facing. The
-  // physics step pulls a solid model to its new place over one tick, so a
-  // model moved each frame strikes physics props such as the Hideout ball
-  // with its speed instead of passing through them.
+  // MoveObject moves an object as MoveEntity does. Use MoveEntity.
   virtual std::expected<void, std::string> MoveObject(
       const objects::MoveObjectRequest& request) = 0;
 
   // SetText replaces a text object's words.
   virtual std::expected<void, std::string> SetText(const objects::SetTextRequest& request) = 0;
 
-  // SetObjectHidden hides the object from one player or shows it again.
-  // Other players still see it. A player who leaves sees every object when
-  // they return.
+  // SetObjectHidden hides an object from one player or shows it again. Use
+  // SetEntityHidden.
   virtual std::expected<void, std::string> SetObjectHidden(
       const objects::SetObjectHiddenRequest& request) = 0;
 
-  // ShowObjectOnlyTo sends the object only to the players with the listed
-  // server slots; every other client drops it, or never receives it when the
-  // call follows its creation in the same frame. With no players no client
-  // receives it. The list replaces any earlier one and follows the object
-  // when its entity changes. A player who leaves is taken off every list, so
-  // whoever joins in their slot does not receive the object. A removed object
-  // reaches no client while the engine retires its entity.
+  // ShowObjectOnlyTo sends an object only to the listed players. Use
+  // ShowEntityOnlyTo.
   virtual std::expected<void, std::string> ShowObjectOnlyTo(
       const objects::ShowObjectOnlyToRequest& request) = 0;
 
-  // ShowObjectToAll sends the object to every player again, undoing
-  // ShowObjectOnlyTo.
+  // ShowObjectToAll sends an object to every player again. Use
+  // ShowEntityToAll.
   virtual std::expected<void, std::string> ShowObjectToAll(
       const objects::ObjectRequest& request) = 0;
 
-  // RemoveObject takes the object out of the world.
+  // RemoveObject takes an object out of the world. Use RemoveEntity.
   virtual std::expected<void, std::string> RemoveObject(const objects::ObjectRequest& request) = 0;
 
-  // ObjectEntity returns the entity handle of a model or particle, as traces
-  // report it and particle anchors take it.
+  // ObjectEntity returns the entity handle of a live model, particle or fog
+  // box, which is the object's own number. Use that number.
   virtual std::expected<entities::EntityResponse, std::string> ObjectEntity(
       const objects::ObjectRequest& request) = 0;
 
@@ -283,19 +274,26 @@ class WorldCalls {
       const entities::FireInputRequest& request) = 0;
 
   // RemoveEntity takes an entity the mod created out of the world without
-  // rewards. It reports false when the entity was already gone.
+  // rewards, whichever call created it. It reports false when the entity was
+  // already gone.
   virtual std::expected<entities::AliveResponse, std::string> RemoveEntity(
       const entities::EntityRequest& request) = 0;
+
+  // SetEntityHidden hides an entity the mod created from one player or shows
+  // it again. Other players still see it. The rule covers the entities
+  // parented to it too. A player who leaves sees every entity when they
+  // return.
+  virtual std::expected<void, std::string> SetEntityHidden(
+      const entities::SetEntityHiddenRequest& request) = 0;
 
   // ShowEntityOnlyTo sends an entity the mod created only to the players with
   // the listed server slots; every other client drops it, or never receives
   // it when the call follows its creation in the same frame. With no players
   // no client receives it. The list replaces any earlier one. A player who
   // leaves is taken off every list, so whoever joins in their slot does not
-  // receive the entity. The rule holds for an entity created with
-  // TransmitAlways too, but not for entities parented to it, which need their
-  // own call. Removing the entity, the world ending or the mod stopping drops
-  // the rule.
+  // receive the entity. The rule covers the entities parented to it too, and
+  // an entity created with TransmitAlways. A removed entity keeps its rule
+  // while the engine retires it.
   virtual std::expected<void, std::string> ShowEntityOnlyTo(
       const entities::ShowEntityOnlyToRequest& request) = 0;
 
@@ -315,10 +313,8 @@ class WorldCalls {
   virtual std::expected<npcs::NpcStateResponse, std::string> ReadNpc(
       const npcs::NpcRequest& request) = 0;
 
-  // MoveNpc places the unit and sets its velocity, which drives its walk
-  // animation. It sets the pose without a teleport, which would reset the
-  // unit's animation, so a mode can steer its units every frame. It reports
-  // false once the unit is gone.
+  // MoveNpc moves a unit as MoveEntity does. It reports false once the unit
+  // is gone. Use MoveEntity.
   virtual std::expected<entities::AliveResponse, std::string> MoveNpc(
       const npcs::MoveNpcRequest& request) = 0;
 
@@ -327,8 +323,8 @@ class WorldCalls {
   virtual std::expected<entities::AliveResponse, std::string> SetNpcHealth(
       const npcs::SetNpcHealthRequest& request) = 0;
 
-  // RemoveNpc takes a unit the mod spawned out of the world without rewards.
-  // It reports false when the unit was already gone.
+  // RemoveNpc takes a unit the mod spawned out of the world. Use
+  // RemoveEntity.
   virtual std::expected<entities::AliveResponse, std::string> RemoveNpc(
       const npcs::NpcRequest& request) = 0;
 
@@ -342,8 +338,7 @@ class WorldCalls {
   virtual std::expected<entities::AliveResponse, std::string> PickupPresent(
       const entities::PickupRequest& request) = 0;
 
-  // RemovePickup takes the pickup out of the world. It reports false when a
-  // player had collected it.
+  // RemovePickup takes a pickup out of the world. Use RemoveEntity.
   virtual std::expected<entities::AliveResponse, std::string> RemovePickup(
       const entities::PickupRequest& request) = 0;
 
@@ -366,10 +361,16 @@ class WorldCalls {
   // guardians and walkers, so a mode can use the map as an arena.
   virtual std::expected<void, std::string> ClearMap() = 0;
 
-  // MoveEntity places any entity, such as a projectile, and replaces its
+  // MoveEntity places any live entity, such as a projectile, and replaces its
   // facing and motion when given. Without a position it leaves the entity
   // where it is, so a velocity alone steers a body the physics simulates, such
-  // as a prop_physics, which carries the motion on against the world.
+  // as a prop_physics, which carries the motion on against the world. It fails
+  // once the entity is gone. A unit from SpawnNpc moves without the teleport
+  // that would reset its animation, and its velocity drives its walk, so a
+  // mode can steer its units every frame. The physics step pulls a solid model
+  // from CreateModel to its new place over one tick, so a model moved each
+  // frame strikes physics props such as the Hideout ball with its speed
+  // instead of passing through them.
   virtual std::expected<void, std::string> MoveEntity(
       const entities::MoveEntityRequest& request) = 0;
 
@@ -1430,6 +1431,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the RemoveEntity request is malformed");
          }
          return detail::Answer(calls.world->RemoveEntity(request));
+       }},
+      {"SetEntityHidden",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.world == nullptr) {
+           return detail::Absent(calls.absent, "SetEntityHidden");
+         }
+         entities::SetEntityHiddenRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the SetEntityHidden request is malformed");
+         }
+         return detail::Answer(calls.world->SetEntityHidden(request));
        }},
       {"ShowEntityOnlyTo",
        [](const HostCalls& calls, const std::string& bytes) {

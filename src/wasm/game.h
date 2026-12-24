@@ -83,6 +83,12 @@ class Game;
 // once one loads. Everything runs on the engine thread.
 class GameServices {
  public:
+  GameServices() = default;
+  virtual ~GameServices() = default;
+
+  GameServices(const GameServices&) = delete;
+  GameServices& operator=(const GameServices&) = delete;
+
   // Server returns the engine server, for console commands and the clock.
   std::expected<const gameinterop::EngineServer*, std::string> Server();
 
@@ -179,7 +185,11 @@ class GameServices {
   std::expected<const gameinterop::ModuleImage*, std::string> Image();
   std::expected<void*, std::string> Schema();
   std::expected<const gameinterop::HeroDefinitions*, std::string> Heroes();
-  std::expected<const gameinterop::WorldEntities::Calls*, std::string> EntityCalls();
+  // EntitySystem returns the loaded world's entity list. What a World places
+  // through is virtual, from here to Transmit, so a test can stand in for the
+  // game.
+  virtual std::expected<void*, std::string> EntitySystem();
+  virtual std::expected<const gameinterop::WorldEntities::Calls*, std::string> EntityCalls();
   std::expected<const gameinterop::PlayerSelectionCalls*, std::string> Selection();
   std::expected<const gameinterop::AbilityDefinitions*, std::string> Abilities();
   std::expected<const gameinterop::AbilityModifier::Calls*, std::string> ModifierCalls();
@@ -204,19 +214,19 @@ class GameServices {
   // DisableRelations restores the stock team relations, if Relations
   // installed them.
   void DisableRelations();
-  std::expected<render::WorldTextGameFactory*, std::string> Text();
-  std::expected<render::WorldEffectGameFactory*, std::string> Effects();
+  virtual std::expected<render::WorldTextGameFactory*, std::string> Text();
+  virtual std::expected<render::WorldEffectGameFactory*, std::string> Effects();
 
   // SweepEffects lets the effect factory release the effects that ended by
   // now, and InvalidateEffects forgets those the engine freed with the world.
   // Neither builds the factory.
-  void SweepEffects(std::chrono::steady_clock::time_point now) {
+  virtual void SweepEffects(std::chrono::steady_clock::time_point now) {
     if (effects_) {
       effects_->Sweep(now);
     }
   }
 
-  void InvalidateEffects() {
+  virtual void InvalidateEffects() {
     if (effects_) {
       effects_->InvalidateAfterEngineReset();
     }
@@ -257,7 +267,7 @@ class GameServices {
   void Projectiles();
 
   // Transmit installs the shared transmit hook on first use.
-  std::expected<void, std::string> Transmit();
+  virtual std::expected<void, std::string> Transmit();
 
   // ViewOrigins installs the shared view-origin hook on first use, through
   // controller, any live player controller, so each mod's camera can move

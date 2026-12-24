@@ -57,6 +57,33 @@ struct ShowEntityOnlyToRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ShowEntityOnlyToRequestDefaultTypeInternal _ShowEntityOnlyToRequest_default_instance_;
 
+inline constexpr SetEntityHiddenRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        entity_{0u},
+        player_{0},
+        hidden_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR SetEntityHiddenRequest::SetEntityHiddenRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(SetEntityHiddenRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct SetEntityHiddenRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SetEntityHiddenRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SetEntityHiddenRequestDefaultTypeInternal() {}
+  union {
+    SetEntityHiddenRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SetEntityHiddenRequestDefaultTypeInternal _SetEntityHiddenRequest_default_instance_;
+
 inline constexpr RemoveEntitiesRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -750,6 +777,15 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::EntityValue, _impl_.value_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::EntityValue, _impl_.value_),
         0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::SetEntityHiddenRequest, _impl_._has_bits_),
+        6, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::SetEntityHiddenRequest, _impl_.entity_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::SetEntityHiddenRequest, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::SetEntityHiddenRequest, _impl_.hidden_),
+        0,
+        1,
+        2,
+        0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::ShowEntityOnlyToRequest, _impl_._has_bits_),
         5, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::ShowEntityOnlyToRequest, _impl_.entity_),
@@ -834,18 +870,19 @@ static const ::_pbi::MigrationSchema
         {56, sizeof(::modlock::wasm::entities::EntityOptions)},
         {75, sizeof(::modlock::wasm::entities::KeyValue)},
         {82, sizeof(::modlock::wasm::entities::EntityValue)},
-        {91, sizeof(::modlock::wasm::entities::ShowEntityOnlyToRequest)},
-        {98, sizeof(::modlock::wasm::entities::FireInputRequest)},
-        {109, sizeof(::modlock::wasm::entities::AliveResponse)},
-        {114, sizeof(::modlock::wasm::entities::CreatePickupRequest)},
-        {121, sizeof(::modlock::wasm::entities::PickupResponse)},
-        {126, sizeof(::modlock::wasm::entities::PickupRequest)},
-        {131, sizeof(::modlock::wasm::entities::FindEntitiesRequest)},
-        {136, sizeof(::modlock::wasm::entities::FindEntitiesByNameRequest)},
-        {141, sizeof(::modlock::wasm::entities::EntityNameResponse)},
-        {146, sizeof(::modlock::wasm::entities::RemoveEntitiesRequest)},
-        {151, sizeof(::modlock::wasm::entities::EntitiesResponse)},
-        {156, sizeof(::modlock::wasm::entities::CountResponse)},
+        {91, sizeof(::modlock::wasm::entities::SetEntityHiddenRequest)},
+        {100, sizeof(::modlock::wasm::entities::ShowEntityOnlyToRequest)},
+        {107, sizeof(::modlock::wasm::entities::FireInputRequest)},
+        {118, sizeof(::modlock::wasm::entities::AliveResponse)},
+        {123, sizeof(::modlock::wasm::entities::CreatePickupRequest)},
+        {130, sizeof(::modlock::wasm::entities::PickupResponse)},
+        {135, sizeof(::modlock::wasm::entities::PickupRequest)},
+        {140, sizeof(::modlock::wasm::entities::FindEntitiesRequest)},
+        {145, sizeof(::modlock::wasm::entities::FindEntitiesByNameRequest)},
+        {150, sizeof(::modlock::wasm::entities::EntityNameResponse)},
+        {155, sizeof(::modlock::wasm::entities::RemoveEntitiesRequest)},
+        {160, sizeof(::modlock::wasm::entities::EntitiesResponse)},
+        {165, sizeof(::modlock::wasm::entities::CountResponse)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::entities::_MoveEntityRequest_default_instance_._instance,
@@ -859,6 +896,7 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::entities::_EntityOptions_default_instance_._instance,
     &::modlock::wasm::entities::_KeyValue_default_instance_._instance,
     &::modlock::wasm::entities::_EntityValue_default_instance_._instance,
+    &::modlock::wasm::entities::_SetEntityHiddenRequest_default_instance_._instance,
     &::modlock::wasm::entities::_ShowEntityOnlyToRequest_default_instance_._instance,
     &::modlock::wasm::entities::_FireInputRequest_default_instance_._instance,
     &::modlock::wasm::entities::_AliveResponse_default_instance_._instance,
@@ -913,27 +951,29 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "ean\030\001 \001(\010H\000\022\021\n\007integer\030\002 \001(\005H\000\022\020\n\006number"
     "\030\003 \001(\002H\000\022\016\n\004text\030\004 \001(\tH\000\022(\n\006vector\030\005 \001(\013"
     "2\026.modlock.geometry.Vec3H\000\022\017\n\005color\030\006 \001("
-    "\007H\000B\007\n\005value\":\n\027ShowEntityOnlyToRequest\022"
-    "\016\n\006entity\030\001 \001(\r\022\017\n\007players\030\002 \003(\005\"\231\001\n\020Fir"
-    "eInputRequest\022\016\n\006entity\030\001 \001(\r\022\r\n\005input\030\002"
-    " \001(\t\0226\n\005value\030\003 \001(\0132\".modlock.wasm.entit"
-    "ies.EntityValueH\000\210\001\001\022\026\n\tactivator\030\004 \001(\rH"
-    "\001\210\001\001B\010\n\006_valueB\014\n\n_activator\"\036\n\rAliveRes"
-    "ponse\022\r\n\005alive\030\001 \001(\010\"p\n\023CreatePickupRequ"
-    "est\022/\n\004kind\030\001 \001(\0162!.modlock.wasm.entitie"
-    "s.PickupKind\022(\n\010position\030\002 \001(\0132\026.modlock"
-    ".geometry.Vec3\" \n\016PickupResponse\022\016\n\006pick"
-    "up\030\001 \001(\r\"\037\n\rPickupRequest\022\016\n\006pickup\030\001 \001("
-    "\r\")\n\023FindEntitiesRequest\022\022\n\nclass_name\030\001"
-    " \001(\t\")\n\031FindEntitiesByNameRequest\022\014\n\004nam"
-    "e\030\001 \001(\t\"\"\n\022EntityNameResponse\022\014\n\004name\030\001 "
-    "\001(\t\"+\n\025RemoveEntitiesRequest\022\022\n\nclass_na"
-    "me\030\001 \001(\t\"$\n\020EntitiesResponse\022\020\n\010entities"
-    "\030\001 \003(\r\"\036\n\rCountResponse\022\r\n\005count\030\001 \001(\005*@"
-    "\n\nPickupKind\022\023\n\017PICKUP_KIND_URN\020\000\022\035\n\031PIC"
-    "KUP_KIND_MOVEMENT_BUFF\020\001B7Z5github.com/p"
-    "aralin/modlock/src/wasm/entities;entitie"
-    "sb\006proto3"
+    "\007H\000B\007\n\005value\"H\n\026SetEntityHiddenRequest\022\016"
+    "\n\006entity\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\016\n\006hidden"
+    "\030\003 \001(\010\":\n\027ShowEntityOnlyToRequest\022\016\n\006ent"
+    "ity\030\001 \001(\r\022\017\n\007players\030\002 \003(\005\"\231\001\n\020FireInput"
+    "Request\022\016\n\006entity\030\001 \001(\r\022\r\n\005input\030\002 \001(\t\0226"
+    "\n\005value\030\003 \001(\0132\".modlock.wasm.entities.En"
+    "tityValueH\000\210\001\001\022\026\n\tactivator\030\004 \001(\rH\001\210\001\001B\010"
+    "\n\006_valueB\014\n\n_activator\"\036\n\rAliveResponse\022"
+    "\r\n\005alive\030\001 \001(\010\"p\n\023CreatePickupRequest\022/\n"
+    "\004kind\030\001 \001(\0162!.modlock.wasm.entities.Pick"
+    "upKind\022(\n\010position\030\002 \001(\0132\026.modlock.geome"
+    "try.Vec3\" \n\016PickupResponse\022\016\n\006pickup\030\001 \001"
+    "(\r\"\037\n\rPickupRequest\022\016\n\006pickup\030\001 \001(\r\")\n\023F"
+    "indEntitiesRequest\022\022\n\nclass_name\030\001 \001(\t\")"
+    "\n\031FindEntitiesByNameRequest\022\014\n\004name\030\001 \001("
+    "\t\"\"\n\022EntityNameResponse\022\014\n\004name\030\001 \001(\t\"+\n"
+    "\025RemoveEntitiesRequest\022\022\n\nclass_name\030\001 \001"
+    "(\t\"$\n\020EntitiesResponse\022\020\n\010entities\030\001 \003(\r"
+    "\"\036\n\rCountResponse\022\r\n\005count\030\001 \001(\005*@\n\nPick"
+    "upKind\022\023\n\017PICKUP_KIND_URN\020\000\022\035\n\031PICKUP_KI"
+    "ND_MOVEMENT_BUFF\020\001B7Z5github.com/paralin"
+    "/modlock/src/wasm/entities;entitiesb\006pro"
+    "to3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_deps[2] = {
@@ -944,13 +984,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto = {
     false,
     false,
-    2369,
+    2443,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
     "github.com/paralin/modlock/src/wasm/entities/entities.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_deps,
     2,
-    23,
+    24,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto::offsets,
@@ -4814,6 +4854,326 @@ void EntityValue::InternalSwap(EntityValue* PROTOBUF_RESTRICT PROTOBUF_NONNULL o
 }
 
 ::google::protobuf::Metadata EntityValue::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class SetEntityHiddenRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<SetEntityHiddenRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_._has_bits_);
+};
+
+SetEntityHiddenRequest::SetEntityHiddenRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SetEntityHiddenRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.entities.SetEntityHiddenRequest)
+}
+SetEntityHiddenRequest::SetEntityHiddenRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SetEntityHiddenRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SetEntityHiddenRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE SetEntityHiddenRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void SetEntityHiddenRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, entity_),
+           0,
+           offsetof(Impl_, hidden_) -
+               offsetof(Impl_, entity_) +
+               sizeof(Impl_::hidden_));
+}
+SetEntityHiddenRequest::~SetEntityHiddenRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.entities.SetEntityHiddenRequest)
+  SharedDtor(*this);
+}
+inline void SetEntityHiddenRequest::SharedDtor(MessageLite& self) {
+  SetEntityHiddenRequest& this_ = static_cast<SetEntityHiddenRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL SetEntityHiddenRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) SetEntityHiddenRequest(arena);
+}
+constexpr auto SetEntityHiddenRequest::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(SetEntityHiddenRequest),
+                                            alignof(SetEntityHiddenRequest));
+}
+constexpr auto SetEntityHiddenRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_SetEntityHiddenRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &SetEntityHiddenRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<SetEntityHiddenRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &SetEntityHiddenRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<SetEntityHiddenRequest>(), &SetEntityHiddenRequest::ByteSizeLong,
+              &SetEntityHiddenRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_._cached_size_),
+          false,
+      },
+      &SetEntityHiddenRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull SetEntityHiddenRequest_class_data_ =
+        SetEntityHiddenRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+SetEntityHiddenRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&SetEntityHiddenRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(SetEntityHiddenRequest_class_data_.tc_table);
+  return SetEntityHiddenRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 3, 0, 0, 2>
+SetEntityHiddenRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    3, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967288,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    3,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    SetEntityHiddenRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::entities::SetEntityHiddenRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+    // uint32 entity = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SetEntityHiddenRequest, _impl_.entity_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.entity_)}},
+    // int32 player = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SetEntityHiddenRequest, _impl_.player_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.player_)}},
+    // bool hidden = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(SetEntityHiddenRequest, _impl_.hidden_), 2>(),
+     {24, 2, 0,
+      PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.hidden_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // uint32 entity = 1;
+    {PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.entity_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    // int32 player = 2;
+    {PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.player_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // bool hidden = 3;
+    {PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.hidden_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void SetEntityHiddenRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.entities.SetEntityHiddenRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    ::memset(&_impl_.entity_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.hidden_) -
+        reinterpret_cast<char*>(&_impl_.entity_)) + sizeof(_impl_.hidden_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL SetEntityHiddenRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const SetEntityHiddenRequest& this_ = static_cast<const SetEntityHiddenRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL SetEntityHiddenRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const SetEntityHiddenRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.entities.SetEntityHiddenRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // uint32 entity = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_entity() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          1, this_._internal_entity(), target);
+    }
+  }
+
+  // int32 player = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<2>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // bool hidden = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_hidden() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          3, this_._internal_hidden(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.entities.SetEntityHiddenRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t SetEntityHiddenRequest::ByteSizeLong(const MessageLite& base) {
+  const SetEntityHiddenRequest& this_ = static_cast<const SetEntityHiddenRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t SetEntityHiddenRequest::ByteSizeLong() const {
+  const SetEntityHiddenRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.entities.SetEntityHiddenRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // uint32 entity = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_entity() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_entity());
+      }
+    }
+    // int32 player = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+    // bool hidden = 3;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_hidden() != 0) {
+        total_size += 2;
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void SetEntityHiddenRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<SetEntityHiddenRequest*>(&to_msg);
+  auto& from = static_cast<const SetEntityHiddenRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.entities.SetEntityHiddenRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_entity() != 0) {
+        _this->_impl_.entity_ = from._impl_.entity_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_hidden() != 0) {
+        _this->_impl_.hidden_ = from._impl_.hidden_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void SetEntityHiddenRequest::CopyFrom(const SetEntityHiddenRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.entities.SetEntityHiddenRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void SetEntityHiddenRequest::InternalSwap(SetEntityHiddenRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.hidden_)
+      + sizeof(SetEntityHiddenRequest::_impl_.hidden_)
+      - PROTOBUF_FIELD_OFFSET(SetEntityHiddenRequest, _impl_.entity_)>(
+          reinterpret_cast<char*>(&_impl_.entity_),
+          reinterpret_cast<char*>(&other->_impl_.entity_));
+}
+
+::google::protobuf::Metadata SetEntityHiddenRequest::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

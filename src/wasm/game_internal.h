@@ -83,17 +83,23 @@ inline std::expected<ListHeader, std::string> ReadList(const unsigned char* addr
   return list;
 }
 
-// LiveEntity resolves a handle to its live entity.
-inline std::expected<void*, std::string> LiveEntity(uint32_t handle) {
-  auto entities = gameinterop::ResolveLiveEntitySystem();
-  if (!entities) {
-    return std::unexpected(entities.error());
+// LiveEntity resolves a handle to its live entity in system, the loaded
+// world's entity list or why there is none.
+inline std::expected<void*, std::string> LiveEntity(const std::expected<void*, std::string>& system,
+                                                    uint32_t handle) {
+  if (!system) {
+    return std::unexpected(system.error());
   }
-  auto* entity = gameinterop::EntityInstance(*entities, handle);
+  auto* entity = gameinterop::EntityInstance(*system, handle);
   if (entity == nullptr) {
     return std::unexpected("no live entity has that handle");
   }
   return entity;
+}
+
+// LiveEntity resolves a handle to its live entity in the loaded world.
+inline std::expected<void*, std::string> LiveEntity(uint32_t handle) {
+  return LiveEntity(gameinterop::ResolveLiveEntitySystem(), handle);
 }
 
 // FindHero resolves a request's hero by its identifier or its name.

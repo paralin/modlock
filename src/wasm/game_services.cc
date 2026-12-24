@@ -186,6 +186,10 @@ std::expected<const gameinterop::HeroDefinitions*, std::string> GameServices::He
   return &*heroes_;
 }
 
+std::expected<void*, std::string> GameServices::EntitySystem() {
+  return gameinterop::ResolveLiveEntitySystem();
+}
+
 std::expected<const gameinterop::WorldEntities::Calls*, std::string> GameServices::EntityCalls() {
   if (auto cached = Cache(world_calls_, &gameinterop::WorldEntities::ResolveCalls); !cached) {
     return std::unexpected(cached.error());
@@ -370,7 +374,7 @@ std::expected<render::WorldTextGameFactory*, std::string> GameServices::Text() {
   }
 
   // Each world has its own entity system.
-  auto entities = gameinterop::ResolveLiveEntitySystem();
+  auto entities = EntitySystem();
   if (!entities) {
     return std::unexpected(entities.error());
   }
@@ -385,7 +389,7 @@ std::expected<render::WorldEffectGameFactory*, std::string> GameServices::Effect
   }
 
   // Each world has its own entity system.
-  auto entities = gameinterop::ResolveLiveEntitySystem();
+  auto entities = EntitySystem();
   if (!entities) {
     return std::unexpected(entities.error());
   }

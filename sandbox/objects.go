@@ -1,9 +1,8 @@
 package sandbox
 
-// World objects are the models, particles, text and fog a mod places. The
-// host numbers each mod's objects from 1, apart from entity handles, and a
-// model, particle or fog volume is also an entity ObjectEntity can return.
-// Text has no entity. MoveObject and RemoveObject update that entity; the
+// World objects are the models, particles, text and fog a mod places. Each is
+// an entity, and its handle is the object's number. The calls that move, hide
+// and remove an object do what the entity calls do, on an object alone. The
 // sandbox does not draw any of them.
 
 import (
@@ -16,34 +15,19 @@ import (
 	objectspb "github.com/paralin/modlock/src/wasm/objects"
 )
 
-// objectKind is which Create call placed an object.
-type objectKind int
+// placedKind is which call placed an entity a mod made.
+type placedKind int
 
 const (
-	objectModel objectKind = iota
-	objectParticle
-	objectText
-	objectFog
+	// placedEntity is an entity from CreateEntity, SpawnNpc or CreatePickup.
+	placedEntity placedKind = iota
+	placedText
+	// placedEffect is a model, a particle or a fog box.
+	placedEffect
 )
 
-// worldObject is one object a mod placed.
-type worldObject struct {
-	kind     objectKind
-	entity   uint32
-	text     string
-	position *geometry.Vec3
-	facing   *geometry.EulerAngles
-}
-
-// objectTable holds one mod's world objects under the ids its Create calls
-// return, starting at 1.
-type objectTable struct {
-	next uint32
-	byID map[uint32]*worldObject
-}
-
-// answerObjectCall handles CreateModel, CreateText, CreateParticle,
-// CreateFog, MoveObject, SetText, RemoveObject and ObjectEntity.
+// answerObjectCall handles the calls that create an object, SetText and
+// ObjectEntity, and the deprecated calls that move, hide, show and remove one.
 func (s *Sandbox) answerObjectCall(build *Build, call *wasm.Call) *wasm.Reply {
 	method := call.GetMethod()
 	switch method {
@@ -83,24 +67,37 @@ func (s *Sandbox) answerObjectCall(build *Build, call *wasm.Call) *wasm.Reply {
 			return malformed(method)
 		}
 		return s.setText(build, request)
-	case "RemoveObject":
+	case "SetObjectHidden":
+		request := &objectspb.SetObjectHiddenRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.limitObject(build, request.GetObject(), nil)
+	case "ShowObjectOnlyTo":
+		request := &objectspb.ShowObjectOnlyToRequest{}
+		if request.UnmarshalVT(call.GetRequest()) != nil {
+			return malformed(method)
+		}
+		return s.limitObject(build, request.GetObject(), request.GetPlayers())
+	case "ShowObjectToAll", "RemoveObject", "ObjectEntity":
 		request := &objectspb.ObjectRequest{}
 		if request.UnmarshalVT(call.GetRequest()) != nil {
 			return malformed(method)
 		}
-		return s.removeObject(build, request)
-	case "ObjectEntity":
-		request := &objectspb.ObjectRequest{}
-		if request.UnmarshalVT(call.GetRequest()) != nil {
-			return malformed(method)
+		switch method {
+		case "ShowObjectToAll":
+			return s.limitObject(build, request.GetObject(), nil)
+		case "RemoveObject":
+			return s.removeObject(build, request)
+		default:
+			return s.objectEntity(build, request)
 		}
-		return s.objectEntity(build, request)
 	default:
 		return nil
 	}
 }
 
-// createModel places a prop_dynamic_override and returns its object id. The
+// createModel places a prop_dynamic_override and returns its handle. The
 // resource and scale checks are the host's.
 func (s *Sandbox) createModel(build *Build, request *objectspb.ModelOptions) *wasm.Reply {
 	resource := withAddon(request.GetResource(), contentAddon(build))
@@ -130,7 +127,7 @@ func (s *Sandbox) createModel(build *Build, request *objectspb.ModelOptions) *wa
 			"scales":    []any{scale, scale, scale},
 		},
 	}
-	return s.keepObject(build, objectModel, entity, "", request.GetPosition(), request.GetFacing())
+	return s.keepObject(build, placedEffect, entity, request.GetPosition(), request.GetFacing())
 }
 
 // createParticle places an info_particle_system. The resource check is the
@@ -150,16 +147,22 @@ func (s *Sandbox) createParticle(build *Build, request *objectspb.ParticleOption
 			"effect":    resource,
 		},
 	}
-	return s.keepObject(build, objectParticle, entity, "", request.GetPosition(), request.GetFacing())
+	return s.keepObject(build, placedEffect, entity, request.GetPosition(), request.GetFacing())
 }
 
-// createText places floating text. The host gives text no entity, so
-// ObjectEntity refuses it.
+// createText places a point_worldtext.
 func (s *Sandbox) createText(build *Build, request *objectspb.TextOptions) *wasm.Reply {
 	if !finitePlacement(request.GetPosition(), request.GetFacing()) {
 		return &wasm.Reply{Error: "entity placement is nonfinite"}
 	}
-	return s.keepObject(build, objectText, nil, request.GetText(), request.GetPosition(), request.GetFacing())
+	entity := &mapEntity{
+		class: "point_worldtext",
+		keys: map[string]any{
+			"classname":    "point_worldtext",
+			"message_text": request.GetText(),
+		},
+	}
+	return s.keepObject(build, placedText, entity, request.GetPosition(), request.GetFacing())
 }
 
 // createFog places an env_volumetric_fog_volume. The sandbox keeps the box's
@@ -175,95 +178,95 @@ func (s *Sandbox) createFog(build *Build, request *objectspb.FogOptions) *wasm.R
 			"FogStrength": float64(request.GetStrength()),
 		},
 	}
-	return s.keepObject(build, objectFog, entity, "", request.GetPosition(), request.GetFacing())
+	return s.keepObject(build, placedEffect, entity, request.GetPosition(), request.GetFacing())
 }
 
-// keepObject stores the object under the mod's next id, and indexes entity
-// when the object has one. The ids start at 1, as the host's object ids do.
-func (s *Sandbox) keepObject(build *Build, kind objectKind, entity *mapEntity, text string, position *geometry.Vec3, facing *geometry.EulerAngles) *wasm.Reply {
-	table := &s.worldOf(build).objects
-	id := table.next
-	table.next++
-	obj := &worldObject{
-		kind:     kind,
-		text:     text,
-		position: copyVec3(position),
-		facing:   copyAngles(facing),
-	}
-	if entity != nil {
-		entity.object = obj
-		entity.position = copyVec3(position)
-		entity.facing = copyAngles(facing)
-		entity.placeKeys()
-		obj.entity = s.liveEntities().add(entity)
-	}
-	table.byID[id] = obj
-	data, _ := (&objectspb.ObjectResponse{Object: id}).MarshalVT()
+// keepObject places entity as the mod's object and returns its handle.
+func (s *Sandbox) keepObject(build *Build, kind placedKind, entity *mapEntity, position *geometry.Vec3, facing *geometry.EulerAngles) *wasm.Reply {
+	entity.position = copyVec3(position)
+	entity.facing = copyAngles(facing)
+	handle := s.placeEntity(build, kind, entity)
+	data, _ := (&objectspb.ObjectResponse{Object: handle}).MarshalVT()
 	return &wasm.Reply{Response: data}
 }
 
-// moveObject places an object, and the entity it backs when that entity is
-// still live. An omitted facing leaves the current one.
-func (s *Sandbox) moveObject(build *Build, request *objectspb.MoveObjectRequest) *wasm.Reply {
-	obj := s.worldOf(build).objects.byID[request.GetObject()]
-	if obj == nil {
+// refuseObject returns why handle is not one of the mod's objects, or nil. A
+// handle the mod did not make reads as a placedEntity, which is no object.
+func (s *Sandbox) refuseObject(build *Build, handle uint32) *wasm.Reply {
+	if s.worldOf(build).placed[handle] == placedEntity {
 		return &wasm.Reply{Error: "no object has that identifier"}
 	}
-	obj.position = copyVec3(request.GetPosition())
-	if request.Facing != nil {
-		obj.facing = copyAngles(request.GetFacing())
+	return nil
+}
+
+// moveObject places an object while its entity is live. An omitted facing
+// leaves the current one, but turns a text to zero angles, as the host does.
+func (s *Sandbox) moveObject(build *Build, request *objectspb.MoveObjectRequest) *wasm.Reply {
+	handle := request.GetObject()
+	if refused := s.refuseObject(build, handle); refused != nil {
+		return refused
 	}
-	if entity := s.entities.entity(obj.entity); entity != nil {
-		entity.position = copyVec3(obj.position)
-		if request.Facing != nil {
-			entity.facing = copyAngles(obj.facing)
+	facing := request.Facing
+	if facing == nil && s.worldOf(build).placed[handle] == placedText {
+		facing = &geometry.EulerAngles{}
+	}
+	if entity := s.entities.entity(handle); entity != nil {
+		position := request.GetPosition()
+		if position == nil {
+			position = &geometry.Vec3{}
 		}
-		entity.placeKeys()
+		entity.move(position, facing)
 	}
 	return &wasm.Reply{}
 }
 
-// setText replaces a text object's words.
+// setText replaces a text object's words. The host builds a text that is gone
+// again; the sandbox leaves it gone.
 func (s *Sandbox) setText(build *Build, request *objectspb.SetTextRequest) *wasm.Reply {
-	obj := s.worldOf(build).objects.byID[request.GetObject()]
-	if obj == nil {
-		return &wasm.Reply{Error: "no object has that identifier"}
+	handle := request.GetObject()
+	if refused := s.refuseObject(build, handle); refused != nil {
+		return refused
 	}
-	if obj.kind != objectText {
+	if s.worldOf(build).placed[handle] != placedText {
 		return &wasm.Reply{Error: "the object is not text"}
 	}
-	obj.text = request.GetText()
+	if entity := s.entities.entity(handle); entity != nil {
+		entity.keys["message_text"] = request.GetText()
+	}
 	return &wasm.Reply{}
 }
 
-// removeObject takes the object, and the entity it backs, out of the world.
+// limitObject answers a call that hides or shows an object, as limitEntity
+// does for any entity.
+func (s *Sandbox) limitObject(build *Build, handle uint32, players []int32) *wasm.Reply {
+	if refused := s.refuseObject(build, handle); refused != nil {
+		return refused
+	}
+	return s.limitEntity(build, handle, players)
+}
+
+// removeObject takes an object out of the world.
 func (s *Sandbox) removeObject(build *Build, request *objectspb.ObjectRequest) *wasm.Reply {
-	objects := s.worldOf(build).objects.byID
-	obj := objects[request.GetObject()]
-	if obj == nil {
-		return &wasm.Reply{Error: "no object has that identifier"}
+	if refused := s.refuseObject(build, request.GetObject()); refused != nil {
+		return refused
 	}
-	handle := obj.entity
-	delete(objects, request.GetObject())
-	if handle != 0 {
-		s.forgetEntity(handle)
-	}
+	s.removePlaced(build, request.GetObject())
 	return &wasm.Reply{}
 }
 
 // objectEntity returns the live entity of a model, particle or fog volume.
 func (s *Sandbox) objectEntity(build *Build, request *objectspb.ObjectRequest) *wasm.Reply {
-	obj := s.worldOf(build).objects.byID[request.GetObject()]
-	if obj == nil {
-		return &wasm.Reply{Error: "no object has that identifier"}
+	handle := request.GetObject()
+	if refused := s.refuseObject(build, handle); refused != nil {
+		return refused
 	}
-	if obj.kind == objectText {
+	if s.worldOf(build).placed[handle] == placedText {
 		return &wasm.Reply{Error: "the object is text, which has no entity"}
 	}
-	if s.entities.entity(obj.entity) == nil {
+	if s.entities.entity(handle) == nil {
 		return &wasm.Reply{Error: "the object is no longer live"}
 	}
-	data, _ := (&entities.EntityResponse{Entity: obj.entity}).MarshalVT()
+	data, _ := (&entities.EntityResponse{Entity: handle}).MarshalVT()
 	return &wasm.Reply{Response: data}
 }
 

@@ -176,7 +176,7 @@ message ObjectResponse {
 
 // ObjectRequest addresses one object the mod created.
 message ObjectRequest {
-  // Object identifies the object among the mod's objects.
+  // Object is the target object entity handle.
   uint32 object = 1;
 }
 

@@ -716,12 +716,18 @@ if(BUILD_TESTING)
     src/wasm/player_scope.cc
     src/wasm/runtime.cc
     src/wasm/stack_samples.cc)
+  # wasm_world_test runs the host's own World, which the Windows library does
+  # not export.
+  if(NOT WIN32)
+    target_sources(modlock_mod_tests PRIVATE tests/wasm_world_test.cc)
+  endif()
   add_dependencies(modlock_mod_tests hello_go_wasm extension_go_wasm luau_runtime python_runtime
     quickjs_runtime)
   target_include_directories(modlock_mod_tests PRIVATE src)
   target_compile_definitions(modlock_mod_tests PRIVATE HELLO_GO_WASM="${hello_go_wasm}"
     EXTENSION_GO_WASM="${extension_go_wasm}" LUAU_WASM="${luau_wasm}"
     QUICKJS_WASM="${quickjs_wasm}"
+    ENTITIES_PREVIOUS_JS="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities-previous/build/mod.js"
     HELLO_LUAU_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-luau/main.luau"
     LUAU_LIBRARY="${CMAKE_CURRENT_SOURCE_DIR}/luau/modlock" PYTHON_WASM="${python_wasm}"
     HELLO_PYTHON_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-python/main.py"

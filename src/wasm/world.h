@@ -31,12 +31,14 @@ namespace modlock::wasm {
 class GameServices;
 
 // World is what a mod placed in the loaded world and who may see it: its
-// objects (models, text, particles and fog), the entities, units and pickups
-// it created, the bots it added, and their audiences. It builds the world's
-// entity operations on first use and lends them to the other modules as their
-// WorldSource. Clear and WorldEnding remove everything the mod placed, so a
-// stopped or reloaded mod leaves nothing behind, and the transmit hook reads
-// the audiences through its TransmitSource while the world lives.
+// models, text, particles, fog, units, pickups and other entities, the bots it
+// added, and their audiences. One table holds every entity by the handle its
+// create call answered, and moving, removing and hiding one read that table
+// whichever call placed it. World builds the world's entity operations on
+// first use and lends them to the other modules as their WorldSource. Clear
+// and WorldEnding remove everything the mod placed, so a stopped or reloaded
+// mod leaves nothing behind, and the transmit hook reads the audiences through
+// its TransmitSource while the world lives.
 class World final : public Module, public WorldSource, private TransmitSource, public WorldCalls {
  public:
   // services and engine outlive the world; the host owns the engine.
@@ -73,7 +75,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // the call returns, so the slot can stay held for a moment.
   bool Departing();
 
-  // The object calls.
+  // The object calls. Those that move, show and remove an object are
+  // deprecated: they do what the entity calls do, on an object alone.
   std::expected<objects::ObjectResponse, std::string> CreateModel(
       const objects::ModelOptions& request) override;
   std::expected<objects::ObjectResponse, std::string> CreateText(
@@ -108,6 +111,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
       const entities::FireInputRequest& request) override;
   std::expected<entities::AliveResponse, std::string> RemoveEntity(
       const entities::EntityRequest& request) override;
+  std::expected<void, std::string> SetEntityHidden(
+      const entities::SetEntityHiddenRequest& request) override;
   std::expected<void, std::string> ShowEntityOnlyTo(
       const entities::ShowEntityOnlyToRequest& request) override;
   std::expected<void, std::string> ShowEntityToAll(const entities::EntityRequest& request) override;
@@ -121,7 +126,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
       const entities::RemoveEntitiesRequest& request) override;
   std::expected<void, std::string> ClearMap() override;
 
-  // The unit and pickup calls.
+  // The unit and pickup calls. MoveNpc, RemoveNpc and RemovePickup are
+  // deprecated: they do what MoveEntity and RemoveEntity do.
   std::expected<npcs::NpcResponse, std::string> SpawnNpc(const npcs::NpcOptions& request) override;
   std::expected<npcs::NpcStateResponse, std::string> ReadNpc(
       const npcs::NpcRequest& request) override;
@@ -138,7 +144,7 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   std::expected<entities::AliveResponse, std::string> RemovePickup(
       const entities::PickupRequest& request) override;
 
-  // Frame drops the audiences of gone entities, releases ended effects and
+  // Frame drops the limits of gone entities, releases ended effects and
   // finishes the units spawned this frame together.
   void Frame() override;
 
@@ -154,20 +160,67 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   void Clear() override;
 
  private:
-  // Object is one world object the mod created.
-  using Object =
-      std::variant<std::unique_ptr<render::WorldEffect>, std::unique_ptr<render::WorldTextEntity>>;
+  // Plain is an entity from CreateEntity or CreatePickup, which a teleport
+  // moves, and Unit is one from SpawnNpc, which moves without one.
+  struct Plain {};
 
-  // Withhold removes from set the objects and entities the mod keeps from
-  // set's player.
+  struct Unit {};
+
+  // Effect is a model, a particle or a fog box, and Label is a text. Each
+  // moves and goes through the wrapper that owns its entity.
+  using Effect = std::unique_ptr<render::WorldEffect>;
+  using Label = std::unique_ptr<render::WorldTextEntity>;
+
+  // Placed is one entity the mod created, by its kind.
+  using Placed = std::variant<Plain, Unit, Effect, Label>;
+
+  // Pose is where a move puts an entity; a part it leaves out stays.
+  struct Pose {
+    std::optional<geometry::Vec3> position;
+    std::optional<geometry::EulerAngles> facing;
+    std::optional<std::array<float, 3>> velocity;
+  };
+
+  // Withhold removes from set the entities the mod keeps from set's player.
   void Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& cameras) override;
 
-  // Keep stores a created object and returns its response.
-  objects::ObjectResponse Keep(Object object);
+  // Keep stores the object a wrapper created under its entity's handle, and
+  // fails when the entity did not survive its spawn.
+  template <typename Wrapper>
+  std::expected<objects::ObjectResponse, std::string> Keep(std::unique_ptr<Wrapper> object);
 
-  // ObjectHandle returns the entity handle of the mod's object id now, or
-  // nothing.
-  std::optional<uint32_t> ObjectHandle(uint32_t id) const;
+  // Object returns the object under handle: a model, particle, fog box or
+  // text.
+  std::expected<Placed*, std::string> Object(uint32_t handle);
+
+  // Move puts the entity under handle at pose, in the way its kind moves. It
+  // reports whether the entity was live. Any live entity moves, so a mod can
+  // place a projectile or a hero.
+  std::expected<bool, std::string> Move(uint32_t handle, const Pose& pose);
+
+  // MoveUnit moves the unit under handle without the teleport that would
+  // reset its animation.
+  std::expected<bool, std::string> MoveUnit(uint32_t handle, const Pose& pose);
+
+  // Remove takes the mod's entity under handle out of the world, and reports
+  // whether it was live. Its limits hold while the engine retires it.
+  std::expected<bool, std::string> Remove(uint32_t handle);
+
+  // Discard removes a placed entity from the world and reports whether it was
+  // live.
+  std::expected<bool, std::string> Discard(uint32_t handle, Placed& placed);
+
+  // SetHidden hides the mod's entity under handle from the player in slot, or
+  // shows it again.
+  std::expected<void, std::string> SetHidden(uint32_t handle, int32_t slot, bool hidden);
+
+  // ShowOnlyTo sends the mod's entity under handle only to players.
+  std::expected<void, std::string> ShowOnlyTo(
+      uint32_t handle, const google::protobuf::RepeatedField<int32_t>& players);
+
+  // Limit readies the transmit pass to withhold entities and what is parented
+  // to them.
+  std::expected<void, std::string> Limit();
 
   // WriteBeforeSpawn returns the preparation that stores fields on an entity
   // the world creates, before it spawns and is networked. fields must outlive
@@ -175,7 +228,7 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   gameinterop::WorldEntities::Prepare WriteBeforeSpawn(
       const google::protobuf::RepeatedPtrField<fields::FieldWrite>& fields);
 
-  // RemoveWorld removes the objects, units and bots.
+  // RemoveWorld removes the entities and bots.
   void RemoveWorld();
 
   // Depart records that the bot in slot was disconnected.
@@ -188,16 +241,16 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.
   std::optional<gameinterop::WorldEntities> entities_;
-  std::map<uint32_t, Object> objects_;
-  uint32_t next_object_ = 1;
-  // fog_ is the world's fog controller, which the fog objects need; it is
-  // created with the first and removed after the objects.
+  // placed_ is every entity the mod created, by the handle its create call
+  // answered. A text the game had to build again keeps that number, though
+  // its entity has a new handle.
+  std::map<uint32_t, Placed> placed_;
+  // fog_ is the world's fog controller, which the fog boxes need; it is
+  // created with the first and removed after them.
   std::unique_ptr<render::WorldEffect> fog_;
-  // visibility_ is who receives the mod's objects and entities.
+  // visibility_ is who receives the mod's entities.
   Visibility visibility_;
-  // created_ are the entities, units and pickups the mod created, and
   // spawned_ is true until the units' placement finishes.
-  std::set<uint32_t> created_;
   bool spawned_ = false;
   // scaled_ maps each entity the mod rescaled but did not create, such as a
   // hero, to the scale it had before the mod's first SetAbsScale; Clear puts

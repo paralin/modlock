@@ -24,6 +24,11 @@ namespace modlock::wasm {
 
 namespace {
 
+// kNotCreated refuses a call that only the mod's own entities take, and
+// kNotLive a move of an entity that is gone.
+constexpr char kNotCreated[] = "the mod did not create the entity";
+constexpr char kNotLive[] = "no live entity has that handle";
+
 // EqualsInput reports whether name is input in any case, as Source matches
 // input names.
 bool EqualsInput(std::string_view name, std::string_view input) {
@@ -125,12 +130,17 @@ std::expected<gameinterop::WorldEntities*, std::string> World::Entities() {
 
 void World::Frame() {
   // The transmit pass withholds by entity index alone, so a gone entity's
-  // audience would otherwise apply to the next entity at its index.
-  if (entities_) {
-    visibility_.Prune([this](uint32_t entity) {
-      auto live = entities_->Exists(entity);
-      return live && !*live;
-    });
+  // limits would otherwise apply to the next entity at its index. A text
+  // keeps its own, since SetText builds a gone one again.
+  if (!visibility_.Empty()) {
+    if (const auto system = services_.EntitySystem()) {
+      visibility_.Prune(
+          [&](uint32_t handle) { return !gameinterop::EntityInstance(*system, handle); },
+          [this](uint32_t handle) {
+            const auto found = placed_.find(handle);
+            return found != placed_.end() && std::holds_alternative<Label>(found->second);
+          });
+    }
   }
   services_.SweepEffects(std::chrono::steady_clock::now());
 
@@ -142,7 +152,7 @@ void World::Frame() {
 }
 
 void World::WorldEnding() {
-  // Remove the world's objects and forget its entities, then the effects the
+  // Remove what the mod placed and forget the world's entities, then the effects the
   // engine freed with it.
   RemoveWorld();
   entities_.reset();
@@ -156,7 +166,7 @@ void World::Leave(int32_t slot) {
 }
 
 void World::Clear() {
-  // Remove the world's objects and put back the scale of each entity the mod
+  // Remove what the mod placed and put back the scale of each entity the mod
   // rescaled. A handle whose entity is gone no longer resolves, so a reused
   // index keeps its own scale.
   RemoveWorld();
@@ -170,15 +180,12 @@ void World::Clear() {
 }
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& /*cameras*/) {
-  // A text object's entity changes with its words, so each update reads the
-  // current handles. Without a loaded world nothing hangs below them.
-  visibility_.Withhold(
-      set, [this](uint32_t id) { return ObjectHandle(id); },
-      [this](uint32_t handle, auto visit) {
-        if (entities_) {
-          entities_->ForEachDescendant(handle, visit);
-        }
-      });
+  // Without a loaded world nothing hangs below an entity.
+  visibility_.Withhold(set, [this](uint32_t handle, auto visit) {
+    if (entities_) {
+      entities_->ForEachDescendant(handle, visit);
+    }
+  });
 }
 
 std::string World::WithAddon(std::string text) const {
@@ -193,7 +200,7 @@ std::expected<objects::ObjectResponse, std::string> World::CreateModel(
     return std::unexpected(effects.error());
   }
 
-  // Create the model and keep it as one of the mod's objects.
+  // Create the model and keep it as the mod's own.
   render::WorldModelSettings settings{
       .resource = WithAddon(request.resource()),
       .origin = request.position(),
@@ -219,7 +226,7 @@ std::expected<objects::ObjectResponse, std::string> World::CreateText(
     return std::unexpected(text.error());
   }
 
-  // Create the text and keep it as one of the mod's objects.
+  // Create the text and keep it as the mod's own.
   render::WorldTextStyle style{
       .font_size = request.font_size() == 0 ? 100 : request.font_size(),
       // The entity takes its color as 0xAABBGGRR.
@@ -237,111 +244,89 @@ std::expected<objects::ObjectResponse, std::string> World::CreateText(
 }
 
 std::expected<void, std::string> World::MoveObject(const objects::MoveObjectRequest& request) {
-  auto found = objects_.find(request.object());
-  if (found == objects_.end()) {
-    return std::unexpected("no object has that identifier");
+  // Find the object.
+  const auto object = Object(request.object());
+  if (!object) {
+    return std::unexpected(object.error());
   }
-  if (auto* model = std::get_if<std::unique_ptr<render::WorldEffect>>(&found->second)) {
-    std::optional<std::array<float, 3>> angles;
-    if (request.has_facing()) {
-      angles = Floats(request.facing());
-    }
-    (*model)->Move(request.position(), angles);
-  } else {
-    std::get<std::unique_ptr<render::WorldTextEntity>>(found->second)
-        ->SetOrigin(request.position(), request.facing());
+
+  // This call turns a text to zero angles when the request has none; every
+  // other object keeps its own.
+  Pose pose{.position = request.position(), .facing = {}, .velocity = {}};
+  if (request.has_facing() || std::holds_alternative<Label>(**object)) {
+    pose.facing = request.facing();
+  }
+
+  // An object that is gone stays gone, which this call does not report.
+  if (auto moved = Move(request.object(), pose); !moved) {
+    return std::unexpected(moved.error());
   }
   return {};
 }
 
 std::expected<void, std::string> World::SetText(const objects::SetTextRequest& request) {
   // Find the object and check it is text.
-  auto found = objects_.find(request.object());
-  if (found == objects_.end()) {
-    return std::unexpected("no object has that identifier");
+  const auto object = Object(request.object());
+  if (!object) {
+    return std::unexpected(object.error());
   }
-  auto* text = std::get_if<std::unique_ptr<render::WorldTextEntity>>(&found->second);
-  if (text == nullptr) {
+  auto* label = std::get_if<Label>(*object);
+  if (label == nullptr) {
     return std::unexpected("the object is not text");
   }
 
-  // Replace the words.
-  (*text)->SetMessage(request.text());
+  // Replace the words. A text that refuses new ones, or is gone, is built
+  // again as a new entity, which takes over its limits.
+  const auto before = (*label)->Handle();
+  (*label)->SetMessage(request.text());
+  if (const auto after = (*label)->Handle(); after && after != before) {
+    visibility_.Replace(request.object(), *after);
+  }
   return {};
 }
 
 std::expected<void, std::string> World::SetObjectHidden(
     const objects::SetObjectHiddenRequest& request) {
-  // Showing the object again drops it from the player's hidden set.
-  if (!objects_.contains(request.object())) {
-    return std::unexpected("no object has that identifier");
+  if (auto object = Object(request.object()); !object) {
+    return std::unexpected(object.error());
   }
-  if (!request.hidden()) {
-    visibility_.Unhide(request.player(), request.object());
-    return {};
-  }
-
-  // The engine sends only what its transmit pass allows, so hiding needs the
-  // shared transmit hook.
-  if (auto transmit = services_.Transmit(); !transmit) {
-    return transmit;
-  }
-  visibility_.Hide(request.player(), request.object());
-  return {};
+  return SetHidden(request.object(), request.player(), request.hidden());
 }
 
 std::expected<void, std::string> World::RemoveObject(const objects::ObjectRequest& request) {
-  // Find the object.
-  auto found = objects_.find(request.object());
-  if (found == objects_.end()) {
-    return std::unexpected("no object has that identifier");
+  if (auto object = Object(request.object()); !object) {
+    return std::unexpected(object.error());
   }
-
-  // Forget who may see it, then remove it from the world.
-  visibility_.RemoveObject(request.object(), ObjectHandle(request.object()));
-  std::visit([](auto& handle) { handle->Remove(); }, found->second);
-  objects_.erase(found);
+  if (auto removed = Remove(request.object()); !removed) {
+    return std::unexpected(removed.error());
+  }
   return {};
 }
 
 std::expected<void, std::string> World::ShowObjectOnlyTo(
     const objects::ShowObjectOnlyToRequest& request) {
-  // Find the object.
-  if (!objects_.contains(request.object())) {
-    return std::unexpected("no object has that identifier");
+  if (auto object = Object(request.object()); !object) {
+    return std::unexpected(object.error());
   }
-
-  // Collect the audience's slot bits.
-  const auto slots = Visibility::Audience(request.players());
-  if (!slots) {
-    return std::unexpected(slots.error());
-  }
-
-  // The engine sends only what its transmit pass allows, so an audience
-  // needs the shared transmit hook.
-  if (auto transmit = services_.Transmit(); !transmit) {
-    return transmit;
-  }
-  visibility_.ShowObjectOnlyTo(request.object(), *slots);
-  return {};
+  return ShowOnlyTo(request.object(), request.players());
 }
 
 std::expected<void, std::string> World::ShowObjectToAll(const objects::ObjectRequest& request) {
-  if (!objects_.contains(request.object())) {
-    return std::unexpected("no object has that identifier");
+  if (auto object = Object(request.object()); !object) {
+    return std::unexpected(object.error());
   }
-  visibility_.ShowObjectToAll(request.object());
+  visibility_.ShowToAll(request.object());
   return {};
 }
 
 std::expected<entities::EntityResponse, std::string> World::ObjectEntity(
     const objects::ObjectRequest& request) {
-  // Find the object and check it is a model or particle.
-  auto found = objects_.find(request.object());
-  if (found == objects_.end()) {
-    return std::unexpected("no object has that identifier");
+  // Find the object and check it is a model, particle or fog box.
+  const auto object = Object(request.object());
+  if (!object) {
+    return std::unexpected(object.error());
   }
-  auto* effect = std::get_if<std::unique_ptr<render::WorldEffect>>(&found->second);
+  const auto* effect = std::get_if<Effect>(*object);
   if (effect == nullptr) {
     return std::unexpected("the object is text, which has no entity");
   }
@@ -475,7 +460,7 @@ std::expected<entities::EntityResponse, std::string> World::CreateEntity(
   }
 
   // Remember the entity as the mod's own and return it.
-  created_.insert(*entity);
+  placed_.insert_or_assign(*entity, Plain{});
   entities::EntityResponse response;
   response.set_entity(*entity);
   return response;
@@ -489,7 +474,7 @@ std::expected<entities::AliveResponse, std::string> World::FireInput(
   if (auto refused = RefuseInput(request.input()); !refused.empty()) {
     return std::unexpected(std::move(refused));
   }
-  if (auto target = LiveEntity(request.entity())) {
+  if (auto target = LiveEntity(services_.EntitySystem(), request.entity())) {
     if (auto refused = RefuseEntityClass(gameinterop::DesignerName(*target)); !refused.empty()) {
       return std::unexpected(std::move(refused));
     }
@@ -507,7 +492,7 @@ std::expected<entities::AliveResponse, std::string> World::FireInput(
 
   // The first rescale of an entity the mod did not create records the scale
   // it had, which Clear puts back. Source matches input names in any case.
-  if (!created_.contains(request.entity()) && !scaled_.contains(request.entity()) &&
+  if (!placed_.contains(request.entity()) && !scaled_.contains(request.entity()) &&
       EqualsInput(request.input(), "SetAbsScale")) {
     fields::ReadFieldRequest read;
     read.set_entity(request.entity());
@@ -525,56 +510,25 @@ std::expected<entities::AliveResponse, std::string> World::FireInput(
 
 std::expected<entities::AliveResponse, std::string> World::RemoveEntity(
     const entities::EntityRequest& request) {
-  // Resolve the world.
-  auto world = Entities();
-  if (!world) {
-    return std::unexpected(world.error());
-  }
+  return Alive(Remove(request.entity()));
+}
 
-  // Only the mod's own entities are removed, so a stale or mistaken handle
-  // cannot take a player or the map's entities out of the world.
-  if (!created_.erase(request.entity())) {
-    return std::unexpected("the mod did not create the entity");
-  }
-  visibility_.ShowEntityToAll(request.entity());
-  return Alive((*world)->RemoveEntity(request.entity()));
+std::expected<void, std::string> World::SetEntityHidden(
+    const entities::SetEntityHiddenRequest& request) {
+  return SetHidden(request.entity(), request.player(), request.hidden());
 }
 
 std::expected<void, std::string> World::ShowEntityOnlyTo(
     const entities::ShowEntityOnlyToRequest& request) {
-  // Only the mod's own entities take an audience, so a mod cannot keep a
-  // player's hero or the map's entities from a client.
-  if (!created_.contains(request.entity())) {
-    return std::unexpected("the mod did not create the entity");
-  }
-  const auto slots = Visibility::Audience(request.players());
-  if (!slots) {
-    return std::unexpected(slots.error());
-  }
-
-  // The engine sends only what its transmit pass allows, so an audience
-  // needs the shared transmit hook.
-  if (auto transmit = services_.Transmit(); !transmit) {
-    return transmit;
-  }
-  visibility_.ShowEntityOnlyTo(request.entity(), *slots);
-  return {};
+  return ShowOnlyTo(request.entity(), request.players());
 }
 
 std::expected<void, std::string> World::ShowEntityToAll(const entities::EntityRequest& request) {
-  if (!created_.contains(request.entity())) {
-    return std::unexpected("the mod did not create the entity");
+  if (!placed_.contains(request.entity())) {
+    return std::unexpected(kNotCreated);
   }
-  visibility_.ShowEntityToAll(request.entity());
+  visibility_.ShowToAll(request.entity());
   return {};
-}
-
-std::optional<uint32_t> World::ObjectHandle(uint32_t id) const {
-  const auto found = objects_.find(id);
-  if (found == objects_.end()) {
-    return std::nullopt;
-  }
-  return std::visit([](const auto& object) { return object->Handle(); }, found->second);
 }
 
 std::expected<npcs::NpcResponse, std::string> World::SpawnNpc(const npcs::NpcOptions& request) {
@@ -607,7 +561,7 @@ std::expected<npcs::NpcResponse, std::string> World::SpawnNpc(const npcs::NpcOpt
   if (!entity) {
     return std::unexpected(entity.error());
   }
-  created_.insert(*entity);
+  placed_.insert_or_assign(*entity, Unit{});
   spawned_ = true;
   npcs::NpcResponse response;
   response.set_npc(*entity);
@@ -644,19 +598,15 @@ std::expected<npcs::NpcStateResponse, std::string> World::ReadNpc(const npcs::Np
 
 std::expected<entities::AliveResponse, std::string> World::MoveNpc(
     const npcs::MoveNpcRequest& request) {
-  auto world = Entities();
-  if (!world) {
-    return std::unexpected(world.error());
-  }
-  std::optional<std::array<float, 3>> facing;
+  // This call moves any live unit, such as one the map placed.
+  Pose pose{.position = request.position(), .facing = {}, .velocity = {}};
   if (request.has_facing()) {
-    facing = Floats(request.facing());
+    pose.facing = request.facing();
   }
-  std::optional<std::array<float, 3>> velocity;
   if (request.has_velocity()) {
-    velocity = Floats(request.velocity());
+    pose.velocity = Floats(request.velocity());
   }
-  return Alive((*world)->Move(request.npc(), Floats(request.position()), facing, velocity));
+  return Alive(MoveUnit(request.npc(), pose));
 }
 
 std::expected<entities::AliveResponse, std::string> World::SetNpcHealth(
@@ -671,9 +621,7 @@ std::expected<entities::AliveResponse, std::string> World::SetNpcHealth(
 
 std::expected<entities::AliveResponse, std::string> World::RemoveNpc(
     const npcs::NpcRequest& request) {
-  entities::EntityRequest entity;
-  entity.set_entity(request.npc());
-  return RemoveEntity(entity);
+  return Alive(Remove(request.npc()));
 }
 
 std::expected<entities::PickupResponse, std::string> World::CreatePickup(
@@ -705,7 +653,7 @@ std::expected<entities::PickupResponse, std::string> World::CreatePickup(
   if (!entity) {
     return std::unexpected(entity.error());
   }
-  created_.insert(*entity);
+  placed_.insert_or_assign(*entity, Plain{});
   entities::PickupResponse response;
   response.set_pickup(*entity);
   return response;
@@ -722,9 +670,7 @@ std::expected<entities::AliveResponse, std::string> World::PickupPresent(
 
 std::expected<entities::AliveResponse, std::string> World::RemovePickup(
     const entities::PickupRequest& request) {
-  entities::EntityRequest entity;
-  entity.set_entity(request.pickup());
-  return RemoveEntity(entity);
+  return Alive(Remove(request.pickup()));
 }
 
 std::expected<entities::EntitiesResponse, std::string> World::FindEntities(
@@ -825,7 +771,7 @@ std::expected<objects::ObjectResponse, std::string> World::CreateParticle(
   if (!particle) {
     return std::unexpected(particle.error());
   }
-  return Keep(std::unique_ptr<render::WorldEffect>(std::move(*particle)));
+  return Keep(Effect(std::move(*particle)));
 }
 
 std::expected<objects::ObjectResponse, std::string> World::CreateFog(
@@ -862,16 +808,23 @@ std::expected<objects::ObjectResponse, std::string> World::CreateFog(
 
 std::expected<void, std::string> World::MoveEntity(const entities::MoveEntityRequest& request) {
   // Move the entity, keeping each part of its pose unless given.
-  auto entity = LiveEntity(request.entity());
-  if (!entity) {
-    return std::unexpected(entity.error());
+  Pose pose;
+  if (request.has_position()) {
+    pose.position = request.position();
   }
-  const auto position = Floats(request.position());
-  const auto facing = Floats(request.facing());
-  const auto velocity = Floats(request.velocity());
-  gameinterop::TeleportEntity(*entity, request.has_position() ? position.data() : nullptr,
-                              request.has_facing() ? facing.data() : nullptr,
-                              request.has_velocity() ? velocity.data() : nullptr);
+  if (request.has_facing()) {
+    pose.facing = request.facing();
+  }
+  if (request.has_velocity()) {
+    pose.velocity = Floats(request.velocity());
+  }
+  const auto moved = Move(request.entity(), pose);
+  if (!moved) {
+    return std::unexpected(moved.error());
+  }
+  if (!*moved) {
+    return std::unexpected(kNotLive);
+  }
   return {};
 }
 
@@ -881,7 +834,7 @@ std::expected<void, std::string> World::PushEntity(const entities::PushEntityReq
   if (!dynamics) {
     return std::unexpected(dynamics.error());
   }
-  auto entity = LiveEntity(request.entity());
+  auto entity = LiveEntity(services_.EntitySystem(), request.entity());
   if (!entity) {
     return std::unexpected(entity.error());
   }
@@ -895,24 +848,17 @@ std::expected<void, std::string> World::PushEntity(const entities::PushEntityReq
 }
 
 void World::RemoveWorld() {
-  // Remove the text, effect and fog objects.
-  for (auto& [id, object] : objects_) {
-    std::visit([](auto& handle) { handle->Remove(); }, object);
+  // Remove the entities the mod created, then the fog controller its fog
+  // boxes needed.
+  for (auto& [handle, placed] : placed_) {
+    static_cast<void>(Discard(handle, placed));
   }
-  objects_.clear();
+  placed_.clear();
+  visibility_.Clear();
   if (fog_) {
     fog_->Remove();
     fog_.reset();
   }
-
-  // Remove the entities the mod created.
-  if (entities_) {
-    for (const auto entity : created_) {
-      static_cast<void>(entities_->RemoveEntity(entity));
-    }
-  }
-  created_.clear();
-  visibility_.Clear();
 
   // Only the engine removes a bot's connection.
   if (auto server = services_.Server()) {
@@ -937,13 +883,169 @@ bool World::Departing() {
   return !departing_.empty();
 }
 
-objects::ObjectResponse World::Keep(Object object) {
-  // Store the object under the next id and return the id.
-  const auto id = next_object_++;
-  objects_.emplace(id, std::move(object));
+template <typename Wrapper>
+std::expected<objects::ObjectResponse, std::string> World::Keep(std::unique_ptr<Wrapper> object) {
+  // The mod names the object by the handle its entity has now.
+  const auto handle = object->Handle();
+  if (!handle) {
+    return std::unexpected("the object did not survive its spawn");
+  }
+  placed_.insert_or_assign(*handle, std::move(object));
   objects::ObjectResponse response;
-  response.set_object(id);
+  response.set_object(*handle);
   return response;
+}
+
+std::expected<World::Placed*, std::string> World::Object(uint32_t handle) {
+  const auto found = placed_.find(handle);
+  if (found == placed_.end() || std::holds_alternative<Plain>(found->second) ||
+      std::holds_alternative<Unit>(found->second)) {
+    return std::unexpected("no object has that identifier");
+  }
+  return &found->second;
+}
+
+std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) {
+  // The world moves a unit, and the engine's teleport any entity without a
+  // wrapper, including one the mod did not create.
+  const auto found = placed_.find(handle);
+  if (found != placed_.end() && std::holds_alternative<Unit>(found->second)) {
+    return MoveUnit(handle, pose);
+  }
+  const auto position = Floats(pose.position.value_or(geometry::Vec3()));
+  const auto facing = Floats(pose.facing.value_or(geometry::EulerAngles()));
+  const auto system = services_.EntitySystem();
+  if (found == placed_.end() || std::holds_alternative<Plain>(found->second)) {
+    auto entity = LiveEntity(system, handle);
+    if (!entity) {
+      return std::unexpected(entity.error());
+    }
+    gameinterop::TeleportEntity(*entity, pose.position ? position.data() : nullptr,
+                                pose.facing ? facing.data() : nullptr,
+                                pose.velocity ? pose.velocity->data() : nullptr);
+    return true;
+  }
+
+  // A wrapper places its own entity, and keeps the pose it was given.
+  std::optional<uint32_t> live;
+  if (auto* effect = std::get_if<Effect>(&found->second)) {
+    (*effect)->Move(pose.position, pose.facing ? std::optional(facing) : std::nullopt);
+    live = (*effect)->Handle();
+  } else {
+    auto& label = std::get<Label>(found->second);
+    label->SetOrigin(pose.position, pose.facing);
+    live = label->Handle();
+  }
+  if (!live) {
+    return false;
+  }
+
+  // Neither wrapper takes a velocity.
+  if (pose.velocity) {
+    auto entity = LiveEntity(system, *live);
+    if (!entity) {
+      return std::unexpected(entity.error());
+    }
+    gameinterop::TeleportEntity(*entity, nullptr, nullptr, pose.velocity->data());
+  }
+  return true;
+}
+
+std::expected<bool, std::string> World::MoveUnit(uint32_t handle, const Pose& pose) {
+  auto world = Entities();
+  if (!world) {
+    return std::unexpected(world.error());
+  }
+  std::optional<std::array<float, 3>> position;
+  if (pose.position) {
+    position = Floats(*pose.position);
+  }
+  std::optional<std::array<float, 3>> facing;
+  if (pose.facing) {
+    facing = Floats(*pose.facing);
+  }
+  return (*world)->Move(handle, position, facing, pose.velocity);
+}
+
+std::expected<bool, std::string> World::Remove(uint32_t handle) {
+  // Only the mod's own entities are removed, so a stale or mistaken handle
+  // cannot take a player or the map's entities out of the world.
+  auto placed = placed_.extract(handle);
+  if (placed.empty()) {
+    return std::unexpected(kNotCreated);
+  }
+  visibility_.Remove(handle);
+  return Discard(handle, placed.mapped());
+}
+
+std::expected<bool, std::string> World::Discard(uint32_t handle, Placed& placed) {
+  // A wrapper removes its own entity: a particle first plays its end cap.
+  if (auto* effect = std::get_if<Effect>(&placed)) {
+    const bool live = (*effect)->Handle().has_value();
+    (*effect)->Remove();
+    return live;
+  }
+  if (auto* label = std::get_if<Label>(&placed)) {
+    const bool live = (*label)->Handle().has_value();
+    (*label)->Remove();
+    return live;
+  }
+
+  // The world that created any other entity removes it.
+  auto world = Entities();
+  if (!world) {
+    return std::unexpected(world.error());
+  }
+  return (*world)->RemoveEntity(handle);
+}
+
+std::expected<void, std::string> World::SetHidden(uint32_t handle, int32_t slot, bool hidden) {
+  // Only the mod's own entities take a limit, so a mod cannot keep a player's
+  // hero or the map's entities from a client.
+  if (!placed_.contains(handle)) {
+    return std::unexpected(kNotCreated);
+  }
+
+  // Showing the entity again needs no hook.
+  if (!hidden) {
+    visibility_.Unhide(slot, handle);
+    return {};
+  }
+  if (auto limited = Limit(); !limited) {
+    return limited;
+  }
+  visibility_.Hide(slot, handle);
+  return {};
+}
+
+std::expected<void, std::string> World::ShowOnlyTo(
+    uint32_t handle, const google::protobuf::RepeatedField<int32_t>& players) {
+  // Only the mod's own entities take a limit, as for SetHidden.
+  if (!placed_.contains(handle)) {
+    return std::unexpected(kNotCreated);
+  }
+  const auto slots = Visibility::Audience(players);
+  if (!slots) {
+    return std::unexpected(slots.error());
+  }
+  if (auto limited = Limit(); !limited) {
+    return limited;
+  }
+  visibility_.ShowOnlyTo(handle, *slots);
+  return {};
+}
+
+std::expected<void, std::string> World::Limit() {
+  // The engine sends only what its transmit pass allows, so a limit needs the
+  // shared transmit hook.
+  if (auto transmit = services_.Transmit(); !transmit) {
+    return transmit;
+  }
+
+  // The world's entities find what is parented to a limited one. Without them
+  // the limit still holds for the entity itself.
+  static_cast<void>(Entities());
+  return {};
 }
 
 }  // namespace modlock::wasm

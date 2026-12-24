@@ -10,6 +10,7 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
+	"github.com/paralin/modlock/src/wasm/npcs"
 	objectspb "github.com/paralin/modlock/src/wasm/objects"
 )
 
@@ -280,8 +281,9 @@ func TestRuntimeEntities(t *testing.T) {
 	}
 }
 
-// TestWorldObjects checks that CreateModel and its siblings return ids the
-// host would, and that a model is an entity MoveObject and RemoveObject see.
+// TestWorldObjects checks that CreateModel and its siblings return the handles
+// of the entities they place, and that the object calls and the entity calls
+// see the same ones.
 func TestWorldObjects(t *testing.T) {
 	s := newSandbox(Config{})
 	build := &Build{Manifest: &wasm.Manifest{Slug: "test", Version: "1"}}
@@ -292,12 +294,9 @@ func TestWorldObjects(t *testing.T) {
 		Facing:   &geometry.EulerAngles{Yaw: 45},
 		Scale:    float32Ptr(2),
 	})
-	if model != 1 {
-		t.Fatalf("CreateModel id = %d, want 1", model)
-	}
 	modelEntity := mustObjectEntity(t, s, build, model)
-	if modelEntity == 0 || modelEntity == model {
-		t.Fatalf("ObjectEntity = %d, want an entity handle other than the object id", modelEntity)
+	if modelEntity == 0 || modelEntity != model {
+		t.Fatalf("ObjectEntity = %d, want the object's number %d", modelEntity, model)
 	}
 	if found := mustFind(t, s, build, "prop_dynamic_override"); len(found) != 1 || found[0] != modelEntity {
 		t.Fatalf("model entities = %v, want [%d]", found, modelEntity)
@@ -317,8 +316,8 @@ func TestWorldObjects(t *testing.T) {
 	}
 
 	text := mustObject(t, s, build, "CreateText", &objectspb.TextOptions{Text: "rent", Position: &geometry.Vec3{Z: 1}})
-	if text != 2 {
-		t.Fatalf("CreateText id = %d, want 2", text)
+	if found := mustFind(t, s, build, "point_worldtext"); len(found) != 1 || found[0] != text {
+		t.Fatalf("text entities = %v, want [%d]", found, text)
 	}
 	if reply := callMethod(s, build, "ObjectEntity", &objectspb.ObjectRequest{Object: text}); reply.GetError() != "the object is text, which has no entity" {
 		t.Fatalf("ObjectEntity(text) = %q", reply.GetError())
@@ -347,7 +346,7 @@ func TestWorldObjects(t *testing.T) {
 	}
 
 	// A bad resource is refused, and removing the model drops its entity.
-	// Kill leaves the object id but not a live entity.
+	// Kill leaves the object's number but not a live entity.
 	if reply := callMethod(s, build, "CreateModel", &objectspb.ModelOptions{Resource: "scripts/house.vmdl"}); reply.GetError() == "" {
 		t.Fatal("CreateModel accepted a resource outside models/")
 	}
@@ -369,10 +368,57 @@ func TestWorldObjects(t *testing.T) {
 	}
 }
 
+// TestEntityCallsServeEveryKind moves, hides, shows and removes one entity of
+// each kind through the entity calls alone.
+func TestEntityCallsServeEveryKind(t *testing.T) {
+	// Place one of each.
+	s := newSandbox(Config{})
+	build := &Build{Manifest: &wasm.Manifest{Slug: "test", Version: "1"}}
+	unit := &npcs.NpcResponse{}
+	mustAnswer(t, s, build, "SpawnNpc", &npcs.NpcOptions{ClassName: "npc_trooper"}, unit)
+	pickup := &entities.PickupResponse{}
+	mustAnswer(t, s, build, "CreatePickup", &entities.CreatePickupRequest{}, pickup)
+	placed := map[string]uint32{
+		"model":    mustObject(t, s, build, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"}),
+		"text":     mustObject(t, s, build, "CreateText", &objectspb.TextOptions{Text: "rent"}),
+		"particle": mustObject(t, s, build, "CreateParticle", &objectspb.ParticleOptions{Resource: "particles/glow.vpcf"}),
+		"unit":     unit.GetNpc(),
+		"pickup":   pickup.GetPickup(),
+		"entity":   mustCreate(t, s, build, &entities.EntityOptions{DesignerName: "prop_dynamic"}),
+	}
+
+	for kind, handle := range placed {
+		// Move it, then turn it in place.
+		mustCallOK(t, s, build, "MoveEntity", &entities.MoveEntityRequest{Entity: handle, Position: &geometry.Vec3{X: 8}})
+		mustCallOK(t, s, build, "MoveEntity", &entities.MoveEntityRequest{Entity: handle, Facing: &geometry.EulerAngles{Yaw: 30}})
+		if place := mustPosition(t, s, build, handle); place.GetPosition().GetX() != 8 || place.GetFacing().GetYaw() != 30 {
+			t.Fatalf("%s moved to %+v", kind, place)
+		}
+
+		// Hide and show it, for a player the server can hold.
+		mustCallOK(t, s, build, "SetEntityHidden", &entities.SetEntityHiddenRequest{Entity: handle, Hidden: true})
+		mustCallOK(t, s, build, "ShowEntityOnlyTo", &entities.ShowEntityOnlyToRequest{Entity: handle, Players: []int32{0}})
+		mustCallOK(t, s, build, "ShowEntityToAll", &entities.EntityRequest{Entity: handle})
+		if reply := callMethod(s, build, "ShowEntityOnlyTo", &entities.ShowEntityOnlyToRequest{Entity: handle, Players: []int32{64}}); reply.GetError() != "player slot out of range" {
+			t.Fatalf("%s shown to slot 64 = %q", kind, reply.GetError())
+		}
+
+		// Remove it once.
+		if !mustAlive(t, s, build, "RemoveEntity", &entities.EntityRequest{Entity: handle}) {
+			t.Fatalf("%s was gone before its removal", kind)
+		}
+		if reply := callMethod(s, build, "SetEntityHidden", &entities.SetEntityHiddenRequest{Entity: handle}); reply.GetError() != "the mod did not create the entity" {
+			t.Fatalf("removed %s hidden = %q", kind, reply.GetError())
+		}
+		if reply := callMethod(s, build, "MoveEntity", &entities.MoveEntityRequest{Entity: handle}); reply.GetError() != "no live entity has that handle" {
+			t.Fatalf("removed %s moved = %q", kind, reply.GetError())
+		}
+	}
+}
+
 // TestModWorlds checks that each mod owns what it placed, as the host's
-// per-mod world does: another mod cannot remove it, object ids count per
-// mod, a reload takes the old instance's world out of the index, and a
-// failed reload puts it back.
+// per-mod world does: another mod cannot remove it, a reload takes the old
+// instance's world out of the index, and a failed reload puts it back.
 func TestModWorlds(t *testing.T) {
 	s := newSandbox(Config{})
 	board := &Build{Manifest: &wasm.Manifest{Slug: "board", Version: "1"}}
@@ -381,13 +427,11 @@ func TestModWorlds(t *testing.T) {
 		return []*entities.KeyValue{{Key: "targetname", Value: &entities.EntityValue{Value: &entities.EntityValue_Text{Text: name}}}}
 	}
 
-	// Each mod creates an entity and a model; both mods' first object is 1.
+	// Each mod creates an entity and a model.
 	tile := mustCreate(t, s, board, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("tile")})
 	mustCreate(t, s, hud, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("marker")})
 	house := mustObject(t, s, board, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"})
-	if lamp := mustObject(t, s, hud, "CreateModel", &objectspb.ModelOptions{Resource: "models/lamp.vmdl"}); house != 1 || lamp != 1 {
-		t.Fatalf("CreateModel ids = %d and %d, want 1 for each mod", house, lamp)
-	}
+	mustObject(t, s, hud, "CreateModel", &objectspb.ModelOptions{Resource: "models/lamp.vmdl"})
 	houseEntity := mustObjectEntity(t, s, board, house)
 
 	// Every mod finds every entity, but only its creator removes one.
@@ -414,10 +458,10 @@ func TestModWorlds(t *testing.T) {
 		t.Fatalf("after take, FindEntitiesByName(marker) = %v, want hud's marker", found)
 	}
 
-	// The new instance numbers its objects afresh. When it fails, its own
-	// world goes and the old one comes back whole.
-	if fresh := mustObject(t, s, board, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"}); fresh != 1 {
-		t.Fatalf("reloaded CreateModel id = %d, want 1", fresh)
+	// The new instance places its own model. When it fails, its own world goes
+	// and the old one comes back whole.
+	if fresh := mustObject(t, s, board, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"}); fresh == house {
+		t.Fatalf("reloaded CreateModel = %d, the old instance's handle", fresh)
 	}
 	s.takeWorld("board")
 	s.restoreWorld("board", taken)
@@ -439,6 +483,18 @@ func TestModWorlds(t *testing.T) {
 	far := &entities.EntityOptions{DesignerName: "prop_dynamic", Position: &geometry.Vec3{X: 1e39}}
 	if reply := callMethod(s, board, "CreateEntity", far); reply.GetError() != "entity placement is nonfinite" {
 		t.Fatalf("CreateEntity at 1e39 = %q, want nonfinite", reply.GetError())
+	}
+}
+
+// mustAnswer makes one call and decodes its response.
+func mustAnswer(t *testing.T, s *Sandbox, build *Build, method string, request interface{ MarshalVT() ([]byte, error) }, response interface{ UnmarshalVT([]byte) error }) {
+	t.Helper()
+	reply := callMethod(s, build, method, request)
+	if reply.GetError() != "" {
+		t.Fatalf("%s: %s", method, reply.GetError())
+	}
+	if err := response.UnmarshalVT(reply.GetResponse()); err != nil {
+		t.Fatal(err)
 	}
 }
 
