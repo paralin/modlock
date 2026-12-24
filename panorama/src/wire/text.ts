@@ -60,3 +60,15 @@ export function base64Url(bytes: readonly number[]): string {
   }
   return written
 }
+
+/**
+ * isCommandWord reports whether text is one plain argument of a console
+ * command: not empty, and free of spaces, quotes, semicolons and control
+ * characters. The game server chooses the names of mods and measured boxes,
+ * and the console ends a command at a semicolon or a line break, so a builder
+ * asks here before such a name joins a line.
+ */
+export function isCommandWord(text: string): boolean {
+  // oxlint-disable-next-line no-control-regex
+  return /^[^\s"';\u0000-\u001f\u007f]+$/.test(text)
+}

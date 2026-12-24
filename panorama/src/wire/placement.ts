@@ -8,6 +8,7 @@
 // HUD and the boxes that changed since the last.
 
 import type { Box, Measured } from '../draw.js'
+import { isCommandWord } from './text.js'
 
 /**
  * maxPlacementLine is the most characters of one report, so its console
@@ -22,18 +23,24 @@ const placementTick = 0.25
  * placementCommands are the console commands that report a change of
  * placement to mod: the screen's width and height and the HUD's box, then
  * each changed box with its name, all in whole layout units. A change too
- * large for one line goes in several, each with the screen and the HUD.
+ * large for one line goes in several, each with the screen and the HUD. A box
+ * whose name cannot join a command is left out, and such a mod hears nothing.
  */
 export function placementCommands(
   mod: string,
   measured: Measured,
   changed: Iterable<[string, Box]>,
 ): string[] {
+  // A name that would end the command reaches no console.
+  if (!isCommandWord(mod)) return []
+
   // Every command starts with the screen and the HUD's frame.
   const head = `modlockplacement ${mod} ${measured.screen.join(' ')} ${measured.hud.join(' ')}`
   const lines: string[] = []
   let line = head
   for (const [name, box] of changed) {
+    if (!isCommandWord(name)) continue
+
     // A box that does not fit the line starts the next command.
     const entry = ` ${name} ${box.join(' ')}`
     if (line !== head && line.length + entry.length > maxPlacementLine) {

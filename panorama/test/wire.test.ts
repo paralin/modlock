@@ -2,9 +2,15 @@
 
 import { beforeEach, expect, test } from 'bun:test'
 
-import { ActionPhase, GameAction, Screen } from '../../src/wasm/ui/ui.pb.js'
+import {
+  ActionPhase,
+  GameAction,
+  Overlay,
+  Screen,
+} from '../../src/wasm/ui/ui.pb.js'
 import { actionCommand, maxActionPayload } from '../src/draw.js'
 import { readScreenHud } from '../src/hud.js'
+import { overlayCommand } from '../src/overlay.js'
 import { decodeUtf8 } from '../src/packed.js'
 import {
   ClassAction,
@@ -322,4 +328,33 @@ test('reports a placement whole, then each change, in lines that fit', () => {
   follow.follow(new Map())
   runScheduled()
   expect(scheduled.size).toBe(0)
+})
+
+test('a name that would end a console command joins none', () => {
+  // A mod's own name is left unsent.
+  for (const mod of ['', 'x;quit', 'x\nquit', 'x"', "x'", 'x y']) {
+    expect(overlayCommand(mod, Overlay.SHOP)).toBe('')
+    expect(
+      gameActionCommand(mod, GameAction.SCOREBOARD, ActionPhase.CANCELLED),
+    ).toBe('')
+    expect(
+      placementCommands(
+        mod,
+        { screen: [1, 2], hud: [0, 0, 1, 2], boxes: new Map() },
+        [],
+      ),
+    ).toEqual([])
+  }
+
+  // Only the box with such a name is left out of its mod's report.
+  expect(
+    placementCommands(
+      'arena',
+      { screen: [1, 2], hud: [0, 0, 1, 2], boxes: new Map() },
+      [
+        ['a;quit', [1, 1, 1, 1]],
+        ['card', [3, 4, 5, 6]],
+      ],
+    ),
+  ).toEqual(['modlockplacement arena 1 2 0 0 1 2 card 3 4 5 6'])
 })
