@@ -1,7 +1,6 @@
 package sandbox
 
 import (
-	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -379,7 +378,7 @@ func TestServiceProviders(t *testing.T) {
 			var mu sync.Mutex
 			var events []string
 			joined := make(chan struct{})
-			box := Start(context.Background(), Config{
+			box := Start(compileOnAllCPUs(), Config{
 				Mods: []string{build},
 				Fixtures: func(path string) string {
 					if path != build {

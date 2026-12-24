@@ -1,12 +1,13 @@
 package sandbox
 
 import (
-	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/tetratelabs/wazero"
 )
 
 // TestTwin builds one mod three ways and plays pairs of them in a Twin: two
@@ -14,7 +15,7 @@ import (
 // each draws random numbers and reads the clock, and a build whose frame log
 // differs diverges at the first such frame with both lines named.
 func TestTwin(t *testing.T) {
-	ctx := context.Background()
+	ctx := compileOnAllCPUs()
 
 	// Build the mod as written, with its start commands reversed, and with
 	// another dagger.
@@ -37,9 +38,12 @@ func TestTwin(t *testing.T) {
 	reordered := build("reordered", "-ldflags=-X 'main.order=sv_hibernate_when_empty 0,citadel_koth_enabled 0,sv_cheats 1'")
 	copied := build("copied", "-ldflags=-X main.dagger=0")
 
-	// play runs a pair through the sandbox's session.
+	// play runs a pair through the sandbox's session. The pairs share a cache,
+	// so the reference compiles once.
+	cache := wazero.NewCompilationCache()
+	t.Cleanup(func() { _ = cache.Close(ctx) })
 	play := func(reference, candidate []byte) (*Twin, error) {
-		twin, err := NewTwin(ctx, reference, candidate, nil, nil)
+		twin, err := NewTwin(ctx, reference, candidate, nil, cache)
 		if err != nil {
 			t.Fatal(err)
 		}

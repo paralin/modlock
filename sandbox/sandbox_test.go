@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/movement"
 	"github.com/paralin/modlock/src/wasm/players"
+	"github.com/tetratelabs/wazero/experimental"
 )
 
 // TestSandbox runs a Go mod that answers /hello: the stand-in player joins,
@@ -40,7 +42,7 @@ func TestSandbox(t *testing.T) {
 	var mu sync.Mutex
 	var events []string
 	messaged := make(chan struct{}, 1)
-	ctx := context.Background()
+	ctx := compileOnAllCPUs()
 	box := Start(ctx, Config{
 		Mods: []string{dist},
 		Events: func(event *control.HostEvent) {
@@ -104,6 +106,12 @@ func TestSandbox(t *testing.T) {
 	if !slices.Equal(events, want) {
 		t.Fatalf("got events\n%q\nwant\n%q", events, want)
 	}
+}
+
+// compileOnAllCPUs returns a context under which a module compiles on every CPU.
+// Under the race detector one CPU takes up to half a minute for a Go module.
+func compileOnAllCPUs() context.Context {
+	return experimental.WithCompilationWorkers(context.Background(), runtime.GOMAXPROCS(0))
 }
 
 // TestFrameEvent carries the tick, the time since the session began and a
