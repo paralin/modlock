@@ -52,6 +52,10 @@ constexpr int kMaxTemplate = 16;
 constexpr int kMaxFields = 16;
 constexpr float kMaxRowHeight = 1000;
 
+// kMaxAbilities bounds an ability row's abilities, one for each slot the game's
+// ability bar shows.
+constexpr int kMaxAbilities = 4;
+
 // kImageRoots lists where an image may come from: the game's own content.
 constexpr std::string_view kImageRoots[] = {"file://{images}/", "s2r://panorama/images/"};
 
@@ -86,6 +90,11 @@ bool IsWord(std::string_view text, std::string_view extra) {
   return !text.empty() && text.size() <= kMaxName && std::ranges::all_of(text, [&](char c) {
     return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || extra.contains(c);
   });
+}
+
+// Refuse returns why node cannot be drawn, naming it by its id.
+std::unexpected<std::string> Refuse(const ui::Node& node, std::string_view why) {
+  return std::unexpected("node " + node.id() + ": " + std::string(why));
 }
 
 // IsContentImage reports whether path is an image in the game's content.
@@ -138,21 +147,20 @@ std::expected<void, std::string> CheckBindings(const ui::Node& node) {
     return {};
   }
   if (node.kind() != ui::KIND_LAYOUT) {
-    return std::unexpected("node " + node.id() + ": only a layout holds bindings");
+    return Refuse(node, "only a layout holds bindings");
   }
   if (node.bindings_size() > kMaxBindings) {
-    return std::unexpected("node " + node.id() + ": too many bindings");
+    return Refuse(node, "too many bindings");
   }
 
   // Each names its own panel and holds short text.
   std::unordered_set<std::string_view> panels;
   for (const auto& binding : node.bindings()) {
-    if (binding.panel().size() > kMaxId || !IsWord(binding.panel(), "-.")) {
-      return std::unexpected("node " + node.id() +
-                             ": a binding's panel is at most 64 letters, digits, '_', '-' and '.'");
+    if (!IsName(binding.panel())) {
+      return Refuse(node, "a binding's panel is at most 64 letters, digits, '_', '-' and '.'");
     }
     if (!panels.insert(binding.panel()).second) {
-      return std::unexpected("node " + node.id() + ": two bindings name panel " + binding.panel());
+      return Refuse(node, "two bindings name panel " + binding.panel());
     }
   }
 
@@ -180,14 +188,13 @@ std::expected<void, std::string> CheckBindings(const ui::Node& node) {
 // each step's time, measure, classes and sound fit a node's limits.
 std::expected<void, std::string> CheckTimelines(const ui::Node& node) {
   if (node.timelines_size() > kMaxTimelines) {
-    return std::unexpected("node " + node.id() + ": too many timelines");
+    return Refuse(node, "too many timelines");
   }
   std::unordered_set<std::string_view> ids;
   for (const auto& timeline : node.timelines()) {
     const auto what = "node " + node.id() + ": timeline " + timeline.id();
-    if (!IsWord(timeline.id(), "-.") || timeline.id().size() > kMaxId) {
-      return std::unexpected("node " + node.id() +
-                             ": a timeline id is at most 64 letters, digits, '_', '-' and '.'");
+    if (!IsName(timeline.id())) {
+      return Refuse(node, "a timeline id is at most 64 letters, digits, '_', '-' and '.'");
     }
     if (!ids.insert(timeline.id()).second) {
       return std::unexpected(what + ": two timelines share the id");
@@ -202,8 +209,7 @@ std::expected<void, std::string> CheckTimelines(const ui::Node& node) {
       if (!(step.at() >= 0 && step.at() <= kMaxStepAt)) {
         return std::unexpected(what + ": a step's time is 0 to 60 seconds");
       }
-      if (!step.measure().empty() &&
-          (step.measure().size() > kMaxId || !IsWord(step.measure(), "-."))) {
+      if (!step.measure().empty() && !IsName(step.measure())) {
         return std::unexpected(what + ": a step names its nodes by their measure");
       }
       if (step.sound().size() > kMaxName || !(step.seconds() >= 0)) {
@@ -226,19 +232,19 @@ std::expected<void, std::string> CheckInput(const ui::Node& node) {
     return {};
   }
   if (node.input_case() == ui::Node::INPUT_NOT_SET) {
-    return std::unexpected("node " + node.id() + ": an input needs a control");
+    return Refuse(node, "an input needs a control");
   }
 
   // Its text fits the limits.
   if (node.text_entry().placeholder().size() > kMaxText) {
-    return std::unexpected("node " + node.id() + ": the placeholder is too long");
+    return Refuse(node, "the placeholder is too long");
   }
   if (node.dropdown().options_size() > kMaxOptions) {
-    return std::unexpected("node " + node.id() + ": too many options");
+    return Refuse(node, "too many options");
   }
   for (const auto& option : node.dropdown().options()) {
     if (option.size() > kMaxName) {
-      return std::unexpected("node " + node.id() + ": an option is too long");
+      return Refuse(node, "an option is too long");
     }
   }
 
@@ -248,16 +254,15 @@ std::expected<void, std::string> CheckInput(const ui::Node& node) {
   }
   const auto& handles = node.range().handles();
   if (handles.empty() || handles.size() > kMaxHandles) {
-    return std::unexpected("node " + node.id() + ": a range holds one to eight handles");
+    return Refuse(node, "a range holds one to eight handles");
   }
   for (int i = 0; i < handles.size(); ++i) {
     const auto& name = handles[i].name();
     const auto same = [&](const ui::RangeHandle& other) {
       return other.name() == name;
     };
-    if (name.size() > kMaxId || !IsWord(name, "-.") ||
-        std::any_of(handles.begin(), handles.begin() + i, same)) {
-      return std::unexpected("node " + node.id() + ": a range's handles have distinct names");
+    if (!IsName(name) || std::any_of(handles.begin(), handles.begin() + i, same)) {
+      return Refuse(node, "a range's handles have distinct names");
     }
   }
   return {};
@@ -269,24 +274,23 @@ std::expected<void, std::string> CheckInput(const ui::Node& node) {
 std::expected<void, std::string> CheckAbilityDisplay(const ui::Node& node) {
   // The rows fit the players.
   if (node.ability_display_size() > gameinterop::kMaxPlayerSlots) {
-    return std::unexpected("node " + node.id() + ": too many ability rows");
+    return Refuse(node, "too many ability rows");
   }
   for (const auto& row : node.ability_display()) {
     // Each row names a player as the game's Tab row does.
     if (row.player() >= static_cast<uint32_t>(gameinterop::kMaxPlayerSlots) ||
         row.name().size() > kMaxName ||
         (!row.hero().empty() && (row.hero().size() > kMaxName || !IsWord(row.hero(), "")))) {
-      return std::unexpected("node " + node.id() +
-                             ": an ability row names a player's slot, a short name and a hero");
+      return Refuse(node, "an ability row names a player's slot, a short name and a hero");
     }
 
-    // Each of its four abilities shows a picture from the game's content.
-    if (row.abilities_size() > 4) {
-      return std::unexpected("node " + node.id() + ": an ability row holds four abilities");
+    // Each of its abilities shows a picture from the game's content.
+    if (row.abilities_size() > kMaxAbilities) {
+      return Refuse(node, "an ability row holds four abilities");
     }
     for (const auto& shown : row.abilities()) {
       if (!shown.image().empty() && !IsContentImage(shown.image())) {
-        return std::unexpected("node " + node.id() + ": images come from the game's content");
+        return Refuse(node, "images come from the game's content");
       }
     }
   }
@@ -303,47 +307,43 @@ std::string_view Placeholder(std::string_view image) {
   return IsWord(field, "") ? field : std::string_view{};
 }
 
-// CheckList returns why a list node cannot be drawn: its row template holds
-// at most kMaxTemplate panels, labels and images with distinct ids, one of
-// them the row's own panel, whose children name only template nodes, and a
-// row's height is bounded. The node carries the window of rows the mod
-// shows: at most kMaxWindow rows with distinct short keys and few short
-// fields, an image field holding content, inside a list of at most kMaxRows
-// whose focused row, when the list holds it, falls inside the list.
-std::expected<void, std::string> CheckList(const ui::Node& node) {
-  if ((node.kind() == ui::KIND_LIST) != node.has_list()) {
-    return std::unexpected("node " + node.id() + ": a list node holds a list, and only it");
-  }
-  if (!node.has_list()) {
-    return {};
-  }
+// CheckListLimits returns why a list's own numbers and keys cannot be drawn:
+// its rows are bounded, its window and its focused row fall inside it, its keys
+// are short, and a row's height and template are bounded.
+std::expected<void, std::string> CheckListLimits(const ui::Node& node) {
   const auto& list = node.list();
   if (list.total() > UiTrees::kMaxRows || list.rows_size() > UiTrees::kMaxWindow ||
       list.first() + static_cast<uint64_t>(list.rows_size()) > list.total()) {
-    return std::unexpected("node " + node.id() +
-                           ": a list shows at most 256 of its rows, and holds at most 20000");
+    return Refuse(node, "a list shows at most 256 of its rows, and holds at most 20000");
   }
   if (list.focus().size() > kMaxId || (list.has_focus_at() && list.focus_at() >= list.total())) {
-    return std::unexpected("node " + node.id() + ": a list's focus is a key it holds");
+    return Refuse(node, "a list's focus is a key it holds");
   }
   if (list.selected().size() > kMaxId) {
-    return std::unexpected("node " + node.id() + ": a list's selected key is at most 64 bytes");
+    return Refuse(node, "a list's selected key is at most 64 bytes");
   }
   if (!(list.row_height() >= 1 && list.row_height() <= kMaxRowHeight)) {
-    return std::unexpected("node " + node.id() + ": a list's row height is 1 to 1000");
+    return Refuse(node, "a list's row height is 1 to 1000");
   }
   if (list.row_size() > kMaxTemplate) {
-    return std::unexpected("node " + node.id() + ": a list's row holds at most 16 nodes");
+    return Refuse(node, "a list's row holds at most 16 nodes");
   }
+  return {};
+}
+
+// CheckRowTemplate returns why a list's row template cannot be drawn: it
+// holds panels, labels and images with distinct ids, one of them the row's
+// own panel, whose children name only template nodes.
+std::expected<void, std::string> CheckRowTemplate(const ui::Node& node) {
+  // Each part is a node that can be drawn, once a row's field fills its image.
   std::set<std::string_view> ids;
-  for (const auto& part : list.row()) {
+  for (const auto& part : node.list().row()) {
     if (part.kind() != ui::KIND_PANEL && part.kind() != ui::KIND_LABEL &&
         part.kind() != ui::KIND_IMAGE) {
-      return std::unexpected("node " + node.id() +
-                             ": a list's row holds panels, labels and images");
+      return Refuse(node, "a list's row holds panels, labels and images");
     }
     if (!ids.insert(part.id()).second) {
-      return std::unexpected("node " + node.id() + ": a list's row repeats node " + part.id());
+      return Refuse(node, "a list's row repeats node " + part.id());
     }
     ui::Node checked = part;
     if (!Placeholder(part.image()).empty()) {
@@ -353,52 +353,80 @@ std::expected<void, std::string> CheckList(const ui::Node& node) {
       return result;
     }
   }
+
+  // The parts form one tree below the row's own panel.
   if (!ids.contains("")) {
-    return std::unexpected("node " + node.id() + ": a list's row has a node with an empty id");
+    return Refuse(node, "a list's row has a node with an empty id");
   }
-  for (const auto& part : list.row()) {
+  for (const auto& part : node.list().row()) {
     for (const auto& child : part.children()) {
       if (child.empty() || !ids.contains(child)) {
-        return std::unexpected("node " + node.id() + ": a list's row names only its own nodes");
-      }
-    }
-  }
-
-  // Each row of the window has its own short key and short fields, and the
-  // fields the template shows as images hold content.
-  std::vector<std::string_view> images;
-  for (const auto& part : list.row()) {
-    if (const auto field = Placeholder(part.image()); !field.empty()) {
-      images.push_back(field);
-    }
-  }
-  std::set<std::string_view> keys;
-  for (const auto& row : list.rows()) {
-    if (row.key().empty() || row.key().size() > kMaxId) {
-      return std::unexpected("list " + node.id() + ": a row's key is 1 to 64 bytes");
-    }
-    if (!keys.insert(row.key()).second) {
-      return std::unexpected("list " + node.id() + " shows row " + row.key() + " twice");
-    }
-    if (row.fields_size() > kMaxFields) {
-      return std::unexpected("list " + node.id() + ": a row holds at most 16 fields");
-    }
-    for (const auto& [name, value] : row.fields()) {
-      if (!IsWord(name, "") || value.size() > kMaxText) {
-        return std::unexpected("list " + node.id() + ": a row's field is a word and short text");
-      }
-      if (std::ranges::contains(images, name) && !value.empty() && !IsContentImage(value)) {
-        return std::unexpected("list " + node.id() + ": images come from the game's content");
+        return Refuse(node, "a list's row names only its own nodes");
       }
     }
   }
   return {};
 }
 
-}  // namespace
+// CheckRows returns why the window of rows a list carries cannot be drawn:
+// each row has its own short key and few short fields, and the fields the
+// template shows as images hold content.
+std::expected<void, std::string> CheckRows(const ui::Node& node) {
+  // Name the fields the template shows as images.
+  std::vector<std::string_view> images;
+  for (const auto& part : node.list().row()) {
+    if (const auto field = Placeholder(part.image()); !field.empty()) {
+      images.push_back(field);
+    }
+  }
 
-std::expected<void, std::string> CheckNode(const ui::Node& node) {
-  // Each field must fit its limit.
+  // Check each row's key and fields.
+  const auto list = "list " + node.id();
+  std::set<std::string_view> keys;
+  for (const auto& row : node.list().rows()) {
+    if (row.key().empty() || row.key().size() > kMaxId) {
+      return std::unexpected(list + ": a row's key is 1 to 64 bytes");
+    }
+    if (!keys.insert(row.key()).second) {
+      return std::unexpected(list + " shows row " + row.key() + " twice");
+    }
+    if (row.fields_size() > kMaxFields) {
+      return std::unexpected(list + ": a row holds at most 16 fields");
+    }
+    for (const auto& [name, value] : row.fields()) {
+      if (!IsWord(name, "") || value.size() > kMaxText) {
+        return std::unexpected(list + ": a row's field is a word and short text");
+      }
+      if (std::ranges::contains(images, name) && !value.empty() && !IsContentImage(value)) {
+        return std::unexpected(list + ": images come from the game's content");
+      }
+    }
+  }
+  return {};
+}
+
+// CheckList returns why a list node cannot be drawn, by its limits, its row
+// template and the window of rows it carries.
+std::expected<void, std::string> CheckList(const ui::Node& node) {
+  if ((node.kind() == ui::KIND_LIST) != node.has_list()) {
+    return Refuse(node, "a list node holds a list, and only it");
+  }
+  if (!node.has_list()) {
+    return {};
+  }
+  if (auto checked = CheckListLimits(node); !checked) {
+    return checked;
+  }
+  if (auto checked = CheckRowTemplate(node); !checked) {
+    return checked;
+  }
+  return CheckRows(node);
+}
+
+// CheckFields returns why a node's own fields cannot be drawn: its id and
+// measure are short names, its text, children and data are bounded, and a
+// layout names a file in the mod's addon.
+std::expected<void, std::string> CheckFields(const ui::Node& node) {
   if (node.id().size() > kMaxId) {
     return std::unexpected("a node id is too long");
   }
@@ -406,78 +434,93 @@ std::expected<void, std::string> CheckNode(const ui::Node& node) {
     return std::unexpected("a node id is letters, digits, '_', '-', '.' and ':'");
   }
   if (node.text().size() > kMaxText) {
-    return std::unexpected("node " + node.id() + ": text is too long");
+    return Refuse(node, "text is too long");
   }
   if (node.children_size() > static_cast<int>(kMaxNodes)) {
-    return std::unexpected("node " + node.id() + ": too many children");
+    return Refuse(node, "too many children");
   }
   if (node.data().size() > kMaxData) {
-    return std::unexpected("node " + node.id() + ": data is too long");
+    return Refuse(node, "data is too long");
   }
-  if (!node.measure().empty() &&
-      (node.measure().size() > kMaxId || !IsWord(node.measure(), "-."))) {
-    return std::unexpected("node " + node.id() +
-                           ": a measure is at most 64 letters, digits, '_', '-' and '.'");
+  if (!node.measure().empty() && !IsName(node.measure())) {
+    return Refuse(node, "a measure is at most 64 letters, digits, '_', '-' and '.'");
   }
   if (node.kind() == ui::KIND_LAYOUT && !IsAddonPath(node.layout(), ".xml")) {
-    return std::unexpected("node " + node.id() +
-                           ": a layout is a path ending in .xml in the mod's addon");
+    return Refuse(node, "a layout is a path ending in .xml in the mod's addon");
   }
+  return {};
+}
 
-  // A class is a word that may hold '-', and a sheet a path in the addon.
+// CheckStyle returns why a node's looks cannot be drawn: its classes are
+// words, a style sheet is a file in the mod's addon, and an image comes from
+// the game's content.
+std::expected<void, std::string> CheckStyle(const ui::Node& node) {
   if (auto checked = CheckClasses("node " + node.id(), node.classes()); !checked) {
     return checked;
   }
   if (node.sheets_size() > kMaxSheets) {
-    return std::unexpected("node " + node.id() + ": too many style sheets");
+    return Refuse(node, "too many style sheets");
   }
   for (const auto& sheet : node.sheets()) {
     if (!IsAddonPath(sheet, ".css")) {
-      return std::unexpected("node " + node.id() +
-                             ": a style sheet is a path ending in .css in the mod's addon");
+      return Refuse(node, "a style sheet is a path ending in .css in the mod's addon");
     }
   }
-
-  // An image must come from the game's content.
   if (!node.image().empty() && !IsContentImage(node.image())) {
-    return std::unexpected("node " + node.id() + ": images come from the game's content");
+    return Refuse(node, "images come from the game's content");
   }
+  return {};
+}
 
+// CheckMenu returns why a node's menu cannot be drawn: only a menu node with
+// an id holds one, with a short label and a known mode.
+std::expected<void, std::string> CheckMenu(const ui::Node& node) {
   if ((node.kind() == ui::KIND_MENU) != node.has_menu() ||
       (node.has_menu() && (node.id().empty() || node.menu().open_label().size() > kMaxName ||
                            !ui::MenuMode_IsValid(node.menu().mode())))) {
-    return std::unexpected("node " + node.id() + ": invalid menu");
+    return Refuse(node, "invalid menu");
   }
+  return {};
+}
+
+// CheckDocument returns why a node's document form or export cannot be drawn:
+// each is a childless node with an id and bounded text.
+std::expected<void, std::string> CheckDocument(const ui::Node& node) {
   if ((node.kind() == ui::KIND_DOCUMENT_INPUT) != node.has_document_input() ||
       (node.has_document_input() &&
        (node.id().empty() || node.document_input().placeholder().size() > kMaxText ||
         node.document_input().submit_label().size() > kMaxName || !node.children().empty()))) {
-    return std::unexpected("node " + node.id() + ": invalid document input");
+    return Refuse(node, "invalid document input");
   }
   if (node.kind() == ui::KIND_DOCUMENT_OUTPUT
           ? node.id().empty() || node.document_text().size() > UiDocuments::kLimit ||
                 !node.children().empty() || node.document_text().contains('\0')
           : !node.document_text().empty()) {
-    return std::unexpected("node " + node.id() + ": invalid document output");
+    return Refuse(node, "invalid document output");
   }
+  return {};
+}
 
-  // Localized text, inputs and the ability display have their own limits.
-  if (auto checked = CheckText("node " + node.id(), node.token(), node.variables()); !checked) {
-    return checked;
+// CheckNodeText returns why a node's localized text cannot be drawn.
+std::expected<void, std::string> CheckNodeText(const ui::Node& node) {
+  return CheckText("node " + node.id(), node.token(), node.variables());
+}
+
+}  // namespace
+
+bool IsName(std::string_view text) {
+  return text.size() <= kMaxId && IsWord(text, "-.");
+}
+
+std::expected<void, std::string> CheckNode(const ui::Node& node) {
+  for (const auto check :
+       {CheckFields, CheckStyle, CheckMenu, CheckDocument, CheckNodeText, CheckAbilityDisplay,
+        CheckBindings, CheckList, CheckTimelines, CheckInput}) {
+    if (auto checked = check(node); !checked) {
+      return checked;
+    }
   }
-  if (auto checked = CheckAbilityDisplay(node); !checked) {
-    return checked;
-  }
-  if (auto checked = CheckBindings(node); !checked) {
-    return checked;
-  }
-  if (auto checked = CheckList(node); !checked) {
-    return checked;
-  }
-  if (auto checked = CheckTimelines(node); !checked) {
-    return checked;
-  }
-  return CheckInput(node);
+  return {};
 }
 
 }  // namespace modlock::wasm

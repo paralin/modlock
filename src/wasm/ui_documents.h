@@ -57,6 +57,16 @@ class UiDocuments {
     std::string bytes;
   };
 
+  // Begin starts the transfer of a document of size bytes, spelled in decimal,
+  // unless the player has one in flight or already sent this submission.
+  DocumentResult Begin(int32_t slot, uint64_t control, uint64_t serial, uint64_t& last,
+                       std::string_view size, Clock::time_point now);
+
+  // Append adds the next part of a transfer's document, and reports whether it
+  // was well formed and in order.
+  static bool Append(Transfer& transfer, std::string_view part);
+
+  // transfers_ maps each slot to its submission in flight.
   std::map<int32_t, Transfer> transfers_;
 };
 

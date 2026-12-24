@@ -2,12 +2,13 @@
 
 #include "wasm/ui.h"
 
-#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "wasm/ui_check.h"
@@ -44,32 +45,57 @@ std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& 
     }
   }
 
-  // Apply the change to a copy, so a tree that grows too large stays as it was.
-  decltype(trees_)::mapped_type tree;
-  if (auto found = trees_.find(slot); found != trees_.end() && !change.reset()) {
+  // Apply the change to a copy, so a tree that breaks a limit stays as it was.
+  Tree tree = Changed(slot, change);
+  const auto control = CheckTree(tree);
+  if (!control) {
+    return std::unexpected(control.error());
+  }
+  if (stamped) {
+    *stamped = Stamp(change, tree, language);
+  }
+
+  // Store the tree and its form, dropping an empty one.
+  if (*control) {
+    document_controls_[slot] = *control;
+  } else {
+    document_controls_.erase(slot);
+  }
+  left_.erase(slot);
+  if (tree.empty()) {
+    trees_.erase(slot);
+  } else {
+    trees_[slot] = std::move(tree);
+  }
+  return {};
+}
+
+UiTrees::Tree UiTrees::Changed(int32_t slot, const ui::Change& change) const {
+  Tree tree;
+  if (const auto found = trees_.find(slot); found != trees_.end() && !change.reset()) {
     tree = found->second;
   }
-  const bool has_locales = locales_ != nullptr && !locales_->Empty();
-  bool any_localized = false;
   for (const auto& node : change.set()) {
     auto kept = Keep(node);
     if (node.kind() == ui::KIND_DOCUMENT_INPUT && !node.disabled()) {
       kept.document_control = NextDocumentControl();
     }
-    if (has_locales && HasModLocaleToken(node, *locales_)) {
+    if (Localized(node)) {
       kept.localized_source = node;
-      any_localized = true;
     }
     tree[node.id()] = std::move(kept);
   }
   for (const auto& id : change.removed()) {
     tree.erase(id);
   }
+  return tree;
+}
+
+std::expected<uint64_t, std::string> UiTrees::CheckTree(const Tree& tree) {
+  // Bound the nodes, and the windows of every list together.
   if (tree.size() > kMaxNodes) {
     return std::unexpected("the interface has too many nodes");
   }
-
-  // Bound the windows of every list of the tree together.
   size_t list_bytes = 0;
   for (const auto& [id, shown] : tree) {
     list_bytes += shown.window_bytes;
@@ -78,78 +104,95 @@ std::expected<void, std::string> UiTrees::Apply(int32_t slot, const ui::Change& 
     return std::unexpected("the interface's lists hold too many bytes");
   }
 
-  // A player gets one form and one export per tree. Only an input reachable
-  // from the root may receive a document, even if a native caller leaves an
-  // orphan node in its delta. Local menu visibility is the renderer's job.
-  const std::string* form = nullptr;
+  // A player gets one form and one export per tree.
+  Tree::const_iterator form = tree.end();
   bool output = false;
-  for (const auto& [id, node] : tree) {
-    if (node.kind == ui::KIND_DOCUMENT_INPUT) {
-      if (form) {
+  for (auto each = tree.begin(); each != tree.end(); ++each) {
+    if (each->second.kind == ui::KIND_DOCUMENT_INPUT) {
+      if (form != tree.end()) {
         return std::unexpected("the interface has more than one document input");
       }
-      form = &id;
+      form = each;
     }
-    if (node.kind == ui::KIND_DOCUMENT_OUTPUT && std::exchange(output, true)) {
+    if (each->second.kind == ui::KIND_DOCUMENT_OUTPUT && std::exchange(output, true)) {
       return std::unexpected("the interface has more than one document output");
     }
   }
-  if (form) {
-    std::vector<std::string_view> todo = {""};
-    std::set<std::string_view> seen;
-    bool reached = false;
-    while (!todo.empty()) {
-      const auto id = todo.back();
-      todo.pop_back();
-      if (id == *form) {
-        reached = true;
-        break;
-      }
-      if (!seen.insert(id).second) {
-        continue;
-      }
-      const auto found = tree.find(id);
-      if (found == tree.end() || !found->second.children || found->second.kind == ui::KIND_LAYOUT) {
-        continue;
-      }
-      for (const auto& child : *found->second.children) {
-        todo.emplace_back(child);
-      }
-    }
-    if (!reached) {
-      return std::unexpected("the document input is not reachable from the root");
-    }
-  }
-  const bool needs_document_stamp = std::ranges::any_of(
-      change.set(), [](const ui::Node& node) { return node.kind() == ui::KIND_DOCUMENT_INPUT; });
-  if (stamped && (needs_document_stamp || any_localized)) {
-    auto& outgoing = stamped->emplace(change);
-    for (auto& node : *outgoing.mutable_set()) {
-      if (node.kind() == ui::KIND_DOCUMENT_INPUT) {
-        const auto found = tree.find(node.id());
-        node.mutable_document_input()->set_control(
-            found == tree.end() ? 0 : found->second.document_control);
-      }
-      if (any_localized && HasModLocaleToken(node, *locales_)) {
-        ResolveNodeLocales(node, *locales_, language);
-      }
-    }
-  }
-  const auto control = form ? tree.find(*form)->second.document_control : 0;
-  if (control) {
-    document_controls_[slot] = control;
-  } else {
-    document_controls_.erase(slot);
+  if (form == tree.end()) {
+    return 0;
   }
 
-  // Store the tree, dropping an empty one.
-  left_.erase(slot);
-  if (tree.empty()) {
-    trees_.erase(slot);
-  } else {
-    trees_[slot] = std::move(tree);
+  // Only an input reachable from the root may receive a document, even if a
+  // native caller leaves an orphan node in its delta. Local menu visibility is
+  // the renderer's job.
+  if (!Reachable(tree, form->first)) {
+    return std::unexpected("the document input is not reachable from the root");
   }
-  return {};
+  return form->second.document_control;
+}
+
+bool UiTrees::Reachable(const Tree& tree, std::string_view id) {
+  std::vector<std::string_view> todo = {kRoot};
+  std::set<std::string_view> seen;
+  while (!todo.empty()) {
+    // Visit each node once, since a tree a mod sends may hold a cycle.
+    const auto next = todo.back();
+    todo.pop_back();
+    if (next == id) {
+      return true;
+    }
+    if (!seen.insert(next).second) {
+      continue;
+    }
+
+    // A layout draws its own panels rather than the node's children.
+    const auto found = tree.find(next);
+    if (found == tree.end() || !found->second.children || found->second.kind == ui::KIND_LAYOUT) {
+      continue;
+    }
+    todo.insert(todo.end(), found->second.children->begin(), found->second.children->end());
+  }
+  return false;
+}
+
+std::optional<ui::Change> UiTrees::Stamp(const ui::Change& change, const Tree& tree,
+                                         std::string_view language) const {
+  // Copy the change only once a node needs one, since most need none.
+  std::optional<ui::Change> stamped;
+  for (int i = 0; i < change.set_size(); ++i) {
+    const auto& node = change.set(i);
+    const bool form = node.kind() == ui::KIND_DOCUMENT_INPUT;
+    const bool localized = Localized(node);
+    if (!form && !localized) {
+      continue;
+    }
+    if (!stamped) {
+      stamped = change;
+    }
+    auto& outgoing = *stamped->mutable_set(i);
+    if (form) {
+      const auto found = tree.find(node.id());
+      outgoing.mutable_document_input()->set_control(
+          found == tree.end() ? 0 : found->second.document_control);
+    }
+    if (localized) {
+      ResolveNodeLocales(outgoing, *locales_, language);
+    }
+  }
+  return stamped;
+}
+
+bool UiTrees::Localized(const ui::Node& node) const {
+  return locales_ && !locales_->Empty() && HasModLocaleToken(node, *locales_);
+}
+
+const UiTrees::Shown* UiTrees::Find(int32_t slot, std::string_view node) const {
+  const auto tree = trees_.find(slot);
+  if (tree == trees_.end()) {
+    return nullptr;
+  }
+  const auto found = tree->second.find(node);
+  return found == tree->second.end() ? nullptr : &found->second;
 }
 
 std::optional<ui::Change> UiTrees::Relocalize(int32_t slot, std::string_view language) const {

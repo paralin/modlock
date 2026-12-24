@@ -194,8 +194,37 @@ class UiTrees {
     std::optional<ui::Node> localized_source;
   };
 
+  // kRoot is the id of the node that holds a tree's others.
+  static constexpr std::string_view kRoot = "";
+
+  // Tree is what the host keeps of one player's nodes, by id.
+  using Tree = std::map<std::string, Shown, std::less<>>;
+
   // Keep returns what the host keeps of node.
   static Shown Keep(const ui::Node& node);
+
+  // Changed returns slot's tree with change applied, giving each enabled form
+  // in it a new control.
+  Tree Changed(int32_t slot, const ui::Change& change) const;
+
+  // CheckTree returns the control of tree's document input, or zero without
+  // one, and fails when the tree as a whole breaks a limit.
+  static std::expected<uint64_t, std::string> CheckTree(const Tree& tree);
+
+  // Reachable reports whether the root of tree draws the node named id.
+  static bool Reachable(const Tree& tree, std::string_view id);
+
+  // Stamp returns change as the renderer takes it, with the controls tree gave
+  // its forms and the mod's own tokens in language, or nullopt when the
+  // renderer takes it as it is.
+  std::optional<ui::Change> Stamp(const ui::Change& change, const Tree& tree,
+                                  std::string_view language) const;
+
+  // Localized reports whether node holds a token of the mod's own catalog.
+  bool Localized(const ui::Node& node) const;
+
+  // Find returns what slot's tree keeps of the node named node, or null.
+  const Shown* Find(int32_t slot, std::string_view node) const;
 
   // ChooseRow reads the row a player chose in a list, as Input describes.
   static std::expected<ui::UiInputEvent, std::string> ChooseRow(int32_t slot,
@@ -203,13 +232,27 @@ class UiTrees {
                                                                 const Shown& shown,
                                                                 std::string_view value);
 
+  // ReadValue reads value, as Input describes, into event in the kind the
+  // input's control holds. Its error says what the input takes instead.
+  static std::expected<void, std::string> ReadValue(const Shown& shown, std::string_view value,
+                                                    ui::UiInputEvent& event);
+
+  // ReadWheel reads a slider's wheel step and pointer fraction, as Input
+  // describes, after their "wheel:".
+  static std::expected<ui::Wheel, std::string> ReadWheel(const Shown& shown,
+                                                         std::string_view value);
+
   // ReadRange reads a range's value, as Input describes, against what the
   // host keeps of the range.
   static std::expected<ui::RangeEvent, std::string> ReadRange(const Shown& shown,
                                                               std::string_view value);
 
-  // trees_ maps each slot to what it keeps of its nodes by id.
-  std::map<int32_t, std::map<std::string, Shown, std::less<>>> trees_;
+  // SpendPress takes one press from what slot's layouts have left, and reports
+  // whether they had one.
+  bool SpendPress(int32_t slot, std::chrono::steady_clock::time_point now);
+
+  // trees_ holds each slot's tree.
+  std::map<int32_t, Tree> trees_;
   // left_ holds the slots whose player left since their last reset.
   std::set<int32_t> left_;
   std::map<int32_t, uint64_t> document_controls_;

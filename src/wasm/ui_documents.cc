@@ -8,37 +8,45 @@
 #include "wasm/client_text.h"
 
 namespace modlock::wasm {
+namespace {
+
+// A frame is "<control>:<submission>:" and then "b:<bytes>" to begin a document
+// of that size, "p:<offset>:<base64url>" for its next part, "e" to end it or
+// "x" to cancel it.
+constexpr std::string_view kBegin = "b:";
+constexpr std::string_view kPart = "p:";
+constexpr std::string_view kEnd = "e";
+constexpr std::string_view kCancel = "x";
+
+// kMaxFrame bounds a frame's characters, and kChunk is the bytes of the
+// document every part but the last carries.
+constexpr size_t kMaxFrame = 320;
+constexpr size_t kChunk = 180;
+
+}  // namespace
 
 DocumentResult UiDocuments::Take(int32_t slot, uint64_t control, uint64_t& last,
                                  std::string_view frame, Clock::time_point now) {
   // Match the control and submission before changing any pending transfer.
-  if (frame.size() > 320 || Decimal(TakeField(frame)) != control) {
+  if (frame.size() > kMaxFrame) {
     return std::nullopt;
   }
-  const auto serial = Decimal(TakeField(frame));
+  const auto controlled = Cut(frame, ':');
+  if (ReadNumber<uint64_t>(controlled.before) != control) {
+    return std::nullopt;
+  }
+  const auto numbered = Cut(controlled.after, ':');
+  const auto serial = ReadNumber<uint64_t>(numbered.before);
   if (!serial || *serial == 0) {
     return std::nullopt;
   }
-  auto found = transfers_.find(slot);
 
-  // A submission starts only while the player has none in flight. One past
-  // the limit fails at once, before any of its bytes arrive.
-  if (frame.starts_with("b:")) {
-    const auto total = Decimal(frame.substr(2));
-    if (!total || *serial <= last || found != transfers_.end()) {
-      return std::nullopt;
-    }
-    last = *serial;
-    if (*total > kLimit) {
-      return std::unexpected(ui::DOCUMENT_FAILURE_TOO_LARGE);
-    }
-    const auto until = now + kDeadline + std::chrono::milliseconds(*total * 1000 / kBytesPerSecond);
-    auto [started, inserted] = transfers_.try_emplace(
-        slot, Transfer{control, *serial, static_cast<size_t>(*total), until, {}});
-    static_cast<void>(inserted);
-    started->second.bytes.reserve(static_cast<size_t>(*total));
-    return std::nullopt;
+  // A frame is a begin, or belongs to the submission in flight.
+  const auto body = numbered.after;
+  if (body.starts_with(kBegin)) {
+    return Begin(slot, control, *serial, last, body.substr(kBegin.size()), now);
   }
+  const auto found = transfers_.find(slot);
   if (found == transfers_.end() || found->second.control != control ||
       found->second.serial != *serial) {
     return std::nullopt;
@@ -51,19 +59,8 @@ DocumentResult UiDocuments::Take(int32_t slot, uint64_t control, uint64_t& last,
     transfers_.erase(found);
     return std::unexpected(ui::DOCUMENT_FAILURE_EXPIRED);
   }
-  if (frame.starts_with("p:")) {
-    // Read the chunk from a copy, so a malformed chunk never leaves frame
-    // looking like an end or a cancel below.
-    auto chunk = frame.substr(2);
-    const auto offset = Decimal(TakeField(chunk));
-    constexpr size_t kChunk = 180;
-    const auto count = std::min(kChunk, transfer.total - transfer.bytes.size());
-    if (offset == transfer.bytes.size() && count != 0 && chunk.size() == (count * 4 + 2) / 3) {
-      if (auto decoded = DecodeBase64Url(chunk); decoded && decoded->size() == count) {
-        transfer.bytes.append(*decoded);
-        return std::nullopt;
-      }
-    }
+  if (body.starts_with(kPart) && Append(transfer, body.substr(kPart.size()))) {
+    return std::nullopt;
   }
 
   // Any other frame ends this transfer. Remove it before calling the mod so
@@ -71,13 +68,54 @@ DocumentResult UiDocuments::Take(int32_t slot, uint64_t control, uint64_t& last,
   auto bytes = std::move(transfer.bytes);
   const auto complete = bytes.size() == transfer.total;
   transfers_.erase(found);
-  if (frame == "x") {
+  if (body == kCancel) {
     return std::unexpected(ui::DOCUMENT_FAILURE_CANCELLED);
   }
-  if (frame == "e" && complete && !bytes.contains('\0') && IsUtf8(bytes)) {
+  if (body == kEnd && complete && !bytes.contains('\0') && IsUtf8(bytes)) {
     return bytes;
   }
   return std::unexpected(ui::DOCUMENT_FAILURE_MALFORMED);
+}
+
+DocumentResult UiDocuments::Begin(int32_t slot, uint64_t control, uint64_t serial, uint64_t& last,
+                                  std::string_view size, Clock::time_point now) {
+  // A submission starts only while the player has none in flight.
+  const auto total = ReadNumber<uint64_t>(size);
+  if (!total || serial <= last || transfers_.contains(slot)) {
+    return std::nullopt;
+  }
+
+  // One past the limit fails at once, before any of its bytes arrive.
+  last = serial;
+  if (*total > kLimit) {
+    return std::unexpected(ui::DOCUMENT_FAILURE_TOO_LARGE);
+  }
+  const auto sending = std::chrono::milliseconds(*total * 1000 / kBytesPerSecond);
+  auto& started = transfers_[slot];
+  started = {.control = control,
+             .serial = serial,
+             .total = static_cast<size_t>(*total),
+             .until = now + kDeadline + sending,
+             .bytes = {}};
+  started.bytes.reserve(started.total);
+  return std::nullopt;
+}
+
+bool UiDocuments::Append(Transfer& transfer, std::string_view part) {
+  // A part names where it goes, and fills a frame unless it is the last.
+  const auto placed = Cut(part, ':');
+  const auto offset = ReadNumber<uint64_t>(placed.before);
+  const auto count = std::min(kChunk, transfer.total - transfer.bytes.size());
+  if (offset != transfer.bytes.size() || count == 0 ||
+      placed.after.size() != Base64UrlSize(count)) {
+    return false;
+  }
+  const auto decoded = DecodeBase64Url(placed.after);
+  if (!decoded || decoded->size() != count) {
+    return false;
+  }
+  transfer.bytes.append(*decoded);
+  return true;
 }
 
 void UiDocuments::Cancel(int32_t slot, uint64_t control) {

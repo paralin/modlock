@@ -2,9 +2,6 @@
 
 #include "wasm/client_text.h"
 
-#include <charconv>
-#include <system_error>
-
 namespace modlock::wasm {
 namespace {
 
@@ -117,25 +114,6 @@ bool IsUtf8(std::string_view text) {
     text.remove_prefix(size);
   }
   return true;
-}
-
-std::string_view TakeField(std::string_view& line) {
-  const auto end = line.find(':');
-  const auto field = line.substr(0, end);
-  line.remove_prefix(end == std::string_view::npos ? line.size() : end + 1);
-  return field;
-}
-
-std::optional<uint64_t> Decimal(std::string_view field) {
-  if (field.empty()) {
-    return std::nullopt;
-  }
-  uint64_t value = 0;
-  const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), value);
-  if (error != std::errc{} || end != field.data() + field.size()) {
-    return std::nullopt;
-  }
-  return value;
 }
 
 }  // namespace modlock::wasm
