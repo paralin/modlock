@@ -20,7 +20,7 @@ import itertools  # noqa: F401
 import json  # noqa: F401
 import math  # noqa: F401
 import operator  # noqa: F401
-import random  # noqa: F401
+import random
 import re  # noqa: F401
 import statistics  # noqa: F401
 import string  # noqa: F401
@@ -88,9 +88,13 @@ class Log:
 
 
 def start(files: dict[str, bytes]) -> None:
-    """start sends printed text to the server log and imports the mod's main
-    module from files."""
+    """start sends printed text to the server log, seeds the random module and
+    imports the mod's main module from files."""
     sys.stdout = sys.stderr = Log()
+
+    # The snapshot keeps the state random had at the build, so every instance
+    # would draw the same numbers.
+    random.seed()
     sys.meta_path.insert(0, Sources(files))
     importlib.import_module("main")
 
