@@ -252,7 +252,12 @@ add_library(modlock_sdk SHARED
   src/wasm/input_changes.cc
   src/wasm/visibility.cc
   src/wasm/npc_restore.cc
+  src/wasm/client_text.cc
   src/wasm/ui.cc
+  src/wasm/ui_check.cc
+  src/wasm/ui_documents.cc
+  src/wasm/ui_locales.cc
+  src/wasm/ui_reports.cc
   src/wasm/settings.cc
   src/wasm/metrics.cc
   src/wasm/file_settings.cc
@@ -661,13 +666,18 @@ if(BUILD_TESTING)
     src/wasm/entity_rules.cc
     src/wasm/field_storage.cc
     src/wasm/files.cc
-  src/wasm/locales.cc
+    src/wasm/locales.cc
     src/wasm/hero_restore.cc
     src/wasm/metrics.cc
     src/wasm/module_cache.cc
     src/wasm/npc_restore.cc
     src/wasm/settings.cc
+    src/wasm/client_text.cc
     src/wasm/ui.cc
+    src/wasm/ui_check.cc
+    src/wasm/ui_documents.cc
+    src/wasm/ui_locales.cc
+    src/wasm/ui_reports.cc
     src/wasm/visibility.cc
     ${modlock_quake_sources})
   target_include_directories(modlock_tests PRIVATE src)
