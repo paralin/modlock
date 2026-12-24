@@ -13,6 +13,8 @@ import (
 	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/files"
 	"github.com/paralin/modlock/metrics"
+	"github.com/paralin/modlock/sandbox/hostcall"
+	"github.com/paralin/modlock/sandbox/roster"
 	"github.com/paralin/modlock/sandbox/world"
 	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/host_app/control"
@@ -73,9 +75,8 @@ type Sandbox struct {
 	// handoff holds the handoff state of each mod for the game and for the
 	// stand-in player, which the next build reads back after a reload.
 	handoff map[handoffKey]string
-	// roster is the session's players: the stand-in human and every bot a
-	// mod has added.
-	roster *roster
+	// roster seats the stand-in human and the bots the mods add.
+	roster *roster.Roster
 	// world holds the map's entities and the ones the mods create.
 	world *world.World
 	// binder vouches for the connections the scores service binds.
@@ -107,11 +108,8 @@ type running struct {
 	// calls holds the instance's started service calls until a frame ends
 	// them.
 	calls *serviceCalls
-	// heard is the player in each slot as the instance last heard of them in
-	// PlayerJoined, so it hears each join and leave once.
-	heard [maxPlayerSlots]*players.Connection
-	// seen is the roster revision the instance last heard of.
-	seen uint64
+	// heard is what the instance has heard of the roster.
+	heard roster.Listener
 }
 
 // Start starts the mods in a new sandbox. A mod that fails to load reports
@@ -134,7 +132,7 @@ func newSandbox(config Config) *Sandbox {
 	return &Sandbox{
 		config:  config,
 		tallies: map[string]*metrics.Tally{},
-		roster:  newRoster(),
+		roster:  roster.New(player),
 		world:   world.New(nil),
 		binder:  boards.Binder{Seat: standIn},
 	}
@@ -356,14 +354,14 @@ func (s *Sandbox) load(ctx context.Context, path string) {
 	// starts, as the host clears an unloading mod, so it can take the same
 	// slots and finds only its own entities. Restore them if the new build
 	// fails, and keep the running instance as it is.
-	snapshot := s.roster.take(name)
+	bots := s.roster.Take(name)
 	placed := s.world.Take(name)
 
 	// Load its module and start it in the world.
 	run, err := s.start(ctx, name, build)
 	if err != nil {
 		s.world.Restore(placed)
-		s.roster.restore(snapshot)
+		s.roster.Restore(bots)
 		fail(err)
 		return
 	}
@@ -423,7 +421,7 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 		}
 	}
 	if err != nil {
-		s.roster.take(name)
+		s.roster.Take(name)
 		s.world.Take(name)
 		_ = run.mod.Close(ctx)
 		return nil, err
@@ -483,8 +481,31 @@ func (s *Sandbox) frame(ctx context.Context, elapsed time.Duration) {
 	for _, mod := range s.mods {
 		s.endCalls(ctx, mod)
 		if mod.wants.GetFrames() {
-			s.deliver(ctx, mod, "Frame", s.frameEvent(elapsed.Seconds()), nil)
+			s.deliver(ctx, mod, "Frame", s.frameEvent(elapsed), nil)
 		}
+	}
+}
+
+// frameEvent is the Frame at the current tick, elapsed after the session began.
+func (s *Sandbox) frameEvent(elapsed time.Duration) *wasm.FrameEvent {
+	return &wasm.FrameEvent{Tick: s.tick, TimeSeconds: elapsed.Seconds(), Movement: s.roster.Movement()}
+}
+
+// announceTo tells one running instance about a roster it has not seen. It
+// runs between events, never inside a host call.
+func (s *Sandbox) announceTo(ctx context.Context, run *running) {
+	if run.mod == nil {
+		return
+	}
+	s.roster.Report(&run.heard, run.wants.GetJoins(), func(method string, event hostcall.Message) {
+		_ = run.mod.Deliver(ctx, method, event, nil)
+	})
+}
+
+// announceAll tells every running mod about a roster it has not seen.
+func (s *Sandbox) announceAll(ctx context.Context) {
+	for _, run := range s.mods {
+		s.announceTo(ctx, run)
 	}
 }
 
@@ -504,7 +525,7 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 	}
 	if ctx.Err() == nil {
 		if mod.mod == nil {
-			s.roster.take(mod.name)
+			s.roster.Take(mod.name)
 		}
 		s.failed(mod.name, err)
 		s.announceAll(ctx)
@@ -581,13 +602,6 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 				Change: request.GetChange(),
 			}}})
 		}
-	case "Players":
-		response, _ := (&players.PlayersResponse{Players: s.roster.connections()}).MarshalVT()
-		return &wasm.Reply{Response: response}
-	case "AddBot", "RemoveBot", "Pawn", "Pawns", "SelectHero", "ChangeTeam", "Spectate", "Kill", "Respawn":
-		return s.answerPlayerCall(mod, call)
-	case "Teleport", "MovePlayer", "WatchMovement":
-		return s.answerWorldCall(call)
 	case "PlayerSetting":
 		request := &settingspb.PlayerSettingRequest{}
 		if request.UnmarshalVT(call.GetRequest()) == nil {
@@ -619,6 +633,9 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 		return s.startServiceCall(build, calls, call)
 	}
 	if reply := s.world.Answer(manifest, call); reply != nil {
+		return reply
+	}
+	if reply := s.roster.Answer(mod, call); reply != nil {
 		return reply
 	}
 	return &wasm.Reply{}

@@ -2,11 +2,13 @@ package sandbox
 
 import (
 	"testing"
+	"time"
 
 	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
 	metricspb "github.com/paralin/modlock/src/wasm/metrics"
+	"github.com/paralin/modlock/src/wasm/movement"
 	"github.com/paralin/modlock/src/wasm/players"
 )
 
@@ -69,5 +71,20 @@ func TestHandoff(t *testing.T) {
 	call("PlayerHandoff", &wasm.HandoffPlayerRequest{Player: 0})
 	if _, own := read(0); own != "" {
 		t.Fatalf("read %q after forgetting, want none", own)
+	}
+}
+
+// TestFrameEvent carries the tick, the time since the session began and a
+// sample of each watched pawn.
+func TestFrameEvent(t *testing.T) {
+	s := newSandbox(Config{})
+	request, _ := (&movement.WatchMovementRequest{Player: player.GetPlayer(), Watch: true}).MarshalVT()
+	if reply := s.answer(&Build{Manifest: &wasm.Manifest{Slug: "hud"}}, &serviceCalls{}, &wasm.Call{Method: "WatchMovement", Request: request}); reply.GetError() != "" {
+		t.Fatal(reply.GetError())
+	}
+	s.tick = 9
+	event := s.frameEvent(1500 * time.Millisecond)
+	if event.GetTick() != 9 || event.GetTimeSeconds() != 1.5 || len(event.GetMovement()) != 1 {
+		t.Fatalf("frame event = tick %d time %v samples %d", event.GetTick(), event.GetTimeSeconds(), len(event.GetMovement()))
 	}
 }
