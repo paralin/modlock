@@ -165,8 +165,9 @@ std::expected<void, std::string> WasmPlugin::Reload(Build build) {
   }
 
   // The running instance is on the stack while it handles an event, as when a
-  // service it calls reloads it.
-  if (sending_) {
+  // service it calls reloads it. While it is being halted, another mod that
+  // hears of it may reload it. Either way the next frame starts the new build.
+  if (sending_ || halting_) {
     waiting_ = std::move(build);
     return {};
   }
@@ -218,6 +219,7 @@ std::expected<void, std::string> WasmPlugin::Arrive() {
 void WasmPlugin::Halt() {
   // Removing what the mod placed raises events other mods hear.
   const Working working(*this);
+  const bool nested = std::exchange(halting_, true);
 
   // The hold ends with the instance that took it, and its calls are reported
   // before the next build makes any.
@@ -256,11 +258,11 @@ void WasmPlugin::Halt() {
 
   // Release the instance last, since the steps above may still reach it.
   instance_.reset();
+  halting_ = nested;
 }
 
 void WasmPlugin::Stop() {
-  // Drop the waiting builds and the restart command.
-  waiting_.reset();
+  // Drop the build that would start next and the restart command.
   successor_.reset();
   offer_.Withdraw();
   restart_command_.Reset();
@@ -268,6 +270,7 @@ void WasmPlugin::Stop() {
   // Stop the mod, hand on every player's metrics and drop the handoff state.
   world_.Reset();
   Halt();
+  waiting_.reset();
   while (!tallies_.empty()) {
     HandOn(tallies_.begin()->first);
   }
