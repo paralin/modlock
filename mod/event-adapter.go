@@ -17,6 +17,8 @@ var registered = &eventAdapter{Registry: &defaultRegistry, connections: &connect
 
 // Frame advances timers and spawn bookkeeping before registered frame callbacks.
 func (a *eventAdapter) Frame(event *FrameEvent) error {
+	// Timers and the spawn window move first, then the mod's handlers, then the
+	// seats, which act on what the handlers asked for.
 	advanceTimers(event.GetTimeSeconds())
 	spawns.nextFrame()
 	if err := a.Registry.Frame(event); err != nil {

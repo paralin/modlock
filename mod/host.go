@@ -10,7 +10,9 @@ import (
 
 // message is a protobuf message with fast encoding.
 type message interface {
+	// MarshalVT returns the message's encoding.
 	MarshalVT() ([]byte, error)
+	// UnmarshalVT reads an encoding into the message.
 	UnmarshalVT([]byte) error
 }
 
@@ -56,12 +58,15 @@ func invoke(method string, request, response message) error {
 // answer returns the reply carrying a handler's response or error. A nil
 // response answers nothing.
 func answer(response message, err error) *wasm.Reply {
+	// Report an error, or that there is nothing to answer.
 	if err != nil {
 		return &wasm.Reply{Error: err.Error()}
 	}
 	if response == nil {
 		return &wasm.Reply{}
 	}
+
+	// Encode the response.
 	data, err := response.MarshalVT()
 	if err != nil {
 		return &wasm.Reply{Error: err.Error()}

@@ -29,6 +29,7 @@ type BoardPage = scorespb.BoardPage
 
 // BindScorePlayer enrolls a live connection for reporting after it leaves.
 func BindScorePlayer(player *Connection) (*ScoreConnection, error) {
+	// Only a connected player can be enrolled.
 	if player == nil {
 		return nil, errors.New("a live player connection is required")
 	}
@@ -38,6 +39,8 @@ func BindScorePlayer(player *Connection) (*ScoreConnection, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Enroll it, and return the connection the service reports by.
 	reply, err := CallService(scoresService, "Bind", data)
 	if err != nil {
 		return nil, err
@@ -49,6 +52,7 @@ func BindScorePlayer(player *Connection) (*ScoreConnection, error) {
 // ReportScore reports an enrolled player's score. Done receives acceptance or
 // refusal on a later frame. Key distinguishes rounds within the game.
 func ReportScore(player *ScoreConnection, report *ScoreReport, done func(error)) {
+	// Name the player in a copy, so the caller's report stays as it is.
 	report = report.CloneVT()
 	report.Player, report.Connection = player.GetSlot(), player
 	callScore("Report", report, func(_ []byte, err error) { done(err) })
@@ -62,11 +66,14 @@ func ReportMatch(report *MatchReport, done func(error)) {
 
 // ReadBoard reads the board and optional live viewer on a later frame.
 func ReadBoard(query *BoardQuery, viewer *Connection, done func(*BoardPage, error)) {
+	// Name the viewer in a copy, so the caller's query stays as it is.
 	query = query.CloneVT()
 	if viewer != nil {
 		query.Player = &viewer.Player
 		query.Connection = scoreIdentity(viewer)
 	}
+
+	// Decode the page the service answers with.
 	callScore("Read", query, func(reply []byte, err error) {
 		if err != nil {
 			done(nil, err)

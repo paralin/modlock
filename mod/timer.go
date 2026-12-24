@@ -107,6 +107,7 @@ func advanceTimers(seconds float64) {
 	}
 	slices.SortStableFunc(due, func(a, b *Timer) int { return cmp.Compare(a.at, b.at) })
 
+	// Run them, then drop the timers that finished.
 	for _, t := range due {
 		if !t.finished {
 			runTimer(t, seconds)
@@ -117,17 +118,22 @@ func advanceTimers(seconds float64) {
 
 // runTimer runs one due timer and schedules its next run.
 func runTimer(t *Timer, seconds float64) {
+	// A callback that panics finishes its timer.
 	defer func() {
 		if r := recover(); r != nil {
 			t.finished = true
 			Log(fmt.Sprintf("timer failed: %v", r))
 		}
 	}()
+
+	// Finish the timer after its last run.
 	wait, again := t.run()
 	if !again {
 		t.finished = true
 		return
 	}
+
+	// Keep the timer's own cadence, unless that time is already past.
 	next := t.at + wait.Seconds()
 	if next <= seconds {
 		next = seconds + wait.Seconds()

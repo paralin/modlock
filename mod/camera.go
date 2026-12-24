@@ -1,8 +1,6 @@
 package mod
 
-import (
-	"errors"
-)
+import "errors"
 
 // EntityCameraSettleSeconds is how long an entity camera takes to settle
 // after it opens. The game client blends into intro_camera from a snapshot of
@@ -22,6 +20,7 @@ const EntityCameraSettleSeconds = 6
 // and the wheel zooms only while the pawn holds MODIFIER_STATE_HIDEOUT_ZONE,
 // since the server ignores orbit_camera_in and orbit_camera_out without it.
 func SetOrbitCamera(player Player, enabled bool) error {
+	// Both settings are the hero's, so there must be one.
 	pawn, err := player.Pawn()
 	if err != nil {
 		return err
@@ -40,13 +39,16 @@ func SetOrbitCamera(player Player, enabled bool) error {
 
 // EntityCameraOptions configures a player's 6-DOF point_camera override.
 type EntityCameraOptions struct {
+	// Position is where the camera stands.
 	Position Vector
-	Facing   Angles
+	// Facing is where the camera looks, its roll included.
+	Facing Angles
 	// FOV is the horizontal field of view in degrees; zero uses 90.
 	FOV float32
-	// ZNear and ZFar override clipping planes when non-zero.
+	// ZNear overrides the near clipping plane when non-zero.
 	ZNear float32
-	ZFar  float32
+	// ZFar overrides the far clipping plane when non-zero.
+	ZFar float32
 	// Smooth blends in from the hero over 0.5s instead of cutting on frame 1.
 	Smooth bool
 	// KeepControls keeps the movement keys and the left stick's forward and

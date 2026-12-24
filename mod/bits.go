@@ -21,28 +21,33 @@ const (
 	ButtonReload uint64 = 1 << 13
 	// ButtonMelee is the light melee key, Q by default.
 	ButtonMelee uint64 = 1 << 32
-	// ButtonAbility1 to ButtonAbility3 are the hero's first three ability
-	// keys.
+	// ButtonAbility1 is the hero's first ability key.
 	ButtonAbility1 uint64 = 1 << 33
+	// ButtonAbility2 is the hero's second ability key.
 	ButtonAbility2 uint64 = 1 << 34
+	// ButtonAbility3 is the hero's third ability key.
 	ButtonAbility3 uint64 = 1 << 35
 	// ButtonUltimate is the hero's ultimate ability key, the fourth.
 	ButtonUltimate uint64 = 1 << 36
-	// ButtonItem1 to ButtonItem4 are the hero's four active item keys.
+	// ButtonItem1 is the hero's first active item key.
 	ButtonItem1 uint64 = 1 << 37
+	// ButtonItem2 is the hero's second active item key.
 	ButtonItem2 uint64 = 1 << 38
+	// ButtonItem3 is the hero's third active item key.
 	ButtonItem3 uint64 = 1 << 39
+	// ButtonItem4 is the hero's fourth active item key.
 	ButtonItem4 uint64 = 1 << 40
 	// ButtonParry is the melee parry button.
 	ButtonParry uint64 = 1 << 42
-	// ButtonSpecNext to ButtonSpecToggleTeam are the buttons a player's client
-	// sends in place of the others while they spectate, with no hero of their
-	// own in play: ButtonSpecNext and ButtonSpecPrev cycle the watched player,
-	// ButtonSpecMode changes the camera mode, and ButtonSpecToggleTeam is the
-	// jump key, Space by default.
-	ButtonSpecNext       uint64 = 1 << 49
-	ButtonSpecPrev       uint64 = 1 << 50
-	ButtonSpecMode       uint64 = 1 << 51
+	// ButtonSpecNext watches the next player. A player's client sends it and the
+	// other ButtonSpec buttons in place of the rest while they spectate, with
+	// no hero of their own in play.
+	ButtonSpecNext uint64 = 1 << 49
+	// ButtonSpecPrev watches the previous player.
+	ButtonSpecPrev uint64 = 1 << 50
+	// ButtonSpecMode changes the camera mode.
+	ButtonSpecMode uint64 = 1 << 51
+	// ButtonSpecToggleTeam is the jump key while spectating, Space by default.
 	ButtonSpecToggleTeam uint64 = 1 << 52
 )
 
@@ -62,8 +67,10 @@ const (
 	LayerNpc uint64 = 1 << 19
 	// LayerStaticLevel is the map's built geometry, foliage included.
 	LayerStaticLevel uint64 = 1 << 30
-	// LayerHero, LayerTrooper and LayerBuilding are those units' bodies.
-	LayerHero     uint64 = 1 << 37
-	LayerTrooper  uint64 = 1 << 38
+	// LayerHero is the bodies of heroes.
+	LayerHero uint64 = 1 << 37
+	// LayerTrooper is the bodies of troopers.
+	LayerTrooper uint64 = 1 << 38
+	// LayerBuilding is the bodies of buildings.
 	LayerBuilding uint64 = 1 << 40
 )

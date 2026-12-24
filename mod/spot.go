@@ -10,6 +10,7 @@ import (
 // compiled: loading a spot spawns each object as a solid model on the map
 // the world already runs.
 type Spot struct {
+	// Map is the base map's name.
 	Map string
 	// Objects are the placed objects in placement order.
 	Objects []*SpotObject
@@ -18,9 +19,11 @@ type Spot struct {
 // SpotObject is one solid object placed in a spot.
 type SpotObject struct {
 	// Model is the model's path, which the mode precached.
-	Model    string
+	Model string
+	// Position is where the object stands.
 	Position *Vector
-	Facing   *Angles
+	// Facing is how the object is turned.
+	Facing *Angles
 	// Scale multiplies the model's size.
 	Scale float32
 	// Bounce launches a hero who stands on the object upward at this speed,
@@ -33,16 +36,20 @@ type SpotObject struct {
 // EncodeSpot returns the spot document. Equal spots encode to equal bytes;
 // positions and angles keep single precision.
 func EncodeSpot(s *Spot) ([]byte, error) {
+	// Store each model and builder once, and objects by their index.
 	doc := &spot.Spot{Map: s.Map}
 	models := map[string]uint32{}
 	builders := map[uint64]uint32{}
 	for _, object := range s.Objects {
+		// The model's index counts from zero.
 		model, ok := models[object.Model]
 		if !ok {
 			model = uint32(len(doc.Models))
 			models[object.Model] = model
 			doc.Models = append(doc.Models, object.Model)
 		}
+
+		// The builder's counts from one, so zero is an object no one placed.
 		var builder uint32
 		if object.PlacedBy != 0 {
 			if builder, ok = builders[object.PlacedBy]; !ok {
@@ -51,6 +58,8 @@ func EncodeSpot(s *Spot) ([]byte, error) {
 				builders[object.PlacedBy] = builder
 			}
 		}
+
+		// A scale of one is left out.
 		scale := object.Scale
 		if scale == 1 {
 			scale = 0
@@ -73,10 +82,13 @@ func EncodeSpot(s *Spot) ([]byte, error) {
 
 // DecodeSpot reads a spot document.
 func DecodeSpot(data []byte) (*Spot, error) {
+	// Read the document.
 	doc := &spot.Spot{}
 	if err := doc.UnmarshalVT(data); err != nil {
 		return nil, err
 	}
+
+	// Undo what EncodeSpot left out or stored by index.
 	s := &Spot{Map: doc.GetMap()}
 	for _, object := range doc.GetObjects() {
 		decoded := &SpotObject{
@@ -101,8 +113,10 @@ func DecodeSpot(data []byte) (*Spot, error) {
 
 // Placed is one spot object standing in the world.
 type Placed struct {
+	// Object is what the spot says of the object.
 	Object *SpotObject
-	World  WorldObject
+	// World is the model that stands for it.
+	World WorldObject
 	// Entity is the model's entity handle, as traces report it.
 	Entity uint32
 }
@@ -112,7 +126,9 @@ const feetProbe = 8
 
 // LoadedSpot is a spot standing in the world, in placement order.
 type LoadedSpot struct {
-	Map    string
+	// Map is the base map's name.
+	Map string
+	// placed holds the standing objects in placement order.
 	placed []*Placed
 }
 
@@ -134,6 +150,7 @@ func (l *LoadedSpot) Objects() []*Placed {
 // Place spawns object as a solid model and adds it to the spot. A model the
 // game cannot place logs why and returns the error.
 func (l *LoadedSpot) Place(object *SpotObject) (*Placed, error) {
+	// Spawn the model, solid and at its own size unless scaled.
 	scale := object.Scale
 	if scale == 0 {
 		scale = 1
@@ -150,6 +167,8 @@ func (l *LoadedSpot) Place(object *SpotObject) (*Placed, error) {
 		Log("spot: skipped ", object.Model, ": ", err)
 		return nil, err
 	}
+
+	// Keep it, so a trace finds it and Clear removes it.
 	placed := &Placed{Object: object, World: world, Entity: world.Handle}
 	l.placed = append(l.placed, placed)
 	return placed, nil
@@ -193,9 +212,12 @@ func (l *LoadedSpot) Spot() *Spot {
 // Bounce launches each sampled hero who stands on a bouncing object. A mode
 // calls it with each frame's movement samples, for the heroes it watches.
 func (l *LoadedSpot) Bounce(movement []*MovementSample) {
+	// Most spots bounce no one, and cost no trace.
 	if !slices.ContainsFunc(l.placed, func(p *Placed) bool { return p.Object.Bounce > 0 }) {
 		return
 	}
+
+	// Trace under each hero on the ground who is not already rising.
 	for _, sample := range movement {
 		velocity := sample.GetVelocity()
 		if !sample.GetGrounded() || velocity.GetZ() > 0 {

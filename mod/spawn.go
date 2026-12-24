@@ -16,10 +16,10 @@ type spawnTracker struct {
 var spawns spawnTracker
 
 // OnSpawn calls handler each time a player's hero enters play: their first
-// hero after joining, and each respawn. The
-// player has a hero to move, equip and read from then on, which OnPlayerJoin
-// does not promise. The library hears it from the game's PLAYER_RESPAWNED
-// event, before the frame handlers run.
+// hero after joining, and each respawn. The player has a hero to move, equip
+// and read from then on, which OnPlayerJoin does not promise. The library
+// hears it from the game's PLAYER_RESPAWNED event, before the frame handlers
+// run.
 func OnSpawn(handler func(player Player, pawn *Pawn)) {
 	defaultRegistry.OnSpawn(handler)
 }
