@@ -1,6 +1,7 @@
 // The handlers a mod registered: index.ts adds to these lists, and dispatch.ts
 // calls what they hold.
 
+import { log as logLine } from '../host.gen.js'
 import type {
   AbilityCastEvent,
   ChatEvent,
@@ -25,6 +26,7 @@ import type {
   PlayerJoinedEvent,
   PlayerLeftEvent,
   PlayerReturnedEvent,
+  StartResult,
 } from '../host.gen.js'
 
 // Maps hold each handler in a record, since scriptc has no Map slot for a
@@ -85,3 +87,34 @@ export const settingChanges: ((
 ) => void)[] = []
 export const languageChanges: ((player: Player, language: string) => void)[] =
   []
+
+/** respawnedEvent is the game's modifier event for a hero entering play. */
+export const respawnedEvent = 'PLAYER_RESPAWNED'
+
+/** asked holds the events the mod asked the host for, once it has started. */
+let asked: StartResult | undefined
+
+/** askedFor returns the events the mod asked for, or undefined before it starts. */
+export function askedFor(): StartResult | undefined {
+  return asked
+}
+
+/** keepAsked keeps the events the mod asks for as it starts and returns them. */
+export function keepAsked(result: StartResult): StartResult {
+  asked = result
+  return result
+}
+
+/**
+ * warnLate logs that a call to the named function came too late to have effect.
+ * The host sends some events only to a mod that asks for them, and it asks
+ * once, as the mod starts. sent is whether the mod asked for the
+ * function's event, or undefined before the start.
+ */
+export function warnLate(name: string, sent: boolean | undefined): void {
+  if (sent === false) {
+    logLine(
+      `${name} was called after the mod started and has no effect: call it as the mod loads or in onStart`,
+    )
+  }
+}

@@ -7879,6 +7879,21 @@ _spawns: list[Callable[[Player, Pawn], object]] = []
 # _RESPAWNED is the game's modifier event for a hero entering play.
 _RESPAWNED = "PLAYER_RESPAWNED"
 
+# _asked holds the events the mod asked the host for, or None before it starts.
+_asked: StartResult | None = None
+
+
+def _warn_late(name: str, wants: Callable[[StartResult], bool]) -> None:
+    """_warn_late logs that a handler registered with the named function never
+    runs, when the mod started without asking for its event. The host sends
+    some events only to a mod that asks for them, once, as it starts."""
+    if _asked is not None and not wants(_asked):
+        log(
+            f"{name} was called after the mod started and has no effect:"
+            " call it as the mod loads or in on_start"
+        )
+
+
 # _frame_count counts frames, so _spawned_at can tell one frame's events apart.
 _frame_count = 0
 
@@ -8833,6 +8848,7 @@ def on_damage[F: Callable[[DamageEvent], DamageResult | None]](handler: F) -> F:
         @modlock.on_damage
         def damage(hit: modlock.DamageEvent) -> modlock.DamageResult | None: ...
     """
+    _warn_late("on_damage", lambda asked: asked.damage)
     _damages.append(handler)
     return handler
 
@@ -8851,6 +8867,7 @@ def on_ping[F: Callable[[PingEvent], PingResult | None]](handler: F) -> F:
         @modlock.on_ping
         def ping(ping: modlock.PingEvent) -> modlock.PingResult | None: ...
     """
+    _warn_late("on_ping", lambda asked: asked.pings)
     _pings.append(handler)
     return handler
 
@@ -8865,6 +8882,7 @@ def on_chat[F: Callable[[ChatEvent], object]](handler: F) -> F:
         @modlock.on_chat
         def chat(line: modlock.ChatEvent) -> None: ...
     """
+    _warn_late("on_chat", lambda asked: asked.chat)
     _chats.append(handler)
     return handler
 
@@ -8880,6 +8898,7 @@ def on_player_join[F: Callable[[PlayerJoinedEvent], object]](handler: F) -> F:
         @modlock.on_player_join
         def join(joined: modlock.PlayerJoinedEvent) -> None: ...
     """
+    _warn_late("on_player_join", lambda asked: asked.joins)
     _joins.append(handler)
     return handler
 
@@ -8893,6 +8912,7 @@ def on_player_away[F: Callable[[PlayerAwayEvent], object]](handler: F) -> F:
         @modlock.on_player_away
         def away(away: modlock.PlayerAwayEvent) -> None: ...
     """
+    _warn_late("on_player_away", lambda asked: asked.joins)
     _aways.append(handler)
     return handler
 
@@ -8905,6 +8925,7 @@ def on_player_return[F: Callable[[PlayerReturnedEvent], object]](handler: F) -> 
         @modlock.on_player_return
         def back(returned: modlock.PlayerReturnedEvent) -> None: ...
     """
+    _warn_late("on_player_return", lambda asked: asked.joins)
     _returns.append(handler)
     return handler
 
@@ -8926,6 +8947,7 @@ def on_player_leave[F: Callable[[PlayerLeftEvent], object]](handler: F) -> F:
         @modlock.on_player_leave
         def leave(left: modlock.PlayerLeftEvent) -> None: ...
     """
+    _warn_late("on_player_leave", lambda asked: asked.joins)
     _leaves.append(handler)
     return handler
 
@@ -8943,6 +8965,7 @@ def on_spawn[F: Callable[[Player, Pawn], object]](handler: F) -> F:
         @modlock.on_spawn
         def spawn(player: modlock.Player, pawn: modlock.Pawn) -> None: ...
     """
+    _warn_late("on_spawn", lambda asked: _RESPAWNED in asked.modifier_events)
     _spawns.append(handler)
     return handler
 
@@ -8969,6 +8992,7 @@ def on_kill[F: Callable[[KillEvent], object]](handler: F) -> F:
         @modlock.on_kill
         def killed(kill: modlock.KillEvent) -> None: ...
     """
+    _warn_late("on_kill", lambda asked: asked.kills)
     _kills.append(handler)
     return handler
 
@@ -8985,6 +9009,7 @@ def on_heal[F: Callable[[HealEvent], object]](handler: F) -> F:
         @modlock.on_heal
         def healed(heal: modlock.HealEvent) -> None: ...
     """
+    _warn_late("on_heal", lambda asked: asked.heals)
     _heals.append(handler)
     return handler
 
@@ -8996,6 +9021,7 @@ def on_level_change[F: Callable[[LevelEvent], object]](handler: F) -> F:
         @modlock.on_level_change
         def leveled(change: modlock.LevelEvent) -> None: ...
     """
+    _warn_late("on_level_change", lambda asked: asked.levels)
     _levels.append(handler)
     return handler
 
@@ -9007,6 +9033,7 @@ def on_melee[F: Callable[[MeleeEvent], object]](handler: F) -> F:
         @modlock.on_melee
         def swung(swing: modlock.MeleeEvent) -> None: ...
     """
+    _warn_late("on_melee", lambda asked: asked.melees)
     _melees.append(handler)
     return handler
 
@@ -9019,6 +9046,7 @@ def on_parry[F: Callable[[ParryEvent], object]](handler: F) -> F:
         @modlock.on_parry
         def parried(parry: modlock.ParryEvent) -> None: ...
     """
+    _warn_late("on_parry", lambda asked: asked.parries)
     _parries.append(handler)
     return handler
 
@@ -9031,6 +9059,7 @@ def on_ability_cast[F: Callable[[AbilityCastEvent], object]](handler: F) -> F:
         @modlock.on_ability_cast
         def cast(event: modlock.AbilityCastEvent) -> None: ...
     """
+    _warn_late("on_ability_cast", lambda asked: asked.casts)
     _ability_casts.append(handler)
     return handler
 
@@ -9049,6 +9078,7 @@ def on_modifier_event[F: Callable[[ModifierFiredEvent], object]](
     """
 
     def register(handler: F) -> F:
+        _warn_late("on_modifier_event", lambda asked: name in asked.modifier_events)
         _modifier_events.setdefault(name, []).append(handler)
         return handler
 
@@ -9064,6 +9094,7 @@ def on_damaged[F: Callable[[DamagedEvent], object]](handler: F) -> F:
         @modlock.on_damaged
         def damaged(hit: modlock.DamagedEvent) -> None: ...
     """
+    _warn_late("on_damaged", lambda asked: asked.damaged)
     _damageds.append(handler)
     return handler
 
@@ -9136,10 +9167,11 @@ def on_player_language_changed(
 
 
 def _start(event: StartEvent) -> StartResult:
+    global _asked
     for handler in _starts:
         handler(event.args)
     # Timers run from frames, so the library always takes them.
-    return StartResult(
+    _asked = StartResult(
         frames=True,
         damage=bool(_damages),
         damaged=bool(_damageds),
@@ -9156,6 +9188,7 @@ def _start(event: StartEvent) -> StartResult:
             _modifier_events.keys() | ({_RESPAWNED} if _spawns else set())
         ),
     )
+    return _asked
 
 
 # UiValue is an input's new value as the host checked it.

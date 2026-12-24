@@ -236,6 +236,37 @@ func TestRegistryDeliveryTiming(t *testing.T) {
 	}
 }
 
+// TestRegistryLateHandlers checks which events a started mod never receives.
+func TestRegistryLateHandlers(t *testing.T) {
+	// Ask for damage, leaves and spawns, one of them from a start handler.
+	r := &Registry{}
+	r.OnDamage(func(*DamageEvent) *DamageResult { return nil })
+	r.OnSpawn(func(Player, *Pawn) {})
+	r.OnStart(func([]string) {
+		if r.playerEvents.misses((*StartResult).GetJoins) {
+			t.Error("missed joins before the start ended")
+		}
+		r.OnPlayerLeave(func(*PlayerLeftEvent) {})
+	})
+	if _, err := r.Start(&StartEvent{}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Leaves bring joins too, and spawns their modifier event.
+	for name, missed := range map[string]struct{ got, want bool }{
+		"damage":  {r.combatEvents.misses((*StartResult).GetDamage), false},
+		"joins":   {r.playerEvents.misses((*StartResult).GetJoins), false},
+		"spawns":  {r.playerEvents.misses(wantsModifier(respawnedEvent)), false},
+		"parries": {r.combatEvents.misses((*StartResult).GetParries), true},
+		"chat":    {r.misses((*StartResult).GetChat), true},
+		"killed":  {r.combatEvents.misses(wantsModifier("KILLED")), true},
+	} {
+		if missed.got != missed.want {
+			t.Errorf("%s: missed %v, want %v", name, missed.got, missed.want)
+		}
+	}
+}
+
 // TestRegistryFolds checks how the answers of an event's handlers combine: the
 // last service of a name serves, a hit's amount passes from handler to handler,
 // and a ping's mutes join.

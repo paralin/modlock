@@ -48,6 +48,7 @@ import type { Seating } from './cast.js'
 import { handlers } from './events/dispatch.js'
 import {
   abilityCasts,
+  askedFor,
   aways,
   chats,
   commands,
@@ -70,11 +71,13 @@ import {
   parries,
   pings,
   restoreds,
+  respawnedEvent,
   returns,
   services,
   settingChanges,
   spawns,
   starts,
+  warnLate,
   worlds,
 } from './events/registry.js'
 import { delayRespawns, seat } from './events/seating.js'
@@ -339,6 +342,7 @@ export function onStart(handler: (args: readonly string[]) => void): void {
  * included, on the next server frame.
  */
 export function onChat(handler: (line: ChatEvent) => void): void {
+  warnLate('onChat', askedFor()?.chat)
   chats.push(handler)
 }
 
@@ -396,6 +400,7 @@ export function onPlayerLeave(handler: (left: PlayerLeftEvent) => void): void {
  * event, before the frame handlers run.
  */
 export function onSpawn(handler: (player: Player, pawn: Pawn) => void): void {
+  warnLate('onSpawn', askedFor()?.modifierEvents?.includes(respawnedEvent))
   spawns.push(handler)
 }
 
@@ -499,6 +504,7 @@ export function onNpcsRestored(
 export function onDamage(
   handler: (hit: DamageEvent) => DamageResult | void,
 ): void {
+  warnLate('onDamage', askedFor()?.damage)
   damages.push(handler)
 }
 
@@ -512,11 +518,13 @@ export function onDamage(
  * other work to a frame.
  */
 export function onPing(handler: (ping: PingEvent) => PingResult | void): void {
+  warnLate('onPing', askedFor()?.pings)
   pings.push(handler)
 }
 
 /** onDamaged calls handler on the frame after each hit lands. */
 export function onDamaged(handler: (hit: DamagedEvent) => void): void {
+  warnLate('onDamaged', askedFor()?.damaged)
   damageds.push(handler)
 }
 
@@ -526,6 +534,7 @@ export function onDamaged(handler: (hit: DamagedEvent) => void): void {
  * -1 is a unit's, or a hazard's for the attacker.
  */
 export function onKill(handler: (kill: KillEvent) => void): void {
+  warnLate('onKill', askedFor()?.kills)
   kills.push(handler)
 }
 
@@ -535,6 +544,7 @@ export function onKill(handler: (kill: KillEvent) => void): void {
  * the moment the cast takes effect.
  */
 export function onAbilityCast(handler: (cast: AbilityCastEvent) => void): void {
+  warnLate('onAbilityCast', askedFor()?.casts)
   abilityCasts.push(handler)
 }
 
@@ -547,6 +557,7 @@ export function onAbilityCast(handler: (cast: AbilityCastEvent) => void): void {
  * names them, and the player of each: a slot of -1 is a unit's, or no one's.
  */
 export function onHeal(handler: (heal: HealEvent) => void): void {
+  warnLate('onHeal', askedFor()?.heals)
   heals.push(handler)
 }
 
@@ -555,6 +566,7 @@ export function onHeal(handler: (heal: HealEvent) => void): void {
  * next frame.
  */
 export function onLevelChange(handler: (change: LevelEvent) => void): void {
+  warnLate('onLevelChange', askedFor()?.levels)
   levels.push(handler)
 }
 
@@ -563,6 +575,7 @@ export function onLevelChange(handler: (change: LevelEvent) => void): void {
  * whether it was heavy and the entities it struck, none for a miss.
  */
 export function onMelee(handler: (swing: MeleeEvent) => void): void {
+  warnLate('onMelee', askedFor()?.melees)
   melees.push(handler)
 }
 
@@ -571,6 +584,7 @@ export function onMelee(handler: (swing: MeleeEvent) => void): void {
  * the next frame, naming the hero that parried and the attacker it caught.
  */
 export function onParry(handler: (parry: ParryEvent) => void): void {
+  warnLate('onParry', askedFor()?.parries)
   parries.push(handler)
 }
 
@@ -584,6 +598,7 @@ export function onModifierEvent(
   name: string,
   handler: (event: ModifierFiredEvent) => void,
 ): void {
+  warnLate('onModifierEvent', askedFor()?.modifierEvents?.includes(name))
   const handlers = modifierEvents.get(name) ?? []
   handlers.push(handler)
   modifierEvents.set(name, handlers)

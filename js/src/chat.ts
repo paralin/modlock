@@ -19,6 +19,7 @@
 //   hideHudForAll(['topBar'])
 //   showChatLines()
 
+import { askedFor, warnLate } from './events/registry.js'
 import type { ChatEvent, Player } from './host.gen.js'
 import { portraitImage, portraits } from './hud/portrait.js'
 import { connection } from './players.js'
@@ -91,6 +92,7 @@ let shown: ChatLinesOptions | undefined
  * with onChat, so the server sends the mod its chat.
  */
 export function showChatLines(options: ChatLinesOptions = {}): void {
+  warnLate('showChatLines', askedFor()?.chat)
   shown = options
 }
 
