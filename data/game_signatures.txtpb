@@ -147,6 +147,15 @@ signatures {
   shape: "solo bot match test before the human hero comparison in the bot hero think"
 }
 
+# The TEST AL,AL after the solo bot match check at the end of the call that
+# gives a player a hero, which then clears each bot on that hero.
+signatures {
+  id: "bot.selected-hero-check"
+  modules: GAME_MODULE_SERVER
+  pattern: "84 C0 0F 84 ?? ?? ?? ?? 49 8B 04 24 49 8B CC FF 90 ?? ?? ?? ?? 84 C0 0F 85 ?? ?? ?? ?? 48 8D 8D"
+  shape: "solo bot match test before the walk over the bots in SelectHeroInternal"
+}
+
 # The store of the team layers a new bullet skips, which holds none when its
 # shooter has friendly fire. RDI is the bullet, R14 the shot and RCX the layers.
 signatures {

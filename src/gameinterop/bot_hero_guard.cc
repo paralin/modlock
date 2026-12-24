@@ -1,6 +1,8 @@
 #include "modlock/gameinterop/bot_hero_guard.h"
 
+#include <iostream>
 #include <utility>
+#include <vector>
 
 #include "modlock/gameinterop/console_variables.h"
 
@@ -12,17 +14,46 @@ namespace modlock::gameinterop {
 namespace {
 
 #if defined(_WIN32)
-safetyhook::MidHook* g_hook = nullptr;
+// g_variables is set while a guard is installed.
 ConsoleVariables* g_variables = nullptr;
 
-// ClearSoloCheck runs at the TEST AL,AL that follows the brain's solo bot
-// match check, before the human hero comparison. A false result there skips
-// the comparison and leaves the bot's hero alone.
+// ClearSoloCheck runs at the TEST AL,AL that follows a solo bot match check. A
+// false result there skips the comparison with the players' heroes, as in any
+// other match, and leaves the bots' heroes alone.
 void ClearSoloCheck(safetyhook::Context& context) {
   const auto allowed = g_variables->ReadBool("citadel_allow_duplicate_heroes");
   if (allowed && *allowed) {
     context.rax &= ~uintptr_t{0xff};
   }
+}
+
+// Check is one place where the game takes a bot's hero for a player.
+struct Check {
+  const char* signature;
+  // when is the moment the game does it.
+  const char* when;
+};
+
+constexpr Check kChecks[] = {
+    {"bot.duplicate-hero-check", "as the bot thinks"},
+    {"bot.selected-hero-check", "as the player gets it"},
+};
+
+// HookCheck creates and enables the hook on one check.
+std::expected<safetyhook::MidHook, std::string> HookCheck(const ModuleImage& server,
+                                                          const Check& check) {
+  auto target = ResolveSignature(server, check.signature);
+  if (!target) {
+    return std::unexpected(target.error());
+  }
+  auto hook = safetyhook::create_mid(*target, &ClearSoloCheck, safetyhook::MidHook::StartDisabled);
+  if (!hook) {
+    return std::unexpected(std::string("could not create the hook for ") + check.signature);
+  }
+  if (auto enabled = hook.enable(); !enabled) {
+    return std::unexpected(std::string("could not enable the hook for ") + check.signature);
+  }
+  return hook;
 }
 #endif
 
@@ -30,15 +61,14 @@ void ClearSoloCheck(safetyhook::Context& context) {
 
 struct BotHeroGuard::Impl {
 #if defined(_WIN32)
-  safetyhook::MidHook hook;
+  std::vector<safetyhook::MidHook> hooks;
   ConsoleVariables variables;
 
   ~Impl() {
-    if (g_hook != &hook) {
+    if (g_variables != &variables) {
       return;
     }
-    hook.reset();
-    g_hook = nullptr;
+    hooks.clear();
     g_variables = nullptr;
   }
 #endif
@@ -53,32 +83,31 @@ BotHeroGuard::~BotHeroGuard() = default;
 std::expected<BotHeroGuard, std::string> BotHeroGuard::Install(const ModuleImage& server) {
 #if defined(_WIN32)
   // Install once.
-  if (g_hook) {
+  if (g_variables) {
     return std::unexpected("bot hero guard is already installed");
   }
-
-  // Resolve the variables and the check, and create the hook disabled.
   auto variables = ConsoleVariables::Resolve();
   if (!variables) {
     return std::unexpected(variables.error());
   }
-  auto target = ResolveSignature(server, "bot.duplicate-hero-check");
-  if (!target) {
-    return std::unexpected(target.error());
-  }
-  auto hook = safetyhook::create_mid(*target, &ClearSoloCheck, safetyhook::MidHook::StartDisabled);
-  if (!hook) {
-    return std::unexpected("bot hero guard hook creation failed");
-  }
 
-  // Publish the thunk state and enable.
+  // Publish the variables before the first hook can run.
   auto impl = std::make_unique<Impl>();
-  impl->hook = std::move(hook);
   impl->variables = *variables;
-  g_hook = &impl->hook;
   g_variables = &impl->variables;
-  if (auto enabled = impl->hook.enable(); !enabled) {
-    return std::unexpected("bot hero guard hook activation failed");
+
+  // Hook each check by itself, so the loss of one leaves the other guarded.
+  for (const Check& check : kChecks) {
+    auto hook = HookCheck(server, check);
+    if (!hook) {
+      std::cerr << "[modlock] bot hero guard: " << hook.error()
+                << "; a bot may lose its hero to a player " << check.when << '\n';
+      continue;
+    }
+    impl->hooks.push_back(std::move(*hook));
+  }
+  if (impl->hooks.empty()) {
+    return std::unexpected("bot hero guard found neither check");
   }
   return BotHeroGuard(std::move(impl));
 
