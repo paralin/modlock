@@ -474,7 +474,8 @@ func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, requ
 }
 
 // close reports the player's metrics as the mods stop, as a server does when
-// the player leaves, then stops every mod and frees the compiled modules.
+// the player leaves, then stops every mod, removes the records that last only
+// the session and frees the compiled modules.
 func (s *Sandbox) close() {
 	for _, mod := range s.mods {
 		s.host.reportMetrics(mod.guest.slug())
@@ -485,6 +486,7 @@ func (s *Sandbox) close() {
 			_ = mod.mod.Close(ctx)
 		}
 	}
+	s.host.records.close(s.host.log)
 	_ = s.cache.Close(ctx)
 }
 

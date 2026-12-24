@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -177,6 +178,30 @@ func TestPersistService(t *testing.T) {
 	ended = call(g, "Get", &persistpb.GetRequest{Player: 3, Generation: 1, Type: "stats"})
 	if ended.GetFailure() != wasm.ServiceFailure_SERVICE_FAILURE_REFUSED || !strings.Contains(ended.GetError(), "no player is in slot 3") {
 		t.Fatalf("slot 3: %v", ended)
+	}
+}
+
+// TestSessionRecords keeps a mod's records in a temporary directory when the
+// config names none: the mod's next instance opens the same one, and it goes
+// with the session.
+func TestSessionRecords(t *testing.T) {
+	kept := &records{temporary: map[string]string{}}
+	first, err := kept.open("", "trial")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := kept.open("", "trial"); err != nil || again.Dir() != first.Dir() {
+		t.Fatalf("the next instance keeps records in %v, %v, want %s", again, err, first.Dir())
+	}
+	other, err := kept.open("", "other")
+	if err != nil || other.Dir() == first.Dir() {
+		t.Fatalf("another mod keeps records in %v, %v, want its own directory", other, err)
+	}
+	kept.close(func(mod, text string) { t.Errorf("%s: %s", mod, text) })
+	for _, store := range []*persist.Store{first, other} {
+		if _, err := os.Stat(store.Dir()); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the session left %s: %v", store.Dir(), err)
+		}
 	}
 }
 

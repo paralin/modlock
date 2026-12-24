@@ -51,6 +51,8 @@ type host struct {
 	handoffs map[handoffKey]string
 	// scores ranks what the mods report to the scores service.
 	scores *scoreboard
+	// records opens the records the mods keep.
+	records *records
 	// roster seats the stand-in human and the bots the mods add.
 	roster *roster.Roster
 	// world holds the map's entities and the ones the mods create.
@@ -73,6 +75,7 @@ func newHost(config Config) *host {
 		tallies:  map[string]*metrics.Tally{},
 		handoffs: map[handoffKey]string{},
 		scores:   newScoreboard(),
+		records:  &records{config: config.Persist, temporary: map[string]string{}},
 		roster:   roster.New(player),
 	}
 	var err error

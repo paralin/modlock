@@ -48,12 +48,12 @@ func newServices(h *host, path string, manifest *wasm.Manifest) (*services, erro
 	log := func(text string) { h.log(manifest.GetSlug(), text) }
 	s := &services{providers: map[string]provider{boards.Service: h.scores.provider(manifest, log)}}
 	if len(manifest.GetPersist()) != 0 {
-		records, err := openRecords(h.config, path, manifest.GetSlug())
+		store, err := h.records.open(path, manifest.GetSlug())
 		if err != nil {
 			return nil, err
 		}
-		s.providers[persist.Service] = recordsProvider(records, manifest, log)
-		log("service " + persist.Service + ": the sandbox, kept in " + records.Dir())
+		s.providers[persist.Service] = recordsProvider(store, manifest, log)
+		log("service " + persist.Service + ": the sandbox, kept in " + store.Dir())
 	}
 
 	// Name what answers each other service from the project's fixtures.
@@ -184,29 +184,59 @@ func fixtureProvider(file string, replies map[string][]byte) provider {
 	}
 }
 
-// openRecords opens the records of the mod slug, whose build is at path, in the
-// directory config gives it, or in a temporary one when it gives none.
-func openRecords(config Config, path, slug string) (*persist.Store, error) {
-	var dir string
-	var err error
-	if config.Persist != nil {
-		if dir, err = config.Persist(path, slug); err != nil {
+// records opens the records mods keep through the persist service, and holds
+// those that last only the session.
+type records struct {
+	// config names the directory of a mod's records, or is nil; see
+	// Config.Persist.
+	config func(path, slug string) (string, error)
+	// temporary holds the directory of each mod's records that last only the
+	// session, by slug. close removes them.
+	temporary map[string]string
+}
+
+// open opens the records of the mod slug, whose build is at path, in the
+// directory the config gives it, or in a temporary one the session's instances
+// of the mod share when it gives none.
+func (r *records) open(path, slug string) (*persist.Store, error) {
+	// Use the config's directory if it names one.
+	if r.config != nil {
+		dir, err := r.config(path, slug)
+		if err != nil {
 			return nil, err
 		}
+		if dir != "" {
+			return persist.Open(dir)
+		}
 	}
+
+	// Use the mod's temporary directory, made for its first instance.
+	dir := r.temporary[slug]
 	if dir == "" {
+		var err error
 		if dir, err = os.MkdirTemp("", "modlock-persist-"); err != nil {
 			return nil, err
 		}
+		r.temporary[slug] = dir
 	}
 	return persist.Open(dir)
 }
 
-// recordsProvider answers the persist service from records, for the stand-in
+// close removes the records that last only the session, once its mods stopped,
+// and logs one it cannot remove.
+func (r *records) close(log func(mod, text string)) {
+	for slug, dir := range r.temporary {
+		if err := os.RemoveAll(dir); err != nil {
+			log(slug, "service "+persist.Service+": "+err.Error())
+		}
+	}
+}
+
+// recordsProvider answers the persist service from store, for the stand-in
 // player alone. It logs a refused call, so the mod's author sees why.
-func recordsProvider(records *persist.Store, manifest *wasm.Manifest, log func(text string)) provider {
+func recordsProvider(store *persist.Store, manifest *wasm.Manifest, log func(text string)) provider {
 	return func(method string, payload []byte) ([]byte, error) {
-		reply, err := persist.Answer(records, manifest, standIn, method, payload)
+		reply, err := persist.Answer(store, manifest, standIn, method, payload)
 		if err != nil {
 			log("persist " + method + ": " + err.Error())
 		}
