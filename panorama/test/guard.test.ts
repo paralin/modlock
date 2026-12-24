@@ -399,8 +399,8 @@ test("hides the hero picker and the Broker's countdown", () => {
 
 test('hides the whole HUD but the interfaces and menus that stay', () => {
   // The HUD holds Modlock's root, the layout that reads the screens beside
-  // one of the game's panels, Hyperline's panel, the game's tooltips, its
-  // chat, and the top bar with the chat bubbles beside its clock.
+  // one of the game's panels, another tool's kept panel, the game's tooltips,
+  // its chat, and the top bar with the chat bubbles beside its clock.
   const hud = gameHud()
   const host = clock()
   const layouts = hud.add(hud.game, 'HudLayouts')
