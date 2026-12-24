@@ -88,71 +88,27 @@ func checkSceneMapArchive(slug, rest string, data []byte) error {
 	return nil
 }
 
+// contentSource is one file of a project's content directory.
+type contentSource struct {
+	// kind is the directory for its kind, such as layout.
+	kind string
+	// rest is its path in that directory.
+	rest string
+	// data is its content.
+	data []byte
+}
+
 // buildContent compiles the project's content directory into the built mod's,
 // replacing the previous one, and names the content addon in the manifest; a
 // failed build leaves the content in place. A project without content ships
 // none.
 func (p *Project) buildContent() error {
-	// Read each source, in the walk's lexical order.
-	type source struct {
-		kind, rest string
-		data       []byte
-	}
-	var read []source
-	root := filepath.Join(p.Dir, ContentDir)
-	err := filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
-		// Skip missing roots, dotfiles and non-regular entries.
-		switch {
-		case file == root && errors.Is(err, fs.ErrNotExist):
-			return nil
-		case err != nil:
-			return err
-		case strings.HasPrefix(entry.Name(), "."):
-			// Hidden files, such as an editor's, stay out, as the watch skips them.
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		case !entry.Type().IsRegular():
-			return nil
-		}
-
-		// Parse the content kind and refuse uncompiled sources.
-		name, err := filepath.Rel(root, file)
-		if err != nil {
-			return err
-		}
-		name = filepath.ToSlash(name)
-		kind, rest, ok := strings.Cut(name, "/")
-		if !ok {
-			return errors.Errorf("%s/%s: put it in a directory for its kind, such as %s/layout/ or %s/models/", ContentDir, name, ContentDir, ContentDir)
-		}
-		if uncompiled(kind, rest) {
-			if kind == check.MapsDir {
-				return errors.Errorf("%s/%s: ship a scene panel map as a compiled .vpk archive compiled from %s/%s/<name>.vmap, not loose files", ContentDir, name, check.MapsDir, check.SceneMaps(p.Manifest.GetSlug()))
-			}
-			return errors.Errorf("%s/%s is a source the game cannot load: ship it compiled, as a _c resource, and keep sources such as a Hammer map's outside %s/", ContentDir, name, ContentDir)
-		}
-
-		// Read the file and verify scene map archives match their scene path.
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return errors.Wrap(err, "read the content")
-		}
-		if kind == check.MapsDir {
-			if err := checkSceneMapArchive(p.Manifest.GetSlug(), rest, data); err != nil {
-				return err
-			}
-		}
-		read = append(read, source{kind, rest, data})
-		return nil
-	})
+	// Name the addon by a digest of the sources, so a release whose content
+	// did not change keeps the addon a running game already mounted.
+	read, err := p.readContent()
 	if err != nil {
 		return err
 	}
-
-	// Name the addon by a digest of the sources, so a release whose content
-	// did not change keeps the addon a running game already mounted.
 	p.Manifest.ContentAddon = ""
 	if len(read) != 0 {
 		digest := sha256.New()
@@ -179,22 +135,94 @@ func (p *Project) buildContent() error {
 	if err != nil {
 		return err
 	}
+	return errors.Wrap(p.replaceContent(compiled), "write the content")
+}
 
-	// Stage the compiled content, then replace the previous content with it.
+// readContent reads each file of the content directory, in the walk's lexical
+// order, and refuses one the game cannot load. Hidden files, such as an
+// editor's, stay out, as the watch skips them.
+func (p *Project) readContent() ([]contentSource, error) {
+	var read []contentSource
+	root := filepath.Join(p.Dir, ContentDir)
+	err := filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		// Skip a missing root, dotfiles and non-regular entries.
+		switch {
+		case file == root && errors.Is(err, fs.ErrNotExist):
+			return nil
+		case err != nil:
+			return err
+		case strings.HasPrefix(entry.Name(), "."):
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		case !entry.Type().IsRegular():
+			return nil
+		}
+
+		// Read the file its place says it is.
+		name, err := filepath.Rel(root, file)
+		if err != nil {
+			return err
+		}
+		src, err := readSource(p.Manifest.GetSlug(), file, filepath.ToSlash(name))
+		if err != nil {
+			return err
+		}
+		read = append(read, src)
+		return nil
+	})
+	return read, err
+}
+
+// readSource reads file, at name in the content directory of the mod slug, and
+// refuses one the game cannot load.
+func readSource(slug, file, name string) (contentSource, error) {
+	// Parse the content kind and refuse uncompiled sources.
+	kind, rest, ok := strings.Cut(name, "/")
+	if !ok {
+		return contentSource{}, errors.Errorf("%s/%s: put it in a directory for its kind, such as %s/layout/ or %s/models/", ContentDir, name, ContentDir, ContentDir)
+	}
+	if uncompiled(kind, rest) {
+		if kind == check.MapsDir {
+			return contentSource{}, errors.Errorf("%s/%s: ship a scene panel map as a compiled .vpk archive compiled from %s/%s/<name>.vmap, not loose files", ContentDir, name, check.MapsDir, check.SceneMaps(slug))
+		}
+		return contentSource{}, errors.Errorf("%s/%s is a source the game cannot load: ship it compiled, as a _c resource, and keep sources such as a Hammer map's outside %s/", ContentDir, name, ContentDir)
+	}
+
+	// Read the file and verify scene map archives match their scene path.
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return contentSource{}, errors.Wrap(err, "read the content")
+	}
+	if kind == check.MapsDir {
+		if err := checkSceneMapArchive(slug, rest, data); err != nil {
+			return contentSource{}, err
+		}
+	}
+	return contentSource{kind, rest, data}, nil
+}
+
+// replaceContent stages the compiled content, then replaces the previous
+// content with it.
+func (p *Project) replaceContent(compiled fstest.MapFS) error {
+	// Stage it.
 	staged := filepath.Join(p.Output(), ".content.tmp")
 	if err := os.RemoveAll(staged); err != nil {
-		return errors.Wrap(err, "write the content")
+		return err
 	}
 	defer os.RemoveAll(staged)
 	for name, file := range compiled {
 		target := filepath.Join(staged, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return errors.Wrap(err, "write the content")
+			return err
 		}
 		if err := os.WriteFile(target, file.Data, 0o644); err != nil {
-			return errors.Wrap(err, "write the content")
+			return err
 		}
 	}
+
+	// Move each directory over the previous one.
 	for _, dir := range check.AddonDirs() {
 		// The maps directory also holds the played map, which shipMap owns,
 		// so only the scene maps are replaced there.
@@ -203,17 +231,17 @@ func (p *Project) buildContent() error {
 		}
 		final := filepath.Join(p.Output(), filepath.FromSlash(dir))
 		if err := os.RemoveAll(final); err != nil {
-			return errors.Wrap(err, "write the content")
+			return err
 		}
 		from := filepath.Join(staged, filepath.FromSlash(dir))
 		if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
-			return errors.Wrap(err, "write the content")
+			return err
 		}
 		if err := fileretry.Rename(from, final); err != nil {
-			return errors.Wrap(err, "write the content")
+			return err
 		}
 	}
 	return nil

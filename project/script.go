@@ -122,39 +122,11 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		return &CheckError{Err: errTypes, Diagnostics: problems}
 	}
 
-	// Bundle and minify a release with Rolldown, then compile it with scriptc
-	// when the mod asks and scriptc can, shipping the module only when it
-	// behaves as the bundle does. A mod that asked for WebAssembly still
-	// builds, so it stays playable, and the build ends on a warning that
-	// names why, below the diagnostics where it is seen.
+	// Bundle a release minified, and a dev build with a map of its lines, named
+	// from the build directory.
 	if mode == Release {
-		bundled, sourceMap, err := p.bundleRelease(ctx, library, p.scriptEntry(), output)
-		if err != nil {
-			return err
-		}
-		var fallback error
-		if p.Manifest.GetRuntime() == wasm.Manifest_RUNTIME_WASM {
-			source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
-			module, symbols, err := scriptcbuild.Compile(ctx, source, output)
-			if err == nil {
-				err = p.checkTwin(ctx, output, module, bundled)
-			}
-			if err == nil {
-				return p.writeBuild(module, nil, symbols, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
-			}
-			fallback = err
-		}
-		if err := p.writeBuild(bundled, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry); err != nil {
-			return err
-		}
-		if fallback != nil {
-			_, _ = fmt.Fprintf(output, "warning: the mod asks for RUNTIME_WASM, but %v, so this build runs on QuickJS\n", fallback)
-		}
-		return nil
+		return p.buildRelease(ctx, library, tsgo, output)
 	}
-
-	// Bundle a dev build with a map of its lines, named from the build
-	// directory.
 	files, err := p.bundleDev(library, output, errors.New("the mod does not bundle"), api.BuildOptions{
 		EntryPoints:     []string{p.scriptEntry()},
 		Outfile:         filepath.Join(p.Output(), ScriptEntry),
@@ -175,6 +147,40 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		}
 	}
 	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+}
+
+// buildRelease bundles and minifies the mod's script with Rolldown, then
+// compiles it with scriptc when the mod asks and scriptc can, shipping the
+// module only when it behaves as the bundle does. A mod that asked for
+// WebAssembly still builds, so it stays playable, and the build ends on a
+// warning that names why, below the diagnostics where it is seen.
+func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output io.Writer) error {
+	// Bundle it, and ship the bundle unless the mod asks for WebAssembly.
+	bundled, sourceMap, err := p.bundleRelease(ctx, library, p.scriptEntry(), output)
+	if err != nil {
+		return err
+	}
+	shipBundle := func() error {
+		return p.writeBuild(bundled, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+	}
+	if p.Manifest.GetRuntime() != wasm.Manifest_RUNTIME_WASM {
+		return shipBundle()
+	}
+
+	// Compile it and check it against the bundle.
+	source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
+	module, symbols, fallback := scriptcbuild.Compile(ctx, source, output)
+	if fallback == nil {
+		fallback = p.checkTwin(ctx, output, module, bundled)
+	}
+	if fallback == nil {
+		return p.writeBuild(module, nil, symbols, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
+	}
+	if err := shipBundle(); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(output, "warning: the mod asks for RUNTIME_WASM, but %v, so this build runs on QuickJS\n", fallback)
+	return nil
 }
 
 // bundleRelease bundles the script at entry and the library into one minified
