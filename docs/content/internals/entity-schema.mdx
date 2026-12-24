@@ -8,10 +8,10 @@ sounds and even the shop as entities. Your mod can create any entity the
 server can create, read or write any field in the game schema and send any
 input a map output can send.
 
-Modlock generates the TypeScript, Go and Luau libraries from that schema. The
-host starts a dedicated server and exports the game's definitions to JSON. A
-generator reads those files and produces the typed libraries. For the checks
-the host performs at runtime, see [Entity calls](/internals/entity-calls).
+Modlock generates the TypeScript, Go, Luau and Python libraries from that
+schema. The host starts a dedicated server and exports the game's definitions to
+JSON. A generator reads those files and produces the typed libraries. For the
+checks the host performs at runtime, see [Entity calls](/internals/entity-calls).
 
 ## Four names for one entity
 
@@ -50,14 +50,14 @@ Entries are sorted by name so you can compare two builds with a diff.
 
 The copy in
 [`data/dump`](https://github.com/paralin/modlock/tree/master/data/dump)
-comes from build 6905. The survey comes from build 6774.
+comes from build 6915. The survey comes from build 6774.
 
 | File            | Contents                                                    | Count                                                                         |
 | --------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `schemas.json`  | Every schema class with its base and fields, and every enum | 6,031 classes, 835 enums (build 6905)                                         |
-| `entities.json` | Designer names, their classes, key values, inputs, outputs  | 1,243 designer names, 474 data descriptions, 1,074 inputs, 436 outputs (6905) |
-| `console.json`  | Console variables and commands with their types             | 3,194 variables, 953 commands (6905)                                          |
-| `survey.json`   | Results of spawning each entity on a dedicated server  | 1,236 constructions of 1,191 names (build 6774)                               |
+| `schemas.json`  | Every schema class with its base and fields, and every enum | 6,031 classes, 836 enums (build 6915)                                         |
+| `entities.json` | Designer names, their classes, key values, inputs, outputs  | 1,243 designer names, 474 data descriptions, 1,074 inputs, 436 outputs (6915) |
+| `console.json`  | Console variables and commands with their types             | 3,194 variables, 953 commands (6915)                                          |
+| `survey.json`   | Results of spawning each entity on a dedicated server       | 1,236 constructions of 1,191 names (build 6774)                               |
 
 The first three files come from the game's own registries (the schema system,
 the entity factories with their data descriptions, and the console). Nothing in
@@ -114,13 +114,14 @@ typed libraries.
 | TypeScript | [`js/src/entities.ts`](https://github.com/paralin/modlock/blob/master/js/src/entities.ts), imported as `modlock/entities`                  | `modlock/console`                                                           |
 | Go         | [`mod/entity`](https://github.com/paralin/modlock/tree/master/mod/entity)                                                                  | [`mod/console`](https://github.com/paralin/modlock/tree/master/mod/console) |
 | Luau       | [`luau/modlock/entities.luau`](https://github.com/paralin/modlock/blob/master/luau/modlock/entities.luau), required as `@modlock/entities` | `@modlock/console`                                                          |
+| Python     | [`python/modlock/entities.py`](https://github.com/paralin/modlock/blob/master/python/modlock/entities.py), imported as `modlock.entities`  | `modlock.console`                                                           |
 
 Each library has three parts.
 
-**A class per server schema class.** Each field is a property in TypeScript and
-Luau, and in Go a method that returns a getter and setter. Each input that the
-class's designer names accept is a method. A class extends its base, so a player
-pawn has `CBaseEntity`'s health.
+**A class per server schema class.** Each field is a property in TypeScript,
+Luau and Python, and in Go a method that returns a getter and setter. Each input
+that the class's designer names accept is a method. A class extends its base, so
+a player pawn has `CBaseEntity`'s health.
 
 **A constructor per designer name that lived.** It takes only that entity's
 key values, each as the type the entity reads, and returns the new entity as an

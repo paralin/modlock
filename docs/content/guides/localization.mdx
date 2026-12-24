@@ -36,11 +36,13 @@ player switches language mid-session.
 <Samples>
 
 ```ts
-import { onPlayerJoined, onPlayerLanguageChanged, t } from 'modlock'
+import { onPlayerJoin, onPlayerLanguageChanged, t } from 'modlock'
 
-onPlayerJoined((event) => {
+onPlayerJoin((event) => {
   const player = event.connection.player
-  player.chat(t(player, 'welcome.step', { step: '1', total: '3' }, 'Step 1 of 3'))
+  player.chat(
+    t(player, 'welcome.step', { step: '1', total: '3' }, 'Step 1 of 3'),
+  )
 })
 
 onPlayerLanguageChanged((player, language) => {
@@ -49,9 +51,9 @@ onPlayerLanguageChanged((player, language) => {
 ```
 
 ```luau
-local modlock = require("modlock")
+local modlock = require("@modlock")
 
-modlock.onPlayerJoined(function(event)
+modlock.onPlayerJoin(function(event)
 	local player = event.connection.player
 	local text = player:localize("welcome.step", {
 		{ key = "step", value = "1" },
@@ -73,7 +75,7 @@ end)
 ```python
 import modlock
 
-@modlock.on_player_joined
+@modlock.on_player_join
 def joined(event: modlock.PlayerJoinedEvent) -> None:
     player = event.connection.player
     text = player.localize(
@@ -100,7 +102,7 @@ package main
 import "github.com/paralin/modlock/mod"
 
 func init() {
-	mod.OnPlayerJoined(func(event *mod.PlayerJoinedEvent) {
+	mod.OnPlayerJoin(func(event *mod.PlayerJoinedEvent) {
 		player := mod.PlayerOf(event.GetConnection().GetPlayer())
 		fallback := "Step 1 of 3"
 		text, err := player.Localize("welcome.step", []*mod.LocalizeVariable{
@@ -119,6 +121,8 @@ func init() {
 		}
 	})
 }
+
+func main() {}
 ```
 
 </Samples>

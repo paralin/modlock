@@ -22,6 +22,8 @@ modlock dev
 <dd>Run projects or built mods locally. Defaults to the current directory. To reload a project on save, run it alone.</dd>
 <dt>`modlock publish [DIR]`</dt>
 <dd>Check, build and [publish the mod](/reference/publishing).</dd>
+<dt>`modlock locales check [DIR]`</dt>
+<dd>Check the mod's [translations](/guides/localization#checking-and-scaffolding-catalogs).</dd>
 </dl>
 
 In scripts and with `--json`, `modlock new` requires `DIR` and defaults to TypeScript.
@@ -44,6 +46,46 @@ In an interactive terminal it also offers to install the extension and open VS C
 
 [Playing together](/reference/play-together) covers hosting and joining.
 `join` also accepts `--ui-port` and `--ui-relay`. Use `--origin` with `login`, `join` or `publish` to change the site from `https://hyperline.gg`.
+
+## Published mods
+
+These commands read a published mod's reports from hyperline.gg, or from the
+site `--origin` names. `SLUG` defaults to the mod in the current directory.
+
+They use your sign-in. If you haven't signed in, `problems`, `lobbies` and
+`logs` can use a [playtest link](#playtests) instead.
+
+<dl className="cli-list">
+<dt>`modlock problems [SLUG]`</dt>
+<dd>Show the mod's crashes, failures and slow frames with their stacks.</dd>
+<dt>`modlock perf [SLUG]`</dt>
+<dd>Show frame times and skip rates for each minute of the last 6 hours. `--since` changes how far back to read, `--release` and `--lobby` filter, and `--calls` adds the most used host calls. `--compare 1.0.102,1.0.104` compares two releases.</dd>
+<dt>`modlock lobbies [SLUG]`</dt>
+<dd>List the active lobbies playing the mod.</dd>
+<dt>`modlock logs [SLUG]`</dt>
+<dd>Print the mod's recent log lines. `--follow` waits for new ones, and `--lobby` and `--grep` filter them.</dd>
+</dl>
+
+## Playtests
+
+A link lets a computer follow and update one mod's playtests without your
+sign-in. Get its code from the mod's page.
+
+<dl className="cli-list">
+<dt>`modlock link CODE`</dt>
+<dd>Link this computer to the mod. A new link to the same mod replaces the last one.</dd>
+<dt>`modlock watch`</dt>
+<dd>Wait for the next playtest events, such as chat, joins and problems, then print them and exit. `--follow` keeps printing. `--again` prints the last events again.</dd>
+<dt>`modlock say TEXT`</dt>
+<dd>Post a line from the mod in the lobby's chat. Choose a lobby with `--lobby` when several playtests are open.</dd>
+<dt>`modlock problem ID`</dt>
+<dd>Show one problem in full, with its error, stacks and log lines.</dd>
+<dt>`modlock publish --playtest`</dt>
+<dd>Build quickly and publish the next playtest version through the link. `mod.json` keeps its version.</dd>
+</dl>
+
+`watch`, `say` and `problem` use the mod in the current directory or the only
+linked mod, unless you pass `--mod SLUG`.
 
 ## Local server options
 
