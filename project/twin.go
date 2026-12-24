@@ -11,7 +11,6 @@ import (
 	"github.com/paralin/modlock/internal/toolchain"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/pkg/errors"
-	"github.com/tetratelabs/wazero"
 )
 
 // twinFrames is how many frames, five seconds of the frame clock, the twin
@@ -50,12 +49,12 @@ func (p *Project) playTwin(ctx context.Context, output io.Writer, module, bundle
 	if err != nil {
 		return err
 	}
-	var cache wazero.CompilationCache
+	compiled := ""
 	if dir, err := os.UserCacheDir(); err == nil {
-		if cache, err = wazero.NewCompilationCacheWithDir(filepath.Join(dir, "modlock", "compiled")); err == nil {
-			defer cache.Close(ctx)
-		}
+		compiled = filepath.Join(dir, "modlock", "compiled")
 	}
+	cache := sandbox.CompilationCache(compiled)
+	defer cache.Close(ctx)
 
 	// Play both builds.
 	twin, err := sandbox.NewTwin(ctx, reference, module, nil, cache)
