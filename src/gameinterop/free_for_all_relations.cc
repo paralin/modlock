@@ -14,6 +14,7 @@
 #include "code_site.h"
 #include "free_for_all_hero.h"
 #include "hero_pair.h"
+#include "list_entry.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::gameinterop {
@@ -240,13 +241,15 @@ void CollisionThunk(void* entity, bool keep_own_team) {
 using Context = safetyhook::Context;
 using Register = uintptr_t Context::*;
 
-// Holds is what a register points at: a hero, an ability it owns, or a modifier
-// it cast.
-enum class Holds { kHero, kAbility, kModifier };
+// Holds is what a register points at: a hero, an ability it owns, a modifier it
+// cast, or the start of the path to a hero that no register holds.
+enum class Holds { kHero, kAbility, kModifier, kEntry };
 
 struct Operand {
   Register reg;
   Holds holds = Holds::kHero;
+  // For kEntry. A signature covers the game's own read along the same path.
+  EntryPath<Context> path = {};
 };
 
 // kModifierCaster is where a modifier keeps its caster's handle. A signature
@@ -347,6 +350,20 @@ constexpr PairSite kPairSites[] = {
      &Context::rax,
      Answer::kClear,
      "Bebop's hook pulls a rival like a friend"},
+    // cmp sil, [rax+?]
+    {{"team.ice-beam-hits", 0x2e, "40 3A B0"},
+     {&Context::rax},
+     {&Context::rbp, Holds::kEntry, {0x750, &Context::r15, 8}},
+     &Context::rsi,
+     Answer::kDiffer,
+     "Kelvin's beam does not hurt a rival"},
+    // cmp bl, [rax+?]
+    {{"team.flame-hits", 0x1a, "3A 98"},
+     {&Context::rax},
+     {&Context::rdi, Holds::kEntry, {.field = 8}},
+     &Context::rbx,
+     Answer::kDiffer,
+     "Deadman Danny's flames hardly hurt a rival"},
 };
 
 // TraceSite is where an attack that belongs to a hero sets up a trace. The game
@@ -388,6 +405,8 @@ void* HeroIn(const Context& context, const Operand& operand) {
       return OwnerOf(object);
     case Holds::kModifier:
       return EntityAt(object, kModifierCaster);
+    case Holds::kEntry:
+      return ReadEntry(context, context.*operand.reg, operand.path);
   }
   return nullptr;
 }

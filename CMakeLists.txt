@@ -679,6 +679,7 @@ if(BUILD_TESTING)
     tests/client_convar_queries_test.cc
     tests/code_bytes_test.cc
     tests/code_site_test.cc
+    tests/list_entry_test.cc
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
     tests/own_shot_guard_test.cc

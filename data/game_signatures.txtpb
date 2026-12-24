@@ -832,6 +832,23 @@ signatures {
   shape: "asks whether target R14 carries the modifier that keeps it from the blast; at +0x24 test rax, rax; jne skips the target; RSI is the modifier of the uppercut"
 }
 
+# Where a beam drops its caster's team from the list of what its trace hit. R15
+# is the hit's offset in the list, and a hit has its entity at +8.
+signatures {
+  id: "team.ice-beam-hits"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B B5 50 07 00 00 4A 8B 4C 3E 08 48 8B 01 FF 90 08 02 00 00 83 F8 19 74 ?? 4A 8B 44 3E 08 49 8B CD 0F B6 B0 48 03 00 00 E8 ?? ?? ?? ?? 40 3A B0 48 03 00 00 75 ??"
+  shape: "loads hit entity [[RBP+0x750]+R15+8]; at +0x2e cmp sil, [RAX+m_iTeamNum], where SIL is that entity's team and RAX the caster; a match drops the hit"
+}
+
+# The same comparison for a flamethrower's trace.
+signatures {
+  id: "team.flame-hits"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 47 08 48 8B 8D 18 01 00 00 0F B6 98 48 03 00 00 48 8B 09 E8 ?? ?? ?? ?? 3A 98 48 03 00 00 48 8B 9D 18 01 00 00 0F 84 ?? ?? ?? ??"
+  shape: "loads hit entity [RDI+8]; at +0x1a cmp bl, [RAX+m_iTeamNum], where BL is that entity's team and RAX the caster; a match drops the hit"
+}
+
 signatures {
   id: "vdata.lookup-by-hash"
   modules: GAME_MODULE_SERVER
