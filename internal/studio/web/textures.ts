@@ -62,6 +62,9 @@ const compressed: Record<
   27: [THREE.RED_RGTC1_Format, 'EXT_texture_compression_rgtc', 8],
 }
 
+// bgra8888 is the format of texels stored blue first.
+const bgra8888 = 28
+
 // formatNames names the texture formats the page knows.
 const formatNames: Record<number, string> = {
   1: 'DXT1',
@@ -78,6 +81,10 @@ const formatNames: Record<number, string> = {
 export const formatName = (format: number) =>
   formatNames[format] ?? `Format ${format}`
 
+// holdsColor reports whether a format stores colors, rather than the one or two
+// channels of data that BC4 and BC5 hold.
+export const holdsColor = (format: number) => format !== 21 && format !== 27
+
 // Loaded is a texture ready to draw and the size of its largest mip.
 export interface Loaded {
   texture: THREE.Texture
@@ -91,6 +98,65 @@ function layersOf(header: Texture, mip: number) {
   const depth = header.depth || 1
   if (header.volume) return Math.max(1, depth >> mip)
   return header.cube ? depth * 6 : depth
+}
+
+// mipSize is the size in texels of one of a texture's mips.
+const mipSize = (header: Texture, mip: number) => ({
+  width: Math.max(1, (header.width ?? 0) >> mip),
+  height: Math.max(1, (header.height ?? 0) >> mip),
+})
+
+// Levels are a texture's mips as the GPU takes them, largest first.
+type Levels = NonNullable<THREE.CompressedTexture['mipmaps']>
+
+// splitMips cuts the stored bytes of the mips from one down to the last, which
+// run smallest first, into levels. Each level holds every image of its mip, or
+// just the first.
+function splitMips(
+  header: Texture,
+  data: Uint8Array,
+  from: number,
+  mips: number,
+  every: boolean,
+): Levels {
+  // Walk back from the end, where the largest lies.
+  const block = compressed[header.format ?? 0]
+  const levels: Levels = []
+  let end = data.length
+  for (let mip = from; mip < mips; mip++) {
+    const { width, height } = mipSize(header, mip)
+    const bytes = block
+      ? Math.ceil(width / 4) * Math.ceil(height / 4) * block[2]
+      : width * height * 4
+    const start = end - bytes * layersOf(header, mip)
+    levels.push({
+      data: data.subarray(start, every ? end : start + bytes),
+      width,
+      height,
+    })
+    end = start
+  }
+  return levels
+}
+
+// plainTexture makes a texture of RGBA texels from levels, decoding block
+// formats and swapping the red and blue of BGRA ones in place.
+function plainTexture(format: number, levels: Levels): THREE.DataTexture {
+  // Turn each level's texels into RGBA.
+  for (const level of levels) {
+    const data = level.data as Uint8Array
+    if (compressed[format])
+      level.data = decode(format, data, level.width, level.height)
+    else if (format === bgra8888)
+      for (let i = 0; i < data.length; i += 4)
+        [data[i], data[i + 2]] = [data[i + 2]!, data[i]!]
+  }
+
+  // Upload the whole chain.
+  const { data, width, height } = levels[0]!
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat)
+  texture.mipmaps = levels
+  return texture
 }
 
 // loadLayers loads every image a block compressed texture holds, in every
@@ -114,19 +180,10 @@ async function loadLayers(
   if (count > (gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number))
     throw new Unavailable(`This browser's GPU cannot hold ${count} layers`)
 
-  // Read the mips, which run smallest first, keeping those that hold every
-  // layer.
+  // Read the mips, keeping those that hold every layer.
   const mips = header.volume ? 1 : header.mips || 1
   const data = await fetchBytes(route('mips/0', name), signal)
-  const levels: THREE.CompressedTexture['mipmaps'] = []
-  let end = data.length
-  for (let mip = 0; mip < mips; mip++) {
-    const width = Math.max(1, (header.width ?? 0) >> mip)
-    const height = Math.max(1, (header.height ?? 0) >> mip)
-    const size = Math.ceil(width / 4) * Math.ceil(height / 4) * block[2] * count
-    levels.push({ data: data.subarray(end - size, end), width, height })
-    end -= size
-  }
+  const levels = splitMips(header, data, 0, mips, true)
 
   // Blend between texels and mips, and stop at each layer's edges.
   const texture = new THREE.CompressedArrayTexture(
@@ -171,60 +228,23 @@ export async function loadTexture(
 
   // Pick the first mip and fetch it and every smaller one in one range.
   const mips = header.mips ?? 1
-  const size = (mip: number) => ({
-    width: Math.max(1, (header.width ?? 0) >> mip),
-    height: Math.max(1, (header.height ?? 0) >> mip),
-  })
   let from = 0
-  while (
-    from < mips - 1 &&
-    Math.max(size(from).width, size(from).height) > limit
-  )
+  while (from < mips - 1) {
+    const { width, height } = mipSize(header, from)
+    if (Math.max(width, height) <= limit) break
     from++
+  }
   const data = await fetchBytes(route(`mips/${from}`, name), signal)
 
-  // Split the range, which runs smallest mip first, into levels largest
-  // first. A mip holds each face of a cube map or slice of a volume in
-  // turn; the page draws the first.
-  const levels: THREE.CompressedTexture['mipmaps'] = []
-  let end = data.length
-  for (let mip = from; mip < mips; mip++) {
-    const { width, height } = size(mip)
-    const bytes = block
-      ? Math.ceil(width / 4) * Math.ceil(height / 4) * block[2]
-      : width * height * 4
-    const start = end - bytes * layersOf(header, mip)
-    levels.push({ data: data.subarray(start, start + bytes), width, height })
-    end = start
-  }
+  // Upload block formats as stored, or as texels when the GPU cannot draw
+  // them. A mip holds each face of a cube map or slice of a volume in turn; the
+  // page draws the first.
+  const levels = splitMips(header, data, from, mips, false)
   const { width, height } = levels[0]!
-
-  // Upload block formats as stored, or decoded when the GPU cannot draw
-  // them, and swizzle BGRA into RGBA.
-  let texture: THREE.Texture
-  if (block && native) {
-    texture = new THREE.CompressedTexture(levels, width, height, block[0])
-  } else {
-    if (block) {
-      for (const level of levels)
-        level.data = decode(
-          format,
-          level.data as Uint8Array,
-          level.width,
-          level.height,
-        )
-    } else if (format === 28) {
-      for (let i = 0; i < data.length; i += 4)
-        [data[i], data[i + 2]] = [data[i + 2]!, data[i]!]
-    }
-    texture = new THREE.DataTexture(
-      levels[0]!.data,
-      width,
-      height,
-      THREE.RGBAFormat,
-    )
-    texture.mipmaps = levels
-  }
+  const texture =
+    block && native
+      ? new THREE.CompressedTexture(levels, width, height, block[0])
+      : plainTexture(format, levels)
 
   // Sample between mips when the chain reaches one texel, as WebGL needs.
   const last = levels[levels.length - 1]!

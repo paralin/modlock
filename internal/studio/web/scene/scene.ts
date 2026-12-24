@@ -19,7 +19,7 @@ import {
   picks,
   type Selection,
 } from './models.js'
-import { loadTexture, TextureCache } from '../textures.js'
+import { holdsColor, loadTexture, TextureCache } from '../textures.js'
 import { buildWorld, stageWorld, type WorldStats } from './world.js'
 
 // Shading is how the viewport draws a model's surfaces.
@@ -423,15 +423,14 @@ export class Viewer {
     header: Texture,
     signal: AbortSignal,
   ): Promise<{ width: number; height: number }> {
-    // Read the mips from the largest that fits 2048, unchanged by lighting
-    // or tone mapping.
-    const format = header.format ?? 0
+    // Read it as a model's textures load, unchanged by lighting or tone
+    // mapping.
     const { texture, width, height } = await loadTexture(
       this.renderer,
       name,
       header,
-      2048,
-      format !== 21 && format !== 27,
+      modelTextureLimit,
+      holdsColor(header.format ?? 0),
       signal,
     )
     signal.throwIfAborted()

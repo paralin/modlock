@@ -92,57 +92,90 @@ export interface Vertices {
   framed: boolean
 }
 
+// fieldOf finds the attribute of a semantic in whichever stream holds it, or
+// returns null for one the mesh lacks.
+function fieldOf(streams: Stream[], semantic: string, index = 0): Field | null {
+  for (const { buffer, data } of streams) {
+    const found = buffer.fields?.find(
+      (f) => f.semantic === semantic && (f.index ?? 0) === index,
+    )
+    if (!found) continue
+    return {
+      view: new DataView(data.buffer, data.byteOffset, data.byteLength),
+      bytes: data,
+      count: buffer.count ?? 0,
+      stride: buffer.stride ?? 0,
+      at: found.offset ?? 0,
+      format: found.format ?? 0,
+    }
+  }
+  return null
+}
+
+// copyField copies an attribute out of its stream in its stored format, or
+// returns null for one the mesh lacks or stores in an unknown format.
+function copyField(f: Field | null): THREE.BufferAttribute | null {
+  // Leave out what the page cannot read.
+  const layout = f && layouts[f.format]
+  if (!layout) return null
+
+  // Gather each vertex's bytes into a tight array.
+  const { size, bytes, half, normalized } = layout
+  const out = new layout.array(f.count * size)
+  const target = new Uint8Array(out.buffer)
+  const width = size * bytes
+  for (let v = 0; v < f.count; v++) {
+    const at = f.bytes.byteOffset + v * f.stride + f.at
+    target.set(new Uint8Array(f.bytes.buffer, at, width), v * width)
+  }
+
+  // Wrap it as the attribute three.js reads.
+  return half
+    ? new THREE.Float16BufferAttribute(out, size)
+    : new THREE.BufferAttribute(out, size, normalized)
+}
+
+// readColors reads the vertex colors, stored as sRGB bytes, as linear colors,
+// and the tint each gives a surface: white, faded to the color by its alpha.
+function readColors({ view, count, stride, at }: Field) {
+  // Convert each vertex's color into 16-bit normalized integers.
+  const colors = new Uint16Array(count * 3)
+  const tints = new Uint16Array(count * 3)
+  const color = new THREE.Color()
+  const linear = [0, 0, 0]
+  for (let v = 0; v < count; v++) {
+    const byte = (i: number) => view.getUint8(v * stride + at + i) / 255
+    color.setRGB(byte(0), byte(1), byte(2), THREE.SRGBColorSpace)
+    color.toArray(linear)
+    const strength = byte(3)
+    for (let i = 0; i < 3; i++) {
+      colors[v * 3 + i] = linear[i]! * 65535
+      tints[v * 3 + i] = (1 + (linear[i]! - 1) * strength) * 65535
+    }
+  }
+
+  // Name them as the shader reads them.
+  return {
+    color: new THREE.BufferAttribute(colors, 3, true),
+    s2Tint: new THREE.BufferAttribute(tints, 3, true),
+  }
+}
+
 // readVertices copies out the attributes the page draws from a draw call's
 // streams: positions, the first texture coordinates and the lightmap's, the
-// vertex color and the stored tangent frame. Each attribute may sit in any stream.
+// vertex color and the stored tangent frame.
 export function readVertices(streams: Stream[]): Vertices {
-  // Find a semantic's field and the stream that holds it.
-  const field = (semantic: string, index = 0): Field | null => {
-    for (const { buffer, data } of streams) {
-      const found = buffer.fields?.find(
-        (f) => f.semantic === semantic && (f.index ?? 0) === index,
-      )
-      if (!found) continue
-      return {
-        view: new DataView(data.buffer, data.byteOffset, data.byteLength),
-        bytes: data,
-        count: buffer.count ?? 0,
-        stride: buffer.stride ?? 0,
-        at: found.offset ?? 0,
-        format: found.format ?? 0,
-      }
-    }
-    return null
-  }
-
-  // Copy each attribute out of its stream in its stored format.
+  // Copy each attribute the streams have.
   const attributes: Record<string, THREE.BufferAttribute> = {}
-  const copy = (semantic: string, target: string, index = 0) => {
-    // Skip a field the mesh lacks or stores in an unknown format.
-    const f = field(semantic, index)
-    const layout = f && layouts[f.format]
-    if (!f || !layout) return
-
-    // Gather each vertex's bytes into a tight array.
-    const { size, bytes, half, normalized } = layout
-    const out = new layout.array(f.count * size)
-    const target8 = new Uint8Array(out.buffer)
-    const width = size * bytes
-    for (let v = 0; v < f.count; v++) {
-      const at = f.bytes.byteOffset + v * f.stride + f.at
-      target8.set(new Uint8Array(f.bytes.buffer, at, width), v * width)
-    }
-
-    // Wrap it as the attribute three.js reads.
-    attributes[target] = half
-      ? new THREE.Float16BufferAttribute(out, size)
-      : new THREE.BufferAttribute(out, size, normalized)
+  const copy = (target: string, semantic: string, index = 0) => {
+    const attribute = copyField(fieldOf(streams, semantic, index))
+    if (attribute) attributes[target] = attribute
   }
-  copy('POSITION', 'position')
-  copy('TEXCOORD', 'uv')
-  copy('TEXCOORD', 's2SecondaryUv', 1)
-  copy('TEXCOORD', 's2Blend', 4)
-  copy('TEXCOORD', 'lightmapUv', lightmapIndex)
+  copy('position', 'POSITION')
+  copy('uv', 'TEXCOORD')
+  copy('s2SecondaryUv', 'TEXCOORD', 1)
+  copy('s2Blend', 'TEXCOORD', 4)
+  copy('lightmapUv', 'TEXCOORD', lightmapIndex)
 
   // Meshes without blend paint start on the first layer; missing secondary
   // coordinates use the primary stream, as a one-layer model does.
@@ -153,30 +186,12 @@ export function readVertices(streams: Stream[]): Vertices {
   )
   if (attributes.uv) attributes.s2SecondaryUv ??= attributes.uv
 
-  // Read the vertex color, stored as sRGB bytes, as a linear color.
-  const color = field('COLOR')
-  if (color?.format === rgba8) {
-    const out = new Uint16Array(color.count * 3)
-    const tint = new Uint16Array(color.count * 3)
-    const c = new THREE.Color()
-    for (let v = 0; v < color.count; v++) {
-      const at = v * color.stride + color.at
-      const byte = (i: number) => color.view.getUint8(at + i) / 255
-      c.setRGB(byte(0), byte(1), byte(2), THREE.SRGBColorSpace)
-      out[v * 3] = c.r * 65535
-      out[v * 3 + 1] = c.g * 65535
-      out[v * 3 + 2] = c.b * 65535
-      const strength = byte(3)
-      tint[v * 3] = (1 + (c.r - 1) * strength) * 65535
-      tint[v * 3 + 1] = (1 + (c.g - 1) * strength) * 65535
-      tint[v * 3 + 2] = (1 + (c.b - 1) * strength) * 65535
-    }
-    attributes.color = new THREE.BufferAttribute(out, 3, true)
-    attributes.s2Tint = new THREE.BufferAttribute(tint, 3, true)
-  }
+  // Read the colors only in the one format they are stored in.
+  const color = fieldOf(streams, 'COLOR')
+  if (color?.format === rgba8) Object.assign(attributes, readColors(color))
 
   // Unpack the stored tangent frame.
-  const normal = field('NORMAL')
+  const normal = fieldOf(streams, 'NORMAL')
   const framed = normal?.format === packedFrame
   if (framed) Object.assign(attributes, unpackFrames(normal))
 

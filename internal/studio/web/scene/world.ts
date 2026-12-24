@@ -113,6 +113,28 @@ export function stageWorld(
   return new Frame(renderer, scene, world, textures, space)
 }
 
+// toolsFolder holds the materials of surfaces only the map editor shows, which
+// an entity's volume may carry.
+const toolsFolder = 'materials/tools/'
+
+// batchMesh places and tints every instance of a batch.
+function batchMesh(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  instances: Instance[],
+): THREE.InstancedMesh {
+  // Color the instances only when one has a tint.
+  const mesh = new THREE.InstancedMesh(geometry, material, instances.length)
+  const tinted = instances.some((instance) => instance.tint)
+  const plain = new THREE.Color(1, 1, 1)
+  for (const [i, instance] of instances.entries()) {
+    mesh.setMatrixAt(i, instance.matrix)
+    if (tinted) mesh.setColorAt(i, instance.tint ?? plain)
+  }
+  mesh.computeBoundingSphere()
+  return mesh
+}
+
 // buildWorld loads every model a world places and calls onMesh with each
 // batch's instanced mesh as it is built, and onModel after each model.
 // onMissing hears each model and material that cannot be read; the model is
@@ -145,66 +167,43 @@ export async function buildWorld(
     onMissing(material || 'a draw call', 'The material cannot be read')
   }
 
-  // Build one model's batches.
-  const build = async (index: number) => {
-    // Read the model and batch its placements.
-    const name = names[index]!
-    const model = await fetchMessage(Model, route('model', name), signal)
-    const parts = new Parts(name, model, signal)
-    const batches = batchesOf(model, byModel[index]!)
+  // Build one batch of a model; a call without buffers is left out.
+  const build = async (parts: Parts, batch: Batch) => {
+    // Build the call's geometry.
+    const { call, material, lightmapped, instances } = batch
+    if (material.startsWith(toolsFolder)) return
+    const geometry = await parts.geometry(call)
+    signal.throwIfAborted()
+    if (!geometry) return
 
-    // Make each batch's instanced mesh.
-    await Promise.all(
-      batches.map(async (batch) => {
-        // An entity's volume may carry a surface only the map editor shows.
-        if (batch.material.startsWith('materials/tools/')) return
+    // Draw it in the map's lightmaps when it has a place in them.
+    const read =
+      world.materials?.[material] ?? parts.model.materials?.[material]
+    check(material, read)
+    const mapped =
+      !!world.lighting && lightmapped && geometry.hasAttribute('lightmapUv')
+    const drawn = materials.get(material, read, geometry, mapped)
 
-        // Build the call's geometry; a call without buffers is left out.
-        const geometry = await parts.geometry(batch.call)
-        signal.throwIfAborted()
-        if (!geometry) return
-        const read =
-          world.materials?.[batch.material] ?? model.materials?.[batch.material]
-        check(batch.material, read)
-        const material = materials.get(
-          batch.material,
-          read,
-          geometry,
-          !!world.lighting &&
-            batch.lightmapped &&
-            geometry.hasAttribute('lightmapUv'),
-        )
-
-        // Place and tint every instance.
-        const { instances } = batch
-        const mesh = new THREE.InstancedMesh(
-          geometry,
-          material,
-          instances.length,
-        )
-        const tinted = instances.some((instance) => instance.tint)
-        const white = new THREE.Color(1, 1, 1)
-        for (const [i, instance] of instances.entries()) {
-          mesh.setMatrixAt(i, instance.matrix)
-          if (tinted) mesh.setColorAt(i, instance.tint ?? white)
-        }
-
-        // Count what it draws and hand it over.
-        mesh.computeBoundingSphere()
-        mesh.name = `${name}: ${batch.material}`
-        stats.drawCalls++
-        stats.triangles += ((geometry.index?.count ?? 0) / 3) * instances.length
-        onMesh(mesh)
-      }),
-    )
+    // Count what it draws and hand it over.
+    const mesh = batchMesh(geometry, drawn, instances)
+    mesh.name = `${parts.name}: ${material}`
+    stats.drawCalls++
+    stats.triangles += ((geometry.index?.count ?? 0) / 3) * instances.length
+    onMesh(mesh)
   }
 
   // Load the models a few at a time, each worker taking the next.
+  const load = async (name: string, placements: Placement[]) => {
+    const model = await fetchMessage(Model, route('model', name), signal)
+    const parts = new Parts(name, model, signal)
+    const batches = batchesOf(model, placements)
+    await Promise.all(batches.map((batch) => build(parts, batch)))
+  }
   let next = 0
   const worker = async () => {
     while (next < names.length) {
       const index = next++
-      await build(index).catch((error: Error) => {
+      await load(names[index]!, byModel[index]!).catch((error: Error) => {
         if (signal.aborted) throw error
         onMissing(names[index]!, error.message)
       })
