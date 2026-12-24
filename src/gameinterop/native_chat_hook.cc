@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <optional>
@@ -30,7 +31,9 @@ constexpr std::array<std::string_view, 10> kPlayerChatAudiences{
 #if defined(_WIN32)
 using Post = void (*)(void*, int32_t, bool, int32_t, const uint64_t*, void*, const void*,
                       unsigned long, int32_t);
-Post g_original = nullptr;
+// g_original is the post slot's displaced target, which the slot hook keeps
+// current.
+std::atomic<void*> g_original = nullptr;
 void* g_messages = nullptr;
 // g_serialize_slot is INetworkMessages::SerializeAbstract's resolved index.
 size_t g_serialize_slot = 0;
@@ -75,8 +78,8 @@ void PostThunk(void* self, int32_t split_screen, bool local_only, int32_t client
   // consume temporary storage; command handling happens after forwarding chat.
   const auto chat =
       g_handler && GetCurrentThreadId() == g_thread ? ReadChat(serializer, message) : std::nullopt;
-  g_original(self, split_screen, local_only, clients, recipients, serializer, message, size,
-             buffer);
+  reinterpret_cast<Post>(g_original.load(std::memory_order_acquire))(
+      self, split_screen, local_only, clients, recipients, serializer, message, size, buffer);
   if (!chat) {
     return;
   }
@@ -169,14 +172,13 @@ std::expected<NativeChatHook, std::string> NativeChatHook::Install(Handler handl
   // Hook the post slot.
   auto impl = std::make_unique<Impl>();
   impl->handler = std::move(handler);
-  auto hook =
-      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&PostThunk));
+  auto hook = VtableSlotHook::Install(system->events, post_slot,
+                                      reinterpret_cast<void*>(&PostThunk), &g_original);
   if (!hook) {
     return std::unexpected(hook.error());
   }
 
   // Keep what the thunk needs.
-  g_original = reinterpret_cast<Post>(hook->Original());
   g_messages = system->messages;
   g_serialize_slot = serialize_slot;
   impl->owner.emplace(std::move(*hook), &ClearThunkState);

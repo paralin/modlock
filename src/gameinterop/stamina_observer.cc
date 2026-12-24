@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -188,8 +189,9 @@ struct StaminaObserver::Impl {
   static inline std::mutex mutex;
   static inline Impl* active = nullptr;
   // Retained after unhooking so a thunk already dispatched by the engine can
-  // still forward. The game module outlives this observer.
-  static inline PostEvent original = nullptr;
+  // still forward. The game module outlives this observer. The slot hook keeps
+  // it current.
+  static inline std::atomic<void*> original = nullptr;
   void* events = nullptr;
   void* messages = nullptr;
   size_t serialize_slot = 0;
@@ -222,7 +224,7 @@ struct StaminaObserver::Impl {
     PostEvent forward;
     {
       std::lock_guard lock(mutex);
-      forward = original;
+      forward = reinterpret_cast<PostEvent>(original.load(std::memory_order_acquire));
       if (active && self == active->events) {
         active->ReadEvent(serializer, message);
       }
@@ -304,14 +306,13 @@ std::expected<StaminaObserver, std::string> StaminaObserver::Install() {
   // Hook the post slot.
   impl->events = system->events;
   impl->messages = system->messages;
-  auto hook =
-      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&Impl::OnEvent));
+  auto hook = VtableSlotHook::Install(system->events, post_slot,
+                                      reinterpret_cast<void*>(&Impl::OnEvent), &Impl::original);
   if (!hook) {
     return std::unexpected(hook.error());
   }
 
   // Route events to this observer while it lives.
-  Impl::original = reinterpret_cast<Impl::PostEvent>(hook->Original());
   impl->owner.emplace(std::move(*hook), &Impl::Clear);
   Impl::active = impl.get();
   return StaminaObserver(std::move(impl));
