@@ -2,7 +2,6 @@
 
 #include <google/protobuf/text_format.h>
 
-#include <memory>
 #include <string_view>
 
 #include "modlock/gameinterop/ability_definitions.h"

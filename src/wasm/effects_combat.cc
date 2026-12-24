@@ -1,8 +1,5 @@
 //go:build deps_only
 
-#include <utility>
-#include <vector>
-
 #include "modlock/gameinterop/native_memory.h"
 #include "wasm/effects.h"
 #include "wasm/game.h"

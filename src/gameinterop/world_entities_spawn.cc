@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "finite.h"
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/world_entities.h"
-#include "world_entities_internal.h"
 
 namespace modlock::gameinterop {
 

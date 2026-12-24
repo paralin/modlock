@@ -4,7 +4,6 @@
 #include <utility>
 #include <vector>
 
-#include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_memory.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "pawn_observer_internal.h"

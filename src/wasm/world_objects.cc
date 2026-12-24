@@ -12,7 +12,6 @@
 
 #include "wasm/game.h"
 #include "wasm/game_internal.h"
-#include "wasm/text_values.h"
 #include "wasm/world.h"
 
 namespace modlock::wasm {

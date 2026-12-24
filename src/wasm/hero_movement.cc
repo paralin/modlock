@@ -12,8 +12,6 @@
 #include <vector>
 
 #include "modlock/gameinterop/entity_abi.h"
-#include "modlock/gameinterop/native_memory.h"
-#include "modlock/gameinterop/native_user_messages.h"
 #include "wasm/entity_fields.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"

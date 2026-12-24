@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "modlock/gameinterop/native_memory.h"
 #include "wasm/entity_rules.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"

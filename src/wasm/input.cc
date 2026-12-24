@@ -7,7 +7,6 @@
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "wasm/game.h"
-#include "wasm/game_internal.h"
 
 namespace modlock::wasm {
 

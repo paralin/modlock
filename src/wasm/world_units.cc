@@ -7,9 +7,7 @@
 #include <utility>
 
 #include "wasm/entity_rules.h"
-#include "wasm/game.h"
 #include "wasm/game_internal.h"
-#include "wasm/text_values.h"
 #include "wasm/world.h"
 
 namespace modlock::wasm {

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "modlock/gameinterop/entity_abi.h"
-#include "modlock/gameinterop/pawn_observer.h"
+#include "modlock/gameinterop/pawn_functions.h"
 #include "world_entities_internal.h"
 
 namespace modlock::gameinterop {

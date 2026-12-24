@@ -2,7 +2,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 

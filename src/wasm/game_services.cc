@@ -10,7 +10,6 @@
 #include "modlock/gameinterop/player_selection.h"
 #include "wasm/console_lines.h"
 #include "wasm/game.h"
-#include "wasm/game_internal.h"
 
 namespace modlock::wasm {
 

@@ -1,5 +1,4 @@
 #include "live_memory.h"
-#include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/player_teams.h"
 #include "pawn_observer_internal.h"

@@ -1,6 +1,5 @@
 #include <memory>
 
-#include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/pawn_functions.h"
 
 #if defined(_WIN32)

@@ -1,7 +1,6 @@
 #include <cstdio>
 
 #include "live_memory.h"
-#include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/player_teams.h"

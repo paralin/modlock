@@ -2,6 +2,8 @@
 
 #include "wasm/stack_samples.h"
 
+#include <google/protobuf/json/json.h>
+
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -9,7 +11,6 @@
 #include <vector>
 
 #include "google/protobuf/struct.pb.h"
-#include "google/protobuf/util/json_util.h"
 
 namespace modlock::wasm {
 namespace {

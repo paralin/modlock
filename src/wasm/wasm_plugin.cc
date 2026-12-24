@@ -15,7 +15,6 @@
 #include <string_view>
 #include <utility>
 
-#include "modlock/gameinterop/entity_abi.h"
 #include "wasm/frame_pacer.h"
 #include "wasm/text_values.h"
 

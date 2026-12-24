@@ -1,9 +1,7 @@
 #include "modlock/gameinterop/pawn_observer.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <span>
 #include <utility>
 
 #include "live_memory.h"

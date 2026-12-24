@@ -15,7 +15,6 @@
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/keyvalues.h"
 #include "modlock/gameinterop/native_memory.h"
-#include "modlock/gameinterop/native_user_messages.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"
 

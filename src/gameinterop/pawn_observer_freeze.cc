@@ -5,7 +5,6 @@
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/movement_hook.h"
 #include "modlock/gameinterop/pawn_observer.h"
-#include "pawn_observer_internal.h"
 
 namespace modlock::gameinterop {
 

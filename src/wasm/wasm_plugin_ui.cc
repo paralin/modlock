@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "wasm/client_text.h"
 #include "wasm/wasm_plugin.h"
