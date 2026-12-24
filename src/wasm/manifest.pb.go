@@ -551,7 +551,8 @@ type Definition struct {
 	// any other class is reported and not applied.
 	Fields map[string]float32 `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"fixed32,2,opt,name=value,proto3"`
 	// CopyFields copies the field at each value's path over the field at its
-	// key's path; both must have the same type.
+	// key's path; both must have the same type. A list, a map, a curve or a
+	// class that holds one of these or text cannot be copied.
 	CopyFields map[string]string `protobuf:"bytes,5,rep,name=copy_fields,json=copyFields,proto3" json:"copyFields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 	// TextFields writes text, symbol, sound event and Panorama image schema
 	// fields, named as a path of Class.field steps from the entry's data. Each

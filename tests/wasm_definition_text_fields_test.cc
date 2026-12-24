@@ -2,6 +2,7 @@
 // sound event and Panorama image fields write into parsed definitions with
 // {addon} expansion, restore cleanly through DefinitionUndo, and refuse script
 // and non-text fields.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -9,6 +10,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "fake_schema_system.h"
@@ -76,6 +78,7 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
     particle_type.name =
         "CResourceNameTyped< CWeakHandle< InfoForResourceTypeIParticleSystemDefinition > >";
     embedded_type.name = "EmbeddedText_t";
+    list_type.name = "CUtlVector< float32 >";
 
     // Declare EmbeddedText_t with a CUtlString tag and a refused script field.
     embedded_fields = {
@@ -110,14 +113,24 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
         .fields = ability_fields.data(),
     });
 
-    // Declare CitadelHeroData_t with a CUtlString and an enum-keyed map.
+    // Declare CitadelHeroData_t with a CUtlString and an enum-keyed map, then
+    // pairs of fields to copy.
     hero_fields = {
         MakeSchemaField("m_strHeroSortName", utl_string_type, 0),
         MakeSchemaField("m_mapStartingStats", map_type, 8),
+        MakeSchemaField("m_strHeroSearchName", utl_string_type, 32),
+        MakeSchemaField("m_strDeathSound", sound_type, 40),
+        MakeSchemaField("m_strLastHitSound", sound_type, 56),
+        MakeSchemaField("m_hDeathParticle", particle_type, 72),
+        MakeSchemaField("m_hRespawnParticle", particle_type, 296),
+        MakeSchemaField("m_vecFirst", list_type, 520),
+        MakeSchemaField("m_vecSecond", list_type, 544),
+        MakeSchemaField("m_first", embedded_type, 568),
+        MakeSchemaField("m_second", embedded_type, 584),
     };
     classes.push_back(schema::ClassInfo{
         .name = "CitadelHeroData_t",
-        .size = 32,
+        .size = 600,
         .field_count = static_cast<uint16_t>(hero_fields.size()),
         .fields = hero_fields.data(),
     });
@@ -143,6 +156,7 @@ struct FakeSchema : modlock::test::FakeSchemaSystem {
   schema::DeclaredType map_type{};
   schema::DeclaredType particle_type{};
   schema::DeclaredType embedded_type{};
+  schema::DeclaredType list_type{};
   std::vector<schema::Field> embedded_fields;
   std::vector<schema::Field> ability_fields;
   std::vector<schema::Field> hero_fields;
@@ -341,6 +355,75 @@ TEST(InternedText, BoundsWhatOneModKeeps) {
   EXPECT_EQ(again->data(), first->data());
   EXPECT_FALSE(Interned(std::string(4000, 'b'), "one"));
   EXPECT_TRUE(Interned(std::string(4000, 'b'), "two"));
+}
+
+TEST(DefinitionTextFields, CopiesLeaveEachAllocationOneOwner) {
+  // Lay out a hero whose source fields own their characters: a CUtlString, a
+  // sound and a particle name with the owned bit set in their lengths, a list
+  // and a class that holds a CUtlString.
+  FakeSchema schema;
+  constexpr uint32_t kOwned = 0x80000000u;
+  std::array<unsigned char, 600> storage{};
+  const char* sort_name = "priest";
+  const char* tag = "tag";
+  const BufferStringView sound{
+      .length = kOwned | 10, .allocated = kOwned | 16, .chars = "Death.Loud"};
+  const BufferStringView particle{
+      .length = kOwned | 9, .allocated = kOwned | 256, .chars = "boom.vpcf"};
+  const std::array<uint64_t, 3> list{1, 2, 3};
+  std::memcpy(storage.data() + 0, &sort_name, sizeof(sort_name));
+  std::memcpy(storage.data() + 40, &sound, sizeof(sound));
+  std::memcpy(storage.data() + 72, &particle, sizeof(particle));
+  std::memcpy(storage.data() + 520, list.data(), sizeof(list));
+  std::memcpy(storage.data() + 568, &tag, sizeof(tag));
+  const auto stock = storage;
+
+  // Copy each over its pair.
+  Definition change;
+  change.set_file(Definition::FILE_HEROES);
+  change.set_entry("hero_priest");
+  auto& copies = *change.mutable_copy_fields();
+  copies["CitadelHeroData_t.m_strHeroSearchName"] = "CitadelHeroData_t.m_strHeroSortName";
+  copies["CitadelHeroData_t.m_strLastHitSound"] = "CitadelHeroData_t.m_strDeathSound";
+  copies["CitadelHeroData_t.m_hRespawnParticle"] = "CitadelHeroData_t.m_hDeathParticle";
+  copies["CitadelHeroData_t.m_vecSecond"] = "CitadelHeroData_t.m_vecFirst";
+  copies["CitadelHeroData_t.m_second"] = "CitadelHeroData_t.m_first";
+  DefinitionUndo undo;
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelHeroData_t"},
+                                         &schema.system, "server.dll", undo, kGameText);
+
+  // The string has the same text in an allocation of its own.
+  const char* search_name = nullptr;
+  std::memcpy(&search_name, storage.data() + 32, sizeof(search_name));
+  ASSERT_NE(search_name, nullptr);
+  EXPECT_NE(search_name, sort_name);
+  EXPECT_STREQ(search_name, "priest");
+
+  // The sound and the particle name the same characters, which only their
+  // sources free.
+  for (const auto& [offset, source] : {std::pair(56, sound), std::pair(296, particle)}) {
+    BufferStringView copy{};
+    std::memcpy(&copy, storage.data() + offset, sizeof(copy));
+    EXPECT_EQ(copy.length, source.length & ~kOwned);
+    EXPECT_EQ(copy.allocated, source.allocated);
+    EXPECT_EQ(copy.chars, source.chars);
+  }
+
+  // The list and the class are reported and left as they were.
+  ASSERT_EQ(problems.size(), 2u);
+  EXPECT_TRUE(std::ranges::contains(
+      problems,
+      "CitadelHeroData_t.m_vecSecond: cannot copy CitadelHeroData_t.m_vecFirst: CUtlVector< "
+      "float32 > owns memory"));
+  EXPECT_TRUE(std::ranges::contains(
+      problems,
+      "CitadelHeroData_t.m_second: cannot copy CitadelHeroData_t.m_first: EmbeddedText_t owns "
+      "memory"));
+  EXPECT_TRUE(std::equal(storage.begin() + 520, storage.end(), stock.begin() + 520));
+
+  // The sources are untouched, and Restore puts every target back.
+  undo.Restore();
+  EXPECT_EQ(storage, stock);
 }
 
 }  // namespace

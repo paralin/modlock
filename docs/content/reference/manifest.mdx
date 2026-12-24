@@ -505,8 +505,10 @@ The next step reads a field from that value. To select a modifier's `m_vecScript
 Each step's class must be the class of the data the step stands on or one of its
 base classes. The first step stands on the entry, and each later step stands on
 the type of the field or map value before it. `copyFields` needs both fields to
-have the same type, and `properties` apply only to an ability or item entry. The
-server reports a change that fails one of these rules and does not apply it.
+have the same type, and copies numbers, text, sounds, images and particles, but
+not a list, a map, a curve, or a class that holds one of these or text.
+`properties` apply only to an ability or item entry. The server reports a change
+that fails one of these rules and does not apply it.
 
 A single value sets every level of a modifier-level-float or script value. For a range-float, it sets both bounds. The server applies changes when it loads definitions and again on each map load.
 
