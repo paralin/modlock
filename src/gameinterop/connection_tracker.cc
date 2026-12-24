@@ -62,7 +62,7 @@ bool ValidSlot(int32_t slot) {
 // Thunk signatures follow sourcesdk public/eiface.h: CPlayerSlot is a single-
 // int POD, so the x64 ABI passes it as an int register argument.
 using ConnectedFn = void (*)(void* self, int32_t slot, const char* name, uint64_t xuid,
-                            const char* network_id, const char* address, bool fake);
+                             const char* network_id, const char* address, bool fake);
 using PutInServerFn = void (*)(void* self, int32_t slot, const char* name, int type, uint64_t xuid);
 using FullyConnectFn = void (*)(void* self, int32_t slot);
 using DisconnectFn = void (*)(void* self, int32_t slot, int reason, const char* name, uint64_t xuid,
@@ -423,6 +423,27 @@ ConnectionTracker::SlotState ConnectionTracker::StateForSlot(int32_t slot) {
       .fully_connected = g_fully_connected[slot].load(std::memory_order_acquire)};
 }
 
+namespace {
+
+// HookConnected hooks the method that reports a client's address. Connections
+// are tracked without addresses on a build where it does not resolve.
+std::optional<VtableSlotHook> HookConnected(void* clients) {
+  const auto slot = ResolveVirtualSlot("game-clients.on-connected");
+  if (!slot) {
+    std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", slot.error().c_str());
+    return std::nullopt;
+  }
+  auto hook = VtableSlotHook::Install(clients, *slot, reinterpret_cast<void*>(&ConnectedThunk));
+  if (!hook) {
+    std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", hook.error().c_str());
+    return std::nullopt;
+  }
+  g_connected_original.store(hook->Original(), std::memory_order_release);
+  return std::move(*hook);
+}
+
+}  // namespace
+
 std::expected<ConnectionTracker, std::string> ConnectionTracker::Install(
     std::shared_ptr<ConnectionEventSink> sink) {
   // Refuse a missing sink.
@@ -437,46 +458,32 @@ std::expected<ConnectionTracker, std::string> ConnectionTracker::Install(
   }
   void* clients = *resolved;
 
-  // Find its three slots.
-  const auto put_in_server_slot = ResolveVirtualSlot("game-clients.put-in-server");
-  const auto fully_connect_slot = ResolveVirtualSlot("game-clients.fully-connect");
-  const auto disconnect_slot = ResolveVirtualSlot("game-clients.disconnect");
-  if (!put_in_server_slot) {
-    return std::unexpected(put_in_server_slot.error());
-  }
-  if (!fully_connect_slot) {
-    return std::unexpected(fully_connect_slot.error());
-  }
-  if (!disconnect_slot) {
-    return std::unexpected(disconnect_slot.error());
+  size_t put_in_server_slot = 0;
+  size_t fully_connect_slot = 0;
+  size_t disconnect_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"game-clients.put-in-server", &put_in_server_slot},
+      {"game-clients.fully-connect", &fully_connect_slot},
+      {"game-clients.disconnect", &disconnect_slot},
+  };
+  if (auto found = ResolveVirtualSlots(slots); !found) {
+    return std::unexpected(found.error());
   }
 
-  // Hook each slot. The connect hook only reports addresses, so a build where
-  // it does not resolve tracks connections without them.
-  std::optional<VtableSlotHook> connected;
-  if (const auto slot = ResolveVirtualSlot("game-clients.on-connected"); slot) {
-    if (auto hook = VtableSlotHook::Install(clients, *slot, reinterpret_cast<void*>(&ConnectedThunk));
-        hook) {
-      g_connected_original.store(hook->Original(), std::memory_order_release);
-      connected = std::move(*hook);
-    } else {
-      std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", hook.error().c_str());
-    }
-  } else {
-    std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", slot.error().c_str());
-  }
-  auto put_in_server = VtableSlotHook::Install(clients, *put_in_server_slot,
+  // Hook each slot.
+  auto connected = HookConnected(clients);
+  auto put_in_server = VtableSlotHook::Install(clients, put_in_server_slot,
                                                reinterpret_cast<void*>(&PutInServerThunk));
   if (!put_in_server) {
     return std::unexpected(put_in_server.error());
   }
-  auto fully_connect = VtableSlotHook::Install(clients, *fully_connect_slot,
+  auto fully_connect = VtableSlotHook::Install(clients, fully_connect_slot,
                                                reinterpret_cast<void*>(&FullyConnectThunk));
   if (!fully_connect) {
     return std::unexpected(fully_connect.error());
   }
   auto disconnect =
-      VtableSlotHook::Install(clients, *disconnect_slot, reinterpret_cast<void*>(&DisconnectThunk));
+      VtableSlotHook::Install(clients, disconnect_slot, reinterpret_cast<void*>(&DisconnectThunk));
   if (!disconnect) {
     return std::unexpected(disconnect.error());
   }
@@ -486,8 +493,8 @@ std::expected<ConnectionTracker, std::string> ConnectionTracker::Install(
   g_fully_connect_original.store(fully_connect->Original(), std::memory_order_release);
   g_disconnect_original.store(disconnect->Original(), std::memory_order_release);
   std::atomic_store_explicit(&g_event_sink, sink, std::memory_order_release);
-  return ConnectionTracker(std::move(connected), std::move(*put_in_server), std::move(*fully_connect),
-                           std::move(*disconnect), std::move(sink));
+  return ConnectionTracker(std::move(connected), std::move(*put_in_server),
+                           std::move(*fully_connect), std::move(*disconnect), std::move(sink));
 }
 
 }  // namespace modlock::gameinterop

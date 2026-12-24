@@ -6,7 +6,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/thunk_owner.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "native_network_messages.h"
@@ -156,37 +155,33 @@ std::expected<NativePostFilter, std::string> NativePostFilter::Install() {
   if (g_filter) {
     return std::unexpected("native post filter already installed");
   }
-  const auto events = ResolveEngineInterface(L"engine2.dll", "GameEventSystemServerV001");
-  if (!events) {
-    return std::unexpected(events.error());
+  const auto system = ResolveEventSystem();
+  if (!system) {
+    return std::unexpected(system.error());
   }
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
-  if (!messages) {
-    return std::unexpected(messages.error());
-  }
-  const auto post_slot = ResolveVirtualSlot("game-event-system.post-event");
-  if (!post_slot) {
-    return std::unexpected(post_slot.error());
-  }
-  const auto serialize_slot = ResolveVirtualSlot("network-messages.serialize");
-  if (!serialize_slot) {
-    return std::unexpected(serialize_slot.error());
-  }
-  const auto unserialize_slot = ResolveVirtualSlot("network-messages.unserialize");
-  if (!unserialize_slot) {
-    return std::unexpected(unserialize_slot.error());
+  size_t post_slot = 0;
+  size_t serialize_slot = 0;
+  size_t unserialize_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"game-event-system.post-event", &post_slot},
+      {"network-messages.serialize", &serialize_slot},
+      {"network-messages.unserialize", &unserialize_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
+    return std::unexpected(resolved.error());
   }
 
   // Hook the post slot and keep what the thunk needs.
   auto impl = std::make_unique<Impl>();
-  auto hook = VtableSlotHook::Install(*events, *post_slot, reinterpret_cast<void*>(&PostThunk));
+  auto hook =
+      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&PostThunk));
   if (!hook) {
     return std::unexpected(hook.error());
   }
   g_original = reinterpret_cast<PostEvent>(hook->Original());
-  g_messages = *messages;
-  g_serialize_slot = *serialize_slot;
-  g_unserialize_slot = *unserialize_slot;
+  g_messages = system->messages;
+  g_serialize_slot = serialize_slot;
+  g_unserialize_slot = unserialize_slot;
   impl->owner.emplace(std::move(*hook), &ClearThunkState);
 
   // Route posts on this thread through the implementation, whose address a

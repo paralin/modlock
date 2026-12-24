@@ -77,4 +77,15 @@ struct VirtualSlot {
 [[nodiscard]] MODLOCK_API std::expected<size_t, std::string> ResolveVirtualSlot(
     std::string_view id);
 
+// VirtualSlotIndex names a recorded slot and the index it fills.
+struct VirtualSlotIndex {
+  std::string_view id;
+  size_t* index;
+};
+
+// ResolveVirtualSlots resolves each slot into its index and stops at the first
+// failure, whose error it returns.
+[[nodiscard]] MODLOCK_API std::expected<void, std::string> ResolveVirtualSlots(
+    std::span<const VirtualSlotIndex> slots);
+
 }  // namespace modlock::gameinterop

@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
-#include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/thunk_owner.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "native_network_messages.h"
@@ -153,38 +152,33 @@ std::expected<NativeChatHook, std::string> NativeChatHook::Install(Handler handl
   if (g_handler || !handler) {
     return std::unexpected("native chat hook already installed or empty");
   }
-  const auto resolved = ResolveEngineInterface(L"engine2.dll", "GameEventSystemServerV001");
-  if (!resolved) {
+  const auto system = ResolveEventSystem();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
+  size_t post_slot = 0;
+  size_t serialize_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"game-event-system.post-event", &post_slot},
+      {"network-messages.serialize", &serialize_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
     return std::unexpected(resolved.error());
-  }
-  void* events = *resolved;
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
-  if (!messages) {
-    return std::unexpected(messages.error());
-  }
-
-  // Resolve the post and serialize slots.
-  const auto post_slot = ResolveVirtualSlot("game-event-system.post-event");
-  const auto serialize_slot = ResolveVirtualSlot("network-messages.serialize");
-  if (!post_slot) {
-    return std::unexpected(post_slot.error());
-  }
-  if (!serialize_slot) {
-    return std::unexpected(serialize_slot.error());
   }
 
   // Hook the post slot.
   auto impl = std::make_unique<Impl>();
   impl->handler = std::move(handler);
-  auto hook = VtableSlotHook::Install(events, *post_slot, reinterpret_cast<void*>(&PostThunk));
+  auto hook =
+      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&PostThunk));
   if (!hook) {
     return std::unexpected(hook.error());
   }
 
   // Keep what the thunk needs.
   g_original = reinterpret_cast<Post>(hook->Original());
-  g_messages = *messages;
-  g_serialize_slot = *serialize_slot;
+  g_messages = system->messages;
+  g_serialize_slot = serialize_slot;
   impl->owner.emplace(std::move(*hook), &ClearThunkState);
 
   // Route chat on this thread to the handler.

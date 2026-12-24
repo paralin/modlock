@@ -249,7 +249,7 @@ struct Serializer {
 };
 
 std::expected<Serializer, std::string> ResolveSerializer() {
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
+  const auto messages = ResolveNetworkMessages();
   if (!messages) {
     return std::unexpected(messages.error());
   }
@@ -267,15 +267,15 @@ std::expected<NetChannels, std::string> ResolveNetChannels() {
   if (!engine) {
     return std::unexpected(engine.error());
   }
-  const auto net_info = ResolveVirtualSlot("engine-server.player-net-info");
-  if (!net_info) {
-    return std::unexpected(net_info.error());
+  NetChannels channels{.engine = *engine};
+  const VirtualSlotIndex slots[] = {
+      {"engine-server.player-net-info", &channels.net_info_slot},
+      {"net-channel.time-since-last-received", &channels.since_received_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
+    return std::unexpected(resolved.error());
   }
-  const auto since_received = ResolveVirtualSlot("net-channel.time-since-last-received");
-  if (!since_received) {
-    return std::unexpected(since_received.error());
-  }
-  return NetChannels{*engine, *net_info, *since_received};
+  return channels;
 }
 
 // HookReplies replaces the engine's stub for console variable replies.

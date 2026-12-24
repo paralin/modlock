@@ -12,7 +12,6 @@
 
 #include "google/protobuf/io/coded_stream.h"
 #include "modlock/gameinterop/entity_abi.h"
-#include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/thunk_owner.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "native_network_messages.h"
@@ -281,37 +280,32 @@ StaminaObserver::~StaminaObserver() = default;
 
 std::expected<StaminaObserver, std::string> StaminaObserver::Install() {
 #if defined(_WIN32)
-  // Install once, resolving the event system first.
+  // Install once.
   std::lock_guard lock(Impl::mutex);
   if (Impl::active) {
     return std::unexpected("stamina observer already installed");
   }
-  const auto resolved = ResolveEngineInterface(L"engine2.dll", "GameEventSystemServerV001");
-  if (!resolved) {
+
+  // Resolve the event system and both of its methods.
+  const auto system = ResolveEventSystem();
+  if (!system) {
+    return std::unexpected(system.error());
+  }
+  auto impl = std::make_unique<Impl>();
+  size_t post_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"game-event-system.post-event", &post_slot},
+      {"network-messages.serialize", &impl->serialize_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
     return std::unexpected(resolved.error());
   }
 
-  // Resolve the message serializer and both virtual slots.
-  void* events = *resolved;
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
-  if (!messages) {
-    return std::unexpected(messages.error());
-  }
-  const auto post_slot = ResolveVirtualSlot("game-event-system.post-event");
-  const auto serialize_slot = ResolveVirtualSlot("network-messages.serialize");
-  if (!post_slot) {
-    return std::unexpected(post_slot.error());
-  }
-  if (!serialize_slot) {
-    return std::unexpected(serialize_slot.error());
-  }
-
   // Hook the post slot.
-  auto impl = std::make_unique<Impl>();
-  impl->events = events;
-  impl->messages = *messages;
-  impl->serialize_slot = *serialize_slot;
-  auto hook = VtableSlotHook::Install(events, *post_slot, reinterpret_cast<void*>(&Impl::OnEvent));
+  impl->events = system->events;
+  impl->messages = system->messages;
+  auto hook =
+      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&Impl::OnEvent));
   if (!hook) {
     return std::unexpected(hook.error());
   }

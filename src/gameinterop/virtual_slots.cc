@@ -400,4 +400,15 @@ std::expected<size_t, std::string> ResolveVirtualSlot(std::string_view id) {
 #endif
 }
 
+std::expected<void, std::string> ResolveVirtualSlots(std::span<const VirtualSlotIndex> slots) {
+  for (const auto& slot : slots) {
+    const auto index = ResolveVirtualSlot(slot.id);
+    if (!index) {
+      return std::unexpected(index.error());
+    }
+    *slot.index = *index;
+  }
+  return {};
+}
+
 }  // namespace modlock::gameinterop

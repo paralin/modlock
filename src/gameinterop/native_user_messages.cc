@@ -3,12 +3,13 @@
 #include <atomic>
 #include <bit>
 #include <cstddef>
+#include <optional>
 #include <span>
+#include <string>
 
 #include "google/protobuf/io/coded_stream.h"
 #include "google/protobuf/io/zero_copy_stream_impl_lite.h"
 #include "modlock/gameinterop/connection_tracker.h"
-#include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "native_network_messages.h"
 #include "src/gameinterop/engine/camera.pb.h"
@@ -65,19 +66,29 @@ std::string PackSoundFields(const NativeUserMessages::SoundFields& fields) {
   return packed;
 }
 
+#if defined(_WIN32)
+// Framed returns message as the engine parses one: its length, then its bytes.
+std::optional<std::string> Framed(const google::protobuf::MessageLite& message) {
+  std::string framed;
+  google::protobuf::io::StringOutputStream output(&framed);
+  google::protobuf::io::CodedOutputStream coded(&output);
+  coded.WriteVarint32(static_cast<uint32_t>(message.ByteSizeLong()));
+  if (!message.SerializeToCodedStream(&coded) || coded.HadError()) {
+    return std::nullopt;
+  }
+  coded.Trim();
+  return framed;
+}
+#endif
+
 }  // namespace
 
 std::expected<NativeUserMessages, std::string> NativeUserMessages::TryCreate() {
-  // Find the network messages and game event interfaces.
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
-  if (!messages) {
-    return std::unexpected(messages.error());
+  const auto system = ResolveEventSystem();
+  if (!system) {
+    return std::unexpected(system.error());
   }
-  const auto events = ResolveEngineInterface(L"engine2.dll", "GameEventSystemServerV001");
-  if (!events) {
-    return std::unexpected(events.error());
-  }
-  return NativeUserMessages(*messages, *events);
+  return NativeUserMessages(system->messages, system->events);
 }
 
 std::expected<void, std::string> NativeUserMessages::Chat(int32_t slot,
@@ -239,55 +250,48 @@ std::expected<void, std::string> NativeUserMessages::Post(
   }
 
 #if defined(_WIN32)
-  // Find the three engine slots.
-  const auto find_slot = ResolveVirtualSlot("network-messages.find-by-id");
-  const auto unserialize_slot = ResolveVirtualSlot("network-messages.unserialize");
-  const auto post_slot = ResolveVirtualSlot("game-event-system.post-event");
-  if (!find_slot) {
-    return std::unexpected(find_slot.error());
-  }
-  if (!unserialize_slot) {
-    return std::unexpected(unserialize_slot.error());
-  }
-  if (!post_slot) {
-    return std::unexpected(post_slot.error());
+  // Find the three engine methods.
+  size_t find_slot = 0;
+  size_t unserialize_slot = 0;
+  size_t post_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"network-messages.find-by-id", &find_slot},
+      {"network-messages.unserialize", &unserialize_slot},
+      {"game-event-system.post-event", &post_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
+    return resolved;
   }
 
   // The installed engine compares all 32 bits of the message ID. A 16-bit
   // declaration leaves the upper argument bits unspecified on Windows x64.
   using Find = void* (*)(void*, int32_t);
-  auto* serializer = NetworkMessagesMethod<Find>(messages_, *find_slot)(messages_, id);
+  auto* serializer = NetworkMessagesMethod<Find>(messages_, find_slot)(messages_, id);
   if (!serializer) {
     return std::unexpected("native user message serializer unavailable");
   }
 
-  // Encode the message after its length, then parse it into the engine's own.
-  std::string encoded;
-  {
-    google::protobuf::io::StringOutputStream output(&encoded);
-    google::protobuf::io::CodedOutputStream coded(&output);
-    coded.WriteVarint32(static_cast<uint32_t>(size));
-    if (!message.SerializeToCodedStream(&coded) || coded.HadError()) {
-      return std::unexpected("native user message serialization failed");
-    }
+  // Encode the message, then parse it into the engine's own.
+  const auto framed = Framed(message);
+  if (!framed) {
+    return std::unexpected("native user message serialization failed");
   }
   const auto native_message = ParseNetworkMessage(
-      messages_, *unserialize_slot, serializer,
-      std::span(reinterpret_cast<const uint8_t*>(encoded.data()), encoded.size()));
+      messages_, unserialize_slot, serializer,
+      std::span(reinterpret_cast<const uint8_t*>(framed->data()), framed->size()));
   if (!native_message) {
     return std::unexpected("native user message decoding failed");
   }
 
   // Post it to the recipients.
-  const auto event_methods = *static_cast<void***>(events_);
   using PostEvent = void (*)(void*, int32_t, bool, int32_t, const uint64_t*, void*, const void*,
                              unsigned long, int32_t);
 
   // BUF_RELIABLE=1. PostEventAbstract copies the message before returning.
   // The client count is the mask's bit extent, including unselected lower slots.
   const auto clients = static_cast<int32_t>(std::bit_width(recipients));
-  reinterpret_cast<PostEvent>(event_methods[*post_slot])(events_, -1, false, clients, &recipients,
-                                                         serializer, native_message.get(), 0, 1);
+  reinterpret_cast<PostEvent>((*static_cast<void***>(events_))[post_slot])(
+      events_, -1, false, clients, &recipients, serializer, native_message.get(), 0, 1);
   return {};
 #else
   (void)id;

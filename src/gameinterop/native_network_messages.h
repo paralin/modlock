@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "modlock/gameinterop/virtual_slots.h"
@@ -71,6 +73,17 @@ inline constexpr uint32_t kSoundFieldSeed = 0x31415926;
 
 // kMaxUserMessageSize bounds one serialized user message.
 inline constexpr size_t kMaxUserMessageSize = 4096;
+
+// EventSystem is the engine's game event system, which posts user messages, and
+// the network message interface that serializes and parses them.
+struct EventSystem {
+  void* events;
+  void* messages;
+};
+
+// ResolveNetworkMessages and ResolveEventSystem find them in the running game.
+std::expected<void*, std::string> ResolveNetworkMessages();
+std::expected<EventSystem, std::string> ResolveEventSystem();
 
 // NetworkMessageIdOf reads the 32-bit message ID from a native serializer.
 inline int32_t NetworkMessageIdOf(const void* serializer) {

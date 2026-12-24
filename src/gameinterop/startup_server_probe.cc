@@ -56,18 +56,19 @@ void ShutdownServerThunk(void* self) {
 
 std::expected<void, std::string> ArmShutdown(void* service) {
   // Resolve the server service's slots.
-  const auto game_server_slot = ResolveVirtualSlot("network-server-service.game-server");
-  const auto shutdown_slot = ResolveVirtualSlot("network-game-server.shutdown");
-  if (!game_server_slot) {
-    return std::unexpected(game_server_slot.error());
-  }
-  if (!shutdown_slot) {
-    return std::unexpected(shutdown_slot.error());
+  size_t game_server_slot = 0;
+  size_t shutdown_slot = 0;
+  const VirtualSlotIndex slots[] = {
+      {"network-server-service.game-server", &game_server_slot},
+      {"network-game-server.shutdown", &shutdown_slot},
+  };
+  if (auto resolved = ResolveVirtualSlots(slots); !resolved) {
+    return resolved;
   }
 
   // Find the network game server.
   auto table = *static_cast<void***>(service);
-  auto server = reinterpret_cast<void* (*)(void*)>(table[*game_server_slot])(service);
+  auto server = reinterpret_cast<void* (*)(void*)>(table[game_server_slot])(service);
   if (!server) {
     return std::unexpected("network game server unavailable after startup");
   }
@@ -76,7 +77,7 @@ std::expected<void, std::string> ArmShutdown(void* service) {
 
   // The engine calls this implementation directly during normal quit, so an
   // inline hook is required; replacing only the virtual slot misses teardown.
-  auto hook = safetyhook::create_inline(server_table[*shutdown_slot],
+  auto hook = safetyhook::create_inline(server_table[shutdown_slot],
                                         reinterpret_cast<void*>(&ShutdownServerThunk));
   if (!hook) {
     return std::unexpected("could not hook network game server shutdown");
