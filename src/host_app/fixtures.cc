@@ -3,17 +3,109 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <tuple>
 #include <utility>
 
 #include "src/host_app/control/control.pb.h"
 
 namespace modlock::host_app {
 
+namespace {
+
+// Service is what the fixtures say about one service.
+struct Service {
+  // replies holds the fixtures' replies by mod and method, and sources the
+  // file each mod's replies came from.
+  std::map<std::pair<std::string, std::string>, std::string, std::less<>> replies;
+  std::map<std::string, std::string, std::less<>> sources;
+  // forwards names where each forwarded mod's calls go.
+  std::map<std::string, std::string, std::less<>> forwards;
+
+  // Answer returns mod's reply for method, or an error that says what the
+  // fixtures lack.
+  std::expected<std::string, std::string> Answer(std::string_view mod,
+                                                 std::string_view method) const {
+    const auto source = sources.find(mod);
+    if (source == sources.end()) {
+      return std::unexpected("this host has no fixture of this service for " + std::string(mod));
+    }
+    const auto found = replies.find(std::pair(std::string(mod), std::string(method)));
+    if (found == replies.end()) {
+      return std::unexpected("the fixture " + source->second + " has no method " +
+                             std::string(method));
+    }
+    return found->second;
+  }
+};
+
+// Services holds the services by name, in the order they are provided.
+using Services = std::map<std::string, Service>;
+
+// Group sorts the fixtures' replies and forwards by their service.
+Services Group(const control::Fixtures& fixtures) {
+  Services services;
+  for (const auto& fixture : fixtures.fixtures()) {
+    auto& service = services[fixture.service()];
+    service.replies.insert_or_assign({fixture.mod(), fixture.method()}, fixture.payload());
+    service.sources.insert_or_assign(fixture.mod(), fixture.source());
+  }
+  for (const auto& forwarded : fixtures.forwards()) {
+    services[forwarded.service()].forwards.insert_or_assign(forwarded.mod(), forwarded.target());
+  }
+  return services;
+}
+
+// Describe returns a log line for each mod the service named name answers.
+std::string Describe(const std::string& name, const Service& service) {
+  std::string lines;
+  for (const auto& [mod, source] : service.sources) {
+    if (!service.forwards.contains(mod)) {
+      lines += mod + ": service " + name + ": fixture " + source + "\n";
+    }
+  }
+  for (const auto& [mod, target] : service.forwards) {
+    lines += mod + ": service " + name + ": forwarded to " + target + "\n";
+  }
+  return lines;
+}
+
+// ProvideForwarded provides a service that forwards some mods' calls: a
+// forwarded mod's started call goes on past the gate, and its direct call to
+// the gate's answer. Any other mod is answered from its fixture.
+void ProvideForwarded(WasmHost& host, const std::string& name,
+                      std::shared_ptr<const Service> service, const Forward& forward,
+                      const Gate& gate) {
+  host.ProvideLater(name, [service, forward, name, check = gate.check](
+                              std::string_view mod, std::string_view method,
+                              std::string_view payload, WasmReply reply) {
+    if (!service->forwards.contains(mod)) {
+      reply(service->Answer(mod, method));
+      return;
+    }
+    if (check) {
+      if (auto passed = check(method, payload); !passed) {
+        reply(std::unexpected(std::move(passed.error())));
+        return;
+      }
+    }
+    forward(mod, name, method, payload, std::move(reply));
+  });
+
+  // Without an answer, direct calls are the host's to refuse.
+  if (gate.answer) {
+    host.Provide(name,
+                 [service, answer = gate.answer](std::string_view mod, std::string_view method,
+                                                 std::string_view payload) {
+                   return service->forwards.contains(mod) ? answer(method, payload)
+                                                          : service->Answer(mod, method);
+                 });
+  }
+}
+
+}  // namespace
+
 std::expected<std::string, std::string> ProvideFixtures(
     WasmHost& host, std::string_view data, Forward forward,
     std::map<std::string, Gate, std::less<>> gates) {
-  // Read the replies.
   control::Fixtures fixtures;
   if (!fixtures.ParseFromArray(data.data(), static_cast<int>(data.size()))) {
     return std::unexpected("the fixtures file is malformed");
@@ -22,94 +114,15 @@ std::expected<std::string, std::string> ProvideFixtures(
     return std::unexpected("the fixtures forward a service, which needs --control");
   }
 
-  // Keep each service's replies by mod and method, its files by mod, and the
-  // mods whose calls it forwards with where to.
-  struct Service {
-    std::map<std::pair<std::string, std::string>, std::string, std::less<>> replies;
-    std::map<std::string, std::string, std::less<>> sources;
-    std::map<std::string, std::string, std::less<>> forwards;
-  };
-
-  std::map<std::string, std::shared_ptr<Service>> services;
-  auto named = [&services](const std::string& name) -> Service& {
-    auto& service = services[name];
-    if (!service) {
-      service = std::make_shared<Service>();
-    }
-    return *service;
-  };
-  for (const auto& fixture : fixtures.fixtures()) {
-    auto& service = named(fixture.service());
-    service.replies.insert_or_assign({fixture.mod(), fixture.method()}, fixture.payload());
-    service.sources.insert_or_assign(fixture.mod(), fixture.source());
-  }
-  for (const auto& forwarded : fixtures.forwards()) {
-    named(forwarded.service()).forwards.insert_or_assign(forwarded.mod(), forwarded.target());
-  }
-
-  // Provide each service, answering a mod only from its own fixture.
   std::string lines;
-  for (auto& [name, service] : services) {
-    for (const auto& [mod, source] : service->sources) {
-      if (!service->forwards.contains(mod)) {
-        lines += mod + ": service " + name + ": fixture " + source + "\n";
-      }
-    }
-    for (const auto& [mod, target] : service->forwards) {
-      lines += mod + ": service " + name + ": forwarded to " + target + "\n";
-    }
-    auto answer = [service](std::string_view mod,
-                            std::string_view method) -> std::expected<std::string, std::string> {
-      const auto source = service->sources.find(mod);
-      if (source == service->sources.end()) {
-        return std::unexpected("this host has no fixture of this service for " + std::string(mod));
-      }
-      const auto found = service->replies.find(std::pair(std::string(mod), std::string(method)));
-      if (found == service->replies.end()) {
-        return std::unexpected("the fixture " + source->second + " has no method " +
-                               std::string(method));
-      }
-      return found->second;
-    };
-
-    // A service with no forward answers every call at once.
+  for (auto& [name, grouped] : Group(fixtures)) {
+    lines += Describe(name, grouped);
+    auto service = std::make_shared<const Service>(std::move(grouped));
     if (service->forwards.empty()) {
-      host.Provide(name, [answer](std::string_view mod, std::string_view method, std::string_view) {
-        return answer(mod, method);
-      });
-      continue;
-    }
-
-    // A forwarded service answers started calls: a forwarded mod's in a later
-    // frame, past its gate, and any other mod's from its fixture at once.
-    const auto gated = gates.find(name);
-    const Gate gate = gated == gates.end() ? Gate{} : gated->second;
-    host.ProvideLater(
-        name, [service, answer, forward, name, gate](std::string_view mod, std::string_view method,
-                                                     std::string_view payload, WasmReply reply) {
-          if (!service->forwards.contains(mod)) {
-            reply(answer(mod, method));
-            return;
-          }
-          if (gate.check) {
-            if (auto passed = gate.check(method, payload); !passed) {
-              reply(std::unexpected(std::move(passed.error())));
-              return;
-            }
-          }
-          forward(mod, name, method, payload, std::move(reply));
-        });
-
-    // A gated service answers direct calls too: a forwarded mod's through
-    // its gate, and any other mod's from its fixture.
-    if (gate.answer) {
-      host.Provide(name, [service, answer, gate](std::string_view mod, std::string_view method,
-                                                 std::string_view payload) {
-        if (service->forwards.contains(mod)) {
-          return gate.answer(method, payload);
-        }
-        return answer(mod, method);
-      });
+      host.Provide(name, [service](std::string_view mod, std::string_view method,
+                                   std::string_view) { return service->Answer(mod, method); });
+    } else {
+      ProvideForwarded(host, name, std::move(service), forward, gates[name]);
     }
   }
   return lines;
