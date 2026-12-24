@@ -26,19 +26,10 @@ type segment struct {
 	column, source, line, sourceColumn, name int
 }
 
-// Position is a place in a source file, line and column from 1.
-type Position struct {
-	// Source is the file as the map names it, relative to the map's
-	// directory unless the map named it absolute.
-	Source string
-	// Name is the original symbol name when the map carries one.
-	Name         string
-	Line, Column int
-}
-
 // Parse decodes a source map. It skips a segment that names no source, and
 // rejects a map whose mappings are not well formed.
 func Parse(data []byte) (*Map, error) {
+	// Decode the map's JSON, of the one version there is a format for.
 	var raw struct {
 		Version    int      `json:"version"`
 		SourceRoot string   `json:"sourceRoot"`
@@ -52,6 +43,8 @@ func Parse(data []byte) (*Map, error) {
 	if raw.Version != 3 {
 		return nil, errors.Errorf("source map version %d, want 3", raw.Version)
 	}
+
+	// Place the sources under the map's root.
 	m := &Map{sources: raw.Sources, names: raw.Names}
 	if raw.SourceRoot != "" {
 		root := strings.TrimSuffix(raw.SourceRoot, "/") + "/"
@@ -105,6 +98,7 @@ func Parse(data []byte) (*Map, error) {
 // last segment at or before the column. A column of 0 takes the line's first
 // segment. It returns false for a line with no segment there.
 func (m *Map) Locate(line, column int) (Position, bool) {
+	// Find the segment that covers the column.
 	if line < 1 || line > len(m.lines) || len(m.lines[line-1]) == 0 {
 		return Position{}, false
 	}
@@ -117,6 +111,8 @@ func (m *Map) Locate(line, column int) (Position, bool) {
 		}
 		found = segments[at-1]
 	}
+
+	// Name its place, counting from 1.
 	var sym string
 	if found.name >= 0 {
 		sym = m.names[found.name]
@@ -131,6 +127,7 @@ const base64Digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 // lowest first, and a sixth that continues the value; a value's lowest bit
 // is its sign.
 func decodeVLQ(field string) ([]int, error) {
+	// Gather each value's digits until one ends it.
 	var values []int
 	value, shift := 0, 0
 	for i := 0; i < len(field); i++ {
@@ -154,6 +151,8 @@ func decodeVLQ(field string) ([]int, error) {
 		values = append(values, value)
 		value, shift = 0, 0
 	}
+
+	// A digit that continues a value needs another after it.
 	if shift != 0 {
 		return nil, errors.Errorf("source map mapping %q ends inside a value", field)
 	}
