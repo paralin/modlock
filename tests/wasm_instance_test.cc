@@ -3,8 +3,10 @@
 // runaway loop, an oversized memory or a bad boundary call stops only that
 // mod. Mods share compiled modules through the runtime.
 #include <chrono>
+#include <format>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -523,6 +525,41 @@ TEST(WasmInstance, SlowEventCountsHostCalls) {
   const auto report = (*instance)->Report();
   EXPECT_TRUE(report.starts_with("Frame took")) << report;
   EXPECT_TRUE(report.contains("the slowest Sleep at")) << report;
+}
+
+// A service call can do any work, so the report names the service and method
+// too. The mod chose those names, so one that could break the log line is left
+// out.
+TEST(WasmInstance, ReportNamesTheServiceCalled) {
+  // Report on a mod that makes one encoded call.
+  Runtime runtime;
+  auto report = [&](std::string_view call) -> std::string {
+    auto slow = [](const Call&) {
+      std::this_thread::sleep_for(std::chrono::milliseconds{2});
+      return Reply{};
+    };
+    auto instance = Instance::Load(runtime,
+                                   Wat(std::format(R"((module
+      (import "modlock" "host_call" (func $call (param i32 i32) (result i32)))
+      (memory (export "memory") 1)
+      (data (i32.const 0) "{}")
+      (func (export "modlock_event") (param i32) (result i64)
+        (drop (call $call (i32.const 0) (i32.const 36)))
+        i64.const 0)))",
+                                                   call)),
+                                   Limits{}, slow);
+    if (!instance) {
+      return instance.error();
+    }
+    auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
+    return delivered ? (*instance)->Report() : delivered.error();
+  };
+
+  // A plain name is printed, and one with a line break is not.
+  const auto named = report(R"(\0a\0bCallService\12\15\0a\0barena.match\12\06finish)");
+  EXPECT_TRUE(named.contains("the slowest CallService arena.match/finish at")) << named;
+  const auto broken = report(R"(\0a\0bCallService\12\15\0a\0barena\0amatch\12\06finish)");
+  EXPECT_TRUE(broken.contains("the slowest CallService at")) << broken;
 }
 
 // A stall in which the engine thread waits, as when the machine pages, is
