@@ -6,6 +6,22 @@ import (
 	"github.com/paralin/modlock/mod/ui"
 )
 
+// ActionKind is how much an action draws the eye.
+type ActionKind string
+
+// The action kinds.
+const (
+	// Secondary is every action but the one a screen leads with; it is the
+	// default.
+	Secondary ActionKind = ""
+	// Primary is the one action a screen leads with.
+	Primary ActionKind = "primary"
+	// Quiet is an action that should not draw the eye.
+	Quiet ActionKind = "quiet"
+	// Danger is an action that ends or leaves something.
+	Danger ActionKind = "danger"
+)
+
 // Action is a button in the game's menu look: capitals on a fill that lights
 // as the pointer enters, with the main menu's hover and press sounds.
 type Action struct {
