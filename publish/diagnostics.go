@@ -2,10 +2,8 @@ package publish
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/pkg/errors"
 )
@@ -31,7 +29,9 @@ type PerfQuery struct {
 func (h *Hyperline) Diagnostics(ctx context.Context, slug string) (*DiagnosticsResponse, error) {
 	q := url.Values{"slug": {slug}}
 	out := &DiagnosticsResponse{}
-	return out, h.signedGet(ctx, diagnosticsPath+"?"+q.Encode(), out)
+	err := h.signedGet(ctx, diagnosticsPath+"?"+q.Encode(), out)
+	out.clean()
+	return out, err
 }
 
 // Perf fetches per-minute performance telemetry, optional player-band release
@@ -66,20 +66,17 @@ func (h *Hyperline) Lobbies(ctx context.Context, slug string) (*LobbiesResponse,
 
 // Logs fetches recent PII-scrubbed mod log and [perf] lines for a mod.
 func (h *Hyperline) Logs(ctx context.Context, slug, lobby, grep string) (*LogsResponse, error) {
-	q := url.Values{"slug": {slug}}
-	if lobby != "" {
-		q.Set("lobby", lobby)
-	}
-	if grep != "" {
-		q.Set("grep", grep)
-	}
+	q := logsQuery(lobby, grep)
+	q.Set("slug", slug)
 	out := &LogsResponse{}
-	return out, h.signedGet(ctx, logsPath+"?"+q.Encode(), out)
+	err := h.signedGet(ctx, logsPath+"?"+q.Encode(), out)
+	out.clean()
+	return out, err
 }
 
 // signedGet sends an authenticated GET request to path, signing in once if the
 // saved session was refused.
-func (h *Hyperline) signedGet(ctx context.Context, path string, out interface{ UnmarshalVT([]byte) error }) error {
+func (h *Hyperline) signedGet(ctx context.Context, path string, out decoder) error {
 	if err := checkOrigin(h.Origin); err != nil {
 		return err
 	}
@@ -97,37 +94,22 @@ func (h *Hyperline) signedGet(ctx context.Context, path string, out interface{ U
 	return err
 }
 
-// get issues one GET request and unmarshals its protobuf response into out.
-func (h *Hyperline) get(ctx context.Context, path, token string, out interface{ UnmarshalVT([]byte) error }) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, h.Origin+path, nil)
-	if err != nil {
-		return err
+// get reads path from the service into out.
+func (h *Hyperline) get(ctx context.Context, path, token string, out decoder) error {
+	return h.call(ctx, serviceRequest{
+		method: http.MethodGet, path: path, token: token, limit: maxResponseBytes, timeout: readTimeout,
+	}, out)
+}
+
+// logsQuery asks for log lines from one lobby or with one substring, when they
+// are not empty.
+func logsQuery(lobby, grep string) url.Values {
+	q := url.Values{}
+	if lobby != "" {
+		q.Set("lobby", lobby)
 	}
-	if token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
+	if grep != "" {
+		q.Set("grep", grep)
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
-	response, err := client.Do(request)
-	if err != nil {
-		return errors.Wrap(err, "reach "+h.Origin)
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
-	if err != nil {
-		return errors.Wrap(err, "read response from "+h.Origin)
-	}
-	if len(data) > maxResponseBytes {
-		return errors.New("response exceeded 1 MiB")
-	}
-	if response.StatusCode == http.StatusUnauthorized {
-		return errSignIn
-	}
-	if response.StatusCode != http.StatusOK {
-		failure := &Error{}
-		if failure.UnmarshalVT(data) == nil && failure.GetMessage() != "" {
-			return errors.New(failure.GetMessage())
-		}
-		return errors.Errorf("%s answered %s", h.Origin, response.Status)
-	}
-	return errors.Wrap(out.UnmarshalVT(data), "decode response from "+h.Origin)
+	return q
 }

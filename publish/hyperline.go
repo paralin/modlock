@@ -39,6 +39,12 @@ const maxUploadBytes = 96 << 20
 // maxResponseBytes bounds one response the command line reads.
 const maxResponseBytes = 1 << 20
 
+// uploadTimeout bounds a request that may carry a built mod.
+const uploadTimeout = 10 * time.Minute
+
+// readTimeout bounds every other request.
+const readTimeout = 30 * time.Second
+
 // contentType is the media type of every request and response body.
 const contentType = "application/octet-stream"
 
@@ -63,12 +69,9 @@ type Hyperline struct {
 // recorded. It signs in through the browser when no saved session is valid.
 func (h *Hyperline) Publish(ctx context.Context, mod *Mod) (*Release, error) {
 	// Pack the build for the service.
-	body, err := packTar(mod)
+	body, err := packUpload(mod)
 	if err != nil {
 		return nil, err
-	}
-	if len(body) > maxUploadBytes {
-		return nil, errors.New("the built mod exceeds 96 MiB compressed")
 	}
 
 	// Upload it.
@@ -128,7 +131,7 @@ var errSignIn = errors.New("sign in again")
 
 // signedSend posts body to path with the saved session and decodes the answer
 // into out, signing in again once when the service refuses the session.
-func (h *Hyperline) signedSend(ctx context.Context, path string, body []byte, out interface{ UnmarshalVT([]byte) error }) error {
+func (h *Hyperline) signedSend(ctx context.Context, path string, body []byte, out decoder) error {
 	// Send with the saved session, or a new one.
 	if err := checkOrigin(h.Origin); err != nil {
 		return err
@@ -149,44 +152,89 @@ func (h *Hyperline) signedSend(ctx context.Context, path string, body []byte, ou
 	return err
 }
 
+// decoder is a message that decodes itself from an answer.
+type decoder interface {
+	// UnmarshalVT decodes the message from its binary form.
+	UnmarshalVT(data []byte) error
+}
+
+// serviceRequest is one request to the service.
+type serviceRequest struct {
+	// method is the HTTP method.
+	method string
+	// path is the path with its query.
+	path string
+	// token is the bearer credential, or empty to send none.
+	token string
+	// body is the encoded message to send.
+	body []byte
+	// limit is the largest answer to read, in bytes.
+	limit int64
+	// timeout bounds the whole request.
+	timeout time.Duration
+}
+
 // send posts body to path on the service and decodes the answer into out.
-func (h *Hyperline) send(ctx context.Context, path, token string, body []byte, out interface{ UnmarshalVT([]byte) error }) error {
-	// Address the request to the service with the session, if any.
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, h.Origin+path, bytes.NewReader(body))
+func (h *Hyperline) send(ctx context.Context, path, token string, body []byte, out decoder) error {
+	return h.call(ctx, serviceRequest{
+		method: http.MethodPost, path: path, token: token, body: body, limit: maxResponseBytes, timeout: uploadTimeout,
+	}, out)
+}
+
+// call sends one request to the service and decodes the answer into out. It
+// returns errSignIn when the service refuses the request's token.
+func (h *Hyperline) call(ctx context.Context, call serviceRequest, out decoder) error {
+	// Address the request to the service with the credential, if any.
+	request, err := http.NewRequestWithContext(ctx, call.method, h.Origin+call.path, bytes.NewReader(call.body))
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Content-Type", contentType)
-	if token != "" {
-		request.Header.Set("Authorization", "Bearer "+token)
+	if call.method == http.MethodPost {
+		request.Header.Set("Content-Type", contentType)
+	}
+	if call.token != "" {
+		request.Header.Set("Authorization", "Bearer "+call.token)
 	}
 
-	// A redirect must not carry the session to another origin.
-	client := &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
-	response, err := client.Do(request)
+	// Send it and read the whole answer.
+	response, err := (&http.Client{Timeout: call.timeout, CheckRedirect: refuseRedirect}).Do(request)
 	if err != nil {
 		return errors.Wrap(err, "reach "+h.Origin)
 	}
 	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+	data, err := io.ReadAll(io.LimitReader(response.Body, call.limit+1))
 	if err != nil {
 		return errors.Wrap(err, "read the answer from "+h.Origin)
+	}
+	if int64(len(data)) > call.limit {
+		return errors.Errorf("the answer from %s is larger than %d MiB", h.Origin, call.limit>>20)
 	}
 
 	// Decode the answer, or the service's explanation of a refusal.
 	switch {
 	case response.StatusCode == http.StatusOK:
 		return errors.Wrap(out.UnmarshalVT(data), "decode the answer from "+h.Origin)
-	case response.StatusCode == http.StatusUnauthorized && token != "":
+	case response.StatusCode == http.StatusUnauthorized && call.token != "":
 		return errSignIn
+	default:
+		return refusal(h.Origin, response.Status, data)
 	}
-	refusal := &Error{}
-	if refusal.UnmarshalVT(data) != nil || refusal.GetMessage() == "" {
-		return errors.Errorf("%s answered %s", h.Origin, response.Status)
+}
+
+// refuseRedirect keeps a client from following a redirect, which must not
+// carry a credential to another origin.
+func refuseRedirect(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
+// refusal returns the explanation in data, the body of a refused request's
+// answer from origin, or its status when data explains nothing.
+func refusal(origin, status string, data []byte) error {
+	explained := &Error{}
+	if explained.UnmarshalVT(data) != nil || explained.GetMessage() == "" {
+		return errors.Errorf("%s answered %s", origin, status)
 	}
-	return errors.New(refusal.GetMessage())
+	return errors.New(explained.GetMessage())
 }
 
 // SavedSession returns the session saved at path for origin, or nil when
@@ -369,6 +417,19 @@ func openURL(page string) error {
 	default:
 		return exec.Command("xdg-open", page).Start()
 	}
+}
+
+// packUpload returns mod packed for the service, or an error when it is larger
+// than the service takes.
+func packUpload(mod *Mod) ([]byte, error) {
+	body, err := packTar(mod)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxUploadBytes {
+		return nil, errors.New("the built mod exceeds 96 MiB compressed")
+	}
+	return body, nil
 }
 
 // packTar returns mod's shipped files plus any private symbol sidecars as a

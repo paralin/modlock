@@ -34,20 +34,32 @@ func publishCommand(out *printer) *cli.Command {
 			&cli.StringFlag{Name: "out", Value: ".", Usage: "the directory archive writes the zip to"},
 			&cli.StringFlag{Name: "notes", Usage: "what the release changed, for hyperline and github"},
 			&cli.BoolFlag{Name: "prerelease", Usage: "publish to hyperline for the mod's testers only, in its Prerelease games, and leave its games on their release"},
+			&cli.BoolFlag{Name: "playtest", Usage: "build quickly and publish through the mod's link as the next playtest version, leaving mod.json as it is"},
 			&cli.BoolFlag{Name: "allow-fallback", Usage: "publish a mod that asks for RUNTIME_WASM on QuickJS when scriptc cannot compile it"},
 		},
 		Action: func(c *cli.Context) error {
 			// Read a given sign-in first, so a bad one fails before the build.
+			if c.Bool("playtest") && c.String("session-file") != "" {
+				return errors.New("--playtest publishes with the mod's link; leave out --session-file")
+			}
 			session, err := givenSession(c.String("session-file"), os.Stdin)
 			if err != nil {
 				return err
 			}
 
-			// Build and check the mod.
+			// Open the project. A playtest has its own quick build.
 			opened, err := openProject(c)
 			if err != nil {
 				return err
 			}
+			if c.Bool("playtest") {
+				if c.String("to") != "hyperline" {
+					return errors.New("--playtest publishes to hyperline only")
+				}
+				return publishPlaytest(c, out, opened)
+			}
+
+			// Build and check the mod.
 			if err := out.build(c.Context, opened, project.Release); err != nil {
 				return err
 			}

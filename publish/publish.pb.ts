@@ -56,6 +56,44 @@ export const ReviewState_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
+ * PlaytestLoadState is what became of a version in a running lobby.
+ *
+ * @generated from enum modlock.publish.PlaytestLoadState
+ */
+export enum PlaytestLoadState {
+  /**
+   * PLAYTEST_LOAD_STATE_UNKNOWN is a state this command line does not know.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * PLAYTEST_LOAD_STATE_LOADED runs in the lobby.
+   */
+  LOADED = 1,
+
+  /**
+   * PLAYTEST_LOAD_STATE_FAILED did not load; the lobby kept the last one.
+   */
+  FAILED = 2,
+
+  /**
+   * PLAYTEST_LOAD_STATE_NEXT_GAME changes the files players mount, so it
+   * plays from the next game.
+   */
+  NEXT_GAME = 3,
+}
+
+export const PlaytestLoadState_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.publish.PlaytestLoadState',
+  [
+    [0, 'PLAYTEST_LOAD_STATE_UNKNOWN'],
+    [1, 'PLAYTEST_LOAD_STATE_LOADED'],
+    [2, 'PLAYTEST_LOAD_STATE_FAILED'],
+    [3, 'PLAYTEST_LOAD_STATE_NEXT_GAME'],
+  ],
+)
+
+/**
  * SignInExchange exchanges the browser's one-time authorization code and
  * the PKCE verifier from this CLI for a session.
  *
@@ -1221,6 +1259,11 @@ export interface Problem {
   worstMs?: number
   lastLog?: string[]
   lastSamples?: StackSamples
+  /**
+   * Id names the problem, for `modlock problem`. It stays the same for one
+   * release, source and message.
+   */
+  id?: string
 }
 
 export const Problem: MessageType<Problem> =
@@ -1240,6 +1283,7 @@ export const Problem: MessageType<Problem> =
       [11, 'worst_ms', 13],
       [12, 'last_log', 9, 1],
       [13, 'last_samples', 11, 0, StackSamples.codec],
+      [15, 'id', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Problem): Problem => {
@@ -1289,6 +1333,9 @@ export const Problem: MessageType<Problem> =
                 r.delimited(),
                 m.lastSamples ?? {},
               )
+              break
+            case 15:
+              m.id = r.string()
               break
             default:
               r.skip(t)
@@ -1348,6 +1395,10 @@ export const Problem: MessageType<Problem> =
         {
           const v = m.lastSamples
           if (v != null) StackSamples.writeField(w, 13, v)
+        }
+        {
+          const v = m.id
+          if (v) w.uint32(122).string(v)
         }
       },
     },
@@ -2107,6 +2158,1030 @@ export const LogsResponse: MessageType<LogsResponse> =
         {
           const a = m.entries
           if (a != null) for (const e of a) LogEntry.writeField(w, 1, e)
+        }
+      },
+    },
+  )
+
+/**
+ * Releases lists a mod's published releases, in publication order.
+ *
+ * @generated from message modlock.publish.Releases
+ */
+export interface Releases {
+  releases?: Release[]
+}
+
+export const Releases: MessageType<Releases> =
+  /* @__PURE__ */ createMessageType<Releases>(
+    'modlock.publish.Releases',
+    () => [[1, 'releases', 11, 1, Release.codec]],
+    {
+      decode: (r: BinaryReader, end: number, m: Releases): Releases => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.releases ??= []).push(Release.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Releases, w: Writer): void => {
+        {
+          const a = m.releases
+          if (a != null) for (const e of a) Release.writeField(w, 1, e)
+        }
+      },
+    },
+  )
+
+/**
+ * LinkRedeem trades a one-use code for a key.
+ *
+ * @generated from message modlock.publish.LinkRedeem
+ */
+export interface LinkRedeem {
+  /**
+   * Code is the code from the mod's page.
+   */
+  code?: string
+}
+
+export const LinkRedeem: MessageType<LinkRedeem> =
+  /* @__PURE__ */ createMessageType<LinkRedeem>(
+    'modlock.publish.LinkRedeem',
+    () => [[1, 'code', 9]],
+    {
+      decode: (r: BinaryReader, end: number, m: LinkRedeem): LinkRedeem => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.code = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LinkRedeem, w: Writer): void => {
+        {
+          const v = m.code
+          if (v) w.uint32(10).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * LinkKey is the answer to LinkRedeem. The service never shows the key again.
+ *
+ * @generated from message modlock.publish.LinkKey
+ */
+export interface LinkKey {
+  /**
+   * Key is the bearer credential. It opens the link routes for one mod only.
+   */
+  key?: string
+  /**
+   * Slug is the mod's slug.
+   */
+  slug?: string
+  /**
+   * ModName is the mod's name.
+   */
+  modName?: string
+  /**
+   * Repository is the address of the mod's source, if the creator gave one.
+   */
+  repository?: string
+  /**
+   * Position is the mod's place in its events when the service made the key,
+   * where the link's first watch starts. Empty starts at the next event.
+   */
+  position?: string
+}
+
+export const LinkKey: MessageType<LinkKey> =
+  /* @__PURE__ */ createMessageType<LinkKey>(
+    'modlock.publish.LinkKey',
+    () => [
+      [1, 'key', 9],
+      [2, 'slug', 9],
+      [3, 'mod_name', 9],
+      [4, 'repository', 9],
+      [5, 'position', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: LinkKey): LinkKey => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.key = r.string()
+              break
+            case 2:
+              m.slug = r.string()
+              break
+            case 3:
+              m.modName = r.string()
+              break
+            case 4:
+              m.repository = r.string()
+              break
+            case 5:
+              m.position = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: LinkKey, w: Writer): void => {
+        {
+          const v = m.key
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.slug
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.modName
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.repository
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.position
+          if (v) w.uint32(42).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Link is a saved playtest link, stored as protobuf JSON in a file only the
+ * creator can read.
+ *
+ * @generated from message modlock.publish.Link
+ */
+export interface Link {
+  /**
+   * Origin is the service that issued the key.
+   */
+  origin?: string
+  /**
+   * Key is the bearer credential.
+   */
+  key?: string
+  /**
+   * Slug is the mod's slug.
+   */
+  slug?: string
+  /**
+   * ModName is the mod's name.
+   */
+  modName?: string
+  /**
+   * Repository is the address of the mod's source, if the creator gave one.
+   */
+  repository?: string
+}
+
+export const Link: MessageType<Link> = /* @__PURE__ */ createMessageType<Link>(
+  'modlock.publish.Link',
+  () => [
+    [1, 'origin', 9],
+    [2, 'key', 9],
+    [3, 'slug', 9],
+    [4, 'mod_name', 9],
+    [5, 'repository', 9],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: Link): Link => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            m.origin = r.string()
+            break
+          case 2:
+            m.key = r.string()
+            break
+          case 3:
+            m.slug = r.string()
+            break
+          case 4:
+            m.modName = r.string()
+            break
+          case 5:
+            m.repository = r.string()
+            break
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: Link, w: Writer): void => {
+      {
+        const v = m.origin
+        if (v) w.uint32(10).string(v)
+      }
+      {
+        const v = m.key
+        if (v) w.uint32(18).string(v)
+      }
+      {
+        const v = m.slug
+        if (v) w.uint32(26).string(v)
+      }
+      {
+        const v = m.modName
+        if (v) w.uint32(34).string(v)
+      }
+      {
+        const v = m.repository
+        if (v) w.uint32(42).string(v)
+      }
+    },
+  },
+)
+
+/**
+ * PlaytestEvent is one thing that happened in the mod's playtests. An event
+ * without a body only moves the reader's position.
+ *
+ * @generated from message modlock.publish.PlaytestEvent
+ */
+export interface PlaytestEvent {
+  /**
+   * Position orders events; a reader sends the last one it handled.
+   */
+  position?: string
+  /**
+   * AtUnixMillis is when it happened, in Unix milliseconds.
+   */
+  atUnixMillis?: bigint
+  /**
+   * LobbyId is the lobby it happened in.
+   */
+  lobbyId?: string
+  /**
+   * Version is the release the lobby plays.
+   */
+  version?: string
+  /**
+   * Body selects the event.
+   *
+   * @generated from oneof modlock.publish.PlaytestEvent.body
+   */
+  body?:
+    | { value?: undefined; case: undefined }
+    | { value: PlaytestChat; case: 'chat' }
+    | { value: PlaytestLoad; case: 'load' }
+    | { value: PlaytestProblem; case: 'problem' }
+    | { value: PlaytestPresence; case: 'presence' }
+    | { value: PlaytestLobby; case: 'lobby' }
+    | { value: PlaytestMissed; case: 'missed' }
+    | { value: PlaytestLog; case: 'log' }
+}
+
+export const PlaytestEvent: MessageType<PlaytestEvent> =
+  /* @__PURE__ */ createMessageType<PlaytestEvent>(
+    'modlock.publish.PlaytestEvent',
+    () => [
+      [1, 'position', 9],
+      [2, 'at_unix_millis', 3],
+      [3, 'lobby_id', 9],
+      [4, 'version', 9],
+      [5, 'chat', 11, 0, PlaytestChat.codec, 'body'],
+      [6, 'load', 11, 0, PlaytestLoad.codec, 'body'],
+      [7, 'problem', 11, 0, PlaytestProblem.codec, 'body'],
+      [8, 'presence', 11, 0, PlaytestPresence.codec, 'body'],
+      [9, 'lobby', 11, 0, PlaytestLobby.codec, 'body'],
+      [10, 'missed', 11, 0, PlaytestMissed.codec, 'body'],
+      [11, 'log', 11, 0, PlaytestLog.codec, 'body'],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestEvent,
+      ): PlaytestEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.position = r.string()
+              break
+            case 2:
+              m.atUnixMillis = r.int64()
+              break
+            case 3:
+              m.lobbyId = r.string()
+              break
+            case 4:
+              m.version = r.string()
+              break
+            case 5:
+              m.body = {
+                case: 'chat',
+                value: PlaytestChat.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'chat' ? m.body.value : {},
+                ),
+              }
+              break
+            case 6:
+              m.body = {
+                case: 'load',
+                value: PlaytestLoad.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'load' ? m.body.value : {},
+                ),
+              }
+              break
+            case 7:
+              m.body = {
+                case: 'problem',
+                value: PlaytestProblem.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'problem' ? m.body.value : {},
+                ),
+              }
+              break
+            case 8:
+              m.body = {
+                case: 'presence',
+                value: PlaytestPresence.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'presence' ? m.body.value : {},
+                ),
+              }
+              break
+            case 9:
+              m.body = {
+                case: 'lobby',
+                value: PlaytestLobby.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'lobby' ? m.body.value : {},
+                ),
+              }
+              break
+            case 10:
+              m.body = {
+                case: 'missed',
+                value: PlaytestMissed.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'missed' ? m.body.value : {},
+                ),
+              }
+              break
+            case 11:
+              m.body = {
+                case: 'log',
+                value: PlaytestLog.decode(
+                  r,
+                  r.delimited(),
+                  m.body?.case === 'log' ? m.body.value : {},
+                ),
+              }
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestEvent, w: Writer): void => {
+        {
+          const v = m.position
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.atUnixMillis
+          if (v) w.uint32(16).int64(v)
+        }
+        {
+          const v = m.lobbyId
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.version
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'chat' && o.value != null)
+            PlaytestChat.writeField(w, 5, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'load' && o.value != null)
+            PlaytestLoad.writeField(w, 6, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'problem' && o.value != null)
+            PlaytestProblem.writeField(w, 7, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'presence' && o.value != null)
+            PlaytestPresence.writeField(w, 8, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'lobby' && o.value != null)
+            PlaytestLobby.writeField(w, 9, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'missed' && o.value != null)
+            PlaytestMissed.writeField(w, 10, o.value)
+        }
+        {
+          const o = m.body
+          if (o?.case === 'log' && o.value != null)
+            PlaytestLog.writeField(w, 11, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestChat is a line a player wrote in the game's chat.
+ *
+ * @generated from message modlock.publish.PlaytestChat
+ */
+export interface PlaytestChat {
+  /**
+   * SteamId is the player's Steam account, which the service verified.
+   */
+  steamId?: bigint
+  /**
+   * Name is the player's name, which the player chooses.
+   */
+  name?: string
+  /**
+   * Text is the line.
+   */
+  text?: string
+}
+
+export const PlaytestChat: MessageType<PlaytestChat> =
+  /* @__PURE__ */ createMessageType<PlaytestChat>(
+    'modlock.publish.PlaytestChat',
+    () => [
+      [1, 'steam_id', 4],
+      [2, 'name', 9],
+      [3, 'text', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PlaytestChat): PlaytestChat => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.steamId = r.uint64()
+              break
+            case 2:
+              m.name = r.string()
+              break
+            case 3:
+              m.text = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestChat, w: Writer): void => {
+        {
+          const v = m.steamId
+          if (v) w.uint32(8).uint64(v)
+        }
+        {
+          const v = m.name
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.text
+          if (v) w.uint32(26).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestLoad reports that a lobby took or refused a version.
+ *
+ * @generated from message modlock.publish.PlaytestLoad
+ */
+export interface PlaytestLoad {
+  /**
+   * State is what became of the version.
+   */
+  state?: PlaytestLoadState
+  /**
+   * Error explains a failed load.
+   */
+  error?: string
+}
+
+export const PlaytestLoad: MessageType<PlaytestLoad> =
+  /* @__PURE__ */ createMessageType<PlaytestLoad>(
+    'modlock.publish.PlaytestLoad',
+    () => [
+      [1, 'state', 14, 0, PlaytestLoadState_Enum],
+      [2, 'error', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PlaytestLoad): PlaytestLoad => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.state = r.int32()
+              break
+            case 2:
+              m.error = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestLoad, w: Writer): void => {
+        {
+          const v = m.state
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.error
+          if (v) w.uint32(18).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestProblem reports a failure or a slow event in the mod.
+ *
+ * @generated from message modlock.publish.PlaytestProblem
+ */
+export interface PlaytestProblem {
+  /**
+   * ProblemId names the problem, for `modlock problem`.
+   */
+  problemId?: string
+  /**
+   * Message is the problem's headline.
+   */
+  message?: string
+  /**
+   * Slow marks a slow event, which did not stop the mod.
+   */
+  slow?: boolean
+}
+
+export const PlaytestProblem: MessageType<PlaytestProblem> =
+  /* @__PURE__ */ createMessageType<PlaytestProblem>(
+    'modlock.publish.PlaytestProblem',
+    () => [
+      [1, 'problem_id', 9],
+      [2, 'message', 9],
+      [3, 'slow', 8],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestProblem,
+      ): PlaytestProblem => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.problemId = r.string()
+              break
+            case 2:
+              m.message = r.string()
+              break
+            case 3:
+              m.slow = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestProblem, w: Writer): void => {
+        {
+          const v = m.problemId
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.message
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.slow
+          if (v) w.uint32(24).bool(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestPresence reports a player joining or leaving a lobby.
+ *
+ * @generated from message modlock.publish.PlaytestPresence
+ */
+export interface PlaytestPresence {
+  /**
+   * SteamId is the player's Steam account, which the service verified.
+   */
+  steamId?: bigint
+  /**
+   * Name is the player's name, which the player chooses.
+   */
+  name?: string
+  /**
+   * Joined is true for a player who joined, false for one who left.
+   */
+  joined?: boolean
+}
+
+export const PlaytestPresence: MessageType<PlaytestPresence> =
+  /* @__PURE__ */ createMessageType<PlaytestPresence>(
+    'modlock.publish.PlaytestPresence',
+    () => [
+      [1, 'steam_id', 4],
+      [2, 'name', 9],
+      [3, 'joined', 8],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestPresence,
+      ): PlaytestPresence => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.steamId = r.uint64()
+              break
+            case 2:
+              m.name = r.string()
+              break
+            case 3:
+              m.joined = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestPresence, w: Writer): void => {
+        {
+          const v = m.steamId
+          if (v) w.uint32(8).uint64(v)
+        }
+        {
+          const v = m.name
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.joined
+          if (v) w.uint32(24).bool(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestLobby reports a lobby opening or closing.
+ *
+ * @generated from message modlock.publish.PlaytestLobby
+ */
+export interface PlaytestLobby {
+  /**
+   * Open is true for a lobby that opened, false for one that closed.
+   */
+  open?: boolean
+  /**
+   * GameName is the game the lobby plays.
+   */
+  gameName?: string
+}
+
+export const PlaytestLobby: MessageType<PlaytestLobby> =
+  /* @__PURE__ */ createMessageType<PlaytestLobby>(
+    'modlock.publish.PlaytestLobby',
+    () => [
+      [1, 'open', 8],
+      [2, 'game_name', 9],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestLobby,
+      ): PlaytestLobby => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.open = r.bool()
+              break
+            case 2:
+              m.gameName = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestLobby, w: Writer): void => {
+        {
+          const v = m.open
+          if (v) w.uint32(8).bool(v)
+        }
+        {
+          const v = m.gameName
+          if (v) w.uint32(18).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestMissed reports that events were lost between the reader's position
+ * and the next event.
+ *
+ * @generated from message modlock.publish.PlaytestMissed
+ */
+export interface PlaytestMissed {}
+
+export const PlaytestMissed: MessageType<PlaytestMissed> =
+  /* @__PURE__ */ createMessageType<PlaytestMissed>(
+    'modlock.publish.PlaytestMissed',
+    () => [],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestMissed,
+      ): PlaytestMissed => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestMissed, w: Writer): void => {},
+    },
+  )
+
+/**
+ * PlaytestLog holds lines the mod logged.
+ *
+ * @generated from message modlock.publish.PlaytestLog
+ */
+export interface PlaytestLog {
+  /**
+   * Lines are the log lines, oldest first.
+   */
+  lines?: string[]
+}
+
+export const PlaytestLog: MessageType<PlaytestLog> =
+  /* @__PURE__ */ createMessageType<PlaytestLog>(
+    'modlock.publish.PlaytestLog',
+    () => [[1, 'lines', 9, 1]],
+    {
+      decode: (r: BinaryReader, end: number, m: PlaytestLog): PlaytestLog => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.lines ??= []).push(r.string())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestLog, w: Writer): void => {
+        {
+          const a = m.lines
+          if (a != null) for (const e of a) w.uint32(10).string(e)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestSay posts the mod's line to a lobby.
+ *
+ * @generated from message modlock.publish.PlaytestSay
+ */
+export interface PlaytestSay {
+  /**
+   * LobbyId is the lobby. Empty means the only open playtest, and the service
+   * refuses it when several are open.
+   */
+  lobbyId?: string
+  /**
+   * Text is the line.
+   */
+  text?: string
+  /**
+   * TransactionId is the same for each attempt to post one line, so the
+   * service posts it once.
+   */
+  transactionId?: string
+}
+
+export const PlaytestSay: MessageType<PlaytestSay> =
+  /* @__PURE__ */ createMessageType<PlaytestSay>(
+    'modlock.publish.PlaytestSay',
+    () => [
+      [1, 'lobby_id', 9],
+      [2, 'text', 9],
+      [3, 'transaction_id', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: PlaytestSay): PlaytestSay => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.lobbyId = r.string()
+              break
+            case 2:
+              m.text = r.string()
+              break
+            case 3:
+              m.transactionId = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestSay, w: Writer): void => {
+        {
+          const v = m.lobbyId
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.text
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.transactionId
+          if (v) w.uint32(26).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * PlaytestSaid is the answer to PlaytestSay.
+ *
+ * @generated from message modlock.publish.PlaytestSaid
+ */
+export interface PlaytestSaid {}
+
+export const PlaytestSaid: MessageType<PlaytestSaid> =
+  /* @__PURE__ */ createMessageType<PlaytestSaid>(
+    'modlock.publish.PlaytestSaid',
+    () => [],
+    {
+      decode: (r: BinaryReader, end: number, m: PlaytestSaid): PlaytestSaid => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestSaid, w: Writer): void => {},
+    },
+  )
+
+/**
+ * PlaytestInbox is `modlock watch`'s saved place in a mod's events, stored as
+ * protobuf JSON.
+ *
+ * @generated from message modlock.publish.PlaytestInbox
+ */
+export interface PlaytestInbox {
+  /**
+   * Position is the last event acknowledged. Empty starts at the next event.
+   */
+  position?: string
+  /**
+   * Batch holds the events received after Position and not yet acknowledged.
+   */
+  batch?: PlaytestEvent[]
+  /**
+   * Printed is true once the whole batch was printed, so the next run
+   * acknowledges it instead of printing it again.
+   */
+  printed?: boolean
+}
+
+export const PlaytestInbox: MessageType<PlaytestInbox> =
+  /* @__PURE__ */ createMessageType<PlaytestInbox>(
+    'modlock.publish.PlaytestInbox',
+    () => [
+      [1, 'position', 9],
+      [2, 'batch', 11, 1, PlaytestEvent.codec],
+      [3, 'printed', 8],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: PlaytestInbox,
+      ): PlaytestInbox => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.position = r.string()
+              break
+            case 2:
+              ;(m.batch ??= []).push(PlaytestEvent.decode(r, r.delimited(), {}))
+              break
+            case 3:
+              m.printed = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: PlaytestInbox, w: Writer): void => {
+        {
+          const v = m.position
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const a = m.batch
+          if (a != null) for (const e of a) PlaytestEvent.writeField(w, 2, e)
+        }
+        {
+          const v = m.printed
+          if (v) w.uint32(24).bool(v)
         }
       },
     },
