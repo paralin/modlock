@@ -4,8 +4,8 @@
 // The haze of runtime lights and the sun is not drawn, nor is moving noise.
 import * as THREE from 'three'
 import { type FogVolume, type VolumetricFog } from '../../studio.pb.js'
-import { layered, tableOf } from './lighting.js'
-import type { TextureCache } from '../textures.js'
+import { tableOf } from './lighting.js'
+import { layered, swapIn, type TextureCache } from '../textures.js'
 
 // density is the share of light that a unit of the thickest haze stops at a
 // strength of one: the engine's own constant.
@@ -88,9 +88,10 @@ export function hazeUniforms(
   }
 
   // Swap the baked light in once it loads.
-  void textures.layers(fog.irradiance ?? '').then((texture) => {
-    if (texture) uniforms.light.value = texture
-  })
+  swapIn(
+    textures.layers(fog.irradiance ?? ''),
+    (texture) => (uniforms.light.value = texture),
+  )
   return uniforms
 }
 

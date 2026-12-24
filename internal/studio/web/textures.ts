@@ -7,6 +7,42 @@ import { Texture } from '../studio.pb.js'
 import { fetchBytes, fetchMessage, route } from './api.js'
 import { canDecode, decode } from './bc.js'
 
+// texel returns a one-texel texture, bound until a stored one loads so that
+// swapping it in needs no recompile.
+export function texel(r: number, g: number, b: number, a: number) {
+  const texture = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1)
+  texture.needsUpdate = true
+  return texture
+}
+
+// layered returns a one-texel array, bound until an array loads.
+export function layered() {
+  const texture = new THREE.DataArrayTexture(
+    new Uint8Array([0, 0, 0, 255]),
+    1,
+    1,
+    1,
+  )
+  texture.needsUpdate = true
+  return texture
+}
+
+// white, flat and black stand in for a surface's textures: untinted, facing
+// straight out and fairly rough, and unlit or dielectric. Every material shares
+// them, so nothing frees them.
+export const white = texel(255, 255, 255, 255)
+export const flat = texel(128, 128, 204, 255)
+export const black = texel(0, 0, 0, 255)
+
+// swapIn hands a texture to set once it loads. One that cannot be drawn
+// leaves its stand-in bound.
+export function swapIn<T extends THREE.Texture>(
+  load: Promise<T | null>,
+  set: (texture: T) => void,
+) {
+  void load.then((texture) => texture && set(texture))
+}
+
 // Unavailable is a texture this browser or server cannot draw, as opposed to
 // one that failed to load.
 export class Unavailable extends Error {}

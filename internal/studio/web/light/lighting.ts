@@ -10,7 +10,7 @@ import {
   type Sky,
   type World,
 } from '../../studio.pb.js'
-import type { TextureCache } from '../textures.js'
+import { layered, swapIn, texel, type TextureCache } from '../textures.js'
 
 // The table holds a row of texels for each light and then for each volume.
 const tableWidth = 8
@@ -19,25 +19,6 @@ const tableWidth = 8
 // every part of a map's light. Below it, surfaces leave out the reflections
 // and the sky's fog, so the deepest layered material still fits.
 const leanUnits = 24
-
-// texel returns a one-texel texture, bound until a lightmap loads.
-function texel(r: number, g: number, b: number, a: number) {
-  const texture = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1)
-  texture.needsUpdate = true
-  return texture
-}
-
-// layered returns a one-texel array, bound until a volume or cube map loads.
-export function layered() {
-  const texture = new THREE.DataArrayTexture(
-    new Uint8Array([0, 0, 0, 255]),
-    1,
-    1,
-    1,
-  )
-  texture.needsUpdate = true
-  return texture
-}
 
 // luminance is how bright a linear color reads.
 const luminance = ([r = 0, g = 0, b = 0]: number[] = []) =>
@@ -257,9 +238,7 @@ export class MapLight {
     ) => {
       if (!name) return
       const load = flat ? textures.lightmap(name) : textures.layers(name)
-      void load.then((texture) => {
-        if (texture) uniform.value = texture
-      })
+      swapIn(load, (texture) => (uniform.value = texture))
     }
 
     // The lightmaps are flat atlases.

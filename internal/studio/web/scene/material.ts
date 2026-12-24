@@ -6,8 +6,8 @@
 import * as THREE from 'three'
 import type { Material } from '../../studio.pb.js'
 import { type MapLight, mapFragment, mapVertex } from '../light/lighting.js'
-import type { TextureCache } from '../textures.js'
-import { createEnvironmentLayers } from '../environment.js'
+import { black, flat, swapIn, type TextureCache, white } from '../textures.js'
+import { createEnvironmentLayers, tintScale } from '../environment.js'
 
 // Params reads a material's parameters, by the name with or without the
 // layer suffix 1 the game's shaders use.
@@ -47,20 +47,6 @@ class Params {
     return this.lookup(this.material?.textures, name)
   }
 }
-
-// placeholder returns a one-texel texture, so every sampler is bound from
-// the first frame and a real texture swaps in without a recompile.
-function placeholder(r: number, g: number, b: number, a: number) {
-  const texture = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1)
-  texture.needsUpdate = true
-  return texture
-}
-
-// The placeholders draw as a flat, rough, untinted, unlit, dielectric
-// surface.
-const white = placeholder(255, 255, 255, 255)
-const flat = placeholder(128, 128, 204, 255)
-const black = placeholder(0, 0, 0, 255)
 
 // noColor is the surface color of a material without a color texture.
 const noColor = 0xc9c1b4
@@ -242,13 +228,8 @@ function patch(
   shader.fragmentShader = inject(shader.fragmentShader, mapFragment)
 }
 
-// tintScale is how much each texture tint mode scales the tint: the game's
-// mode 2 doubles it, and mode 1's saturation-preserving tint is drawn as a
-// plain one.
-const tintScale = [1, 1, 2]
-
 // createMaterial makes the draw material for a game material, drawing at
-// once with placeholders while its textures load from cache. light is the
+// once with stand-ins while its textures load from cache. light is the
 // light of the map it is part of, or null for a model alone, and lightmapped
 // says whether its vertices place it in the map's lightmaps.
 export function createMaterial(
@@ -278,7 +259,7 @@ export function createMaterial(
   // tint as linear.
   const tint = p.color('g_vColorTint1', 0xffffff)
   if (shader === 'generic.vfx') tint.convertLinearToSRGB()
-  tint.multiplyScalar(tintScale[p.int('g_nTextureColorTintMode1')] ?? 1)
+  tint.multiplyScalar(tintScale(p.int('g_nTextureColorTintMode1')))
 
   // Each parameter the patched shader reads is a uniform.
   const uniforms = {
@@ -362,7 +343,6 @@ export function createMaterial(
     ['environment_layer.vfx', 'environment_blend.vfx'].includes(shader)
   ) {
     const layers = createEnvironmentLayers(material, textures)
-    drawn.addEventListener('dispose', layers.dispose)
     drawn.defines.S2_LAYER_COUNT = layers.count
     drawn.onBeforeCompile = (shader) => {
       // Bind the layer parameters and replace the PBR surface chunks.
@@ -416,8 +396,7 @@ export function createMaterial(
     set: (t: THREE.Texture) => void,
   ) => {
     const path = p.texture(name)
-    if (path)
-      void textures.get(path, srgb).then((texture) => texture && set(texture))
+    if (path) swapIn(textures.get(path, srgb), set)
   }
   swap('g_tColor', true, (t) => (drawn.map = t))
   swap('g_tNormalRoughness', false, (t) => (drawn.normalMap = t))

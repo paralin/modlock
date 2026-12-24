@@ -2,7 +2,11 @@
 // color alpha is a tint mask; the packed texture holds emission and metalness.
 import * as THREE from 'three'
 import type { Material } from '../studio.pb.js'
-import type { TextureCache } from './textures.js'
+import { black, flat, swapIn, type TextureCache, white } from './textures.js'
+
+// tintScale is how much a texture tint mode scales the tint: the game's mode 2
+// doubles it, and mode 1's saturation-preserving tint is drawn as a plain one.
+export const tintScale = (mode: number) => [1, 1, 2][mode] ?? 1
 
 /** createEnvironmentLayers patches the chunks of a standard material for environment layers. */
 export function createEnvironmentLayers(
@@ -14,7 +18,6 @@ export function createEnvironmentLayers(
   declarations: string
   vertex: string
   chunks: Record<string, string>
-  dispose: () => void
 } {
   // Bind only authored layers, keeping single-layer environment materials intact.
   const count =
@@ -25,14 +28,6 @@ export function createEnvironmentLayers(
       : 1
   const uniforms: Record<string, THREE.IUniform> = {}
   const code: string[] = []
-  const white = new THREE.DataTexture(
-    new Uint8Array([255, 255, 255, 255]),
-    1,
-    1,
-  )
-  const flat = new THREE.DataTexture(new Uint8Array([128, 128, 204, 255]), 1, 1)
-  const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
-  for (const texture of [white, flat, black]) texture.needsUpdate = true
 
   // Read layer parameters without falling back from one layer to another.
   const number = (name: string, fallback: number) =>
@@ -55,28 +50,25 @@ export function createEnvironmentLayers(
   ) => {
     const uniform = { value: fallback }
     uniforms[name] = uniform
-    if (path)
-      void textures.get(path, srgb).then((texture) => {
-        if (texture) {
-          uniform.value = texture
-          const average = uniforms[name.replace(/Color$/, 'Average')]
-          if (name.endsWith('Color') && average) {
-            ;(average.value as THREE.Vector3).copy(
-              (texture.userData.s2AverageColor as THREE.Vector3 | undefined) ??
-                new THREE.Vector3(1, 1, 1),
-            )
-          }
-        }
-      })
+    if (!path) return
+    swapIn(textures.get(path, srgb), (texture) => {
+      // A color's contrast turns around the mean the texture stores.
+      uniform.value = texture
+      const average = uniforms[name.replace(/Color$/, 'Average')]
+      if (name.endsWith('Color') && average) {
+        ;(average.value as THREE.Vector3).copy(
+          (texture.userData.s2AverageColor as THREE.Vector3 | undefined) ??
+            new THREE.Vector3(1, 1, 1),
+        )
+      }
+    })
   }
 
   // Each layer has independent texture coordinates, color, tint and packed data.
   for (let i = 1; i <= count; i++) {
     const prefix = `s2Layer${i}`
     const tint = color(`g_vColorTint${i}`)
-    tint.multiplyScalar(
-      [1, 1, 2][number(`g_nTextureColorTintMode${i}`, 0)] ?? 1,
-    )
+    tint.multiplyScalar(tintScale(number(`g_nTextureColorTintMode${i}`, 0)))
     uniforms[`${prefix}Tint`] = { value: tint }
     uniforms[`${prefix}Average`] = { value: new THREE.Vector3(1, 1, 1) }
     uniforms[`${prefix}EmissionScale`] = {
@@ -223,9 +215,6 @@ export function createEnvironmentLayers(
   // Composite the authored layers before the standard lighting chunks run.
   return {
     count,
-    dispose: () => {
-      for (const texture of [white, flat, black]) texture.dispose()
-    },
     uniforms,
     vertex: `attribute vec4 s2Blend; attribute vec2 s2SecondaryUv; attribute vec3 s2Tint;
       varying vec3 vS2Blend; varying vec2 vS2SecondaryUv; varying vec3 vS2Tint;`,

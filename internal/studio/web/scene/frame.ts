@@ -1,11 +1,11 @@
-// Draws a map's frame as the game finishes one: the scene in linear light,
-// the haze over it, the glow of what is brighter than the screen, then the map's exposure, tone
-// curve and color lookup.
+// Draws a map's frame as the game finishes one: the scene in linear light, the
+// haze over it, the glow of what is brighter than the screen, then the map's
+// exposure, tone curve and color lookup.
 import * as THREE from 'three'
 import type { PostProcess, Sky, Tonemap, World } from '../../studio.pb.js'
 import { hazeFragment, hazeUniforms } from '../light/haze.js'
-import { cubeSampling, layered, skyUniforms } from '../light/lighting.js'
-import type { TextureCache } from '../textures.js'
+import { cubeSampling, skyUniforms } from '../light/lighting.js'
+import { layered, swapIn, type TextureCache } from '../textures.js'
 
 // engineCurve is the tone curve a map gets when its volume names none.
 const engineCurve: Required<Tonemap> = {
@@ -96,9 +96,10 @@ function createSky(
   }
 
   // Swap the faces in once they load.
-  void textures.layers(sky.texture ?? '').then((texture) => {
-    if (texture) faces.value = texture
-  })
+  swapIn(
+    textures.layers(sky.texture ?? ''),
+    (texture) => (faces.value = texture),
+  )
   return mesh
 }
 
