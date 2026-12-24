@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
+#include <cstddef>
+#include <span>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "utl_vector.h"
 
@@ -13,6 +15,18 @@ namespace {
 // kSlotTableOffset locates the ability component's slot table, which the
 // find-slot and detach-slot calls take, as Deadworks RemoveAbilityImpl reads it.
 constexpr size_t kSlotTableOffset = 0x30;
+
+// DropHandle removes handle from the handle vector at address, which vector
+// was read from.
+void DropHandle(void* address, UtlVector<uint32_t> vector, uint32_t handle) {
+  const std::span handles(vector.data, vector.count);
+  const auto found = std::ranges::find(handles, handle);
+  if (found == handles.end()) {
+    return;
+  }
+  std::shift_left(found, handles.end(), 1);
+  WriteAt(address, offsetof(UtlVector<uint32_t>, count), vector.count - 1);
+}
 
 }  // namespace
 
@@ -142,18 +156,7 @@ std::expected<void, std::string> AbilitySlots::Remove(PawnObserver& observer, in
 
   // Drop the handle from each vector, replicate, and remove the entity.
   for (size_t i = 0; i < vector_count_; ++i) {
-    auto& vector = vectors[i];
-    for (int32_t index = 0; index < vector.count; ++index) {
-      // Remove the handle where it appears.
-      if (vector.data[index] != current->handle) {
-        continue;
-      }
-      std::memmove(vector.data + index, vector.data + index + 1,
-                   (vector.count - index - 1) * sizeof(uint32_t));
-      --vector.count;
-      std::memcpy(component + vectors_[i], &vector.count, sizeof(vector.count));
-      break;
-    }
+    DropHandle(component + vectors_[i], vectors[i], current->handle);
   }
   if (!NotifyEntityStateChanged(pawn)) {
     return std::unexpected("native ability removal could not be replicated");

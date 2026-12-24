@@ -127,6 +127,39 @@ using TraceShapeFn = bool (*)(PhysicsQuery*, Ray*, TraceVector*, TraceVector*, F
 
 void FilterDestructor(Filter*, std::uint8_t) {}
 
+// IndexOrNone returns the entity index a filter compares, or UINT32_MAX for a
+// handle that names no entity.
+uint32_t IndexOrNone(uint32_t handle) {
+  return handle == UINT32_MAX ? UINT32_MAX : EntityIndexOf(handle);
+}
+
+// AttributesOf returns the query attributes options ask for.
+QueryAttributes AttributesOf(const TraceOptions& options) {
+  // Name the layers to hit and the entities to pass through.
+  QueryAttributes attributes;
+  attributes.with = options.interacts_with;
+  attributes.exclude = options.interacts_exclude;
+  attributes.as = options.interacts_as;
+  for (size_t i = 0; i < 2; ++i) {
+    attributes.entities[i] = IndexOrNone(options.ignored_entities[i]);
+    attributes.owners[i] = IndexOrNone(options.ignored_owners[i]);
+    attributes.hierarchies[i] = options.ignored_hierarchies[i];
+  }
+
+  // Set the detail layers, groups and flags.
+  attributes.detail_layers = options.included_detail_layers;
+  attributes.detail = options.target_detail_layer;
+  attributes.objects = options.object_set;
+  attributes.collision = options.collision_group;
+  attributes.flags = kDefaultQueryFlag | options.hit_solid << kHitSolidBit |
+                     options.require_contacts << kRequireContactsBit |
+                     options.hit_trigger << kHitTriggerBit |
+                     options.ignore_disabled_pairs << kIgnoreDisabledPairsBit |
+                     options.ignore_shared_hitboxes << kIgnoreSharedHitboxesBit |
+                     options.force_hit_everything << kForceHitEverythingBit;
+  return attributes;
+}
+
 std::uint8_t ShouldHitEntity(Filter* filter, void* entity) {
   // Hit every entity except the two ignored ones.
   if (!entity) {
@@ -218,34 +251,9 @@ std::expected<TraceResult, std::string> NativeTrace::Query(const TraceVector& st
     return std::unexpected("no world is loaded to trace");
   }
 
-  // Build the filter from the options.
   Filter filter;
   filter.vtable = &kFilterVtable;
-  auto& attributes = filter.attributes;
-  attributes.with = options.interacts_with;
-  attributes.exclude = options.interacts_exclude;
-  attributes.as = options.interacts_as;
-  for (size_t i = 0; i < 2; ++i) {
-    attributes.entities[i] = options.ignored_entities[i] == UINT32_MAX
-                                 ? UINT32_MAX
-                                 : EntityIndexOf(options.ignored_entities[i]);
-    attributes.owners[i] = options.ignored_owners[i] == UINT32_MAX
-                               ? UINT32_MAX
-                               : EntityIndexOf(options.ignored_owners[i]);
-    attributes.hierarchies[i] = options.ignored_hierarchies[i];
-  }
-
-  // Set the layers, groups and flags.
-  attributes.detail_layers = options.included_detail_layers;
-  attributes.detail = options.target_detail_layer;
-  attributes.objects = options.object_set;
-  attributes.collision = options.collision_group;
-  attributes.flags = kDefaultQueryFlag | options.hit_solid << kHitSolidBit |
-                     options.require_contacts << kRequireContactsBit |
-                     options.hit_trigger << kHitTriggerBit |
-                     options.ignore_disabled_pairs << kIgnoreDisabledPairsBit |
-                     options.ignore_shared_hitboxes << kIgnoreSharedHitboxesBit |
-                     options.force_hit_everything << kForceHitEverythingBit;
+  filter.attributes = AttributesOf(options);
   filter.iterate = options.iterate_entities;
 
   // Trace with the native query.

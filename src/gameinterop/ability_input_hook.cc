@@ -167,35 +167,21 @@ std::expected<AbilityInputHook, std::string> AbilityInputHook::Install(
   if (!target) {
     return std::unexpected(target.error());
   }
-  const auto controller =
-      SchemaFieldOf(schema_system, "server.dll", "CBasePlayerPawn", "m_hController");
-  const auto movement =
-      SchemaFieldOf(schema_system, "server.dll", "CBasePlayerPawn", "m_pMovementServices");
-  const auto buttons =
-      SchemaFieldOf(schema_system, "server.dll", "CPlayer_MovementServices", "m_nButtons");
-  const auto states =
-      SchemaFieldOf(schema_system, "server.dll", "CInButtonState", "m_pButtonStates");
-
-  // Every field must resolve, with room for its value.
-  if (!controller) {
-    return std::unexpected(controller.error());
+  Layout layout;
+  size_t states = 0;
+  const SchemaOffset fields[] = {
+      {"CBasePlayerPawn", "m_hController", sizeof(uint32_t), &layout.controller},
+      {"CBasePlayerPawn", "m_pMovementServices", sizeof(void*), &layout.movement},
+      {"CPlayer_MovementServices", "m_nButtons", 0, &layout.buttons},
+      {"CInButtonState", "m_pButtonStates", sizeof(Input::buttons), &states},
+  };
+  if (auto resolved = ResolveSchemaOffsets(schema_system, "server.dll", fields); !resolved) {
+    return std::unexpected("ability input: " + resolved.error());
   }
-  if (!movement) {
-    return std::unexpected(movement.error());
-  }
-  if (!buttons) {
-    return std::unexpected(buttons.error());
-  }
-  if (!states) {
-    return std::unexpected(states.error());
-  }
-  if (controller->size < sizeof(uint32_t) || movement->size < sizeof(void*) ||
-      states->size < sizeof(std::array<uint64_t, 3>)) {
-    return std::unexpected("ability input: native field storage is too short");
-  }
+  layout.buttons += states;
 
   // The first owner creates the detour; a failed enable removes it again.
-  g_offsets = {controller->offset, movement->offset, buttons->offset + states->offset};
+  g_offsets = layout;
   g_hook = safetyhook::create_inline(*target, reinterpret_cast<void*>(&AbilityThinkThunk),
                                      safetyhook::InlineHook::StartDisabled);
   if (!g_hook) {
