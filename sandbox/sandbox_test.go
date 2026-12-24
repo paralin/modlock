@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/paralin/modlock/src/host_app/control"
+	"github.com/paralin/modlock/src/wasm"
+	"github.com/paralin/modlock/src/wasm/movement"
 )
 
 // TestSandbox runs a Go mod that answers /hello: the stand-in player joins,
@@ -98,5 +100,20 @@ func TestSandbox(t *testing.T) {
 	}
 	if !slices.Equal(events, want) {
 		t.Fatalf("got events\n%q\nwant\n%q", events, want)
+	}
+}
+
+// TestFrameEvent carries the tick, the time since the session began and a
+// sample of each watched pawn.
+func TestFrameEvent(t *testing.T) {
+	g := mustGuest(t, Config{}, &Build{Manifest: &wasm.Manifest{Slug: "hud"}})
+	request, _ := (&movement.WatchMovementRequest{Player: player.GetPlayer(), Watch: true}).MarshalVT()
+	if reply := g.answer(&wasm.Call{Method: "WatchMovement", Request: request}); reply.GetError() != "" {
+		t.Fatal(reply.GetError())
+	}
+	s := &Sandbox{host: g.host, tick: 9}
+	event := s.frameEvent(1500 * time.Millisecond)
+	if event.GetTick() != 9 || event.GetTimeSeconds() != 1.5 || len(event.GetMovement()) != 1 {
+		t.Fatalf("frame event = tick %d time %v samples %d", event.GetTick(), event.GetTimeSeconds(), len(event.GetMovement()))
 	}
 }

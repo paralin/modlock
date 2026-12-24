@@ -6,13 +6,179 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
+	persistpb "github.com/paralin/modlock/src/wasm/persist"
+	scorespb "github.com/paralin/modlock/src/wasm/scores"
 )
+
+// TestCallService refuses a service the sandbox lacks, so a mod takes its
+// no-service path instead of decoding an empty reply, and serves scores:
+// it binds the stand-in player, ranks what its boards accept, refuses the
+// rest, and reads the kept score back.
+func TestCallService(t *testing.T) {
+	// Declare one partitioned board and record what the session logs.
+	var logged []string
+	g := mustGuest(t, Config{Events: func(event *control.HostEvent) {
+		logged = append(logged, event.GetLog().GetText())
+	}}, &Build{Manifest: &wasm.Manifest{Slug: "trial", Boards: []*scorespb.Board{{
+		Name: "trial.time", Unit: scorespb.Board_UNIT_MILLISECONDS, Order: scorespb.Board_ORDER_ASCENDING,
+		Keep: scorespb.Board_KEEP_BEST, Partitions: []*scorespb.Partition{{Name: "course", Values: []string{"canyon"}}},
+	}, {
+		Name: "trial.pairs", Unit: scorespb.Board_UNIT_NUMBER, Order: scorespb.Board_ORDER_DESCENDING,
+		Keep: scorespb.Board_KEEP_BEST, TeamSize: 2,
+	}}}})
+	serve := func(service, method string, payload hostcall.Message) *wasm.Reply {
+		data, _ := payload.MarshalVT()
+		request, _ := (&wasm.ServiceCall{Service: service, Method: method, Payload: data}).MarshalVT()
+		return g.answer(&wasm.Call{Method: "CallService", Request: request})
+	}
+
+	// Refuse a service the sandbox lacks.
+	if reply, want := serve("lobby", "setup", &wasm.Empty{}), "this host provides no service lobby"; reply.GetError() != want {
+		t.Fatalf("error %q, want %q", reply.GetError(), want)
+	}
+
+	// Bind the stand-in player; a bot's slot or a stale generation binds
+	// nobody.
+	bind := func(conn *scorespb.ScoreConnection) *scorespb.ScoreConnection {
+		reply := serve("scores", "Bind", conn)
+		answer, bound := &wasm.ServiceReply{}, &scorespb.ScoreConnection{}
+		if reply.GetError() != "" || answer.UnmarshalVT(reply.GetResponse()) != nil || bound.UnmarshalVT(answer.GetPayload()) != nil {
+			return nil
+		}
+		return bound
+	}
+	me := bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: player.GetGeneration()})
+	if me == nil || len(me.GetProof()) != 64 {
+		t.Fatalf("bound %v, want a 64-character proof", me)
+	}
+	if bind(&scorespb.ScoreConnection{Slot: 3}) != nil || bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: 2}) != nil {
+		t.Fatal("a bot's slot or a stale generation was bound")
+	}
+
+	// Rank a score its board accepts, keep the better of two, and refuse an
+	// undeclared board, an undeclared course and a forged proof.
+	canyon := map[string]string{"course": "canyon"}
+	for _, value := range []int64{41250, 39800, 40100} {
+		report := &scorespb.ScoreReport{Board: "trial.time", Player: 0, Value: value, Partition: canyon, Key: "run" + strconv.FormatInt(value, 10), Connection: me}
+		if reply := serve("scores", "Report", report); reply.GetError() != "" {
+			t.Fatalf("report refused: %s", reply.GetError())
+		}
+	}
+	if want := "score trial.time [course=canyon]: player 0 41250"; !slices.Contains(logged, want) {
+		t.Fatalf("logged %q, want %q", logged, want)
+	}
+	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.laps", Partition: canyon, Connection: me}); reply.GetError() == "" {
+		t.Fatal("an undeclared board was accepted")
+	}
+	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.time", Partition: map[string]string{"course": "mesa"}, Connection: me}); reply.GetError() == "" {
+		t.Fatal("an undeclared course was accepted")
+	}
+	forged := me.CloneVT()
+	forged.Proof = strings.Repeat("0", 64)
+	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.time", Partition: canyon, Connection: forged}); reply.GetError() == "" {
+		t.Fatal("a forged proof was accepted")
+	}
+
+	// A team board refuses a score without its teammate, and a bot, which
+	// binds no connection, cannot be one.
+	pair := []*scorespb.Teammate{{Player: 3}}
+	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me}); reply.GetError() == "" {
+		t.Fatal("a team score without its teammate was accepted")
+	}
+	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me, Teammates: pair}); reply.GetError() == "" {
+		t.Fatal("a team score with an unbound teammate was accepted")
+	}
+	if reply := serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.pairs", Teammates: pair}); reply.GetError() == "" {
+		t.Fatal("a read with a teammate but no player was accepted")
+	}
+
+	// Read back the kept score, with the player's own row, naming the live
+	// connection as a read does, without its proof.
+	live := &scorespb.ScoreConnection{Slot: me.GetSlot(), SteamId: me.GetSteamId(), Generation: me.GetGeneration()}
+	reply := serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.time", Partition: canyon, Player: new(int32(0)), Connection: live})
+	answer := &wasm.ServiceReply{}
+	page := &scorespb.BoardPage{}
+	if reply.GetError() != "" || answer.UnmarshalVT(reply.GetResponse()) != nil || page.UnmarshalVT(answer.GetPayload()) != nil {
+		t.Fatalf("read %v", reply)
+	}
+	if len(page.GetRows()) != 1 || page.GetRows()[0].GetValue() != 39800 || page.GetRows()[0].GetCount() != 3 ||
+		page.GetRows()[0].GetName() != "Player" || page.GetPlayer().GetRank() != 1 {
+		t.Fatalf("page %v, want the player first at 39800 after 3 runs", page)
+	}
+}
+
+// TestPersistService keeps the sandbox player's records in the directory
+// the config names, answers started calls from them in the next frame, and
+// reads them back in a new sandbox on the same directory, as after a
+// restart. A call for a slot with no player is refused.
+func TestPersistService(t *testing.T) {
+	dir := t.TempDir()
+	manifest := &wasm.Manifest{
+		Slug:     "prophunt",
+		Services: []*wasm.Service{{Name: persist.Service}},
+		Persist: []*persistpb.RecordType{{
+			Name:    "stats",
+			Writers: persistpb.Writers_WRITERS_SERVERS,
+			Fields:  map[string]*persistpb.Field{"roundsWon": {Kind: persistpb.Field_KIND_COUNT}},
+		}},
+	}
+	start := func() (*guest, []string) {
+		var logged []string
+		g := mustGuest(t, Config{
+			Persist: func(path, slug string) (string, error) { return dir, nil },
+			Events:  func(event *control.HostEvent) { logged = append(logged, event.GetLog().GetText()) },
+		}, &Build{Manifest: manifest})
+		return g, logged
+	}
+	call := func(g *guest, method string, request hostcall.Message) *wasm.ServiceRepliedEvent {
+		payload, _ := request.MarshalVT()
+		started, _ := (&wasm.StartServiceCallRequest{Service: persist.Service, Method: method, Payload: payload}).MarshalVT()
+		if reply := g.answer(&wasm.Call{Method: "StartServiceCall", Request: started}); reply.GetError() != "" {
+			t.Fatalf("start %s: %s", method, reply.GetError())
+		}
+		ended := g.services.takeEnded()
+		if len(ended) != 1 {
+			t.Fatalf("%s ended %d times", method, len(ended))
+		}
+		return ended[0]
+	}
+
+	// The first sandbox names where it keeps the records and takes an update.
+	g, logged := start()
+	if want := "service persist: the sandbox, kept in " + dir; !slices.Equal(logged, []string{want}) {
+		t.Fatalf("logged %q, want %q", logged, want)
+	}
+	ended := call(g, "Update", &persistpb.UpdateRequest{
+		Player: 0, Generation: 1, Type: "stats", UpdateKey: "round-1",
+		Ops: []*persistpb.Op{{Field: "roundsWon", Op: &persistpb.Op_Add{Add: 1}}},
+	})
+	if ended.GetError() != "" {
+		t.Fatal(ended.GetError())
+	}
+
+	// A new sandbox on the directory reads the record back.
+	g, _ = start()
+	ended = call(g, "Get", &persistpb.GetRequest{Player: 0, Generation: 1, Type: "stats"})
+	got := &persistpb.GetReply{}
+	if err := got.UnmarshalVT(ended.GetPayload()); err != nil || got.GetRecord().GetFields()["roundsWon"].GetNumber() != 1 {
+		t.Fatalf("after restart: %v %v %s", got, err, ended.GetError())
+	}
+
+	// Slot 3 holds nobody in the sandbox.
+	ended = call(g, "Get", &persistpb.GetRequest{Player: 3, Generation: 1, Type: "stats"})
+	if ended.GetFailure() != wasm.ServiceFailure_SERVICE_FAILURE_REFUSED || !strings.Contains(ended.GetError(), "no player is in slot 3") {
+		t.Fatalf("slot 3: %v", ended)
+	}
+}
 
 // TestServiceFixture answers a service the manifest names from the fixture
 // in the mod's project, reply by method, and fails a method the fixture lacks
@@ -25,20 +191,16 @@ func TestServiceFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logged []string
-	s := &Sandbox{config: Config{
+	g := mustGuest(t, Config{
 		Fixtures: func(string) string { return dir },
 		Events:   func(event *control.HostEvent) { logged = append(logged, event.GetLog().GetText()) },
-	}}
-	build := &Build{Manifest: &wasm.Manifest{Slug: "trial", Services: []*wasm.Service{{Name: "example.drills.v1"}}}}
-	if err := s.provide("build", build); err != nil {
-		t.Fatal(err)
-	}
+	}, &Build{Manifest: &wasm.Manifest{Slug: "trial", Services: []*wasm.Service{{Name: "example.drills.v1"}}}})
 	if want := "service example.drills.v1: fixture " + filepath.Join(dir, "example.drills.v1.json"); !slices.Equal(logged, []string{want}) {
 		t.Fatalf("logged %q, want %q", logged, want)
 	}
 	serve := func(service, method string) *wasm.Reply {
 		request, _ := (&wasm.ServiceCall{Service: service, Method: method, Payload: []byte(`{"key":"slide"}`)}).MarshalVT()
-		return s.answer(build, &serviceCalls{}, &wasm.Call{Method: "CallService", Request: request})
+		return g.answer(&wasm.Call{Method: "CallService", Request: request})
 	}
 
 	// Answer each method with its reply as compact JSON.
@@ -59,6 +221,30 @@ func TestServiceFixture(t *testing.T) {
 	}
 }
 
+// TestOwnServices answers scores from the sandbox though the project has a
+// fixture for it, and says so.
+func TestOwnServices(t *testing.T) {
+	// Write a fixture for the sandbox's own service.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "scores.json"), []byte(`{"Read": "fixture"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var logged []string
+	g := mustGuest(t, Config{
+		Fixtures: func(string) string { return dir },
+		Events:   func(event *control.HostEvent) { logged = append(logged, event.GetLog().GetText()) },
+	}, &Build{Manifest: &wasm.Manifest{Slug: "trial", Services: []*wasm.Service{{Name: "scores"}}}})
+	if want := []string{"service scores: the sandbox"}; !slices.Equal(logged, want) {
+		t.Fatalf("logged %q, want %q", logged, want)
+	}
+
+	// The sandbox refuses a board the mod does not declare.
+	request, _ := (&wasm.ServiceCall{Service: "scores", Method: "Read"}).MarshalVT()
+	if reply := g.answer(&wasm.Call{Method: "CallService", Request: request}); reply.GetError() == "" {
+		t.Fatalf("read %v, want the sandbox's refusal", reply)
+	}
+}
+
 // TestStartedServiceCall answers a started call from the same fixture a
 // CallService reads, and keeps each end for the next frame: the answer, the
 // fixture's refusal, and a service nobody provides, which is never asked.
@@ -68,15 +254,11 @@ func TestStartedServiceCall(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "example.drills.v1.json"), []byte(`{"read": {"key": "slide"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := &Sandbox{config: Config{Fixtures: func(string) string { return dir }, Events: func(*control.HostEvent) {}}}
-	build := &Build{Manifest: &wasm.Manifest{Slug: "trial", Services: []*wasm.Service{{Name: "example.drills.v1"}}}}
-	if err := s.provide("build", build); err != nil {
-		t.Fatal(err)
-	}
-	calls := &serviceCalls{}
+	g := mustGuest(t, Config{Fixtures: func(string) string { return dir }, Events: func(*control.HostEvent) {}},
+		&Build{Manifest: &wasm.Manifest{Slug: "trial", Services: []*wasm.Service{{Name: "example.drills.v1"}}}})
 	start := func(service, method string) uint64 {
 		request, _ := (&wasm.StartServiceCallRequest{Service: service, Method: method}).MarshalVT()
-		reply := s.answer(build, calls, &wasm.Call{Method: "StartServiceCall", Request: request})
+		reply := g.answer(&wasm.Call{Method: "StartServiceCall", Request: request})
 		started := &wasm.ServiceCallStarted{}
 		if reply.GetError() != "" || started.UnmarshalVT(reply.GetResponse()) != nil {
 			t.Fatalf("start %s.%s: %v", service, method, reply)
@@ -94,8 +276,11 @@ func TestStartedServiceCall(t *testing.T) {
 		{Call: 2, Failure: wasm.ServiceFailure_SERVICE_FAILURE_REFUSED, Error: "the fixture " + filepath.Join(dir, "example.drills.v1.json") + " has no method list"},
 		{Call: 3, Failure: wasm.ServiceFailure_SERVICE_FAILURE_UNAVAILABLE, Error: "this host provides no service example.other.v1"},
 	}
-	if !slices.EqualFunc(calls.ended, want, (*wasm.ServiceRepliedEvent).EqualVT) {
-		t.Fatalf("ended %v, want %v", calls.ended, want)
+	if ended := g.services.takeEnded(); !slices.EqualFunc(ended, want, (*wasm.ServiceRepliedEvent).EqualVT) {
+		t.Fatalf("ended %v, want %v", ended, want)
+	}
+	if ended := g.services.takeEnded(); len(ended) != 0 {
+		t.Fatalf("ended again %v, want none", ended)
 	}
 }
 

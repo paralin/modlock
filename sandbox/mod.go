@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 	"github.com/tetratelabs/wazero"
@@ -28,14 +29,6 @@ const (
 	// runaway loop.
 	eventBudget = 5 * time.Second
 )
-
-// message is a protobuf message with fast encoding.
-type message interface {
-	// MarshalVT encodes the message.
-	MarshalVT() ([]byte, error)
-	// UnmarshalVT decodes data into the message.
-	UnmarshalVT(data []byte) error
-}
 
 // Mod is one instance of a mod's module. It handles one event at a time.
 type Mod struct {
@@ -141,7 +134,7 @@ func (m *Mod) instantiate(ctx context.Context, module []byte, options Options) e
 // nothing. Start gets the start budget instead, since a script mod evaluates
 // its script there. An error the mod returns is the call's error; a trap or
 // an exhausted budget also stops the mod.
-func (m *Mod) Deliver(ctx context.Context, method string, request, response message) error {
+func (m *Mod) Deliver(ctx context.Context, method string, request, response hostcall.Message) error {
 	// Encode the call for the mod to read.
 	data, err := request.MarshalVT()
 	if err != nil {

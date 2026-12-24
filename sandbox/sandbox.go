@@ -10,19 +10,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/paralin/modlock/boards"
-	"github.com/paralin/modlock/files"
-	"github.com/paralin/modlock/metrics"
 	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/sandbox/roster"
-	"github.com/paralin/modlock/sandbox/world"
-	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
-	"github.com/paralin/modlock/src/wasm/effects"
-	metricspb "github.com/paralin/modlock/src/wasm/metrics"
-	"github.com/paralin/modlock/src/wasm/players"
-	settingspb "github.com/paralin/modlock/src/wasm/settings"
 	"github.com/paralin/modlock/src/wasm/ui"
 	"github.com/pkg/errors"
 	"github.com/tetratelabs/wazero"
@@ -30,17 +21,6 @@ import (
 
 // frameInterval is the sandbox's frame clock.
 const frameInterval = time.Second / 60
-
-// player is the stand-in player every sandbox holds. It develops and tests
-// the mod, as the local players of a play session do.
-var player = &players.Connection{
-	Player:     0,
-	SteamId:    76561197960265728,
-	Name:       "Player",
-	Ready:      true,
-	Generation: 1,
-	Roles:      []players.ModRole{players.ModRole_MOD_ROLE_DEVELOPER, players.ModRole_MOD_ROLE_TESTER},
-}
 
 // Sandbox runs mods without a game, as a server would with a stand-in
 // player and the bots a mod adds: it starts each mod, gives it the world
@@ -55,59 +35,32 @@ type Sandbox struct {
 	// cache keeps compiled modules, so a reload and the interpreters compile
 	// once, and once across sessions when the config names a directory.
 	cache wazero.CompilationCache
-	// actions carries work for the session's goroutine, which owns the mods.
+	// actions carries work for the session's goroutine, which owns the fields
+	// below.
 	actions chan func(context.Context)
 	// stop ends the session.
 	stop context.CancelFunc
 	// done is closed when the session ends.
 	done chan struct{}
+
+	// host answers the mods' host calls.
+	host *host
 	// mods are the running mods, in load order.
 	mods []*running
 	// interpreters is the interpreters' directory once found.
 	interpreters string
 	// tick counts frames.
 	tick uint64
-	// settings keeps the player's settings.
-	settings *settings.File
-	// tallies holds the stand-in player's metric totals by mod, which the
-	// session logs when it ends.
-	tallies map[string]*metrics.Tally
-	// handoff holds the handoff state of each mod for the game and for the
-	// stand-in player, which the next build reads back after a reload.
-	handoff map[handoffKey]string
-	// roster seats the stand-in human and the bots the mods add.
-	roster *roster.Roster
-	// world holds the map's entities and the ones the mods create.
-	world *world.World
-	// binder vouches for the connections the scores service binds.
-	binder boards.Binder
-	// boards ranks each mod's scores for the session, by slug.
-	boards map[string]*boards.Local
-}
-
-// handoffLimit is the most handoff state a mod sets in one call, as a server
-// allows.
-const handoffLimit = 64 * 1024
-
-// handoffKey names one mod's handoff state: the game's, or the player's.
-type handoffKey struct {
-	// mod is the mod's slug.
-	mod string
-	// player is set for the stand-in player's state.
-	player bool
 }
 
 // running is one mod in the session.
 type running struct {
-	// name is the mod's slug, which a reload matches.
-	name string
+	// guest is the instance as the host knows it.
+	guest *guest
 	// mod is the running instance, or nil after it failed.
 	mod *Mod
 	// wants lists the events the mod consumes.
 	wants *wasm.StartResult
-	// calls holds the instance's started service calls until a frame ends
-	// them.
-	calls *serviceCalls
 	// heard is what the instance has heard of the roster.
 	heard roster.Listener
 }
@@ -115,27 +68,16 @@ type running struct {
 // Start starts the mods in a new sandbox. A mod that fails to load reports
 // the failure and leaves the others running.
 func Start(ctx context.Context, config Config) *Sandbox {
-	// Make the session and run it on its own goroutine.
 	ctx, stop := context.WithCancel(ctx)
-	s := newSandbox(config)
-	s.cache = compilationCache(config.Compiled)
-	s.actions = make(chan func(context.Context))
-	s.stop = stop
-	s.done = make(chan struct{})
+	s := &Sandbox{
+		config:  config,
+		cache:   compilationCache(config.Compiled),
+		actions: make(chan func(context.Context)),
+		stop:    stop,
+		done:    make(chan struct{}),
+	}
 	go s.run(ctx)
 	return s
-}
-
-// newSandbox returns a session holding only the stand-in player, with no map
-// entities and no mods.
-func newSandbox(config Config) *Sandbox {
-	return &Sandbox{
-		config:  config,
-		tallies: map[string]*metrics.Tally{},
-		roster:  roster.New(player),
-		world:   world.New(nil),
-		binder:  boards.Binder{Seat: standIn},
-	}
 }
 
 // compilationCache returns a cache that keeps compiled modules in dir, or in
@@ -183,16 +125,7 @@ func (s *Sandbox) Press(ctx context.Context, mod string, slot int32, node, actio
 	}
 
 	// Deliver the press to the mod that shows it.
-	var pressed bool
-	event := &ui.UiPressEvent{Player: slot, Node: node, Action: action, Payload: payload}
-	err := s.do(ctx, func(ctx context.Context) {
-		for _, running := range s.mods {
-			if running.name == mod {
-				pressed = s.deliver(ctx, running, "UiPress", event, nil)
-			}
-		}
-	})
-	return pressed, err
+	return s.send(ctx, mod, "UiPress", &ui.UiPressEvent{Player: slot, Node: node, Action: action, Payload: payload})
 }
 
 // layoutAction matches the name of a layout's press, as the game's host
@@ -206,15 +139,7 @@ const maxActionPayload = 180
 // event's player, and reports whether the mod is running to receive it. The
 // creator's own preview sends it, so the sandbox passes the value on as sent.
 func (s *Sandbox) Input(ctx context.Context, mod string, event *ui.UiInputEvent) (bool, error) {
-	var changed bool
-	err := s.do(ctx, func(ctx context.Context) {
-		for _, running := range s.mods {
-			if running.name == mod {
-				changed = s.deliver(ctx, running, "UiInput", event, nil)
-			}
-		}
-	})
-	return changed, err
+	return s.send(ctx, mod, "UiInput", event)
 }
 
 // Window delivers the run of a list's rows the preview's renderer asks mod
@@ -222,15 +147,29 @@ func (s *Sandbox) Input(ctx context.Context, mod string, event *ui.UiInputEvent)
 // the mod is running to receive it. The mod keeps the rows and answers by
 // drawing the window.
 func (s *Sandbox) Window(ctx context.Context, mod string, event *ui.UiWindowEvent) (bool, error) {
-	var asked bool
+	return s.send(ctx, mod, "UiWindow", event)
+}
+
+// send delivers one event to the mod named slug and reports whether the mod
+// is running and handled it.
+func (s *Sandbox) send(ctx context.Context, slug, method string, event hostcall.Message) (bool, error) {
+	var handled bool
 	err := s.do(ctx, func(ctx context.Context) {
-		for _, running := range s.mods {
-			if running.name == mod {
-				asked = s.deliver(ctx, running, "UiWindow", event, nil)
-			}
+		if mod := s.find(slug); mod != nil {
+			handled = s.deliver(ctx, mod, method, event, nil)
 		}
 	})
-	return asked, err
+	return handled, err
+}
+
+// find returns the mod named slug, running or stopped, or nil.
+func (s *Sandbox) find(slug string) *running {
+	for _, mod := range s.mods {
+		if mod.guest.slug() == slug {
+			return mod
+		}
+	}
+	return nil
 }
 
 // Call calls one method of a service a running mod serves and reports the
@@ -239,14 +178,9 @@ func (s *Sandbox) Call(ctx context.Context, call *control.ModCall) error {
 	return s.do(ctx, func(ctx context.Context) {
 		// Find the mod; one that stopped waits for its next build.
 		result := &control.ModCallResult{Id: call.GetId(), Mod: call.GetMod()}
-		defer func() { s.event(&control.HostEvent{Body: &control.HostEvent_Called{Called: result}}) }()
-		var mod *running
-		for _, candidate := range s.mods {
-			if candidate.name == call.GetMod() && candidate.mod != nil {
-				mod = candidate
-			}
-		}
-		if mod == nil {
+		defer func() { s.host.report(&control.HostEvent{Body: &control.HostEvent_Called{Called: result}}) }()
+		mod := s.find(call.GetMod())
+		if mod == nil || mod.mod == nil {
 			result.Error = "no running mod is named " + call.GetMod()
 			return
 		}
@@ -257,7 +191,7 @@ func (s *Sandbox) Call(ctx context.Context, call *control.ModCall) error {
 		if err := s.attempt(ctx, mod, "Serve", request, reply); err != nil {
 			result.Error = err.Error()
 			if mod.mod == nil {
-				s.failed(mod.name, err)
+				s.host.failed(call.GetMod(), err)
 			}
 			return
 		}
@@ -283,20 +217,13 @@ func (s *Sandbox) run(ctx context.Context) {
 	defer close(s.done)
 	defer s.close()
 
-	// Read the player's settings; a file that does not read starts empty.
-	var err error
-	if s.settings, err = settings.Open(s.config.Settings); err != nil {
-		s.log("", "settings: "+err.Error()+"; starting without them")
-	}
-
-	// Load the map's entities before the mods start, then start the world
-	// and its mods, then the player joins.
-	s.world = world.New(mapEntities(s.config, func(text string) { s.log("", text) }))
-	s.event(&control.HostEvent{Body: &control.HostEvent_Ready{Ready: &control.ServerReady{Map: s.config.Map}}})
+	// Start the host and its mods, then the player joins.
+	s.host = newHost(s.config)
+	s.host.report(&control.HostEvent{Body: &control.HostEvent_Ready{Ready: &control.ServerReady{Map: s.config.Map}}})
 	for _, path := range s.config.Mods {
 		s.load(ctx, path)
 	}
-	s.event(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{
+	s.host.report(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{
 		Slot:    player.GetPlayer(),
 		Name:    player.GetName(),
 		SteamId: player.GetSteamId(),
@@ -320,87 +247,65 @@ func (s *Sandbox) run(ctx context.Context) {
 	}
 }
 
-// load starts the built mod at path, replacing the running mod of the same
-// name once the new one starts.
+// load starts the built mod at path, or reports why it did not start. A
+// session that is ending reports nothing.
 func (s *Sandbox) load(ctx context.Context, path string) {
-	// Read the build; a failure leaves the running mod as it is.
-	name := filepath.Base(path)
+	slug := filepath.Base(path)
 	build, err := ReadBuild(os.DirFS(path))
 	if err == nil {
-		name = build.Manifest.GetSlug()
+		slug = build.Manifest.GetSlug()
+		err = s.replace(ctx, path, build)
 	}
-	fail := func(err error) {
-		if ctx.Err() != nil {
-			return
-		}
-		s.event(&control.HostEvent{Body: &control.HostEvent_Failed{Failed: &control.ModFailed{
-			Mod:   name,
-			Error: err.Error(),
-		}}})
+	if err != nil && ctx.Err() == nil {
+		s.host.failed(slug, err)
 	}
+}
+
+// replace starts the build at path and puts it in the place of the running mod
+// of the same name, or adds it. A build that fails to start leaves the running
+// mod as it was.
+func (s *Sandbox) replace(ctx context.Context, path string, build *Build) error {
+	// Admit the instance; a needed service without a provider refuses it.
+	guest, err := newGuest(s.host, path, build)
 	if err != nil {
-		fail(err)
-		return
+		return err
 	}
 
-	// Name the provider of each service it calls; a needed one missing
-	// refuses the mod before it starts.
-	if err := s.provide(path, build); err != nil {
-		fail(err)
-		return
-	}
-
-	// Drop this mod's earlier bots and world before the new instance
-	// starts, as the host clears an unloading mod, so it can take the same
-	// slots and finds only its own entities. Restore them if the new build
-	// fails, and keep the running instance as it is.
-	bots := s.roster.Take(name)
-	placed := s.world.Take(name)
-
-	// Load its module and start it in the world.
-	run, err := s.start(ctx, name, build)
+	// Clear the running instance's bots and entities before the new one
+	// starts, so it can take the same slots and finds only its own entities.
+	slug := guest.slug()
+	cleared := s.host.clear(slug)
+	started, err := s.start(ctx, guest, build)
 	if err != nil {
-		s.world.Restore(placed)
-		s.roster.Restore(bots)
-		fail(err)
-		return
+		s.host.restore(cleared)
+		return err
 	}
 
-	// Replace the running mod of the same name, or add it; the calls the
-	// old instance started end with it. The other mods then hear of the
-	// bots it added.
-	reloaded := false
-	for i, old := range s.mods {
-		if old.name == name {
-			if old.mod != nil {
-				_ = old.mod.Close(ctx)
-			}
-			s.mods[i], reloaded = run, true
+	// Replace the running mod; its started service calls end with it. The
+	// other mods then hear of the bots the new instance added.
+	old := s.find(slug)
+	if old == nil {
+		s.mods = append(s.mods, started)
+	} else {
+		if old.mod != nil {
+			_ = old.mod.Close(ctx)
 		}
+		*old = *started
 	}
-	if !reloaded {
-		s.mods = append(s.mods, run)
-	}
-	s.event(&control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: name, Reloaded: reloaded}}})
+	s.host.report(&control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: slug, Reloaded: old != nil}}})
 	s.announceAll(ctx)
+	return nil
 }
 
 // start loads build's module, starts it and gives it the world. A failure
-// takes back the bots the instance added and what it placed in the world.
-func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*running, error) {
-	// Choose the module: the mod's own, or the interpreter for its source.
+// clears what the instance placed.
+func (s *Sandbox) start(ctx context.Context, guest *guest, build *Build) (*running, error) {
+	// Load the mod's own module, or the interpreter for its source.
 	module, source, err := s.module(ctx, build)
 	if err != nil {
 		return nil, err
 	}
-
-	// Load it with the sandbox answering its host calls.
-	run := &running{name: name, calls: &serviceCalls{}, wants: &wasm.StartResult{}}
-	run.mod, err = Load(ctx, module, Options{
-		Calls:  func(call *wasm.Call) *wasm.Reply { return s.answer(build, run.calls, call) },
-		Output: &lines{write: func(line string) { s.log(name, line) }},
-		Cache:  s.cache,
-	})
+	mod, err := Load(ctx, module, Options{Calls: guest.answer, Output: &lines{write: guest.log}, Cache: s.cache})
 	if err != nil {
 		return nil, err
 	}
@@ -410,20 +315,20 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 	// during Start or World are announced after each returns, so join events
 	// are not nested in a host call. A build from before the report answers
 	// that it has no such method and keeps asking for its players.
-	err = run.mod.Deliver(ctx, "Start", &wasm.StartEvent{Args: s.config.Args, Source: source}, run.wants)
+	run := &running{guest: guest, mod: mod, wants: &wasm.StartResult{}}
+	err = mod.Deliver(ctx, "Start", &wasm.StartEvent{Args: s.config.Args, Source: source}, run.wants)
 	if err == nil {
 		s.announceTo(ctx, run)
 	}
 	if err == nil && s.config.Map != "" {
-		err = run.mod.Deliver(ctx, "World", &wasm.WorldEvent{Map: s.config.Map}, nil)
+		err = mod.Deliver(ctx, "World", &wasm.WorldEvent{Map: s.config.Map}, nil)
 		if err == nil {
 			s.announceTo(ctx, run)
 		}
 	}
 	if err != nil {
-		s.roster.Take(name)
-		s.world.Take(name)
-		_ = run.mod.Close(ctx)
+		s.host.clear(guest.slug())
+		_ = mod.Close(ctx)
 		return nil, err
 	}
 	return run, nil
@@ -479,7 +384,9 @@ func (s *Sandbox) command(ctx context.Context, line string) bool {
 func (s *Sandbox) frame(ctx context.Context, elapsed time.Duration) {
 	s.tick++
 	for _, mod := range s.mods {
-		s.endCalls(ctx, mod)
+		mod.guest.endServiceCalls(func(end *wasm.ServiceRepliedEvent) bool {
+			return s.deliver(ctx, mod, "ServiceReplied", end, nil)
+		})
 		if mod.wants.GetFrames() {
 			s.deliver(ctx, mod, "Frame", s.frameEvent(elapsed), nil)
 		}
@@ -488,7 +395,7 @@ func (s *Sandbox) frame(ctx context.Context, elapsed time.Duration) {
 
 // frameEvent is the Frame at the current tick, elapsed after the session began.
 func (s *Sandbox) frameEvent(elapsed time.Duration) *wasm.FrameEvent {
-	return &wasm.FrameEvent{Tick: s.tick, TimeSeconds: elapsed.Seconds(), Movement: s.roster.Movement()}
+	return &wasm.FrameEvent{Tick: s.tick, TimeSeconds: elapsed.Seconds(), Movement: s.host.roster.Movement()}
 }
 
 // announceTo tells one running instance about a roster it has not seen. It
@@ -497,7 +404,7 @@ func (s *Sandbox) announceTo(ctx context.Context, run *running) {
 	if run.mod == nil {
 		return
 	}
-	s.roster.Report(&run.heard, run.wants.GetJoins(), func(method string, event hostcall.Message) {
+	s.host.roster.Report(&run.heard, run.wants.GetJoins(), func(method string, event hostcall.Message) {
 		_ = run.mod.Deliver(ctx, method, event, nil)
 	})
 }
@@ -511,7 +418,7 @@ func (s *Sandbox) announceAll(ctx context.Context) {
 
 // deliver passes one event to a running mod and reports whether it handled
 // the event, reporting a failure as the host does.
-func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, request, response message) bool {
+func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, request, response hostcall.Message) bool {
 	// Skip a mod that stopped.
 	if mod.mod == nil {
 		return false
@@ -525,9 +432,9 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 	}
 	if ctx.Err() == nil {
 		if mod.mod == nil {
-			s.roster.Take(mod.name)
+			s.host.roster.Take(mod.guest.slug())
 		}
-		s.failed(mod.name, err)
+		s.host.failed(mod.guest.slug(), err)
 		s.announceAll(ctx)
 	}
 	return false
@@ -537,12 +444,12 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 // slow event is logged, as the host warns of it. A mod that traps or runs out
 // of time stops and waits for its next build, as the host's waits for a
 // player's restart.
-func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, request, response message) error {
+func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, request, response hostcall.Message) error {
 	// Deliver the event and log a slow one.
 	began := time.Now()
 	err := mod.mod.Deliver(ctx, method, request, response)
 	if took := time.Since(began); took >= slowEvent {
-		s.log(mod.name, "slow: "+method+" took "+strconv.FormatInt(took.Milliseconds(), 10)+" ms")
+		mod.guest.log("slow: " + method + " took " + strconv.FormatInt(took.Milliseconds(), 10) + " ms")
 	}
 
 	// An error from a closed instance stops the mod.
@@ -553,293 +460,11 @@ func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, requ
 	return err
 }
 
-// failed reports that mod failed with err.
-func (s *Sandbox) failed(mod string, err error) {
-	s.event(&control.HostEvent{Body: &control.HostEvent_Failed{Failed: &control.ModFailed{Mod: mod, Error: err.Error()}}})
-}
-
-// answer answers a host call from the mod manifest describes. It reports
-// what the player would see or what the server log would show, names the
-// stand-in player, keeps the player's settings, refuses service calls as a
-// host without extensions does, and answers the rest empty, as for a player
-// without a hero.
-func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wasm.Reply {
-	// Decode the requests the sandbox reports.
-	manifest := build.Manifest
-	mod := manifest.GetSlug()
-	switch call.GetMethod() {
-	case "Log":
-		request := &wasm.LogRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.log(mod, request.GetMessage())
-		}
-	case "Chat":
-		request := &effects.ChatRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.message(mod, request.GetPlayer(), control.MessageKind_MESSAGE_KIND_CHAT, "", request.GetText())
-		}
-	case "CenterText":
-		request := &effects.CenterTextRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.message(mod, request.GetPlayer(), control.MessageKind_MESSAGE_KIND_CENTER, "", request.GetText())
-		}
-	case "Announce":
-		request := &effects.AnnounceRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.message(mod, request.GetPlayer(), control.MessageKind_MESSAGE_KIND_ANNOUNCEMENT, request.GetTitle(), request.GetText())
-		}
-	case "ServerCommand":
-		request := &wasm.ServerCommandRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.log(mod, "server command: "+request.GetCommand())
-		}
-	case "Ui":
-		request := &ui.UiRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.event(&control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{
-				Mod:    mod,
-				Slot:   request.GetPlayer(),
-				Change: request.GetChange(),
-			}}})
-		}
-	case "PlayerSetting":
-		request := &settingspb.PlayerSettingRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			response, _ := (&settingspb.SettingResponse{Value: s.setting(manifest, request.GetPlayer(), request.GetKey())}).MarshalVT()
-			return &wasm.Reply{Response: response}
-		}
-	case "SetPlayerSetting":
-		request := &settingspb.SetPlayerSettingRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.setSetting(manifest, request.GetPlayer(), request.GetKey(), request.GetValue())
-		}
-	case "AddMetric":
-		request := &metricspb.AddMetricRequest{}
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			s.addMetric(manifest, request)
-		}
-	case "Handoff", "HandedOff", "PlayerHandoff", "PlayerHandedOff":
-		return s.handOff(mod, call)
-	case "ReadFile", "ReadFileBytes", "WriteFile":
-		return s.file(build, call)
-	case "CallService":
-		request := &wasm.ServiceCall{}
-		_ = request.UnmarshalVT(call.GetRequest())
-		if reply := s.callService(build, request); reply != nil {
-			return reply
-		}
-		return &wasm.Reply{Error: "this host provides no service " + request.GetService()}
-	case "StartServiceCall":
-		return s.startServiceCall(build, calls, call)
-	}
-	if reply := s.world.Answer(manifest, call); reply != nil {
-		return reply
-	}
-	if reply := s.roster.Answer(mod, call); reply != nil {
-		return reply
-	}
-	return &wasm.Reply{}
-}
-
-// handOff answers a call that sets or reads the handoff state of mod for the
-// game or the stand-in player. A bot's slot has none.
-func (s *Sandbox) handOff(mod string, call *wasm.Call) *wasm.Reply {
-	// Find the state the call names.
-	key := handoffKey{mod: mod}
-	var slot int32
-	var text string
-	sets := true
-	switch call.GetMethod() {
-	case "Handoff":
-		request := &wasm.HandoffRequest{}
-		if err := request.UnmarshalVT(call.GetRequest()); err != nil {
-			return &wasm.Reply{Error: "the Handoff request is malformed"}
-		}
-		text, slot = request.GetText(), player.GetPlayer()
-	case "PlayerHandoff":
-		request := &wasm.HandoffPlayerRequest{}
-		if err := request.UnmarshalVT(call.GetRequest()); err != nil {
-			return &wasm.Reply{Error: "the PlayerHandoff request is malformed"}
-		}
-		key.player, text, slot = true, request.GetText(), request.GetPlayer()
-	case "HandedOff":
-		sets, slot = false, player.GetPlayer()
-	case "PlayerHandedOff":
-		request := &players.PlayerRequest{}
-		if err := request.UnmarshalVT(call.GetRequest()); err != nil {
-			return &wasm.Reply{Error: "the PlayerHandedOff request is malformed"}
-		}
-		key.player, sets, slot = true, false, request.GetPlayer()
-	}
-
-	// Set or read it, as a server does for one player.
-	if sets {
-		if len(text) > handoffLimit {
-			return &wasm.Reply{Error: "handoff state is limited to 64 KiB"}
-		}
-		if slot != player.GetPlayer() {
-			return &wasm.Reply{}
-		}
-		if s.handoff == nil {
-			s.handoff = map[handoffKey]string{}
-		}
-		if text == "" {
-			delete(s.handoff, key)
-		} else {
-			s.handoff[key] = text
-		}
-		return &wasm.Reply{}
-	}
-	response := &wasm.HandedOffResponse{}
-	if slot == player.GetPlayer() {
-		response.Text = s.handoff[key]
-	}
-	data, _ := response.MarshalVT()
-	return &wasm.Reply{Response: data}
-}
-
-// file answers a call that reads or writes one of build's files, kept in a
-// directory named by its slug.
-func (s *Sandbox) file(build *Build, call *wasm.Call) *wasm.Reply {
-	// Find the mod's files.
-	mod := &files.Mod{Data: build.Data}
-	if s.config.Files != "" {
-		mod.Written = filepath.Join(s.config.Files, build.Manifest.GetSlug())
-	}
-
-	// Write the file, or read it and leave its contents unset when it is missing.
-	if call.GetMethod() == "WriteFile" {
-		request := &wasm.WriteFileRequest{}
-		if err := request.UnmarshalVT(call.GetRequest()); err != nil {
-			return &wasm.Reply{Error: "the WriteFile request is malformed"}
-		}
-		if err := mod.Write(request.GetPath(), request.GetText()); err != nil {
-			return &wasm.Reply{Error: err.Error()}
-		}
-		return &wasm.Reply{}
-	}
-	request := &wasm.ReadFileRequest{}
-	if err := request.UnmarshalVT(call.GetRequest()); err != nil {
-		return &wasm.Reply{Error: "the ReadFile request is malformed"}
-	}
-	text, found, err := mod.Read(request.GetPath())
-	if err != nil {
-		return &wasm.Reply{Error: err.Error()}
-	}
-	var data []byte
-	if call.GetMethod() == "ReadFileBytes" {
-		response := &wasm.ReadFileBytesResponse{}
-		if found {
-			response.Data = []byte(text)
-		}
-		data, _ = response.MarshalVT()
-	} else {
-		response := &wasm.ReadFileResponse{}
-		if found {
-			response.Text = &text
-		}
-		data, _ = response.MarshalVT()
-	}
-	return &wasm.Reply{Response: data}
-}
-
-// message reports a message mod showed the player in slot.
-func (s *Sandbox) message(mod string, slot int32, kind control.MessageKind, title, text string) {
-	s.event(&control.HostEvent{Body: &control.HostEvent_Message{Message: &control.PlayerMessage{
-		Mod:   mod,
-		Slot:  slot,
-		Kind:  kind,
-		Title: title,
-		Text:  text,
-	}}})
-}
-
-// setting returns the player's value of a setting manifest declares: the
-// kept value while the setting accepts it, or its default. An undeclared
-// setting reads empty.
-func (s *Sandbox) setting(manifest *wasm.Manifest, slot int32, key string) string {
-	declared := settings.Find(manifest, key)
-	if declared == nil {
-		return ""
-	}
-	if slot == player.GetPlayer() {
-		if kept, ok := s.settings.Value(manifest.GetSlug(), player.GetSteamId(), key); ok {
-			if value, ok := settings.Canonical(declared, kept); ok {
-				return value
-			}
-		}
-	}
-	return settings.Default(declared)
-}
-
-// setSetting keeps the player's new value of a setting manifest declares,
-// logging a value the setting refuses.
-func (s *Sandbox) setSetting(manifest *wasm.Manifest, slot int32, key, value string) {
-	// Accept only a value of a declared setting.
-	mod := manifest.GetSlug()
-	declared := settings.Find(manifest, key)
-	if declared == nil {
-		s.log(mod, "mod.json declares no setting "+key)
-		return
-	}
-	canonical, ok := settings.Canonical(declared, value)
-	if !ok {
-		s.log(mod, value+" is not a value of "+declared.GetLabel())
-		return
-	}
-
-	// Keep it for the stand-in player; another slot is a bot's.
-	if slot != player.GetPlayer() {
-		return
-	}
-	if err := s.settings.Store(mod, player.GetSteamId(), key, canonical); err != nil {
-		s.log(mod, "settings: "+err.Error())
-	}
-}
-
-// addMetric adds to the stand-in player's total of a metric manifest
-// declares, logging a call the declaration refuses.
-func (s *Sandbox) addMetric(manifest *wasm.Manifest, request *metricspb.AddMetricRequest) {
-	// Count only a declared metric and label.
-	mod := manifest.GetSlug()
-	declared := metrics.Find(manifest, request.GetName())
-	if declared == nil {
-		s.log(mod, "mod.json declares no metric "+request.GetName())
-		return
-	}
-	if !metrics.Labeled(declared, request.GetLabel()) {
-		s.log(mod, request.GetLabel()+" is not a label of metric "+request.GetName())
-		return
-	}
-
-	// Keep it for the stand-in player; another slot is a bot's.
-	if request.GetPlayer() != player.GetPlayer() {
-		return
-	}
-	if s.tallies[mod] == nil {
-		s.tallies[mod] = &metrics.Tally{}
-	}
-	s.tallies[mod].Add(declared, request.GetLabel(), request.GetValue())
-}
-
-// log reports one line the mod logged.
-func (s *Sandbox) log(mod, text string) {
-	s.event(&control.HostEvent{Body: &control.HostEvent_Log{Log: &control.ModLog{Mod: mod, Text: text}}})
-}
-
-// event reports one event.
-func (s *Sandbox) event(event *control.HostEvent) {
-	s.config.Events(event)
-}
-
-// close stops every mod and frees the compiled modules.
+// close reports the player's metrics as the mods stop, as a server does when
+// the player leaves, then stops every mod and frees the compiled modules.
 func (s *Sandbox) close() {
-	// Report the player's metrics as the mods stop, as a server does when
-	// the player leaves.
 	for _, mod := range s.mods {
-		if tally := s.tallies[mod.name]; tally != nil {
-			s.log(mod.name, "metrics for "+strconv.FormatUint(player.GetSteamId(), 10)+": "+tally.Text())
-		}
+		s.host.reportMetrics(mod.guest.slug())
 	}
 	ctx := context.Background()
 	for _, mod := range s.mods {
