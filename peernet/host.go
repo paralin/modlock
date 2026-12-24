@@ -96,6 +96,8 @@ type hosting struct {
 	sessions *srpc.Server
 	// controllers binds each guest's controllers to their slot.
 	controllers *controllers.Hub
+	// streams limits the streams each guest holds.
+	streams guestStreams
 }
 
 // GetControllerInfo identifies the hosted session.
@@ -125,15 +127,25 @@ func (h *hosting) HandleDirective(_ context.Context, inst directive.Instance) ([
 
 // HandleMountedStream serves a session stream's call, and forwards a guest
 // whose game stream names the session to the server until the guest or the
-// session ends, closing any other stream. Each stream holds the guest's link
-// while it is served.
+// session ends, closing any other stream and any past the guest's limit. Each
+// stream holds the guest's link while it is served.
 func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStream) error {
+	// Count the stream against its guest's limit.
+	done, ok := h.streams.take(mounted.GetPeerID().String())
+	if !ok {
+		mounted.GetStream().Close()
+		return errors.New("the guest holds too many streams")
+	}
+
 	// Serve a session call, which checks the join code, or a controller feed,
 	// which feeds only the slot of the guest's own game stream.
 	if id := mounted.GetProtocolID(); id == SessionProtocolID || id == controllers.FeedProtocolID {
 		go func() {
+			defer done()
 			defer h.holdLink(mounted.GetPeerID())()
-			h.sessions.HandleStream(withPeer(h.ctx, mounted.GetPeerID()), mounted.GetStream())
+			strm := &progressStream{Stream: mounted.GetStream(), quiet: contentQuiet}
+			defer strm.Close()
+			h.sessions.HandleStream(withPeer(h.ctx, mounted.GetPeerID()), strm)
 		}()
 		return nil
 	}
@@ -141,12 +153,14 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 	// Take the guest's game stream.
 	messages, ok := mounted.GetStream().(stream.MessageStream)
 	if !ok {
+		done()
 		mounted.GetStream().Close()
 		return errors.New("the game stream carries no messages")
 	}
 	guest := mounted.GetPeerID().String()
 	go func() {
 		// Hold the peer's link while this game stream runs.
+		defer done()
 		defer h.holdLink(mounted.GetPeerID())()
 
 		// Refuse a guest without the join code.
@@ -270,7 +284,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	// Answer guests, sending each change in order, and feed the host's own
 	// player from this PC's controllers.
 	events <- &HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}}
-	guests := &sessionServer{session: code.Session, mods: start.GetStart().GetMods(), screens: screens, chat: chat, controllers: hub}
+	guests := &sessionServer{session: code.Session, content: contentShare{mods: start.GetStart().GetMods()}, screens: screens, chat: chat, controllers: hub}
 	h, err := s.newHosting(ctx, int(port), guests, queue)
 	if err != nil {
 		return err
@@ -362,8 +376,8 @@ func (s *Service) newHosting(ctx context.Context, port int, guests *sessionServe
 type sessionServer struct {
 	// session is the join code's secret.
 	session uint64
-	// mods are the directories of the built mods the server runs.
-	mods []string
+	// content shares the content of the built mods the server runs.
+	content contentShare
 	// screens holds every player's screen.
 	screens *session.Screens
 	// chat holds the newest lines said.
@@ -427,17 +441,19 @@ func (s *sessionServer) Watch(req *WatchRequest, strm SRPCSession_WatchStream) e
 // largest message a stream takes.
 const contentPart = 1 << 20
 
-// Content streams the hosted mods' content addons, read from their build
-// directories on each call so a guest gets the newest build.
+// Content streams the hosted mods' content addons. Each call checks the build
+// directories, so a guest gets the newest build, and guests who read one build
+// at once share one copy in memory.
 func (s *sessionServer) Content(req *ContentRequest, strm SRPCSession_ContentStream) error {
 	// Refuse a guest without the join code.
 	if req.GetSession() != s.session {
 		return errors.New("the join code names another session")
 	}
-	files, err := session.ReadContent(s.mods)
+	files, release, err := s.content.take()
 	if err != nil {
 		return err
 	}
+	defer release()
 	return sendContent(files, strm.Send)
 }
 

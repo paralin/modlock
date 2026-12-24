@@ -41,7 +41,7 @@ func TestSessionServesContentAndPresence(t *testing.T) {
 	const code, guest = 7, 76561198000000002
 	screens := session.NewScreens(0)
 	mux := srpc.NewMux()
-	server := &sessionServer{session: code, mods: []string{mod}, screens: screens, chat: session.NewChat()}
+	server := &sessionServer{session: code, content: contentShare{mods: []string{mod}}, screens: screens, chat: session.NewChat()}
 	if err := SRPCRegisterSession(mux, server); err != nil {
 		t.Fatal(err)
 	}
