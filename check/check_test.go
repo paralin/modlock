@@ -103,8 +103,8 @@ func TestMap(t *testing.T) {
 // an absolute path, a stock path, and a stock map.
 func TestContentName(t *testing.T) {
 	for name, addon := range map[string]string{
-		"panorama/layout/arena-0123abcd/hud.vxml_c": "arena-0123abcd",
-		"models/arena-0123abcd/pawn.vmdl_c":         "arena-0123abcd",
+		"panorama/layout/arena-0123abcd/hud.vxml_c":     "arena-0123abcd",
+		"models/arena-0123abcd/pawn.vmdl_c":             "arena-0123abcd",
 		"materials/arena-0.1.0/a/b.vmat_c":              "arena-0.1.0",
 		"shaders/vfx/arena-0123abcd/cloud_pc_50_ps.vcs": "arena-0123abcd",
 		"maps/hl_arena.vpk":                             "",

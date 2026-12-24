@@ -42,7 +42,7 @@ func Slug(slug string) error {
 
 // Mod checks the built mod in dist and returns its manifest.
 func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
-	// Read the build and check its manifest.
+	// Read the build, then check its version, its map and its client content.
 	build, err := sandbox.ReadBuild(dist)
 	if err != nil {
 		return nil, err
@@ -60,17 +60,12 @@ func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
 	if err := Content(dist, Addon(m)); err != nil {
 		return nil, err
 	}
-	if err := settings.Validate(m); err != nil {
-		return nil, err
-	}
-	if err := metrics.Validate(m); err != nil {
-		return nil, err
-	}
-	if err := boards.Validate(m); err != nil {
-		return nil, err
-	}
-	if err := persist.Validate(m); err != nil {
-		return nil, err
+
+	// Check what the manifest declares, and the translations.
+	for _, validate := range []func(*wasm.Manifest) error{settings.Validate, metrics.Validate, boards.Validate, persist.Validate} {
+		if err := validate(m); err != nil {
+			return nil, err
+		}
 	}
 	if err := Locales(dist); err != nil {
 		return nil, err

@@ -41,7 +41,10 @@ func MapName(name string) error {
 	if name == "" || strings.HasPrefix(name, ModMapPrefix) || slices.Contains(StockMaps, name) {
 		return nil
 	}
-	return errors.Errorf("mod.json's map %q is not a Deadlock map; name the mod's own map %s<name> and put it in %s/%s<name>.vpk", name, ModMapPrefix, MapsDir, ModMapPrefix)
+	return errors.Errorf(
+		"mod.json's map %q is not a Deadlock map; name the mod's own map %s<name> and put it in %s/%s<name>.vpk",
+		name, ModMapPrefix, MapsDir, ModMapPrefix,
+	)
 }
 
 // Map checks that the built mod in dist plays a map every player has: a stock
@@ -62,10 +65,10 @@ const MaterialsDir = "materials"
 
 // ShadersDir is the built mod's directory of compiled shaders, mounted flat
 // beneath shaderVFXDir.
-const (
-	ShadersDir   = "shaders"
-	shaderVFXDir = "vfx"
-)
+const ShadersDir = "shaders"
+
+// shaderVFXDir is the directory inside ShadersDir the game loads shaders from.
+const shaderVFXDir = "vfx"
 
 // AssetDirs are the built mod's directories of compiled game resources that
 // its content addon carries beside the Panorama content, each under the
@@ -219,10 +222,13 @@ func AddonSlug(addon string) (string, bool) {
 // ContentAddon reports whether manifest's content_addon is empty or names an
 // addon of its own mod: its slug and an eight digit digest.
 func ContentAddon(manifest *wasm.Manifest) error {
+	// A mod without client content names none.
 	addon := manifest.GetContentAddon()
 	if addon == "" {
 		return nil
 	}
+
+	// The addon is the slug and the digest AddonName gives.
 	digest, ok := strings.CutPrefix(addon, manifest.GetSlug()+"-")
 	if !ok || !addonDigestPattern.MatchString(digest) {
 		return errors.Errorf("mod.json's content addon %q must be the slug %q and eight hex digits", addon, manifest.GetSlug())
@@ -306,27 +312,37 @@ func Content(dist fs.FS, addon string) error {
 			if err != nil || entry.IsDir() {
 				return err
 			}
-			// The played map's files are Map's to check; the maps directory
-			// otherwise holds only the mod's own scene maps.
-			if MapArchive(name) {
-				return nil
-			}
-			got, err := ContentName(name)
-			if dir == MapsDir {
-				if err == nil && slug != "" && got == SceneMaps(slug) {
-					return nil
-				}
-				return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
-			}
-			shaderPrefixed := dir == ShadersDir && ShaderPrefixed(got, slug)
-			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {
-				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
-			}
-			return nil
+			return contentFile(dir, name, addon, slug)
 		})
 		if err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// contentFile checks that the file name in dir belongs to the content addon
+// addon of the mod slug.
+func contentFile(dir, name, addon, slug string) error {
+	// The played map's files are Map's to check; the maps directory otherwise
+	// holds only the mod's own scene maps.
+	if MapArchive(name) {
+		return nil
+	}
+	got, err := ContentName(name)
+	if dir == MapsDir {
+		if err == nil && slug != "" && got == SceneMaps(slug) {
+			return nil
+		}
+		return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
+	}
+
+	// A compiled asset may lie under the slug in place of the addon, and a
+	// shader carries the slug in its name.
+	sluggedAsset := dir != ContentDir && slug != "" && got == slug
+	sluggedShader := dir == ShadersDir && ShaderPrefixed(got, slug)
+	if err != nil || (got != addon && !sluggedAsset && !sluggedShader) {
+		return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
 	}
 	return nil
 }

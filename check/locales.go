@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -30,8 +30,12 @@ const (
 )
 
 var (
-	localeTagPattern   = regexp.MustCompile(`^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$`)
-	localeKeyPattern   = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,127}$`)
+	// localeTagPattern matches a canonical locale tag: a language, then an
+	// optional script and an optional region.
+	localeTagPattern = regexp.MustCompile(`^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$`)
+	// localeKeyPattern matches a translation key.
+	localeKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,127}$`)
+	// placeholderPattern matches {name} and {s:name}.
 	placeholderPattern = regexp.MustCompile(`\{(?:s:)?([a-zA-Z0-9_.-]+)\}`)
 )
 
@@ -75,6 +79,7 @@ var steamLanguageTags = map[string]string{
 // "spanish", "latam", "pt_br", or "zh-hans") into a canonical BCP-47 tag, or
 // returns "" when raw is not a valid language tag.
 func NormalizeLocale(raw string) string {
+	// Take the tag of a Steam language name.
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || len(trimmed) > 32 {
 		return ""
@@ -86,7 +91,7 @@ func NormalizeLocale(raw string) string {
 
 	// Canonicalize subtag casing: lang (lower), Script (Title), REGION (UPPER).
 	parts := strings.Split(strings.ReplaceAll(trimmed, "_", "-"), "-")
-	if len(parts) == 0 || len(parts) > 3 {
+	if len(parts) > 3 {
 		return ""
 	}
 	parts[0] = strings.ToLower(parts[0])
@@ -129,27 +134,19 @@ func LocaleKey(key string) error {
 // Placeholders returns the sorted unique placeholder names referenced in text,
 // recognizing both {name} and {s:name}.
 func Placeholders(text string) []string {
-	matches := placeholderPattern.FindAllStringSubmatch(text, -1)
-	if len(matches) == 0 {
-		return nil
+	var names []string
+	for _, match := range placeholderPattern.FindAllStringSubmatch(text, -1) {
+		names = append(names, match[1])
 	}
-	seen := make(map[string]struct{}, len(matches))
-	out := make([]string, 0, len(matches))
-	for _, match := range matches {
-		name := match[1]
-		if _, ok := seen[name]; ok {
-			continue
-		}
-		seen[name] = struct{}{}
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // ParseLocaleCatalog decodes one UTF-8 JSON object mapping translation keys to
 // string templates.
 func ParseLocaleCatalog(data []byte) (map[string]string, error) {
+	// Open the object. Tokens are read one by one, since a decoded map would
+	// hide a key given twice.
 	if !utf8.Valid(data) {
 		return nil, errors.New("must be valid UTF-8")
 	}
@@ -162,17 +159,11 @@ func ParseLocaleCatalog(data []byte) (map[string]string, error) {
 		return nil, errors.New("must be a JSON object mapping keys to strings")
 	}
 
+	// Read each key and its string.
 	entries := make(map[string]string)
 	for dec.More() {
-		keyTok, err := dec.Token()
+		key, err := readLocaleKey(dec)
 		if err != nil {
-			return nil, errors.Wrap(err, "parse JSON key")
-		}
-		key, ok := keyTok.(string)
-		if !ok {
-			return nil, errors.New("JSON object key must be a string")
-		}
-		if err := LocaleKey(key); err != nil {
 			return nil, err
 		}
 		if _, dup := entries[key]; dup {
@@ -188,6 +179,8 @@ func ParseLocaleCatalog(data []byte) (map[string]string, error) {
 		}
 		entries[key] = val
 	}
+
+	// Nothing may follow the object.
 	if _, err := dec.Token(); err != nil {
 		return nil, errors.Wrap(err, "parse closing '}'")
 	}
@@ -197,9 +190,23 @@ func ParseLocaleCatalog(data []byte) (map[string]string, error) {
 	return entries, nil
 }
 
+// readLocaleKey reads the next key of the object dec is in.
+func readLocaleKey(dec *json.Decoder) (string, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return "", errors.Wrap(err, "parse JSON key")
+	}
+	key, ok := tok.(string)
+	if !ok {
+		return "", errors.New("JSON object key must be a string")
+	}
+	return key, LocaleKey(key)
+}
+
 // LoadLocales reads and validates all locales/*.json catalogs under dist.
 // When dist has no locales directory, it returns nil, nil.
 func LoadLocales(dist fs.FS) (map[string]map[string]string, error) {
+	// List the catalogs.
 	entries, err := fs.ReadDir(dist, LocalesDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -208,9 +215,11 @@ func LoadLocales(dist fs.FS) (map[string]map[string]string, error) {
 		return nil, errors.Wrap(err, "read locales")
 	}
 
+	// Read each one, but for hidden files.
 	catalogs := make(map[string]map[string]string, len(entries))
 	var total int64
 	for _, entry := range entries {
+		// Take its tag from its name.
 		name := entry.Name()
 		if strings.HasPrefix(name, ".") {
 			continue
@@ -226,6 +235,7 @@ func LoadLocales(dist fs.FS) (map[string]map[string]string, error) {
 			return nil, errors.Wrapf(err, "%s/%s", LocalesDir, name)
 		}
 
+		// Read it within the limits on one file and on all of them.
 		data, err := fs.ReadFile(dist, path.Join(LocalesDir, name))
 		if err != nil {
 			return nil, errors.Wrapf(err, "read %s/%s", LocalesDir, name)
@@ -238,6 +248,7 @@ func LoadLocales(dist fs.FS) (map[string]map[string]string, error) {
 			return nil, errors.Errorf("%s exceeds the %d byte total limit", LocalesDir, MaxLocalesTotalBytes)
 		}
 
+		// Parse it.
 		catalog, err := ParseLocaleCatalog(data)
 		if err != nil {
 			return nil, errors.Wrapf(err, "%s/%s", LocalesDir, name)
@@ -261,10 +272,14 @@ const (
 
 // LocaleFinding is one diagnostic comparing a target locale against en.json.
 type LocaleFinding struct {
-	Locale string            `json:"locale"`
-	Key    string            `json:"key"`
-	Kind   LocaleFindingKind `json:"kind"`
-	Detail string            `json:"detail,omitempty"`
+	// Locale is the target locale's tag.
+	Locale string `json:"locale"`
+	// Key is the translation key.
+	Key string `json:"key"`
+	// Kind is how the two differ.
+	Kind LocaleFindingKind `json:"kind"`
+	// Detail says what each holds, for a placeholder mismatch.
+	Detail string `json:"detail,omitempty"`
 }
 
 // CompareLocales compares every non-"en" catalog against "en" in deterministic
@@ -274,59 +289,42 @@ func CompareLocales(catalogs map[string]map[string]string) []LocaleFinding {
 	if !ok {
 		return nil
 	}
-
-	tags := make([]string, 0, len(catalogs))
-	for tag := range catalogs {
-		if tag != "en" {
-			tags = append(tags, tag)
-		}
-	}
-	sort.Strings(tags)
-
-	baseKeys := make([]string, 0, len(base))
-	for k := range base {
-		baseKeys = append(baseKeys, k)
-	}
-	sort.Strings(baseKeys)
-
 	var findings []LocaleFinding
-	for _, tag := range tags {
-		target := catalogs[tag]
-		for _, key := range baseKeys {
-			val, present := target[key]
-			if !present {
-				findings = append(findings, LocaleFinding{
-					Locale: tag,
-					Key:    key,
-					Kind:   LocaleFindingMissing,
-				})
-				continue
-			}
-			wantVars := Placeholders(base[key])
-			gotVars := Placeholders(val)
-			if !slices.Equal(wantVars, gotVars) {
-				findings = append(findings, LocaleFinding{
-					Locale: tag,
-					Key:    key,
-					Kind:   LocaleFindingPlaceholderMismatch,
-					Detail: "en has {" + strings.Join(wantVars, ", ") + "}, " + tag + " has {" + strings.Join(gotVars, ", ") + "}",
-				})
-			}
+	keys := slices.Sorted(maps.Keys(base))
+	for _, tag := range slices.Sorted(maps.Keys(catalogs)) {
+		if tag != "en" {
+			findings = append(findings, compareLocale(tag, base, catalogs[tag], keys)...)
 		}
+	}
+	return findings
+}
 
-		extraKeys := make([]string, 0)
-		for key := range target {
-			if _, ok := base[key]; !ok {
-				extraKeys = append(extraKeys, key)
-			}
+// compareLocale compares the catalog target of the locale tag against base,
+// whose sorted keys are keys.
+func compareLocale(tag string, base, target map[string]string, keys []string) []LocaleFinding {
+	// Find the keys it lacks or fills with other placeholders.
+	var findings []LocaleFinding
+	for _, key := range keys {
+		val, present := target[key]
+		if !present {
+			findings = append(findings, LocaleFinding{Locale: tag, Key: key, Kind: LocaleFindingMissing})
+			continue
 		}
-		sort.Strings(extraKeys)
-		for _, key := range extraKeys {
+		wantVars, gotVars := Placeholders(base[key]), Placeholders(val)
+		if !slices.Equal(wantVars, gotVars) {
 			findings = append(findings, LocaleFinding{
 				Locale: tag,
 				Key:    key,
-				Kind:   LocaleFindingExtra,
+				Kind:   LocaleFindingPlaceholderMismatch,
+				Detail: "en has {" + strings.Join(wantVars, ", ") + "}, " + tag + " has {" + strings.Join(gotVars, ", ") + "}",
 			})
+		}
+	}
+
+	// Find the keys only it has.
+	for _, key := range slices.Sorted(maps.Keys(target)) {
+		if _, ok := base[key]; !ok {
+			findings = append(findings, LocaleFinding{Locale: tag, Key: key, Kind: LocaleFindingExtra})
 		}
 	}
 	return findings
