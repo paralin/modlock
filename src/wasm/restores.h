@@ -76,6 +76,9 @@ class Restores final : public Module, public RestoresCalls {
   bool ApplyVitals(const HeroRestore::Sample& sample, const RestoreTarget& target);
   bool ApplyPose(const HeroRestore::Sample& sample, const RestoreTarget& target);
 
+  // Refuse logs why one step of a hero restore failed, and returns false.
+  bool Refuse(std::string_view step, const std::string& error);
+
   GameServices& services_;
   Roster& players_;
   World& world_;

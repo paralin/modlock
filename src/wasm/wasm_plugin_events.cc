@@ -215,11 +215,11 @@ void WasmPlugin::DeliverServiceReplies() {
     const auto delivered = std::chrono::steady_clock::now();
     static_cast<void>(mod_.ServiceReplied(replied));
     if (replied.payload().size() > kLargeReply) {
-      std::cerr << std::format(
-          "[modlock] delivered a {} KiB service reply in {:.1f} ms\n",
-          replied.payload().size() >> 10,
-          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - delivered)
-              .count());
+      log_->Line(name_, std::format("took a {} KiB service reply in {:.1f} ms",
+                                    replied.payload().size() >> 10,
+                                    std::chrono::duration<double, std::milli>(
+                                        std::chrono::steady_clock::now() - delivered)
+                                        .count()));
     }
   }
 }

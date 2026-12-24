@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -12,6 +13,7 @@
 #include "modlock/wasm_host.h"
 #include "modlock/wasm_settings.h"
 #include "wasm/game.h"
+#include "wasm/mod_log.h"
 #include "wasm/runtime.h"
 #include "wasm/ui_documents.h"
 
@@ -76,6 +78,19 @@ struct Mods {
   // counts their changes.
   std::map<int32_t, std::string> languages;
   uint64_t languages_revision = 0;
+
+  // logs holds the log of each build that ran, by slug.
+  std::map<std::string, std::shared_ptr<ModLog>, std::less<>> logs;
+
+  // Log returns the log every instance of the build named slug writes to. It
+  // stays for the host's life, so loading a mod again earns it no new budget.
+  std::shared_ptr<ModLog> Log(const std::string& slug) {
+    auto& log = logs[slug];
+    if (!log) {
+      log = std::make_shared<ModLog>();
+    }
+    return log;
+  }
 
   // Language returns slot's effective normalized BCP-47 language tag ("en"
   // when none has been reported).

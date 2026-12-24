@@ -57,6 +57,7 @@
 #include "wasm/input.h"
 #include "wasm/input_changes.h"
 #include "wasm/match.h"
+#include "wasm/mod_log.h"
 #include "wasm/modifier_holds.h"
 #include "wasm/module.h"
 #include "wasm/projectiles.h"
@@ -93,6 +94,11 @@ class GameServices {
   // the engine starts its first world the console is not ready, so commands
   // wait and run in order when WorldStarting reports it.
   std::expected<void, std::string> ServerCommand(std::string command);
+
+  // Report logs why the host could not do part of what a mod asked, such as a
+  // hook the game lacks, under source. The mods share one budget for these
+  // lines, since a mod may ask on every frame.
+  void Report(std::string_view source, std::string_view error);
 
   // WorldStarting runs the waiting console commands before a world's map
   // spawns.
@@ -286,6 +292,9 @@ class GameServices {
 
  private:
   friend class Game;
+
+  // reports_ bounds what Report logs.
+  ModLog reports_;
 
   // FieldKey names one schema field as class and field.
   using FieldKey = std::pair<std::string, std::string>;

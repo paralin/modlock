@@ -16,6 +16,7 @@
 #include "modlock/wasm_host.h"
 #include "wasm/files.h"
 #include "wasm/instance.h"
+#include "wasm/mod_log.h"
 #include "wasm/runtime.h"
 
 namespace modlock::wasm {
@@ -46,10 +47,10 @@ class Worker {
   using ModuleSource = std::function<std::expected<std::vector<uint8_t>, std::string>()>;
 
   // Worker starts a thread that loads the module from module, compiled in
-  // runtime, and evaluates the file script of files. name labels its log
-  // lines. runtime must outlive it.
+  // runtime, and evaluates the file script of files. Its lines go to log, the
+  // mod's own, under name. runtime must outlive it.
   Worker(Runtime& runtime, ModuleSource module, std::string script, ModFiles files,
-         std::string name);
+         std::string name, std::shared_ptr<ModLog> log);
 
   // The destructor stops the request running within one epoch tick and
   // refuses the requests still waiting. A worker still reading its files or
@@ -89,6 +90,7 @@ class Worker {
   // script's answer. It returns false when the request ended the store.
   bool Answer(Instance& instance, Request request, uint64_t number, std::stop_token stop);
 
+  // Log writes one line to the mod's log under the worker's name.
   void Log(const std::string& text) const;
   void Fail(const std::string& failure, bool trapped);
 
@@ -97,6 +99,7 @@ class Worker {
   const std::string script_;
   const ModFiles files_;
   const std::string name_;
+  const std::shared_ptr<ModLog> log_;
 
   // mu_ guards queue_, failure_ and trapped_. A failed worker answers every
   // request with failure_; trapped_ says it failed on a request rather than

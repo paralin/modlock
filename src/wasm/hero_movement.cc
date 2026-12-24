@@ -311,7 +311,7 @@ std::expected<void, std::string> HeroMovement::WatchMovement(
   }
   // A sample without its command still serves, so a missing hook is logged.
   if (auto steps = services_.Steps(); !steps) {
-    std::cerr << "mod movement: " << steps.error() << '\n';
+    services_.Report("mod movement", steps.error());
   }
   return {};
 }

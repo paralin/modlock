@@ -1,7 +1,6 @@
 //go:build deps_only
 
 #include <array>
-#include <iostream>
 #include <optional>
 #include <string_view>
 
@@ -338,7 +337,7 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
                            ? services_.ViewOrigins(controller->first)
                            : std::expected<void, std::string>(std::unexpected(controller.error()));
   if (!origins) {
-    std::cerr << "entity camera visibility: " << origins.error() << '\n';
+    services_.Report("entity camera visibility", origins.error());
   }
   response.set_entity(view->camera);
   return response;

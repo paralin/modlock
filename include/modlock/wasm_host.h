@@ -67,7 +67,8 @@ class MODLOCK_API WasmHostObserver {
   // newest build a reload brought, which path names.
   virtual void Started(std::string_view mod, const std::filesystem::path& path, bool reloaded) = 0;
 
-  // Logged carries one line the mod logged.
+  // Logged carries one line the mod logged, cut to 16 KiB. A mod that logs
+  // more than the server's log keeps has lines left out here too.
   virtual void Logged(std::string_view mod, std::string_view text) = 0;
 
   // Failed reports a mod that stopped, or whose restart failed. A reload that

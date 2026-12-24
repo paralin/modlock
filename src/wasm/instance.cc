@@ -89,12 +89,23 @@ std::optional<std::span<uint8_t>> CallerBytes(wasmtime::Caller& caller, uint32_t
   return Bytes(memory->data(caller.context()), data, size);
 }
 
+// PrintBytes is the WASI callback that hands the Print at data what a mod wrote
+// to standard output, or to standard error when Error is true. It reports every
+// byte written, since a mod whose output is left out runs on.
+template <bool Error>
+ptrdiff_t PrintBytes(void* data, const unsigned char* bytes, size_t size) {
+  (*static_cast<const Instance::Print*>(data))(
+      Error, std::string_view(reinterpret_cast<const char*>(bytes), size));
+  return static_cast<ptrdiff_t>(size);
+}
+
 }  // namespace
 
-Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
+Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call, Print print)
     : runtime_(runtime),
       limits_(limits),
       host_call_(std::move(host_call)),
+      print_(std::move(print)),
       store_(runtime.Engine()) {
   // Bound linear memory, table elements, instances, tables and memories so a
   // mod cannot exceed limits_.memory_bytes via multiple linear memories or
@@ -124,8 +135,10 @@ Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
 Instance::~Instance() = default;
 
 std::expected<std::unique_ptr<Instance>, std::string> Instance::Load(
-    Runtime& runtime, std::span<const uint8_t> module, const Limits& limits, HostCall host_call) {
-  std::unique_ptr<Instance> instance(new Instance(runtime, limits, std::move(host_call)));
+    Runtime& runtime, std::span<const uint8_t> module, const Limits& limits, HostCall host_call,
+    Print print) {
+  std::unique_ptr<Instance> instance(
+      new Instance(runtime, limits, std::move(host_call), std::move(print)));
   if (auto instantiated = instance->Instantiate(module); !instantiated) {
     return std::unexpected(instantiated.error());
   }
@@ -142,8 +155,13 @@ std::expected<void, std::string> Instance::Instantiate(std::span<const uint8_t> 
 
   // Give the mod standard output and error and nothing else from WASI.
   wasmtime::WasiConfig wasi;
-  wasi.inherit_stdout();
-  wasi.inherit_stderr();
+  if (print_) {
+    wasi_config_set_stdout_custom(wasi.capi(), PrintBytes<false>, &print_, nullptr);
+    wasi_config_set_stderr_custom(wasi.capi(), PrintBytes<true>, &print_, nullptr);
+  } else {
+    wasi.inherit_stdout();
+    wasi.inherit_stderr();
+  }
   if (auto set = store_.context().set_wasi(std::move(wasi)); !set) {
     return std::unexpected("cannot configure WASI: " + set.err().message());
   }

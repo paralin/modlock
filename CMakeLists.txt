@@ -290,6 +290,7 @@ add_library(modlock_sdk SHARED
   src/wasm/combat_queue.cc
   src/wasm/definition_tuning.cc
   src/wasm/handoff_state.cc
+  src/wasm/mod_log.cc
   src/wasm/mods.cc
   src/wasm/plugin_game.cc
   src/wasm/restart_offer.cc
@@ -761,6 +762,7 @@ if(BUILD_TESTING)
     tests/step_module_test.cc
     tests/wasm_host_test.cc
     tests/wasm_instance_test.cc
+    tests/wasm_mod_log_test.cc
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
@@ -769,6 +771,7 @@ if(BUILD_TESTING)
     src/wasm/attendance.cc
     src/wasm/controller_table.cc
     src/wasm/instance.cc
+    src/wasm/mod_log.cc
     src/wasm/module_cache.cc
     src/wasm/player_scope.cc
     src/wasm/runtime.cc

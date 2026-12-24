@@ -2,7 +2,7 @@
 
 #include "wasm/restores.h"
 
-#include <iostream>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -17,12 +17,6 @@
 namespace modlock::wasm {
 
 namespace {
-
-// Refuse logs why one step of a hero restore failed, and returns false.
-bool Refuse(std::string_view step, const std::string& error) {
-  std::cerr << "[modlock] hero restore: " << step << ": " << error << "\n";
-  return false;
-}
 
 // SlotOf returns an ability or item slot a mod named, or nothing when no slot
 // has that number.
@@ -155,6 +149,11 @@ std::expected<void, std::string> Restores::RestoreHero(const players::RestoreHer
   }
   running_.insert_or_assign(request.player(), std::move(*restore));
   return {};
+}
+
+bool Restores::Refuse(std::string_view step, const std::string& error) {
+  services_.Report("hero restore", std::format("{}: {}", step, error));
+  return false;
 }
 
 bool Restores::Apply(const HeroRestore::Sample& sample, const RestoreTarget& target,
