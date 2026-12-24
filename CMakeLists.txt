@@ -272,9 +272,15 @@ add_library(modlock_sdk SHARED
   src/wasm/build.cc
   src/wasm/player_scope.cc
   src/wasm/step_table.cc
+  src/wasm/mods.cc
+  src/wasm/plugin_game.cc
   src/wasm/wasm_plugin.cc
   src/wasm/wasm_plugin_calls.cc
+  src/wasm/wasm_plugin_combat.cc
   src/wasm/wasm_plugin_events.cc
+  src/wasm/wasm_plugin_players.cc
+  src/wasm/wasm_plugin_restart.cc
+  src/wasm/wasm_plugin_ui.cc
   src/wasm/wasm_host.cc
   ${MODLOCK_SDK_PROTO_SOURCES}
 )

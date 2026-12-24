@@ -33,7 +33,9 @@
 #include "wasm/instance.h"
 #include "wasm/locales.h"
 #include "wasm/metrics.h"
+#include "wasm/mods.h"
 #include "wasm/player_scope.h"
+#include "wasm/plugin_game.h"
 #include "wasm/runtime.h"
 #include "wasm/service_calls.h"
 #include "wasm/settings.h"
@@ -42,143 +44,6 @@
 #include "wasm/worker.h"
 
 namespace modlock::wasm {
-
-class WasmPlugin;
-
-// ModSet selects the mods a host feature applies to, from an environment
-// variable: "all", or mod names or slugs separated by commas. Unset or empty
-// selects none, so the feature stays off unless someone asks for it.
-struct ModSet {
-  bool all = false;
-  std::set<std::string, std::less<>> mods;
-
-  // FromEnvironment reads the variable named variable.
-  static ModSet FromEnvironment(const char* variable);
-
-  // Selects reports whether the mod named name or built as slug is selected.
-  bool Selects(std::string_view name, std::string_view slug) const {
-    return all || mods.contains(name) || mods.contains(slug);
-  }
-};
-
-// Mods is what a host's mods share: the runtime, the interpreter modules'
-// directory, the game's services, the observers and the running mods by name.
-struct Mods {
-  wasm::Runtime runtime;
-  std::filesystem::path interpreters;
-  wasm::GameServices game;
-  wasm::UiDocuments documents;
-  std::vector<WasmHostObserver*> observers;
-  std::map<std::string, WasmPlugin*, std::less<>> plugins;
-  // extensions holds the services the host provides, by name.
-  std::map<std::string, WasmExtension, std::less<>> extensions;
-  // late_extensions holds the services the host answers in a later frame,
-  // by name.
-  std::map<std::string, WasmLateExtension, std::less<>> late_extensions;
-  // settings keeps players' settings: kept unless the host was given a
-  // keeper.
-  FileSettings kept;
-  WasmSettings* settings = &kept;
-  // metrics receives players' metric totals; without one, each mod logs
-  // them.
-  WasmMetrics* metrics = nullptr;
-  // files holds a directory per mod for the files mods write, or is empty
-  // when the host keeps none.
-  std::filesystem::path files;
-  // budgets selects the mods whose frames carry a budget, from
-  // MODLOCK_FRAME_BUDGET. A mod it leaves out gets frames without one, so
-  // its library's tasks run to their end in the frame they resume.
-  ModSet budgets = ModSet::FromEnvironment("MODLOCK_FRAME_BUDGET");
-  // workers selects the mods that may start workers, from MODLOCK_WORKERS.
-  // A call to kWorkerService from any other mod finds no provider, and its
-  // library runs the work inline instead.
-  ModSet workers = ModSet::FromEnvironment("MODLOCK_WORKERS");
-  // roles holds each mod's roles table by mod name, the empty name serving
-  // every mod without its own, and roles_revision counts their changes.
-  std::map<std::string, players::RolesTable, std::less<>> roles;
-  uint64_t roles_revision = 0;
-  // languages maps each player slot to its normalized BCP-47 language tag
-  // reported via modlocklang (defaulting to "en"), and languages_revision
-  // counts their changes.
-  std::map<int32_t, std::string> languages;
-  uint64_t languages_revision = 0;
-
-  // Language returns slot's effective normalized BCP-47 language tag ("en"
-  // when none has been reported).
-  std::string_view Language(int32_t slot) const {
-    const auto it = languages.find(slot);
-    return it == languages.end() || it->second.empty() ? std::string_view("en")
-                                                       : std::string_view(it->second);
-  }
-
-  // Notify calls report with each observer. An observer may stop observing
-  // from its callback.
-  template <typename Report>
-  void Notify(const Report& report) {
-    for (auto* observer : std::vector(observers)) {
-      report(*observer);
-    }
-  }
-};
-
-// PluginGame is one mod's game with the calls that reach its plugin: its log,
-// its interface and the services the host provides.
-class PluginGame final : public wasm::Game, public wasm::PluginCalls {
- public:
-  PluginGame(WasmPlugin& plugin, Mods& host, EngineHost* engine);
-
-  using Game::Calls;
-
-  // Calls returns the parts that answer the mod's Host calls: the game's
-  // modules and this plugin while a game is open, and only this plugin
-  // without one, when every other call fails with kNoGame.
-  wasm::HostCalls Calls(bool game_open);
-  // StandInCalls returns the parts that answer them on a host without a game:
-  // this plugin and what the stand-in player can see. The rest fail with
-  // kNoGame.
-  wasm::HostCalls StandInCalls();
-
- private:
-  bool Serves(int32_t slot) const override;
-  std::string Mod() const override;
-  void Describe(wasm::players::PlayersResponse& players) override;
-  std::expected<void, std::string> Log(const wasm::LogRequest& request) override;
-  std::expected<void, std::string> Ui(const wasm::ui::UiRequest& request) override;
-  std::expected<wasm::ServiceReply, std::string> CallService(
-      const wasm::ServiceCall& request) override;
-  std::expected<wasm::ServiceCallStarted, std::string> StartServiceCall(
-      const wasm::StartServiceCallRequest& request) override;
-  std::expected<wasm::players::ConvarQueryStarted, std::string> StartConvarQuery(
-      const wasm::players::StartConvarQueryRequest& request) override;
-  std::expected<wasm::settings::SettingResponse, std::string> PlayerSetting(
-      const wasm::settings::PlayerSettingRequest& request) override;
-  std::expected<void, std::string> SetPlayerSetting(
-      const wasm::settings::SetPlayerSettingRequest& request) override;
-  std::expected<void, std::string> AddMetric(
-      const wasm::metrics::AddMetricRequest& request) override;
-  std::expected<void, std::string> HoldReload(
-      const wasm::abilities::HoldReloadRequest& request) override;
-  std::expected<void, std::string> Handoff(const wasm::HandoffRequest& request) override;
-  std::expected<wasm::HandedOffResponse, std::string> HandedOff() override;
-  std::expected<void, std::string> PlayerHandoff(
-      const wasm::HandoffPlayerRequest& request) override;
-  std::expected<wasm::HandedOffResponse, std::string> PlayerHandedOff(
-      const wasm::players::PlayerRequest& request) override;
-  std::expected<wasm::ReadFileResponse, std::string> ReadFile(
-      const wasm::ReadFileRequest& request) override;
-  std::expected<wasm::ReadFileBytesResponse, std::string> ReadFileBytes(
-      const wasm::ReadFileRequest& request) override;
-  std::expected<void, std::string> WriteFile(const wasm::WriteFileRequest& request) override;
-  std::expected<wasm::LocalizeResponse, std::string> Localize(
-      const wasm::LocalizeRequest& request) override;
-  void Impacted(const wasm::combat::ImpactEvent& event) override;
-
-  // plugin_ owns the game; host_ holds the players' roles.
-  WasmPlugin& plugin_;
-  Mods& host_;
-  // stand_in_ answers for the game on a host without one.
-  wasm::StandInCalls stand_in_;
-};
 
 // WasmPlugin connects one sandboxed mod to the engine. Frames arrive through
 // Tick. Player commands arrive as chat lines that start with a slash and as
@@ -450,6 +315,9 @@ class WasmPlugin final : public Plugin {
   void Warn(std::string_view what);
   // Withdraw ends the restart offer, and a request for it.
   void Withdraw();
+  // FollowOffer restarts the mod when asked and no hold delays it, or reminds
+  // the players that a stopped mod stopped.
+  void FollowOffer();
   // Restart starts the running build again in a new instance, in place of a
   // stopped or a running one.
   void Restart();
