@@ -849,6 +849,47 @@ signatures {
   shape: "loads hit entity [RDI+8]; at +0x1a cmp bl, [RAX+m_iTeamNum], where BL is that entity's team and RAX the caster; a match drops the hit"
 }
 
+# Where a bouncing bomb has touched somebody. RDI is the touch, which has the
+# entity at +0x20.
+signatures {
+  id: "team.bomb-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 47 20 48 8D 8E ?? ?? ?? ?? 0F B6 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84"
+  shape: "at +0x17 cmp bl, [RAX+m_iTeamNum], where BL is the team of the entity the bomb touched and RAX the caster; a match takes no damage"
+}
+
+# Where the same bomb's explosion goes through whom its search found.
+signatures {
+  id: "team.bomb-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9F ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 74 ?? 49 3B FD 74"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
+}
+
+# Where a luggage cart has run into a hero.
+signatures {
+  id: "team.cart-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9B ?? ?? ?? ?? 4D 8D A6 ?? ?? ?? ?? 49 8B CC 0F 29 B4 24 ?? ?? ?? ?? E8 ?? ?? ?? ?? 4D 8B 6F 20 3A 98 ?? ?? ?? ?? 0F 84"
+  shape: "at +0x22 cmp bl, [RAX+m_iTeamNum], where BL is the team of the hero R13 and RAX the caster; a match takes no damage"
+}
+
+# Whom a time wall leaves out of its effect.
+signatures {
+  id: "team.time-wall-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 00 48 8B D0 48 85 C0 74 ?? 48 8B 40 10 8B 48 30 C1 E9 04 F6 C1 01 74 ?? EB ?? 49 8B D0 4C 8B C2 48 85 DB 74 ?? 4D 85 C0 74 ?? 41 0F B6 80 48 03 00 00 38 83 48 03 00 00 74"
+  shape: "loads caster R8 from the modifier; at +0x34 cmp [target RBX+m_iTeamNum], al, the caster's team; a match leaves the target out"
+}
+
+# Where a dash names the collision layers its trace visits.
+signatures {
+  id: "team.dash-layers"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 88 48 03 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 49 8B CF 48 8B D8 E8 ?? ?? ?? ?? 0F B6 4C 24 79 48 8B F8 80 E1 C9 C7 44 24 72 00 00 FF FF 80 C9 49 66 C7 44 24 76 00 0F 48 8D 05 ?? ?? ?? ?? 88 4C 24 79 48 89 44 24 40 0F 57 C0 48 B8 00 00 00 00 00 20 00 00 66 0F 7F 44 24 50 48 0B D8 C6 44 24 78 03"
+  shape: "RBX = the collision layers of every team hostile to the caster's. At +0x5f or rbx, rax adds one more layer. R15 is the ability"
+}
+
 signatures {
   id: "vdata.lookup-by-hash"
   modules: GAME_MODULE_SERVER

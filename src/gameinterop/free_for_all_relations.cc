@@ -364,6 +364,34 @@ constexpr PairSite kPairSites[] = {
      &Context::rbx,
      Answer::kDiffer,
      "Deadman Danny's flames hardly hurt a rival"},
+    // cmp bl, [rax+?]
+    {{"team.bomb-hit", 0x17, "3A 98"},
+     {&Context::rax},
+     {&Context::rdi, Holds::kEntry, {.field = 0x20}},
+     &Context::rbx,
+     Answer::kDiffer,
+     "The Doorman's bomb does not hurt a rival it touches"},
+    // cmp bl, [rax+?]
+    {{"team.bomb-blast", 0xf, "3A 98"},
+     {&Context::rax},
+     {&Context::rdi},
+     &Context::rbx,
+     Answer::kDiffer,
+     "The Doorman's bomb does not hurt a rival when it explodes"},
+    // cmp bl, [rax+?]
+    {{"team.cart-hit", 0x22, "3A 98"},
+     {&Context::rax},
+     {&Context::r13},
+     &Context::rbx,
+     Answer::kDiffer,
+     "The Doorman's cart does not hurt a rival"},
+    // cmp [rbx+?], al
+    {{"team.time-wall-target", 0x34, "38 83"},
+     {&Context::r8},
+     {&Context::rbx},
+     &Context::rax,
+     Answer::kDiffer,
+     "Paradox's wall does not affect a rival"},
 };
 
 // TraceSite is where an attack that belongs to a hero sets up a trace. The game
@@ -394,6 +422,12 @@ constexpr TraceSite kTraceSites[] = {
      &Context::rax,
      &Context::rcx,
      "Apollo's lunge does not hurt a rival"},
+    // or rbx, rax; mov byte [rsp+0x78], 3
+    {{"team.dash-layers", 0x5f, "48 0B D8 C6 44 24 78 03"},
+     {&Context::r15, Holds::kAbility},
+     &Context::rbx,
+     nullptr,
+     "Shiv's dash does not hurt a rival"},
 };
 
 void* HeroIn(const Context& context, const Operand& operand) {
