@@ -9,6 +9,8 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
@@ -182,7 +184,7 @@ func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Projec
 		return err
 	}
 	opened.Manifest.Version = version
-	if err := buildProject(c.Context, out, opened, project.Dev); err != nil {
+	if err := build.Project(c.Context, out, opened, project.Dev); err != nil {
 		return err
 	}
 
@@ -214,7 +216,7 @@ func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Projec
 // playtestLinks returns the saved links, which stay apart from the saved
 // sign-in beside them.
 func playtestLinks() (*modpublish.Links, error) {
-	sessionFile, err := hyperlineSessionFile()
+	sessionFile, err := account.SessionFile()
 	if err != nil {
 		return nil, err
 	}

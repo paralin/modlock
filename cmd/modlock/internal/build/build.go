@@ -1,4 +1,5 @@
-package main
+// Package build builds the mod project a command names.
+package build
 
 import (
 	"context"
@@ -10,8 +11,8 @@ import (
 	"github.com/paralin/modlock/project"
 )
 
-// buildCommand checks and builds a mod project.
-func buildCommand(out *output.Printer) *cli.Command {
+// Command checks and builds a mod project.
+func Command(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "build",
 		Usage:     "check the mod and write the built mod to its build directory",
@@ -22,14 +23,14 @@ func buildCommand(out *output.Printer) *cli.Command {
 			"published build. A WebAssembly build ships only when it behaves as the QuickJS\n" +
 			"bundle does over a sandbox session; otherwise the build names the first difference\n" +
 			"and ships the bundle.",
-		Flags: []cli.Flag{releaseFlag},
+		Flags: []cli.Flag{ReleaseFlag},
 		Action: func(c *cli.Context) error {
 			// Open and build the project.
-			opened, err := openProject(c)
+			opened, err := Open(c)
 			if err != nil {
 				return err
 			}
-			if err := buildProject(c.Context, out, opened, buildMode(c)); err != nil {
+			if err := Project(c.Context, out, opened, Mode(c)); err != nil {
 				return err
 			}
 
@@ -40,9 +41,9 @@ func buildCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// buildProject builds the project in mode, reporting the build's start and
+// Project builds opened in mode, reporting the build's start and
 // result. Tool output goes to standard error.
-func buildProject(ctx context.Context, out *output.Printer, opened *project.Project, mode project.Mode) error {
+func Project(ctx context.Context, out *output.Printer, opened *project.Project, mode project.Mode) error {
 	// Build with the installed game's files, so the project's style sheets
 	// record the stock images they name.
 	out.Building(opened.Dir)
@@ -54,25 +55,25 @@ func buildProject(ctx context.Context, out *output.Printer, opened *project.Proj
 	return err
 }
 
-// releaseFlag asks build, dev and play for the build publish makes.
-var releaseFlag = &cli.BoolFlag{
+// ReleaseFlag asks build, dev and play for the build publish makes.
+var ReleaseFlag = &cli.BoolFlag{
 	Name:  "release",
 	Usage: "build the mod as publish does: minified with Rolldown, or with scriptc when its mod.json asks for RUNTIME_WASM",
 }
 
-// buildMode is the build a command's --release flag asks for: a script mod
+// Mode is the build a command's --release flag asks for: a script mod
 // bundles for QuickJS with esbuild, which builds in a moment, unless it asks
 // for the build players run.
-func buildMode(c *cli.Context) project.Mode {
+func Mode(c *cli.Context) project.Mode {
 	if c.Bool("release") {
 		return project.Release
 	}
 	return project.Dev
 }
 
-// openProject opens the project named by the first argument, or the current
+// Open opens the project named by the first argument, or the current
 // directory.
-func openProject(c *cli.Context) (*project.Project, error) {
+func Open(c *cli.Context) (*project.Project, error) {
 	dir := c.Args().First()
 	if dir == "" {
 		dir = "."

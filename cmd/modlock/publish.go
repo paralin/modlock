@@ -3,11 +3,12 @@ package main
 import (
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/publish"
@@ -49,7 +50,7 @@ func publishCommand(out *output.Printer) *cli.Command {
 			}
 
 			// Open the project. A playtest has its own quick build.
-			opened, err := openProject(c)
+			opened, err := build.Open(c)
 			if err != nil {
 				return err
 			}
@@ -61,7 +62,7 @@ func publishCommand(out *output.Printer) *cli.Command {
 			}
 
 			// Build and check the mod.
-			if err := buildProject(c.Context, out, opened, project.Release); err != nil {
+			if err := build.Project(c.Context, out, opened, project.Release); err != nil {
 				return err
 			}
 			manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
@@ -142,7 +143,7 @@ func givenSession(name string, input io.Reader) (*modpublish.Session, error) {
 // sign-in when it is nil, and reports its review.
 func publishHyperline(c *cli.Context, out *output.Printer, mod *modpublish.Mod, name string, session *modpublish.Session) error {
 	// Upload it.
-	service, err := hyperlineService(c.String("origin"))
+	service, err := account.Service(c.String("origin"))
 	if err != nil {
 		return err
 	}
@@ -182,15 +183,6 @@ func publishHyperline(c *cli.Context, out *output.Printer, mod *modpublish.Mod, 
 		out.Note("published " + name + "; it appears once a reviewer approves it")
 	}
 	return nil
-}
-
-// hyperlineSessionFile is where modlock saves the creator's Hyperline sign-in.
-func hyperlineSessionFile() (string, error) {
-	config, err := os.UserConfigDir()
-	if err != nil {
-		return "", errors.Wrap(err, "find the configuration directory")
-	}
-	return filepath.Join(config, "modlock", "hyperline-session.json"), nil
 }
 
 // checkRuntime refuses a build that runs on another runtime than the mod

@@ -13,6 +13,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/preview"
 	"github.com/paralin/modlock/js"
@@ -39,7 +40,7 @@ func devCommand(out *output.Printer) *cli.Command {
 				Value: true,
 				Usage: "rebuild the mod and reload it on each save; --watch=false builds it once",
 			},
-			releaseFlag,
+			build.ReleaseFlag,
 			&cli.UintFlag{
 				Name:  "preview-port",
 				Value: previewPort,
@@ -60,7 +61,7 @@ func runDev(c *cli.Context, out *output.Printer, command string) error {
 	if err != nil {
 		return err
 	}
-	opened, err := openProject(c)
+	opened, err := build.Open(c)
 	if err != nil {
 		return err
 	}
@@ -105,7 +106,7 @@ func runDev(c *cli.Context, out *output.Printer, command string) error {
 	started := make(chan error, 1)
 	rebuild := func() {
 		// Keep the running mod when the build fails.
-		if err := buildProject(c.Context, out, opened, buildMode(c)); err != nil {
+		if err := build.Project(c.Context, out, opened, build.Mode(c)); err != nil {
 			if !watch {
 				started <- errors.Wrap(err, "the build failed; fix it and run again")
 				return

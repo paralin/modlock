@@ -10,6 +10,8 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/project"
@@ -57,7 +59,7 @@ func hostSession(c *cli.Context, out *output.Printer, running server, feed *host
 	}
 
 	// Ask the daemon to host the server's port.
-	client, err := connectDaemon(c.Context)
+	client, err := background.Connect(c.Context, out.Version)
 	if err != nil {
 		out.Mark(output.Warning, "hosting is off: "+err.Error())
 		return
@@ -329,7 +331,7 @@ func joinCommand(out *output.Printer) *cli.Command {
 			if steamErr == nil && c.Uint("ui-port") != 0 {
 				req.SteamId = steam.Account()
 			}
-			client, err := connectDaemon(c.Context)
+			client, err := background.Connect(c.Context, out.Version)
 			if err != nil {
 				return err
 			}
@@ -418,7 +420,7 @@ func joinRequest(ctx context.Context, arg, origin string) (*peernet.JoinRequest,
 	}
 
 	// Ask the service for the lobby's host session.
-	service, err := hyperlineService(origin)
+	service, err := account.Service(origin)
 	if err != nil {
 		return nil, err
 	}

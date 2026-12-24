@@ -14,6 +14,8 @@ import (
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/boards"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/persist"
@@ -74,7 +76,7 @@ func playCommand(out *output.Printer) *cli.Command {
 			"Examples:\n  modlock play\n  modlock play --lobby\n  modlock play --watch=false\n  modlock play --host\n  modlock play -- probe",
 		ArgsUsage: "[MOD...] [-- ARG...]",
 		Flags: append(slices.Clone(sessionFlags),
-			releaseFlag,
+			build.ReleaseFlag,
 			&cli.BoolFlag{Name: "watch", Value: true, Usage: "build one mod project and reload it on each save; --watch=false uses existing builds"},
 			&cli.BoolFlag{Name: "host", Usage: "let friends join this PC's server with a join code"},
 			&cli.BoolFlag{Name: "lobby", Usage: "let friends join this PC's server through a Hyperline lobby"},
@@ -118,7 +120,7 @@ func playCommand(out *output.Printer) *cli.Command {
 				// --release rebuilds a project, so an earlier dev build
 				// never stands in for the release.
 				if opened != nil && (err != nil || c.Bool("release")) {
-					if err := buildProject(c.Context, out, opened, buildMode(c)); err != nil {
+					if err := build.Project(c.Context, out, opened, build.Mode(c)); err != nil {
 						return err
 					}
 				}
@@ -501,7 +503,7 @@ func forwarder(origin string) (func(context.Context, *control.ServiceCall) ([]by
 	if err := modpublish.CheckOrigin(origin); err != nil {
 		return nil, errors.Wrap(err, "--forward-services")
 	}
-	sessionFile, err := hyperlineSessionFile()
+	sessionFile, err := account.SessionFile()
 	if err != nil {
 		return nil, err
 	}

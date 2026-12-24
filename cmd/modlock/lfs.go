@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/lfs"
 	"github.com/pkg/errors"
@@ -67,7 +68,7 @@ func lfsCommand(out *output.Printer) *cli.Command {
 					}
 
 					// Serve git-lfs through the daemon.
-					client, err := connectDaemon(c.Context)
+					client, err := background.Connect(c.Context, out.Version)
 					if err != nil {
 						return lfs.Refuse(os.Stdin, os.Stdout, err)
 					}

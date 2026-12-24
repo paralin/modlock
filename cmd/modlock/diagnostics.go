@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/pkg/errors"
@@ -44,7 +45,7 @@ type reports interface {
 // none. With neither, the first read signs in.
 func openReports(c *cli.Context) (reports, string, error) {
 	// Use the saved sign-in.
-	svc, err := hyperlineService(c.String("origin"))
+	svc, err := account.Service(c.String("origin"))
 	if err != nil {
 		return nil, "", err
 	}
@@ -167,7 +168,7 @@ func perfCommand() *cli.Command {
 			if err != nil {
 				return err
 			}
-			svc, err := hyperlineService(c.String("origin"))
+			svc, err := account.Service(c.String("origin"))
 			if err != nil {
 				return err
 			}

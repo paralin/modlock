@@ -9,6 +9,9 @@ import (
 	"syscall"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/background"
+	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/project"
@@ -65,7 +68,7 @@ func main() {
 		Commands: append([]*cli.Command{
 			newCommand(out),
 			devCommand(out),
-			buildCommand(out),
+			build.Command(out),
 			playCommand(out),
 			joinCommand(out),
 			publishCommand(out),
@@ -77,8 +80,8 @@ func main() {
 			perfCommand(),
 			lobbiesCommand(),
 			logsCommand(),
-			loginCommand(out),
-			logoutCommand(out),
+			account.LoginCommand(out),
+			account.LogoutCommand(out),
 			updateCommand(out),
 			editorCommand(out),
 			versionCommand(),
@@ -92,7 +95,7 @@ func main() {
 			textureCommand(out),
 			lfsCommand(out),
 			configCommand(out),
-			daemonCommand(out),
+			background.Command(out),
 		)...),
 	}
 

@@ -1,4 +1,6 @@
-package main
+// Package background runs, shows and connects to the process that holds this
+// PC's mod store and peer.
+package background
 
 import (
 	"context"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/aperturerobotics/starpc/srpc"
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/daemon"
 	"github.com/paralin/modlock/internal/lfs"
@@ -19,17 +22,17 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// daemonIdle is how long the daemon stays up with no modlock process using it.
-const daemonIdle = 10 * time.Minute
+// idle is how long the daemon stays up with no modlock process using it.
+const idle = 10 * time.Minute
 
-// daemonCommand runs, shows and stops the background process that holds this
+// Command runs, shows and stops the background process that holds this
 // PC's mod store and peer.
-func daemonCommand(out *output.Printer) *cli.Command {
+func Command(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "daemon",
 		Usage: "run the background process that holds this PC's mod store; modlock starts it when needed",
 		Flags: []cli.Flag{
-			&cli.DurationFlag{Name: "idle", Value: daemonIdle, Usage: "stop after this long with no modlock process using it"},
+			&cli.DurationFlag{Name: "idle", Value: idle, Usage: "stop after this long with no modlock process using it"},
 			&cli.StringFlag{Name: "origin", Value: publish.DefaultOrigin, Usage: "the Hyperline service that introduces this PC's peer to others"},
 		},
 		Action: func(c *cli.Context) error {
@@ -61,7 +64,7 @@ func daemonCommand(out *output.Printer) *cli.Command {
 			ctx, cancel := context.WithCancel(c.Context)
 			defer cancel()
 			le := logrus.NewEntry(logrus.StandardLogger())
-			err = daemon.Serve(ctx, dir, Version, c.Duration("idle"), mux, func() {
+			err = daemon.Serve(ctx, dir, out.Version, c.Duration("idle"), mux, func() {
 				daemon.Ready()
 				go runPeer(ctx, le, peer)
 				go runSpace(ctx, le, filepath.Join(dir, "space.s4db"), objects)
@@ -78,7 +81,7 @@ func daemonCommand(out *output.Printer) *cli.Command {
 				Usage: "start the daemon if it is not running and show it",
 				Action: func(c *cli.Context) error {
 					// Connect, starting the daemon when needed.
-					client, err := connectDaemon(c.Context)
+					client, err := Connect(c.Context, out.Version)
 					if err != nil {
 						return err
 					}
@@ -111,7 +114,7 @@ func daemonCommand(out *output.Printer) *cli.Command {
 					if remote == "" {
 						return errors.New("name the other PC's peer, which modlock daemon status shows there")
 					}
-					client, err := connectDaemon(c.Context)
+					client, err := Connect(c.Context, out.Version)
 					if err != nil {
 						return err
 					}
@@ -148,9 +151,9 @@ func daemonCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// connectDaemon connects to this PC's daemon of this release, starting it
-// from this executable when needed.
-func connectDaemon(ctx context.Context) (*daemon.Client, error) {
+// Connect connects to this PC's daemon of the release version, starting it from
+// this executable when needed.
+func Connect(ctx context.Context, version string) (*daemon.Client, error) {
 	// Find the state directory and this executable.
 	dir, err := daemon.Dir()
 	if err != nil {
@@ -162,7 +165,7 @@ func connectDaemon(ctx context.Context) (*daemon.Client, error) {
 	}
 
 	// Connect, starting the daemon with its log beside its state.
-	return daemon.Connect(ctx, dir, Version, func(ctx context.Context) error {
+	return daemon.Connect(ctx, dir, version, func(ctx context.Context) error {
 		return daemon.Start(ctx, exe, []string{"daemon"}, filepath.Join(dir, "daemon.log"))
 	})
 }
@@ -170,7 +173,7 @@ func connectDaemon(ctx context.Context) (*daemon.Client, error) {
 // newPeer constructs the daemon's peer in dir, signaling at origin with the
 // sign-in modlock login saves, which the peer watches.
 func newPeer(dir, origin string) (*peernet.Service, error) {
-	sessionFile, err := hyperlineSessionFile()
+	sessionFile, err := account.SessionFile()
 	if err != nil {
 		return nil, err
 	}
