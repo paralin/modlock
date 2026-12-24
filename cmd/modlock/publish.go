@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
+
+// maxSessionBytes bounds the sign-in that --session-file reads.
+const maxSessionBytes = 64 << 10
 
 // publishCommand builds, checks and publishes a mod.
 func publishCommand(out *printer) *cli.Command {
@@ -25,12 +29,19 @@ func publishCommand(out *printer) *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "to", Value: "hyperline", Usage: "where to publish: hyperline, archive or github"},
 			&cli.StringFlag{Name: "origin", Value: modpublish.DefaultOrigin, Usage: "the Hyperline service to publish to"},
+			&cli.StringFlag{Name: "session-file", Usage: "publish to hyperline with the sign-in in `FILE`, or on standard input for -, and never open a browser"},
 			&cli.StringFlag{Name: "out", Value: ".", Usage: "the directory archive writes the zip to"},
 			&cli.StringFlag{Name: "notes", Usage: "what the release changed, for hyperline and github"},
 			&cli.BoolFlag{Name: "prerelease", Usage: "publish to hyperline for the mod's testers only, in its Prerelease games, and leave its games on their release"},
 			&cli.BoolFlag{Name: "allow-fallback", Usage: "publish a mod that asks for RUNTIME_WASM on QuickJS when scriptc cannot compile it"},
 		},
 		Action: func(c *cli.Context) error {
+			// Read a given sign-in first, so a bad one fails before the build.
+			session, err := givenSession(c.String("session-file"), os.Stdin)
+			if err != nil {
+				return err
+			}
+
 			// Build and check the mod.
 			opened, err := openProject(c)
 			if err != nil {
@@ -55,7 +66,7 @@ func publishCommand(out *printer) *cli.Command {
 			}
 			switch to := c.String("to"); to {
 			case "hyperline":
-				return publishHyperline(c, out, mod, name)
+				return publishHyperline(c, out, mod, name, session)
 			case "archive":
 				archive, err := modpublish.Archive(c.Context, mod, Version, c.String("out"))
 				if err != nil {
@@ -84,13 +95,44 @@ func publishCommand(out *printer) *cli.Command {
 	}
 }
 
-// publishHyperline uploads mod to Hyperline and reports its review.
-func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name string) error {
-	// Upload with the saved sign-in.
+// givenSession reads the sign-in that --session-file names, from input for -,
+// or returns nil when it names none.
+func givenSession(name string, input io.Reader) (*modpublish.Session, error) {
+	// Take the file, or standard input.
+	switch name {
+	case "":
+		return nil, nil
+	case "-":
+	default:
+		file, err := os.Open(name)
+		if err != nil {
+			return nil, errors.Wrap(err, "read the sign-in")
+		}
+		defer file.Close()
+		input = file
+	}
+
+	// Decode it. The error leaves out the content, which holds a credential.
+	data, err := io.ReadAll(io.LimitReader(input, maxSessionBytes))
+	if err != nil {
+		return nil, errors.Wrap(err, "read the sign-in")
+	}
+	session := &modpublish.Session{}
+	if session.UnmarshalJSON(data) != nil || session.GetToken() == "" {
+		return nil, errors.New("--session-file holds no sign-in")
+	}
+	return session, nil
+}
+
+// publishHyperline uploads mod to Hyperline with session, or with the saved
+// sign-in when it is nil, and reports its review.
+func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name string, session *modpublish.Session) error {
+	// Upload it.
 	service, err := hyperlineService(c.String("origin"))
 	if err != nil {
 		return err
 	}
+	service.Session = session
 	release, err := service.Publish(c.Context, mod)
 	if err != nil {
 		return err

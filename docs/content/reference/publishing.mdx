@@ -24,6 +24,8 @@ Hyperline reviews each new mod before it goes Live. Updates skip this review.
 - Increment `version` in `mod.json` before each release. Hyperline accepts each version once.
 - Use `--notes` to show release notes on each game's page.
 - Use `--origin` to publish to another server that implements the Hyperline API.
+- Use `--session-file FILE` where no browser can open, such as in a script. It takes the
+  JSON that `modlock login` saves, or reads it from standard input with `--session-file -`.
 
 For GitHub releases, Modlock uses your existing [GitHub CLI](https://cli.github.com)
 sign-in and attaches the release notes to the release.
