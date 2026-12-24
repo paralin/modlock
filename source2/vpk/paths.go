@@ -20,6 +20,14 @@ const signature = 0x55aa1234
 // itself, after the directory tree.
 const embedded = 0x7fff
 
+// maxName bounds a file's path, well past the 260 characters Windows opens.
+// Every file repeats its directory's path, so longer names would grow far past
+// the directory that stores each path once.
+const maxName = 1024
+
+// maxNames bounds the paths of all of an archive's files together.
+const maxNames = 256 << 20
+
 // entry is one file's directory record.
 type entry struct {
 	// name is the file's cleaned, lowercase path.
@@ -134,6 +142,7 @@ func walk(source io.Reader, visit func(entry)) (int64, error) {
 	}
 
 	// Directory records are grouped by extension, directory and filename.
+	names := 0
 	for {
 		extension, err := readString()
 		if err != nil {
@@ -172,6 +181,12 @@ func walk(source io.Reader, visit func(entry)) (int64, error) {
 					return 0, err
 				}
 
+				// Refuse a path too long to be a game's before joining it.
+				length := len(directory) + 1 + len(name) + 1 + len(extension)
+				if names += length; length > maxName || names > maxNames {
+					return 0, errors.New("the VPK directory's file names are too long")
+				}
+
 				// Name the file by its cleaned path inside the content
 				// directory.
 				if extension != " " {
@@ -181,7 +196,7 @@ func walk(source io.Reader, visit func(entry)) (int64, error) {
 					name = directory + "/" + name
 				}
 				name = path.Clean(strings.ToLower(strings.ReplaceAll(name, `\`, "/")))
-				if name == ".." || strings.HasPrefix(name, "../") || path.IsAbs(name) {
+				if name == "." || name == ".." || strings.HasPrefix(name, "../") || path.IsAbs(name) {
 					return 0, errors.New("VPK resource name escapes its content directory")
 				}
 				visit(entry{
