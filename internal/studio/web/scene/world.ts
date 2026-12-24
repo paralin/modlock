@@ -9,6 +9,7 @@ import {
   type World,
 } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
+import { matrixOf } from '../transform.js'
 import { calls, Parts, type Call, type Materials } from './models.js'
 
 // WorldStats counts what a map draws.
@@ -37,24 +38,6 @@ interface Batch {
 
 // concurrency is how many models load at once.
 const concurrency = 6
-
-// identity is the transform of an untransformed placement.
-const identity = new THREE.Matrix4()
-
-// matrixOf reads a 3x4 row-major transform, or the identity for none.
-function matrixOf(rows: number[] | undefined): THREE.Matrix4 {
-  if (!rows || rows.length !== 12) return identity
-  const r = rows
-  return new THREE.Matrix4().set(
-    ...(r.slice(0, 4) as [number, number, number, number]),
-    ...(r.slice(4, 8) as [number, number, number, number]),
-    ...(r.slice(8, 12) as [number, number, number, number]),
-    0,
-    0,
-    0,
-    1,
-  )
-}
 
 // tintOf reads an sRGB tint as a linear color, or null for white.
 function tintOf(tint: number[] | undefined): THREE.Color | null {

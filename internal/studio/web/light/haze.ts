@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { type FogVolume, type VolumetricFog } from '../../studio.pb.js'
 import { tableOf } from './lighting.js'
 import { layered, swapIn, type TextureCache } from '../textures.js'
+import { inverseRows, matrixOf } from '../transform.js'
 
 // density is the share of light that a unit of the thickest haze stops at a
 // strength of one: the engine's own constant.
@@ -28,20 +29,16 @@ const point = ([x = 0, y = 0, z = 0]: number[] = []) =>
 // world into its box as zero to one, its shape, falloff, strength and own
 // scale of the baked light, its own color, and how fast its top and sides thin.
 function volumeRow(volume: FogVolume): number[] {
-  // Invert the transform from the unit box into three rows.
-  const rows = volume.transform ?? []
+  // Place the unit box in the world.
   const mins = point(volume.mins)
   const size = point(volume.maxs).sub(mins)
-  const into = new THREE.Matrix4()
-    .set(...([...rows, 0, 0, 0, 1] as Parameters<THREE.Matrix4['set']>))
+  const box = matrixOf(volume.transform)
     .multiply(new THREE.Matrix4().makeTranslation(mins))
     .multiply(new THREE.Matrix4().makeScale(size.x, size.y, size.z))
-    .invert()
-    .transpose()
 
   // A negative scale or flag keeps the fog's own light or color.
   return [
-    ...into.elements.slice(0, 12),
+    ...inverseRows(box),
     volume.shape ?? 0,
     volume.falloff ?? 0,
     volume.strength ?? 0,

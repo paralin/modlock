@@ -11,6 +11,7 @@ import {
   type World,
 } from '../../studio.pb.js'
 import { layered, swapIn, texel, type TextureCache } from '../textures.js'
+import { inverseRows, matrixOf } from '../transform.js'
 
 // The table holds a row of texels for each light and then for each volume.
 const tableWidth = 8
@@ -67,27 +68,15 @@ function lightRow(light: Light): number[] {
 // volumeRow packs a volume into the table: the transform from the world into
 // its box, the box's corners and fade, its grid's place and size, and its cube.
 function volumeRow(volume: ProbeVolume): number[] {
-  // Invert the box's transform into three rows.
-  const t = volume.transform ?? []
-  const at = (i: number) => t[i] ?? (i % 5 === 0 ? 1 : 0)
-  const into = new THREE.Matrix4()
-    .set(
-      ...([0, 1, 2, 3].map(at) as [number, number, number, number]),
-      ...([4, 5, 6, 7].map(at) as [number, number, number, number]),
-      ...([8, 9, 10, 11].map(at) as [number, number, number, number]),
-      ...([0, 0, 0, 1] as const),
-    )
-    .invert()
-    .transpose()
-
-  // Follow it with the corners, the fade and the two textures' places.
+  // Lead with the transform, then the corners, the fade and the two textures'
+  // places.
   const three = (v: number[] | undefined) => [
     v?.[0] ?? 0,
     v?.[1] ?? 0,
     v?.[2] ?? 0,
   ]
   return [
-    ...into.elements.slice(0, 12),
+    ...inverseRows(matrixOf(volume.transform)),
     ...three(volume.mins),
     volume.cubemap ?? 0,
     ...three(volume.maxs),
