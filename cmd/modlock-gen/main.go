@@ -1,8 +1,10 @@
 // Command modlock-gen generates the sources Modlock keeps in the repository. Run
 // it from the repository root:
 //
-//	modlock-gen sdk           each language's mod library, the host's dispatch
-//	                          and the SDK type reference, from src/wasm/wasm.proto
+//	modlock-gen sdk           what the host, the renderer, the command line and
+//	                          each language's mod library take from the schema in
+//	                          src/wasm and cmd/modlock-gen/schema, and the SDK
+//	                          type reference
 //	modlock-gen entities      each language's entity classes and console, from the
 //	                          game dump in data/dump
 //	modlock-gen proto-export  the include paths and build tags of the C++ protobuf
@@ -23,9 +25,10 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/aperturerobotics/common/protogen"
+	"github.com/paralin/modlock/cmd/modlock-gen/emit"
 	"github.com/paralin/modlock/cmd/modlock-gen/entity"
 	"github.com/paralin/modlock/cmd/modlock-gen/items"
-	"github.com/paralin/modlock/cmd/modlock-gen/sdk"
+	"github.com/paralin/modlock/cmd/modlock-gen/schema"
 	"github.com/pkg/errors"
 )
 
@@ -43,7 +46,7 @@ func main() {
 		Name:  "modlock-gen",
 		Usage: "generate the sources Modlock keeps in the repository",
 		Commands: []*cli.Command{
-			command("sdk", "write the mod libraries, the host's dispatch and the type reference", writeSDK),
+			command("sdk", "write what each program takes from the schema", writeSDK),
 			command("entities", "write the entity classes and the console", writeEntities),
 			command("proto-export", "fix the C++ protobuf code's include paths and build tags", exportProto),
 			command("all", "run sdk, entities and proto-export", writeSDK, writeEntities, exportProto),
@@ -71,9 +74,9 @@ func command(name, usage string, steps ...func(context.Context) error) *cli.Comm
 	}}
 }
 
-// writeSDK writes the libraries, the dispatch and the reference.
+// writeSDK writes what each program takes from the schema.
 func writeSDK(ctx context.Context) error {
-	files, err := sdk.Generate(ctx)
+	files, err := emit.Generate(ctx)
 	if err != nil {
 		return err
 	}
@@ -115,7 +118,7 @@ func exportProto(context.Context) error {
 	if err != nil {
 		return err
 	}
-	processor := protogen.NewPostProcessor(root, filepath.Join(root, "vendor"), "", sdk.ModulePath, nil, false)
+	processor := protogen.NewPostProcessor(root, filepath.Join(root, "vendor"), "", schema.ModulePath, nil, false)
 	return processor.ProcessAllCppFiles(filepath.Join(root, "src"))
 }
 

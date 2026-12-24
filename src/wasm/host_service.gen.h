@@ -1027,6 +1027,191 @@ struct HostCalls {
   std::string_view absent;
 };
 
+// Reach is whom a call affects. The host limits a mod that serves only some
+// players by it.
+enum class Reach {
+  // kNone is a call that changes nothing.
+  kNone,
+  // kPlayers affects the players the request names, whom the mod must serve.
+  kPlayers,
+  // kServer affects every player, so a limited mod may make the call only while
+  // it holds the world.
+  kServer,
+  // kWorld affects entities and objects, which any mod may do.
+  kWorld,
+  // kMod affects the mod's own state and its own players.
+  kMod,
+};
+
+// CallPolicy says whom one call affects and where its request names them.
+struct CallPolicy {
+  // method is the call's name.
+  std::string_view method;
+  // reach is whom it affects.
+  Reach reach;
+  // players is the request's field of player slots, or empty for none.
+  std::string_view players;
+  // unchecked is a field of player slots the mod need not serve, such as a
+  // sound's listeners, or empty for none.
+  std::string_view unchecked;
+};
+
+// kCallPolicies has an entry for every call.
+inline constexpr CallPolicy kCallPolicies[] = {
+    {"Log", Reach::kMod, "", ""},
+    {"ServerCommand", Reach::kServer, "", ""},
+    {"Chat", Reach::kPlayers, "player", ""},
+    {"CenterText", Reach::kPlayers, "player", ""},
+    {"Announce", Reach::kPlayers, "player", ""},
+    {"Precache", Reach::kMod, "", ""},
+    {"Players", Reach::kNone, "", ""},
+    {"Pawn", Reach::kNone, "player", ""},
+    {"Pawns", Reach::kNone, "", ""},
+    {"PlayerSetting", Reach::kNone, "player", ""},
+    {"SetPlayerSetting", Reach::kPlayers, "player", ""},
+    {"AddMetric", Reach::kPlayers, "player", ""},
+    {"ReadFile", Reach::kNone, "", ""},
+    {"ReadFileBytes", Reach::kNone, "", ""},
+    {"WriteFile", Reach::kMod, "", ""},
+    {"Localize", Reach::kNone, "player", ""},
+    {"HoldReload", Reach::kMod, "", ""},
+    {"Handoff", Reach::kMod, "", ""},
+    {"HandedOff", Reach::kNone, "", ""},
+    {"PlayerHandoff", Reach::kPlayers, "player", ""},
+    {"PlayerHandedOff", Reach::kNone, "player", ""},
+    {"SelectHero", Reach::kPlayers, "player", ""},
+    {"Spectate", Reach::kPlayers, "player", ""},
+    {"Watch", Reach::kPlayers, "player", ""},
+    {"FreeCamera", Reach::kPlayers, "player", ""},
+    {"OpenEntityCamera", Reach::kPlayers, "player", ""},
+    {"MoveEntityCamera", Reach::kPlayers, "player", ""},
+    {"MoveCamera", Reach::kPlayers, "player", ""},
+    {"ClearCamera", Reach::kPlayers, "player", ""},
+    {"Unwatch", Reach::kPlayers, "player", ""},
+    {"Respawn", Reach::kPlayers, "player", ""},
+    {"ChangeTeam", Reach::kPlayers, "player", ""},
+    {"ClearItems", Reach::kPlayers, "player", ""},
+    {"Freeze", Reach::kPlayers, "player", ""},
+    {"RestoreStamina", Reach::kPlayers, "player", ""},
+    {"SetStamina", Reach::kPlayers, "player", ""},
+    {"RefreshAbility", Reach::kPlayers, "player", ""},
+    {"Abilities", Reach::kNone, "player", ""},
+    {"SetAbility", Reach::kPlayers, "player", ""},
+    {"GiveItem", Reach::kPlayers, "player", ""},
+    {"BuyItem", Reach::kPlayers, "player", ""},
+    {"TrainAbility", Reach::kPlayers, "player", ""},
+    {"HeroBuild", Reach::kNone, "", ""},
+    {"ReplaceAbility", Reach::kPlayers, "player", ""},
+    {"HoldModifier", Reach::kPlayers, "player", ""},
+    {"GiveModifier", Reach::kPlayers, "player", ""},
+    {"Teleport", Reach::kPlayers, "player", ""},
+    {"Zipline", Reach::kPlayers, "player", ""},
+    {"MovePlayer", Reach::kPlayers, "player", ""},
+    {"Steer", Reach::kPlayers, "player", ""},
+    {"Drive", Reach::kPlayers, "player", ""},
+    {"AdjustSouls", Reach::kPlayers, "player", ""},
+    {"AdjustAbilityPoints", Reach::kPlayers, "player", ""},
+    {"StartingSouls", Reach::kPlayers, "player", ""},
+    {"ResetHero", Reach::kPlayers, "player", ""},
+    {"Heal", Reach::kPlayers, "player", ""},
+    {"Sound", Reach::kPlayers, "player", ""},
+    {"RestoreHero", Reach::kPlayers, "player", ""},
+    {"ScreenEffect", Reach::kPlayers, "player", ""},
+    {"ClearScreenEffect", Reach::kPlayers, "player", ""},
+    {"SilenceVoice", Reach::kServer, "", ""},
+    {"SilencePlayerVoice", Reach::kPlayers, "player", ""},
+    {"HideCues", Reach::kServer, "", ""},
+    {"ReadField", Reach::kNone, "", ""},
+    {"ReadModifierField", Reach::kNone, "", ""},
+    {"WriteField", Reach::kWorld, "", ""},
+    {"ReadFieldList", Reach::kNone, "", ""},
+    {"WriteFieldList", Reach::kWorld, "", ""},
+    {"EntityClass", Reach::kNone, "", ""},
+    {"EntityName", Reach::kNone, "", ""},
+    {"EntityPosition", Reach::kNone, "", ""},
+    {"ModifierState", Reach::kNone, "", ""},
+    {"Modifiers", Reach::kNone, "", ""},
+    {"HoldModifierState", Reach::kWorld, "", ""},
+    {"SetFreeForAll", Reach::kServer, "", ""},
+    {"SetTeamSeating", Reach::kMod, "", ""},
+    {"CreateModel", Reach::kWorld, "", ""},
+    {"CreateText", Reach::kWorld, "", ""},
+    {"CreateParticle", Reach::kWorld, "", ""},
+    {"CreateFog", Reach::kWorld, "", ""},
+    {"MoveObject", Reach::kWorld, "", ""},
+    {"SetText", Reach::kWorld, "", ""},
+    {"SetObjectHidden", Reach::kPlayers, "player", ""},
+    {"ShowObjectOnlyTo", Reach::kPlayers, "players", ""},
+    {"ShowObjectToAll", Reach::kWorld, "", ""},
+    {"RemoveObject", Reach::kWorld, "", ""},
+    {"ObjectEntity", Reach::kNone, "", ""},
+    {"AddBot", Reach::kServer, "", ""},
+    {"RemoveBot", Reach::kPlayers, "player", ""},
+    {"BlockInput", Reach::kServer, "", ""},
+    {"BlockPlayerInput", Reach::kPlayers, "player", ""},
+    {"Press", Reach::kPlayers, "player", ""},
+    {"WatchInput", Reach::kMod, "", ""},
+    {"RemapInput", Reach::kServer, "", ""},
+    {"Ui", Reach::kPlayers, "player", ""},
+    {"CallService", Reach::kMod, "", ""},
+    {"StartServiceCall", Reach::kMod, "", ""},
+    {"StartConvarQuery", Reach::kPlayers, "player", ""},
+    {"CreateEntity", Reach::kWorld, "", ""},
+    {"FireInput", Reach::kWorld, "", ""},
+    {"RemoveEntity", Reach::kWorld, "", ""},
+    {"ShowEntityOnlyTo", Reach::kPlayers, "players", ""},
+    {"ShowEntityToAll", Reach::kWorld, "", ""},
+    {"SpawnNpc", Reach::kWorld, "", ""},
+    {"ReadNpc", Reach::kNone, "", ""},
+    {"MoveNpc", Reach::kWorld, "", ""},
+    {"SetNpcHealth", Reach::kWorld, "", ""},
+    {"RemoveNpc", Reach::kWorld, "", ""},
+    {"CreatePickup", Reach::kWorld, "", ""},
+    {"PickupPresent", Reach::kNone, "", ""},
+    {"RemovePickup", Reach::kWorld, "", ""},
+    {"FindEntities", Reach::kNone, "", ""},
+    {"FindEntitiesByName", Reach::kNone, "", ""},
+    {"RemoveEntities", Reach::kServer, "", ""},
+    {"ClearMap", Reach::kServer, "", ""},
+    {"Damage", Reach::kWorld, "", ""},
+    {"KillEntity", Reach::kWorld, "", ""},
+    {"Trace", Reach::kNone, "", ""},
+    {"RestoreNpcs", Reach::kServer, "", ""},
+    {"Pause", Reach::kServer, "", ""},
+    {"MatchClock", Reach::kNone, "", ""},
+    {"HoldMatchClock", Reach::kServer, "", ""},
+    {"Rift", Reach::kNone, "", ""},
+    {"StartRift", Reach::kServer, "", ""},
+    {"MoveEntity", Reach::kWorld, "", ""},
+    {"PushEntity", Reach::kWorld, "", ""},
+    {"EmitSound", Reach::kWorld, "", ""},
+    {"AdjustSound", Reach::kWorld, "", ""},
+    {"StopSound", Reach::kWorld, "", ""},
+    {"Kill", Reach::kPlayers, "player", ""},
+    {"SetVelocity", Reach::kPlayers, "player", ""},
+    {"Buttons", Reach::kNone, "player", ""},
+    {"WatchMovement", Reach::kPlayers, "player", ""},
+    {"StepMovement", Reach::kPlayers, "player", ""},
+    {"StepState", Reach::kNone, "player", ""},
+    {"WatchControllers", Reach::kPlayers, "player", ""},
+    {"WatchProjectiles", Reach::kMod, "", ""},
+    {"HoldEntityModifier", Reach::kWorld, "", ""},
+    {"GiveEntityModifier", Reach::kWorld, "", ""},
+};
+
+// PolicyOf returns the policy of method, or null for a method the host lacks.
+inline const CallPolicy* PolicyOf(std::string_view method) {
+  static const auto policies = [] {
+    std::unordered_map<std::string_view, const CallPolicy*> by_name;
+    for (const auto& policy : kCallPolicies) {
+      by_name.emplace(policy.method, &policy);
+    }
+    return by_name;
+  }();
+  const auto found = policies.find(method);
+  return found == policies.end() ? nullptr : found->second;
+}
+
 // Dispatch routes call to the handler implementing the named method and returns
 // its reply (one map lookup plus one virtual call).
 inline Reply Dispatch(const HostCalls& calls, const Call& call) {
@@ -2562,12 +2747,15 @@ class ModClient {
 
   explicit ModClient(Transport transport) : transport_(std::move(transport)) {}
 
-  // Start begins the mod's active lifetime, once, before any other event.
+  // Start reports that the server has started the mod, once, before any other
+  // event, with the words after -- on the modlock dev or play command line. The
+  // mod starts before any world loads, so find the map's entities once a world
+  // event arrives.
   std::expected<StartResult, std::string> Start(const StartEvent& event) {
     return Send<StartResult>("Start", event);
   }
 
-  // Frame runs once per server frame while the mod asked for frames.
+  // Frame reports each server frame.
   std::expected<void, std::string> Frame(const FrameEvent& event) {
     return Send<void>("Frame", event);
   }
@@ -2578,60 +2766,66 @@ class ModClient {
   }
 
   // Chat reports each chat line the server accepted from a player the mod
-  // serves, while the mod asked for chat, before the line's command.
+  // serves, commands included, before the line's command.
   std::expected<void, std::string> Chat(const ChatEvent& event) {
     return Send<void>("Chat", event);
   }
 
-  // Ping offers each ping a player the mod serves sends, before the server
-  // shows it to anyone, while the mod asked for pings. The mod's answer may
-  // drop it for every recipient or mute its voice line for some.
+  // Ping offers each ping a player sends, from the comms wheel, a quick ping
+  // key, the map or an ability, before anyone sees it, so a handler can block
+  // the ping or mute its voice line. A blocked ping reaches nobody, the sender
+  // included: no marker, sound, voice line or chat line. The players a handler
+  // lists in MuteVoice, by slot, get the ping without its voice line. A handler
+  // runs inside the server's ping, so it decides at once and defers other work
+  // to a frame.
   std::expected<PingResult, std::string> Ping(const PingEvent& event) {
     return Send<PingResult>("Ping", event);
   }
 
-  // World follows each world load, and start when a world has already
-  // loaded. Objects and bots from an earlier world are gone by then.
+  // World reports the map's name each time a world loads, and at start when one
+  // already has. Objects and bots from an earlier world are gone by then.
   std::expected<void, std::string> World(const WorldEvent& event) {
     return Send<void>("World", event);
   }
 
-  // UiPress reports a press on a button in a player's interface.
+  // UiPress reports each press a player makes in the mod's interface: a
+  // button's, or a layout's with the action its bound panel or its script names.
   std::expected<void, std::string> UiPress(const ui::UiPressEvent& event) {
     return Send<void>("UiPress", event);
   }
 
-  // UiInput reports a change to an input in a player's interface.
+  // UiInput reports each change a player makes to an input in the mod's
+  // interface.
   std::expected<void, std::string> UiInput(const ui::UiInputEvent& event) {
     return Send<void>("UiInput", event);
   }
 
-  // UiDocument reports the end of a submission from a player's document
-  // input, with its whole text or why it failed.
+  // UiDocument reports the end of each submission from a player's document
+  // input: the whole document, or why it did not arrive.
   std::expected<void, std::string> UiDocument(const ui::UiDocumentEvent& event) {
     return Send<void>("UiDocument", event);
   }
 
-  // UiAction reports a phase of a game action the root of a player's
+  // UiAction reports each phase of a game action the root of a player's
   // interface follows.
   std::expected<void, std::string> UiAction(const ui::UiActionEvent& event) {
     return Send<void>("UiAction", event);
   }
 
-  // UiOverlay reports the stock overlay that now holds a player's input, to
-  // a mod whose root follows overlays.
+  // UiOverlay reports each stock overlay that takes or gives back the input of a
+  // player whose interface root follows overlays.
   std::expected<void, std::string> UiOverlay(const ui::UiOverlayEvent& event) {
     return Send<void>("UiOverlay", event);
   }
 
-  // UiPlacement reports where a player's screen places the mod's interface,
-  // to a mod whose root follows placement.
+  // UiPlacement reports where a player's screen places the mod's interface, for
+  // a player whose interface root follows placement.
   std::expected<void, std::string> UiPlacement(const ui::UiPlacementEvent& event) {
     return Send<void>("UiPlacement", event);
   }
 
-  // UiWindow reports the run of a list's rows a player's renderer asks for,
-  // which the mod answers by drawing that list's window.
+  // UiWindow reports each run of a list's rows a player's screen asks for, which
+  // the mod answers by drawing that list's window.
   std::expected<void, std::string> UiWindow(const ui::UiWindowEvent& event) {
     return Send<void>("UiWindow", event);
   }
@@ -2651,97 +2845,109 @@ class ModClient {
     return Send<void>("ConvarAnswered", event);
   }
 
-  // Damage offers one hit before the game applies it, while the mod asked
-  // for damage. The mod's answer may block the hit or change its amount.
+  // Damage offers each hit before it lands, so a handler can block the hit or
+  // change its amount. A handler that answers nothing lets the hit through, and
+  // later handlers see the earlier ones' amount.
   std::expected<combat::DamageResult, std::string> Damage(const combat::DamageEvent& event) {
     return Send<combat::DamageResult>("Damage", event);
   }
 
-  // Damaged reports one hit the game applied, while the mod asked for
-  // damage reports. Hits arrive before the next frame.
+  // Damaged reports each hit the game applied, before the next frame.
   std::expected<void, std::string> Damaged(const combat::DamagedEvent& event) {
     return Send<void>("Damaged", event);
   }
 
-  // Killed reports one hero or unit a hit killed, while the mod asked for
-  // kills, after the hit's Damaged event and before the next frame.
+  // Killed reports each hero or unit a hit killed, after the hit's damaged event
+  // and before the next frame. The kill names both entities and the player of
+  // each: a slot of -1 is a unit's, or a hazard's for the attacker.
   std::expected<void, std::string> Killed(const combat::KillEvent& event) {
     return Send<void>("Killed", event);
   }
 
-  // AbilityCast reports one ability the game executed, while the mod asked
-  // for casts, before the next frame.
+  // AbilityCast reports each ability the game executed, before the next frame: a
+  // hero's abilities and the items a player activates, at the moment the cast
+  // takes effect.
   std::expected<void, std::string> AbilityCast(const abilities::AbilityCastEvent& event) {
     return Send<void>("AbilityCast", event);
   }
 
-  // ModifierFired reports one modifier event the mod watches, before the
-  // next frame.
+  // ModifierFired reports each modifier event with a name the mod watches, an
+  // EModifierEvent such as ABILITY_CAST_STARTED, PARRY_SUCCESS or
+  // PLAYER_RESPAWNED, before the next frame. Name it before the mod starts. The
+  // host logs a name the running game lacks once, and it never fires.
   std::expected<void, std::string> ModifierFired(const combat::ModifierFiredEvent& event) {
     return Send<void>("ModifierFired", event);
   }
 
-  // Healed reports one heal, while the mod asked for heals, before the next
-  // frame.
+  // Healed reports each heal, before the next frame: health a hero or unit
+  // regained at once from an ability, an item or lifesteal. It leaves out
+  // regeneration, including what abilities such as Siphon Life restore as
+  // regeneration, the mod's own heals, and a heal at full health. The heal names
+  // the entity healed, the healer and ability when the game names them, and the
+  // player of each: a slot of -1 is a unit's, or no one's.
   std::expected<void, std::string> Healed(const combat::HealEvent& event) {
     return Send<void>("Healed", event);
   }
 
-  // LevelChanged reports one hero reaching a new level, while the mod asked
-  // for levels, before the next frame.
+  // LevelChanged reports each hero reaching a new level, before the next frame.
   std::expected<void, std::string> LevelChanged(const combat::LevelEvent& event) {
     return Send<void>("LevelChanged", event);
   }
 
-  // Melee reports one melee swing, while the mod asked for melees, before the
-  // next frame.
+  // Melee reports each melee swing, before the next frame, with whether it was
+  // heavy and the entities it struck, none for a miss.
   std::expected<void, std::string> Melee(const combat::MeleeEvent& event) {
     return Send<void>("Melee", event);
   }
 
-  // Parried reports one parry that caught a swing, while the mod asked for
-  // parries, before the next frame.
+  // Parried reports each parry that caught a melee swing, before the next frame,
+  // with the hero that parried and the attacker it caught.
   std::expected<void, std::string> Parried(const combat::ParryEvent& event) {
     return Send<void>("Parried", event);
   }
 
-  // Input reports one player's presses of watched buttons, before the next
-  // frame. A block in place still withholds them from the hero.
+  // Input reports the watched buttons a player pressed and released, as Buttons
+  // bits, before the next frame. A button is held from its press until its
+  // release. A block in place still withholds them from the hero.
   std::expected<void, std::string> Input(const InputEvent& event) {
     return Send<void>("Input", event);
   }
 
-  // Restored ends one RestoreHero, before the next frame.
+  // Restored reports the end of a RestoreHero, before the next frame. It carries
+  // no error once the target held for a second, and otherwise says why it did
+  // not.
   std::expected<void, std::string> Restored(const players::RestoredEvent& event) {
     return Send<void>("Restored", event);
   }
 
-  // NpcsRestored ends one RestoreNpcs, before the next frame.
+  // NpcsRestored reports the end of a RestoreNpcs, before the next frame. It
+  // carries no error once the map holds every target, and otherwise says why it
+  // does not.
   std::expected<void, std::string> NpcsRestored(const npcs::NpcsRestoredEvent& event) {
     return Send<void>("NpcsRestored", event);
   }
 
-  // Launch reports a watched projectile's first frame, before the next frame.
+  // Launch reports the first frame of each projectile WatchProjectiles names,
+  // before the next frame.
   std::expected<void, std::string> Launch(const combat::LaunchEvent& event) {
     return Send<void>("Launch", event);
   }
 
-  // Impact reports a watched projectile striking something, inside the
-  // game's impact and after its own explosion. The mod's calls apply before
-  // the game continues.
+  // Impact reports each watched projectile striking something, inside the game's
+  // impact and after its own explosion. The mod's calls apply before the game
+  // continues.
   std::expected<void, std::string> Impact(const combat::ImpactEvent& event) {
     return Send<void>("Impact", event);
   }
 
-  // Landed reports a hero landing under the manifest's QuakeWorld movement,
+  // Landed reports each hero landing under the manifest's QuakeWorld movement,
   // before the next frame.
   std::expected<void, std::string> Landed(const movement::LandedEvent& event) {
     return Send<void>("Landed", event);
   }
 
-  // SettingChanged reports a player's setting that changed outside the mod,
-  // such as on the player's profile. A mod's own SetPlayerSetting reports
-  // nothing.
+  // SettingChanged reports a player's setting that changed outside the mod, such
+  // as on the player's profile. A mod's own SetPlayerSetting reports nothing.
   std::expected<void, std::string> SettingChanged(const settings::SettingChangedEvent& event) {
     return Send<void>("SettingChanged", event);
   }
@@ -2755,27 +2961,30 @@ class ModClient {
 
   // PlayerAway reports a joined human whose client disconnected while the
   // server holds their seat. The player is not gone: their controller and
-  // hero stay, and they may return to them, so a mod keeps their seat as it
-  // stands. It follows the PlayersChanged that lists them away.
+  // hero stay, and PlayerReturned follows if they come back, so keep their seat
+  // as it stands rather than clear it. It follows the PlayersChanged that lists
+  // them away.
   std::expected<void, std::string> PlayerAway(const players::PlayerAwayEvent& event) {
     return Send<void>("PlayerAway", event);
   }
 
   // PlayerReturned reports an away player who reconnected to their seat and
-  // finished joining again. It follows the PlayersChanged that lists them
-  // ready.
+  // finished joining again, with the same player, generation and hero they
+  // left. It follows the PlayersChanged that lists them ready.
   std::expected<void, std::string> PlayerReturned(const players::PlayerReturnedEvent& event) {
     return Send<void>("PlayerReturned", event);
   }
 
-  // PlayerLeft fires once when a joined player's seat ends (bot removed,
-  // human kicked/released by the host application, or away timeout expired;
-  // plain disconnects emit PlayerAway first). It fires before the engine frees
-  // the slot (so slot and hero are still readable) and before the
-  // PlayersChanged that removes them. Modlock then kills the hero, prevents
-  // respawn, and removes the controller from its team. A disconnect triggered
-  // by the mod during its own event (e.g. removing a bot) fires after that
-  // event returns.
+  // PlayerLeft reports once that a joined player left the mod, with the reason
+  // the server dropped them when it gave one. A player's seat ends when a bot is
+  // removed, a human is kicked or released by the program that runs the host, or
+  // a human stays away past the reconnect timeout; one who only disconnects
+  // reaches PlayerAway first. The slot and hero still read during the event,
+  // which comes before the PlayersChanged that drops them. Modlock then kills the
+  // hero, prevents respawn and removes the controller from its team. A
+  // disconnect the mod causes during its own event, such as by removing a bot,
+  // arrives after that event returns. A player the mod stops serving leaves too,
+  // with disconnected false.
   std::expected<void, std::string> PlayerLeft(const players::PlayerLeftEvent& event) {
     return Send<void>("PlayerLeft", event);
   }
@@ -2788,7 +2997,7 @@ class ModClient {
     return Send<void>("PlayersChanged", event);
   }
 
-  // PlayerLanguageChanged reports a player's effective language changing
+  // PlayerLanguageChanged reports a player's effective language tag changing
   // mid-session.
   std::expected<void, std::string> PlayerLanguageChanged(
       const players::PlayerLanguageChangedEvent& event) {

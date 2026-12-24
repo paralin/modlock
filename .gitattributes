@@ -8,6 +8,16 @@
 *.gen.h linguist-generated
 js/src/console.ts linguist-generated
 js/src/entities.ts linguist-generated
+js/src/bits.ts linguist-generated
+js/src/theme.ts linguist-generated
+luau/modlock/rules.luau linguist-generated
+luau/modlock/theme.luau linguist-generated
+mod/bits.go linguist-generated
+mod/theme/theme.go linguist-generated
+panorama/src/gen/*.ts linguist-generated
+python/modlock/hero_table.py linguist-generated
+python/modlock/rules.py linguist-generated
+python/modlock/theme.py linguist-generated
 mod/console/commands.go linguist-generated
 mod/console/variables.go linguist-generated
 mod/entity/abilities.go linguist-generated

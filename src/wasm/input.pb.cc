@@ -222,26 +222,31 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
 const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto[] ABSL_ATTRIBUTE_SECTION_VARIABLE(
     protodesc_cold) = {
     "\n/github.com/paralin/modlock/src/wasm/in"
-    "put.proto\022\014modlock.wasm\"\?\n\nInputEvent\022\016\n"
-    "\006player\030\001 \001(\005\022\017\n\007pressed\030\002 \001(\004\022\020\n\010releas"
-    "ed\030\003 \001(\004\"\"\n\017ButtonsResponse\022\017\n\007buttons\030\001"
-    " \001(\004\"\037\n\014InputRequest\022\017\n\007buttons\030\001 \001(\004\"5\n"
-    "\022PlayerInputRequest\022\016\n\006player\030\001 \001(\005\022\017\n\007b"
-    "uttons\030\002 \001(\004\"M\n\021RemapInputRequest\022\014\n\004fro"
-    "m\030\001 \001(\004\022\n\n\002to\030\002 \001(\004\022\023\n\006repeat\030\003 \001(\010H\000\210\001\001"
-    "B\t\n\007_repeatB*Z(github.com/paralin/modloc"
-    "k/src/wasm;wasmb\006proto3"
+    "put.proto\022\014modlock.wasm\0321github.com/para"
+    "lin/modlock/src/wasm/sdk/sdk.proto\"\?\n\nIn"
+    "putEvent\022\016\n\006player\030\001 \001(\005\022\017\n\007pressed\030\002 \001("
+    "\004\022\020\n\010released\030\003 \001(\004\"\"\n\017ButtonsResponse\022\017"
+    "\n\007buttons\030\001 \001(\004\"\037\n\014InputRequest\022\017\n\007butto"
+    "ns\030\001 \001(\004\"5\n\022PlayerInputRequest\022\016\n\006player"
+    "\030\001 \001(\005\022\017\n\007buttons\030\002 \001(\004\"M\n\021RemapInputReq"
+    "uest\022\014\n\004from\030\001 \001(\004\022\n\n\002to\030\002 \001(\004\022\023\n\006repeat"
+    "\030\003 \001(\010H\000\210\001\001B\t\n\007_repeatB*Z(github.com/par"
+    "alin/modlock/src/wasm;wasmb\006proto3"
+};
+static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
+    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto_deps[1] = {
+        &::descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fsdk_2fsdk_2eproto,
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto = {
     false,
     false,
-    383,
+    434,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto,
     "github.com/paralin/modlock/src/wasm/input.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto_once,
-    nullptr,
-    0,
+    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2finput_2eproto_deps,
+    1,
     5,
     schemas,
     file_default_instances,

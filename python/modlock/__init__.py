@@ -7698,6 +7698,839 @@ def _serve_mod(handlers: Mapping[str, Callable[[Any], Any]], data: bytes) -> byt
     return wire.encode(_SCHEMA, "Reply", {"response": response})
 
 
+class Buttons(enum.IntFlag):
+    """Buttons names input bits for block_input, watch_input and Player.press."""
+
+    # ATTACK is the primary fire button.
+    ATTACK = 1 << 0
+    # JUMP is the jump key, Space by default (IN_MANTLE). Blocking it stops the
+    # native jump and mantle; the jumping client still predicts the jump and is
+    # corrected.
+    JUMP = 1 << 48
+    # CROUCH is the crouch key, Ctrl by default.
+    CROUCH = 1 << 2
+    # DASH is the dash key, Shift by default (IN_INNATE_1).
+    DASH = 1 << 44
+    # USE is the interact key.
+    USE = 1 << 5
+    # ALT_FIRE is the zoom and alternate fire button, right mouse by default.
+    ALT_FIRE = 1 << 11
+    # RELOAD is the reload key.
+    RELOAD = 1 << 13
+    # MELEE is the light melee key, Q by default.
+    MELEE = 1 << 32
+    # ABILITY1 is the hero's first ability key.
+    ABILITY1 = 1 << 33
+    # ABILITY2 is the second ability key.
+    ABILITY2 = 1 << 34
+    # ABILITY3 is the third ability key.
+    ABILITY3 = 1 << 35
+    # ULTIMATE is the hero's ultimate ability key, the fourth.
+    ULTIMATE = 1 << 36
+    # ITEM1 is the first of the hero's four active item keys.
+    ITEM1 = 1 << 37
+    # ITEM2 is the second active item key.
+    ITEM2 = 1 << 38
+    # ITEM3 is the third active item key.
+    ITEM3 = 1 << 39
+    # ITEM4 is the fourth active item key.
+    ITEM4 = 1 << 40
+    # PARRY is the melee parry button.
+    PARRY = 1 << 42
+    # SPEC_NEXT watches the next player. A player's client sends the
+    # spectator's buttons in place of the others while they spectate, with no
+    # hero of their own in play.
+    SPEC_NEXT = 1 << 49
+    # SPEC_PREV watches the previous player.
+    SPEC_PREV = 1 << 50
+    # SPEC_MODE changes the spectator's camera mode.
+    SPEC_MODE = 1 << 51
+    # SPEC_TOGGLE_TEAM is the spectator's jump key, Space by default.
+    SPEC_TOGGLE_TEAM = 1 << 52
+
+
+class Layers(enum.IntFlag):
+    """Layers names collision layers for Trace, as bits."""
+
+    # SOLID is the world and solid objects.
+    SOLID = 1 << 0
+    # HITBOX is the hit boxes of heroes and units.
+    HITBOX = 1 << 1
+    # TRIGGER is invisible volumes that react to touch.
+    TRIGGER = 1 << 2
+    # PLAYER_CLIP is walls that only stop heroes.
+    PLAYER_CLIP = 1 << 4
+    # PLAYER is player-controlled heroes.
+    PLAYER = 1 << 18
+    # NPC is units that are not players.
+    NPC = 1 << 19
+    # STATIC_LEVEL is the map's built geometry, foliage included.
+    STATIC_LEVEL = 1 << 30
+    # HERO is heroes' bodies.
+    HERO = 1 << 37
+    # TROOPER is troopers' bodies.
+    TROOPER = 1 << 38
+    # BUILDING is buildings' bodies.
+    BUILDING = 1 << 40
+
+
+# _start_handlers are the on_start handlers.
+_start_handlers: list[Callable[[list[str]], object]] = []
+
+
+def on_start[F: Callable[[list[str]], object]](handler: F) -> F:
+    """on_start reports that the server has started the mod, once, before any
+    other event, with the words after -- on the modlock dev or play command
+    line. The mod starts before any world loads, so find the map's entities
+    once a world event arrives.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_start
+        def start(args: list[str]) -> None: ...
+    """
+    _start_handlers.append(handler)
+    return handler
+
+
+def _tell_start(event: StartEvent) -> None:
+    """_tell_start runs the on_start handlers."""
+    for handler in _start_handlers:
+        handler(event.args)
+
+
+# _frame_handlers are the on_frame handlers.
+_frame_handlers: list[Callable[[FrameEvent], object]] = []
+
+
+def on_frame[F: Callable[[FrameEvent], object]](handler: F) -> F:
+    """on_frame reports each server frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_frame
+        def frame(frame: modlock.FrameEvent) -> None: ...
+    """
+    _frame_handlers.append(handler)
+    return handler
+
+
+def _tell_frame(event: FrameEvent) -> None:
+    """_tell_frame runs the on_frame handlers."""
+    for handler in _frame_handlers:
+        handler(event)
+
+
+# _chat_handlers are the on_chat handlers.
+_chat_handlers: list[Callable[[ChatEvent], object]] = []
+
+
+def on_chat[F: Callable[[ChatEvent], object]](handler: F) -> F:
+    """on_chat reports each chat line the server accepted from a player the mod
+    serves, commands included, before the line's command.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_chat
+        def chat(line: modlock.ChatEvent) -> None: ...
+    """
+    _chat_handlers.append(handler)
+    return handler
+
+
+def _tell_chat(event: ChatEvent) -> None:
+    """_tell_chat runs the on_chat handlers."""
+    for handler in _chat_handlers:
+        handler(event)
+
+
+# _ping_handlers are the on_ping handlers.
+_ping_handlers: list[Callable[[PingEvent], PingResult | None]] = []
+
+
+def on_ping[F: Callable[[PingEvent], PingResult | None]](handler: F) -> F:
+    """on_ping offers each ping a player sends, from the comms wheel, a quick
+    ping key, the map or an ability, before anyone sees it, so a handler can
+    block the ping or mute its voice line. A blocked ping reaches nobody, the
+    sender included: no marker, sound, voice line or chat line. The players a
+    handler lists in mute_voice, by slot, get the ping without its voice
+    line. A handler runs inside the server's ping, so it decides at once and
+    defers other work to a frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_ping
+        def ping(ping: modlock.PingEvent) -> modlock.PingResult | None: ...
+    """
+    _ping_handlers.append(handler)
+    return handler
+
+
+def _tell_ping(event: PingEvent) -> PingResult:
+    """_tell_ping offers the event to each on_ping handler and combines the
+    answers."""
+    mute_voice: list[int] = []
+    for handler in _ping_handlers:
+        answer = handler(event)
+        if answer is None:
+            continue
+
+        # The first handler to set block answers for the rest.
+        if answer.block:
+            return answer
+
+        # Keep each entry of mute_voice once.
+        for entry in answer.mute_voice:
+            if entry not in mute_voice:
+                mute_voice.append(entry)
+    return PingResult(block=False, mute_voice=mute_voice)
+
+
+# _world_handlers are the on_world handlers.
+_world_handlers: list[Callable[[str], object]] = []
+
+
+def on_world[F: Callable[[str], object]](handler: F) -> F:
+    """on_world reports the map's name each time a world loads, and at start
+    when one already has. Objects and bots from an earlier world are gone by
+    then.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_world
+        def world(map: str) -> None: ...
+    """
+    _world_handlers.append(handler)
+    return handler
+
+
+def _tell_world(event: WorldEvent) -> None:
+    """_tell_world runs the on_world handlers."""
+    for handler in _world_handlers:
+        handler(event.map)
+
+
+# _damage_handlers are the on_damage handlers.
+_damage_handlers: list[Callable[[DamageEvent], DamageResult | None]] = []
+
+
+def on_damage[F: Callable[[DamageEvent], DamageResult | None]](handler: F) -> F:
+    """on_damage offers each hit before it lands, so a handler can block the hit
+    or change its amount. A handler that answers nothing lets the hit
+    through, and later handlers see the earlier ones' amount.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_damage
+        def damage(hit: modlock.DamageEvent) -> modlock.DamageResult | None: ...
+    """
+    _damage_handlers.append(handler)
+    return handler
+
+
+def _tell_damage(event: DamageEvent) -> DamageResult:
+    """_tell_damage offers the event to each on_damage handler and combines the
+    answers."""
+    amount = event.amount
+    for handler in _damage_handlers:
+        answer = handler(dataclasses.replace(event, amount=amount))
+        if answer is None:
+            continue
+
+        # The first handler to set block answers for the rest.
+        if answer.block:
+            return answer
+
+        # The next handler sees the new amount.
+        if answer.amount is not None:
+            amount = answer.amount
+
+    # Answer with another amount only when a handler changed it.
+    if amount != event.amount:
+        return DamageResult(amount=amount)
+    return DamageResult()
+
+
+# _damaged_handlers are the on_damaged handlers.
+_damaged_handlers: list[Callable[[DamagedEvent], object]] = []
+
+
+def on_damaged[F: Callable[[DamagedEvent], object]](handler: F) -> F:
+    """on_damaged reports each hit the game applied, before the next frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_damaged
+        def damaged(hit: modlock.DamagedEvent) -> None: ...
+    """
+    _damaged_handlers.append(handler)
+    return handler
+
+
+def _tell_damaged(event: DamagedEvent) -> None:
+    """_tell_damaged runs the on_damaged handlers."""
+    for handler in _damaged_handlers:
+        handler(event)
+
+
+# _kill_handlers are the on_kill handlers.
+_kill_handlers: list[Callable[[KillEvent], object]] = []
+
+
+def on_kill[F: Callable[[KillEvent], object]](handler: F) -> F:
+    """on_kill reports each hero or unit a hit killed, after the hit's damaged
+    event and before the next frame. The kill names both entities and the
+    player of each: a slot of -1 is a unit's, or a hazard's for the attacker.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_kill
+        def kill(kill: modlock.KillEvent) -> None: ...
+    """
+    _kill_handlers.append(handler)
+    return handler
+
+
+def _tell_kill(event: KillEvent) -> None:
+    """_tell_kill runs the on_kill handlers."""
+    for handler in _kill_handlers:
+        handler(event)
+
+
+# _ability_cast_handlers are the on_ability_cast handlers.
+_ability_cast_handlers: list[Callable[[AbilityCastEvent], object]] = []
+
+
+def on_ability_cast[F: Callable[[AbilityCastEvent], object]](handler: F) -> F:
+    """on_ability_cast reports each ability the game executed, before the next
+    frame: a hero's abilities and the items a player activates, at the moment
+    the cast takes effect.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_ability_cast
+        def ability_cast(cast: modlock.AbilityCastEvent) -> None: ...
+    """
+    _ability_cast_handlers.append(handler)
+    return handler
+
+
+def _tell_ability_cast(event: AbilityCastEvent) -> None:
+    """_tell_ability_cast runs the on_ability_cast handlers."""
+    for handler in _ability_cast_handlers:
+        handler(event)
+
+
+# _modifier_event_handlers are the on_modifier_event handlers by name.
+_modifier_event_handlers: dict[str, list[Callable[[ModifierFiredEvent], object]]] = {}
+
+
+def on_modifier_event[F: Callable[[ModifierFiredEvent], object]](name: str) -> Callable[[F], F]:
+    """on_modifier_event reports each modifier event with a name the mod
+    watches, an EModifierEvent such as ABILITY_CAST_STARTED, PARRY_SUCCESS or
+    PLAYER_RESPAWNED, before the next frame. Name it before the mod starts.
+    The host logs a name the running game lacks once, and it never fires.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_modifier_event("PARRY_SUCCESS")
+        def modifier_event(event: modlock.ModifierFiredEvent) -> None: ...
+    """
+
+    def register(handler: F) -> F:
+        _modifier_event_handlers.setdefault(name, []).append(handler)
+        return handler
+
+    return register
+
+
+def _tell_modifier_event(event: ModifierFiredEvent) -> None:
+    """_tell_modifier_event runs the on_modifier_event handlers of the event's name."""
+    for handler in _modifier_event_handlers.get(event.name, ()):
+        handler(event)
+
+
+# _heal_handlers are the on_heal handlers.
+_heal_handlers: list[Callable[[HealEvent], object]] = []
+
+
+def on_heal[F: Callable[[HealEvent], object]](handler: F) -> F:
+    """on_heal reports each heal, before the next frame: health a hero or unit
+    regained at once from an ability, an item or lifesteal. It leaves out
+    regeneration, including what abilities such as Siphon Life restore as
+    regeneration, the mod's own heals, and a heal at full health. The heal
+    names the entity healed, the healer and ability when the game names them,
+    and the player of each: a slot of -1 is a unit's, or no one's.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_heal
+        def heal(heal: modlock.HealEvent) -> None: ...
+    """
+    _heal_handlers.append(handler)
+    return handler
+
+
+def _tell_heal(event: HealEvent) -> None:
+    """_tell_heal runs the on_heal handlers."""
+    for handler in _heal_handlers:
+        handler(event)
+
+
+# _level_change_handlers are the on_level_change handlers.
+_level_change_handlers: list[Callable[[LevelEvent], object]] = []
+
+
+def on_level_change[F: Callable[[LevelEvent], object]](handler: F) -> F:
+    """on_level_change reports each hero reaching a new level, before the next
+    frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_level_change
+        def level_change(change: modlock.LevelEvent) -> None: ...
+    """
+    _level_change_handlers.append(handler)
+    return handler
+
+
+def _tell_level_change(event: LevelEvent) -> None:
+    """_tell_level_change runs the on_level_change handlers."""
+    for handler in _level_change_handlers:
+        handler(event)
+
+
+# _melee_handlers are the on_melee handlers.
+_melee_handlers: list[Callable[[MeleeEvent], object]] = []
+
+
+def on_melee[F: Callable[[MeleeEvent], object]](handler: F) -> F:
+    """on_melee reports each melee swing, before the next frame, with whether it
+    was heavy and the entities it struck, none for a miss.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_melee
+        def melee(swing: modlock.MeleeEvent) -> None: ...
+    """
+    _melee_handlers.append(handler)
+    return handler
+
+
+def _tell_melee(event: MeleeEvent) -> None:
+    """_tell_melee runs the on_melee handlers."""
+    for handler in _melee_handlers:
+        handler(event)
+
+
+# _parry_handlers are the on_parry handlers.
+_parry_handlers: list[Callable[[ParryEvent], object]] = []
+
+
+def on_parry[F: Callable[[ParryEvent], object]](handler: F) -> F:
+    """on_parry reports each parry that caught a melee swing, before the next
+    frame, with the hero that parried and the attacker it caught.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_parry
+        def parry(parry: modlock.ParryEvent) -> None: ...
+    """
+    _parry_handlers.append(handler)
+    return handler
+
+
+def _tell_parry(event: ParryEvent) -> None:
+    """_tell_parry runs the on_parry handlers."""
+    for handler in _parry_handlers:
+        handler(event)
+
+
+# _input_handlers are the on_input handlers.
+_input_handlers: list[Callable[[Player, Buttons, Buttons], object]] = []
+
+
+def on_input[F: Callable[[Player, Buttons, Buttons], object]](handler: F) -> F:
+    """on_input reports the watched buttons a player pressed and released, as
+    Buttons bits, before the next frame. A button is held from its press
+    until its release. A block in place still withholds them from the hero.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_input
+        def input(player: modlock.Player, pressed: modlock.Buttons, released: modlock.Buttons) -> None: ...
+    """
+    _input_handlers.append(handler)
+    return handler
+
+
+def _tell_input(event: InputEvent) -> None:
+    """_tell_input runs the on_input handlers."""
+    for handler in _input_handlers:
+        handler(event.player, Buttons(event.pressed), Buttons(event.released))
+
+
+# _restored_handlers are the on_restored handlers.
+_restored_handlers: list[Callable[[Player, str | None], object]] = []
+
+
+def on_restored[F: Callable[[Player, str | None], object]](handler: F) -> F:
+    """on_restored reports the end of a Player.restore_hero, before the next
+    frame. It carries no error once the target held for a second, and
+    otherwise says why it did not.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_restored
+        def restored(player: modlock.Player, error: str | None) -> None: ...
+    """
+    _restored_handlers.append(handler)
+    return handler
+
+
+def _tell_restored(event: RestoredEvent) -> None:
+    """_tell_restored runs the on_restored handlers."""
+    for handler in _restored_handlers:
+        handler(event.player, event.error or None)
+
+
+# _npcs_restored_handlers are the on_npcs_restored handlers.
+_npcs_restored_handlers: list[Callable[[str | None], object]] = []
+
+
+def on_npcs_restored[F: Callable[[str | None], object]](handler: F) -> F:
+    """on_npcs_restored reports the end of a restore_npcs, before the next
+    frame. It carries no error once the map holds every target, and otherwise
+    says why it does not.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_npcs_restored
+        def npcs_restored(error: str | None) -> None: ...
+    """
+    _npcs_restored_handlers.append(handler)
+    return handler
+
+
+def _tell_npcs_restored(event: NpcsRestoredEvent) -> None:
+    """_tell_npcs_restored runs the on_npcs_restored handlers."""
+    for handler in _npcs_restored_handlers:
+        handler(event.error or None)
+
+
+# _launch_handlers are the on_launch handlers.
+_launch_handlers: list[Callable[[LaunchEvent], object]] = []
+
+
+def on_launch[F: Callable[[LaunchEvent], object]](handler: F) -> F:
+    """on_launch reports the first frame of each projectile watch_projectiles
+    names, before the next frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_launch
+        def launch(projectile: modlock.LaunchEvent) -> None: ...
+    """
+    _launch_handlers.append(handler)
+    return handler
+
+
+def _tell_launch(event: LaunchEvent) -> None:
+    """_tell_launch runs the on_launch handlers."""
+    for handler in _launch_handlers:
+        handler(event)
+
+
+# _impact_handlers are the on_impact handlers.
+_impact_handlers: list[Callable[[ImpactEvent], object]] = []
+
+
+def on_impact[F: Callable[[ImpactEvent], object]](handler: F) -> F:
+    """on_impact reports each watched projectile striking something, inside the
+    game's impact and after its own explosion. The mod's calls apply before
+    the game continues.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_impact
+        def impact(impact: modlock.ImpactEvent) -> None: ...
+    """
+    _impact_handlers.append(handler)
+    return handler
+
+
+def _tell_impact(event: ImpactEvent) -> None:
+    """_tell_impact runs the on_impact handlers."""
+    for handler in _impact_handlers:
+        handler(event)
+
+
+# _landed_handlers are the on_landed handlers.
+_landed_handlers: list[Callable[[LandedEvent], object]] = []
+
+
+def on_landed[F: Callable[[LandedEvent], object]](handler: F) -> F:
+    """on_landed reports each hero landing under the manifest's QuakeWorld
+    movement, before the next frame.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_landed
+        def landed(landing: modlock.LandedEvent) -> None: ...
+    """
+    _landed_handlers.append(handler)
+    return handler
+
+
+def _tell_landed(event: LandedEvent) -> None:
+    """_tell_landed runs the on_landed handlers."""
+    for handler in _landed_handlers:
+        handler(event)
+
+
+# _setting_changed_handlers are the on_setting_changed handlers.
+_setting_changed_handlers: list[Callable[[Player, str, str], object]] = []
+
+
+def on_setting_changed[F: Callable[[Player, str, str], object]](handler: F) -> F:
+    """on_setting_changed reports a player's setting that changed outside the
+    mod, such as on the player's profile. A mod's own Player.set_setting
+    reports nothing.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_setting_changed
+        def setting_changed(player: modlock.Player, key: str, value: str) -> None: ...
+    """
+    _setting_changed_handlers.append(handler)
+    return handler
+
+
+def _tell_setting_changed(event: SettingChangedEvent) -> None:
+    """_tell_setting_changed runs the on_setting_changed handlers."""
+    for handler in _setting_changed_handlers:
+        handler(event.player, event.key, event.value)
+
+
+# _player_join_handlers are the on_player_join handlers.
+_player_join_handlers: list[Callable[[PlayerJoinedEvent], object]] = []
+
+
+def on_player_join[F: Callable[[PlayerJoinedEvent], object]](handler: F) -> F:
+    """on_player_join reports each player the mod serves once they are ready: a
+    human who finished joining, a bot once added, and at start each player
+    already in the game. It follows the PlayersChanged that lists them.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_player_join
+        def player_join(joined: modlock.PlayerJoinedEvent) -> None: ...
+    """
+    _player_join_handlers.append(handler)
+    return handler
+
+
+def _tell_player_join(event: PlayerJoinedEvent) -> None:
+    """_tell_player_join runs the on_player_join handlers."""
+    for handler in _player_join_handlers:
+        handler(event)
+
+
+# _player_away_handlers are the on_player_away handlers.
+_player_away_handlers: list[Callable[[PlayerAwayEvent], object]] = []
+
+
+def on_player_away[F: Callable[[PlayerAwayEvent], object]](handler: F) -> F:
+    """on_player_away reports a joined human whose client disconnected while the
+    server holds their seat. The player is not gone: their controller and
+    hero stay, and on_player_return follows if they come back, so keep their
+    seat as it stands rather than clear it. It follows the PlayersChanged
+    that lists them away.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_player_away
+        def player_away(away: modlock.PlayerAwayEvent) -> None: ...
+    """
+    _player_away_handlers.append(handler)
+    return handler
+
+
+def _tell_player_away(event: PlayerAwayEvent) -> None:
+    """_tell_player_away runs the on_player_away handlers."""
+    for handler in _player_away_handlers:
+        handler(event)
+
+
+# _player_return_handlers are the on_player_return handlers.
+_player_return_handlers: list[Callable[[PlayerReturnedEvent], object]] = []
+
+
+def on_player_return[F: Callable[[PlayerReturnedEvent], object]](handler: F) -> F:
+    """on_player_return reports an away player who reconnected to their seat and
+    finished joining again, with the same player, generation and hero they
+    left. It follows the PlayersChanged that lists them ready.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_player_return
+        def player_return(returned: modlock.PlayerReturnedEvent) -> None: ...
+    """
+    _player_return_handlers.append(handler)
+    return handler
+
+
+def _tell_player_return(event: PlayerReturnedEvent) -> None:
+    """_tell_player_return runs the on_player_return handlers."""
+    for handler in _player_return_handlers:
+        handler(event)
+
+
+# _player_leave_handlers are the on_player_leave handlers.
+_player_leave_handlers: list[Callable[[PlayerLeftEvent], object]] = []
+
+
+def on_player_leave[F: Callable[[PlayerLeftEvent], object]](handler: F) -> F:
+    """on_player_leave reports once that a joined player left the mod, with the
+    reason the server dropped them when it gave one. A player's seat ends
+    when a bot is removed, a human is kicked or released by the program that
+    runs the host, or a human stays away past the reconnect timeout; one who
+    only disconnects reaches on_player_away first. The slot and hero still
+    read during the event, which comes before the PlayersChanged that drops
+    them. Modlock then kills the hero, prevents respawn and removes the
+    controller from its team. A disconnect the mod causes during its own
+    event, such as by removing a bot, arrives after that event returns. A
+    player the mod stops serving leaves too, with disconnected false.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_player_leave
+        def player_leave(left: modlock.PlayerLeftEvent) -> None: ...
+    """
+    _player_leave_handlers.append(handler)
+    return handler
+
+
+def _tell_player_leave(event: PlayerLeftEvent) -> None:
+    """_tell_player_leave runs the on_player_leave handlers."""
+    for handler in _player_leave_handlers:
+        handler(event)
+
+
+# _player_language_changed_handlers are the on_player_language_changed handlers.
+_player_language_changed_handlers: list[Callable[[Player, str], object]] = []
+
+
+def on_player_language_changed[F: Callable[[Player, str], object]](handler: F) -> F:
+    """on_player_language_changed reports a player's effective language tag
+    changing mid-session.
+
+    Annotate the handler's parameters, since a checker and an editor's
+    completion read their types from there:
+
+        @modlock.on_player_language_changed
+        def player_language_changed(player: modlock.Player, language: str) -> None: ...
+    """
+    _player_language_changed_handlers.append(handler)
+    return handler
+
+
+def _tell_player_language_changed(event: PlayerLanguageChangedEvent) -> None:
+    """_tell_player_language_changed runs the on_player_language_changed handlers."""
+    for handler in _player_language_changed_handlers:
+        handler(event.player, event.language)
+
+
+def _wanted() -> StartResult:
+    """_wanted returns the events the library and the mod's handlers ask for."""
+    return StartResult(
+        # Timers run from frames, so the library always takes them.
+        frames=True,
+        chat=bool(_chat_handlers),
+        pings=bool(_ping_handlers),
+        damage=bool(_damage_handlers),
+        damaged=bool(_damaged_handlers),
+        kills=bool(_kill_handlers),
+        casts=bool(_ability_cast_handlers),
+        heals=bool(_heal_handlers),
+        levels=bool(_level_change_handlers),
+        melees=bool(_melee_handlers),
+        parries=bool(_parry_handlers),
+        joins=bool(_player_join_handlers or _player_away_handlers or _player_return_handlers or _player_leave_handlers),
+        modifier_events=list(_modifier_event_handlers),
+    )
+
+
+def _mod_handlers(library: Mapping[str, Callable[[Any], Any]]) -> dict[str, Callable[[Any], Any]]:
+    """_mod_handlers delivers each event, through library when it works around
+    it."""
+    return {
+        "start": library["start"],
+        "frame": library["frame"],
+        "command": library["command"],
+        "chat": library["chat"],
+        "ping": _tell_ping,
+        "world": _tell_world,
+        "ui_press": library["ui_press"],
+        "ui_input": library["ui_input"],
+        "ui_document": library["ui_document"],
+        "ui_action": library["ui_action"],
+        "ui_overlay": library["ui_overlay"],
+        "ui_placement": library["ui_placement"],
+        "ui_window": library["ui_window"],
+        "serve": library["serve"],
+        "service_replied": library["service_replied"],
+        "convar_answered": library["convar_answered"],
+        "damage": _tell_damage,
+        "damaged": _tell_damaged,
+        "killed": _tell_kill,
+        "ability_cast": _tell_ability_cast,
+        "modifier_fired": library["modifier_fired"],
+        "healed": _tell_heal,
+        "level_changed": _tell_level_change,
+        "melee": _tell_melee,
+        "parried": _tell_parry,
+        "input": _tell_input,
+        "restored": library["restored"],
+        "npcs_restored": _tell_npcs_restored,
+        "launch": _tell_launch,
+        "impact": _tell_impact,
+        "landed": _tell_landed,
+        "setting_changed": _tell_setting_changed,
+        "player_joined": library["player_joined"],
+        "player_away": library["player_away"],
+        "player_returned": library["player_returned"],
+        "player_left": library["player_left"],
+        "players_changed": library["players_changed"],
+        "player_language_changed": _tell_player_language_changed,
+    }
+
+
 # The modlock library writes Modlock mods in Python. A mod registers its
 # handlers when its main module runs; modlock-host runs the mod in a sandbox
 # inside the game server and calls the handlers on the server's frame
@@ -7729,74 +8562,6 @@ from .heroes import find_hero as find_hero
 from .heroes import hero_named as hero_named
 
 
-class Buttons(enum.IntFlag):
-    """Buttons names input bits for block_input, watch_input and
-    Player.press."""
-
-    # ATTACK is the primary fire button.
-    ATTACK = 1
-    # JUMP is the jump key, Space by default (IN_MANTLE). Blocking it stops
-    # the native jump and mantle; the jumping client still predicts the jump
-    # and is corrected.
-    JUMP = 1 << 48
-    # CROUCH is the crouch key, Ctrl by default.
-    CROUCH = 1 << 2
-    # DASH is the dash key, Shift by default (IN_INNATE_1).
-    DASH = 1 << 44
-    # USE is the interact key.
-    USE = 1 << 5
-    # ALT_FIRE is the zoom and alternate fire button, right mouse by default.
-    ALT_FIRE = 1 << 11
-    # RELOAD is the reload key.
-    RELOAD = 1 << 13
-    # MELEE is the light melee key, Q by default.
-    MELEE = 1 << 32
-    # ABILITY1 to ABILITY3 are the hero's first three ability keys.
-    ABILITY1 = 1 << 33
-    ABILITY2 = 1 << 34
-    ABILITY3 = 1 << 35
-    # ULTIMATE is the hero's ultimate ability key, the fourth.
-    ULTIMATE = 1 << 36
-    # ITEM1 to ITEM4 are the hero's four active item keys.
-    ITEM1 = 1 << 37
-    ITEM2 = 1 << 38
-    ITEM3 = 1 << 39
-    ITEM4 = 1 << 40
-    # PARRY is the melee parry button.
-    PARRY = 1 << 42
-    # SPEC_NEXT to SPEC_TOGGLE_TEAM are the buttons a player's client sends in
-    # place of the others while they spectate, with no hero of their own in
-    # play: SPEC_NEXT and SPEC_PREV cycle the watched player, SPEC_MODE changes
-    # the camera mode, and SPEC_TOGGLE_TEAM is the jump key, Space by default.
-    SPEC_NEXT = 1 << 49
-    SPEC_PREV = 1 << 50
-    SPEC_MODE = 1 << 51
-    SPEC_TOGGLE_TEAM = 1 << 52
-
-
-class Layers(enum.IntFlag):
-    """Layers names collision layers for trace, as bits."""
-
-    # SOLID is the world and solid objects.
-    SOLID = 1
-    # HITBOX is the hit boxes of heroes and units.
-    HITBOX = 1 << 1
-    # TRIGGER is invisible volumes that react to touch.
-    TRIGGER = 1 << 2
-    # PLAYER_CLIP is walls that only stop heroes.
-    PLAYER_CLIP = 1 << 4
-    # PLAYER is player-controlled heroes.
-    PLAYER = 1 << 18
-    # NPC is units that are not players.
-    NPC = 1 << 19
-    # STATIC_LEVEL is the map's built geometry, foliage included.
-    STATIC_LEVEL = 1 << 30
-    # HERO, TROOPER and BUILDING are those units' bodies.
-    HERO = 1 << 37
-    TROOPER = 1 << 38
-    BUILDING = 1 << 40
-
-
 # Service answers the host's calls to one service the mod serves: the
 # method's name and payload in, the answer out. An exception becomes the
 # call's error.
@@ -7808,34 +8573,7 @@ _commands: dict[str, Callable[[Player, str], object]] = {}
 # _services maps each service the mod serves to its handler.
 _services: dict[str, Service] = {}
 
-# Each list runs in registration order.
-_starts: list[Callable[[list[str]], object]] = []
-_frames: list[Callable[[FrameEvent], object]] = []
-_chats: list[Callable[[ChatEvent], object]] = []
-_joins: list[Callable[[PlayerJoinedEvent], object]] = []
-_leaves: list[Callable[[PlayerLeftEvent], object]] = []
-_aways: list[Callable[[PlayerAwayEvent], object]] = []
-_returns: list[Callable[[PlayerReturnedEvent], object]] = []
-_worlds: list[Callable[[str], object]] = []
-_inputs: list[Callable[[Player, Buttons, Buttons], object]] = []
-_restoreds: list[Callable[[Player, str | None], object]] = []
-_npcs_restoreds: list[Callable[[str | None], object]] = []
-_damages: list[Callable[[DamageEvent], DamageResult | None]] = []
-_damageds: list[Callable[[DamagedEvent], object]] = []
-_pings: list[Callable[[PingEvent], PingResult | None]] = []
-_kills: list[Callable[[KillEvent], object]] = []
-_ability_casts: list[Callable[[AbilityCastEvent], object]] = []
-_heals: list[Callable[[HealEvent], object]] = []
-_levels: list[Callable[[LevelEvent], object]] = []
-_melees: list[Callable[[MeleeEvent], object]] = []
-_parries: list[Callable[[ParryEvent], object]] = []
-_modifier_events: dict[str, list[Callable[[ModifierFiredEvent], object]]] = {}
-_launches: list[Callable[[LaunchEvent], object]] = []
-_impacts: list[Callable[[ImpactEvent], object]] = []
-_landeds: list[Callable[[LandedEvent], object]] = []
-_setting_changes: list[Callable[[Player, str, str], object]] = []
-_language_changes: list[Callable[[Player, str], object]] = []
-
+# _spawns are the on_spawn handlers in registration order.
 _spawns: list[Callable[[Player, Pawn], object]] = []
 
 # _RESPAWNED is the game's modifier event for a hero entering play.
@@ -8202,7 +8940,7 @@ def _start_seating() -> None:
         return
     cast = Cast[Connection](lambda connection: connection, leave=_seat_left, want=_seat_want, bots="join")
     _seating = cast
-    _frames.append(lambda event: cast.frame(event.time_seconds))
+    on_frame(lambda event: cast.frame(event.time_seconds))
 
 
 def set_respawn_delay(seconds: float | None) -> None:
@@ -8471,33 +9209,6 @@ def command[F: Callable[[Player, str], object]](name: str) -> Callable[[F], F]:
     return register
 
 
-def on_start[F: Callable[[list[str]], object]](handler: F) -> F:
-    """on_start calls handler once when the server starts the mod, with the
-    words after -- on the modlock dev or play command line.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_start
-        def start(args: list[str]) -> None: ...
-    """
-    _starts.append(handler)
-    return handler
-
-
-def on_frame[F: Callable[[FrameEvent], object]](handler: F) -> F:
-    """on_frame calls handler once per server frame.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_frame
-        def frame(event: modlock.FrameEvent) -> None: ...
-    """
-    _frames.append(handler)
-    return handler
-
-
 class Timer:
     """Timer is one scheduled callback. Time is the game's, so a paused game
     holds its timers. A tick is 1/64 second."""
@@ -8709,173 +9420,6 @@ def _advance_timers(seconds: float) -> None:
     _entries = [entry for entry in _entries if not entry.finished]
 
 
-def on_world[F: Callable[[str], object]](handler: F) -> F:
-    """on_world calls handler with the map's name each time a world loads,
-    and at start when one already has. Objects and bots from an earlier
-    world are gone by then.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_world
-        def world(map: str) -> None: ...
-    """
-    _worlds.append(handler)
-    return handler
-
-
-def on_input[F: Callable[[Player, Buttons, Buttons], object]](handler: F) -> F:
-    """on_input calls handler with the watched buttons a player pressed and
-    released before the next frame. A button is held from its press until
-    its release.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_input
-        def input(player: modlock.Player, pressed: modlock.Buttons, released: modlock.Buttons) -> None: ...
-    """
-    _inputs.append(handler)
-    return handler
-
-
-def on_restored[F: Callable[[Player, str | None], object]](handler: F) -> F:
-    """on_restored calls handler when a player's Player.restore_hero ends:
-    the error is None once the target held for a second, or says why it did
-    not.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_restored
-        def restored(player: modlock.Player, error: str | None) -> None: ...
-    """
-    _restoreds.append(handler)
-    return handler
-
-
-def on_npcs_restored[F: Callable[[str | None], object]](handler: F) -> F:
-    """on_npcs_restored calls handler when restore_npcs ends: the error is
-    None once the map holds every target, or says why it does not.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_npcs_restored
-        def restored(error: str | None) -> None: ...
-    """
-    _npcs_restoreds.append(handler)
-    return handler
-
-
-def on_damage[F: Callable[[DamageEvent], DamageResult | None]](handler: F) -> F:
-    """on_damage calls handler before each hit lands, so it can block the
-    hit or change its damage. Later handlers see the earlier ones'
-    amount.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_damage
-        def damage(hit: modlock.DamageEvent) -> modlock.DamageResult | None: ...
-    """
-    _damages.append(handler)
-    return handler
-
-
-def on_ping[F: Callable[[PingEvent], PingResult | None]](handler: F) -> F:
-    """on_ping calls handler with each ping a player sends, from the comms
-    wheel, a quick ping key, the map or an ability, before anyone sees it,
-    so it can block the ping or mute its voice line. A blocked ping reaches
-    nobody, the sender included; the players a handler lists in mute_voice,
-    by slot, get it without its voice line. The handler runs inside the
-    server's ping, so it decides at once and defers other work to a frame.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_ping
-        def ping(ping: modlock.PingEvent) -> modlock.PingResult | None: ...
-    """
-    _pings.append(handler)
-    return handler
-
-
-def on_chat[F: Callable[[ChatEvent], object]](handler: F) -> F:
-    """on_chat calls handler with each chat line a player writes, commands
-    included, on the next server frame.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_chat
-        def chat(line: modlock.ChatEvent) -> None: ...
-    """
-    _chats.append(handler)
-    return handler
-
-
-def on_player_join[F: Callable[[PlayerJoinedEvent], object]](handler: F) -> F:
-    """on_player_join calls handler once for each player the mod serves when
-    they are ready: a human who finished joining, a bot once added, and at
-    start each player already in the game.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_player_join
-        def join(joined: modlock.PlayerJoinedEvent) -> None: ...
-    """
-    _joins.append(handler)
-    return handler
-
-
-def on_player_away[F: Callable[[PlayerAwayEvent], object]](handler: F) -> F:
-    """on_player_away calls handler once each time a joined human's client
-    disconnects while the server holds their seat. They have not left: their
-    hero and controller stay in the game, and on_player_return follows if
-    they come back, so keep their seat as it stands rather than clear it.
-
-        @modlock.on_player_away
-        def away(away: modlock.PlayerAwayEvent) -> None: ...
-    """
-    _aways.append(handler)
-    return handler
-
-
-def on_player_return[F: Callable[[PlayerReturnedEvent], object]](handler: F) -> F:
-    """on_player_return calls handler once each time an away player
-    reconnects to their seat and finishes joining again, with the same
-    Player, generation and hero they left.
-
-        @modlock.on_player_return
-        def back(returned: modlock.PlayerReturnedEvent) -> None: ...
-    """
-    _returns.append(handler)
-    return handler
-
-
-def on_player_leave[F: Callable[[PlayerLeftEvent], object]](handler: F) -> F:
-    """on_player_leave calls handler once for each joined player who leaves
-    the mod, with the reason the server dropped them when it gave one. A seat
-    ends, and its player leaves, when a bot is removed, a human is kicked or
-    released by the program that runs the host, or a human stays away past
-    the game's limit; a human who only disconnects is away first. The slot
-    and hero still read during the call, and afterwards Modlock kills the
-    hero, keeps it down and takes the controller off its team, so the mod
-    need not clear them. A player the mod stops serving leaves too, with
-    disconnected false.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_player_leave
-        def leave(left: modlock.PlayerLeftEvent) -> None: ...
-    """
-    _leaves.append(handler)
-    return handler
-
-
 def on_spawn[F: Callable[[Player, Pawn], object]](handler: F) -> F:
     """on_spawn calls handler each time a player's hero enters play: their
     first hero after joining, and each respawn.
@@ -8907,201 +9451,13 @@ def _respawned(player: Player) -> None:
         handler(player, pawn)
 
 
-def on_kill[F: Callable[[KillEvent], object]](handler: F) -> F:
-    """on_kill calls handler after each hit that kills a hero or a unit, before
-    the next frame. The kill names both entities and the player of each: a
-    slot of -1 is a unit's, or a hazard's for the attacker.
-
-        @modlock.on_kill
-        def killed(kill: modlock.KillEvent) -> None: ...
-    """
-    _kills.append(handler)
-    return handler
-
-
-def on_heal[F: Callable[[HealEvent], object]](handler: F) -> F:
-    """on_heal calls handler after each heal, before the next frame: health a
-    hero or unit regained at once from an ability, an item or lifesteal.
-    Regeneration calls nothing, including what abilities such as Siphon Life
-    restore as regeneration, and neither do the mod's own heal and a heal at
-    full health. The heal names the entity healed, the healer and ability when
-    the game names them, and the player of each: a slot of -1 is a unit's, or
-    no one's.
-
-        @modlock.on_heal
-        def healed(heal: modlock.HealEvent) -> None: ...
-    """
-    _heals.append(handler)
-    return handler
-
-
-def on_level_change[F: Callable[[LevelEvent], object]](handler: F) -> F:
-    """on_level_change calls handler as each hero reaches a new level, before
-    the next frame.
-
-        @modlock.on_level_change
-        def leveled(change: modlock.LevelEvent) -> None: ...
-    """
-    _levels.append(handler)
-    return handler
-
-
-def on_melee[F: Callable[[MeleeEvent], object]](handler: F) -> F:
-    """on_melee calls handler after each melee swing, before the next frame,
-    with whether it was heavy and the entities it struck, none for a miss.
-
-        @modlock.on_melee
-        def swung(swing: modlock.MeleeEvent) -> None: ...
-    """
-    _melees.append(handler)
-    return handler
-
-
-def on_parry[F: Callable[[ParryEvent], object]](handler: F) -> F:
-    """on_parry calls handler after each parry that catches a melee swing,
-    before the next frame, naming the hero that parried and the attacker it
-    caught.
-
-        @modlock.on_parry
-        def parried(parry: modlock.ParryEvent) -> None: ...
-    """
-    _parries.append(handler)
-    return handler
-
-
-def on_ability_cast[F: Callable[[AbilityCastEvent], object]](handler: F) -> F:
-    """on_ability_cast calls handler after each ability the game executes,
-    before the next frame: a hero's abilities and the items a player
-    activates, at the moment the cast takes effect.
-
-        @modlock.on_ability_cast
-        def cast(event: modlock.AbilityCastEvent) -> None: ...
-    """
-    _ability_casts.append(handler)
-    return handler
-
-
-def on_modifier_event[F: Callable[[ModifierFiredEvent], object]](
-    name: str,
-) -> Callable[[F], F]:
-    """on_modifier_event calls the decorated handler each time the game fires
-    the modifier event with this EModifierEvent name, such as
-    ABILITY_CAST_STARTED, PARRY_SUCCESS or PLAYER_RESPAWNED, before the next
-    frame. Register before the mod starts. A name the running game lacks is
-    logged once and never fires.
-
-        @modlock.on_modifier_event("PARRY_SUCCESS")
-        def parried(event: modlock.ModifierFiredEvent) -> None: ...
-    """
-
-    def register(handler: F) -> F:
-        _modifier_events.setdefault(name, []).append(handler)
-        return handler
-
-    return register
-
-
-def on_damaged[F: Callable[[DamagedEvent], object]](handler: F) -> F:
-    """on_damaged calls handler on the frame after each hit lands.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_damaged
-        def damaged(hit: modlock.DamagedEvent) -> None: ...
-    """
-    _damageds.append(handler)
-    return handler
-
-
-def on_launch[F: Callable[[LaunchEvent], object]](handler: F) -> F:
-    """on_launch calls handler with each watched projectile's first frame,
-    before the next frame. watch_projectiles names the projectiles.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_launch
-        def launch(projectile: modlock.LaunchEvent) -> None: ...
-    """
-    _launches.append(handler)
-    return handler
-
-
-def on_impact[F: Callable[[ImpactEvent], object]](handler: F) -> F:
-    """on_impact calls handler when a watched projectile strikes something,
-    inside the game's impact: its calls apply before the game continues.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_impact
-        def impact(hit: modlock.ImpactEvent) -> None: ...
-    """
-    _impacts.append(handler)
-    return handler
-
-
-def on_landed[F: Callable[[LandedEvent], object]](handler: F) -> F:
-    """on_landed calls handler when a hero lands under the manifest's
-    QuakeWorld movement, before the next frame.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_landed
-        def landed(landing: modlock.LandedEvent) -> None: ...
-    """
-    _landeds.append(handler)
-    return handler
-
-
-def on_setting_changed[F: Callable[[Player, str, str], object]](handler: F) -> F:
-    """on_setting_changed calls handler when a player's setting changes
-    outside the mod, such as on the player's profile. The mod's own
-    Player.set_setting calls do not reach it.
-
-    Annotate the handler's parameters, since a checker and an editor's
-    completion read their types from there:
-
-        @modlock.on_setting_changed
-        def changed(player: modlock.Player, key: str, value: str) -> None: ...
-    """
-    _setting_changes.append(handler)
-    return handler
-
-
-def on_player_language_changed(
-    handler: Callable[[Player, str], object],
-) -> Callable[[Player, str], object]:
-    """on_player_language_changed calls handler when a player's effective
-    language tag changes mid-session.
-    """
-    _language_changes.append(handler)
-    return handler
-
-
 def _start(event: StartEvent) -> StartResult:
-    for handler in _starts:
-        handler(event.args)
-    # Timers run from frames, so the library always takes them.
-    return StartResult(
-        frames=True,
-        damage=bool(_damages),
-        damaged=bool(_damageds),
-        chat=bool(_chats),
-        joins=bool(_joins or _leaves or _aways or _returns),
-        casts=bool(_ability_casts),
-        kills=bool(_kills),
-        heals=bool(_heals),
-        levels=bool(_levels),
-        melees=bool(_melees),
-        parries=bool(_parries),
-        pings=bool(_pings),
-        modifier_events=list(
-            _modifier_events.keys() | ({_RESPAWNED} if _spawns else set())
-        ),
-    )
+    # Watch the game's own event when the mod hears spawns.
+    _tell_start(event)
+    asked = _wanted()
+    if _spawns and _RESPAWNED not in _modifier_event_handlers:
+        asked.modifier_events.append(_RESPAWNED)
+    return asked
 
 
 # UiValue is an input's new value as the host checked it.
@@ -9147,8 +9503,7 @@ def _frame(event: FrameEvent) -> None:
     if _ui is not None:
         _ui.tick(event.time_seconds)
     _advance_timers(event.time_seconds)
-    for handler in _frames:
-        handler(event)
+    _tell_frame(event)
 
 
 def _command(event: CommandEvent) -> CommandResult:
@@ -9169,30 +9524,7 @@ def _command(event: CommandEvent) -> CommandResult:
 def _chat(event: ChatEvent) -> None:
     # The line arrives under the same CPU budget as a command, so its
     # handlers run with the next frame.
-    def run() -> None:
-        for handler in _chats:
-            handler(event)
-
-    after(0, run)
-
-
-def _ping(event: PingEvent) -> PingResult:
-    # The first handler that blocks the ping ends its dispatch; the others
-    # add the players they mute its voice line for.
-    mute_voice: dict[int, None] = {}
-    for handler in _pings:
-        result = handler(event)
-        if result is None:
-            continue
-        if result.block:
-            return PingResult(block=True)
-        mute_voice.update(dict.fromkeys(result.mute_voice))
-    return PingResult(block=False, mute_voice=list(mute_voice))
-
-
-def _world(event: WorldEvent) -> None:
-    for handler in _worlds:
-        handler(event.map)
+    after(0, lambda: _tell_chat(event))
 
 
 def _ui_press(event: UiPressEvent) -> None:
@@ -9289,72 +9621,10 @@ def _serve(event: ServiceCall) -> ServiceReply:
     return ServiceReply(payload=handler(event.method, event.payload))
 
 
-def _damage(event: DamageEvent) -> DamageResult | None:
-    amount = event.amount
-    for handler in _damages:
-        change = handler(dataclasses.replace(event, amount=amount))
-        if change is not None and change.block:
-            return DamageResult(block=True)
-        if change is not None and change.amount is not None:
-            amount = change.amount
-    return None if amount == event.amount else DamageResult(amount=amount)
-
-
-def _damaged(event: DamagedEvent) -> None:
-    for handler in _damageds:
-        handler(event)
-
-
-def _killed(event: KillEvent) -> None:
-    for handler in _kills:
-        handler(event)
-
-
-def _ability_cast(event: AbilityCastEvent) -> None:
-    for handler in _ability_casts:
-        handler(event)
-
-
-def _healed(event: HealEvent) -> None:
-    for handler in _heals:
-        handler(event)
-
-
-def _level_changed(event: LevelEvent) -> None:
-    for handler in _levels:
-        handler(event)
-
-
-def _melee(event: MeleeEvent) -> None:
-    for handler in _melees:
-        handler(event)
-
-
-def _parried(event: ParryEvent) -> None:
-    for handler in _parries:
-        handler(event)
-
-
 def _modifier_fired(event: ModifierFiredEvent) -> None:
     if event.name == _RESPAWNED and _spawns:
         _respawned(event.player)
-    for handler in _modifier_events.get(event.name, ()):
-        handler(event)
-
-
-def _input(event: InputEvent) -> None:
-    for handler in _inputs:
-        handler(event.player, Buttons(event.pressed), Buttons(event.released))
-
-
-def _restored(event: RestoredEvent) -> None:
-    for handler in _restoreds:
-        handler(event.player, event.error or None)
-
-
-def _npcs_restored(event: NpcsRestoredEvent) -> None:
-    for handler in _npcs_restoreds:
-        handler(event.error or None)
+    _tell_modifier_event(event)
 
 
 def _service_replied(event: ServiceRepliedEvent) -> None:
@@ -9376,31 +9646,6 @@ def _convar_answered(event: ConvarAnsweredEvent) -> None:
         done(None, event.miss)
         return
     done(event.value, "none")
-
-
-def _launch(event: LaunchEvent) -> None:
-    for handler in _launches:
-        handler(event)
-
-
-def _impact(event: ImpactEvent) -> None:
-    for handler in _impacts:
-        handler(event)
-
-
-def _landed(event: LandedEvent) -> None:
-    for handler in _landeds:
-        handler(event)
-
-
-def _setting_changed(event: SettingChangedEvent) -> None:
-    for handler in _setting_changes:
-        handler(event.player, event.key, event.value)
-
-
-def _player_language_changed(event: PlayerLanguageChangedEvent) -> None:
-    for handler in _language_changes:
-        handler(event.player, event.language)
 
 
 # _generations holds each slot's connection generation in the last player
@@ -9438,35 +9683,12 @@ def _players_changed(event: PlayersChangedEvent) -> None:
         watcher(_roster)
 
 
-# A join and a leave run at once, so the leaving player's hero still reads.
-def _player_joined(event: PlayerJoinedEvent) -> None:
-    for handler in _joins:
-        handler(event)
-
-
-def _player_away(event: PlayerAwayEvent) -> None:
-    for handler in _aways:
-        handler(event)
-
-
-def _player_returned(event: PlayerReturnedEvent) -> None:
-    for handler in _returns:
-        handler(event)
-
-
-def _player_left(event: PlayerLeftEvent) -> None:
-    for handler in _leaves:
-        handler(event)
-
-
-# _HANDLERS delivers each event to the handlers the mod registered.
-_HANDLERS: dict[str, Callable[[Any], Any]] = {
+# _LIBRARY works around the events the library has a part in.
+_LIBRARY: dict[str, Callable[[Any], Any]] = {
     "start": _start,
     "frame": _frame,
     "command": _command,
     "chat": _chat,
-    "ping": _ping,
-    "world": _world,
     "ui_press": _ui_press,
     "ui_input": _ui_input,
     "ui_document": _ui_document,
@@ -9477,28 +9699,18 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "serve": _serve,
     "service_replied": _service_replied,
     "convar_answered": _convar_answered,
-    "damage": _damage,
-    "damaged": _damaged,
-    "killed": _killed,
-    "ability_cast": _ability_cast,
-    "healed": _healed,
-    "level_changed": _level_changed,
-    "melee": _melee,
-    "parried": _parried,
     "modifier_fired": _modifier_fired,
-    "input": _input,
-    "restored": _restored,
-    "npcs_restored": _npcs_restored,
-    "launch": _launch,
-    "impact": _impact,
-    "landed": _landed,
-    "setting_changed": _setting_changed,
-    "player_language_changed": _player_language_changed,
+    "restored": _tell_restored,
     "players_changed": _players_changed,
-    "player_joined": _player_joined,
-    "player_away": _player_away,
-    "player_returned": _player_returned,
-    "player_left": _player_left,
+    # A join and a leave run at once, so the leaving player's hero still reads.
+    "player_joined": _tell_player_join,
+    "player_away": _tell_player_away,
+    "player_returned": _tell_player_return,
+    "player_left": _tell_player_leave,
 }
 
+# _HANDLERS delivers each event to the library and the mod.
+_HANDLERS = _mod_handlers(_LIBRARY)
+
 _modlock.handle(lambda data: _serve_mod(_HANDLERS, data))
+

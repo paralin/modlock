@@ -20,6 +20,8 @@
     "**/*.gen.ts",
     ".protoc-manifest.json",
     "js/src/entities.ts",
+    "js/src/theme.ts",
+    "panorama/src/gen",
     "data/dump"
   ]
 }

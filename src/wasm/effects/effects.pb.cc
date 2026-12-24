@@ -644,57 +644,62 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     protodesc_cold) = {
     "\n9github.com/paralin/modlock/src/wasm/ef"
     "fects/effects.proto\022\024modlock.wasm.effect"
-    "s\"+\n\013ChatRequest\022\016\n\006player\030\001 \001(\005\022\014\n\004text"
-    "\030\002 \001(\t\"1\n\021CenterTextRequest\022\016\n\006player\030\001 "
-    "\001(\005\022\014\n\004text\030\002 \001(\t\">\n\017AnnounceRequest\022\016\n\006"
-    "player\030\001 \001(\005\022\r\n\005title\030\002 \001(\t\022\014\n\004text\030\003 \001("
-    "\t\"_\n\014SoundOptions\022\023\n\006volume\030\001 \001(\002H\000\210\001\001\022\022"
-    "\n\005pitch\030\002 \001(\002H\001\210\001\001\022\021\n\tlisteners\030\003 \003(\005B\t\n"
-    "\007_volumeB\010\n\006_pitch\"s\n\014SoundRequest\022\016\n\006pl"
-    "ayer\030\001 \001(\005\022\r\n\005sound\030\002 \001(\t\0228\n\007options\030\003 \001"
-    "(\0132\".modlock.wasm.effects.SoundOptionsH\000"
-    "\210\001\001B\n\n\010_options\"w\n\020EmitSoundRequest\022\016\n\006e"
-    "ntity\030\001 \001(\r\022\r\n\005sound\030\002 \001(\t\0228\n\007options\030\003 "
-    "\001(\0132\".modlock.wasm.effects.SoundOptionsH"
-    "\000\210\001\001B\n\n\010_options\"\033\n\rSoundResponse\022\n\n\002id\030"
-    "\001 \001(\r\"^\n\022AdjustSoundRequest\022\n\n\002id\030\001 \001(\r\022"
-    "\023\n\006volume\030\002 \001(\002H\000\210\001\001\022\022\n\005pitch\030\003 \001(\002H\001\210\001\001"
-    "B\t\n\007_volumeB\010\n\006_pitch\"\036\n\020StopSoundReques"
-    "t\022\n\n\002id\030\001 \001(\r\"\235\001\n\023ScreenEffectRequest\022\016\n"
+    "s\0321github.com/paralin/modlock/src/wasm/s"
+    "dk/sdk.proto\"+\n\013ChatRequest\022\016\n\006player\030\001 "
+    "\001(\005\022\014\n\004text\030\002 \001(\t\"1\n\021CenterTextRequest\022\016"
+    "\n\006player\030\001 \001(\005\022\014\n\004text\030\002 \001(\t\">\n\017Announce"
+    "Request\022\016\n\006player\030\001 \001(\005\022\r\n\005title\030\002 \001(\t\022\014"
+    "\n\004text\030\003 \001(\t\"_\n\014SoundOptions\022\023\n\006volume\030\001"
+    " \001(\002H\000\210\001\001\022\022\n\005pitch\030\002 \001(\002H\001\210\001\001\022\021\n\tlistene"
+    "rs\030\003 \003(\005B\t\n\007_volumeB\010\n\006_pitch\"s\n\014SoundRe"
+    "quest\022\016\n\006player\030\001 \001(\005\022\r\n\005sound\030\002 \001(\t\0228\n\007"
+    "options\030\003 \001(\0132\".modlock.wasm.effects.Sou"
+    "ndOptionsH\000\210\001\001B\n\n\010_options\"w\n\020EmitSoundR"
+    "equest\022\016\n\006entity\030\001 \001(\r\022\r\n\005sound\030\002 \001(\t\0228\n"
+    "\007options\030\003 \001(\0132\".modlock.wasm.effects.So"
+    "undOptionsH\000\210\001\001B\n\n\010_options\"\033\n\rSoundResp"
+    "onse\022\n\n\002id\030\001 \001(\r\"^\n\022AdjustSoundRequest\022\n"
+    "\n\002id\030\001 \001(\r\022\023\n\006volume\030\002 \001(\002H\000\210\001\001\022\022\n\005pitch"
+    "\030\003 \001(\002H\001\210\001\001B\t\n\007_volumeB\010\n\006_pitch\"\036\n\020Stop"
+    "SoundRequest\022\n\n\002id\030\001 \001(\r\"\235\001\n\023ScreenEffec"
+    "tRequest\022\016\n\006player\030\001 \001(\005\0222\n\006effect\030\002 \001(\016"
+    "2\".modlock.wasm.effects.ScreenEffect\0227\n\006"
+    "timing\030\003 \001(\0132\".modlock.wasm.effects.Scre"
+    "enTimingH\000\210\001\001B\t\n\007_timing\"\216\001\n\014ScreenTimin"
+    "g\022\022\n\005delay\030\001 \001(\002H\000\210\001\001\022\024\n\007fade_in\030\002 \001(\002H\001"
+    "\210\001\001\022\021\n\004hold\030\003 \001(\002H\002\210\001\001\022\025\n\010fade_out\030\004 \001(\002"
+    "H\003\210\001\001B\010\n\006_delayB\n\n\010_fade_inB\007\n\005_holdB\013\n\t"
+    "_fade_out\"^\n\030ClearScreenEffectRequest\022\016\n"
     "\006player\030\001 \001(\005\0222\n\006effect\030\002 \001(\0162\".modlock."
-    "wasm.effects.ScreenEffect\0227\n\006timing\030\003 \001("
-    "\0132\".modlock.wasm.effects.ScreenTimingH\000\210"
-    "\001\001B\t\n\007_timing\"\216\001\n\014ScreenTiming\022\022\n\005delay\030"
-    "\001 \001(\002H\000\210\001\001\022\024\n\007fade_in\030\002 \001(\002H\001\210\001\001\022\021\n\004hold"
-    "\030\003 \001(\002H\002\210\001\001\022\025\n\010fade_out\030\004 \001(\002H\003\210\001\001B\010\n\006_d"
-    "elayB\n\n\010_fade_inB\007\n\005_holdB\013\n\t_fade_out\"^"
-    "\n\030ClearScreenEffectRequest\022\016\n\006player\030\001 \001"
-    "(\005\0222\n\006effect\030\002 \001(\0162\".modlock.wasm.effect"
-    "s.ScreenEffect\"\'\n\023SilenceVoiceRequest\022\020\n"
-    "\010concepts\030\001 \003(\t\"\202\001\n\007CueRule\022\022\n\005sound\030\001 \001"
-    "(\tH\000\210\001\001\022\030\n\013particle_id\030\002 \001(\006H\001\210\001\001\022\023\n\006sou"
-    "rce\030\003 \001(\rH\002\210\001\001\022\017\n\007viewers\030\004 \003(\005B\010\n\006_soun"
-    "dB\016\n\014_particle_idB\t\n\007_source\"\?\n\017HideCues"
-    "Request\022,\n\005rules\030\001 \003(\0132\035.modlock.wasm.ef"
-    "fects.CueRule\"=\n\031SilencePlayerVoiceReque"
-    "st\022\016\n\006player\030\001 \001(\005\022\020\n\010concepts\030\002 \003(\t*\227\001\n"
-    "\014ScreenEffect\022\030\n\024SCREEN_EFFECT_KILLED\020\000\022"
-    "\027\n\023SCREEN_EFFECT_BLACK\020\001\022\031\n\025SCREEN_EFFEC"
-    "T_BLINDED\020\002\022\032\n\026SCREEN_EFFECT_DARKNESS\020\003\022"
-    "\035\n\031SCREEN_EFFECT_MATCH_INTRO\020\004B5Z3github"
-    ".com/paralin/modlock/src/wasm/effects;ef"
-    "fectsb\006proto3"
+    "wasm.effects.ScreenEffect\"\'\n\023SilenceVoic"
+    "eRequest\022\020\n\010concepts\030\001 \003(\t\"\202\001\n\007CueRule\022\022"
+    "\n\005sound\030\001 \001(\tH\000\210\001\001\022\030\n\013particle_id\030\002 \001(\006H"
+    "\001\210\001\001\022\023\n\006source\030\003 \001(\rH\002\210\001\001\022\017\n\007viewers\030\004 \003"
+    "(\005B\010\n\006_soundB\016\n\014_particle_idB\t\n\007_source\""
+    "\?\n\017HideCuesRequest\022,\n\005rules\030\001 \003(\0132\035.modl"
+    "ock.wasm.effects.CueRule\"=\n\031SilencePlaye"
+    "rVoiceRequest\022\016\n\006player\030\001 \001(\005\022\020\n\010concept"
+    "s\030\002 \003(\t*\227\001\n\014ScreenEffect\022\030\n\024SCREEN_EFFEC"
+    "T_KILLED\020\000\022\027\n\023SCREEN_EFFECT_BLACK\020\001\022\031\n\025S"
+    "CREEN_EFFECT_BLINDED\020\002\022\032\n\026SCREEN_EFFECT_"
+    "DARKNESS\020\003\022\035\n\031SCREEN_EFFECT_MATCH_INTRO\020"
+    "\004B5Z3github.com/paralin/modlock/src/wasm"
+    "/effects;effectsb\006proto3"
+};
+static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
+    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_deps[1] = {
+        &::descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fsdk_2fsdk_2eproto,
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto = {
     false,
     false,
-    1653,
+    1704,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto,
     "github.com/paralin/modlock/src/wasm/effects/effects.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_once,
-    nullptr,
-    0,
+    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_deps,
+    1,
     16,
     schemas,
     file_default_instances,

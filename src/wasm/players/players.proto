@@ -5,6 +5,7 @@ package modlock.wasm.players;
 option go_package = "github.com/paralin/modlock/src/wasm/players;players";
 
 import "github.com/paralin/modlock/src/geometry/geometry.proto";
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
 
 // RestoredEvent reports how a RestoreHero ended.
 message RestoredEvent {
@@ -456,7 +457,7 @@ message SelectHeroRequest {
   // as reported by Pawn.hero.
   oneof hero {
     // HeroName is the hero's display or internal name.
-    string hero_name = 2;
+    string hero_name = 2 [(sdk.prop) = {as: HERO}];
     // HeroId is the numeric hero ID.
     uint32 hero_id = 3;
   }
@@ -898,7 +899,7 @@ message BotOptions {
   // as Pawn.hero reports it.
   oneof hero {
     // HeroName is the hero's display or internal name.
-    string hero_name = 3;
+    string hero_name = 3 [(sdk.prop) = {as: HERO}];
     // HeroId is the numeric hero ID.
     uint32 hero_id = 4;
   }

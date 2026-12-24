@@ -17,34 +17,27 @@
 // stopping.
 
 import {
-  type AbilityCastEvent,
-  type KillEvent,
-  type DamageEvent,
-  type ChatEvent,
   type Connection,
-  type DamagedEvent,
-  type DamageResult,
-  type FrameEvent,
-  type HealEvent,
-  type ImpactEvent,
-  type LandedEvent,
-  type LaunchEvent,
-  type LevelEvent,
   log as logLine,
-  type MeleeEvent,
-  type ModHandlers,
-  type ModifierFiredEvent,
-  type ParryEvent,
   type Pawn,
-  type PingEvent,
-  type PingResult,
   Player,
-  type PlayerJoinedEvent,
-  type PlayerLeftEvent,
-  type PlayerAwayEvent,
-  type PlayerReturnedEvent,
   serveMod,
 } from './host.gen.js'
+import { onFrame } from './events.gen.js'
+import {
+  type LibraryHandlers,
+  modHandlers,
+  tellChat,
+  tellFrame,
+  tellModifierEvent,
+  tellPlayerAway,
+  tellPlayerJoin,
+  tellPlayerLeave,
+  tellPlayerReturn,
+  tellRestored,
+  tellStart,
+  wanted,
+} from './handlers.gen.js'
 import { serveEvents } from './host.js'
 import { Cast, type Want } from './cast.js'
 import { connection, keepPlayers } from './players.js'
@@ -80,6 +73,34 @@ export {
   setRenderColor,
 } from './atmosphere.js'
 export { Buttons, Layers } from './bits.js'
+export {
+  onAbilityCast,
+  onChat,
+  onDamage,
+  onDamaged,
+  onFrame,
+  onHeal,
+  onImpact,
+  onInput,
+  onKill,
+  onLanded,
+  onLaunch,
+  onLevelChange,
+  onMelee,
+  onModifierEvent,
+  onNpcsRestored,
+  onParry,
+  onPing,
+  onPlayerAway,
+  onPlayerJoin,
+  onPlayerLanguageChanged,
+  onPlayerLeave,
+  onPlayerReturn,
+  onRestored,
+  onSettingChanged,
+  onStart,
+  onWorld,
+} from './events.gen.js'
 export { callServiceLater, type ServiceDone } from './service-later.js'
 export { after, every, sequence, type Timer } from './timer.js'
 export { late } from './budget.js'
@@ -311,69 +332,6 @@ export function command(
 }
 
 /**
- * onStart calls handler once when the server starts the mod, with the
- * words after -- on the modlock dev or play command line. The mod starts
- * before any world loads, so find the map's entities in onWorld.
- */
-export function onStart(handler: (args: readonly string[]) => void): void {
-  starts.push(handler)
-}
-
-/**
- * onChat calls handler with each chat line a player writes, commands
- * included, on the next server frame.
- */
-export function onChat(handler: (line: ChatEvent) => void): void {
-  chats.push(handler)
-}
-
-/**
- * onPlayerJoin calls handler once per served player when ready: when a human
- * finishes connecting, when a bot is added, and at mod start for players
- * already in-game.
- */
-export function onPlayerJoin(
-  handler: (joined: PlayerJoinedEvent) => void,
-): void {
-  joins.push(handler)
-}
-
-/**
- * onPlayerAway calls handler once each time a joined human's client
- * disconnects while the server holds their seat. They have not left: their
- * hero and controller stay in the game, and onPlayerReturn follows if they
- * come back, so keep their seat as it stands rather than clear it.
- */
-export function onPlayerAway(handler: (away: PlayerAwayEvent) => void): void {
-  aways.push(handler)
-}
-
-/**
- * onPlayerReturn calls handler once each time an away player reconnects to
- * their seat and finishes joining again, with the same Player, generation and
- * hero they left. The library has already sent them their whole interface.
- */
-export function onPlayerReturn(
-  handler: (returned: PlayerReturnedEvent) => void,
-): void {
-  returns.push(handler)
-}
-
-/**
- * onPlayerLeave calls handler once when a joined player leaves the mod, passing
- * the server disconnect reason if any. A player's seat ends when a bot is
- * removed, a human is kicked or released by the host controller, or a
- * disconnected human exceeds the reconnect timeout (brief disconnects fire
- * onPlayerAway instead). Slot and hero remain readable during the callback;
- * afterward Modlock kills the hero, prevents respawn, and removes the
- * controller from its team. Also fires (with disconnected=false) if the mod
- * stops serving the player.
- */
-export function onPlayerLeave(handler: (left: PlayerLeftEvent) => void): void {
-  leaves.push(handler)
-}
-
-/**
  * onSpawn calls handler each time a player's hero enters play: their first
  * hero after joining, and each respawn. The
  * player has a hero to move, equip and read from then on, which onPlayerJoin
@@ -560,193 +518,6 @@ function respawned(player: Player): void {
   }
 }
 
-/** onFrame calls handler once per server frame. */
-export function onFrame(handler: (frame: FrameEvent) => void): void {
-  frames.push(handler)
-}
-
-/**
- * onWorld calls handler with the map's name each time a world loads, and at
- * start when one already has. Objects and bots from an earlier world are
- * gone by then.
- */
-export function onWorld(handler: (map: string) => void): void {
-  worlds.push(handler)
-}
-
-/**
- * onInput calls handler with the watched buttons a player pressed and
- * released, as Buttons bits, before the next frame. A button is held from its
- * press until its release.
- */
-export function onInput(
-  handler: (player: Player, pressed: bigint, released: bigint) => void,
-): void {
-  inputs.push(handler)
-}
-
-/**
- * onRestored calls handler when a player's Player.restoreHero ends: error is
- * undefined once the target held for a second, or says why it did not.
- */
-export function onRestored(
-  handler: (player: Player, error: string | undefined) => void,
-): void {
-  restoreds.push(handler)
-}
-
-/**
- * onNpcsRestored calls handler when restoreNpcs ends: error is undefined once
- * the map holds every target, or says why it does not.
- */
-export function onNpcsRestored(
-  handler: (error: string | undefined) => void,
-): void {
-  npcsRestoreds.push(handler)
-}
-
-/**
- * onDamage calls handler before each hit lands, so it can block the hit or
- * change its damage. Later handlers see the earlier ones' amount.
- */
-export function onDamage(
-  handler: (hit: DamageEvent) => DamageResult | void,
-): void {
-  damages.push(handler)
-}
-
-/**
- * onPing calls handler with each ping a player sends, from the comms wheel, a
- * quick ping key, the map or an ability, before anyone sees it, so it can
- * block the ping or mute its voice line. A blocked ping reaches nobody, the
- * sender included: no marker, sound, voice line or chat line. The players a
- * handler lists in muteVoice, by slot, get the ping without its voice line.
- * The handler runs inside the server's ping, so it decides at once and defers
- * other work to a frame.
- */
-export function onPing(handler: (ping: PingEvent) => PingResult | void): void {
-  pings.push(handler)
-}
-
-/** onDamaged calls handler on the frame after each hit lands. */
-export function onDamaged(handler: (hit: DamagedEvent) => void): void {
-  damageds.push(handler)
-}
-
-/**
- * onKill calls handler after each hit that kills a hero or a unit, before the
- * next frame. The kill names both entities and the player of each: a slot of
- * -1 is a unit's, or a hazard's for the attacker.
- */
-export function onKill(handler: (kill: KillEvent) => void): void {
-  kills.push(handler)
-}
-
-/**
- * onAbilityCast calls handler after each ability the game executes, before
- * the next frame: a hero's abilities and the items a player activates, at
- * the moment the cast takes effect.
- */
-export function onAbilityCast(handler: (cast: AbilityCastEvent) => void): void {
-  abilityCasts.push(handler)
-}
-
-/**
- * onHeal calls handler after each heal, before the next frame: health a hero
- * or unit regained at once from an ability, an item or lifesteal. Regeneration
- * calls nothing, including what abilities such as Siphon Life restore as
- * regeneration, and neither do the mod's own heal and a heal at full health.
- * The heal names the entity healed, the healer and ability when the game
- * names them, and the player of each: a slot of -1 is a unit's, or no one's.
- */
-export function onHeal(handler: (heal: HealEvent) => void): void {
-  heals.push(handler)
-}
-
-/**
- * onLevelChange calls handler as each hero reaches a new level, before the
- * next frame.
- */
-export function onLevelChange(handler: (change: LevelEvent) => void): void {
-  levels.push(handler)
-}
-
-/**
- * onMelee calls handler after each melee swing, before the next frame, with
- * whether it was heavy and the entities it struck, none for a miss.
- */
-export function onMelee(handler: (swing: MeleeEvent) => void): void {
-  melees.push(handler)
-}
-
-/**
- * onParry calls handler after each parry that catches a melee swing, before
- * the next frame, naming the hero that parried and the attacker it caught.
- */
-export function onParry(handler: (parry: ParryEvent) => void): void {
-  parries.push(handler)
-}
-
-/**
- * onModifierEvent calls handler each time the game fires the modifier event
- * with this EModifierEvent name, such as ABILITY_CAST_STARTED, PARRY_SUCCESS
- * or PLAYER_RESPAWNED, before the next frame. Register before the mod starts.
- * A name the running game lacks is logged once and never fires.
- */
-export function onModifierEvent(
-  name: string,
-  handler: (event: ModifierFiredEvent) => void,
-): void {
-  const handlers = modifierEvents.get(name) ?? []
-  handlers.push(handler)
-  modifierEvents.set(name, handlers)
-}
-
-/**
- * onLaunch calls handler with each watched projectile's first frame, before
- * the next frame. watchProjectiles names the projectiles.
- */
-export function onLaunch(handler: (projectile: LaunchEvent) => void): void {
-  launches.push(handler)
-}
-
-/**
- * onImpact calls handler when a watched projectile strikes something, inside
- * the game's impact: its calls apply before the game continues.
- */
-export function onImpact(handler: (impact: ImpactEvent) => void): void {
-  impacts.push(handler)
-}
-
-/**
- * onLanded calls handler when a hero lands under the manifest's QuakeWorld
- * movement, before the next frame.
- */
-export function onLanded(handler: (landing: LandedEvent) => void): void {
-  landeds.push(handler)
-}
-
-/**
- * onSettingChanged calls handler when a player's setting changes outside the
- * mod, such as on the player's profile. The mod's own player.setSetting calls
- * do not reach it.
- */
-export function onSettingChanged(
-  handler: (player: Player, key: string, value: string) => void,
-): void {
-  settingChanges.push(handler)
-}
-
-/**
- * onPlayerLanguageChanged calls handler when a player's effective language tag
- * changes mid-session (such as from modlocklang or a client override).
- */
-export function onPlayerLanguageChanged(
-  handler: (player: Player, language: string) => void,
-): void {
-  languageChanges.push(handler)
-}
-
 /**
  * t resolves a translation key from this mod's optional locales/*.json catalog
  * for player's effective language (exact -> base -> en -> fallback).
@@ -793,70 +564,23 @@ const commands = new Map<
 /** services maps each service the mod serves to its handler. */
 const services = new Map<string, { readonly handler: Service }>()
 
-// Each list runs in registration order.
-const starts: ((args: readonly string[]) => void)[] = []
-const frames: ((frame: FrameEvent) => void)[] = []
-const chats: ((line: ChatEvent) => void)[] = []
-const joins: ((joined: PlayerJoinedEvent) => void)[] = []
-const leaves: ((left: PlayerLeftEvent) => void)[] = []
-const aways: ((away: PlayerAwayEvent) => void)[] = []
-const returns: ((returned: PlayerReturnedEvent) => void)[] = []
+/** spawns are the onSpawn handlers in registration order. */
 const spawns: ((player: Player, pawn: Pawn) => void)[] = []
-const worlds: ((map: string) => void)[] = []
-const inputs: ((player: Player, pressed: bigint, released: bigint) => void)[] =
-  []
-const restoreds: ((player: Player, error: string | undefined) => void)[] = []
-const npcsRestoreds: ((error: string | undefined) => void)[] = []
-const damages: ((hit: DamageEvent) => DamageResult | void)[] = []
-const damageds: ((hit: DamagedEvent) => void)[] = []
-const pings: ((ping: PingEvent) => PingResult | void)[] = []
-const kills: ((kill: KillEvent) => void)[] = []
-const abilityCasts: ((cast: AbilityCastEvent) => void)[] = []
-const heals: ((heal: HealEvent) => void)[] = []
-const levels: ((change: LevelEvent) => void)[] = []
-const melees: ((swing: MeleeEvent) => void)[] = []
-const parries: ((parry: ParryEvent) => void)[] = []
-const modifierEvents = new Map<
-  string,
-  ((event: ModifierFiredEvent) => void)[]
->()
-const launches: ((projectile: LaunchEvent) => void)[] = []
-const impacts: ((impact: ImpactEvent) => void)[] = []
-const landeds: ((landing: LandedEvent) => void)[] = []
-const settingChanges: ((player: Player, key: string, value: string) => void)[] =
-  []
-const languageChanges: ((player: Player, language: string) => void)[] = []
 
-/** run calls each of handlers with event, in registration order. */
-function run<E>(handlers: readonly ((event: E) => void)[], event: E): void {
-  for (const handler of handlers) {
-    handler(event)
-  }
-}
-
-/** handlers delivers each event to the handlers the mod registered. */
-const handlers: ModHandlers = {
+/** library works around the events the library has a part in. */
+const library: LibraryHandlers = {
   start(event) {
-    run(starts, event.args)
-    // Frames also fade the notices toast shows, so the library always takes
-    // them. Joins and leaves also start and clear what the library shows
-    // each player, so it takes them too.
+    // Joins and leaves also start and clear what the library shows each player,
+    // so it takes them too.
+    tellStart(event)
+    const asked = wanted()
     return {
-      frames: true,
-      damage: damages.length !== 0,
-      damaged: damageds.length !== 0,
-      chat: chats.length !== 0 || chatShown(),
+      ...asked,
+      chat: asked.chat || chatShown(),
       joins: true,
-      casts: abilityCasts.length !== 0,
-      kills: kills.length !== 0,
-      heals: heals.length !== 0,
-      levels: levels.length !== 0,
-      melees: melees.length !== 0,
-      parries: parries.length !== 0,
-      pings: pings.length !== 0,
       modifierEvents: [
         ...new Set([
-          ...modifierEvents.keys(),
+          ...(asked.modifierEvents ?? []),
           ...(spawns.length !== 0 ? [respawnedEvent] : []),
         ]),
       ],
@@ -877,7 +601,7 @@ const handlers: ModHandlers = {
     // Count the frame and tell the mod, then resume its tasks with what is
     // left of the budget.
     frameCount++
-    run(frames, event)
+    tellFrame(event)
     const t3 = performance.now()
     endFrame()
     lastPhases = {
@@ -888,6 +612,9 @@ const handlers: ModHandlers = {
     }
   },
 
+  // The server reads a client's commands, chat lines and interface reports under
+  // a CPU budget and drops the client when one handler spends it, so each runs
+  // with the next frame, which slow work only delays.
   command(event) {
     // Split the command line into its name and arguments.
     const line = event.line.trim()
@@ -899,76 +626,44 @@ const handlers: ModHandlers = {
       return { claimed: false }
     }
 
-    // Claim the command and run its handler with the next frame. The server
-    // reads a client's commands under a CPU budget and drops the client when
-    // one handler spends it; slow work in a frame only delays that frame.
+    // Claim the command.
     const args = space < 0 ? '' : line.slice(space + 1).trim()
     after(0, () => registered.handler(event.player, args))
     return { claimed: true }
   },
 
   chat(event) {
-    // A line arrives under the same CPU budget as a command, so its handlers
-    // run with the next frame.
     after(0, () => {
       heard(event)
-      run(chats, event)
+      tellChat(event)
     })
   },
 
-  ping(event): PingResult {
-    // The first handler that blocks the ping ends its dispatch; the others
-    // add the players they mute its voice line for.
-    const muteVoice = new Set<number>()
-    for (const handler of pings) {
-      const result = handler(event)
-      if (result?.block) {
-        return { block: true }
-      }
-      for (const slot of result?.muteVoice ?? []) {
-        muteVoice.add(slot)
-      }
-    }
-    return { block: false, muteVoice: [...muteVoice] }
-  },
-
-  world(event) {
-    run(worlds, event.map)
-  },
-
   uiPress(event) {
-    // A press arrives under the same CPU budget as a command, so its handler
-    // also runs with the next frame.
     after(0, () => press(event.player, event.node, event.action, event.payload))
   },
 
   uiInput(event) {
-    // A change runs with the next frame, as a press does.
     after(0, () => change(event.player, event.node, event.value))
   },
 
   uiDocument(event) {
-    // A submission's end runs with the next frame, as a change does.
     after(0, () => submitted(event))
   },
 
   uiAction(event) {
-    // A game action runs with the next frame, as a press does.
     after(0, () => acted(event))
   },
 
   uiOverlay(event) {
-    // An overlay change runs with the next frame, as a press does.
     after(0, () => overlaid(event))
   },
 
   uiPlacement(event) {
-    // A placement runs with the next frame, as a press does.
     after(0, () => placed(event))
   },
 
   uiWindow(event) {
-    // A list's window draws with the next frame, as a press does.
     after(0, () => windowed(event))
   },
 
@@ -988,94 +683,16 @@ const handlers: ModHandlers = {
     endConvarQuery(event)
   },
 
-  // scriptc types an unannotated method that returns literals of different
-  // shapes by those literals rather than by ModHandlers, and the call throws.
-  damage(event): DamageResult {
-    let amount = event.amount
-    for (const handler of damages) {
-      const change = handler({ ...event, amount })
-      if (change?.block) {
-        return { block: true }
-      }
-      amount = change?.amount ?? amount
-    }
-    return amount === event.amount ? {} : { amount }
-  },
-
-  damaged(event) {
-    run(damageds, event)
-  },
-
-  killed(event) {
-    run(kills, event)
-  },
-
-  abilityCast(event) {
-    run(abilityCasts, event)
-  },
-
-  healed(event) {
-    run(heals, event)
-  },
-
-  levelChanged(event) {
-    run(levels, event)
-  },
-
-  melee(event) {
-    run(melees, event)
-  },
-
-  parried(event) {
-    run(parries, event)
-  },
-
   modifierFired(event) {
     if (event.name === respawnedEvent && spawns.length !== 0) {
       respawned(event.player)
     }
-    run(modifierEvents.get(event.name) ?? [], event)
-  },
-
-  input(event) {
-    for (const handler of inputs) {
-      handler(event.player, event.pressed, event.released)
-    }
+    tellModifierEvent(event)
   },
 
   restored(event) {
     settleRestore(event.player, event.error || undefined)
-    for (const handler of restoreds) {
-      handler(event.player, event.error || undefined)
-    }
-  },
-
-  npcsRestored(event) {
-    run(npcsRestoreds, event.error || undefined)
-  },
-
-  launch(event) {
-    run(launches, event)
-  },
-
-  impact(event) {
-    run(impacts, event)
-  },
-
-  landed(event) {
-    run(landeds, event)
-  },
-
-  settingChanged(event) {
-    for (const handler of settingChanges) {
-      handler(event.player, event.key, event.value)
-    }
-  },
-
-  playerLanguageChanged(event) {
-    for (const handler of languageChanges) {
-      handler(event.player, event.language)
-    }
+    tellRestored(event)
   },
 
   playersChanged(event) {
@@ -1085,28 +702,31 @@ const handlers: ModHandlers = {
   // A join and a leave run at once, so the leaving player's hero still reads.
   playerJoined(event) {
     joined(event.connection.player)
-    run(joins, event)
+    tellPlayerJoin(event)
   },
 
   // An away player's client lost its screen; a returning one gets it whole
   // before the mod hears them back.
   playerAway(event) {
     away(event.connection.player)
-    run(aways, event)
+    tellPlayerAway(event)
   },
 
   playerReturned(event) {
     returned(event.connection.player)
-    run(returns, event)
+    tellPlayerReturn(event)
   },
 
   // The library forgets what it showed a player who left once the mod has
   // heard the leave.
   playerLeft(event) {
-    run(leaves, event)
+    tellPlayerLeave(event)
     if (event.disconnected) left(event.connection.player)
   },
 }
+
+/** handlers delivers each event to the library and the mod. */
+const handlers = modHandlers(library)
 
 serveEvents((call) => serveMod(handlers, call))
 export { animationTrack, playModelAnimation } from './animation.js'

@@ -4,6 +4,8 @@ package modlock.wasm.ui;
 
 option go_package = "github.com/paralin/modlock/src/wasm/ui;ui";
 
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
 // A mod describes each player's interface as a tree of nodes. The renderer in
 // the player's game draws each mod's tree under a root of its own with stock
 // panels, so no mod code runs in the client. Every property is typed: the
@@ -16,17 +18,17 @@ option go_package = "github.com/paralin/modlock/src/wasm/ui;ui";
 // panel that lets clicks through to the game.
 message Node {
   // Id names the node within its tree.
-  string id = 1;
+  string id = 1 [(sdk.prop) = {rule: RULE_NODE_ID}];
 
   // Kind selects the panel the node draws.
   Kind kind = 2;
 
   // Children lists the ids of the node's children in drawing order. A node
   // that no parent lists is not drawn.
-  repeated string children = 3;
+  repeated string children = 3 [(sdk.prop) = {count: 512}];
 
   // Text is a label's words.
-  string text = 4;
+  string text = 4 [(sdk.prop) = {max: 1024}];
 
   // Image is an image's path in the game's content, such as
   // "file://{images}/heroes/wraith_card.psd". The renderer writes the name of
@@ -42,7 +44,7 @@ message Node {
   // Layout is a layout's path within the mod's content addon, such as
   // "inventory.xml": one or more segments of letters, digits, '_', '-' and
   // '.', none of them "..", ending in ".xml".
-  string layout = 7;
+  string layout = 7 [(sdk.prop) = {rule: RULE_LAYOUT_PATH}];
 
   // Data is a JSON string passed to a layout's script or a route node. The
   // renderer sets a layout's data on its panel's modlock_data attribute before
@@ -50,17 +52,17 @@ message Node {
   // mod's layouts. Whenever any value changes, it emits the silent sound event
   // "modlock_data_changed" so scripts listening for PlaySoundEffect know to
   // re-read attributes (handled automatically by scripts/modlock/layout.js).
-  string data = 8;
+  string data = 8 [(sdk.prop) = {max: 8192}];
 
   // HideHud lists the parts of the game's own HUD the renderer hides while
   // the root holds them; only the root's list counts. A part shows again once
   // no mod's root lists it, so a mod that stops, a reset and a player who
   // leaves all bring it back.
-  repeated HudPart hide_hud = 9;
+  repeated HudPart hide_hud = 9 [(sdk.root) = {}];
 
   // Route names a route node's data route: one or more letters, digits, '_',
   // '-' and '.'.
-  string route = 10;
+  string route = 10 [(sdk.prop) = {rule: RULE_ROUTE_NAME}];
 
   // Hover is the style drawn over the node's style while the pointer is over
   // it. Each property it sets returns to the node's own value, or to the
@@ -89,11 +91,11 @@ message Node {
 
   // Sound is the game's sound event a button plays when pressed, such as
   // "UI.MainMenu.Activate": one or more letters, digits, '_', '-' and '.'.
-  string sound = 13;
+  string sound = 13 [(sdk.prop) = {rule: RULE_SOUND_EVENT}];
 
   // HoverSound is the game's sound event played as the pointer enters the
   // node, named as sound is.
-  string hover_sound = 14;
+  string hover_sound = 14 [(sdk.prop) = {rule: RULE_SOUND_EVENT}];
 
   // Disabled keeps a button from taking presses; its style shows why.
   bool disabled = 15;
@@ -117,24 +119,24 @@ message Node {
   // change in flight.
   oneof input {
     // TextEntry configures a text input field.
-    TextEntry text_entry = 19;
+    TextEntry text_entry = 19 [(sdk.input) = {name: "entry"}];
     // Slider configures a numeric slider.
-    Slider slider = 20;
+    Slider slider = 20 [(sdk.input) = {name: "slider"}];
     // Toggle configures a boolean toggle switch.
-    Toggle toggle = 21;
+    Toggle toggle = 21 [(sdk.input) = {name: "toggle" children: TEXT}];
     // Dropdown configures a selection dropdown.
-    Dropdown dropdown = 22;
+    Dropdown dropdown = 22 [(sdk.input) = {name: "dropdown"}];
     // Range configures a multi-handle range slider.
-    Range range = 53;
+    Range range = 53 [(sdk.input) = {name: "range"}];
   }
 
   // Token draws a label in the player's language: a token of the game's
   // localization, such as "#Citadel_HeroName_Haze", shown in place of text.
   // It is '#' then one or more letters, digits, '_', '-' and '.'.
-  string token = 23;
+  string token = 23 [(sdk.prop) = {rule: RULE_TEXT_TOKEN}];
 
   // Variables fill the {s:name} places in a localized label's token.
-  map<string, string> variables = 24;
+  map<string, string> variables = 24 [(sdk.prop) = {rule: RULE_VARIABLE_NAME max: 1024 count: 16}];
 
   // SteamId is an avatar's player, by Steam id.
   fixed64 steam_id = 25;
@@ -155,7 +157,7 @@ message Node {
   // Classes names the node's classes, which the mod's style sheets select.
   // The renderer adds and removes only the classes that changed, so a change
   // starts the sheets' transitions. The node's style still wins over a class.
-  repeated string classes = 29;
+  repeated string classes = 29 [(sdk.prop) = {rule: RULE_CLASS_NAME count: 16}];
 
   // Sheets lists the mod's style sheets by their paths in its content addon's
   // styles directory, such as "hud.css"; only the root's list counts. Each
@@ -165,42 +167,42 @@ message Node {
   // "hud.css.xml", so a sheet loads only where the mod's layouts do. A path is
   // one or more segments of letters, digits, '_', '-' and '.', none of them
   // "..", ending in ".css".
-  repeated string sheets = 30;
+  repeated string sheets = 30 [(sdk.root) = {}, (sdk.prop) = {rule: RULE_SHEET_PATH count: 16}];
 
   // FreeCursor shows the player's mouse cursor without Tab held, so they can
   // click the mod's panels, while the root holds it; only the root's value
   // counts. Aiming returns once no mod's root frees the cursor, so a mod that
   // stops, a reset and a player who leaves all give the mouse back.
-  bool free_cursor = 31;
+  bool free_cursor = 31 [(sdk.root) = {}];
 
   // FreeCursorAsks counts explicit requests to show the cursor. If the player
   // dismisses the cursor manually, it stays hidden on subsequent redraws until
   // this counter increments while free_cursor is true.
-  uint32 free_cursor_asks = 33;
+  uint32 free_cursor_asks = 33 [(sdk.root) = {}];
 
   // Cues are one-shot client-side sounds (root node only). The renderer plays
   // cues numbered higher than the last played cue, ignores any cues already
   // present when it first attaches (so reloads do not replay old sounds), and
   // plays from the start on a new UI lifetime. Keep only recent cues in the
   // list.
-  repeated Cue cues = 36;
+  repeated Cue cues = 36 [(sdk.root) = {}];
 
   // Timelines are the root's timed presentations, by id; only the root's
   // list counts.
-  repeated Timeline timelines = 56;
+  repeated Timeline timelines = 56 [(sdk.root) = {}, (sdk.prop) = {count: 16}];
 
   // AbilityBarPresses (root node only) forwards clicks on the game's ability
   // bar icons or upgrade pips (slots 0-3) as UiPressEvent presses with node id
   // "ability:N" (reserved, cannot be used by mod nodes). Guarded against stale
   // session handlers so ended sessions emit nothing.
-  bool ability_bar_presses = 37;
+  bool ability_bar_presses = 37 [(sdk.root) = {event: "UiPress"}];
 
   // AbilityDisplay (root node only) overrides ability icons, frames, upgrade
   // pips, and tooltips on the Tab scoreboard—and on the player's own ability
   // bar for the row with own=true—allowing abilities swapped via
   // ReplaceAbility to display properly. Reverts to the game's defaults when
   // removed or when the session ends.
-  repeated AbilityRow ability_display = 38;
+  repeated AbilityRow ability_display = 38 [(sdk.root) = {}, (sdk.prop) = {count: 64}];
 
   // Clock runs a label's time in the player's game, so the tree stays the
   // same while the time changes. The label shows the time in place of its
@@ -228,7 +230,7 @@ message Node {
 
   // DocumentText is the plain, selectable text of a document output, at most
   // 262,144 UTF-8 bytes.
-  string document_text = 44;
+  string document_text = 44 [(sdk.prop) = {max: 262144}];
 
   // GameActions asks to follow the game's own bound actions: each press,
   // release and cancellation of one reaches the mod as a UiActionEvent, on
@@ -236,12 +238,12 @@ message Node {
   // action does. The renderer reports an action only while the screen may
   // hold the player's HUD and no stock overlay, such as chat, the shop or the
   // escape menu, has the player's input. Only the root's list counts.
-  repeated GameAction game_actions = 45;
+  repeated GameAction game_actions = 45 [(sdk.root) = {event: "UiAction"}];
 
   // FollowsOverlay asks, on the root only, for a UiOverlay event each time a
   // different stock overlay takes the player's input or gives it back, and
   // once with the current overlay when the root starts to follow.
-  bool follows_overlay = 49;
+  bool follows_overlay = 49 [(sdk.root) = {event: "UiOverlay"}];
 
   // FocusOrder places a button or input in the order the game's keyboard
   // and controller navigation moves through, lowest first; zero leaves the
@@ -261,23 +263,23 @@ message Node {
   // the root follows placement: letters, digits, '_', '-' and '.', at most 64 bytes.
   // Names are unique within a tree; of two nodes with one name, the renderer
   // reports one.
-  string measure = 50;
+  string measure = 50 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Frame is the box the root fills, on the root only: the screen, or the
   // part of it where the game lays out its own HUD.
-  Frame frame = 51;
+  Frame frame = 51 [(sdk.root) = {}];
 
   // FollowsPlacement asks, on the root only, for a UiPlacement event with the
   // screen's size, the HUD's frame and the bounds of each measured node: once
   // when the root starts to follow, then each time one of them changes.
-  bool follows_placement = 52;
+  bool follows_placement = 52 [(sdk.root) = {event: "UiPlacement"}];
 
   // Bindings set parts of a layout node's layout, which keeps the fonts, art
   // and localized strings its author drew: each binding names a panel by its
   // id within the layout, and the renderer sets only what the binding sets.
   // Only a layout node holds bindings, at most 64, each naming a different
   // panel.
-  repeated Binding bindings = 54;
+  repeated Binding bindings = 54 [(sdk.prop) = {count: 64}];
 
   // List draws a list node's rows from one row template, building only the
   // rows near the list's visible box. Only a list node holds one.
@@ -301,21 +303,21 @@ message List {
   // row's fields, and an image that is "{field}" shows that field, which must
   // name an image from the game's content. A template node is a panel, a
   // label or an image.
-  repeated Node row = 1;
+  repeated Node row = 1 [(sdk.prop) = {count: 16}];
 
   // RowHeight is each row's height in layout pixels, 1 to 1000.
-  float row_height = 2;
+  float row_height = 2 [(sdk.prop) = {least: 1 most: 1000}];
 
   // First is the place of rows[0] in the whole list, and Total the number of
   // rows the list holds, at most 20,000.
   // First is the zero-based index of the first row in rows.
   uint32 first = 3;
   // Total is the total number of rows in the list (at most 20,000).
-  uint32 total = 4;
+  uint32 total = 4 [(sdk.prop) = {most: 20000}];
 
   // Rows holds the rows in the window the renderer asked for, in order: at
   // most 256, each key distinct.
-  repeated Row rows = 5;
+  repeated Row rows = 5 [(sdk.prop) = {count: 256}];
 
   // FocusStyle is laid over the focused row's own style, and SelectedStyle
   // over the selected row's.
@@ -326,12 +328,12 @@ message List {
 
   // Selected is the key of the row the mod draws as chosen, or empty when
   // the list holds no such row.
-  string selected = 8;
+  string selected = 8 [(sdk.prop) = {max: 64}];
 
   // Focus is the key the renderer last said has the focus, and FocusAt its
   // place in the whole list, unset when the list holds no such row. The
   // renderer reads them to keep the focus on its row as rows come and go.
-  string focus = 9;
+  string focus = 9 [(sdk.prop) = {max: 64}];
   optional uint32 focus_at = 10;
 }
 
@@ -339,12 +341,12 @@ message List {
 // rows; the renderer draws them in the order they come.
 message Row {
   // Key names the row within its list: one to 64 bytes.
-  string key = 1;
+  string key = 1 [(sdk.prop) = {max: 64}];
 
   reserved 2, 3;
 
   // Fields hold the values the row's template shows, at most 16, by name.
-  map<string, string> fields = 4;
+  map<string, string> fields = 4 [(sdk.prop) = {rule: RULE_VARIABLE_NAME max: 1024 count: 16}];
 }
 
 // UiWindowEvent is the run of a list's rows a player's renderer asks for:
@@ -363,10 +365,10 @@ message UiWindowEvent {
   // First is the zero-based index of the first requested row.
   uint32 first = 3;
   // Count is the number of rows requested (at most 256).
-  uint32 count = 4;
+  uint32 count = 4 [(sdk.prop) = {most: 256}];
 
   // Focus is the key of the row that has the focus, or empty for none.
-  string focus = 5;
+  string focus = 5 [(sdk.prop) = {max: 64}];
 }
 
 // Binding overrides properties on a named panel inside a layout. Unset or
@@ -377,10 +379,10 @@ message UiWindowEvent {
 message Binding {
   // Panel is the panel's id in the layout: one to 64 letters, digits, '_',
   // '-' and '.'.
-  string panel = 1;
+  string panel = 1 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Text is a label's words, at most 1024 bytes.
-  optional string text = 2;
+  optional string text = 2 [(sdk.prop) = {max: 1024}];
 
   // Visible shows or hides the panel.
   optional bool visible = 3;
@@ -393,13 +395,13 @@ message Binding {
 
   // Token is localized text, as a label's token is: '#' then letters, digits,
   // '_', '-' and '.', shown in the player's language in place of text.
-  optional string token = 5;
+  optional string token = 5 [(sdk.prop) = {rule: RULE_TEXT_TOKEN}];
 
   // Variables fill the token's {s:name} places, as a label's do.
-  map<string, string> variables = 6;
+  map<string, string> variables = 6 [(sdk.prop) = {rule: RULE_VARIABLE_NAME max: 1024 count: 16}];
 
   // Classes are added to the panel's own, for the layout's sheets to style.
-  repeated string classes = 7;
+  repeated string classes = 7 [(sdk.prop) = {rule: RULE_CLASS_NAME count: 16}];
 
   // Style is written over the panel's inline style, property by property, as
   // a node's style is; a property it stops setting goes back to the author's.
@@ -408,7 +410,7 @@ message Binding {
   // Image is a path in the game's content the panel shows, as an image
   // node's is. The game cannot read a panel's image back, so the last image a
   // binding set stays until the layout loads again.
-  optional string image = 9;
+  optional string image = 9 [(sdk.prop) = {rule: RULE_CONTENT_IMAGE}];
 }
 
 // Frame is the box a mod's root fills.
@@ -462,21 +464,21 @@ enum ClockFormat {
 message AbilityRow {
   // Player is the player's slot, whose hero the ability window reads its
   // numbers from.
-  uint32 player = 1;
+  uint32 player = 1 [(sdk.prop) = {most: 63}];
 
   // Name is the player's name, which matches the player's Tab row.
-  string name = 2;
+  string name = 2 [(sdk.prop) = {max: 128}];
 
   // Hero is the class name of the player's hero, such as hero_atlas, which
   // matches a bot's row: a bot's row shows its hero's name in place of one.
-  string hero = 3;
+  string hero = 3 [(sdk.prop) = {rule: RULE_VARIABLE_NAME}];
 
   // Own marks the row of the player whose screen this is; its abilities go on
   // the ability bar as well.
   bool own = 4;
 
   // Abilities holds the four ability slots in order, at most four.
-  repeated ShownAbility abilities = 5;
+  repeated ShownAbility abilities = 5 [(sdk.prop) = {count: 4}];
 }
 
 // ShownAbility is the ability AbilityDisplay shows in one slot.
@@ -487,7 +489,7 @@ message ShownAbility {
 
   // Image is the ability's picture, a path in the game's content as
   // Node.image is. Without one, the slot shows the game's own ability.
-  string image = 2;
+  string image = 2 [(sdk.prop) = {rule: RULE_CONTENT_IMAGE}];
 
   // Upgrades holds the bought tiers, as Ability.upgrades does: bit 0 unlocks
   // it and bits 1 to 3 are its upgrades.
@@ -519,7 +521,7 @@ message Cue {
 // reloads, joins it at its end: it shows the last looks and plays no sound.
 message Timeline {
   // Id names the timeline among the root's.
-  string id = 1;
+  string id = 1 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Run counts the mod's starts of the timeline: a rise starts it again from
   // its start, clearing the looks the last run gave.
@@ -532,7 +534,7 @@ message Timeline {
   TimelineClock clock = 4;
 
   // Steps are the timeline's steps, in any order.
-  repeated TimelineStep steps = 5;
+  repeated TimelineStep steps = 5 [(sdk.prop) = {count: 64}];
 }
 
 // TimelineClock is the clock a timeline runs on.
@@ -548,12 +550,12 @@ enum TimelineClock {
 // TimelineStep is one moment of a timeline.
 message TimelineStep {
   // At is the step's time from the timeline's start, in seconds, 0 to 60.
-  float at = 1;
+  float at = 1 [(sdk.prop) = {least: 0 most: 60}];
 
   // Measure names the nodes whose look the step sets by their measure, each
   // node of that name taking it, or nothing for a step that only plays a
   // sound.
-  string measure = 2;
+  string measure = 2 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Classes and Style are the nodes' look from this step on: classes added
   // to their own and a style laid over their own, replacing the look an
@@ -561,15 +563,15 @@ message TimelineStep {
   // hover, the style sets only the properties that a node's own style sets
   // or that have a resting value to return to when the look ends.
   // Classes lists the CSS classes applied during this timeline step.
-  repeated string classes = 3;
+  repeated string classes = 3 [(sdk.prop) = {rule: RULE_CLASS_NAME count: 16}];
   // Style holds the style overrides applied during this timeline step.
   Style style = 4;
 
   // Sound is a game sound event to play at the step, named as Node's sound
   // is, cut after seconds unless seconds is zero.
-  string sound = 5;
+  string sound = 5 [(sdk.prop) = {max: 128}];
   // Seconds is the step duration in seconds (0 means indefinite).
-  float seconds = 6;
+  float seconds = 6 [(sdk.prop) = {least: 0}];
 }
 
 // Scaling fits a picture into its node's box.
@@ -828,53 +830,53 @@ enum HudPart {
 // Kind selects the panel a node draws.
 enum Kind {
   // KIND_PANEL groups and lays out its children.
-  KIND_PANEL = 0;
+  KIND_PANEL = 0 [(sdk.element) = {name: "panel" children: NODES}];
 
   // KIND_LABEL shows text.
-  KIND_LABEL = 1;
+  KIND_LABEL = 1 [(sdk.element) = {name: "label" children: TEXT}];
 
   // KIND_IMAGE shows an image.
-  KIND_IMAGE = 2;
+  KIND_IMAGE = 2 [(sdk.element) = {name: "image"}];
 
   // KIND_BUTTON holds its children and reports each press to the mod. A
   // button takes clicks only while the player has a cursor.
-  KIND_BUTTON = 3;
+  KIND_BUTTON = 3 [(sdk.element) = {name: "button" children: NODES}];
 
   // KIND_LAYOUT loads the node's layout from the mod's content addon, whose
   // script runs in the player's game and sends presses back to the mod, as
   // UiPressEvent's action and payload, or its own console commands. Only a host that has reviewed the mod's content loads
   // it; Modlock's renderer draws an empty panel.
-  KIND_LAYOUT = 4;
+  KIND_LAYOUT = 4 [(sdk.element) = {name: "layout"}];
 
   // KIND_ROUTE draws nothing: it hands its data to every layout of the mod
   // under its route's name. No parent lists it.
   KIND_ROUTE = 5;
 
   // KIND_HERO_IMAGE shows one of the game's pictures of the node's hero.
-  KIND_HERO_IMAGE = 6;
+  KIND_HERO_IMAGE = 6 [(sdk.element) = {name: "hero"}];
 
   // KIND_INPUT takes a value from the player in the control its input names.
   // An input takes clicks only while the player has a cursor.
   KIND_INPUT = 7;
 
   // KIND_AVATAR shows the Steam picture of the player its steam_id names.
-  KIND_AVATAR = 8;
+  KIND_AVATAR = 8 [(sdk.element) = {name: "avatar"}];
 
   // KIND_MENU shows children only while its renderer-owned surface is open.
-  KIND_MENU = 9;
+  KIND_MENU = 9 [(sdk.element) = {name: "menu" children: NODES}];
 
   // KIND_MENU_CLOSE dismisses the containing menu without a server event.
-  KIND_MENU_CLOSE = 10;
+  KIND_MENU_CLOSE = 10 [(sdk.element) = {name: "menuClose" children: NODES}];
 
   // KIND_DOCUMENT_INPUT edits and explicitly submits a text document.
-  KIND_DOCUMENT_INPUT = 11;
+  KIND_DOCUMENT_INPUT = 11 [(sdk.element) = {name: "documentInput"}];
 
   // KIND_DOCUMENT_OUTPUT shows selectable, non-editable plain text.
-  KIND_DOCUMENT_OUTPUT = 12;
+  KIND_DOCUMENT_OUTPUT = 12 [(sdk.element) = {name: "documentOutput"}];
 
   // KIND_LIST scrolls the keyed rows of its list, drawing each from the
   // list's row template. It lists no children.
-  KIND_LIST = 13;
+  KIND_LIST = 13 [(sdk.element) = {name: "list"}];
 }
 
 // MenuMode selects how the game's scoreboard input affects a menu.
@@ -895,7 +897,7 @@ message Menu {
   MenuMode mode = 1;
 
   // OpenLabel names the optional opener shown while the children are hidden.
-  string open_label = 2;
+  string open_label = 2 [(sdk.prop) = {max: 128}];
 
   // OpenRequest opens once when it advances within this surface's lifetime.
   // A request the stock interface or another open menu blocks waits, and
@@ -914,10 +916,10 @@ message Menu {
 // DocumentInput presents an initially empty, multiline draft and a submit button.
 message DocumentInput {
   // Placeholder is shown when the draft is empty.
-  string placeholder = 1;
+  string placeholder = 1 [(sdk.prop) = {max: 1024}];
 
   // SubmitLabel names the submit button; empty means "Submit".
-  string submit_label = 2;
+  string submit_label = 2 [(sdk.prop) = {max: 128}];
 
   // Control identifies the current player and form lifetime. The host sets it
   // on accepted trees, never taking a value written by a mod.
@@ -930,7 +932,7 @@ message TextEntry {
   string text = 1;
 
   // Placeholder is the faint text an empty box shows.
-  string placeholder = 2;
+  string placeholder = 2 [(sdk.prop) = {max: 1024}];
 
   // MaxLength bounds the text, in characters; zero means 100. The host takes
   // at most 240 bytes of text, so a console line carries it.
@@ -973,7 +975,7 @@ message Toggle {
 // Dropdown lets the player pick one of a list of options.
 message Dropdown {
   // Options are the choices, as the player reads them.
-  repeated string options = 1;
+  repeated string options = 1 [(sdk.prop) = {max: 128 count: 64}];
 
   // Selected is the index of the chosen option.
   uint32 selected = 2;
@@ -987,7 +989,7 @@ message Dropdown {
 message Range {
   // Handles are the track's handles in order along it, one to eight, each
   // at least the one before.
-  repeated RangeHandle handles = 1;
+  repeated RangeHandle handles = 1 [(sdk.prop) = {least: 1 count: 8}];
 
   // Min is the minimum range value (if max <= min, defaults to 0..1).
   float min = 2;
@@ -1003,7 +1005,7 @@ message Range {
 message RangeHandle {
   // Name names the handle in the events the mod hears: one to 64 letters,
   // digits, '_', '-' and '.', unique within the range.
-  string name = 1;
+  string name = 1 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Value is the number the handle holds.
   float value = 2;
@@ -1523,7 +1525,7 @@ message Tree {
   string mod = 1;
 
   // Nodes holds every node, the root included.
-  repeated Node nodes = 2;
+  repeated Node nodes = 2 [(sdk.prop) = {count: 512}];
 
   // Region is the box the renderer places the root in, for a mod that shares
   // the screen with another, such as a game one mod runs inside another's.
@@ -1533,7 +1535,7 @@ message Tree {
   // Addon is the name of the mod's content addon, which holds the layouts and
   // style sheets the tree names. The host that mounted the addon sets it; it is
   // empty for a mod with no content.
-  string addon = 4;
+  string addon = 4 [(sdk.prop) = {rule: RULE_ADDON_NAME}];
 
   // Generation changes when the mod clears this player's UI. A renderer
   // replaces the old panels when it changes, even if their nodes match.
@@ -1574,15 +1576,15 @@ message UiPressEvent {
 
   // Node is the id of the pressed button, or of the layout whose script
   // sent the press.
-  string node = 2;
+  string node = 2 [(sdk.prop) = {rule: RULE_NODE_ID}];
 
   // Action names a layout's press, as its script sent it: one to 64
   // letters, digits, '_', '-' and '.'. It is empty for a button's press.
-  string action = 3;
+  string action = 3 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Payload is the text a layout's press carries, which the layout library
   // writes as JSON: valid UTF-8 of at most 180 bytes.
-  string payload = 4;
+  string payload = 4 [(sdk.prop) = {max: 180}];
 }
 
 // UiInputEvent reports a change the player made to an input in their
@@ -1597,7 +1599,7 @@ message UiInputEvent {
   // Value is the input's new value, in the kind its control holds.
   oneof value {
     // Text is a text entry's text.
-    string text = 3;
+    string text = 3 [(sdk.prop) = {max: 240}];
 
     // Number is a slider's value.
     float number = 4;
@@ -1615,7 +1617,7 @@ message UiInputEvent {
     RangeEvent range = 8;
 
     // Row is the key of the row the player chose in a list.
-    string row = 9;
+    string row = 9 [(sdk.prop) = {max: 64}];
   }
 }
 
@@ -1642,7 +1644,7 @@ message UiDocumentEvent {
 // DocumentDelivered is a submission that arrived whole.
 message DocumentDelivered {
   // Text is the document the player submitted, at most 262,144 UTF-8 bytes.
-  string text = 1;
+  string text = 1 [(sdk.prop) = {max: 262144}];
 }
 
 // DocumentFailed is a submission that ended without its document.
@@ -1732,7 +1734,7 @@ message UiPlacementEvent {
 // Measured is the bounds of the node a tree names with measure.
 message Measured {
   // Name is the node's measure.
-  string name = 1;
+  string name = 1 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
 
   // Bounds is where the screen laid the node out.
   Bounds bounds = 2;

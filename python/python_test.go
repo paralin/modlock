@@ -27,7 +27,7 @@ func TestLibrary(t *testing.T) {
 // TestLibraryFiles embeds each module a mod imports, and no test.
 func TestLibraryFiles(t *testing.T) {
 	// Read each module by the path a project installs it at.
-	names := []string{"__init__", "console", "entities", "heroes", "hud", "theme", "ui", "wire"}
+	names := []string{"__init__", "console", "entities", "hero_table", "heroes", "hud", "rules", "theme", "ui", "wire"}
 	for _, name := range names {
 		if data, err := fs.ReadFile(Library, "modlock/"+name+".py"); err != nil || len(data) == 0 {
 			t.Errorf("modlock/%s.py: %d bytes, %v", name, len(data), err)

@@ -1,0 +1,565 @@
+syntax = "proto3";
+
+package modlock.wasm.sdk;
+
+option go_package = "github.com/paralin/modlock/src/wasm/sdk;sdk";
+
+import "google/protobuf/descriptor.proto";
+
+// The options below annotate the boundary between the game and a mod, and the
+// lines a player's client reports to the host. cmd/modlock-gen reads them and
+// writes what each side of the boundary would otherwise repeat by hand: the
+// names and bounds the host, the renderer and the mod libraries check, whom a
+// call reaches, how an event is delivered, and the tables every library holds.
+//
+// Only the generator reads an option, so none stays in the descriptors a
+// program holds. A file that uses them imports this one, and its Go package
+// imports package sdk, so a vendored copy keeps every file protoc needs.
+
+extend google.protobuf.FieldOptions {
+  // Prop says how a field's value is written and what bounds it.
+  Prop prop = 51001 [retention = RETENTION_SOURCE];
+
+  // Input marks a case of a node's input as the element it draws.
+  Element input = 51002 [retention = RETENTION_SOURCE];
+
+  // Root marks a field that counts on a tree's root alone.
+  Root root = 51003 [retention = RETENTION_SOURCE];
+
+  // Report marks a case of the client's reports as one console command.
+  Report report = 51004 [retention = RETENTION_SOURCE];
+
+  // Answer says how the answers of an event's handlers become one.
+  Answer answer = 51005 [retention = RETENTION_SOURCE];
+}
+
+extend google.protobuf.EnumOptions {
+  // Table marks an enum whose values are one of the libraries' tables.
+  Table table = 51001 [retention = RETENTION_SOURCE];
+}
+
+extend google.protobuf.EnumValueOptions {
+  // Element marks a kind of node as the element that draws it.
+  Element element = 51001 [retention = RETENTION_SOURCE];
+
+  // Rule is the shape of the names a rule accepts.
+  Shape rule = 51002 [retention = RETENTION_SOURCE];
+
+  // Token is one entry of a table.
+  Token token = 51003 [retention = RETENTION_SOURCE];
+
+  // Refusal lists the names a mod may not use.
+  Refusal refusal = 51004 [retention = RETENTION_SOURCE];
+}
+
+extend google.protobuf.MethodOptions {
+  // Call describes a call from a mod to the host.
+  Call call = 51001 [retention = RETENTION_SOURCE];
+
+  // Event describes how a library delivers an event to a mod's handlers.
+  Event event = 51002 [retention = RETENTION_SOURCE];
+}
+
+// Rule is a rule for a name, which every side that takes the name shares.
+enum Rule {
+  // RULE_NONE takes any text.
+  RULE_NONE = 0;
+
+  // RULE_NODE_ID names a node within its tree.
+  RULE_NODE_ID = 1 [(rule) = {extra: "-.:" max: 64 sides: [HOST, RENDERER, TOOL]}];
+
+  // RULE_ACTION_NAME names what a tree's nodes and events refer to: a measure, a
+  // handle, a timeline, a bound panel or a layout's press.
+  RULE_ACTION_NAME = 2 [(rule) = {extra: "-." max: 64 sides: [HOST, RENDERER, TOOL]}];
+
+  // RULE_ROUTE_NAME names a data route, which the host passes on unchecked.
+  RULE_ROUTE_NAME = 3 [(rule) = {extra: "-." sides: [RENDERER, GUEST]}];
+
+  // RULE_CLASS_NAME names a style sheet's class.
+  RULE_CLASS_NAME = 4 [(rule) = {extra: "-" max: 128 renderer_max: 0 sides: [HOST, RENDERER]}];
+
+  // RULE_TEXT_TOKEN names localized text.
+  RULE_TEXT_TOKEN = 5
+      [(rule) = {prefix: "#" extra: "-." max: 128 renderer_max: 127 sides: [HOST, RENDERER]}];
+
+  // RULE_VARIABLE_NAME names a value that localized text or a list's row holds.
+  RULE_VARIABLE_NAME = 6 [(rule) = {max: 128 sides: [HOST]}];
+
+  // RULE_IMAGE_PLACEHOLDER is an image that stands for a field of a list's row.
+  RULE_IMAGE_PLACEHOLDER = 7
+      [(rule) = {prefix: "{" suffix: "}" max: 128 renderer_max: 0 sides: [HOST, RENDERER]}];
+
+  // RULE_SOUND_EVENT names a sound event of the game, which the host passes on
+  // unchecked.
+  RULE_SOUND_EVENT = 8 [(rule) = {extra: "-." max: 128 sides: [RENDERER]}];
+
+  // RULE_CONTENT_IMAGE is an image of the game's own content.
+  RULE_CONTENT_IMAGE = 9
+      [(rule) = {form: ROOTED roots: ["file://{images}/", "s2r://panorama/images/"] sides: [HOST]}];
+
+  // RULE_LAYOUT_PATH is a layout's path in the mod's content addon.
+  RULE_LAYOUT_PATH = 10 [(rule) = {form: PATH extra: "-." suffix: ".xml" sides: [HOST, RENDERER]}];
+
+  // RULE_SHEET_PATH is a style sheet's path in the mod's content addon.
+  RULE_SHEET_PATH = 11
+      [(rule) = {form: PATH extra: "-." suffix: ".css" sides: [HOST, RENDERER, GUEST, TOOL]}];
+
+  // RULE_ADDON_NAME names a content addon, one segment of a path.
+  RULE_ADDON_NAME = 12 [(rule) = {form: SEGMENT extra: "-." sides: [RENDERER]}];
+
+  // RULE_MOD_SLUG names a mod: lowercase words joined by single hyphens.
+  RULE_MOD_SLUG = 13 [(rule) = {form: SLUG sides: [RENDERER, TOOL]}];
+
+  // RULE_LANGUAGE_TAG names a language by its canonical BCP-47 tag.
+  RULE_LANGUAGE_TAG = 14 [(rule) = {form: LANGUAGE max: 16 sides: [RENDERER, TOOL]}];
+}
+
+// Side is a program that checks a name.
+enum Side {
+  // SIDE_NONE is no side.
+  SIDE_NONE = 0;
+
+  // HOST is the game server's host.
+  HOST = 1;
+
+  // RENDERER is the script that draws the interface in a player's client.
+  RENDERER = 2;
+
+  // GUEST is a mod's library.
+  GUEST = 3;
+
+  // TOOL is the command line, with its checks and its sandbox.
+  TOOL = 4;
+}
+
+// Shape is what the names of a rule look like. A name is ASCII, and is never
+// empty.
+message Shape {
+  // Form is how a name is built.
+  enum Form {
+    // WORD is a run of letters, digits, '_' and the extra characters.
+    WORD = 0;
+
+    // SEGMENT is a word that names a file, so not "..".
+    SEGMENT = 1;
+
+    // PATH is segments joined by '/', whose last one ends in the suffix.
+    PATH = 2;
+
+    // SLUG is words of lowercase letters and digits joined by single hyphens.
+    SLUG = 3;
+
+    // ROOTED is any text that starts with one of the roots.
+    ROOTED = 4;
+
+    // LANGUAGE is two or three lowercase letters, then a script such as Hant and
+    // a region such as BR or 419, each after a hyphen and either left out.
+    LANGUAGE = 5;
+  }
+
+  Form form = 1;
+
+  // Extra holds the characters a word takes beside letters, digits and '_'.
+  string extra = 2;
+
+  // Prefix starts the name, before its word.
+  string prefix = 3;
+
+  // Suffix ends the name.
+  string suffix = 4;
+
+  // Max bounds the word in bytes, without its prefix and suffix; zero leaves
+  // it unbounded.
+  uint32 max = 5;
+
+  // RendererMax stands in for max in the renderer, where a released renderer
+  // accepts more or less than the host.
+  optional uint32 renderer_max = 6;
+
+  // Roots are the starts a rooted name may have.
+  repeated string roots = 7;
+
+  // Sides are the programs that check the name. A side that is not listed
+  // passes the name on, which a mod may rely on.
+  repeated Side sides = 8;
+}
+
+// Prop describes a field.
+message Prop {
+  // Form is how a value is written when the field's type does not say.
+  enum Form {
+    // PLAIN follows the field's type.
+    PLAIN = 0;
+
+    // HERO is a hero by the game's name. A library takes any name it knows the
+    // hero by and sends the game's.
+    HERO = 1;
+
+    // BASE64URL is text as the unpadded base64url of its UTF-8, so a word of a
+    // console command carries it.
+    BASE64URL = 2;
+
+    // BUTTONS is flags of the libraries' Buttons table, which reach a handler as
+    // that type where the language has one.
+    BUTTONS = 3;
+  }
+
+  // Over is what a writer does with a value past its bound.
+  enum Over {
+    // REFUSE refuses the value.
+    REFUSE = 0;
+
+    // CUT keeps the characters that fit.
+    CUT = 1;
+  }
+
+  // On names the elements that take the field; none means every element.
+  repeated string on = 1;
+
+  // As is the value's form.
+  Form as = 2;
+
+  // Rule is the rule the field's text, each of its entries, or a map's names
+  // follow.
+  Rule rule = 3;
+
+  // Max bounds the text, each entry's, or a map's values, in bytes.
+  uint32 max = 4;
+
+  // Count bounds a repeated field's entries.
+  uint32 count = 5;
+
+  // Least is the smallest number the field holds.
+  optional double least = 6;
+
+  // Most is the largest number the field holds.
+  optional double most = 7;
+
+  // Over says what a report's writer does past max.
+  Over over = 8;
+
+  // Omit leaves an empty last word out of a report.
+  bool omit = 9;
+
+  // With names the values of the report's first field that this field goes
+  // with; the report leaves it out beside any other.
+  repeated string with = 10;
+
+  // Tag starts a report's value whose first word does not tell what it is.
+  string tag = 11;
+
+  // Slots marks numbers that are player slots under another name than players,
+  // and says what an empty list means. PlayerScope does not check them.
+  string slots = 12;
+}
+
+// Element is an element a mod draws.
+message Element {
+  // Children is what an element holds.
+  enum Children {
+    // NONE holds nothing.
+    NONE = 0;
+
+    // NODES holds other elements.
+    NODES = 1;
+
+    // TEXT holds words.
+    TEXT = 2;
+  }
+
+  // Name is the element's name.
+  string name = 1;
+
+  // Children is what it holds.
+  Children children = 2;
+}
+
+// Root describes a field of a tree's root.
+message Root {
+  // Event is the Mod method that answers the field, or empty for none.
+  string event = 1;
+}
+
+// Call describes a call of the Host service.
+message Call {
+  // Part is the part of the host that answers a call, in the order the host
+  // declares them.
+  enum Part {
+    PART_NONE = 0;
+    PART_PLUGIN = 1;
+    PART_PLAYERS = 2;
+    PART_WORLD = 3;
+    PART_MATCH = 4;
+    PART_FIELDS = 5;
+    PART_MODIFIERS = 6;
+    PART_HEROES = 7;
+    PART_CAMERA = 8;
+    PART_MOVEMENT = 9;
+    PART_STEPPING = 10;
+    PART_INPUT = 11;
+    PART_PROJECTILES = 12;
+    PART_RESTORES = 13;
+    PART_SEATING = 14;
+    PART_VOICE = 15;
+    PART_CUES = 16;
+    PART_EFFECTS = 17;
+  }
+
+  // Reach is whom a call that changes something affects. The host limits a mod
+  // that serves only some players by it.
+  enum Reach {
+    // REACH_UNKNOWN is a call nobody classified, which the generator refuses
+    // unless the call changes nothing.
+    REACH_UNKNOWN = 0;
+
+    // PLAYERS affects the players the request names, whom the mod must serve.
+    PLAYERS = 1;
+
+    // SERVER affects every player, so a limited mod may make the call only
+    // while it holds the world.
+    SERVER = 2;
+
+    // WORLD affects entities and objects, which any mod may do.
+    WORLD = 3;
+
+    // MOD affects the mod's own state and its own players.
+    MOD = 4;
+  }
+
+  // Part answers the call.
+  Part part = 1;
+
+  // Reach is whom it affects.
+  Reach reach = 2;
+
+  // ByHand keeps the call out of the generated functions, for one a library
+  // makes itself.
+  bool by_hand = 3;
+
+  // KeepsPawns marks a call that leaves every pawn as it was, so a library
+  // keeps the pawns it read before the call.
+  bool keeps_pawns = 4;
+
+  // GoName renames the Go function, for one the Go library wraps.
+  string go_name = 5;
+}
+
+// Event describes how a library delivers a method of the Mod service.
+message Event {
+  // Language is a library that lets a mod subscribe.
+  enum Language {
+    // LANGUAGE_NONE is no library.
+    LANGUAGE_NONE = 0;
+
+    // GO is the Go library.
+    GO = 1;
+  }
+
+  // Name is the subscription's name, such as player_join for onPlayerJoin. An
+  // event without one reaches only the library.
+  string name = 1;
+
+  // Parameter names the argument of a handler that takes the event whole.
+  string parameter = 2;
+
+  // Flag is the StartResult field that asks the host for the event, or empty
+  // for an event the host always sends.
+  string flag = 3;
+
+  // Fields are the event's fields a handler takes in place of the event, in
+  // order.
+  repeated string fields = 4;
+
+  // Later runs the handlers with the next frame, for an event that arrives
+  // while the server reads a client's commands. The server gives that work a
+  // CPU budget and drops the client when one handler spends it; slow work in a
+  // frame only delays that frame.
+  bool later = 5;
+
+  // Around leaves the delivery to a script library, which works before or after
+  // it runs the mod's handlers.
+  bool around = 6;
+
+  // Failure names the text field that reaches a handler as an error, absent
+  // when it is empty.
+  string failure = 7;
+
+  // Key names the text field a handler is registered under, and hears only.
+  string key = 9;
+
+  // Only names the libraries that offer the subscription, when the others
+  // route the event to handlers of their own on purpose. A library that lacks
+  // a feature by accident is not listed here.
+  repeated Language only = 8;
+}
+
+// Answer is how a field of an event's result combines the handlers' answers.
+enum Answer {
+  // ANSWER_NONE combines nothing.
+  ANSWER_NONE = 0;
+
+  // STOPS ends the delivery at the first handler that sets the field.
+  STOPS = 1;
+
+  // REPLACES puts the value in the event that the next handler sees.
+  REPLACES = 2;
+
+  // COLLECTS adds each handler's entries, each once.
+  COLLECTS = 3;
+}
+
+// Report describes a console command a player's client runs to reach the host.
+// Its words are the fields of the message in order.
+message Report {
+  // Command is the command's name.
+  string command = 1;
+
+  // EveryMod marks a command that names no mod, since the host itself or every
+  // mod hears it. Any other names the mod before its words.
+  bool every_mod = 2;
+
+  // Refuses makes a writer return no command when the mod's name or a word
+  // breaks its rule. A writer without it writes what it is given, as released
+  // renderers do for a mod that runs under a name that is not a slug.
+  bool refuses = 3;
+
+  // Line bounds a command in characters: a writer starts another command
+  // before the repeated entry that would pass it.
+  uint32 line = 4;
+
+  // Tool gives the command line a writer too.
+  bool tool = 5;
+}
+
+// Refusal is a list of names the host and the sandbox refuse in any case.
+message Refusal {
+  // Names are the refused names in lower case.
+  repeated string names = 1;
+
+  // Suffix also refuses each name that ends in it.
+  string suffix = 2;
+
+  // Reason says why, with the name in place of {name}.
+  string reason = 3;
+
+  // KeepsCase shows the name as the mod wrote it, not in lower case.
+  bool keeps_case = 4;
+}
+
+// Table describes a table the libraries hold.
+message Table {
+  // Form is how each library declares a table.
+  enum Form {
+    // CONSTANTS are named one by one.
+    CONSTANTS = 0;
+
+    // KEYED maps a type's names to values.
+    KEYED = 1;
+
+    // RECORD is one value with a field for each entry.
+    RECORD = 2;
+
+    // BITS are flags of a 64-bit number.
+    BITS = 3;
+
+    // ROWS are a list in the order declared.
+    ROWS = 4;
+
+    // NUMBERED maps each value's number to an entry of the table Of names.
+    NUMBERED = 5;
+  }
+
+  // Form is how the table is declared.
+  Form form = 1;
+
+  // Name is the table's name, for one its type does not name.
+  string name = 2;
+
+  // GoPrefix starts the Go name of each entry.
+  string go_prefix = 3;
+
+  // GoSuffix ends it.
+  string go_suffix = 4;
+
+  // Of names the enum whose entries a numbered table holds.
+  string of = 5;
+
+  // GoName renames the table's type in Go.
+  string go_name = 6;
+}
+
+// Token is one entry of a table.
+message Token {
+  // Value is what the entry holds.
+  oneof value {
+    // Text is a color or a name.
+    string text = 1;
+
+    // Number is a size in pixels or a time in seconds.
+    double number = 2;
+
+    // Bit is the place of a flag.
+    uint32 bit = 3;
+
+    // Hero is a released hero.
+    Hero hero = 4;
+
+    // Font is a step of the type scale.
+    Font font = 5;
+
+    // Box is a size with a corner radius.
+    Box box = 6;
+
+    // Pair is two sizes, vertical and then horizontal.
+    Pair pair = 7;
+
+    // Entry names an entry of another table.
+    string entry = 9;
+  }
+
+  // GoName renames the entry in Go, whose tables share one namespace.
+  string go_name = 8;
+}
+
+// Hero is one released hero. The enum value's number is the hero's id.
+message Hero {
+  // Title is the name players read.
+  string title = 1;
+
+  // Portrait names the small portrait's file, which often differs from the
+  // hero's name.
+  string portrait = 2;
+}
+
+// Font is a typeface at a size.
+message Font {
+  // Face is the typeface's name.
+  string face = 1;
+
+  // Size is the size in pixels.
+  uint32 size = 2;
+
+  // Uppercase sets the text in capitals.
+  bool uppercase = 3;
+}
+
+// Box is a size in pixels.
+message Box {
+  // Width is the box's width.
+  uint32 width = 1;
+
+  // Height is the box's height.
+  uint32 height = 2;
+
+  // Radius rounds its corners.
+  uint32 radius = 3;
+}
+
+// Pair is two sizes in pixels.
+message Pair {
+  // Vertical is the size above and below.
+  uint32 vertical = 1;
+
+  // Horizontal is the size to each side.
+  uint32 horizontal = 2;
+}

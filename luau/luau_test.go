@@ -11,7 +11,7 @@ import (
 // each library module those modules require in turn.
 func TestLibraryFiles(t *testing.T) {
 	// List the modules a mod may require.
-	names := []string{"console", "entities", "hud", "init", "theme", "ui", "wire"}
+	names := []string{"console", "entities", "hud", "init", "rules", "theme", "ui", "wire"}
 	found, err := fs.Glob(Library, "modlock/*.luau")
 	if err != nil || len(found) != len(names) {
 		t.Fatalf("the library holds %v, %v, want %d modules", found, err, len(names))

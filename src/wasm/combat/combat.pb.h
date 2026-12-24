@@ -33,6 +33,7 @@
 #include "google/protobuf/extension_set.h"  // IWYU pragma: export
 #include "google/protobuf/unknown_field_set.h"
 #include "../../geometry/geometry.pb.h"
+#include "../sdk/sdk.pb.h"
 // @@protoc_insertion_point(includes)
 
 // Must be included last.

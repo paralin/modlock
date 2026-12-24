@@ -19,7 +19,7 @@ import * as settingsPb from '../../src/wasm/settings/settings.pb.js'
 import * as uiPb from '../../src/wasm/ui/ui.pb.js'
 import * as wasmPb from '../../src/wasm/wasm.pb.js'
 import { heroNamed } from './heroes.js'
-import { call, callRead } from './host.js'
+import { call, callKeep, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
 
 /** Vector is a position or direction in the world, in game units. */
@@ -4918,7 +4918,7 @@ export class Player {
 
   /** chat sends a server chat line to the player. */
   chat(text: string): boolean {
-    return call('Chat', effectsPb.ChatRequest.toBinary({ player: this.slot, text })) !== undefined
+    return callKeep('Chat', effectsPb.ChatRequest.toBinary({ player: this.slot, text })) !== undefined
   }
 
   /**
@@ -4926,12 +4926,12 @@ export class Player {
    * replaced. Empty text clears it.
    */
   centerText(text: string): boolean {
-    return call('CenterText', effectsPb.CenterTextRequest.toBinary({ player: this.slot, text })) !== undefined
+    return callKeep('CenterText', effectsPb.CenterTextRequest.toBinary({ player: this.slot, text })) !== undefined
   }
 
   /** announce shows a game announcement with a title to the player. */
   announce(title: string, text: string): boolean {
-    return call('Announce', effectsPb.AnnounceRequest.toBinary({ player: this.slot, title, text })) !== undefined
+    return callKeep('Announce', effectsPb.AnnounceRequest.toBinary({ player: this.slot, title, text })) !== undefined
   }
 
   /**
@@ -4962,7 +4962,7 @@ export class Player {
    * servers of the same mod; a bot keeps the defaults.
    */
   setSetting(key: string, value: string): boolean {
-    return call('SetPlayerSetting', settingsPb.SetPlayerSettingRequest.toBinary({ player: this.slot, key, value })) !== undefined
+    return callKeep('SetPlayerSetting', settingsPb.SetPlayerSettingRequest.toBinary({ player: this.slot, key, value })) !== undefined
   }
 
   /**
@@ -4971,7 +4971,7 @@ export class Player {
    * when the player leaves or the mod stops; a bot keeps none.
    */
   addMetric(name: string, value: number, label?: string): boolean {
-    return call('AddMetric', metricsPb.AddMetricRequest.toBinary({ player: this.slot, name, value, label })) !== undefined
+    return callKeep('AddMetric', metricsPb.AddMetricRequest.toBinary({ player: this.slot, name, value, label })) !== undefined
   }
 
   /**
@@ -5320,7 +5320,7 @@ export class Player {
 
   /** startingSouls sets the souls the player's hero spawns with. */
   startingSouls(souls: number): boolean {
-    return call('StartingSouls', playersPb.StartingSoulsRequest.toBinary({ player: this.slot, souls: int32(souls) })) !== undefined
+    return callKeep('StartingSouls', playersPb.StartingSoulsRequest.toBinary({ player: this.slot, souls: int32(souls) })) !== undefined
   }
 
   /**
@@ -5342,7 +5342,7 @@ export class Player {
    * Volume and pitch scale the sound, and listeners limit who hears it.
    */
   sound(sound: string, options?: SoundOptions): number | undefined {
-    const reply = call('Sound', effectsPb.SoundRequest.toBinary({ player: this.slot, sound, options: options === undefined ? undefined : toSoundOptions(options) }))
+    const reply = callKeep('Sound', effectsPb.SoundRequest.toBinary({ player: this.slot, sound, options: options === undefined ? undefined : toSoundOptions(options) }))
     if (reply === undefined) return undefined
     const response = effectsPb.SoundResponse.fromBinary(reply)
     return response.id ?? 0
@@ -5365,7 +5365,7 @@ export class Player {
    * one kind stack. The player's hero must be alive.
    */
   screenEffect(effect: ScreenEffect, timing?: ScreenTiming): boolean {
-    return call('ScreenEffect', effectsPb.ScreenEffectRequest.toBinary({ player: this.slot, effect: screenEffectValues[effect], timing })) !== undefined
+    return callKeep('ScreenEffect', effectsPb.ScreenEffectRequest.toBinary({ player: this.slot, effect: screenEffectValues[effect], timing })) !== undefined
   }
 
   /**
@@ -5373,7 +5373,7 @@ export class Player {
    * view.
    */
   clearScreenEffect(effect: ScreenEffect): boolean {
-    return call('ClearScreenEffect', effectsPb.ClearScreenEffectRequest.toBinary({ player: this.slot, effect: screenEffectValues[effect] })) !== undefined
+    return callKeep('ClearScreenEffect', effectsPb.ClearScreenEffectRequest.toBinary({ player: this.slot, effect: screenEffectValues[effect] })) !== undefined
   }
 
   /**
@@ -5381,7 +5381,7 @@ export class Player {
    * concepts until called again, on top of those silenced for everyone.
    */
   silenceVoice(concepts?: readonly string[]): boolean {
-    return call('SilencePlayerVoice', effectsPb.SilencePlayerVoiceRequest.toBinary({ player: this.slot, concepts: concepts?.slice() })) !== undefined
+    return callKeep('SilencePlayerVoice', effectsPb.SilencePlayerVoiceRequest.toBinary({ player: this.slot, concepts: concepts?.slice() })) !== undefined
   }
 
   /** removeBot removes a bot the mod added. */
@@ -5395,7 +5395,7 @@ export class Player {
    * spectate, on top of the block on everyone. Zero releases the player.
    */
   blockInput(buttons: bigint): boolean {
-    return call('BlockPlayerInput', inputPb.PlayerInputRequest.toBinary({ player: this.slot, buttons })) !== undefined
+    return callKeep('BlockPlayerInput', inputPb.PlayerInputRequest.toBinary({ player: this.slot, buttons })) !== undefined
   }
 
   /**
@@ -5416,7 +5416,7 @@ export class Player {
    * mod's waiting queries when the mod stops or reloads.
    */
   startConvarQuery(name: string, timeoutMilliseconds: number): bigint | undefined {
-    const reply = call('StartConvarQuery', playersPb.StartConvarQueryRequest.toBinary({ player: this.slot, name, timeoutMilliseconds }))
+    const reply = callKeep('StartConvarQuery', playersPb.StartConvarQueryRequest.toBinary({ player: this.slot, name, timeoutMilliseconds }))
     if (reply === undefined) return undefined
     const response = playersPb.ConvarQueryStarted.fromBinary(reply)
     return response.query ?? 0n
@@ -5448,7 +5448,7 @@ export class Player {
    * event on a new tick, or removes it.
    */
   watchMovement(watch: boolean): boolean {
-    return call('WatchMovement', movementPb.WatchMovementRequest.toBinary({ player: this.slot, watch })) !== undefined
+    return callKeep('WatchMovement', movementPb.WatchMovementRequest.toBinary({ player: this.slot, watch })) !== undefined
   }
 
   /**
@@ -5485,7 +5485,7 @@ export class Player {
    * in the player's commands.
    */
   watchControllers(watch: boolean, binding?: CommandBinding): boolean {
-    return call('WatchControllers', controllersPb.WatchControllersRequest.toBinary({ player: this.slot, watch, binding: binding === undefined ? undefined : toCommandBinding(binding) })) !== undefined
+    return callKeep('WatchControllers', controllersPb.WatchControllersRequest.toBinary({ player: this.slot, watch, binding: binding === undefined ? undefined : toCommandBinding(binding) })) !== undefined
   }
 }
 
@@ -5505,12 +5505,12 @@ export class WorldObject {
    * with its speed instead of passing through them.
    */
   move(position: Vector, facing?: Angles): boolean {
-    return call('MoveObject', objectsPb.MoveObjectRequest.toBinary({ object: this.id, position, facing })) !== undefined
+    return callKeep('MoveObject', objectsPb.MoveObjectRequest.toBinary({ object: this.id, position, facing })) !== undefined
   }
 
   /** setText replaces a text object's words. */
   setText(text: string): boolean {
-    return call('SetText', objectsPb.SetTextRequest.toBinary({ object: this.id, text })) !== undefined
+    return callKeep('SetText', objectsPb.SetTextRequest.toBinary({ object: this.id, text })) !== undefined
   }
 
   /**
@@ -5519,7 +5519,7 @@ export class WorldObject {
    * they return.
    */
   setHidden(player: Player, hidden: boolean): boolean {
-    return call('SetObjectHidden', objectsPb.SetObjectHiddenRequest.toBinary({ object: this.id, player: player.slot, hidden })) !== undefined
+    return callKeep('SetObjectHidden', objectsPb.SetObjectHiddenRequest.toBinary({ object: this.id, player: player.slot, hidden })) !== undefined
   }
 
   /**
@@ -5532,7 +5532,7 @@ export class WorldObject {
    * reaches no client while the engine retires its entity.
    */
   showOnlyTo(players?: readonly number[]): boolean {
-    return call('ShowObjectOnlyTo', objectsPb.ShowObjectOnlyToRequest.toBinary({ object: this.id, players: players?.map((v) => int32(v)) })) !== undefined
+    return callKeep('ShowObjectOnlyTo', objectsPb.ShowObjectOnlyToRequest.toBinary({ object: this.id, players: players?.map((v) => int32(v)) })) !== undefined
   }
 
   /**
@@ -5540,12 +5540,12 @@ export class WorldObject {
    * ShowObjectOnlyTo.
    */
   showToAll(): boolean {
-    return call('ShowObjectToAll', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
+    return callKeep('ShowObjectToAll', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
   }
 
   /** remove takes the object out of the world. */
   remove(): boolean {
-    return call('RemoveObject', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
+    return callKeep('RemoveObject', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
   }
 
   /**
@@ -5652,7 +5652,7 @@ function decodePawn(bytes: Uint8Array): Pawn {
 
 /** log writes one line to the server log under the mod's name. */
 export function log(message: string): boolean {
-  return call('Log', wasmPb.LogRequest.toBinary({ message })) !== undefined
+  return callKeep('Log', wasmPb.LogRequest.toBinary({ message })) !== undefined
 }
 
 /**
@@ -5673,7 +5673,7 @@ export function serverCommand(command: string): boolean {
  * hero whose abilities ReplaceAbility gives, with their particles.
  */
 export function precache(options: PrecacheOptions): boolean {
-  return call('Precache', wasmPb.PrecacheOptions.toBinary(toPrecacheOptions(options))) !== undefined
+  return callKeep('Precache', wasmPb.PrecacheOptions.toBinary(toPrecacheOptions(options))) !== undefined
 }
 
 /**
@@ -5723,7 +5723,7 @@ export function readFileBytes(path: string): Uint8Array | undefined {
  * write.
  */
 export function writeFile(path: string, text: string): boolean {
-  return call('WriteFile', filesPb.WriteFileRequest.toBinary({ path, text })) !== undefined
+  return callKeep('WriteFile', filesPb.WriteFileRequest.toBinary({ path, text })) !== undefined
 }
 
 /**
@@ -5734,7 +5734,7 @@ export function writeFile(path: string, text: string): boolean {
  * without a hold.
  */
 export function holdReload(held: boolean): boolean {
-  return call('HoldReload', abilitiesPb.HoldReloadRequest.toBinary({ held })) !== undefined
+  return callKeep('HoldReload', abilitiesPb.HoldReloadRequest.toBinary({ held })) !== undefined
 }
 
 /**
@@ -5778,7 +5778,7 @@ export function heroBuild(hero: string): BuildCategory[] {
  * and the known ones still apply.
  */
 export function silenceVoice(concepts?: readonly string[]): boolean {
-  return call('SilenceVoice', effectsPb.SilenceVoiceRequest.toBinary({ concepts: concepts?.slice() })) !== undefined
+  return callKeep('SilenceVoice', effectsPb.SilenceVoiceRequest.toBinary({ concepts: concepts?.slice() })) !== undefined
 }
 
 /**
@@ -5787,7 +5787,7 @@ export function silenceVoice(concepts?: readonly string[]): boolean {
  * caused the cue still resolves. Stopping the mod shows every cue again.
  */
 export function hideCues(rules?: readonly CueRule[]): boolean {
-  return call('HideCues', effectsPb.HideCuesRequest.toBinary({ rules: rules?.map((v) => toCueRule(v)) })) !== undefined
+  return callKeep('HideCues', effectsPb.HideCuesRequest.toBinary({ rules: rules?.map((v) => toCueRule(v)) })) !== undefined
 }
 
 /**
@@ -5936,7 +5936,7 @@ export function holdModifierState(entity: number, state: string, active?: boolea
  * it restores normal team relations while keeping current teams.
  */
 export function setFreeForAll(enabled: boolean): boolean {
-  return call('SetFreeForAll', matchPb.SetFreeForAllRequest.toBinary({ enabled })) !== undefined
+  return callKeep('SetFreeForAll', matchPb.SetFreeForAllRequest.toBinary({ enabled })) !== undefined
 }
 
 /**
@@ -5948,7 +5948,7 @@ export function setFreeForAll(enabled: boolean): boolean {
  * their teams.
  */
 export function setTeamSeating(enabled: boolean): boolean {
-  return call('SetTeamSeating', matchPb.SetTeamSeatingRequest.toBinary({ enabled })) !== undefined
+  return callKeep('SetTeamSeating', matchPb.SetTeamSeatingRequest.toBinary({ enabled })) !== undefined
 }
 
 /**
@@ -5957,7 +5957,7 @@ export function setTeamSeating(enabled: boolean): boolean {
  * too.
  */
 export function createModel(options: ModelOptions): WorldObject | undefined {
-  const reply = call('CreateModel', objectsPb.ModelOptions.toBinary(options))
+  const reply = callKeep('CreateModel', objectsPb.ModelOptions.toBinary(options))
   if (reply === undefined) return undefined
   const response = objectsPb.ObjectResponse.fromBinary(reply)
   return new WorldObject(response.object ?? 0)
@@ -5965,7 +5965,7 @@ export function createModel(options: ModelOptions): WorldObject | undefined {
 
 /** createText places text that floats in the world. */
 export function createText(options: TextOptions): WorldObject | undefined {
-  const reply = call('CreateText', objectsPb.TextOptions.toBinary(toTextOptions(options)))
+  const reply = callKeep('CreateText', objectsPb.TextOptions.toBinary(toTextOptions(options)))
   if (reply === undefined) return undefined
   const response = objectsPb.ObjectResponse.fromBinary(reply)
   return new WorldObject(response.object ?? 0)
@@ -5977,7 +5977,7 @@ export function createText(options: TextOptions): WorldObject | undefined {
  * with the DestroyImmediately input; moving it moves the effect.
  */
 export function createParticle(options: ParticleOptions): WorldObject | undefined {
-  const reply = call('CreateParticle', objectsPb.ParticleOptions.toBinary(toParticleOptions(options)))
+  const reply = callKeep('CreateParticle', objectsPb.ParticleOptions.toBinary(toParticleOptions(options)))
   if (reply === undefined) return undefined
   const response = objectsPb.ObjectResponse.fromBinary(reply)
   return new WorldObject(response.object ?? 0)
@@ -5988,7 +5988,7 @@ export function createParticle(options: ParticleOptions): WorldObject | undefine
  * box's boundary. Removing the object clears it; moving it moves the box.
  */
 export function createFog(options: FogOptions): WorldObject | undefined {
-  const reply = call('CreateFog', objectsPb.FogOptions.toBinary(options))
+  const reply = callKeep('CreateFog', objectsPb.FogOptions.toBinary(options))
   if (reply === undefined) return undefined
   const response = objectsPb.ObjectResponse.fromBinary(reply)
   return new WorldObject(response.object ?? 0)
@@ -6011,7 +6011,7 @@ export function addBot(options: BotOptions): Player | undefined {
  * Stopping the mod releases them.
  */
 export function blockInput(buttons: bigint): boolean {
-  return call('BlockInput', inputPb.InputRequest.toBinary({ buttons })) !== undefined
+  return callKeep('BlockInput', inputPb.InputRequest.toBinary({ buttons })) !== undefined
 }
 
 /**
@@ -6020,7 +6020,7 @@ export function blockInput(buttons: bigint): boolean {
  * BlockInput.
  */
 export function watchInput(buttons: bigint): boolean {
-  return call('WatchInput', inputPb.InputRequest.toBinary({ buttons })) !== undefined
+  return callKeep('WatchInput', inputPb.InputRequest.toBinary({ buttons })) !== undefined
 }
 
 /**
@@ -6031,7 +6031,7 @@ export function watchInput(buttons: bigint): boolean {
  * the remap.
  */
 export function remapInput(from: bigint, to: bigint, repeat?: boolean): boolean {
-  return call('RemapInput', inputPb.RemapInputRequest.toBinary({ from, to, repeat })) !== undefined
+  return callKeep('RemapInput', inputPb.RemapInputRequest.toBinary({ from, to, repeat })) !== undefined
 }
 
 /**
@@ -6040,7 +6040,7 @@ export function remapInput(from: bigint, to: bigint, repeat?: boolean): boolean 
  * service defines the payload's encoding.
  */
 export function callService(service: string, method: string, payload: Uint8Array): Uint8Array | undefined {
-  const reply = call('CallService', wasmPb.ServiceCall.toBinary({ service, method, payload }))
+  const reply = callKeep('CallService', wasmPb.ServiceCall.toBinary({ service, method, payload }))
   if (reply === undefined) return undefined
   const response = wasmPb.ServiceReply.fromBinary(reply)
   return response.payload ?? new Uint8Array()
@@ -6057,7 +6057,7 @@ export function callService(service: string, method: string, payload: Uint8Array
  * answers this way too, in the next frame.
  */
 export function startServiceCall(service: string, method: string, payload: Uint8Array, timeoutMilliseconds: number): bigint | undefined {
-  const reply = call('StartServiceCall', wasmPb.StartServiceCallRequest.toBinary({ service, method, payload, timeoutMilliseconds }))
+  const reply = callKeep('StartServiceCall', wasmPb.StartServiceCallRequest.toBinary({ service, method, payload, timeoutMilliseconds }))
   if (reply === undefined) return undefined
   const response = wasmPb.ServiceCallStarted.fromBinary(reply)
   return response.call ?? 0n
@@ -6117,7 +6117,7 @@ export function removeEntity(entity: number): boolean {
  * the rule.
  */
 export function showEntityOnlyTo(entity: number, players?: readonly number[]): boolean {
-  return call('ShowEntityOnlyTo', entitiesPb.ShowEntityOnlyToRequest.toBinary({ entity, players: players?.map((v) => int32(v)) })) !== undefined
+  return callKeep('ShowEntityOnlyTo', entitiesPb.ShowEntityOnlyToRequest.toBinary({ entity, players: players?.map((v) => int32(v)) })) !== undefined
 }
 
 /**
@@ -6125,7 +6125,7 @@ export function showEntityOnlyTo(entity: number, players?: readonly number[]): b
  * would send it to again, undoing ShowEntityOnlyTo.
  */
 export function showEntityToAll(entity: number): boolean {
-  return call('ShowEntityToAll', entitiesPb.EntityRequest.toBinary({ entity })) !== undefined
+  return callKeep('ShowEntityToAll', entitiesPb.EntityRequest.toBinary({ entity })) !== undefined
 }
 
 /**
@@ -6146,7 +6146,7 @@ export function spawnNpc(options: NpcOptions): Npc | undefined {
  * movement buff. Stopping the mod removes it.
  */
 export function createPickup(kind: PickupKind, position: Vector): Pickup | undefined {
-  const reply = call('CreatePickup', entitiesPb.CreatePickupRequest.toBinary({ kind: pickupKindValues[kind], position }))
+  const reply = callKeep('CreatePickup', entitiesPb.CreatePickupRequest.toBinary({ kind: pickupKindValues[kind], position }))
   if (reply === undefined) return undefined
   const response = entitiesPb.PickupResponse.fromBinary(reply)
   return new Pickup(response.pickup ?? 0)
@@ -6253,7 +6253,7 @@ export function matchClock(): number | undefined {
  * again; omitted seconds let it run.
  */
 export function holdMatchClock(seconds?: number): boolean {
-  return call('HoldMatchClock', matchPb.HoldMatchClockRequest.toBinary({ seconds })) !== undefined
+  return callKeep('HoldMatchClock', matchPb.HoldMatchClockRequest.toBinary({ seconds })) !== undefined
 }
 
 /** rift reads the Rift objective's state. */
@@ -6294,7 +6294,7 @@ export function pushEntity(entity: number, velocity: Vector, spin?: Vector): boo
  * hears it.
  */
 export function emitSound(entity: number, sound: string, options?: SoundOptions): number | undefined {
-  const reply = call('EmitSound', effectsPb.EmitSoundRequest.toBinary({ entity, sound, options: options === undefined ? undefined : toSoundOptions(options) }))
+  const reply = callKeep('EmitSound', effectsPb.EmitSoundRequest.toBinary({ entity, sound, options: options === undefined ? undefined : toSoundOptions(options) }))
   if (reply === undefined) return undefined
   const response = effectsPb.SoundResponse.fromBinary(reply)
   return response.id ?? 0
@@ -6305,7 +6305,7 @@ export function emitSound(entity: number, sound: string, options?: SoundOptions)
  * started, while it plays.
  */
 export function adjustSound(id: number, volume?: number, pitch?: number): boolean {
-  return call('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch })) !== undefined
+  return callKeep('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch })) !== undefined
 }
 
 /**
@@ -6313,7 +6313,7 @@ export function adjustSound(id: number, volume?: number, pitch?: number): boolea
  * ended is not an error.
  */
 export function stopSound(id: number): boolean {
-  return call('StopSound', effectsPb.StopSoundRequest.toBinary({ id })) !== undefined
+  return callKeep('StopSound', effectsPb.StopSoundRequest.toBinary({ id })) !== undefined
 }
 
 /**
@@ -6322,7 +6322,7 @@ export function stopSound(id: number): boolean {
  * call replaces the list; an empty list stops watching.
  */
 export function watchProjectiles(options: ProjectileOptions): boolean {
-  return call('WatchProjectiles', combatPb.ProjectileOptions.toBinary(toProjectileOptions(options))) !== undefined
+  return callKeep('WatchProjectiles', combatPb.ProjectileOptions.toBinary(toProjectileOptions(options))) !== undefined
 }
 
 /**
@@ -6348,55 +6348,70 @@ export function giveEntityModifier(entity: number, modifier: string, seconds: nu
 
 /** ModHandlers handles the events the game delivers to the mod. */
 export interface ModHandlers {
-  /** start begins the mod's active lifetime, once, before any other event. */
+  /**
+   * start reports that the server has started the mod, once, before any other
+   * event, with the words after -- on the modlock dev or play command line. The
+   * mod starts before any world loads, so find the map's entities once a world
+   * event arrives.
+   */
   start(event: StartEvent): StartResult
-  /** frame runs once per server frame while the mod asked for frames. */
+  /** frame reports each server frame. */
   frame(event: FrameEvent): void
   /** command offers one command a player typed. */
   command(event: CommandEvent): CommandResult
   /**
    * chat reports each chat line the server accepted from a player the mod
-   * serves, while the mod asked for chat, before the line's command.
+   * serves, commands included, before the line's command.
    */
   chat(event: ChatEvent): void
   /**
-   * ping offers each ping a player the mod serves sends, before the server
-   * shows it to anyone, while the mod asked for pings. The mod's answer may
-   * drop it for every recipient or mute its voice line for some.
+   * ping offers each ping a player sends, from the comms wheel, a quick ping
+   * key, the map or an ability, before anyone sees it, so a handler can block
+   * the ping or mute its voice line. A blocked ping reaches nobody, the sender
+   * included: no marker, sound, voice line or chat line. The players a handler
+   * lists in MuteVoice, by slot, get the ping without its voice line. A handler
+   * runs inside the server's ping, so it decides at once and defers other work
+   * to a frame.
    */
   ping(event: PingEvent): PingResult
   /**
-   * world follows each world load, and start when a world has already
-   * loaded. Objects and bots from an earlier world are gone by then.
+   * world reports the map's name each time a world loads, and at start when one
+   * already has. Objects and bots from an earlier world are gone by then.
    */
   world(event: WorldEvent): void
-  /** uiPress reports a press on a button in a player's interface. */
+  /**
+   * uiPress reports each press a player makes in the mod's interface: a
+   * button's, or a layout's with the action its bound panel or its script names.
+   */
   uiPress(event: UiPressEvent): void
-  /** uiInput reports a change to an input in a player's interface. */
+  /**
+   * uiInput reports each change a player makes to an input in the mod's
+   * interface.
+   */
   uiInput(event: UiInputEvent): void
   /**
-   * uiDocument reports the end of a submission from a player's document
-   * input, with its whole text or why it failed.
+   * uiDocument reports the end of each submission from a player's document
+   * input: the whole document, or why it did not arrive.
    */
   uiDocument(event: UiDocumentEvent): void
   /**
-   * uiAction reports a phase of a game action the root of a player's
+   * uiAction reports each phase of a game action the root of a player's
    * interface follows.
    */
   uiAction(event: UiActionEvent): void
   /**
-   * uiOverlay reports the stock overlay that now holds a player's input, to
-   * a mod whose root follows overlays.
+   * uiOverlay reports each stock overlay that takes or gives back the input of a
+   * player whose interface root follows overlays.
    */
   uiOverlay(event: UiOverlayEvent): void
   /**
-   * uiPlacement reports where a player's screen places the mod's interface,
-   * to a mod whose root follows placement.
+   * uiPlacement reports where a player's screen places the mod's interface, for
+   * a player whose interface root follows placement.
    */
   uiPlacement(event: UiPlacementEvent): void
   /**
-   * uiWindow reports the run of a list's rows a player's renderer asks for,
-   * which the mod answers by drawing that list's window.
+   * uiWindow reports each run of a list's rows a player's screen asks for, which
+   * the mod answers by drawing that list's window.
    */
   uiWindow(event: UiWindowEvent): void
   /** serve calls a service the mod serves from the host. */
@@ -6406,78 +6421,92 @@ export interface ModHandlers {
   /** convarAnswered ends one StartConvarQuery, in a frame after the query. */
   convarAnswered(event: ConvarAnsweredEvent): void
   /**
-   * damage offers one hit before the game applies it, while the mod asked
-   * for damage. The mod's answer may block the hit or change its amount.
+   * damage offers each hit before it lands, so a handler can block the hit or
+   * change its amount. A handler that answers nothing lets the hit through, and
+   * later handlers see the earlier ones' amount.
    */
   damage(event: DamageEvent): DamageResult
-  /**
-   * damaged reports one hit the game applied, while the mod asked for
-   * damage reports. Hits arrive before the next frame.
-   */
+  /** damaged reports each hit the game applied, before the next frame. */
   damaged(event: DamagedEvent): void
   /**
-   * killed reports one hero or unit a hit killed, while the mod asked for
-   * kills, after the hit's Damaged event and before the next frame.
+   * killed reports each hero or unit a hit killed, after the hit's damaged event
+   * and before the next frame. The kill names both entities and the player of
+   * each: a slot of -1 is a unit's, or a hazard's for the attacker.
    */
   killed(event: KillEvent): void
   /**
-   * abilityCast reports one ability the game executed, while the mod asked
-   * for casts, before the next frame.
+   * abilityCast reports each ability the game executed, before the next frame: a
+   * hero's abilities and the items a player activates, at the moment the cast
+   * takes effect.
    */
   abilityCast(event: AbilityCastEvent): void
   /**
-   * modifierFired reports one modifier event the mod watches, before the
-   * next frame.
+   * modifierFired reports each modifier event with a name the mod watches, an
+   * EModifierEvent such as ABILITY_CAST_STARTED, PARRY_SUCCESS or
+   * PLAYER_RESPAWNED, before the next frame. Name it before the mod starts. The
+   * host logs a name the running game lacks once, and it never fires.
    */
   modifierFired(event: ModifierFiredEvent): void
   /**
-   * healed reports one heal, while the mod asked for heals, before the next
-   * frame.
+   * healed reports each heal, before the next frame: health a hero or unit
+   * regained at once from an ability, an item or lifesteal. It leaves out
+   * regeneration, including what abilities such as Siphon Life restore as
+   * regeneration, the mod's own heals, and a heal at full health. The heal names
+   * the entity healed, the healer and ability when the game names them, and the
+   * player of each: a slot of -1 is a unit's, or no one's.
    */
   healed(event: HealEvent): void
   /**
-   * levelChanged reports one hero reaching a new level, while the mod asked
-   * for levels, before the next frame.
+   * levelChanged reports each hero reaching a new level, before the next frame.
    */
   levelChanged(event: LevelEvent): void
   /**
-   * melee reports one melee swing, while the mod asked for melees, before the
-   * next frame.
+   * melee reports each melee swing, before the next frame, with whether it was
+   * heavy and the entities it struck, none for a miss.
    */
   melee(event: MeleeEvent): void
   /**
-   * parried reports one parry that caught a swing, while the mod asked for
-   * parries, before the next frame.
+   * parried reports each parry that caught a melee swing, before the next frame,
+   * with the hero that parried and the attacker it caught.
    */
   parried(event: ParryEvent): void
   /**
-   * input reports one player's presses of watched buttons, before the next
-   * frame. A block in place still withholds them from the hero.
+   * input reports the watched buttons a player pressed and released, as Buttons
+   * bits, before the next frame. A button is held from its press until its
+   * release. A block in place still withholds them from the hero.
    */
   input(event: InputEvent): void
-  /** restored ends one RestoreHero, before the next frame. */
+  /**
+   * restored reports the end of a RestoreHero, before the next frame. It carries
+   * no error once the target held for a second, and otherwise says why it did
+   * not.
+   */
   restored(event: RestoredEvent): void
-  /** npcsRestored ends one RestoreNpcs, before the next frame. */
+  /**
+   * npcsRestored reports the end of a RestoreNpcs, before the next frame. It
+   * carries no error once the map holds every target, and otherwise says why it
+   * does not.
+   */
   npcsRestored(event: NpcsRestoredEvent): void
   /**
-   * launch reports a watched projectile's first frame, before the next frame.
+   * launch reports the first frame of each projectile WatchProjectiles names,
+   * before the next frame.
    */
   launch(event: LaunchEvent): void
   /**
-   * impact reports a watched projectile striking something, inside the
-   * game's impact and after its own explosion. The mod's calls apply before
-   * the game continues.
+   * impact reports each watched projectile striking something, inside the game's
+   * impact and after its own explosion. The mod's calls apply before the game
+   * continues.
    */
   impact(event: ImpactEvent): void
   /**
-   * landed reports a hero landing under the manifest's QuakeWorld movement,
+   * landed reports each hero landing under the manifest's QuakeWorld movement,
    * before the next frame.
    */
   landed(event: LandedEvent): void
   /**
-   * settingChanged reports a player's setting that changed outside the mod,
-   * such as on the player's profile. A mod's own SetPlayerSetting reports
-   * nothing.
+   * settingChanged reports a player's setting that changed outside the mod, such
+   * as on the player's profile. A mod's own SetPlayerSetting reports nothing.
    */
   settingChanged(event: SettingChangedEvent): void
   /**
@@ -6489,25 +6518,28 @@ export interface ModHandlers {
   /**
    * playerAway reports a joined human whose client disconnected while the
    * server holds their seat. The player is not gone: their controller and
-   * hero stay, and they may return to them, so a mod keeps their seat as it
-   * stands. It follows the PlayersChanged that lists them away.
+   * hero stay, and PlayerReturned follows if they come back, so keep their seat
+   * as it stands rather than clear it. It follows the PlayersChanged that lists
+   * them away.
    */
   playerAway(event: PlayerAwayEvent): void
   /**
    * playerReturned reports an away player who reconnected to their seat and
-   * finished joining again. It follows the PlayersChanged that lists them
-   * ready.
+   * finished joining again, with the same player, generation and hero they
+   * left. It follows the PlayersChanged that lists them ready.
    */
   playerReturned(event: PlayerReturnedEvent): void
   /**
-   * playerLeft fires once when a joined player's seat ends (bot removed,
-   * human kicked/released by the host application, or away timeout expired;
-   * plain disconnects emit PlayerAway first). It fires before the engine frees
-   * the slot (so slot and hero are still readable) and before the
-   * PlayersChanged that removes them. Modlock then kills the hero, prevents
-   * respawn, and removes the controller from its team. A disconnect triggered
-   * by the mod during its own event (e.g. removing a bot) fires after that
-   * event returns.
+   * playerLeft reports once that a joined player left the mod, with the reason
+   * the server dropped them when it gave one. A player's seat ends when a bot is
+   * removed, a human is kicked or released by the program that runs the host, or
+   * a human stays away past the reconnect timeout; one who only disconnects
+   * reaches PlayerAway first. The slot and hero still read during the event,
+   * which comes before the PlayersChanged that drops them. Modlock then kills the
+   * hero, prevents respawn and removes the controller from its team. A
+   * disconnect the mod causes during its own event, such as by removing a bot,
+   * arrives after that event returns. A player the mod stops serving leaves too,
+   * with disconnected false.
    */
   playerLeft(event: PlayerLeftEvent): void
   /**
@@ -6518,7 +6550,7 @@ export interface ModHandlers {
    */
   playersChanged(event: PlayersChangedEvent): void
   /**
-   * playerLanguageChanged reports a player's effective language changing
+   * playerLanguageChanged reports a player's effective language tag changing
    * mid-session.
    */
   playerLanguageChanged(event: PlayerLanguageChangedEvent): void

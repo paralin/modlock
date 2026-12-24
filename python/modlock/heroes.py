@@ -1,9 +1,8 @@
-"""heroes lists every released hero alphabetically by the name players read,
-with the game's name, fixed id and small portrait for each. The table follows
-the game's hero data; a hero the game adds or releases joins it in a Modlock
-release."""
+"""heroes finds a released hero by the name a mod or a player uses for it."""
 
 from dataclasses import dataclass
+
+from .hero_table import ROWS
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,52 +20,7 @@ class Hero:
 
 
 # HEROES are the released heroes, by title.
-HEROES: tuple[Hero, ...] = (
-    Hero("hero_atlas", 6, "Abrams", "file://{images}/heroes/bull_sm.psd"),
-    Hero("hero_fencer", 77, "Apollo", "file://{images}/heroes/fencer_sm.psd"),
-    Hero("hero_baba", 88, "Baba", "file://{images}/heroes/baba_sm.psd"),
-    Hero("hero_bebop", 15, "Bebop", "file://{images}/heroes/bebop_sm.psd"),
-    Hero("hero_punkgoat", 72, "Billy", "file://{images}/heroes/punkgoat_sm.psd"),
-    Hero("hero_nano", 16, "Calico", "file://{images}/heroes/nano_sm.psd"),
-    Hero("hero_unicorn", 81, "Celeste", "file://{images}/heroes/unicorn_sm.psd"),
-    Hero("hero_deadpack", 78, "Deadman Danny", "file://{images}/heroes/deadpack_sm.psd"),
-    Hero("hero_drifter", 64, "Drifter", "file://{images}/heroes/drifter_sm.psd"),
-    Hero("hero_dynamo", 11, "Dynamo", "file://{images}/heroes/sumo_sm.psd"),
-    Hero("hero_necro", 76, "Graves", "file://{images}/heroes/necro_sm.psd"),
-    Hero("hero_orion", 17, "Grey Talon", "file://{images}/heroes/archer_sm.psd"),
-    Hero("hero_haze", 13, "Haze", "file://{images}/heroes/haze_sm.psd"),
-    Hero("hero_astro", 14, "Holliday", "file://{images}/heroes/astro_sm.psd"),
-    Hero("hero_inferno", 1, "Infernus", "file://{images}/heroes/inferno_sm.psd"),
-    Hero("hero_tengu", 20, "Ivy", "file://{images}/heroes/tengu_sm.psd"),
-    Hero("hero_kelvin", 12, "Kelvin", "file://{images}/heroes/kelvin_sm.psd"),
-    Hero("hero_ghost", 4, "Lady Geist", "file://{images}/heroes/spectre_sm.psd"),
-    Hero("hero_lash", 31, "Lash", "file://{images}/heroes/lash_sm.psd"),
-    Hero("hero_forge", 8, "McGinnis", "file://{images}/heroes/engineer_sm.psd"),
-    Hero("hero_vampirebat", 63, "Mina", "file://{images}/heroes/vampirebat_sm.psd"),
-    Hero("hero_mirage", 52, "Mirage", "file://{images}/heroes/mirage_sm.psd"),
-    Hero("hero_krill", 18, "Mo & Krill", "file://{images}/heroes/digger_sm.psd"),
-    Hero("hero_nurse", 87, "Nurse Harrow", "file://{images}/heroes/nurse_sm.psd"),
-    Hero("hero_bookworm", 67, "Paige", "file://{images}/heroes/bookworm_sm.psd"),
-    Hero("hero_chrono", 10, "Paradox", "file://{images}/heroes/chrono_sm.psd"),
-    Hero("hero_synth", 50, "Pocket", "file://{images}/heroes/synth_sm.psd"),
-    Hero("hero_ratking", 84, "Rat King", "file://{images}/heroes/ratking_sm.psd"),
-    Hero("hero_familiar", 79, "Rem", "file://{images}/heroes/familiar_sm.psd"),
-    Hero("hero_gigawatt", 2, "Seven", "file://{images}/heroes/gigawatt_sm.psd"),
-    Hero("hero_shiv", 19, "Shiv", "file://{images}/heroes/shiv_sm.psd"),
-    Hero("hero_werewolf", 80, "Silver", "file://{images}/heroes/werewolf_sm.psd"),
-    Hero("hero_magician", 60, "Sinclair", "file://{images}/heroes/magician_sm.psd"),
-    Hero("hero_chessmaster", 85, "Solomon", "file://{images}/heroes/chessmaster_sm.psd"),
-    Hero("hero_doorman", 69, "The Doorman", "file://{images}/heroes/doorman_sm.psd"),
-    Hero("hero_priest", 65, "Venator", "file://{images}/heroes/priest_sm.psd"),
-    Hero("hero_frank", 66, "Victor", "file://{images}/heroes/frank_sm.psd"),
-    Hero("hero_hornet", 3, "Vindicta", "file://{images}/heroes/hornet_sm.png"),
-    Hero("hero_artist", 86, "Violet", "file://{images}/heroes/artist_sm.psd"),
-    Hero("hero_viscous", 35, "Viscous", "file://{images}/heroes/viscous_sm.psd"),
-    Hero("hero_viper", 58, "Vyper", "file://{images}/heroes/kali_sm.psd"),
-    Hero("hero_warden", 25, "Warden", "file://{images}/heroes/warden_sm.psd"),
-    Hero("hero_wraith", 7, "Wraith", "file://{images}/heroes/wraith_sm.psd"),
-    Hero("hero_yamato", 27, "Yamato", "file://{images}/heroes/yamato_sm.psd"),
-)
+HEROES: tuple[Hero, ...] = tuple(Hero(*row) for row in ROWS)
 
 
 def _plain(text: str, keep: str = "") -> str:

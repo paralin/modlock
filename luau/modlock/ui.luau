@@ -16,6 +16,7 @@
 -- keeps its place by the key, wherever it moves in the list.
 
 local modlock = require("@modlock")
+local rules = require("@modlock/rules")
 
 -- Player and Wheel are the library's types the interface takes.
 type Player = modlock.Player
@@ -2053,13 +2054,8 @@ end
 -- another adds nothing and returns false.
 function ui.sheet(path: string): boolean
 	-- Refuse a path the renderer cannot load, and keep a sheet added before.
-	if string.sub(path, -4) ~= ".css" then
+	if not rules.isSheetPath(path) then
 		return false
-	end
-	for _, part in string.split(path, "/") do
-		if not string.match(part, "^[%w_%.%-]+$") or part == ".." then
-			return false
-		end
 	end
 	if table.find(sheets, path) then
 		return true
@@ -2091,7 +2087,7 @@ end
 function ui.route(player: Player, name: string, value: any): boolean
 	-- Refuse a name no attribute can carry and a value JSON cannot hold.
 	local encoded = if value == nil then nil else json(value)
-	if not string.match(name, "^[%w_%.%-]+$") or (value ~= nil and encoded == nil) then
+	if not rules.isRouteName(name) or (value ~= nil and encoded == nil) then
 		return false
 	end
 

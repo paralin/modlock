@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package modlock.wasm.schema;
+
+option go_package = "github.com/paralin/modlock/cmd/modlock-gen/schema;schema";
+
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
+// What the host and the command line's checks and sandbox both hold a mod to:
+// limits, refused names and the languages Steam names. The rules for a name are
+// the Rule values of the sdk schema.
+
+// Limit bounds what a mod may use. The host and the sandbox hold it to the same
+// limits.
+enum Limit {
+  option (sdk.table) = {form: CONSTANTS};
+
+  // LIMIT_UNKNOWN is no entry.
+  LIMIT_UNKNOWN = 0;
+
+  // LIMIT_MEMORY_BYTES caps a mod's linear memory.
+  LIMIT_MEMORY_BYTES = 1 [(sdk.token) = {number: 268435456}];
+
+  // LIMIT_START_MILLISECONDS bounds module initialization and the start event.
+  LIMIT_START_MILLISECONDS = 2 [(sdk.token) = {number: 5000}];
+
+  // LIMIT_EVENT_MILLISECONDS bounds one event, including its host calls, to
+  // stop a runaway loop.
+  LIMIT_EVENT_MILLISECONDS = 3 [(sdk.token) = {number: 5000}];
+
+  // LIMIT_SLOW_EVENT_MILLISECONDS is the time past which an event is slow; a
+  // slow event finishes and is reported.
+  LIMIT_SLOW_EVENT_MILLISECONDS = 4 [(sdk.token) = {number: 500}];
+
+  // LIMIT_HANDOFF_BYTES bounds the state a mod hands to its next build.
+  LIMIT_HANDOFF_BYTES = 5 [(sdk.token) = {number: 65536}];
+
+  // LIMIT_SERVICE_CALLS bounds the service calls a mod waits for at once.
+  LIMIT_SERVICE_CALLS = 6 [(sdk.token) = {number: 256}];
+
+  // LIMIT_MOD_FILE_BYTES bounds a mod's files together.
+  LIMIT_MOD_FILE_BYTES = 7 [(sdk.token) = {number: 4194304}];
+
+  // LIMIT_LOCALE_FILE_BYTES bounds one locale's file.
+  LIMIT_LOCALE_FILE_BYTES = 8 [(sdk.token) = {number: 262144}];
+
+  // LIMIT_LOCALES_BYTES bounds a mod's locale files together.
+  LIMIT_LOCALES_BYTES = 9 [(sdk.token) = {number: 4194304}];
+
+  // LIMIT_LANGUAGE_TAG_BYTES bounds a language tag.
+  LIMIT_LANGUAGE_TAG_BYTES = 10 [(sdk.token) = {number: 16}];
+}
+
+// Refused lists the names that run console lines, or load entities and scripts,
+// where no check of the mod's calls sees it. Names match in any case.
+enum Refused {
+  // REFUSED_UNKNOWN is no list.
+  REFUSED_UNKNOWN = 0;
+
+  // REFUSED_ENTITY_CLASS lists the designer names of the game's entity dump
+  // that run console lines or load what no check sees: the command points run
+  // their Command input's line, a commentary node runs its pre and post
+  // commands, a script runs a script file, and a prefab spawns a map's
+  // entities.
+  REFUSED_ENTITY_CLASS = 1 [(sdk.refusal) = {
+    names: [
+      "point_servercommand",
+      "point_clientcommand",
+      "point_broadcastclientcommand",
+      "point_commentary_node",
+      "logic_script",
+      "point_prefab"
+    ]
+    reason: "{name} runs console lines or loads entities past a mod's checks, which a mod may not use"
+  }];
+
+  // REFUSED_KEY_VALUE lists the key values that name a console line or a
+  // script. A key that ends in the suffix names a script function, such as an
+  // item's spawn_script_func.
+  REFUSED_KEY_VALUE = 2 [(sdk.refusal) = {
+    names: ["vscripts", "precommands", "postcommands"]
+    suffix: "_script_func"
+    reason: "key value {name} names a console line or a script, which a mod may not set"
+  }];
+
+  // REFUSED_FIELD lists the schema fields those key values fill, which a mod
+  // could otherwise write as text before the entity spawns.
+  REFUSED_FIELD = 3 [(sdk.refusal) = {
+    names: ["m_iszprivatevscripts", "m_iszprecommands", "m_iszpostcommands"]
+    reason: "field {name} names a console line or a script, which a mod may not write"
+    keeps_case: true
+  }];
+
+  // REFUSED_INPUT lists the inputs refused on every entity.
+  REFUSED_INPUT = 4 [(sdk.refusal) = {
+    names: [
+      "addoutput",
+      "runscriptcode",
+      "runscriptfile",
+      "callscriptfunction",
+      "callprivatescriptfunction",
+      "callglobalscriptfunction"
+    ]
+    reason: "input {name} rewires an entity or runs a script, which a mod may not send"
+  }];
+}
+
+// SteamLanguage maps each language's name in Steam and Source 2 to its
+// canonical BCP-47 tag.
+enum SteamLanguage {
+  option (sdk.table) = {form: KEYED name: "steamLanguageTags"};
+
+  // STEAM_LANGUAGE_UNKNOWN is no entry.
+  STEAM_LANGUAGE_UNKNOWN = 0;
+
+  STEAM_LANGUAGE_ARABIC = 1 [(sdk.token) = {text: "ar"}];
+  STEAM_LANGUAGE_BRAZILIAN = 2 [(sdk.token) = {text: "pt-BR"}];
+  STEAM_LANGUAGE_BULGARIAN = 3 [(sdk.token) = {text: "bg"}];
+  STEAM_LANGUAGE_CZECH = 4 [(sdk.token) = {text: "cs"}];
+  STEAM_LANGUAGE_DANISH = 5 [(sdk.token) = {text: "da"}];
+  STEAM_LANGUAGE_DUTCH = 6 [(sdk.token) = {text: "nl"}];
+  STEAM_LANGUAGE_ENGLISH = 7 [(sdk.token) = {text: "en"}];
+  STEAM_LANGUAGE_FINNISH = 8 [(sdk.token) = {text: "fi"}];
+  STEAM_LANGUAGE_FRENCH = 9 [(sdk.token) = {text: "fr"}];
+  STEAM_LANGUAGE_GERMAN = 10 [(sdk.token) = {text: "de"}];
+  STEAM_LANGUAGE_GREEK = 11 [(sdk.token) = {text: "el"}];
+  STEAM_LANGUAGE_HUNGARIAN = 12 [(sdk.token) = {text: "hu"}];
+  STEAM_LANGUAGE_INDONESIAN = 13 [(sdk.token) = {text: "id"}];
+  STEAM_LANGUAGE_ITALIAN = 14 [(sdk.token) = {text: "it"}];
+  STEAM_LANGUAGE_JAPANESE = 15 [(sdk.token) = {text: "ja"}];
+  STEAM_LANGUAGE_KOREANA = 16 [(sdk.token) = {text: "ko"}];
+  STEAM_LANGUAGE_KOREAN = 17 [(sdk.token) = {text: "ko"}];
+  STEAM_LANGUAGE_LATAM = 18 [(sdk.token) = {text: "es-419"}];
+  STEAM_LANGUAGE_NORWEGIAN = 19 [(sdk.token) = {text: "no"}];
+  STEAM_LANGUAGE_POLISH = 20 [(sdk.token) = {text: "pl"}];
+  STEAM_LANGUAGE_PORTUGUESE = 21 [(sdk.token) = {text: "pt"}];
+  STEAM_LANGUAGE_ROMANIAN = 22 [(sdk.token) = {text: "ro"}];
+  STEAM_LANGUAGE_RUSSIAN = 23 [(sdk.token) = {text: "ru"}];
+  STEAM_LANGUAGE_SCHINESE = 24 [(sdk.token) = {text: "zh-Hans"}];
+  STEAM_LANGUAGE_SPANISH = 25 [(sdk.token) = {text: "es"}];
+  STEAM_LANGUAGE_SWEDISH = 26 [(sdk.token) = {text: "sv"}];
+  STEAM_LANGUAGE_TCHINESE = 27 [(sdk.token) = {text: "zh-Hant"}];
+  STEAM_LANGUAGE_THAI = 28 [(sdk.token) = {text: "th"}];
+  STEAM_LANGUAGE_TURKISH = 29 [(sdk.token) = {text: "tr"}];
+  STEAM_LANGUAGE_UKRAINIAN = 30 [(sdk.token) = {text: "uk"}];
+  STEAM_LANGUAGE_VIETNAMESE = 31 [(sdk.token) = {text: "vi"}];
+}

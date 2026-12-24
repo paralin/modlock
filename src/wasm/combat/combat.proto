@@ -5,6 +5,7 @@ package modlock.wasm.combat;
 option go_package = "github.com/paralin/modlock/src/wasm/combat;combat";
 
 import "github.com/paralin/modlock/src/geometry/geometry.proto";
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
 
 // DamageEvent is one hit before the game applies it. Handles are zero when
 // the game names no such entity.
@@ -36,10 +37,10 @@ message DamageEvent {
 // DamageResult answers a DamageEvent. An empty result lets the hit through.
 message DamageResult {
   // Block cancels the hit's health loss, force, effects and procs.
-  optional bool block = 1;
+  optional bool block = 1 [(sdk.answer) = STOPS];
 
   // Amount replaces the hit's damage when present.
-  optional float amount = 2;
+  optional float amount = 2 [(sdk.answer) = REPLACES];
 }
 
 // DamagedEvent reports one hit the game applied.

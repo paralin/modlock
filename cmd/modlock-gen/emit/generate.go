@@ -1,0 +1,75 @@
+package emit
+
+import (
+	"context"
+	"os"
+
+	"github.com/paralin/modlock/cmd/modlock-gen/schema"
+	"github.com/paralin/modlock/src/wasm/sdk"
+	"github.com/pkg/errors"
+)
+
+// The handwritten parts of the Luau and Python libraries, which their generated
+// modules end with.
+const (
+	luauLibrary   = "luau/library.luau"
+	pythonLibrary = "python/library.py"
+)
+
+// Generate compiles the schema in the current directory, the repository root,
+// and returns every file it generates by its path.
+func Generate(ctx context.Context) (map[string][]byte, error) {
+	// Read the schema and the handwritten parts.
+	s, err := schema.Load(ctx, ".")
+	if err != nil {
+		return nil, err
+	}
+	luau, err := os.ReadFile(luauLibrary)
+	if err != nil {
+		return nil, err
+	}
+	python, err := os.ReadFile(pythonLibrary)
+	if err != nil {
+		return nil, err
+	}
+
+	// Write each file.
+	files := map[string][]byte{}
+	for name, write := range map[string]func(*schema.Schema) ([]byte, error){
+		// The host, the renderer and the command line.
+		"src/wasm/host_service.gen.h": WriteCpp,
+		"src/wasm/rules.gen.h":        writeCppRules,
+		"src/wasm/reports.gen.h":      writeCppReports,
+		"panorama/src/gen/names.ts":   writeNames(sdk.Side_RENDERER),
+		"panorama/src/gen/reports.ts": writeReports,
+		"internal/rules/rules.gen.go": writeGoRules,
+
+		// The mod libraries and their reference.
+		"mod/host.gen.go":                      WriteGo,
+		"js/src/host.gen.ts":                   WriteTypeScript,
+		"luau/modlock/init.luau":               func(s *schema.Schema) ([]byte, error) { return WriteLuau(s, string(luau)) },
+		"python/modlock/__init__.py":           func(s *schema.Schema) ([]byte, error) { return WritePython(s, string(python)) },
+		"mod/events.gen.go":                    writeGoEvents,
+		"mod/ui/rules.gen.go":                  writeGuestRules("guest-rules.go.tmpl", goGuest),
+		"js/src/rules.gen.ts":                  writeNames(sdk.Side_GUEST),
+		"luau/modlock/rules.luau":              writeGuestRules("rules.luau.tmpl", luauGuest),
+		"python/modlock/rules.py":              writeGuestRules("rules.py.tmpl", pythonGuest),
+		"mod/bits.go":                          writeGoBits,
+		"mod/heroes.gen.go":                    writeGoHeroes,
+		"mod/theme/theme.go":                   writeGoTheme,
+		"js/src/events.gen.ts":                 writeTypeScriptEvents,
+		"js/src/handlers.gen.ts":               writeTypeScriptHandlers,
+		"js/src/bits.ts":                       writeTypeScriptBits,
+		"js/src/heroes.gen.ts":                 writeTypeScriptHeroes,
+		"js/src/theme.ts":                      writeTypeScriptTheme,
+		"luau/modlock/theme.luau":              writeLuauTheme,
+		"python/modlock/theme.py":              writePythonTheme,
+		"python/modlock/hero_table.py":         writePythonHeroes,
+		"docs/content/reference/sdk-types.mdx": WriteReference,
+	} {
+		if files[name], err = write(s); err != nil {
+			return nil, errors.Wrap(err, name)
+		}
+	}
+	return files, nil
+}

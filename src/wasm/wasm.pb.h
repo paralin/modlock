@@ -48,6 +48,7 @@
 #include "npcs/npcs.pb.h"
 #include "objects/objects.pb.h"
 #include "players/players.pb.h"
+#include "sdk/sdk.pb.h"
 #include "settings/settings.pb.h"
 #include "ui/ui.pb.h"
 // @@protoc_insertion_point(includes)

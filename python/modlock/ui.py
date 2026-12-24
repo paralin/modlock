@@ -96,6 +96,7 @@ from . import (
     read_field,
     wire,
 )
+from .rules import is_route_name, is_sheet_path
 
 # Percent is a length in percent of the parent, as pct makes it.
 Percent = NewType("Percent", str)
@@ -1022,9 +1023,7 @@ def sheet(path: str) -> bool:
     letters, digits, "_", "-" and "." in segments separated by "/", ending in
     ".css"; another adds nothing and returns False."""
     # Refuse a path the renderer cannot load, and keep a sheet added before.
-    if not path.endswith(".css") or not all(
-        _NAME.fullmatch(part) and part != ".." for part in path.split("/")
-    ):
+    if not is_sheet_path(path):
         return False
     if path in _sheets:
         return True
@@ -1035,9 +1034,6 @@ def sheet(path: str) -> bool:
         _draw(view.player)
     return True
 
-
-# _NAME matches one segment of a sheet's path, and a route's name.
-_NAME = re.compile(r"[\w.-]+", re.ASCII)
 
 # _sheets lists the mod's style sheets, in the order the mod added them.
 _sheets: list[str] = []
@@ -1051,7 +1047,7 @@ def route(player: Player, name: str, value: object) -> bool:
     nothing and returns False."""
     # Refuse a name no attribute can carry and a value JSON cannot hold.
     encoded = None if value is None else _json(value)
-    if not _NAME.fullmatch(name) or (value is not None and encoded is None):
+    if not is_route_name(name) or (value is not None and encoded is None):
         return False
 
     # Store the value, or forget the route, and redraw.

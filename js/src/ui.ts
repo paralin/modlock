@@ -124,7 +124,8 @@ import {
   type RangeEvent,
   type Wheel,
 } from './host.gen.js'
-import { call } from './host.js'
+import { callKeep } from './host.js'
+import { isRouteName, isSheetPath } from './rules.gen.js'
 import { connection, players } from './players.js'
 
 export * from './ui-types.js'
@@ -444,10 +445,7 @@ export function cursorFree(player: Player): boolean | undefined {
  */
 export function sheet(path: string): boolean {
   // Refuse a path the renderer cannot load, and keep a sheet added before.
-  if (
-    !path.endsWith('.css') ||
-    !path.split('/').every((part) => sheetPart.test(part) && part !== '..')
-  ) {
+  if (!isSheetPath(path)) {
     return false
   }
   if (sheets.includes(path)) {
@@ -461,9 +459,6 @@ export function sheet(path: string): boolean {
   }
   return true
 }
-
-/** sheetPart matches one segment of a sheet's path. */
-const sheetPart = /^[\w.-]+$/
 
 /** sheets lists the mod's style sheets, in the order the mod added them. */
 const sheets: string[] = []
@@ -479,7 +474,7 @@ export function route(player: Player, name: string, value: unknown): boolean {
   // Refuse a name no attribute can carry and a value JSON cannot hold.
   const routes = new Map(view(player).routes)
   const encoded = value === undefined ? undefined : JSON.stringify(value)
-  if (!routeName.test(name) || (value !== undefined && encoded === undefined)) {
+  if (!isRouteName(name) || (value !== undefined && encoded === undefined)) {
     return false
   }
 
@@ -491,9 +486,6 @@ export function route(player: Player, name: string, value: unknown): boolean {
   }
   return update(player, { routes }, ['routes'])
 }
-
-/** routeName matches the name of a route, as the renderer accepts it. */
-const routeName = /^[\w.-]+$/
 
 /**
  * hide removes the interface, the routes and the notices the mod shows
@@ -1774,7 +1766,9 @@ function bindings(
 
 /** send asks the host to apply change to the player in slot. */
 function send(slot: number, change: Change): boolean {
-  return call('Ui', UiRequest.toBinary({ player: slot, change })) !== undefined
+  return (
+    callKeep('Ui', UiRequest.toBinary({ player: slot, change })) !== undefined
+  )
 }
 
 /**

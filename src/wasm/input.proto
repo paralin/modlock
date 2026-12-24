@@ -4,16 +4,18 @@ package modlock.wasm;
 
 option go_package = "github.com/paralin/modlock/src/wasm;wasm";
 
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
 // InputEvent is one player's watched buttons that went down or up.
 message InputEvent {
   // Player is the player who pressed.
   int32 player = 1;
 
   // Pressed holds one bit per button that went down.
-  uint64 pressed = 2;
+  uint64 pressed = 2 [(sdk.prop) = {as: BUTTONS}];
 
   // Released holds one bit per button that went up.
-  uint64 released = 3;
+  uint64 released = 3 [(sdk.prop) = {as: BUTTONS}];
 }
 
 // ButtonsResponse holds the buttons a player holds.

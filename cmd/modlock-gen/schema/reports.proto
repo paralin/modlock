@@ -1,0 +1,243 @@
+syntax = "proto3";
+
+package modlock.wasm.schema;
+
+option go_package = "github.com/paralin/modlock/cmd/modlock-gen/schema;schema";
+
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
+// The lines a player's client reports to the host: console commands, so the
+// engine names the player who sent each. A command names the mod and then its
+// message's fields in order, separated by spaces.
+
+// Report is one report. Each case is one console command.
+message Report {
+  oneof report {
+    // Press is a press on a button.
+    Press press = 1 [(sdk.report) = {command: "modlockpress" refuses: true tool: true}];
+
+    // Action is a press a layout's script sends, or a bound panel.
+    Action action = 2 [(sdk.report) = {command: "modlockaction" refuses: true tool: true}];
+
+    // Input is a change to an input.
+    Input input = 3 [(sdk.report) = {command: "modlockinput" refuses: true}];
+
+    // Window asks for a run of a list's rows.
+    Window window = 4 [(sdk.report) = {command: "modlockwindow" refuses: true}];
+
+    // GameAction is a phase of a game action the root follows.
+    GameAction game_action = 5 [(sdk.report) = {command: "modlockgame"}];
+
+    // Overlay is the stock overlay that holds the player's input.
+    Overlay overlay = 6 [(sdk.report) = {command: "modlockoverlay"}];
+
+    // Placement is where the screen places the mod's interface.
+    Placement placement = 7 [(sdk.report) = {command: "modlockplacement" line: 480}];
+
+    // Language is the player's language, which every mod hears.
+    Language language = 8 [(sdk.report) = {command: "modlocklang" every_mod: true}];
+
+    // Leave asks the host to let the player leave the game.
+    Leave leave = 9 [(sdk.report) = {command: "modlockleave" every_mod: true}];
+  }
+}
+
+// Press names the button a player pressed.
+message Press {
+  // Node is the button's id.
+  string node = 1 [(sdk.prop) = {rule: RULE_NODE_ID}];
+}
+
+// Action names a layout's press and what it carries.
+message Action {
+  // Node is the layout's id.
+  string node = 1 [(sdk.prop) = {rule: RULE_NODE_ID}];
+
+  // Action names the press.
+  string action = 2 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
+
+  // Payload is the text the press carries.
+  string payload = 3 [(sdk.prop) = {as: BASE64URL max: 180 omit: true}];
+}
+
+// Input holds an input's new value.
+message Input {
+  // Node is the input's id.
+  string node = 1 [(sdk.prop) = {rule: RULE_NODE_ID}];
+
+  // Value is the value the player gave it.
+  InputValue value = 2;
+}
+
+// InputValue is a value an input can report. Its parts are separated by colons.
+message InputValue {
+  oneof value {
+    // Text is a text entry's text.
+    string text = 1 [(sdk.prop) = {as: BASE64URL max: 240 over: CUT}];
+
+    // Number is a slider's value.
+    double number = 2;
+
+    // On is a toggle's state.
+    bool on = 3;
+
+    // Choice is the index of a dropdown's chosen option.
+    uint32 choice = 4;
+
+    // Wheel is a wheel step over a slider.
+    WheelStep wheel = 5 [(sdk.prop) = {tag: "wheel"}];
+
+    // Range is the player's hold on a handle of a range.
+    RangeHold range = 6 [(sdk.prop) = {tag: "range"}];
+
+    // Row is the key of the row the player chose in a list.
+    string row = 7 [(sdk.prop) = {tag: "row" as: BASE64URL max: 64 over: CUT}];
+
+    // Document is one piece of a document's submission.
+    DocumentFrame document = 8 [(sdk.prop) = {tag: "d"}];
+  }
+}
+
+// WheelStep is one wheel step.
+message WheelStep {
+  // Delta is 1 for up and -1 for down.
+  double delta = 1;
+
+  // Fraction is the pointer's horizontal position over the slider.
+  double fraction = 2 [(sdk.prop) = {least: 0 most: 1}];
+}
+
+// RangeHold is the player's hold on one handle.
+message RangeHold {
+  // Phase is the ActionPhase of the hold.
+  uint32 phase = 1;
+
+  // Handle is the handle's name.
+  string handle = 2 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
+
+  // Values are every handle's value in order, separated by commas, on a move or
+  // a release.
+  repeated double values = 3 [(sdk.prop) = {with: ["RELEASED", "MOVED"] count: 8}];
+}
+
+// DocumentFrame is one piece of a submission.
+message DocumentFrame {
+  // Control is the number the host gave the form.
+  string control = 1;
+
+  // Serial numbers the submission within the form.
+  uint32 serial = 2;
+
+  // Piece is the piece.
+  DocumentPiece piece = 3;
+}
+
+// DocumentPiece is a step of a submission.
+message DocumentPiece {
+  oneof piece {
+    // Begin declares the document's length in bytes.
+    uint32 begin = 1 [(sdk.prop) = {tag: "b"}];
+
+    // Part carries the next bytes.
+    DocumentPart part = 2 [(sdk.prop) = {tag: "p"}];
+
+    // End completes the document.
+    Leave end = 3 [(sdk.prop) = {tag: "e"}];
+
+    // Cancel drops the submission.
+    Leave cancel = 4 [(sdk.prop) = {tag: "x"}];
+  }
+}
+
+// DocumentPart is a run of a document's bytes.
+message DocumentPart {
+  // Offset is where the run starts.
+  uint32 offset = 1;
+
+  // Chunk is the run.
+  bytes chunk = 2 [(sdk.prop) = {as: BASE64URL max: 180}];
+}
+
+// Window is a run of a list's rows.
+message Window {
+  // Node is the list's id.
+  string node = 1 [(sdk.prop) = {rule: RULE_NODE_ID}];
+
+  // First is the place of the first row.
+  uint32 first = 2;
+
+  // Count is the number of rows.
+  uint32 count = 3;
+
+  // Focus is the key of the focused row, or empty.
+  string focus = 4 [(sdk.prop) = {as: BASE64URL max: 64 over: CUT omit: true}];
+}
+
+// GameAction is one phase of a game action.
+message GameAction {
+  // Action is the GameAction's number.
+  uint32 action = 1;
+
+  // Phase is the ActionPhase's number.
+  uint32 phase = 2;
+}
+
+// Overlay is the stock overlay on the screen.
+message Overlay {
+  // Overlay is the Overlay's number.
+  uint32 overlay = 1;
+}
+
+// Placement is the whole placement of an interface, in layout units.
+message Placement {
+  // Screen is the screen's size.
+  Size screen = 1;
+
+  // Hud is the frame the game lays its HUD out in.
+  Box hud = 2;
+
+  // Boxes are the measured nodes, in the order of their names.
+  repeated MeasuredBox boxes = 3;
+}
+
+// Size is a width and a height.
+message Size {
+  // Width is the width.
+  int32 width = 1;
+
+  // Height is the height.
+  int32 height = 2;
+}
+
+// Box is a place and a size.
+message Box {
+  // X is the left edge.
+  int32 x = 1;
+
+  // Y is the top edge.
+  int32 y = 2;
+
+  // Width is the width.
+  int32 width = 3;
+
+  // Height is the height.
+  int32 height = 4;
+}
+
+// MeasuredBox is the box of a node the tree measures.
+message MeasuredBox {
+  // Name is the node's measure.
+  string name = 1;
+
+  // Box is where the screen placed it.
+  Box box = 2;
+}
+
+// Language is a player's language.
+message Language {
+  // Tag is its canonical BCP-47 tag.
+  string tag = 1;
+}
+
+// Leave carries nothing.
+message Leave {}

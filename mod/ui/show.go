@@ -2,7 +2,6 @@ package ui
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/aperturerobotics/fastjson"
 	"github.com/paralin/modlock/mod"
@@ -158,13 +157,8 @@ func AbilityDisplay(viewer mod.Player, rows ...AbilityRow) bool {
 // adds nothing and returns false.
 func Sheet(path string) bool {
 	// Refuse a path the renderer cannot load, and keep a sheet added before.
-	if !strings.HasSuffix(path, ".css") {
+	if !isSheetPath(path) {
 		return false
-	}
-	for part := range strings.SplitSeq(path, "/") {
-		if !plainName(part) || part == ".." {
-			return false
-		}
 	}
 	if slices.Contains(lib.sheets, path) {
 		return true
@@ -184,7 +178,7 @@ func Sheet(path string) bool {
 // that is not JSON, sends nothing and returns false.
 func Route(p mod.Player, name, value string) bool {
 	// Refuse a name no attribute can carry and a value that is not JSON.
-	if !plainName(name) || (value != "" && fastjson.Validate(value) != nil) {
+	if !isRouteName(name) || (value != "" && fastjson.Validate(value) != nil) {
 		return false
 	}
 
@@ -197,20 +191,6 @@ func Route(p mod.Player, name, value string) bool {
 		}
 		v.routes = put(v.routes, named, route{name: name, data: value})
 	})
-}
-
-// plainName reports whether name is letters, digits, '_', '-' and '.' alone.
-func plainName(name string) bool {
-	if name == "" {
-		return false
-	}
-	for i := 0; i < len(name); i++ {
-		c := name[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.') {
-			return false
-		}
-	}
-	return true
 }
 
 // Toast shows player text in a notice at the lower left for four seconds.

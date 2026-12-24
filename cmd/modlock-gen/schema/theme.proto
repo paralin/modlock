@@ -1,0 +1,290 @@
+syntax = "proto3";
+
+package modlock.wasm.schema;
+
+option go_package = "github.com/paralin/modlock/cmd/modlock-gen/schema;schema";
+
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
+// The tokens of the HUD kit, each named once: the colors, type scale and sizes
+// the kit's components draw with, and that a mod's own panels can share. They
+// follow the stock HUD's look: VALVEPulp capitals and Retail Demo text in
+// off-white with a dark shadow, team colors and translucent black plates.
+
+// Tone names the colors a surface may use for meaning. Text, team and danger
+// colors are the stock HUD's offWhite, team1Color, team2Color and colorEnemy.
+enum Tone {
+  option (sdk.table) = {form: KEYED name: "tones"};
+
+  // TONE_UNKNOWN is no entry.
+  TONE_UNKNOWN = 0;
+
+  // TONE_TEXT is the off-white of the HUD's text.
+  TONE_TEXT = 1 [(sdk.token) = {text: "#ffefd7"}];
+
+  // TONE_MUTED is text that reads under the rest.
+  TONE_MUTED = 2 [(sdk.token) = {text: "#bfb3a1"}];
+
+  // TONE_ACCENT marks the player's own choices.
+  TONE_ACCENT = 3 [(sdk.token) = {text: "#fd736d"}];
+
+  // TONE_ON_ACCENT is text on an accent fill.
+  TONE_ON_ACCENT = 4 [(sdk.token) = {text: "#070709"}];
+
+  // TONE_AMBER is the Hidden King's team color.
+  TONE_AMBER = 5 [(sdk.token) = {text: "#d4860b"}];
+
+  // TONE_SAPPHIRE is the Archmother's team color.
+  TONE_SAPPHIRE = 6 [(sdk.token) = {text: "#4d75c3"}];
+
+  // TONE_GAS is the gas of a closing arena.
+  TONE_GAS = 7 [(sdk.token) = {text: "#3ee08f"}];
+
+  // TONE_SUCCESS marks done, under par, ready and live: a step darker than gas,
+  // so status text and tags sit calmer on the plates.
+  TONE_SUCCESS = 8 [(sdk.token) = {text: "#36c47f"}];
+
+  // TONE_DANGER marks an enemy, a loss or a warning.
+  TONE_DANGER = 9 [(sdk.token) = {text: "#ff410d"}];
+
+  // TONE_GOLD marks a win or a prize.
+  TONE_GOLD = 10 [(sdk.token) = {text: "#ebc934"}];
+}
+
+// TeamTone colors each game team, by its team number.
+enum TeamTone {
+  option (sdk.table) = {form: NUMBERED name: "teamTones" of: "Tone"};
+
+  // TEAM_TONE_UNKNOWN is no entry.
+  TEAM_TONE_UNKNOWN = 0;
+
+  // TEAM_TONE_HIDDEN_KING is the Hidden King's amber.
+  TEAM_TONE_HIDDEN_KING = 2 [(sdk.token) = {entry: "amber"}];
+
+  // TEAM_TONE_ARCHMOTHER is the Archmother's sapphire.
+  TEAM_TONE_ARCHMOTHER = 3 [(sdk.token) = {entry: "sapphire"}];
+}
+
+// Shades are the neutrals a full screen draws with, from the stock main menu's
+// base styles, so a full screen reads as part of the game's own menus. Fills
+// are opaque offWhite tints of the offBlack backdrop: Panorama blends
+// translucent fills far stronger than their alpha, which let the stock menu
+// show through.
+enum Shades {
+  option (sdk.table) = {form: RECORD name: "shades"};
+
+  // SHADES_UNKNOWN is no entry.
+  SHADES_UNKNOWN = 0;
+
+  // SHADES_QUIET is offWhite at about half strength: idle navigation and
+  // secondary text.
+  SHADES_QUIET = 1 [(sdk.token) = {text: "#ffefd78c"}];
+
+  // SHADES_FAINT is offWhite at the popup button's 44%: idle pill borders.
+  SHADES_FAINT = 2 [(sdk.token) = {text: "#ffefd770"}];
+
+  // SHADES_DIM is offWhite at about 40%: counts, placeholders and offline
+  // players.
+  SHADES_DIM = 3 [(sdk.token) = {text: "#6b675d"}];
+
+  // SHADES_HAIRLINE is offWhite at 13%: hairlines between sections and plate
+  // edges.
+  SHADES_HAIRLINE = 4 [(sdk.token) = {text: "#2b2a24"}];
+
+  // SHADES_INK is offBlack: text on light fills, and the backdrop's hue.
+  SHADES_INK = 5 [(sdk.token) = {text: "#10130d"}];
+
+  // SHADES_BACKDROP is the menu backdrop: an opaque offBlack that hides the
+  // stock menu.
+  SHADES_BACKDROP = 6 [(sdk.token) = {text: "#0b0d09"}];
+
+  // SHADES_VEIL is the backdrop at 95%, under a panel the player reads over the
+  // game.
+  SHADES_VEIL = 7 [(sdk.token) = {text: "#0b0d09f2"}];
+
+  // SHADES_PLATE is offWhite at 4%: a plate on the backdrop.
+  SHADES_PLATE = 8 [(sdk.token) = {text: "#151611"}];
+
+  // SHADES_RAISED is offWhite at 8%: a row or stat inside a plate.
+  SHADES_RAISED = 9 [(sdk.token) = {text: "#1e1f19"}];
+
+  // SHADES_LIT is offWhite at 13%: a hovered or joined row.
+  SHADES_LIT = 10 [(sdk.token) = {text: "#2b2a24"}];
+
+  // SHADES_CHOSEN is the accent at 35% on the backdrop: a chosen chip's fill.
+  SHADES_CHOSEN = 11 [(sdk.token) = {text: "#60312c"}];
+
+  // SHADES_DANGER_EDGE is the danger tone at half strength on the backdrop: a
+  // danger action's edge.
+  SHADES_DANGER_EDGE = 12 [(sdk.token) = {text: "#85270b"}];
+
+  // SHADES_DANGER_WASH is the danger tone at 20% on the backdrop: a hovered
+  // danger action's fill.
+  SHADES_DANGER_WASH = 13 [(sdk.token) = {text: "#3c170a"}];
+
+  // SHADES_WHITE is the full-strength fill of a lit primary button.
+  SHADES_WHITE = 14 [(sdk.token) = {text: "#ffffff"}];
+
+  // SHADES_CLEAR is no fill or border, where a state turns one off.
+  SHADES_CLEAR = 15 [(sdk.token) = {text: "#00000000"}];
+}
+
+// Sizes are the shared sizes, in pixels: panel buttons and fields share one
+// height, row buttons a shorter one, and every control and tag one corner
+// radius.
+enum Sizes {
+  option (sdk.table) = {form: RECORD name: "sizes"};
+
+  // SIZES_UNKNOWN is no entry.
+  SIZES_UNKNOWN = 0;
+
+  // SIZES_CONTROL is the height of panel buttons and fields.
+  SIZES_CONTROL = 1 [(sdk.token) = {number: 32}];
+
+  // SIZES_ROW_CONTROL is the height of a button inside a list row.
+  SIZES_ROW_CONTROL = 2 [(sdk.token) = {number: 28}];
+
+  // SIZES_ROW is the height of one list row.
+  SIZES_ROW = 3 [(sdk.token) = {number: 32}];
+
+  // SIZES_RADIUS rounds buttons, fields and tags.
+  SIZES_RADIUS = 4 [(sdk.token) = {number: 4}];
+
+  // SIZES_PANEL_RADIUS rounds panels.
+  SIZES_PANEL_RADIUS = 5 [(sdk.token) = {number: 8}];
+}
+
+// TextRole names one step of the HUD type scale, which gives every build the
+// same typography.
+enum TextRole {
+  option (sdk.table) = {form: KEYED name: "types" go_name: "Role"};
+
+  // TEXT_ROLE_UNKNOWN is no entry.
+  TEXT_ROLE_UNKNOWN = 0;
+
+  // TEXT_ROLE_DISPLAY is the largest heading, for a result.
+  TEXT_ROLE_DISPLAY = 1 [(sdk.token) = {font: {face: "block" size: 46 uppercase: true}}];
+
+  // TEXT_ROLE_TITLE is a heading or a score.
+  TEXT_ROLE_TITLE = 2 [(sdk.token) = {font: {face: "block" size: 26 uppercase: true}}];
+
+  // TEXT_ROLE_BODY is running text.
+  TEXT_ROLE_BODY = 3 [(sdk.token) = {font: {face: "body" size: 17}}];
+
+  // TEXT_ROLE_LABEL is a small heading in capitals, which names a value or a
+  // control.
+  TEXT_ROLE_LABEL = 4 [(sdk.token) = {font: {face: "block" size: 15 uppercase: true}}];
+
+  // TEXT_ROLE_CAPTION is small running text.
+  TEXT_ROLE_CAPTION = 5 [(sdk.token) = {font: {face: "body" size: 14}}];
+}
+
+// Plate is the translucent plate under HUD text. It stays dark enough for muted
+// captions to read over a bright sky.
+enum Plate {
+  option (sdk.table) = {form: RECORD name: "plate" go_prefix: "Plate"};
+
+  // PLATE_UNKNOWN is no entry.
+  PLATE_UNKNOWN = 0;
+
+  // PLATE_COLOR is the plate's fill.
+  PLATE_COLOR = 1 [(sdk.token) = {text: "#000000e0"}];
+
+  // PLATE_RADIUS rounds the plate's corners.
+  PLATE_RADIUS = 2 [(sdk.token) = {number: 5}];
+
+  // PLATE_PADDING is the plate's [vertical, horizontal] padding, in pixels.
+  PLATE_PADDING = 3 [(sdk.token) = {pair: {vertical: 10 horizontal: 18}}];
+}
+
+// PipShape is a round point, as in the stock round counter, or a narrow tick.
+enum PipShape {
+  option (sdk.table) = {form: KEYED name: "pipShapes"};
+
+  // PIP_SHAPE_UNKNOWN is no entry.
+  PIP_SHAPE_UNKNOWN = 0;
+
+  // PIP_SHAPE_ROUND is the stock round counter's point.
+  PIP_SHAPE_ROUND = 1 [(sdk.token) = {box: {width: 18 height: 18 radius: 9}}];
+
+  // PIP_SHAPE_TICK is a narrow tick.
+  PIP_SHAPE_TICK = 2 [(sdk.token) = {box: {width: 7 height: 18 radius: 2}}];
+}
+
+// PipRings are the stock round counter's point borders.
+enum PipRings {
+  option (sdk.table) = {form: RECORD name: "pipRings" go_suffix: "Ring"};
+
+  // PIP_RINGS_UNKNOWN is no entry.
+  PIP_RINGS_UNKNOWN = 0;
+
+  // PIP_RINGS_EMPTY is an unearned pip's border.
+  PIP_RINGS_EMPTY = 1 [(sdk.token) = {text: "#ffefd72e"}];
+
+  // PIP_RINGS_FILLED is an earned pip's border.
+  PIP_RINGS_FILLED = 2 [(sdk.token) = {text: "#10130de6"}];
+}
+
+// Mark holds the kit's single tokens. A place on the screen is in pixels on a
+// 1080 high HUD.
+enum Mark {
+  option (sdk.table) = {form: CONSTANTS};
+
+  // MARK_UNKNOWN is no entry.
+  MARK_UNKNOWN = 0;
+
+  // MARK_PILL_EDGE is a pill's resting edge, a faint parchment line.
+  MARK_PILL_EDGE = 1 [(sdk.token) = {text: "#ffefd71a"}];
+
+  // MARK_EMPTY_PIP is an unearned pip's fill: clear, so only its faint ring
+  // shows.
+  MARK_EMPTY_PIP = 2 [(sdk.token) = {text: "#00000000"}];
+
+  // MARK_TEAM_BAR_BOTTOM is where the stock team bar ends; a strip that keeps
+  // the bar sits below it.
+  MARK_TEAM_BAR_BOTTOM = 3 [(sdk.token) = {number: 84}];
+
+  // MARK_OBJECTIVE_BAR_BOTTOM is where the stock objective bar under the team
+  // bar ends, its urn and Rift progress; a strip's line goes below it so the
+  // bar's labels stay clear.
+  MARK_OBJECTIVE_BAR_BOTTOM = 4 [(sdk.token) = {number: 220}];
+
+  // MARK_FPS_READOUT_BOTTOM is how far down the top right corner HUD starts:
+  // under the game's FPS readout, whose third line, the red slow server frame
+  // warning, shows during server spikes and ends about 62px down.
+  MARK_FPS_READOUT_BOTTOM = 5 [(sdk.token) = {number: 68 go_name: "FPSReadoutBottom"}];
+
+  // MARK_MINIMAP_TOP is where the stock minimap starts: the bottom right
+  // corner's 440 square, 15px off the bottom.
+  MARK_MINIMAP_TOP = 6 [(sdk.token) = {number: 625}];
+}
+
+// Sounds are the game's interface sound events for the kit's controls: the main
+// menu's hover tick and press.
+enum Sounds {
+  option (sdk.table) = {form: RECORD name: "sounds" go_suffix: "Sound"};
+
+  // SOUNDS_UNKNOWN is no entry.
+  SOUNDS_UNKNOWN = 0;
+
+  // SOUNDS_HOVER plays as the pointer enters a control.
+  SOUNDS_HOVER = 1 [(sdk.token) = {text: "UI.MainMenu.Hover"}];
+
+  // SOUNDS_PRESS plays as the player presses a control.
+  SOUNDS_PRESS = 2 [(sdk.token) = {text: "UI.MainMenu.Activate"}];
+}
+
+// Motion is how long the kit's controls take to answer the pointer and a meter
+// to reach its value, in seconds: quick enough to feel immediate.
+enum Motion {
+  option (sdk.table) = {form: RECORD name: "motion" go_suffix: "Seconds"};
+
+  // MOTION_UNKNOWN is no entry.
+  MOTION_UNKNOWN = 0;
+
+  // MOTION_HOVER is how long a control takes to answer the pointer.
+  MOTION_HOVER = 1 [(sdk.token) = {number: 0.15}];
+
+  // MOTION_METER is how long a meter takes to reach its value.
+  MOTION_METER = 2 [(sdk.token) = {number: 0.25}];
+}

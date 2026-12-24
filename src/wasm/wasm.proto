@@ -19,6 +19,7 @@ import "github.com/paralin/modlock/src/wasm/movement/movement.proto";
 import "github.com/paralin/modlock/src/wasm/npcs/npcs.proto";
 import "github.com/paralin/modlock/src/wasm/objects/objects.proto";
 import "github.com/paralin/modlock/src/wasm/players/players.proto";
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
 import "github.com/paralin/modlock/src/wasm/settings/settings.proto";
 import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 
@@ -78,35 +79,48 @@ message Empty {}
 // frame instead of stopping.
 service Host {
   // Log writes one line to the server log under the mod's name.
-  rpc Log(LogRequest) returns (Empty);
+  rpc Log(LogRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD keeps_pawns: true go_name: "logLine"};
+  }
 
   // ServerCommand runs one line at the server console, as if typed there. A
   // line that sets a variable may set a development-only or cheat-protected
   // one. A line that reaches the engine's controls for files, logging, the
   // network or the process, or stores a command to run later, is refused with
   // the name of the command.
-  rpc ServerCommand(ServerCommandRequest) returns (Empty);
+  rpc ServerCommand(ServerCommandRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: SERVER};
+  }
 
   // Chat sends a server chat line to the player.
-  rpc Chat(modlock.wasm.effects.ChatRequest) returns (Empty);
+  rpc Chat(modlock.wasm.effects.ChatRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // CenterText shows text in the middle of the player's screen until it is
   // replaced. Empty text clears it.
-  rpc CenterText(modlock.wasm.effects.CenterTextRequest) returns (Empty);
+  rpc CenterText(modlock.wasm.effects.CenterTextRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // Announce shows a game announcement with a title to the player.
-  rpc Announce(modlock.wasm.effects.AnnounceRequest) returns (Empty);
+  rpc Announce(modlock.wasm.effects.AnnounceRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // Precache loads heroes and resources with the next world. Call it during
   // start, before the first world loads; a call after that, such as from a
   // reload, prepares only the world after the next map change. Name every
   // hero whose abilities ReplaceAbility gives, with their particles.
-  rpc Precache(PrecacheOptions) returns (Empty);
+  rpc Precache(PrecacheOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: MOD keeps_pawns: true};
+  }
 
   // Players lists all occupied player slots (connected or away) in slot order.
   // Client libraries may serve this from the latest PlayersChanged event once
   // received.
   rpc Players(Empty) returns (modlock.wasm.players.PlayersResponse) {
+    option (sdk.call) = {part: PART_PLAYERS by_hand: true};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -115,6 +129,7 @@ service Host {
   // is selected. It returns nothing for a spectator and before the game has
   // made a pawn. The pawn's entity changes whenever the game replaces it.
   rpc Pawn(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.players.PawnResponse) {
+    option (sdk.call) = {part: PART_PLAYERS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -123,6 +138,7 @@ service Host {
   // one call instead of one per player. A slot Pawn answers nothing for is
   // left out.
   rpc Pawns(Empty) returns (modlock.wasm.players.PawnsResponse) {
+    option (sdk.call) = {part: PART_PLAYERS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -130,24 +146,30 @@ service Host {
   // declares: the value they chose, or the setting's default. A bot has the
   // defaults.
   rpc PlayerSetting(modlock.wasm.settings.PlayerSettingRequest) returns (modlock.wasm.settings.SettingResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // SetPlayerSetting changes the player's value of a setting the manifest
   // declares. The value follows the player to later games and other mods'
   // servers of the same mod; a bot keeps the defaults.
-  rpc SetPlayerSetting(modlock.wasm.settings.SetPlayerSettingRequest) returns (Empty);
+  rpc SetPlayerSetting(modlock.wasm.settings.SetPlayerSettingRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: PLAYERS keeps_pawns: true};
+  }
 
   // AddMetric adds to the player's total of a metric the manifest declares.
   // The host keeps each player's totals in memory and hands them on once,
   // when the player leaves or the mod stops; a bot keeps none.
-  rpc AddMetric(modlock.wasm.metrics.AddMetricRequest) returns (Empty);
+  rpc AddMetric(modlock.wasm.metrics.AddMetricRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: PLAYERS keeps_pawns: true};
+  }
 
   // ReadFile reads one of the mod's files: the host's copy, which the mod
   // wrote or the server's operator placed, else the one the mod ships under
   // data/. A file in neither reads as unset. Names that leave the mod's
   // directories are refused.
   rpc ReadFile(modlock.wasm.ReadFileRequest) returns (modlock.wasm.ReadFileResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -156,6 +178,7 @@ service Host {
   // views in place. A file in neither reads as unset. The host reads the
   // whole file during the call.
   rpc ReadFileBytes(modlock.wasm.ReadFileRequest) returns (modlock.wasm.ReadFileBytesResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -164,12 +187,15 @@ service Host {
   // as they are. The write is whole or not at all, and the host refuses one
   // past its quota of 4 MiB per mod. A host that keeps no files refuses every
   // write.
-  rpc WriteFile(modlock.wasm.WriteFileRequest) returns (Empty);
+  rpc WriteFile(modlock.wasm.WriteFileRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD keeps_pawns: true};
+  }
 
   // Localize resolves a translation key from the mod's optional locales/*.json
   // catalog for the player's effective language (exact -> base -> en ->
   // fallback) with {name} and {s:name} placeholder interpolation.
   rpc Localize(modlock.wasm.LocalizeRequest) returns (modlock.wasm.LocalizeResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -178,7 +204,9 @@ service Host {
   // lose. A reload that arrives meanwhile waits, and the newest one applies
   // on the first frame after the mod releases the hold. A new build starts
   // without a hold.
-  rpc HoldReload(modlock.wasm.abilities.HoldReloadRequest) returns (Empty);
+  rpc HoldReload(modlock.wasm.abilities.HoldReloadRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD keeps_pawns: true};
+  }
 
   // Handoff replaces the handoff state for the game: what the running build
   // hands the next build when the mod reloads, such as which round it plays.
@@ -186,10 +214,13 @@ service Host {
   // update, whose new build reads it back with HandedOff. The host holds it
   // in memory and never writes it to disk, so it ends when the mod stops or
   // the server restarts. The host refuses state past 64 KiB.
-  rpc Handoff(modlock.wasm.HandoffRequest) returns (Empty);
+  rpc Handoff(modlock.wasm.HandoffRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD};
+  }
 
   // HandedOff returns the game's handoff state, or empty.
   rpc HandedOff(Empty) returns (modlock.wasm.HandedOffResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -197,10 +228,13 @@ service Host {
   // panels their HUD shows. It lasts only through a reload of the mod in the
   // same game, in memory, as the game's does, and ends early when the player
   // leaves; only that player reads it back, and a bot keeps none.
-  rpc PlayerHandoff(modlock.wasm.HandoffPlayerRequest) returns (Empty);
+  rpc PlayerHandoff(modlock.wasm.HandoffPlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: PLAYERS};
+  }
 
   // PlayerHandedOff returns the player's handoff state, or empty.
   rpc PlayerHandedOff(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.HandedOffResponse) {
+    option (sdk.call) = {part: PART_PLUGIN};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -208,24 +242,32 @@ service Host {
   // Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
   // via the game's Change Hero UI, calls during the ~5-second transition fail
   // so the player's pick takes precedence.
-  rpc SelectHero(modlock.wasm.players.SelectHeroRequest) returns (modlock.wasm.players.HeroResponse);
+  rpc SelectHero(modlock.wasm.players.SelectHeroRequest) returns (modlock.wasm.players.HeroResponse) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // Spectate moves the player to the spectators, without a hero. The player
   // watches until a hero selection seats them again.
-  rpc Spectate(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc Spectate(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // Watch points the player's camera at a hero, through the hero's own view
   // or chasing it, as the game's spectator camera follows it. The player's
   // own hero must be dead or removed: while it lives, the client keeps drawing
   // that hero's camera even when Watch succeeds. Use FreeCamera to position
   // the camera while keeping a living hero.
-  rpc Watch(modlock.wasm.players.WatchRequest) returns (Empty);
+  rpc Watch(modlock.wasm.players.WatchRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // FreeCamera lets the player fly their camera from a position, with the
   // movement keys and the mouse, as the game's roaming spectator camera does.
   // A player with a living hero leaves it where it stands, keeping its level,
   // souls and items, until Unwatch returns them to it.
-  rpc FreeCamera(modlock.wasm.players.FreeCameraRequest) returns (Empty);
+  rpc FreeCamera(modlock.wasm.players.FreeCameraRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // OpenEntityCamera shows the player the world from a camera entity at a
   // pose, with full pitch and roll, while their living hero stays where it
@@ -237,29 +279,41 @@ service Host {
   // angle, so a camera that rolls or pitches past 180 degrees in that time
   // swings the wrong way. Unwatch closes it, as does removing the entity;
   // stopping the mod closes every one.
-  rpc OpenEntityCamera(modlock.wasm.players.EntityCameraRequest) returns (modlock.wasm.entities.EntityResponse);
+  rpc OpenEntityCamera(modlock.wasm.players.EntityCameraRequest) returns (modlock.wasm.entities.EntityResponse) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // MoveEntityCamera changes the place, facing or field of view of the
   // player's open entity camera, and the player receives what is visible
   // from its new place. It fails when none is open.
-  rpc MoveEntityCamera(modlock.wasm.players.MoveEntityCameraRequest) returns (Empty);
+  rpc MoveEntityCamera(modlock.wasm.players.MoveEntityCameraRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // MoveCamera adds one operation to the player's camera, as the game's
   // abilities pull it back, widen its view or swing it to a point. Operations
   // run alongside the game's own until they end or ClearCamera removes them.
-  rpc MoveCamera(modlock.wasm.players.CameraOptions) returns (Empty);
+  rpc MoveCamera(modlock.wasm.players.CameraOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // ClearCamera removes a context's camera operations from the player's
   // camera, or every operation, and the camera returns to its usual place.
-  rpc ClearCamera(modlock.wasm.players.ClearCameraRequest) returns (Empty);
+  rpc ClearCamera(modlock.wasm.players.ClearCameraRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // Unwatch returns a player watching or flying the free camera from their
   // hero back to it. Stopping the mod returns every such player.
-  rpc Unwatch(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc Unwatch(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CAMERA reach: PLAYERS};
+  }
 
   // Respawn revives the player's dead hero. A pawn with hero 0 has no hero to
   // revive; the call fails until SelectHero gives it one.
-  rpc Respawn(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc Respawn(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // ChangeTeam moves the player's hero, living or dead, to team 2 or 3 where
   // it stands, for a human or a bot alike. The hero keeps its hero,
@@ -268,48 +322,67 @@ service Host {
   // living hero moved inside the other team's base dies to the base's
   // defense. A player without a hero joins a team through SelectHero
   // instead.
-  rpc ChangeTeam(modlock.wasm.players.ChangeTeamRequest) returns (Empty);
+  rpc ChangeTeam(modlock.wasm.players.ChangeTeamRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // ClearItems removes every item the player's hero owns.
-  rpc ClearItems(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc ClearItems(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // Freeze holds the player's hero in place, without input or damage, until
   // it is released. Stopping the mod releases it.
-  rpc Freeze(modlock.wasm.players.FreezeRequest) returns (Empty);
+  rpc Freeze(modlock.wasm.players.FreezeRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // RestoreStamina refills the player's stamina.
-  rpc RestoreStamina(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc RestoreStamina(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // SetStamina sets the player's stamina, as Pawn.stamina reads it. The game
   // regenerates it as usual afterwards.
-  rpc SetStamina(modlock.wasm.players.SetStaminaRequest) returns (Empty);
+  rpc SetStamina(modlock.wasm.players.SetStaminaRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // RefreshAbility ends the cooldown of the hero's ability named ability,
   // such as citadel_ability_melee_parry.
-  rpc RefreshAbility(modlock.wasm.abilities.RefreshAbilityRequest) returns (Empty);
+  rpc RefreshAbility(modlock.wasm.abilities.RefreshAbilityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // Abilities lists the abilities of the player's hero in the hero's order,
   // or none without a live hero.
   rpc Abilities(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.abilities.AbilitiesResponse) {
+    option (sdk.call) = {part: PART_HEROES};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // SetAbility changes the upgrades, charges or timers of one of the hero's
   // abilities. An omitted option stays as it is.
-  rpc SetAbility(modlock.wasm.abilities.AbilityOptions) returns (Empty);
+  rpc SetAbility(modlock.wasm.abilities.AbilityOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // GiveItem gives the hero an item, enabled and free. A hero that owns it
   // keeps its one copy. With imbue, an imbuing item strengthens the hero's
   // ability in that slot, 0 to 3, as the shop asks when one is bought; the
   // call fails, granting nothing, when the ability does not accept it.
-  rpc GiveItem(modlock.wasm.abilities.GiveItemRequest) returns (Empty);
+  rpc GiveItem(modlock.wasm.abilities.GiveItemRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // BuyItem purchases an item through the shop using the hero's souls,
   // failing without cost if shop rules disallow it (e.g. out of shop range or
   // insufficient souls). For imbuing items, imbue targets slot 0-3—including
   // abilities placed by ReplaceAbility, which buydependentitem normally
   // rejects—and fails without buying if the ability cannot be imbued.
-  rpc BuyItem(modlock.wasm.abilities.BuyItemRequest) returns (Empty);
+  rpc BuyItem(modlock.wasm.abilities.BuyItemRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // TrainAbility trains or upgrades whatever ability the hero holds in a
   // slot, 0 to 3, as the player holding the upgrade key and pressing the
@@ -318,7 +391,9 @@ service Host {
   // on an ability ReplaceAbility put there, which the game's own commands for
   // a slot do not reach. When the game refuses, as without an unlock or the
   // points, the call fails and nothing is spent.
-  rpc TrainAbility(modlock.wasm.abilities.TrainAbilityRequest) returns (Empty);
+  rpc TrainAbility(modlock.wasm.abilities.TrainAbilityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // HeroBuild reads a hero's recommended build from the host's game data:
   // its categories of items in buying order. Items the game does not define
@@ -326,6 +401,7 @@ service Host {
   // without a build answers with no categories. The call needs a loaded
   // world.
   rpc HeroBuild(modlock.wasm.abilities.HeroBuildRequest) returns (modlock.wasm.abilities.HeroBuildResponse) {
+    option (sdk.call) = {part: PART_HEROES};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -336,14 +412,18 @@ service Host {
   // hero changes or ResetHero. To avoid a blocking-load stall and engine
   // assertion on first cast, precache the source hero and its resources via
   // Precache before the world loads.
-  rpc ReplaceAbility(modlock.wasm.abilities.ReplaceAbilityRequest) returns (Empty);
+  rpc ReplaceAbility(modlock.wasm.abilities.ReplaceAbilityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // HoldModifier keeps a modifier, named as GiveModifier names it, on the
   // hero with no expiry, giving it back whenever the game removes it or the
   // hero returns. Every hero that gains the modifier from the same ability
   // keeps it until the hold ends. Releasing leaves the hero's current
   // modifier until it dies; the mod stopping removes it.
-  rpc HoldModifier(modlock.wasm.abilities.HoldModifierRequest) returns (Empty);
+  rpc HoldModifier(modlock.wasm.abilities.HoldModifierRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MODIFIERS reach: PLAYERS};
+  }
 
   // GiveModifier gives the hero a modifier for seconds. An ability's
   // modifier, named "<ability>/<modifier>", comes as if the hero's own
@@ -352,12 +432,16 @@ service Host {
   // modifier_street_brawl_round_start_zipline_boost, applies it with the
   // hero's first ability. The game may end it sooner, as invisibility ends on
   // a shot.
-  rpc GiveModifier(modlock.wasm.abilities.GiveModifierRequest) returns (Empty);
+  rpc GiveModifier(modlock.wasm.abilities.GiveModifierRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MODIFIERS reach: PLAYERS};
+  }
 
   // Teleport moves the player's hero and turns it and the camera. With a
   // velocity it also sets the hero's motion, as a launch, and the camera
   // follows the hero.
-  rpc Teleport(modlock.wasm.movement.TeleportRequest) returns (Empty);
+  rpc Teleport(modlock.wasm.movement.TeleportRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // Zipline puts the player's hero on a lane's zipline near the hero, or near
   // a chosen point, riding it as from the zipline key, with the zipline's
@@ -365,12 +449,16 @@ service Host {
   // lane: it fails when the lane has no zipline the hero's team rides on
   // this map, or the hero has no zipline ability. For Street Brawl's fast
   // ride, give the hero modifier_street_brawl_round_start_zipline_boost too.
-  rpc Zipline(modlock.wasm.movement.ZiplineRequest) returns (Empty);
+  rpc Zipline(modlock.wasm.movement.ZiplineRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // MovePlayer carries the player's hero to a position as continuous motion,
   // as a recording plays back. Unlike Teleport it keeps the hero's animated
   // model drawn when repeated every tick, and leaves the camera alone.
-  rpc MovePlayer(modlock.wasm.movement.MovePlayerRequest) returns (Empty);
+  rpc MovePlayer(modlock.wasm.movement.MovePlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // Steer replays a recorded movement command on the player's hero, usually a
   // bot: the game runs the command's buttons and axes, so the hero crouches,
@@ -379,7 +467,9 @@ service Host {
   // it, its presses and its pose counting once: on the ticks between, the
   // game's own movement carries the held command on from the pose. A Steer
   // without one releases the hero.
-  rpc Steer(modlock.wasm.movement.SteerRequest) returns (Empty);
+  rpc Steer(modlock.wasm.movement.SteerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // Drive gives a bot the controls a player has, where it looks, the
   // movement axes and the buttons, as its input on every tick until the next
@@ -387,33 +477,47 @@ service Host {
   // hero accelerates, turns, jumps, dashes, slides and casts with its own
   // movement and animation; the bot's own brain no longer moves it. Presses
   // count once. A Drive without a command returns the bot to its brain.
-  rpc Drive(modlock.wasm.movement.DriveRequest) returns (Empty);
+  rpc Drive(modlock.wasm.movement.DriveRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // AdjustSouls gives the player delta souls, or takes them when delta is
   // negative. A spend larger than the player's souls fails and spends
   // nothing. Silent skips the pickup's sound and number.
-  rpc AdjustSouls(modlock.wasm.players.AdjustSoulsRequest) returns (Empty);
+  rpc AdjustSouls(modlock.wasm.players.AdjustSoulsRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // AdjustAbilityPoints gives the player ability points and ability unlocks,
   // or takes them when negative, as Pawn.ability_points and
   // Pawn.ability_unlocks read them. A spend larger than the player holds
   // fails and spends nothing.
-  rpc AdjustAbilityPoints(modlock.wasm.players.AdjustAbilityPointsRequest) returns (Empty);
+  rpc AdjustAbilityPoints(modlock.wasm.players.AdjustAbilityPointsRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // StartingSouls sets the souls the player's hero spawns with.
-  rpc StartingSouls(modlock.wasm.players.StartingSoulsRequest) returns (Empty);
+  rpc StartingSouls(modlock.wasm.players.StartingSoulsRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS keeps_pawns: true};
+  }
 
   // ResetHero rebuilds the player's hero as it first spawned, without items,
   // ability upgrades, levels or ability points, holding souls.
-  rpc ResetHero(modlock.wasm.players.ResetHeroRequest) returns (Empty);
+  rpc ResetHero(modlock.wasm.players.ResetHeroRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // Heal restores health to the player's hero, up to its maximum.
-  rpc Heal(modlock.wasm.players.HealRequest) returns (Empty);
+  rpc Heal(modlock.wasm.players.HealRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS};
+  }
 
   // Sound plays a game sound event, such as Damage.Send.Crit, on the
   // player's hero, and returns its ID. It follows the hero as it moves.
   // Volume and pitch scale the sound, and listeners limit who hears it.
-  rpc Sound(modlock.wasm.effects.SoundRequest) returns (modlock.wasm.effects.SoundResponse);
+  rpc Sound(modlock.wasm.effects.SoundRequest) returns (modlock.wasm.effects.SoundResponse) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // RestoreHero gives the player's live hero target over the next few
   // seconds: the build first, then health, stamina and pose once it settles,
@@ -421,30 +525,42 @@ service Host {
   // held for a second, or why it could not. A new call replaces the running
   // one. A pawn with hero 0 has no hero to restore; the call fails until
   // SelectHero gives it one.
-  rpc RestoreHero(modlock.wasm.players.RestoreHeroRequest) returns (Empty);
+  rpc RestoreHero(modlock.wasm.players.RestoreHeroRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_RESTORES reach: PLAYERS};
+  }
 
   // ScreenEffect plays a full-screen effect on the player's view. Effects of
   // one kind stack. The player's hero must be alive.
-  rpc ScreenEffect(modlock.wasm.effects.ScreenEffectRequest) returns (Empty);
+  rpc ScreenEffect(modlock.wasm.effects.ScreenEffectRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // ClearScreenEffect ends every running instance of effect on the player's
   // view.
-  rpc ClearScreenEffect(modlock.wasm.effects.ClearScreenEffectRequest) returns (Empty);
+  rpc ClearScreenEffect(modlock.wasm.effects.ClearScreenEffectRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: PLAYERS keeps_pawns: true};
+  }
 
   // SilenceVoice keeps every hero from speaking the named voice concepts,
   // until called again. A hero still hears the game's other sounds. Stopping
   // the mod lets them speak; a name the game does not know fails the call
   // and the known ones still apply.
-  rpc SilenceVoice(modlock.wasm.effects.SilenceVoiceRequest) returns (Empty);
+  rpc SilenceVoice(modlock.wasm.effects.SilenceVoiceRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_VOICE reach: SERVER keeps_pawns: true};
+  }
 
   // SilencePlayerVoice keeps the player's hero from speaking the named voice
   // concepts until called again, on top of those silenced for everyone.
-  rpc SilencePlayerVoice(modlock.wasm.effects.SilencePlayerVoiceRequest) returns (Empty);
+  rpc SilencePlayerVoice(modlock.wasm.effects.SilencePlayerVoiceRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_VOICE reach: PLAYERS keeps_pawns: true};
+  }
 
   // HideCues replaces the mod's cue rules: each keeps the particle or sound
   // it names from its viewers until called again, while the event that
   // caused the cue still resolves. Stopping the mod shows every cue again.
-  rpc HideCues(modlock.wasm.effects.HideCuesRequest) returns (Empty);
+  rpc HideCues(modlock.wasm.effects.HideCuesRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_CUES reach: SERVER keeps_pawns: true};
+  }
 
   // ReadField reads one schema field of a live entity, such as the int32
   // m_iHealth of CBaseEntity. The host finds the field by name, so it
@@ -456,6 +572,7 @@ service Host {
   // a model entity CSkeletonInstance and CModelState, such as the uint64
   // m_MeshGroupMask of CModelState that chooses which mesh groups draw.
   rpc ReadField(modlock.wasm.fields.ReadFieldRequest) returns (modlock.wasm.fields.FieldResponse) {
+    option (sdk.call) = {part: PART_FIELDS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -466,6 +583,7 @@ service Host {
   // class, so a wrong class reads the wrong bytes, though never past readable
   // memory.
   rpc ReadModifierField(modlock.wasm.fields.ReadModifierFieldRequest) returns (modlock.wasm.fields.FieldResponse) {
+    option (sdk.call) = {part: PART_MODIFIERS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -478,29 +596,36 @@ service Host {
   // full-update entity recreate on all clients (causing a brief stall), so
   // only write it when it actually changes. Console-command and script fields
   // (such as m_iszPrivateVScripts) are rejected here and in CreateEntity.
-  rpc WriteField(modlock.wasm.fields.WriteFieldRequest) returns (Empty);
+  rpc WriteField(modlock.wasm.fields.WriteFieldRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_FIELDS reach: WORLD};
+  }
 
   // ReadFieldList reads a field that holds a list, such as the m_vecBannedHeroes
   // of CCitadelGameRules. The type is the type of one element: a number, a
   // handle, a boolean or a vector. A list of structures cannot be read.
   rpc ReadFieldList(modlock.wasm.fields.ReadFieldRequest) returns (modlock.wasm.fields.FieldListResponse) {
+    option (sdk.call) = {part: PART_FIELDS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // WriteFieldList replaces the elements of a list field and sends the change
   // to the players, growing the list when it holds fewer elements than the
   // new ones.
-  rpc WriteFieldList(modlock.wasm.fields.WriteFieldListRequest) returns (Empty);
+  rpc WriteFieldList(modlock.wasm.fields.WriteFieldListRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_FIELDS reach: WORLD};
+  }
 
   // EntityClass returns a live entity's schema class, such as
   // CCitadelPlayerPawn, whose fields ReadField reads, and its designer name.
   rpc EntityClass(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.EntityClassResponse) {
+    option (sdk.call) = {part: PART_FIELDS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // EntityName returns a live entity's name, the targetname a map or a spawn
   // key value gave it, or an empty name for an unnamed entity.
   rpc EntityName(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.EntityNameResponse) {
+    option (sdk.call) = {part: PART_FIELDS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -508,12 +633,14 @@ service Host {
   // and angles, as MoveEntity places it, and its velocity. Any entity with a
   // place in the world has one, such as one of the map's boxes.
   rpc EntityPosition(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.EntityPositionResponse) {
+    option (sdk.call) = {part: PART_FIELDS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // ModifierState reports whether an entity has a modifier state, such as
   // MODIFIER_STATE_PARRY_ACTIVE.
   rpc ModifierState(modlock.wasm.abilities.ModifierStateRequest) returns (modlock.wasm.abilities.ActiveResponse) {
+    option (sdk.call) = {part: PART_MODIFIERS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -522,13 +649,16 @@ service Host {
   // ability, age, time left and stacks. An entity that holds none answers an
   // empty list.
   rpc Modifiers(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.abilities.ModifiersResponse) {
+    option (sdk.call) = {part: PART_MODIFIERS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // HoldModifierState holds a modifier state, such as
   // MODIFIER_STATE_FRIENDLY_FIRE_ENABLED, on an entity while the mod runs, or
   // releases the hold. The hold ends with the entity.
-  rpc HoldModifierState(modlock.wasm.abilities.HoldModifierStateRequest) returns (Empty);
+  rpc HoldModifierState(modlock.wasm.abilities.HoldModifierStateRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MODIFIERS reach: WORLD};
+  }
 
   // SetFreeForAll toggles free-for-all mode at runtime, overriding
   // Manifest.free_for_all. While enabled, new players are seated on the
@@ -537,7 +667,9 @@ service Host {
   // enabled, and teammates are treated as enemies by abilities, projectiles,
   // and targeting (though clients still draw teammates as allies). Disabling
   // it restores normal team relations while keeping current teams.
-  rpc SetFreeForAll(modlock.wasm.SetFreeForAllRequest) returns (Empty);
+  rpc SetFreeForAll(modlock.wasm.SetFreeForAllRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_SEATING reach: SERVER keeps_pawns: true};
+  }
 
   // SetTeamSeating toggles automatic team seating for unassigned players
   // (overridden to on while free-for-all is active). When enabled, new players
@@ -545,38 +677,54 @@ service Host {
   // (assign a hero via SelectHero when Pawn.hero is 0), while friendly fire
   // and changeteam behave normally. Disabling it leaves existing players on
   // their teams.
-  rpc SetTeamSeating(modlock.wasm.SetTeamSeatingRequest) returns (Empty);
+  rpc SetTeamSeating(modlock.wasm.SetTeamSeatingRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_SEATING reach: MOD keeps_pawns: true};
+  }
 
   // CreateModel places a model in the world, solid when the options ask.
   // The world removes it when the world ends; stopping the mod removes it
   // too.
-  rpc CreateModel(modlock.wasm.objects.ModelOptions) returns (modlock.wasm.objects.ObjectResponse);
+  rpc CreateModel(modlock.wasm.objects.ModelOptions) returns (modlock.wasm.objects.ObjectResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // CreateText places text that floats in the world.
-  rpc CreateText(modlock.wasm.objects.TextOptions) returns (modlock.wasm.objects.ObjectResponse);
+  rpc CreateText(modlock.wasm.objects.TextOptions) returns (modlock.wasm.objects.ObjectResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // CreateParticle starts a particle effect. Removing the object stops it
   // and lets its end cap play out, unless the mod already stopped it, such as
   // with the DestroyImmediately input; moving it moves the effect.
-  rpc CreateParticle(modlock.wasm.objects.ParticleOptions) returns (modlock.wasm.objects.ObjectResponse);
+  rpc CreateParticle(modlock.wasm.objects.ParticleOptions) returns (modlock.wasm.objects.ObjectResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // CreateFog fills a box with tinted fog whose density fades across the
   // box's boundary. Removing the object clears it; moving it moves the box.
-  rpc CreateFog(modlock.wasm.objects.FogOptions) returns (modlock.wasm.objects.ObjectResponse);
+  rpc CreateFog(modlock.wasm.objects.FogOptions) returns (modlock.wasm.objects.ObjectResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // MoveObject places the object at position, turning it to facing. The
   // physics step pulls a solid model to its new place over one tick, so a
   // model moved each frame strikes physics props such as the Hideout ball
   // with its speed instead of passing through them.
-  rpc MoveObject(modlock.wasm.objects.MoveObjectRequest) returns (Empty);
+  rpc MoveObject(modlock.wasm.objects.MoveObjectRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // SetText replaces a text object's words.
-  rpc SetText(modlock.wasm.objects.SetTextRequest) returns (Empty);
+  rpc SetText(modlock.wasm.objects.SetTextRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // SetObjectHidden hides the object from one player or shows it again.
   // Other players still see it. A player who leaves sees every object when
   // they return.
-  rpc SetObjectHidden(modlock.wasm.objects.SetObjectHiddenRequest) returns (Empty);
+  rpc SetObjectHidden(modlock.wasm.objects.SetObjectHiddenRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
+  }
 
   // ShowObjectOnlyTo sends the object only to the players with the listed
   // server slots; every other client drops it, or never receives it when the
@@ -585,62 +733,87 @@ service Host {
   // when its entity changes. A player who leaves is taken off every list, so
   // whoever joins in their slot does not receive the object. A removed object
   // reaches no client while the engine retires its entity.
-  rpc ShowObjectOnlyTo(modlock.wasm.objects.ShowObjectOnlyToRequest) returns (Empty);
+  rpc ShowObjectOnlyTo(modlock.wasm.objects.ShowObjectOnlyToRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
+  }
 
   // ShowObjectToAll sends the object to every player again, undoing
   // ShowObjectOnlyTo.
-  rpc ShowObjectToAll(modlock.wasm.objects.ObjectRequest) returns (Empty);
+  rpc ShowObjectToAll(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // RemoveObject takes the object out of the world.
-  rpc RemoveObject(modlock.wasm.objects.ObjectRequest) returns (Empty);
+  rpc RemoveObject(modlock.wasm.objects.ObjectRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // ObjectEntity returns the entity handle of a model or particle, as traces
   // report it and particle anchors take it.
   rpc ObjectEntity(modlock.wasm.objects.ObjectRequest) returns (modlock.wasm.entities.EntityResponse) {
+    option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // AddBot adds a bot player and returns it. The bot leaves when the world
   // ends or the mod stops.
-  rpc AddBot(modlock.wasm.players.BotOptions) returns (modlock.wasm.players.BotResponse);
+  rpc AddBot(modlock.wasm.players.BotOptions) returns (modlock.wasm.players.BotResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: SERVER};
+  }
 
   // RemoveBot removes a bot the mod added.
-  rpc RemoveBot(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc RemoveBot(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: PLAYERS};
+  }
 
   // BlockInput withholds buttons from every player's hero until called
   // again, and the spectator buttons from a spectating player's commands.
   // Stopping the mod releases them.
-  rpc BlockInput(modlock.wasm.InputRequest) returns (Empty);
+  rpc BlockInput(modlock.wasm.InputRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: SERVER keeps_pawns: true};
+  }
 
   // BlockPlayerInput withholds buttons from the player's hero until called
   // again, and the spectator buttons from their commands while they
   // spectate, on top of the block on everyone. Zero releases the player.
-  rpc BlockPlayerInput(modlock.wasm.PlayerInputRequest) returns (Empty);
+  rpc BlockPlayerInput(modlock.wasm.PlayerInputRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: PLAYERS keeps_pawns: true};
+  }
 
   // Press presses buttons at the player's next input, even through a block.
   // A bot presses them as a player would.
-  rpc Press(modlock.wasm.PlayerInputRequest) returns (Empty);
+  rpc Press(modlock.wasm.PlayerInputRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: PLAYERS};
+  }
 
   // WatchInput replaces the buttons whose presses and releases arrive as
   // Input events. Watching does not withhold a press; block it with
   // BlockInput.
-  rpc WatchInput(modlock.wasm.InputRequest) returns (Empty);
+  rpc WatchInput(modlock.wasm.InputRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: MOD keeps_pawns: true};
+  }
 
   // RemapInput makes the from buttons act as the to buttons for every
   // player's hero until called again; from reads as up. With repeat, a held
   // from button uses the to ability again as soon as it is ready. A zero from
   // stops remapping, and stopping the mod does too. BlockInput applies after
   // the remap.
-  rpc RemapInput(modlock.wasm.RemapInputRequest) returns (Empty);
+  rpc RemapInput(modlock.wasm.RemapInputRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: SERVER keeps_pawns: true};
+  }
 
   // Ui changes the interface the mod shows the player. The host keeps each
   // player's tree until the mod stops or the player leaves.
-  rpc Ui(modlock.wasm.ui.UiRequest) returns (Empty);
+  rpc Ui(modlock.wasm.ui.UiRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_PLUGIN reach: PLAYERS by_hand: true keeps_pawns: true};
+  }
 
   // CallService calls method of a service the host provides outside Modlock,
   // such as a game mode's match, and returns the service's answer. The
   // service defines the payload's encoding.
-  rpc CallService(ServiceCall) returns (ServiceReply);
+  rpc CallService(ServiceCall) returns (ServiceReply) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD keeps_pawns: true};
+  }
 
   // StartServiceCall calls method of a service the host provides and
   // returns at once with a number; the answer arrives in a later frame as a
@@ -650,7 +823,9 @@ service Host {
   // seconds, or the call's shorter timeout, and drops the mod's waiting
   // calls when the mod stops or reloads. A service that answers at once
   // answers this way too, in the next frame.
-  rpc StartServiceCall(StartServiceCallRequest) returns (ServiceCallStarted);
+  rpc StartServiceCall(StartServiceCallRequest) returns (ServiceCallStarted) {
+    option (sdk.call) = {part: PART_PLUGIN reach: MOD keeps_pawns: true};
+  }
 
   // StartConvarQuery asks the player's client for the value of one of its
   // console variables and returns at once with a number; the answer arrives
@@ -659,7 +834,9 @@ service Host {
   // player's disconnect. Only a fully connected human can be asked. The host
   // waits at most 30 seconds, or the query's shorter timeout, and drops the
   // mod's waiting queries when the mod stops or reloads.
-  rpc StartConvarQuery(modlock.wasm.players.StartConvarQueryRequest) returns (modlock.wasm.players.ConvarQueryStarted);
+  rpc StartConvarQuery(modlock.wasm.players.StartConvarQueryRequest) returns (modlock.wasm.players.ConvarQueryStarted) {
+    option (sdk.call) = {part: PART_PLUGIN reach: PLAYERS keeps_pawns: true};
+  }
 
   // CreateEntity creates an entity the server knows by its designer name,
   // such as npc_trooper_boss or prop_dynamic, with spawn key values and fields
@@ -669,18 +846,24 @@ service Host {
   // a class that runs console lines or loads scripts or entities past a mod's
   // checks, such as point_servercommand, and key values that name a console
   // line or a script, such as vscripts.
-  rpc CreateEntity(modlock.wasm.entities.EntityOptions) returns (modlock.wasm.entities.EntityResponse);
+  rpc CreateEntity(modlock.wasm.entities.EntityOptions) returns (modlock.wasm.entities.EntityResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // FireInput sends an input to a live entity, as a map's output would, such
   // as Skin with the integer 1. The value must have the type the input reads.
   // It reports false once the entity is gone. It refuses AddOutput and the
   // script inputs on every entity, and any input to an entity of a class
   // CreateEntity refuses.
-  rpc FireInput(modlock.wasm.entities.FireInputRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc FireInput(modlock.wasm.entities.FireInputRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // RemoveEntity takes an entity the mod created out of the world without
   // rewards. It reports false when the entity was already gone.
-  rpc RemoveEntity(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc RemoveEntity(modlock.wasm.entities.EntityRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // ShowEntityOnlyTo sends an entity the mod created only to the players with
   // the listed server slots; every other client drops it, or never receives
@@ -691,20 +874,27 @@ service Host {
   // TransmitAlways too, but not for entities parented to it, which need their
   // own call. Removing the entity, the world ending or the mod stopping drops
   // the rule.
-  rpc ShowEntityOnlyTo(modlock.wasm.entities.ShowEntityOnlyToRequest) returns (Empty);
+  rpc ShowEntityOnlyTo(modlock.wasm.entities.ShowEntityOnlyToRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: PLAYERS keeps_pawns: true};
+  }
 
   // ShowEntityToAll sends an entity the mod created to every player the game
   // would send it to again, undoing ShowEntityOnlyTo.
-  rpc ShowEntityToAll(modlock.wasm.entities.EntityRequest) returns (Empty);
+  rpc ShowEntityToAll(modlock.wasm.entities.EntityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // SpawnNpc adds a unit that is not a player, such as a trooper, as
   // CreateEntity does, then sets its health and lane. It thinks from the next
   // frame. The world removes it when the world ends; stopping
   // the mod removes it too.
-  rpc SpawnNpc(modlock.wasm.npcs.NpcOptions) returns (modlock.wasm.npcs.NpcResponse);
+  rpc SpawnNpc(modlock.wasm.npcs.NpcOptions) returns (modlock.wasm.npcs.NpcResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // ReadNpc returns the unit's state, or nothing once it is gone.
   rpc ReadNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.npcs.NpcStateResponse) {
+    option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -712,62 +902,84 @@ service Host {
   // animation. It sets the pose without a teleport, which would reset the
   // unit's animation, so a mode can steer its units every frame. It reports
   // false once the unit is gone.
-  rpc MoveNpc(modlock.wasm.npcs.MoveNpcRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc MoveNpc(modlock.wasm.npcs.MoveNpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // SetNpcHealth sets the unit's health, and its maximum when given. It
   // reports false once the unit is gone.
-  rpc SetNpcHealth(modlock.wasm.npcs.SetNpcHealthRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc SetNpcHealth(modlock.wasm.npcs.SetNpcHealthRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // RemoveNpc takes a unit the mod spawned out of the world without rewards.
   // It reports false when the unit was already gone.
-  rpc RemoveNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc RemoveNpc(modlock.wasm.npcs.NpcRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // CreatePickup places an urn, which a hero carries once collected, or a
   // movement buff. Stopping the mod removes it.
-  rpc CreatePickup(modlock.wasm.entities.CreatePickupRequest) returns (modlock.wasm.entities.PickupResponse);
+  rpc CreatePickup(modlock.wasm.entities.CreatePickupRequest) returns (modlock.wasm.entities.PickupResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD keeps_pawns: true};
+  }
 
   // PickupPresent reports whether the pickup still lies in the world,
   // uncollected.
   rpc PickupPresent(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // RemovePickup takes the pickup out of the world. It reports false when a
   // player had collected it.
-  rpc RemovePickup(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse);
+  rpc RemovePickup(modlock.wasm.entities.PickupRequest) returns (modlock.wasm.entities.AliveResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // FindEntities returns the handle of every live entity of a class, such as
   // zip_line_node.
   rpc FindEntities(modlock.wasm.entities.FindEntitiesRequest) returns (modlock.wasm.entities.EntitiesResponse) {
+    option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // FindEntitiesByName returns the handle of every live entity with a name,
   // the targetname a map or the targetname key value of CreateEntity gave it.
   rpc FindEntitiesByName(modlock.wasm.entities.FindEntitiesByNameRequest) returns (modlock.wasm.entities.EntitiesResponse) {
+    option (sdk.call) = {part: PART_WORLD};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // RemoveEntities removes every entity of a class, such as npc_trooper,
   // without rewards, and returns how many it removed.
-  rpc RemoveEntities(modlock.wasm.entities.RemoveEntitiesRequest) returns (modlock.wasm.entities.CountResponse);
+  rpc RemoveEntities(modlock.wasm.entities.RemoveEntitiesRequest) returns (modlock.wasm.entities.CountResponse) {
+    option (sdk.call) = {part: PART_WORLD reach: SERVER};
+  }
 
   // ClearMap removes the map's own units and objectives, such as troopers,
   // guardians and walkers, so a mode can use the map as an arena.
-  rpc ClearMap(Empty) returns (Empty);
+  rpc ClearMap(Empty) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: SERVER};
+  }
 
   // Damage deals a hit as the game would. The mod's Damage events do not
   // include its own hits.
-  rpc Damage(modlock.wasm.combat.HitOptions) returns (Empty);
+  rpc Damage(modlock.wasm.combat.HitOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD};
+  }
 
   // KillEntity forces a hero or unit to die, optionally crediting an attacker.
   // Already dead victims succeed without another death or reward.
-  rpc KillEntity(modlock.wasm.combat.KillOptions) returns (Empty);
+  rpc KillEntity(modlock.wasm.combat.KillOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD};
+  }
 
   // Trace returns where a line first hits something, a miss when it hits
   // nothing, or unavailable when the host cannot trace, such as before the
   // world's collision is ready. The call fails only on invalid options.
   rpc Trace(modlock.wasm.combat.TraceOptions) returns (modlock.wasm.combat.TraceResult) {
+    option (sdk.call) = {part: PART_EFFECTS};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -776,68 +988,95 @@ service Host {
   // removed, structures that match are kept, and moving units are spawned
   // again in place. An NpcsRestored event reports when every target stands
   // as its own unit, or why not. A new call replaces the running one.
-  rpc RestoreNpcs(modlock.wasm.npcs.RestoreNpcsRequest) returns (Empty);
+  rpc RestoreNpcs(modlock.wasm.npcs.RestoreNpcsRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_RESTORES reach: SERVER};
+  }
 
   // Pause stops or resumes the game clock, as the pause command would.
   // Stopping the mod resumes it.
-  rpc Pause(modlock.wasm.PauseRequest) returns (Empty);
+  rpc Pause(modlock.wasm.PauseRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MATCH reach: SERVER};
+  }
 
   // MatchClock returns the match time in seconds that the scoreboard shows.
   rpc MatchClock(Empty) returns (modlock.wasm.MatchClockResponse) {
+    option (sdk.call) = {part: PART_MATCH};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // HoldMatchClock keeps the match time at seconds every frame until called
   // again; omitted seconds let it run.
-  rpc HoldMatchClock(modlock.wasm.HoldMatchClockRequest) returns (Empty);
+  rpc HoldMatchClock(modlock.wasm.HoldMatchClockRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MATCH reach: SERVER keeps_pawns: true};
+  }
 
   // Rift reads the Rift objective's state.
   rpc Rift(Empty) returns (modlock.wasm.RiftResponse) {
+    option (sdk.call) = {part: PART_MATCH};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // StartRift opens the Rift objective at position now.
-  rpc StartRift(modlock.wasm.StartRiftRequest) returns (Empty);
+  rpc StartRift(modlock.wasm.StartRiftRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MATCH reach: SERVER};
+  }
 
   // MoveEntity places any entity, such as a projectile, and replaces its
   // facing and motion when given. Without a position it leaves the entity
   // where it is, so a velocity alone steers a body the physics simulates, such
   // as a prop_physics, which carries the motion on against the world.
-  rpc MoveEntity(modlock.wasm.entities.MoveEntityRequest) returns (Empty);
+  rpc MoveEntity(modlock.wasm.entities.MoveEntityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // PushEntity adds a velocity and an angular velocity to any entity. On a
   // body the physics simulates, such as a prop_physics, it acts like an
   // impulse that the simulation carries on.
-  rpc PushEntity(modlock.wasm.entities.PushEntityRequest) returns (Empty);
+  rpc PushEntity(modlock.wasm.entities.PushEntityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_WORLD reach: WORLD};
+  }
 
   // EmitSound plays one game sound on any entity, such as a projectile, and
   // returns its ID. Volume and pitch scale the sound, and listeners limit who
   // hears it.
-  rpc EmitSound(modlock.wasm.effects.EmitSoundRequest) returns (modlock.wasm.effects.SoundResponse);
+  rpc EmitSound(modlock.wasm.effects.EmitSoundRequest) returns (modlock.wasm.effects.SoundResponse) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
+  }
 
   // AdjustSound changes the volume or pitch of a sound Sound or EmitSound
   // started, while it plays.
-  rpc AdjustSound(modlock.wasm.effects.AdjustSoundRequest) returns (Empty);
+  rpc AdjustSound(modlock.wasm.effects.AdjustSoundRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
+  }
 
   // StopSound stops a sound Sound or EmitSound started. A sound that already
   // ended is not an error.
-  rpc StopSound(modlock.wasm.effects.StopSoundRequest) returns (Empty);
+  rpc StopSound(modlock.wasm.effects.StopSoundRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
+  }
 
   // Kill kills a player's hero, crediting no one.
-  rpc Kill(modlock.wasm.players.PlayerRequest) returns (Empty);
+  rpc Kill(modlock.wasm.players.PlayerRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
 
   // SetVelocity replaces the motion of a player's hero without moving it.
-  rpc SetVelocity(modlock.wasm.movement.SetVelocityRequest) returns (Empty);
+  rpc SetVelocity(modlock.wasm.movement.SetVelocityRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS};
+  }
 
   // Buttons returns the buttons a player holds, as Buttons bits, while the
   // player is alive or dead.
   rpc Buttons(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.ButtonsResponse) {
+    option (sdk.call) = {part: PART_INPUT};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   // WatchMovement adds a player's hero to the movement samples of each Frame
   // event on a new tick, or removes it.
-  rpc WatchMovement(modlock.wasm.movement.WatchMovementRequest) returns (Empty);
+  rpc WatchMovement(modlock.wasm.movement.WatchMovementRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MOVEMENT reach: PLAYERS keeps_pawns: true};
+  }
 
   // StepMovement hands the player's hero to the step module the manifest's
   // MODEL_STEP movement names, from its next command on, starting from a
@@ -845,13 +1084,16 @@ service Host {
   // hero the module already moves restarts from the new block. When the
   // module traps, runs past its fuel or returns a motion the host refuses,
   // the game's own movement takes the hero back, and StepState says why.
-  rpc StepMovement(modlock.wasm.movement.StepMovementRequest) returns (Empty);
+  rpc StepMovement(modlock.wasm.movement.StepMovementRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_STEPPING reach: PLAYERS};
+  }
 
   // StepState returns where the hero's step movement stands: the last
   // command the module stepped and the state block after it, or why the
   // module failed. It returns nothing while the game's own movement moves
   // the hero.
   rpc StepState(modlock.wasm.players.PlayerRequest) returns (modlock.wasm.movement.StepStateResponse) {
+    option (sdk.call) = {part: PART_STEPPING};
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
@@ -861,185 +1103,293 @@ service Host {
   // listed with no stream. A watch may carry a command binding, which the
   // client applies to the player's device for its host application to carry
   // in the player's commands.
-  rpc WatchControllers(modlock.wasm.controllers.WatchControllersRequest) returns (Empty);
+  rpc WatchControllers(modlock.wasm.controllers.WatchControllersRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_INPUT reach: PLAYERS keeps_pawns: true};
+  }
 
   // WatchProjectiles reports the projectiles with these designer names, such
   // as rocket_launcher_rocket_projectile, in Launch and Impact events. A new
   // call replaces the list; an empty list stops watching.
-  rpc WatchProjectiles(modlock.wasm.combat.ProjectileOptions) returns (Empty);
+  rpc WatchProjectiles(modlock.wasm.combat.ProjectileOptions) returns (Empty) {
+    option (sdk.call) = {part: PART_PROJECTILES reach: MOD keeps_pawns: true};
+  }
 
   // HoldEntityModifier keeps a modifier, named as GiveModifier names it, on a
   // live entity with no expiry, giving it back whenever the game removes it
   // while the entity lives. The hold ends with the entity or when active is
   // false. Releasing leaves the entity's current modifier; the mod stopping
   // removes it.
-  rpc HoldEntityModifier(modlock.wasm.abilities.HoldEntityModifierRequest) returns (Empty);
+  rpc HoldEntityModifier(modlock.wasm.abilities.HoldEntityModifierRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MODIFIERS reach: WORLD};
+  }
 
   // GiveEntityModifier gives a live entity, such as Npc.entity or Pawn.entity,
   // a modifier for seconds. An ability's modifier, named
   // "<ability>/<modifier>", resolves its parent ability subclass even when the
   // entity owns no abilities.
-  rpc GiveEntityModifier(modlock.wasm.abilities.GiveEntityModifierRequest) returns (Empty);
+  rpc GiveEntityModifier(modlock.wasm.abilities.GiveEntityModifierRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_MODIFIERS reach: WORLD};
+  }
 }
 
 // Mod is the mod the game delivers events to, one at a time on the server's
 // frame thread.
 service Mod {
-  // Start begins the mod's active lifetime, once, before any other event.
-  rpc Start(StartEvent) returns (StartResult);
+  // Start reports that the server has started the mod, once, before any other
+  // event, with the words after -- on the modlock dev or play command line. The
+  // mod starts before any world loads, so find the map's entities once a world
+  // event arrives.
+  rpc Start(StartEvent) returns (StartResult) {
+    option (sdk.event) = {name: "start" fields: "args" around: true};
+  }
 
-  // Frame runs once per server frame while the mod asked for frames.
-  rpc Frame(FrameEvent) returns (Empty);
+  // Frame reports each server frame.
+  rpc Frame(FrameEvent) returns (Empty) {
+    option (sdk.event) = {name: "frame" parameter: "frame" around: true};
+  }
 
   // Command offers one command a player typed.
-  rpc Command(CommandEvent) returns (CommandResult);
+  rpc Command(CommandEvent) returns (CommandResult) {
+    option (sdk.event) = {later: true around: true};
+  }
 
   // Chat reports each chat line the server accepted from a player the mod
-  // serves, while the mod asked for chat, before the line's command.
-  rpc Chat(ChatEvent) returns (Empty);
+  // serves, commands included, before the line's command.
+  rpc Chat(ChatEvent) returns (Empty) {
+    option (sdk.event) = {name: "chat" parameter: "line" flag: "chat" later: true around: true};
+  }
 
-  // Ping offers each ping a player the mod serves sends, before the server
-  // shows it to anyone, while the mod asked for pings. The mod's answer may
-  // drop it for every recipient or mute its voice line for some.
-  rpc Ping(PingEvent) returns (PingResult);
+  // Ping offers each ping a player sends, from the comms wheel, a quick ping
+  // key, the map or an ability, before anyone sees it, so a handler can block
+  // the ping or mute its voice line. A blocked ping reaches nobody, the sender
+  // included: no marker, sound, voice line or chat line. The players a handler
+  // lists in MuteVoice, by slot, get the ping without its voice line. A handler
+  // runs inside the server's ping, so it decides at once and defers other work
+  // to a frame.
+  rpc Ping(PingEvent) returns (PingResult) {
+    option (sdk.event) = {name: "ping" parameter: "ping" flag: "pings"};
+  }
 
-  // World follows each world load, and start when a world has already
-  // loaded. Objects and bots from an earlier world are gone by then.
-  rpc World(WorldEvent) returns (Empty);
+  // World reports the map's name each time a world loads, and at start when one
+  // already has. Objects and bots from an earlier world are gone by then.
+  rpc World(WorldEvent) returns (Empty) {
+    option (sdk.event) = {name: "world" fields: "map"};
+  }
 
-  // UiPress reports a press on a button in a player's interface.
-  rpc UiPress(modlock.wasm.ui.UiPressEvent) returns (Empty);
+  // UiPress reports each press a player makes in the mod's interface: a
+  // button's, or a layout's with the action its bound panel or its script names.
+  rpc UiPress(modlock.wasm.ui.UiPressEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_press" parameter: "press" later: true around: true only: GO};
+  }
 
-  // UiInput reports a change to an input in a player's interface.
-  rpc UiInput(modlock.wasm.ui.UiInputEvent) returns (Empty);
+  // UiInput reports each change a player makes to an input in the mod's
+  // interface.
+  rpc UiInput(modlock.wasm.ui.UiInputEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_input" parameter: "change" later: true around: true only: GO};
+  }
 
-  // UiDocument reports the end of a submission from a player's document
-  // input, with its whole text or why it failed.
-  rpc UiDocument(modlock.wasm.ui.UiDocumentEvent) returns (Empty);
+  // UiDocument reports the end of each submission from a player's document
+  // input: the whole document, or why it did not arrive.
+  rpc UiDocument(modlock.wasm.ui.UiDocumentEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_document" parameter: "end" later: true around: true only: GO};
+  }
 
-  // UiAction reports a phase of a game action the root of a player's
+  // UiAction reports each phase of a game action the root of a player's
   // interface follows.
-  rpc UiAction(modlock.wasm.ui.UiActionEvent) returns (Empty);
+  rpc UiAction(modlock.wasm.ui.UiActionEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_action" parameter: "action" later: true around: true only: GO};
+  }
 
-  // UiOverlay reports the stock overlay that now holds a player's input, to
-  // a mod whose root follows overlays.
-  rpc UiOverlay(modlock.wasm.ui.UiOverlayEvent) returns (Empty);
+  // UiOverlay reports each stock overlay that takes or gives back the input of a
+  // player whose interface root follows overlays.
+  rpc UiOverlay(modlock.wasm.ui.UiOverlayEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_overlay" parameter: "overlay" later: true around: true only: GO};
+  }
 
-  // UiPlacement reports where a player's screen places the mod's interface,
-  // to a mod whose root follows placement.
-  rpc UiPlacement(modlock.wasm.ui.UiPlacementEvent) returns (Empty);
+  // UiPlacement reports where a player's screen places the mod's interface, for
+  // a player whose interface root follows placement.
+  rpc UiPlacement(modlock.wasm.ui.UiPlacementEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_placement" parameter: "placement" later: true around: true only: GO};
+  }
 
-  // UiWindow reports the run of a list's rows a player's renderer asks for,
-  // which the mod answers by drawing that list's window.
-  rpc UiWindow(modlock.wasm.ui.UiWindowEvent) returns (Empty);
+  // UiWindow reports each run of a list's rows a player's screen asks for, which
+  // the mod answers by drawing that list's window.
+  rpc UiWindow(modlock.wasm.ui.UiWindowEvent) returns (Empty) {
+    option (sdk.event) = {name: "ui_window" parameter: "window" later: true around: true only: GO};
+  }
 
   // Serve calls a service the mod serves from the host.
-  rpc Serve(ServiceCall) returns (ServiceReply);
+  rpc Serve(ServiceCall) returns (ServiceReply) {
+    option (sdk.event) = {around: true};
+  }
 
   // ServiceReplied ends one StartServiceCall, in a frame after the call.
-  rpc ServiceReplied(ServiceRepliedEvent) returns (Empty);
+  rpc ServiceReplied(ServiceRepliedEvent) returns (Empty) {
+    option (sdk.event) = {around: true};
+  }
 
   // ConvarAnswered ends one StartConvarQuery, in a frame after the query.
-  rpc ConvarAnswered(modlock.wasm.players.ConvarAnsweredEvent) returns (Empty);
+  rpc ConvarAnswered(modlock.wasm.players.ConvarAnsweredEvent) returns (Empty) {
+    option (sdk.event) = {around: true};
+  }
 
-  // Damage offers one hit before the game applies it, while the mod asked
-  // for damage. The mod's answer may block the hit or change its amount.
-  rpc Damage(modlock.wasm.combat.DamageEvent) returns (modlock.wasm.combat.DamageResult);
+  // Damage offers each hit before it lands, so a handler can block the hit or
+  // change its amount. A handler that answers nothing lets the hit through, and
+  // later handlers see the earlier ones' amount.
+  rpc Damage(modlock.wasm.combat.DamageEvent) returns (modlock.wasm.combat.DamageResult) {
+    option (sdk.event) = {name: "damage" parameter: "hit" flag: "damage"};
+  }
 
-  // Damaged reports one hit the game applied, while the mod asked for
-  // damage reports. Hits arrive before the next frame.
-  rpc Damaged(modlock.wasm.combat.DamagedEvent) returns (Empty);
+  // Damaged reports each hit the game applied, before the next frame.
+  rpc Damaged(modlock.wasm.combat.DamagedEvent) returns (Empty) {
+    option (sdk.event) = {name: "damaged" parameter: "hit" flag: "damaged"};
+  }
 
-  // Killed reports one hero or unit a hit killed, while the mod asked for
-  // kills, after the hit's Damaged event and before the next frame.
-  rpc Killed(modlock.wasm.combat.KillEvent) returns (Empty);
+  // Killed reports each hero or unit a hit killed, after the hit's damaged event
+  // and before the next frame. The kill names both entities and the player of
+  // each: a slot of -1 is a unit's, or a hazard's for the attacker.
+  rpc Killed(modlock.wasm.combat.KillEvent) returns (Empty) {
+    option (sdk.event) = {name: "kill" parameter: "kill" flag: "kills"};
+  }
 
-  // AbilityCast reports one ability the game executed, while the mod asked
-  // for casts, before the next frame.
-  rpc AbilityCast(modlock.wasm.abilities.AbilityCastEvent) returns (Empty);
+  // AbilityCast reports each ability the game executed, before the next frame: a
+  // hero's abilities and the items a player activates, at the moment the cast
+  // takes effect.
+  rpc AbilityCast(modlock.wasm.abilities.AbilityCastEvent) returns (Empty) {
+    option (sdk.event) = {name: "ability_cast" parameter: "cast" flag: "casts"};
+  }
 
-  // ModifierFired reports one modifier event the mod watches, before the
-  // next frame.
-  rpc ModifierFired(modlock.wasm.combat.ModifierFiredEvent) returns (Empty);
+  // ModifierFired reports each modifier event with a name the mod watches, an
+  // EModifierEvent such as ABILITY_CAST_STARTED, PARRY_SUCCESS or
+  // PLAYER_RESPAWNED, before the next frame. Name it before the mod starts. The
+  // host logs a name the running game lacks once, and it never fires.
+  rpc ModifierFired(modlock.wasm.combat.ModifierFiredEvent) returns (Empty) {
+    option (sdk.event) = {name: "modifier_event" parameter: "event" key: "name" around: true};
+  }
 
-  // Healed reports one heal, while the mod asked for heals, before the next
-  // frame.
-  rpc Healed(modlock.wasm.combat.HealEvent) returns (Empty);
+  // Healed reports each heal, before the next frame: health a hero or unit
+  // regained at once from an ability, an item or lifesteal. It leaves out
+  // regeneration, including what abilities such as Siphon Life restore as
+  // regeneration, the mod's own heals, and a heal at full health. The heal names
+  // the entity healed, the healer and ability when the game names them, and the
+  // player of each: a slot of -1 is a unit's, or no one's.
+  rpc Healed(modlock.wasm.combat.HealEvent) returns (Empty) {
+    option (sdk.event) = {name: "heal" parameter: "heal" flag: "heals"};
+  }
 
-  // LevelChanged reports one hero reaching a new level, while the mod asked
-  // for levels, before the next frame.
-  rpc LevelChanged(modlock.wasm.combat.LevelEvent) returns (Empty);
+  // LevelChanged reports each hero reaching a new level, before the next frame.
+  rpc LevelChanged(modlock.wasm.combat.LevelEvent) returns (Empty) {
+    option (sdk.event) = {name: "level_change" parameter: "change" flag: "levels"};
+  }
 
-  // Melee reports one melee swing, while the mod asked for melees, before the
-  // next frame.
-  rpc Melee(modlock.wasm.combat.MeleeEvent) returns (Empty);
+  // Melee reports each melee swing, before the next frame, with whether it was
+  // heavy and the entities it struck, none for a miss.
+  rpc Melee(modlock.wasm.combat.MeleeEvent) returns (Empty) {
+    option (sdk.event) = {name: "melee" parameter: "swing" flag: "melees"};
+  }
 
-  // Parried reports one parry that caught a swing, while the mod asked for
-  // parries, before the next frame.
-  rpc Parried(modlock.wasm.combat.ParryEvent) returns (Empty);
+  // Parried reports each parry that caught a melee swing, before the next frame,
+  // with the hero that parried and the attacker it caught.
+  rpc Parried(modlock.wasm.combat.ParryEvent) returns (Empty) {
+    option (sdk.event) = {name: "parry" parameter: "parry" flag: "parries"};
+  }
 
-  // Input reports one player's presses of watched buttons, before the next
-  // frame. A block in place still withholds them from the hero.
-  rpc Input(modlock.wasm.InputEvent) returns (Empty);
+  // Input reports the watched buttons a player pressed and released, as Buttons
+  // bits, before the next frame. A button is held from its press until its
+  // release. A block in place still withholds them from the hero.
+  rpc Input(modlock.wasm.InputEvent) returns (Empty) {
+    option (sdk.event) = {name: "input" fields: ["player", "pressed", "released"]};
+  }
 
-  // Restored ends one RestoreHero, before the next frame.
-  rpc Restored(modlock.wasm.players.RestoredEvent) returns (Empty);
+  // Restored reports the end of a RestoreHero, before the next frame. It carries
+  // no error once the target held for a second, and otherwise says why it did
+  // not.
+  rpc Restored(modlock.wasm.players.RestoredEvent) returns (Empty) {
+    option (sdk.event) = {name: "restored" fields: ["player", "error"] failure: "error" around: true};
+  }
 
-  // NpcsRestored ends one RestoreNpcs, before the next frame.
-  rpc NpcsRestored(modlock.wasm.npcs.NpcsRestoredEvent) returns (Empty);
+  // NpcsRestored reports the end of a RestoreNpcs, before the next frame. It
+  // carries no error once the map holds every target, and otherwise says why it
+  // does not.
+  rpc NpcsRestored(modlock.wasm.npcs.NpcsRestoredEvent) returns (Empty) {
+    option (sdk.event) = {name: "npcs_restored" fields: "error" failure: "error"};
+  }
 
-  // Launch reports a watched projectile's first frame, before the next frame.
-  rpc Launch(modlock.wasm.combat.LaunchEvent) returns (Empty);
-
-  // Impact reports a watched projectile striking something, inside the
-  // game's impact and after its own explosion. The mod's calls apply before
-  // the game continues.
-  rpc Impact(modlock.wasm.combat.ImpactEvent) returns (Empty);
-
-  // Landed reports a hero landing under the manifest's QuakeWorld movement,
+  // Launch reports the first frame of each projectile WatchProjectiles names,
   // before the next frame.
-  rpc Landed(modlock.wasm.movement.LandedEvent) returns (Empty);
+  rpc Launch(modlock.wasm.combat.LaunchEvent) returns (Empty) {
+    option (sdk.event) = {name: "launch" parameter: "projectile"};
+  }
 
-  // SettingChanged reports a player's setting that changed outside the mod,
-  // such as on the player's profile. A mod's own SetPlayerSetting reports
-  // nothing.
-  rpc SettingChanged(modlock.wasm.settings.SettingChangedEvent) returns (Empty);
+  // Impact reports each watched projectile striking something, inside the game's
+  // impact and after its own explosion. The mod's calls apply before the game
+  // continues.
+  rpc Impact(modlock.wasm.combat.ImpactEvent) returns (Empty) {
+    option (sdk.event) = {name: "impact" parameter: "impact"};
+  }
+
+  // Landed reports each hero landing under the manifest's QuakeWorld movement,
+  // before the next frame.
+  rpc Landed(modlock.wasm.movement.LandedEvent) returns (Empty) {
+    option (sdk.event) = {name: "landed" parameter: "landing"};
+  }
+
+  // SettingChanged reports a player's setting that changed outside the mod, such
+  // as on the player's profile. A mod's own SetPlayerSetting reports nothing.
+  rpc SettingChanged(modlock.wasm.settings.SettingChangedEvent) returns (Empty) {
+    option (sdk.event) = {name: "setting_changed" fields: ["player", "key", "value"]};
+  }
 
   // PlayerJoined reports each player the mod serves once they are ready: a
   // human who finished joining, a bot once added, and at start each player
   // already in the game. It follows the PlayersChanged that lists them.
-  rpc PlayerJoined(modlock.wasm.players.PlayerJoinedEvent) returns (Empty);
+  rpc PlayerJoined(modlock.wasm.players.PlayerJoinedEvent) returns (Empty) {
+    option (sdk.event) = {name: "player_join" parameter: "joined" flag: "joins" around: true};
+  }
 
   // PlayerAway reports a joined human whose client disconnected while the
   // server holds their seat. The player is not gone: their controller and
-  // hero stay, and they may return to them, so a mod keeps their seat as it
-  // stands. It follows the PlayersChanged that lists them away.
-  rpc PlayerAway(modlock.wasm.players.PlayerAwayEvent) returns (Empty);
+  // hero stay, and PlayerReturned follows if they come back, so keep their seat
+  // as it stands rather than clear it. It follows the PlayersChanged that lists
+  // them away.
+  rpc PlayerAway(modlock.wasm.players.PlayerAwayEvent) returns (Empty) {
+    option (sdk.event) = {name: "player_away" parameter: "away" flag: "joins" around: true};
+  }
 
   // PlayerReturned reports an away player who reconnected to their seat and
-  // finished joining again. It follows the PlayersChanged that lists them
-  // ready.
-  rpc PlayerReturned(modlock.wasm.players.PlayerReturnedEvent) returns (Empty);
+  // finished joining again, with the same player, generation and hero they
+  // left. It follows the PlayersChanged that lists them ready.
+  rpc PlayerReturned(modlock.wasm.players.PlayerReturnedEvent) returns (Empty) {
+    option (sdk.event) = {name: "player_return" parameter: "returned" flag: "joins" around: true};
+  }
 
-  // PlayerLeft fires once when a joined player's seat ends (bot removed,
-  // human kicked/released by the host application, or away timeout expired;
-  // plain disconnects emit PlayerAway first). It fires before the engine frees
-  // the slot (so slot and hero are still readable) and before the
-  // PlayersChanged that removes them. Modlock then kills the hero, prevents
-  // respawn, and removes the controller from its team. A disconnect triggered
-  // by the mod during its own event (e.g. removing a bot) fires after that
-  // event returns.
-  rpc PlayerLeft(modlock.wasm.players.PlayerLeftEvent) returns (Empty);
+  // PlayerLeft reports once that a joined player left the mod, with the reason
+  // the server dropped them when it gave one. A player's seat ends when a bot is
+  // removed, a human is kicked or released by the program that runs the host, or
+  // a human stays away past the reconnect timeout; one who only disconnects
+  // reaches PlayerAway first. The slot and hero still read during the event,
+  // which comes before the PlayersChanged that drops them. Modlock then kills the
+  // hero, prevents respawn and removes the controller from its team. A
+  // disconnect the mod causes during its own event, such as by removing a bot,
+  // arrives after that event returns. A player the mod stops serving leaves too,
+  // with disconnected false.
+  rpc PlayerLeft(modlock.wasm.players.PlayerLeftEvent) returns (Empty) {
+    option (sdk.event) = {name: "player_leave" parameter: "left" flag: "joins" around: true};
+  }
 
   // PlayersChanged reports the player slots with a seat, connected or away,
   // before the first event after Start, and again before the next event
   // whenever a player joins, finishes joining, goes away, returns or leaves,
   // so a mod lists players without a call.
-  rpc PlayersChanged(modlock.wasm.players.PlayersChangedEvent) returns (Empty);
+  rpc PlayersChanged(modlock.wasm.players.PlayersChangedEvent) returns (Empty) {
+    option (sdk.event) = {around: true};
+  }
 
-  // PlayerLanguageChanged reports a player's effective language changing
+  // PlayerLanguageChanged reports a player's effective language tag changing
   // mid-session.
-  rpc PlayerLanguageChanged(modlock.wasm.players.PlayerLanguageChangedEvent) returns (Empty);
+  rpc PlayerLanguageChanged(modlock.wasm.players.PlayerLanguageChangedEvent) returns (Empty) {
+    option (sdk.event) = {name: "player_language_changed" fields: ["player", "language"]};
+  }
 }
 
 // StartEvent describes the server the mod starts in.
@@ -1198,12 +1548,12 @@ message PingEvent {
 message PingResult {
   // Block drops the ping for every player, the sender included: its marker,
   // sound, voice line and chat line.
-  bool block = 1;
+  bool block = 1 [(sdk.answer) = STOPS];
 
   // MuteVoice lists the players, by slot, who get a ping that is not blocked
   // without its voice line: they still see its marker and hear its sound.
   // The other recipients get it whole.
-  repeated int32 mute_voice = 2;
+  repeated int32 mute_voice = 2 [(sdk.answer) = COLLECTS];
 }
 
 // CommandResult answers whether the mod handled a command.
@@ -1307,7 +1657,7 @@ message ServerCommandRequest {
 // PrecacheOptions names what the next world loads ahead of use.
 message PrecacheOptions {
   // Heroes are hero names, such as hero_wraith.
-  repeated string heroes = 1;
+  repeated string heroes = 1 [(sdk.prop) = {as: HERO}];
 
   // Resources are model and particle paths, such as models/props/crate.vmdl,
   // with {addon} for the mod's content addon, as in models/{addon}/pawn.vmdl.

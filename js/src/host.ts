@@ -45,63 +45,6 @@ let revision = 0
  */
 let pawnRev = 0
 
-/**
- * keepsPawns lists mutating host methods that cannot change any player's Pawn
- * fields, so calling them during an event does not force a fresh Pawns batch.
- */
-const keepsPawns = new Set([
-  'Log',
-  'AddMetric',
-  'WriteFile',
-  'CallService',
-  'StartServiceCall',
-  'StartConvarQuery',
-  'Ui',
-  'ShowUi',
-  'HideUi',
-  'HideHud',
-  'FreeCursor',
-  'CenterText',
-  'Announce',
-  'Chat',
-  'HideCues',
-  'ScreenEffect',
-  'ClearScreenEffect',
-  'SetText',
-  'EmitSound',
-  'AdjustSound',
-  'StopSound',
-  'Sound',
-  'SilenceVoice',
-  'SilencePlayerVoice',
-  'Precache',
-  'CreateParticle',
-  'CreateModel',
-  'CreateText',
-  'CreateFog',
-  'CreatePickup',
-  'MoveObject',
-  'RemoveObject',
-  'SetObjectHidden',
-  'ShowObjectToAll',
-  'ShowObjectOnlyTo',
-  'ShowEntityToAll',
-  'ShowEntityOnlyTo',
-  'BlockInput',
-  'BlockPlayerInput',
-  'RemapInput',
-  'WatchInput',
-  'WatchMovement',
-  'WatchControllers',
-  'WatchProjectiles',
-  'HoldReload',
-  'HoldMatchClock',
-  'SetTeamSeating',
-  'SetFreeForAll',
-  'SetPlayerSetting',
-  'StartingSouls',
-])
-
 /** inEvent is how many deliveries are running, nested ones included. */
 let inEvent = 0
 
@@ -280,9 +223,20 @@ export function call(
   method: string,
   request: Uint8Array,
 ): Uint8Array | undefined {
+  pawnRev++
+  return callKeep(method, request)
+}
+
+/**
+ * callKeep calls a Host method the schema marks keeps_pawns, as call does, but
+ * leaves the pawns' revision where it is: no Pawn field differs after it.
+ */
+export function callKeep(
+  method: string,
+  request: Uint8Array,
+): Uint8Array | undefined {
   const reply = transport(encodeCall(method, request))
   revision++
-  if (!keepsPawns.has(method)) pawnRev++
   return decodeReply(reply)
 }
 

@@ -2427,40 +2427,49 @@ func GiveEntityModifier(entity uint32, modifier string, seconds float32) error {
 
 // modHandlers handles the events the game delivers to the mod.
 type modHandlers interface {
-	// Start begins the mod's active lifetime, once, before any other event.
+	// Start reports that the server has started the mod, once, before any other
+	// event, with the words after -- on the modlock dev or play command line. The
+	// mod starts before any world loads, so find the map's entities once a world
+	// event arrives.
 	Start(event *StartEvent) (*StartResult, error)
-	// Frame runs once per server frame while the mod asked for frames.
+	// Frame reports each server frame.
 	Frame(event *FrameEvent) error
 	// Command offers one command a player typed.
 	Command(event *CommandEvent) (*CommandResult, error)
 	// Chat reports each chat line the server accepted from a player the mod
-	// serves, while the mod asked for chat, before the line's command.
+	// serves, commands included, before the line's command.
 	Chat(event *ChatEvent) error
-	// Ping offers each ping a player the mod serves sends, before the server
-	// shows it to anyone, while the mod asked for pings. The mod's answer may
-	// drop it for every recipient or mute its voice line for some.
+	// Ping offers each ping a player sends, from the comms wheel, a quick ping
+	// key, the map or an ability, before anyone sees it, so a handler can block
+	// the ping or mute its voice line. A blocked ping reaches nobody, the sender
+	// included: no marker, sound, voice line or chat line. The players a handler
+	// lists in MuteVoice, by slot, get the ping without its voice line. A handler
+	// runs inside the server's ping, so it decides at once and defers other work
+	// to a frame.
 	Ping(event *PingEvent) (*PingResult, error)
-	// World follows each world load, and start when a world has already
-	// loaded. Objects and bots from an earlier world are gone by then.
+	// World reports the map's name each time a world loads, and at start when one
+	// already has. Objects and bots from an earlier world are gone by then.
 	World(event *WorldEvent) error
-	// UiPress reports a press on a button in a player's interface.
+	// UiPress reports each press a player makes in the mod's interface: a
+	// button's, or a layout's with the action its bound panel or its script names.
 	UiPress(event *UiPressEvent) error
-	// UiInput reports a change to an input in a player's interface.
+	// UiInput reports each change a player makes to an input in the mod's
+	// interface.
 	UiInput(event *UiInputEvent) error
-	// UiDocument reports the end of a submission from a player's document
-	// input, with its whole text or why it failed.
+	// UiDocument reports the end of each submission from a player's document
+	// input: the whole document, or why it did not arrive.
 	UiDocument(event *UiDocumentEvent) error
-	// UiAction reports a phase of a game action the root of a player's
+	// UiAction reports each phase of a game action the root of a player's
 	// interface follows.
 	UiAction(event *UiActionEvent) error
-	// UiOverlay reports the stock overlay that now holds a player's input, to
-	// a mod whose root follows overlays.
+	// UiOverlay reports each stock overlay that takes or gives back the input of a
+	// player whose interface root follows overlays.
 	UiOverlay(event *UiOverlayEvent) error
-	// UiPlacement reports where a player's screen places the mod's interface,
-	// to a mod whose root follows placement.
+	// UiPlacement reports where a player's screen places the mod's interface, for
+	// a player whose interface root follows placement.
 	UiPlacement(event *UiPlacementEvent) error
-	// UiWindow reports the run of a list's rows a player's renderer asks for,
-	// which the mod answers by drawing that list's window.
+	// UiWindow reports each run of a list's rows a player's screen asks for, which
+	// the mod answers by drawing that list's window.
 	UiWindow(event *UiWindowEvent) error
 	// Serve calls a service the mod serves from the host.
 	Serve(event *ServiceCall) (*ServiceReply, error)
@@ -2468,52 +2477,64 @@ type modHandlers interface {
 	ServiceReplied(event *ServiceRepliedEvent) error
 	// ConvarAnswered ends one StartConvarQuery, in a frame after the query.
 	ConvarAnswered(event *ConvarAnsweredEvent) error
-	// Damage offers one hit before the game applies it, while the mod asked
-	// for damage. The mod's answer may block the hit or change its amount.
+	// Damage offers each hit before it lands, so a handler can block the hit or
+	// change its amount. A handler that answers nothing lets the hit through, and
+	// later handlers see the earlier ones' amount.
 	Damage(event *DamageEvent) (*DamageResult, error)
-	// Damaged reports one hit the game applied, while the mod asked for
-	// damage reports. Hits arrive before the next frame.
+	// Damaged reports each hit the game applied, before the next frame.
 	Damaged(event *DamagedEvent) error
-	// Killed reports one hero or unit a hit killed, while the mod asked for
-	// kills, after the hit's Damaged event and before the next frame.
+	// Killed reports each hero or unit a hit killed, after the hit's damaged event
+	// and before the next frame. The kill names both entities and the player of
+	// each: a slot of -1 is a unit's, or a hazard's for the attacker.
 	Killed(event *KillEvent) error
-	// AbilityCast reports one ability the game executed, while the mod asked
-	// for casts, before the next frame.
+	// AbilityCast reports each ability the game executed, before the next frame: a
+	// hero's abilities and the items a player activates, at the moment the cast
+	// takes effect.
 	AbilityCast(event *AbilityCastEvent) error
-	// ModifierFired reports one modifier event the mod watches, before the
-	// next frame.
+	// ModifierFired reports each modifier event with a name the mod watches, an
+	// EModifierEvent such as ABILITY_CAST_STARTED, PARRY_SUCCESS or
+	// PLAYER_RESPAWNED, before the next frame. Name it before the mod starts. The
+	// host logs a name the running game lacks once, and it never fires.
 	ModifierFired(event *ModifierFiredEvent) error
-	// Healed reports one heal, while the mod asked for heals, before the next
-	// frame.
+	// Healed reports each heal, before the next frame: health a hero or unit
+	// regained at once from an ability, an item or lifesteal. It leaves out
+	// regeneration, including what abilities such as Siphon Life restore as
+	// regeneration, the mod's own heals, and a heal at full health. The heal names
+	// the entity healed, the healer and ability when the game names them, and the
+	// player of each: a slot of -1 is a unit's, or no one's.
 	Healed(event *HealEvent) error
-	// LevelChanged reports one hero reaching a new level, while the mod asked
-	// for levels, before the next frame.
+	// LevelChanged reports each hero reaching a new level, before the next frame.
 	LevelChanged(event *LevelEvent) error
-	// Melee reports one melee swing, while the mod asked for melees, before the
-	// next frame.
+	// Melee reports each melee swing, before the next frame, with whether it was
+	// heavy and the entities it struck, none for a miss.
 	Melee(event *MeleeEvent) error
-	// Parried reports one parry that caught a swing, while the mod asked for
-	// parries, before the next frame.
+	// Parried reports each parry that caught a melee swing, before the next frame,
+	// with the hero that parried and the attacker it caught.
 	Parried(event *ParryEvent) error
-	// Input reports one player's presses of watched buttons, before the next
-	// frame. A block in place still withholds them from the hero.
+	// Input reports the watched buttons a player pressed and released, as Buttons
+	// bits, before the next frame. A button is held from its press until its
+	// release. A block in place still withholds them from the hero.
 	Input(event *InputEvent) error
-	// Restored ends one RestoreHero, before the next frame.
+	// Restored reports the end of a RestoreHero, before the next frame. It carries
+	// no error once the target held for a second, and otherwise says why it did
+	// not.
 	Restored(event *RestoredEvent) error
-	// NpcsRestored ends one RestoreNpcs, before the next frame.
+	// NpcsRestored reports the end of a RestoreNpcs, before the next frame. It
+	// carries no error once the map holds every target, and otherwise says why it
+	// does not.
 	NpcsRestored(event *NpcsRestoredEvent) error
-	// Launch reports a watched projectile's first frame, before the next frame.
+	// Launch reports the first frame of each projectile WatchProjectiles names,
+	// before the next frame.
 	Launch(event *LaunchEvent) error
-	// Impact reports a watched projectile striking something, inside the
-	// game's impact and after its own explosion. The mod's calls apply before
-	// the game continues.
+	// Impact reports each watched projectile striking something, inside the game's
+	// impact and after its own explosion. The mod's calls apply before the game
+	// continues.
 	Impact(event *ImpactEvent) error
-	// Landed reports a hero landing under the manifest's QuakeWorld movement,
+	// Landed reports each hero landing under the manifest's QuakeWorld movement,
 	// before the next frame.
 	Landed(event *LandedEvent) error
-	// SettingChanged reports a player's setting that changed outside the mod,
-	// such as on the player's profile. A mod's own SetPlayerSetting reports
-	// nothing.
+	// SettingChanged reports a player's setting that changed outside the mod, such
+	// as on the player's profile. A mod's own SetPlayerSetting reports nothing.
 	SettingChanged(event *SettingChangedEvent) error
 	// PlayerJoined reports each player the mod serves once they are ready: a
 	// human who finished joining, a bot once added, and at start each player
@@ -2521,28 +2542,31 @@ type modHandlers interface {
 	PlayerJoined(event *PlayerJoinedEvent) error
 	// PlayerAway reports a joined human whose client disconnected while the
 	// server holds their seat. The player is not gone: their controller and
-	// hero stay, and they may return to them, so a mod keeps their seat as it
-	// stands. It follows the PlayersChanged that lists them away.
+	// hero stay, and PlayerReturned follows if they come back, so keep their seat
+	// as it stands rather than clear it. It follows the PlayersChanged that lists
+	// them away.
 	PlayerAway(event *PlayerAwayEvent) error
 	// PlayerReturned reports an away player who reconnected to their seat and
-	// finished joining again. It follows the PlayersChanged that lists them
-	// ready.
+	// finished joining again, with the same player, generation and hero they
+	// left. It follows the PlayersChanged that lists them ready.
 	PlayerReturned(event *PlayerReturnedEvent) error
-	// PlayerLeft fires once when a joined player's seat ends (bot removed,
-	// human kicked/released by the host application, or away timeout expired;
-	// plain disconnects emit PlayerAway first). It fires before the engine frees
-	// the slot (so slot and hero are still readable) and before the
-	// PlayersChanged that removes them. Modlock then kills the hero, prevents
-	// respawn, and removes the controller from its team. A disconnect triggered
-	// by the mod during its own event (e.g. removing a bot) fires after that
-	// event returns.
+	// PlayerLeft reports once that a joined player left the mod, with the reason
+	// the server dropped them when it gave one. A player's seat ends when a bot is
+	// removed, a human is kicked or released by the program that runs the host, or
+	// a human stays away past the reconnect timeout; one who only disconnects
+	// reaches PlayerAway first. The slot and hero still read during the event,
+	// which comes before the PlayersChanged that drops them. Modlock then kills the
+	// hero, prevents respawn and removes the controller from its team. A
+	// disconnect the mod causes during its own event, such as by removing a bot,
+	// arrives after that event returns. A player the mod stops serving leaves too,
+	// with disconnected false.
 	PlayerLeft(event *PlayerLeftEvent) error
 	// PlayersChanged reports the player slots with a seat, connected or away,
 	// before the first event after Start, and again before the next event
 	// whenever a player joins, finishes joining, goes away, returns or leaves,
 	// so a mod lists players without a call.
 	PlayersChanged(event *PlayersChangedEvent) error
-	// PlayerLanguageChanged reports a player's effective language changing
+	// PlayerLanguageChanged reports a player's effective language tag changing
 	// mid-session.
 	PlayerLanguageChanged(event *PlayerLanguageChangedEvent) error
 }

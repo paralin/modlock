@@ -16,71 +16,6 @@
 -- nil, so a mod can retry on a later frame instead of stopping. print writes
 -- to the server log.
 
--- Buttons names input bits for blockInput, watchInput and Player.press.
-modlock.Buttons = {
-	-- attack is the primary fire button.
-	attack = 1,
-	-- jump is the jump key, Space by default (IN_MANTLE). Blocking it stops the
-	-- native jump and mantle; the jumping client still predicts the jump and is
-	-- corrected.
-	jump = 2 ^ 48,
-	-- crouch is the crouch key, Ctrl by default.
-	crouch = 2 ^ 2,
-	-- dash is the dash key, Shift by default (IN_INNATE_1).
-	dash = 2 ^ 44,
-	-- use is the interact key.
-	use = 2 ^ 5,
-	-- altFire is the zoom and alternate fire button, right mouse by default.
-	altFire = 2 ^ 11,
-	-- reload is the reload key.
-	reload = 2 ^ 13,
-	-- melee is the light melee key, Q by default.
-	melee = 2 ^ 32,
-	-- ability1 to ability3 are the hero's first three ability keys.
-	ability1 = 2 ^ 33,
-	ability2 = 2 ^ 34,
-	ability3 = 2 ^ 35,
-	-- ultimate is the hero's ultimate ability key, the fourth.
-	ultimate = 2 ^ 36,
-	-- item1 to item4 are the hero's four active item keys.
-	item1 = 2 ^ 37,
-	item2 = 2 ^ 38,
-	item3 = 2 ^ 39,
-	item4 = 2 ^ 40,
-	-- parry is the melee parry button.
-	parry = 2 ^ 42,
-	-- specNext to specToggleTeam are the buttons a player's client sends in
-	-- place of the others while they spectate, with no hero of their own in
-	-- play: specNext and specPrev cycle the watched player, specMode changes
-	-- the camera mode, and specToggleTeam is the jump key, Space by default.
-	specNext = 2 ^ 49,
-	specPrev = 2 ^ 50,
-	specMode = 2 ^ 51,
-	specToggleTeam = 2 ^ 52,
-}
-
--- Layers names collision layers for trace, as bits.
-modlock.Layers = {
-	-- solid is the world and solid objects.
-	solid = 1,
-	-- hitbox is the hit boxes of heroes and units.
-	hitbox = 2 ^ 1,
-	-- trigger is invisible volumes that react to touch.
-	trigger = 2 ^ 2,
-	-- playerClip is walls that only stop heroes.
-	playerClip = 2 ^ 4,
-	-- player is player-controlled heroes.
-	player = 2 ^ 18,
-	-- npc is units that are not players.
-	npc = 2 ^ 19,
-	-- staticLevel is the map's built geometry, foliage included.
-	staticLevel = 2 ^ 30,
-	-- hero, trooper and building are those units' bodies.
-	hero = 2 ^ 37,
-	trooper = 2 ^ 38,
-	building = 2 ^ 40,
-}
-
 -- has reports whether bits, a sum of Buttons or Layers bits, holds bit.
 -- bit32 reaches only the low 32 bits, and these bits go up to 2^52.
 function modlock.has(bits: number, bit: number): boolean
@@ -324,35 +259,6 @@ export type ConvarDone = (value: string?, miss: ConvarMiss) -> ()
 -- its end runs.
 local queries: { [number]: ConvarDone } = {}
 
--- starts to settingChanges hold each event's handlers, which run in
--- registration order.
-local starts: { (args: { string }) -> () } = {}
-local frames: { (frame: FrameEvent) -> () } = {}
-local chats: { (line: ChatEvent) -> () } = {}
-local joins: { (joined: PlayerJoinedEvent) -> () } = {}
-local leaves: { (left: PlayerLeftEvent) -> () } = {}
-local aways: { (away: PlayerAwayEvent) -> () } = {}
-local returns: { (returned: PlayerReturnedEvent) -> () } = {}
-local worlds: { (map: string) -> () } = {}
-local inputs: { (player: Player, pressed: number, released: number) -> () } = {}
-local restoreds: { (player: Player, error: string?) -> () } = {}
-local npcsRestoreds: { (error: string?) -> () } = {}
-local damages: { (hit: DamageEvent) -> DamageResult? } = {}
-local damageds: { (hit: DamagedEvent) -> () } = {}
-local pings: { (ping: PingEvent) -> PingResult? } = {}
-local kills: { (kill: KillEvent) -> () } = {}
-local abilityCasts: { (cast: AbilityCastEvent) -> () } = {}
-local heals: { (heal: HealEvent) -> () } = {}
-local levels: { (change: LevelEvent) -> () } = {}
-local melees: { (swing: MeleeEvent) -> () } = {}
-local parries: { (parry: ParryEvent) -> () } = {}
-local modifierEvents: { [string]: { (event: ModifierFiredEvent) -> () } } = {}
-local launches: { (projectile: LaunchEvent) -> () } = {}
-local impacts: { (impact: ImpactEvent) -> () } = {}
-local landeds: { (landing: LandedEvent) -> () } = {}
-local settingChanges: { (player: Player, key: string, value: string) -> () } = {}
-local languageChanges: { (player: Player, language: string) -> () } = {}
-
 -- roster is the player list the host last reported, or nil before one.
 local roster: { Connection }? = nil
 
@@ -487,57 +393,6 @@ export type Hero = {
 	-- portrait is the hero's small stock portrait, as an image's src.
 	portrait: string,
 }
-
--- heroes lists every released hero alphabetically by title. The table
--- follows the game's hero data; a hero the game adds or releases joins it in
--- a Modlock release.
-local heroes: { Hero } = {
-	{ name = "hero_atlas", id = 6, title = "Abrams", portrait = "file://{images}/heroes/bull_sm.psd" },
-	{ name = "hero_fencer", id = 77, title = "Apollo", portrait = "file://{images}/heroes/fencer_sm.psd" },
-	{ name = "hero_baba", id = 88, title = "Baba", portrait = "file://{images}/heroes/baba_sm.psd" },
-	{ name = "hero_bebop", id = 15, title = "Bebop", portrait = "file://{images}/heroes/bebop_sm.psd" },
-	{ name = "hero_punkgoat", id = 72, title = "Billy", portrait = "file://{images}/heroes/punkgoat_sm.psd" },
-	{ name = "hero_nano", id = 16, title = "Calico", portrait = "file://{images}/heroes/nano_sm.psd" },
-	{ name = "hero_unicorn", id = 81, title = "Celeste", portrait = "file://{images}/heroes/unicorn_sm.psd" },
-	{ name = "hero_deadpack", id = 78, title = "Deadman Danny", portrait = "file://{images}/heroes/deadpack_sm.psd" },
-	{ name = "hero_drifter", id = 64, title = "Drifter", portrait = "file://{images}/heroes/drifter_sm.psd" },
-	{ name = "hero_dynamo", id = 11, title = "Dynamo", portrait = "file://{images}/heroes/sumo_sm.psd" },
-	{ name = "hero_necro", id = 76, title = "Graves", portrait = "file://{images}/heroes/necro_sm.psd" },
-	{ name = "hero_orion", id = 17, title = "Grey Talon", portrait = "file://{images}/heroes/archer_sm.psd" },
-	{ name = "hero_haze", id = 13, title = "Haze", portrait = "file://{images}/heroes/haze_sm.psd" },
-	{ name = "hero_astro", id = 14, title = "Holliday", portrait = "file://{images}/heroes/astro_sm.psd" },
-	{ name = "hero_inferno", id = 1, title = "Infernus", portrait = "file://{images}/heroes/inferno_sm.psd" },
-	{ name = "hero_tengu", id = 20, title = "Ivy", portrait = "file://{images}/heroes/tengu_sm.psd" },
-	{ name = "hero_kelvin", id = 12, title = "Kelvin", portrait = "file://{images}/heroes/kelvin_sm.psd" },
-	{ name = "hero_ghost", id = 4, title = "Lady Geist", portrait = "file://{images}/heroes/spectre_sm.psd" },
-	{ name = "hero_lash", id = 31, title = "Lash", portrait = "file://{images}/heroes/lash_sm.psd" },
-	{ name = "hero_forge", id = 8, title = "McGinnis", portrait = "file://{images}/heroes/engineer_sm.psd" },
-	{ name = "hero_vampirebat", id = 63, title = "Mina", portrait = "file://{images}/heroes/vampirebat_sm.psd" },
-	{ name = "hero_mirage", id = 52, title = "Mirage", portrait = "file://{images}/heroes/mirage_sm.psd" },
-	{ name = "hero_krill", id = 18, title = "Mo & Krill", portrait = "file://{images}/heroes/digger_sm.psd" },
-	{ name = "hero_nurse", id = 87, title = "Nurse Harrow", portrait = "file://{images}/heroes/nurse_sm.psd" },
-	{ name = "hero_bookworm", id = 67, title = "Paige", portrait = "file://{images}/heroes/bookworm_sm.psd" },
-	{ name = "hero_chrono", id = 10, title = "Paradox", portrait = "file://{images}/heroes/chrono_sm.psd" },
-	{ name = "hero_synth", id = 50, title = "Pocket", portrait = "file://{images}/heroes/synth_sm.psd" },
-	{ name = "hero_ratking", id = 84, title = "Rat King", portrait = "file://{images}/heroes/ratking_sm.psd" },
-	{ name = "hero_familiar", id = 79, title = "Rem", portrait = "file://{images}/heroes/familiar_sm.psd" },
-	{ name = "hero_gigawatt", id = 2, title = "Seven", portrait = "file://{images}/heroes/gigawatt_sm.psd" },
-	{ name = "hero_shiv", id = 19, title = "Shiv", portrait = "file://{images}/heroes/shiv_sm.psd" },
-	{ name = "hero_werewolf", id = 80, title = "Silver", portrait = "file://{images}/heroes/werewolf_sm.psd" },
-	{ name = "hero_magician", id = 60, title = "Sinclair", portrait = "file://{images}/heroes/magician_sm.psd" },
-	{ name = "hero_chessmaster", id = 85, title = "Solomon", portrait = "file://{images}/heroes/chessmaster_sm.psd" },
-	{ name = "hero_doorman", id = 69, title = "The Doorman", portrait = "file://{images}/heroes/doorman_sm.psd" },
-	{ name = "hero_priest", id = 65, title = "Venator", portrait = "file://{images}/heroes/priest_sm.psd" },
-	{ name = "hero_frank", id = 66, title = "Victor", portrait = "file://{images}/heroes/frank_sm.psd" },
-	{ name = "hero_hornet", id = 3, title = "Vindicta", portrait = "file://{images}/heroes/hornet_sm.png" },
-	{ name = "hero_artist", id = 86, title = "Violet", portrait = "file://{images}/heroes/artist_sm.psd" },
-	{ name = "hero_viscous", id = 35, title = "Viscous", portrait = "file://{images}/heroes/viscous_sm.psd" },
-	{ name = "hero_viper", id = 58, title = "Vyper", portrait = "file://{images}/heroes/kali_sm.psd" },
-	{ name = "hero_warden", id = 25, title = "Warden", portrait = "file://{images}/heroes/warden_sm.psd" },
-	{ name = "hero_wraith", id = 7, title = "Wraith", portrait = "file://{images}/heroes/wraith_sm.psd" },
-	{ name = "hero_yamato", id = 27, title = "Yamato", portrait = "file://{images}/heroes/yamato_sm.psd" },
-}
-modlock.heroes = heroes
 
 -- plainTitle is a hero's title in lower case without spaces or punctuation.
 local function plainTitle(hero: Hero): string
@@ -1032,17 +887,6 @@ function modlock.command(name: string, handler: (player: Player, args: string) -
 	commands[name] = handler
 end
 
--- onStart calls handler once when the server starts the mod, with the
--- words after -- on the modlock dev or play command line.
-function modlock.onStart(handler: (args: { string }) -> ())
-	table.insert(starts, handler)
-end
-
--- onFrame calls handler once per server frame.
-function modlock.onFrame(handler: (frame: FrameEvent) -> ())
-	table.insert(frames, handler)
-end
-
 -- Timer is one scheduled callback.
 export type Timer = {
 	-- finished reports whether the timer ran its last time or was cancelled.
@@ -1287,78 +1131,6 @@ local function advanceTimers(seconds: number)
 	entries = live
 end
 
--- onWorld calls handler with the map's name each time a world loads, and at
--- start when one already has. Objects and bots from an earlier world are
--- gone by then.
-function modlock.onWorld(handler: (map: string) -> ())
-	table.insert(worlds, handler)
-end
-
--- onInput calls handler with the watched buttons a player pressed and
--- released, as Buttons bits, before the next frame. A button is held from
--- its press until its release.
-function modlock.onInput(handler: (player: Player, pressed: number, released: number) -> ())
-	table.insert(inputs, handler)
-end
-
--- onRestored calls handler when a player's Player.restoreHero ends: error is
--- nil once the target held for a second, or says why it did not.
-function modlock.onRestored(handler: (player: Player, error: string?) -> ())
-	table.insert(restoreds, handler)
-end
-
--- onNpcsRestored calls handler when restoreNpcs ends: error is nil once the
--- map holds every target, or says why it does not.
-function modlock.onNpcsRestored(handler: (error: string?) -> ())
-	table.insert(npcsRestoreds, handler)
-end
-
--- onDamage calls handler before each hit lands, so it can block the hit or
--- change its damage. Later handlers see the earlier ones' amount.
-function modlock.onDamage(handler: (hit: DamageEvent) -> DamageResult?)
-	table.insert(damages, handler)
-end
-
--- onChat calls handler with each chat line a player writes, commands
--- included, on the next server frame.
-function modlock.onChat(handler: (line: ChatEvent) -> ())
-	table.insert(chats, handler)
-end
-
--- onPlayerJoin calls handler once for each player the mod serves when they
--- are ready: a human who finished joining, a bot once added, and at start
--- each player already in the game.
-function modlock.onPlayerJoin(handler: (joined: PlayerJoinedEvent) -> ())
-	table.insert(joins, handler)
-end
-
--- onPlayerAway calls handler once each time a joined human's client
--- disconnects while the server holds their seat. They have not left: their
--- hero and controller stay in the game, and onPlayerReturn follows if they
--- come back, so keep their seat as it stands rather than clear it.
-function modlock.onPlayerAway(handler: (away: PlayerAwayEvent) -> ())
-	table.insert(aways, handler)
-end
-
--- onPlayerReturn calls handler once each time an away player reconnects to
--- their seat and finishes joining again, with the same Player, generation and
--- hero they left.
-function modlock.onPlayerReturn(handler: (returned: PlayerReturnedEvent) -> ())
-	table.insert(returns, handler)
-end
-
--- onPlayerLeave calls handler once for each joined player who leaves the mod,
--- with the reason the server dropped them when it gave one. A seat ends, and
--- its player leaves, when a bot is removed, a human is kicked or released by
--- the program that runs the host, or a human stays away past the game's
--- limit; a human who only disconnects is away first. The slot and hero still
--- read during the call, and afterwards Modlock kills the hero, keeps it down
--- and takes the controller off its team, so the mod need not clear them. A
--- player the mod stops serving leaves too, with disconnected false.
-function modlock.onPlayerLeave(handler: (left: PlayerLeftEvent) -> ())
-	table.insert(leaves, handler)
-end
-
 -- Seating is the hero and team seat gives one player.
 export type Seating = {
 	-- hero is the hero's name as players know it or as the game does, such as
@@ -1410,7 +1182,7 @@ local function startSeating()
 		bots = "join",
 	})
 	seating = cast
-	table.insert(frames, function(frame: FrameEvent)
+	modlock.onFrame(function(frame: FrameEvent)
 		cast:frame(frame.timeSeconds)
 	end)
 end
@@ -1497,136 +1269,21 @@ local function respawned(player: Player)
 	end
 end
 
--- onPing calls handler with each ping a player sends, from the comms wheel, a
--- quick ping key, the map or an ability, before anyone sees it, so it can
--- block the ping or mute its voice line. A blocked ping reaches nobody, the
--- sender included: no marker, sound, voice line or chat line. The players a
--- handler lists in muteVoice, by slot, get the ping without its voice line.
--- The handler runs inside the server's ping, so it decides at once and defers
--- other work to a frame.
-function modlock.onPing(handler: (ping: PingEvent) -> PingResult?)
-	table.insert(pings, handler)
-end
-
--- onDamaged calls handler on the frame after each hit lands.
-function modlock.onDamaged(handler: (hit: DamagedEvent) -> ())
-	table.insert(damageds, handler)
-end
-
--- onKill calls handler after each hit that kills a hero or a unit, before the
--- next frame. The kill names both entities and the player of each: a slot of
--- -1 is a unit's, or a hazard's for the attacker.
-function modlock.onKill(handler: (kill: KillEvent) -> ())
-	table.insert(kills, handler)
-end
-
--- onHeal calls handler after each heal, before the next frame: health a hero
--- or unit regained at once from an ability, an item or lifesteal. Regeneration
--- calls nothing, including what abilities such as Siphon Life restore as
--- regeneration, and neither do the mod's own heal and a heal at full health.
--- The heal names the entity healed, the healer and ability when the game
--- names them, and the player of each: a slot of -1 is a unit's, or no one's.
-function modlock.onHeal(handler: (heal: HealEvent) -> ())
-	table.insert(heals, handler)
-end
-
--- onLevelChange calls handler as each hero reaches a new level, before the
--- next frame.
-function modlock.onLevelChange(handler: (change: LevelEvent) -> ())
-	table.insert(levels, handler)
-end
-
--- onMelee calls handler after each melee swing, before the next frame, with
--- whether it was heavy and the entities it struck, none for a miss.
-function modlock.onMelee(handler: (swing: MeleeEvent) -> ())
-	table.insert(melees, handler)
-end
-
--- onParry calls handler after each parry that catches a melee swing, before
--- the next frame, naming the hero that parried and the attacker it caught.
-function modlock.onParry(handler: (parry: ParryEvent) -> ())
-	table.insert(parries, handler)
-end
-
--- onAbilityCast calls handler after each ability the game executes, before
--- the next frame: a hero's abilities and the items a player activates, at
--- the moment the cast takes effect.
-function modlock.onAbilityCast(handler: (cast: AbilityCastEvent) -> ())
-	table.insert(abilityCasts, handler)
-end
-
--- onModifierEvent calls handler each time the game fires the modifier event
--- with this EModifierEvent name, such as ABILITY_CAST_STARTED, PARRY_SUCCESS
--- or PLAYER_RESPAWNED, before the next frame. Register before the mod
--- starts. A name the running game lacks is logged once and never fires.
-function modlock.onModifierEvent(name: string, handler: (event: ModifierFiredEvent) -> ())
-	local named = modifierEvents[name] or {}
-	table.insert(named, handler)
-	modifierEvents[name] = named
-end
-
--- onLaunch calls handler with each watched projectile's first frame, before
--- the next frame. watchProjectiles names the projectiles.
-function modlock.onLaunch(handler: (projectile: LaunchEvent) -> ())
-	table.insert(launches, handler)
-end
-
--- onImpact calls handler when a watched projectile strikes something, inside
--- the game's impact: its calls apply before the game continues.
-function modlock.onImpact(handler: (impact: ImpactEvent) -> ())
-	table.insert(impacts, handler)
-end
-
--- onLanded calls handler when a hero lands under the manifest's QuakeWorld
--- movement, before the next frame.
-function modlock.onLanded(handler: (landing: LandedEvent) -> ())
-	table.insert(landeds, handler)
-end
-
--- onSettingChanged calls handler when a player's setting changes outside the
--- mod, such as on the player's profile. The mod's own player:setSetting calls
--- do not reach it.
-function modlock.onSettingChanged(handler: (player: Player, key: string, value: string) -> ())
-	table.insert(settingChanges, handler)
-end
-
--- onPlayerLanguageChanged calls handler when a player's effective language tag
--- changes mid-session.
-function modlock.onPlayerLanguageChanged(handler: (player: Player, language: string) -> ())
-	table.insert(languageChanges, handler)
-end
-
--- handlers delivers each event to the handlers the mod registered.
-local handlers: ModHandlers = {
+-- library works around the events the library has a part in. The server reads a
+-- client's commands, chat lines and interface reports under a CPU budget and
+-- drops the client when one handler spends it, so each runs with the next frame,
+-- which slow work only delays.
+local library: LibraryHandlers = {
 	start = function(event)
-		for _, handler in starts do
-			handler(event.args)
-		end
-		-- Name the modifier events the mod listens to.
-		local watched: { string } = {}
-		for name in modifierEvents do
-			table.insert(watched, name)
-		end
-		if #spawns ~= 0 and not modifierEvents[respawnedEvent] then
+		-- Watch the game's own event when the mod hears spawns.
+		tell.start(event)
+		local asked = wanted()
+		if #spawns ~= 0 and subscribed.modifierEvent[respawnedEvent] == nil then
+			local watched = asked.modifierEvents or {}
 			table.insert(watched, respawnedEvent)
+			asked.modifierEvents = watched
 		end
-
-		-- Timers run from frames, so the library always takes them.
-		return {
-			frames = true,
-			damage = #damages ~= 0,
-			damaged = #damageds ~= 0,
-			chat = #chats ~= 0,
-			joins = #joins ~= 0 or #leaves ~= 0 or #aways ~= 0 or #returns ~= 0,
-			casts = #abilityCasts ~= 0,
-			kills = #kills ~= 0,
-			heals = #heals ~= 0,
-			levels = #levels ~= 0,
-			melees = #melees ~= 0,
-			parries = #parries ~= 0,
-			pings = #pings ~= 0,
-			modifierEvents = watched,
-		}
+		return asked
 	end,
 
 	frame = function(event)
@@ -1638,9 +1295,7 @@ local handlers: ModHandlers = {
 		end
 		advanceTimers(event.timeSeconds)
 		frameCount += 1
-		for _, handler in frames do
-			handler(event)
-		end
+		tell.frame(event)
 		resumeTasks()
 	end,
 
@@ -1652,9 +1307,7 @@ local handlers: ModHandlers = {
 			return { claimed = false }
 		end
 
-		-- Claim the command and run its handler with the next frame. The server
-		-- reads a client's commands under a CPU budget and drops the client when
-		-- one handler spends it; slow work in a frame only delays that frame.
+		-- Claim the command.
 		local player = event.player
 		modlock.after(0, function()
 			handler(player, args or "")
@@ -1662,24 +1315,12 @@ local handlers: ModHandlers = {
 		return { claimed = true }
 	end,
 
-	-- A line arrives under the same CPU budget as a command, so its handlers
-	-- run with the next frame.
 	chat = function(event)
 		modlock.after(0, function()
-			for _, handler in chats do
-				handler(event)
-			end
+			tell.chat(event)
 		end)
 	end,
 
-	world = function(event)
-		for _, handler in worlds do
-			handler(event.map)
-		end
-	end,
-
-	-- A press or a change arrives under the same CPU budget as a command, so
-	-- the interface's handlers run with the next frame.
 	uiPress = function(event)
 		local served = interface
 		if served then
@@ -1688,6 +1329,7 @@ local handlers: ModHandlers = {
 			end)
 		end
 	end,
+
 	uiInput = function(event)
 		local served = interface
 		if served then
@@ -1696,8 +1338,10 @@ local handlers: ModHandlers = {
 			end)
 		end
 	end,
+
 	-- This library draws no document input, so no submission can end here.
 	uiDocument = function() end,
+
 	uiAction = function(event)
 		local served = interface
 		local action, phase = event.action, event.phase
@@ -1707,22 +1351,7 @@ local handlers: ModHandlers = {
 			end)
 		end
 	end,
-	uiPlacement = function(event)
-		local served = interface
-		if served then
-			modlock.after(0, function()
-				served.placement(event)
-			end)
-		end
-	end,
-	uiWindow = function(event)
-		local served = interface
-		if served then
-			modlock.after(0, function()
-				served.window(event)
-			end)
-		end
-	end,
+
 	uiOverlay = function(event)
 		-- The wire leaves out "none", the overlay's zero value.
 		local served = interface
@@ -1734,113 +1363,30 @@ local handlers: ModHandlers = {
 		end
 	end,
 
+	uiPlacement = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.placement(event)
+			end)
+		end
+	end,
+
+	uiWindow = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.window(event)
+			end)
+		end
+	end,
+
 	serve = function(event)
 		local handler = services[event.service]
 		if handler == nil then
 			error(`the mod serves no service {event.service}`, 0)
 		end
 		return { payload = handler(event.method, event.payload) }
-	end,
-
-	damage = function(event)
-		-- Offer the hit to each handler in turn, with the amount the earlier
-		-- ones set; a block ends the offer.
-		local amount = event.amount
-		for _, handler in damages do
-			local hit = table.clone(event)
-			hit.amount = amount
-			local change = handler(hit)
-			if change and change.block then
-				return { block = true }
-			end
-			amount = if change and change.amount then change.amount else amount
-		end
-
-		-- Answer nothing when no handler changed the hit.
-		return if amount == event.amount then {} else { amount = amount }
-	end,
-
-	ping = function(event)
-		-- The first handler that blocks the ping ends its dispatch; the others
-		-- add the players they mute its voice line for.
-		local muted: { [number]: boolean } = {}
-		local muteVoice: { number } = {}
-		for _, handler in pings do
-			local result = handler(event)
-			if result and result.block then
-				return { block = true }
-			end
-			for _, slot in (result and result.muteVoice) or {} do
-				if not muted[slot] then
-					muted[slot] = true
-					table.insert(muteVoice, slot)
-				end
-			end
-		end
-		return { block = false, muteVoice = muteVoice }
-	end,
-
-	damaged = function(event)
-		for _, handler in damageds do
-			handler(event)
-		end
-	end,
-
-	killed = function(event)
-		for _, handler in kills do
-			handler(event)
-		end
-	end,
-
-	abilityCast = function(event)
-		for _, handler in abilityCasts do
-			handler(event)
-		end
-	end,
-
-	healed = function(event)
-		for _, handler in heals do
-			handler(event)
-		end
-	end,
-
-	levelChanged = function(event)
-		for _, handler in levels do
-			handler(event)
-		end
-	end,
-
-	melee = function(event)
-		for _, handler in melees do
-			handler(event)
-		end
-	end,
-
-	parried = function(event)
-		for _, handler in parries do
-			handler(event)
-		end
-	end,
-
-	modifierFired = function(event)
-		if event.name == respawnedEvent and #spawns ~= 0 then
-			respawned(event.player)
-		end
-		for _, handler in modifierEvents[event.name] or {} do
-			handler(event)
-		end
-	end,
-
-	input = function(event)
-		for _, handler in inputs do
-			handler(event.player, event.pressed, event.released)
-		end
-	end,
-
-	restored = function(event)
-		for _, handler in restoreds do
-			handler(event.player, if event.error ~= "" then event.error else nil)
-		end
 	end,
 
 	serviceReplied = function(event)
@@ -1870,40 +1416,14 @@ local handlers: ModHandlers = {
 		done(event.value, "none")
 	end,
 
-	npcsRestored = function(event)
-		for _, handler in npcsRestoreds do
-			handler(if event.error ~= "" then event.error else nil)
+	modifierFired = function(event)
+		if event.name == respawnedEvent and #spawns ~= 0 then
+			respawned(event.player)
 		end
+		tell.modifierEvent(event)
 	end,
 
-	launch = function(event)
-		for _, handler in launches do
-			handler(event)
-		end
-	end,
-
-	impact = function(event)
-		for _, handler in impacts do
-			handler(event)
-		end
-	end,
-
-	landed = function(event)
-		for _, handler in landeds do
-			handler(event)
-		end
-	end,
-
-	settingChanged = function(event)
-		for _, handler in settingChanges do
-			handler(event.player, event.key, event.value)
-		end
-	end,
-	playerLanguageChanged = function(event)
-		for _, handler in languageChanges do
-			handler(event.player, event.language)
-		end
-	end,
+	restored = tell.restored,
 
 	playersChanged = function(event)
 		local players = adopt(event.players)
@@ -1914,30 +1434,14 @@ local handlers: ModHandlers = {
 	end,
 
 	-- A join and a leave run at once, so the leaving player's hero still reads.
-	playerJoined = function(event)
-		for _, handler in joins do
-			handler(event)
-		end
-	end,
-
-	playerAway = function(event)
-		for _, handler in aways do
-			handler(event)
-		end
-	end,
-
-	playerReturned = function(event)
-		for _, handler in returns do
-			handler(event)
-		end
-	end,
-
-	playerLeft = function(event)
-		for _, handler in leaves do
-			handler(event)
-		end
-	end,
+	playerJoined = tell.playerJoin,
+	playerAway = tell.playerAway,
+	playerReturned = tell.playerReturn,
+	playerLeft = tell.playerLeave,
 }
+
+-- handlers delivers each event to the library and the mod.
+local handlers = modHandlers(library)
 
 -- Answer each of the host's events with the handlers above.
 host.handle(function(call: string): string

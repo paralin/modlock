@@ -9,7 +9,9 @@ if [[ -e vendor ]]; then
   exit 1
 fi
 
-GOFLAGS=-mod=mod go mod vendor
+# Protoc needs the vendored schemas, not a module whose every package resolves:
+# one may import code this script has yet to generate.
+GOFLAGS=-mod=mod go mod vendor -e
 trap 'rm -rf vendor' EXIT
 
 aptre() {

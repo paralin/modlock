@@ -15,7 +15,7 @@ import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 import { CCitadel_BreakableProp, create } from '../src/entities.js'
 import * as generated from '../src/host.gen.js'
 import { type Pawn, Player } from '../src/host.gen.js'
-import { bind, call, deliver } from '../src/host.js'
+import { bind, call, callKeep, deliver } from '../src/host.js'
 import * as modlock from '../src/index.js'
 import { onFrame } from '../src/index.js'
 import { setPawnCache } from '../src/pawns.js'
@@ -166,9 +166,9 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(methods()).toEqual(['Pawns'])
 
     // Non-pawn calls (Log, CenterText, BlockInput) keep the cached pawns intact.
-    call('Log', new Uint8Array())
-    call('CenterText', new Uint8Array())
-    call('BlockInput', new Uint8Array())
+    callKeep('Log', new Uint8Array())
+    callKeep('CenterText', new Uint8Array())
+    callKeep('BlockInput', new Uint8Array())
     expect(one.pawn()).toBe(first)
     expect(two.pawn()?.health).toBe(200)
     expect(methods()).toEqual(['Log', 'CenterText', 'BlockInput'])

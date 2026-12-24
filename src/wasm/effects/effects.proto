@@ -4,6 +4,8 @@ package modlock.wasm.effects;
 
 option go_package = "github.com/paralin/modlock/src/wasm/effects;effects";
 
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
 // ChatRequest addresses server chat to one player.
 message ChatRequest {
   // Player is the target player slot, or negative for all players.
@@ -45,7 +47,7 @@ message SoundOptions {
 
   // Listeners are the player slots that hear the sound; empty means every
   // player.
-  repeated int32 listeners = 3;
+  repeated int32 listeners = 3 [(sdk.prop) = {slots: "empty means every player"}];
 }
 
 // SoundRequest plays one sound on a player's hero.
@@ -178,7 +180,7 @@ message CueRule {
 
   // Viewers are the player slots that do not get the cue; empty means every
   // player.
-  repeated int32 viewers = 4;
+  repeated int32 viewers = 4 [(sdk.prop) = {slots: "empty means every player"}];
 }
 
 // HideCuesRequest is a mod's whole set of cue rules.

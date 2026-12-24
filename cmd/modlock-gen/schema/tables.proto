@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package modlock.wasm.schema;
+
+option go_package = "github.com/paralin/modlock/cmd/modlock-gen/schema;schema";
+
+import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+
+// The tables every mod library holds: the game's input and collision bits, and
+// its released heroes.
+
+// Buttons names input bits for BlockInput, WatchInput and Player.press.
+enum Buttons {
+  option (sdk.table) = {form: BITS go_prefix: "Button"};
+
+  // BUTTONS_UNKNOWN is no entry.
+  BUTTONS_UNKNOWN = 0;
+
+  // BUTTONS_ATTACK is the primary fire button.
+  BUTTONS_ATTACK = 1 [(sdk.token) = {bit: 0}];
+
+  // BUTTONS_JUMP is the jump key, Space by default (IN_MANTLE). Blocking it
+  // stops the native jump and mantle; the jumping client still predicts the
+  // jump and is corrected.
+  BUTTONS_JUMP = 2 [(sdk.token) = {bit: 48}];
+
+  // BUTTONS_CROUCH is the crouch key, Ctrl by default.
+  BUTTONS_CROUCH = 3 [(sdk.token) = {bit: 2}];
+
+  // BUTTONS_DASH is the dash key, Shift by default (IN_INNATE_1).
+  BUTTONS_DASH = 4 [(sdk.token) = {bit: 44}];
+
+  // BUTTONS_USE is the interact key.
+  BUTTONS_USE = 5 [(sdk.token) = {bit: 5}];
+
+  // BUTTONS_ALT_FIRE is the zoom and alternate fire button, right mouse by
+  // default.
+  BUTTONS_ALT_FIRE = 6 [(sdk.token) = {bit: 11}];
+
+  // BUTTONS_RELOAD is the reload key.
+  BUTTONS_RELOAD = 7 [(sdk.token) = {bit: 13}];
+
+  // BUTTONS_MELEE is the light melee key, Q by default.
+  BUTTONS_MELEE = 8 [(sdk.token) = {bit: 32}];
+
+  // BUTTONS_ABILITY1 is the hero's first ability key.
+  BUTTONS_ABILITY1 = 9 [(sdk.token) = {bit: 33}];
+
+  // BUTTONS_ABILITY2 is the second ability key.
+  BUTTONS_ABILITY2 = 10 [(sdk.token) = {bit: 34}];
+
+  // BUTTONS_ABILITY3 is the third ability key.
+  BUTTONS_ABILITY3 = 11 [(sdk.token) = {bit: 35}];
+
+  // BUTTONS_ULTIMATE is the hero's ultimate ability key, the fourth.
+  BUTTONS_ULTIMATE = 12 [(sdk.token) = {bit: 36}];
+
+  // BUTTONS_ITEM1 is the first of the hero's four active item keys.
+  BUTTONS_ITEM1 = 13 [(sdk.token) = {bit: 37}];
+
+  // BUTTONS_ITEM2 is the second active item key.
+  BUTTONS_ITEM2 = 14 [(sdk.token) = {bit: 38}];
+
+  // BUTTONS_ITEM3 is the third active item key.
+  BUTTONS_ITEM3 = 15 [(sdk.token) = {bit: 39}];
+
+  // BUTTONS_ITEM4 is the fourth active item key.
+  BUTTONS_ITEM4 = 16 [(sdk.token) = {bit: 40}];
+
+  // BUTTONS_PARRY is the melee parry button.
+  BUTTONS_PARRY = 17 [(sdk.token) = {bit: 42}];
+
+  // BUTTONS_SPEC_NEXT watches the next player. A player's client sends the
+  // spectator's buttons in place of the others while they spectate, with no
+  // hero of their own in play.
+  BUTTONS_SPEC_NEXT = 18 [(sdk.token) = {bit: 49}];
+
+  // BUTTONS_SPEC_PREV watches the previous player.
+  BUTTONS_SPEC_PREV = 19 [(sdk.token) = {bit: 50}];
+
+  // BUTTONS_SPEC_MODE changes the spectator's camera mode.
+  BUTTONS_SPEC_MODE = 20 [(sdk.token) = {bit: 51}];
+
+  // BUTTONS_SPEC_TOGGLE_TEAM is the spectator's jump key, Space by default.
+  BUTTONS_SPEC_TOGGLE_TEAM = 21 [(sdk.token) = {bit: 52}];
+}
+
+// Layers names collision layers for Trace, as bits.
+enum Layers {
+  option (sdk.table) = {form: BITS go_prefix: "Layer"};
+
+  // LAYERS_UNKNOWN is no entry.
+  LAYERS_UNKNOWN = 0;
+
+  // LAYERS_SOLID is the world and solid objects.
+  LAYERS_SOLID = 1 [(sdk.token) = {bit: 0}];
+
+  // LAYERS_HITBOX is the hit boxes of heroes and units.
+  LAYERS_HITBOX = 2 [(sdk.token) = {bit: 1}];
+
+  // LAYERS_TRIGGER is invisible volumes that react to touch.
+  LAYERS_TRIGGER = 3 [(sdk.token) = {bit: 2}];
+
+  // LAYERS_PLAYER_CLIP is walls that only stop heroes.
+  LAYERS_PLAYER_CLIP = 4 [(sdk.token) = {bit: 4}];
+
+  // LAYERS_PLAYER is player-controlled heroes.
+  LAYERS_PLAYER = 5 [(sdk.token) = {bit: 18}];
+
+  // LAYERS_NPC is units that are not players.
+  LAYERS_NPC = 6 [(sdk.token) = {bit: 19}];
+
+  // LAYERS_STATIC_LEVEL is the map's built geometry, foliage included.
+  LAYERS_STATIC_LEVEL = 7 [(sdk.token) = {bit: 30}];
+
+  // LAYERS_HERO is heroes' bodies.
+  LAYERS_HERO = 8 [(sdk.token) = {bit: 37}];
+
+  // LAYERS_TROOPER is troopers' bodies.
+  LAYERS_TROOPER = 9 [(sdk.token) = {bit: 38}];
+
+  // LAYERS_BUILDING is buildings' bodies.
+  LAYERS_BUILDING = 10 [(sdk.token) = {bit: 40}];
+}
+
+// Heroes lists every released hero alphabetically by the name players read. A
+// value's number is the hero's fixed id. The table follows the game's hero
+// data; a hero the game adds or releases joins it in a Modlock release.
+enum Heroes {
+  option (sdk.table) = {form: ROWS name: "heroes"};
+
+  // HEROES_UNKNOWN is no entry.
+  HEROES_UNKNOWN = 0;
+
+  HEROES_ATLAS = 6 [(sdk.token) = {hero: {title: "Abrams" portrait: "bull_sm.psd"}}];
+  HEROES_FENCER = 77 [(sdk.token) = {hero: {title: "Apollo" portrait: "fencer_sm.psd"}}];
+  HEROES_BABA = 88 [(sdk.token) = {hero: {title: "Baba" portrait: "baba_sm.psd"}}];
+  HEROES_BEBOP = 15 [(sdk.token) = {hero: {title: "Bebop" portrait: "bebop_sm.psd"}}];
+  HEROES_PUNKGOAT = 72 [(sdk.token) = {hero: {title: "Billy" portrait: "punkgoat_sm.psd"}}];
+  HEROES_NANO = 16 [(sdk.token) = {hero: {title: "Calico" portrait: "nano_sm.psd"}}];
+  HEROES_UNICORN = 81 [(sdk.token) = {hero: {title: "Celeste" portrait: "unicorn_sm.psd"}}];
+  HEROES_DEADPACK = 78 [(sdk.token) = {hero: {title: "Deadman Danny" portrait: "deadpack_sm.psd"}}];
+  HEROES_DRIFTER = 64 [(sdk.token) = {hero: {title: "Drifter" portrait: "drifter_sm.psd"}}];
+  HEROES_DYNAMO = 11 [(sdk.token) = {hero: {title: "Dynamo" portrait: "sumo_sm.psd"}}];
+  HEROES_NECRO = 76 [(sdk.token) = {hero: {title: "Graves" portrait: "necro_sm.psd"}}];
+  HEROES_ORION = 17 [(sdk.token) = {hero: {title: "Grey Talon" portrait: "archer_sm.psd"}}];
+  HEROES_HAZE = 13 [(sdk.token) = {hero: {title: "Haze" portrait: "haze_sm.psd"}}];
+  HEROES_ASTRO = 14 [(sdk.token) = {hero: {title: "Holliday" portrait: "astro_sm.psd"}}];
+  HEROES_INFERNO = 1 [(sdk.token) = {hero: {title: "Infernus" portrait: "inferno_sm.psd"}}];
+  HEROES_TENGU = 20 [(sdk.token) = {hero: {title: "Ivy" portrait: "tengu_sm.psd"}}];
+  HEROES_KELVIN = 12 [(sdk.token) = {hero: {title: "Kelvin" portrait: "kelvin_sm.psd"}}];
+  HEROES_GHOST = 4 [(sdk.token) = {hero: {title: "Lady Geist" portrait: "spectre_sm.psd"}}];
+  HEROES_LASH = 31 [(sdk.token) = {hero: {title: "Lash" portrait: "lash_sm.psd"}}];
+  HEROES_FORGE = 8 [(sdk.token) = {hero: {title: "McGinnis" portrait: "engineer_sm.psd"}}];
+  HEROES_VAMPIREBAT = 63 [(sdk.token) = {hero: {title: "Mina" portrait: "vampirebat_sm.psd"}}];
+  HEROES_MIRAGE = 52 [(sdk.token) = {hero: {title: "Mirage" portrait: "mirage_sm.psd"}}];
+  HEROES_KRILL = 18 [(sdk.token) = {hero: {title: "Mo & Krill" portrait: "digger_sm.psd"}}];
+  HEROES_NURSE = 87 [(sdk.token) = {hero: {title: "Nurse Harrow" portrait: "nurse_sm.psd"}}];
+  HEROES_BOOKWORM = 67 [(sdk.token) = {hero: {title: "Paige" portrait: "bookworm_sm.psd"}}];
+  HEROES_CHRONO = 10 [(sdk.token) = {hero: {title: "Paradox" portrait: "chrono_sm.psd"}}];
+  HEROES_SYNTH = 50 [(sdk.token) = {hero: {title: "Pocket" portrait: "synth_sm.psd"}}];
+  HEROES_RATKING = 84 [(sdk.token) = {hero: {title: "Rat King" portrait: "ratking_sm.psd"}}];
+  HEROES_FAMILIAR = 79 [(sdk.token) = {hero: {title: "Rem" portrait: "familiar_sm.psd"}}];
+  HEROES_GIGAWATT = 2 [(sdk.token) = {hero: {title: "Seven" portrait: "gigawatt_sm.psd"}}];
+  HEROES_SHIV = 19 [(sdk.token) = {hero: {title: "Shiv" portrait: "shiv_sm.psd"}}];
+  HEROES_WEREWOLF = 80 [(sdk.token) = {hero: {title: "Silver" portrait: "werewolf_sm.psd"}}];
+  HEROES_MAGICIAN = 60 [(sdk.token) = {hero: {title: "Sinclair" portrait: "magician_sm.psd"}}];
+  HEROES_CHESSMASTER = 85 [(sdk.token) = {hero: {title: "Solomon" portrait: "chessmaster_sm.psd"}}];
+  HEROES_DOORMAN = 69 [(sdk.token) = {hero: {title: "The Doorman" portrait: "doorman_sm.psd"}}];
+  HEROES_PRIEST = 65 [(sdk.token) = {hero: {title: "Venator" portrait: "priest_sm.psd"}}];
+  HEROES_FRANK = 66 [(sdk.token) = {hero: {title: "Victor" portrait: "frank_sm.psd"}}];
+  HEROES_HORNET = 3 [(sdk.token) = {hero: {title: "Vindicta" portrait: "hornet_sm.png"}}];
+  HEROES_ARTIST = 86 [(sdk.token) = {hero: {title: "Violet" portrait: "artist_sm.psd"}}];
+  HEROES_VISCOUS = 35 [(sdk.token) = {hero: {title: "Viscous" portrait: "viscous_sm.psd"}}];
+  HEROES_VIPER = 58 [(sdk.token) = {hero: {title: "Vyper" portrait: "kali_sm.psd"}}];
+  HEROES_WARDEN = 25 [(sdk.token) = {hero: {title: "Warden" portrait: "warden_sm.psd"}}];
+  HEROES_WRAITH = 7 [(sdk.token) = {hero: {title: "Wraith" portrait: "wraith_sm.psd"}}];
+  HEROES_YAMATO = 27 [(sdk.token) = {hero: {title: "Yamato" portrait: "yamato_sm.psd"}}];
+}
