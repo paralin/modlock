@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestRequiredRuntime checks that a Proton runs in the runtime its tool
@@ -153,5 +155,61 @@ func TestProtonCommand(t *testing.T) {
 		if !slices.Contains(cmd.Env, entry) {
 			t.Errorf("the environment lacks %s", entry)
 		}
+	}
+}
+
+// TestStopLeavesOtherHosts stops one of two hosts that share a prefix. Every
+// process that runs it ends, and the other host keeps running.
+func TestStopLeavesOtherHosts(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Proton runs only on Linux")
+	}
+
+	// Stand in for Proton with a script that, as Proton does, starts the host
+	// in a process of its own, which outlives the script.
+	dir := t.TempDir()
+	script := "#!/bin/sh\nshift\nsh \"$@\" &\nwait\n"
+	if err := os.WriteFile(filepath.Join(dir, "proton"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(dir, "modlock-host")
+	if err := os.WriteFile(program, []byte("while :; do sleep 0.1; done\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	standIn := &proton{dir: dir, prefix: t.TempDir(), steam: dir}
+
+	// Start two hosts and wait for the script and the host of each. The addresses
+	// name this test's process, so a run beside it stays apart.
+	start := func(control string) *Host {
+		t.Helper()
+		cmd := standIn.command(program, "--control", control)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		host := &Host{cmd: cmd, proton: standIn, control: control}
+		t.Cleanup(func() {
+			host.Stop()
+			_ = host.Wait()
+		})
+		deadline := time.Now().Add(10 * time.Second)
+		for len(withArguments("/proc", "--control", control)) < 2 {
+			if time.Now().After(deadline) {
+				t.Fatalf("the host at %s did not start", control)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return host
+	}
+	base := "stand-in-" + strconv.Itoa(os.Getpid())
+	stopped := start(base + ":1")
+	start(base + ":10")
+
+	// Stop the first.
+	stopped.Stop()
+	if left := withArguments("/proc", "--control", base+":1"); len(left) != 0 {
+		t.Errorf("processes %v still run the stopped host", left)
+	}
+	if left := withArguments("/proc", "--control", base+":10"); len(left) < 2 {
+		t.Errorf("the other host has %d processes, want 2", len(left))
 	}
 }

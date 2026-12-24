@@ -33,6 +33,8 @@ type Host struct {
 	// proton runs the Windows host on Linux, or is nil when the host runs
 	// directly.
 	proton *proton
+	// control is the address the host dials, which no other running host has.
+	control string
 	// withoutGame is true for a host that runs no game, which ends itself
 	// when interrupted.
 	withoutGame bool
@@ -77,7 +79,7 @@ func Start(executable, control string, config Config, game *Game) (*Host, error)
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Wrap(err, "start modlock-host")
 	}
-	return &Host{cmd: cmd, proton: through, withoutGame: game == nil}, nil
+	return &Host{cmd: cmd, proton: through, control: control, withoutGame: game == nil}, nil
 }
 
 // arguments returns modlock-host's arguments for config, its controller's
@@ -158,11 +160,12 @@ func (h *Host) Interrupt() bool {
 	return true
 }
 
-// Stop ends the host and, under Proton, every process in its prefix.
+// Stop ends the host and, under Proton, the processes that run it. Other
+// sessions' hosts keep running.
 func (h *Host) Stop() {
 	_ = h.cmd.Process.Kill()
 	if h.proton != nil {
-		h.proton.kill()
+		h.proton.kill(h.control)
 	}
 }
 

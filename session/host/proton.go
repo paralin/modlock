@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -175,11 +176,57 @@ func (p *proton) command(path string, arguments ...string) *exec.Cmd {
 	return p.script(append([]string{"runinprefix", path}, arguments...)...)
 }
 
-// kill ends every process in the prefix.
-func (p *proton) kill() {
-	cmd := exec.Command(filepath.Join(p.dir, "files", "bin", "wineserver"), "-k")
-	cmd.Env = append(os.Environ(), "WINEPREFIX="+filepath.Join(p.prefix, "pfx"))
-	_ = cmd.Run()
+// killPause is how long kill waits before it looks again for a process that
+// started while it read the list.
+const killPause = 20 * time.Millisecond
+
+// kill ends the host that dials control, with the processes that run it: the
+// proton script, its runtime's container and Wine's loader, each of which has
+// the host's arguments among its own. Every session's host shares the prefix,
+// so Wine's own processes keep running for the others, and exit by themselves
+// once no host is left.
+func (p *proton) kill(control string) {
+	for range 50 {
+		processes := withArguments("/proc", "--control", control)
+		if len(processes) == 0 {
+			return
+		}
+		for _, id := range processes {
+			if process, err := os.FindProcess(id); err == nil {
+				_ = process.Kill()
+			}
+		}
+		time.Sleep(killPause)
+	}
+}
+
+// withArguments returns the processes listed in proc, Linux's process folder,
+// whose command lines hold flag followed by value.
+func withArguments(proc, flag, value string) []int {
+	// Read each process's command line, whose arguments each end in a zero
+	// byte. A process that has exited has none.
+	entries, _ := os.ReadDir(proc)
+	var found []int
+	for _, entry := range entries {
+		id, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			continue
+		}
+		line, err := os.ReadFile(filepath.Join(proc, entry.Name(), "cmdline"))
+		if err != nil {
+			continue
+		}
+
+		// Match the pair as whole arguments.
+		arguments := strings.Split(string(line), "\x00")
+		for i := 1; i < len(arguments); i++ {
+			if arguments[i-1] == flag && arguments[i] == value {
+				found = append(found, id)
+				break
+			}
+		}
+	}
+	return found
 }
 
 // script returns a command that runs the proton script with arguments, inside
