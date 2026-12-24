@@ -132,23 +132,33 @@ std::optional<uint32_t> GenerationOfHuman(int32_t slot) {
   return state.generation;
 }
 
+// NetChannels reaches each client's net channel: engine is the engine's
+// IVEngineServer2, whose net_info_slot returns a slot's INetChannelInfo, and
+// since_received_slot is that interface's GetTimeSinceLastReceived.
+struct NetChannels {
+  void* engine = nullptr;
+  size_t net_info_slot = 0;
+  size_t since_received_slot = 0;
+};
+
 // IsSilent reports whether the client in slot has sent the server nothing for
 // kSilence, by its net channel. A slot without a net channel is not silent.
-bool IsSilent([[maybe_unused]] const void* engine, [[maybe_unused]] size_t net_info_slot,
-              [[maybe_unused]] size_t since_received_slot, [[maybe_unused]] int32_t slot) {
+bool IsSilent([[maybe_unused]] const NetChannels& channels, [[maybe_unused]] int32_t slot) {
 #if defined(_WIN32)
   using NetInfo = void* (*)(const void*, int32_t);
   using SinceReceived = float (*)(void*);
-  if (!engine) {
+  if (!channels.engine) {
     return false;
   }
-  const auto engine_table = *static_cast<void* const* const*>(engine);
-  void* channel = reinterpret_cast<NetInfo>(engine_table[net_info_slot])(engine, slot);
+  const auto engine_table = ReadAt<void* const*>(channels.engine);
+  void* channel =
+      reinterpret_cast<NetInfo>(engine_table[channels.net_info_slot])(channels.engine, slot);
   if (!channel) {
     return false;
   }
-  const auto channel_table = *static_cast<void* const* const*>(channel);
-  const float since = reinterpret_cast<SinceReceived>(channel_table[since_received_slot])(channel);
+  const auto channel_table = ReadAt<void* const*>(channel);
+  const float since =
+      reinterpret_cast<SinceReceived>(channel_table[channels.since_received_slot])(channel);
   return std::isfinite(since) &&
          since >= std::chrono::duration<float>(ClientConvarQueries::kSilence).count();
 #else
@@ -230,6 +240,68 @@ bool RespondThunk(void* client, const void* message) {
   ReadReply(client, message);
   return true;
 }
+
+// Serializer is the engine's network message interface and the index of its
+// method that writes a message.
+struct Serializer {
+  void* messages;
+  size_t slot;
+};
+
+std::expected<Serializer, std::string> ResolveSerializer() {
+  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
+  if (!messages) {
+    return std::unexpected(messages.error());
+  }
+  const auto slot = ResolveVirtualSlot("network-messages.serialize");
+  if (!slot) {
+    return std::unexpected(slot.error());
+  }
+  return Serializer{*messages, *slot};
+}
+
+// ResolveNetChannels finds the reads that tell a stalled client from one that
+// ignores us.
+std::expected<NetChannels, std::string> ResolveNetChannels() {
+  const auto engine = ResolveEngineInterface(L"engine2.dll", kEngineToServerVersion);
+  if (!engine) {
+    return std::unexpected(engine.error());
+  }
+  const auto net_info = ResolveVirtualSlot("engine-server.player-net-info");
+  if (!net_info) {
+    return std::unexpected(net_info.error());
+  }
+  const auto since_received = ResolveVirtualSlot("net-channel.time-since-last-received");
+  if (!since_received) {
+    return std::unexpected(since_received.error());
+  }
+  return NetChannels{*engine, *net_info, *since_received};
+}
+
+// HookReplies replaces the engine's stub for console variable replies.
+std::expected<VtableSlotHook, std::string> HookReplies(const MappedModuleImage& engine) {
+  // The reply slot resolves only when its entry is the stub that returns
+  // true, so nothing else is ever displaced. The stub is shared by every
+  // method that only returns true, so a stub found at another index belongs
+  // to some other method, and the hook is refused.
+  const auto table = FindVtable(engine, "CServerSideClient");
+  if (!table) {
+    return std::unexpected(table.error());
+  }
+  constexpr std::string_view kReplySlot = "server-side-client.respond-cvar-value";
+  const auto slot = ResolveVirtualSlot(kReplySlot);
+  if (!slot) {
+    return std::unexpected(slot.error());
+  }
+  if (const auto recorded = FindVirtualSlot(kReplySlot)->index; *slot != recorded) {
+    return std::unexpected(
+        std::format("the reply slot's stub moved from {} to {}", recorded, *slot));
+  }
+
+  // Hook the class's table through a stand-in object that points at it.
+  void* object = reinterpret_cast<void*>(engine.base() + *table);
+  return VtableSlotHook::Install(&object, *slot, reinterpret_cast<void*>(&RespondThunk));
+}
 #endif
 
 }  // namespace
@@ -264,12 +336,7 @@ struct ClientConvarQueries::Impl {
   ConvarMailbox mailbox;
   std::optional<NativeUserMessages> sender;
   int32_t next_cookie = 1;
-  // engine is the engine's IVEngineServer2, whose net_info_slot returns a
-  // slot's INetChannelInfo; since_received_slot is that interface's
-  // GetTimeSinceLastReceived.
-  void* engine = nullptr;
-  size_t net_info_slot = 0;
-  size_t since_received_slot = 0;
+  NetChannels channels;
   // Restore the stub before releasing the mailbox the reader borrows.
   std::optional<ThunkOwner> owner;
 };
@@ -287,18 +354,15 @@ std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
     return std::unexpected("console variable queries are already installed");
   }
 
-  // Resolve the sender, the serializer and the server's client list.
+  // Resolve the sender, the serializer, the server's client list and the net
+  // channels.
   auto sender = NativeUserMessages::TryCreate();
   if (!sender) {
     return std::unexpected(sender.error());
   }
-  const auto messages = ResolveEngineInterface(L"networksystem.dll", "NetworkMessagesVersion001");
-  if (!messages) {
-    return std::unexpected(messages.error());
-  }
-  const auto serialize_slot = ResolveVirtualSlot("network-messages.serialize");
-  if (!serialize_slot) {
-    return std::unexpected(serialize_slot.error());
+  const auto serializer = ResolveSerializer();
+  if (!serializer) {
+    return std::unexpected(serializer.error());
   }
   const auto engine = MappedModuleImage::ForModule(L"engine2.dll");
   if (!engine) {
@@ -308,52 +372,21 @@ std::expected<ClientConvarQueries, std::string> ClientConvarQueries::Install() {
   if (!server) {
     return std::unexpected(server.error());
   }
-
-  // Resolve the reads that tell a stalled client from one that ignores us.
-  const auto engine_server = ResolveEngineInterface(L"engine2.dll", kEngineToServerVersion);
-  if (!engine_server) {
-    return std::unexpected(engine_server.error());
-  }
-  const auto net_info_slot = ResolveVirtualSlot("engine-server.player-net-info");
-  if (!net_info_slot) {
-    return std::unexpected(net_info_slot.error());
-  }
-  const auto since_received_slot = ResolveVirtualSlot("net-channel.time-since-last-received");
-  if (!since_received_slot) {
-    return std::unexpected(since_received_slot.error());
+  const auto channels = ResolveNetChannels();
+  if (!channels) {
+    return std::unexpected(channels.error());
   }
 
-  // The reply slot resolves only when its entry is the stub that returns
-  // true, so nothing else is ever displaced. The stub is shared by every
-  // method that only returns true, so a stub found at another index belongs
-  // to some other method, and the hook is refused.
-  const auto table = FindVtable(*engine, "CServerSideClient");
-  if (!table) {
-    return std::unexpected(table.error());
-  }
-  constexpr std::string_view kReplySlot = "server-side-client.respond-cvar-value";
-  const auto slot = ResolveVirtualSlot(kReplySlot);
-  if (!slot) {
-    return std::unexpected(slot.error());
-  }
-  if (const auto recorded = FindVirtualSlot(kReplySlot)->index; *slot != recorded) {
-    return std::unexpected(
-        std::format("the reply slot's stub moved from {} to {}", recorded, *slot));
-  }
-
-  // Hook the class's table through a stand-in object that points at it.
-  auto impl = std::make_unique<Impl>();
-  impl->sender.emplace(std::move(*sender));
-  impl->engine = *engine_server;
-  impl->net_info_slot = *net_info_slot;
-  impl->since_received_slot = *since_received_slot;
-  void* object = reinterpret_cast<void*>(engine->base() + *table);
-  auto hook = VtableSlotHook::Install(&object, *slot, reinterpret_cast<void*>(&RespondThunk));
+  // Hook the replies, and lend the thunk what it reads them with.
+  auto hook = HookReplies(*engine);
   if (!hook) {
     return std::unexpected(hook.error());
   }
-  g_messages = *messages;
-  g_serialize_slot = *serialize_slot;
+  auto impl = std::make_unique<Impl>();
+  impl->sender.emplace(std::move(*sender));
+  impl->channels = *channels;
+  g_messages = serializer->messages;
+  g_serialize_slot = serializer->slot;
   g_server = static_cast<void* const*>(*server);
   g_mailbox = &impl->mailbox;
   impl->owner.emplace(std::move(*hook), &ClearThunkState);
@@ -407,8 +440,7 @@ std::optional<ConvarOutcome> ClientConvarQueries::Take(int32_t cookie) {
     if (!generation) {
       return std::nullopt;
     }
-    return ConvarClient{*generation,
-                        IsSilent(impl.engine, impl.net_info_slot, impl.since_received_slot, slot)};
+    return ConvarClient{*generation, IsSilent(impl.channels, slot)};
   };
   return impl_->mailbox.Take(cookie, std::chrono::steady_clock::now(), client_of);
 }
