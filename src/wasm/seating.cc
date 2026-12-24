@@ -220,7 +220,7 @@ std::expected<void, std::string> Seating::SeatAssignedPlayer(int32_t slot, uint3
     return std::unexpected(selection.error());
   }
   if (team == gameinterop::kSpectatorTeam) {
-    return players_.Observer().SelectPlayer(slot, steam_id, generation, team, nullptr, **selection);
+    return players_.Observer().SelectPlayer(slot, steam_id, generation, team, {}, **selection);
   }
   auto seated =
       players_.Observer().SeatForChoice(slot, steam_id, generation, team, **selection, true);

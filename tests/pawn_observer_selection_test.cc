@@ -43,7 +43,7 @@ TEST(PawnObserver, PlayerSelectionStopsAfterTeamCallbackLosesConnection) {
 
   // Selection stops when the team change loses the connection.
   PawnObserver observer{HeroSeamsFor(fixture)};
-  const auto refused = observer.SelectPlayer(0, fixture.xuid, 7, 1, nullptr, calls);
+  const auto refused = observer.SelectPlayer(0, fixture.xuid, 7, 1, {}, calls);
   ASSERT_FALSE(refused);
   EXPECT_NE(refused.error().find("connection changed"), std::string::npos);
   EXPECT_EQ(observer_spawns, 0);
@@ -93,8 +93,8 @@ TEST(PawnObserver, SpectatorSelectionNeedsNoHeroAndDoesNotCreateCombatPawn) {
 
   // Selection waits for the pawn and spawns once.
   PawnObserver observer{HeroSeamsFor(fixture)};
-  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
-  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
+  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
+  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
   EXPECT_EQ(observer_spawns, 1);
   EXPECT_TRUE(play_states.empty());
 
@@ -109,15 +109,15 @@ TEST(PawnObserver, SpectatorSelectionNeedsNoHeroAndDoesNotCreateCombatPawn) {
   // exists, so a later request retries the active-state notification.
   const auto notify = table[28];
   table[28] = nullptr;
-  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
+  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
   int32_t pending_state = 0;
   std::memcpy(&pending_state, fixture.controller.data() + kPlayStateField, sizeof(pending_state));
   EXPECT_EQ(pending_state, awaiting_hero);
 
   // Restoring the engine's notification finishes the same camera exactly once.
   table[28] = notify;
-  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
-  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
+  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
+  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
   EXPECT_EQ(observer_spawns, 1);
 
   // Joining as an observer finishes assignment without a hero selection.
@@ -127,7 +127,7 @@ TEST(PawnObserver, SpectatorSelectionNeedsNoHeroAndDoesNotCreateCombatPawn) {
   EXPECT_EQ(play_state, 0);
 
   // Another player's identity is refused.
-  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid + 1, 3, 1, nullptr, calls));
+  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid + 1, 3, 1, {}, calls));
   EXPECT_EQ(observer_spawns, 1);
 }
 
@@ -206,7 +206,7 @@ TEST(PawnObserver, SpectatorSelectionReleasesTheHeroBeforeTheTeamChanges) {
   // the pawn unbound and removed, before the team changes and the observer
   // spawns.
   PawnObserver observer{HeroSeamsFor(fixture)};
-  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, nullptr, calls));
+  EXPECT_FALSE(observer.SelectPlayer(0, fixture.xuid, 3, 1, {}, calls));
   uint32_t released = 0;
   std::memcpy(&released, fixture.controller.data() + kHeroHandleField, sizeof(released));
   EXPECT_EQ(released, 0xffffffffu);
@@ -420,7 +420,7 @@ TEST(PawnObserver, HeroSelectionDoesNotTreatObserverPawnAsHeroPawn) {
 
   // Selection creates and selects the hero once.
   PawnObserver observer{HeroSeamsFor(fixture)};
-  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 2, &fixture, calls));
+  EXPECT_TRUE(observer.SelectPlayer(0, fixture.xuid, 3, 2, {&fixture, 13}, calls));
   EXPECT_EQ(created, 1);
   EXPECT_EQ(selected, 1);
 }
@@ -585,6 +585,8 @@ TEST(PawnObserver, RespawnUsesDeadHeroHandleAndRejectsStaleConnections) {
   fixture.image.SetIdentity(3, hero.data(), 8, 0);
   auto hero_handle = HandleOf(3, 8);
   std::memcpy(fixture.controller.data() + kHeroHandleField, &hero_handle, sizeof(hero_handle));
+  fixture.controller[kTeamField] = 3;
+  hero[kTeamField] = 3;
   PawnObserver observer{HeroSeamsFor(fixture)};
 
   // Respawning restores the hero's health.
@@ -598,13 +600,13 @@ TEST(PawnObserver, RespawnUsesDeadHeroHandleAndRejectsStaleConnections) {
   };
 
   // The wrong team respawns nothing.
-  EXPECT_FALSE(observer.RespawnPlayer(0, 2, respawn));
+  EXPECT_FALSE(observer.RespawnPlayer(0, 2, respawn, {}));
   EXPECT_EQ(respawned, 0);
 
   // The dead hero respawns once.
-  ASSERT_TRUE(observer.RespawnPlayer(0, 3, respawn));
+  ASSERT_TRUE(observer.RespawnPlayer(0, 3, respawn, {}));
   EXPECT_EQ(respawned, 1);
-  ASSERT_TRUE(observer.RespawnPlayer(0, 3, respawn));
+  ASSERT_TRUE(observer.RespawnPlayer(0, 3, respawn, {}));
   EXPECT_EQ(respawned, 1);
 
   // A dead placeholder pawn, which has no hero, is refused.
@@ -612,13 +614,204 @@ TEST(PawnObserver, RespawnUsesDeadHeroHandleAndRejectsStaleConnections) {
   const uint32_t no_hero = 0;
   std::memcpy(hero.data() + kHealthField, &dead, sizeof(dead));
   std::memcpy(hero.data() + kHeroField, &no_hero, sizeof(no_hero));
-  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn));
+  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn, {}));
   EXPECT_EQ(respawned, 1);
 
   // A stale hero handle is refused.
   hero_handle = HandleOf(3, 9);
   std::memcpy(fixture.controller.data() + kHeroHandleField, &hero_handle, sizeof(hero_handle));
-  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn));
+  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn, {}));
+  EXPECT_EQ(respawned, 1);
+}
+
+// HeroChange is a player whose game accepts or refuses heroes as it does: a
+// hero loads in a field of its own, and a change of team strips a hero.
+struct HeroChange {
+  static constexpr size_t kLoadingField = 0xc0;
+  static inline HeroChange* active = nullptr;
+
+  Fixture fixture;
+  Instance hero{};
+  std::array<void*, 106> table{};
+  void* table_ptr = table.data();
+  std::vector<std::string> steps;
+  bool refuse = false;
+
+  HeroChange(int player_team, int pawn_team, uint32_t spawned) {
+    // Seat the player on their hero pawn.
+    active = this;
+    fixture.occupied = true;
+    fixture.generation = 3;
+    fixture.controller[kTeamField] = static_cast<unsigned char>(player_team);
+    hero[kTeamField] = static_cast<unsigned char>(pawn_team);
+    Set(kHeroField, spawned);
+    fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
+    fixture.image.SetIdentity(3, hero.data(), 8, 0);
+    const auto handle = HandleOf(3, 8);
+    std::memcpy(fixture.controller.data() + kHeroHandleField, &handle, sizeof(handle));
+
+    // The controller's team change strips the hero of the pawn it moves.
+    table[105] = reinterpret_cast<void*>(+[](void* controller, int team) {
+      active->steps.push_back("team:" + std::to_string(team));
+      static_cast<unsigned char*>(controller)[kTeamField] = static_cast<unsigned char>(team);
+      active->hero[kTeamField] = static_cast<unsigned char>(team);
+      active->Strip();
+    });
+    std::memcpy(fixture.controller.data(), &table_ptr, sizeof(table_ptr));
+  }
+
+  ~HeroChange() { active = nullptr; }
+
+  void Set(size_t field, uint32_t value) {
+    std::memcpy(hero.data() + field, &value, sizeof(value));
+  }
+
+  uint32_t Get(size_t field) const {
+    uint32_t value = 0;
+    std::memcpy(&value, hero.data() + field, sizeof(value));
+    return value;
+  }
+
+  // Strip clears both heroes of a pawn whose hero has spawned, and no other.
+  void Strip() {
+    if (Get(kHeroField)) {
+      Set(kHeroField, 0);
+      Set(kLoadingField, 0);
+    }
+  }
+
+  PawnObserver::Seams Seams() {
+    auto seams = HeroSeamsFor(fixture);
+    seams.layout = [layout = *seams.layout()]() -> std::expected<EntityLayout, std::string> {
+      auto with_loading = layout;
+      with_loading.loading_hero_id = kLoadingField;
+      return with_loading;
+    };
+    return seams;
+  }
+
+  static modlock::gameinterop::PlayerSelectionCalls Calls() {
+    modlock::gameinterop::PlayerSelectionCalls calls;
+    calls.create_pawn = +[](void*, int) -> void* {
+      return nullptr;
+    };
+    calls.select_hero = +[](void*, void* definition) {
+      // The game changes nothing for a hero it refuses or the pawn has.
+      const auto id = *static_cast<uint32_t*>(definition);
+      active->steps.push_back("hero:" + std::to_string(id));
+      if (active->refuse || id == active->Get(kHeroField) || id == active->Get(kLoadingField)) {
+        return;
+      }
+      active->Strip();
+      active->Set(kLoadingField, id);
+    };
+    calls.change_pawn_team = +[](void* pawn, int team) {
+      active->steps.push_back("pawn:" + std::to_string(team));
+      static_cast<unsigned char*>(pawn)[kTeamField] = static_cast<unsigned char>(team);
+      active->Strip();
+    };
+    return calls;
+  }
+};
+
+TEST(PawnObserver, RefusedHeroKeepsThePlayersHeroAndTeam) {
+  // A player stands on hero 1, and the game refuses hero 13 on the other team.
+  uint32_t definition = 13;
+  HeroChange change{2, 2, 1};
+  change.refuse = true;
+  PawnObserver observer{change.Seams()};
+  const auto refused =
+      observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13}, HeroChange::Calls());
+  ASSERT_FALSE(refused);
+  EXPECT_NE(refused.error().find("refused"), std::string::npos);
+
+  // Nothing about the player changed.
+  EXPECT_EQ(change.Get(kHeroField), 1u);
+  EXPECT_EQ(change.fixture.controller[kTeamField], 2);
+  EXPECT_EQ(change.steps, (std::vector<std::string>{"hero:13"}));
+
+  // A refusal on the player's own team is an error too.
+  EXPECT_FALSE(
+      observer.SelectPlayer(0, change.fixture.xuid, 3, 2, {&definition, 13}, HeroChange::Calls()));
+  EXPECT_EQ(change.Get(kHeroField), 1u);
+}
+
+TEST(PawnObserver, HeroSelectionLeavesAHeroOnTheWantedTeam) {
+  // Another hero on the other team loads through the team change.
+  uint32_t definition = 13;
+  {
+    HeroChange change{2, 2, 1};
+    PawnObserver observer{change.Seams()};
+    ASSERT_TRUE(observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13},
+                                      HeroChange::Calls()));
+    EXPECT_EQ(change.Get(HeroChange::kLoadingField), 13u);
+    EXPECT_EQ(change.hero[kTeamField], 3);
+  }
+
+  // The team change strips the same hero, which is selected again.
+  {
+    HeroChange change{2, 2, 13};
+    PawnObserver observer{change.Seams()};
+    ASSERT_TRUE(observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13},
+                                      HeroChange::Calls()));
+    EXPECT_EQ(change.Get(HeroChange::kLoadingField), 13u);
+    EXPECT_EQ(change.steps, (std::vector<std::string>{"hero:13", "team:3", "hero:13"}));
+  }
+
+  // A pawn the controller's change missed joins the team before its hero.
+  {
+    HeroChange change{2, 0, 0};
+    PawnObserver observer{change.Seams()};
+    ASSERT_TRUE(observer.SelectPlayer(0, change.fixture.xuid, 3, 2, {&definition, 13},
+                                      HeroChange::Calls()));
+    EXPECT_EQ(change.hero[kTeamField], 2);
+    EXPECT_EQ(change.Get(HeroChange::kLoadingField), 13u);
+    EXPECT_EQ(change.steps, (std::vector<std::string>{"pawn:2", "hero:13"}));
+  }
+}
+
+TEST(PawnObserver, RespawnWaitsForTheHeroAndJoinsItsTeam) {
+  static int respawned = 0;
+  respawned = 0;
+  const auto respawn = +[](void* pawn, bool) {
+    EXPECT_EQ(static_cast<unsigned char*>(pawn)[kTeamField], 2);
+    ++respawned;
+  };
+
+  // The move keeps the hero while the controller's teardown flag is clear.
+  constexpr size_t flag = 0xf0;
+  const modlock::gameinterop::ChangeTeamKeepingHero change_team{
+      .controller = +[](void*, int) { ADD_FAILURE() << "the controller moved"; },
+      .pawn =
+          +[](void* pawn, int team) {
+            EXPECT_EQ(HeroChange::active->fixture.controller[flag], 0);
+            static_cast<unsigned char*>(pawn)[kTeamField] = static_cast<unsigned char>(team);
+          },
+      .keep_hero = flag,
+  };
+
+  // A hero that still loads is refused.
+  HeroChange change{2, 0, 0};
+  change.fixture.controller[flag] = 1;
+  change.Set(HeroChange::kLoadingField, 13);
+  PawnObserver observer{change.Seams()};
+  const auto loading = observer.RespawnPlayer(0, 3, respawn, change_team);
+  ASSERT_FALSE(loading);
+  EXPECT_NE(loading.error().find("loading"), std::string::npos);
+
+  // Once spawned, it joins its player's team and respawns with its hero.
+  change.Set(HeroChange::kLoadingField, 0);
+  change.Set(kHeroField, 13);
+  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn, {}));
+  EXPECT_EQ(respawned, 0);
+  ASSERT_TRUE(observer.RespawnPlayer(0, 3, respawn, change_team));
+  EXPECT_EQ(respawned, 1);
+  EXPECT_EQ(change.Get(kHeroField), 13u);
+  EXPECT_EQ(change.fixture.controller[flag], 1);
+
+  // A player on no team has none to respawn on.
+  change.fixture.controller[kTeamField] = 0;
+  EXPECT_FALSE(observer.RespawnPlayer(0, 3, respawn, change_team));
   EXPECT_EQ(respawned, 1);
 }
 

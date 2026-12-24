@@ -1,17 +1,30 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "modlock/export.h"
 #include "modlock/gameinterop/hero_definitions.h"
 
 namespace modlock::gameinterop {
 
+// HeroChoice is the hero a player selects. A spectator selects none.
+struct HeroChoice {
+  // definition is the hero's native definition, borrowed for the call.
+  void* definition = nullptr;
+  // id is the hero ID the pawn holds once the game accepts the choice.
+  uint32_t id = 0;
+};
+
 // These calls mirror NativeHero and NativeCallbacks' connected-player paths.
 // Selection is separate from hero lookup and from client-less ghost creation.
 struct MODLOCK_API PlayerSelectionCalls {
   void* (*create_pawn)(void* controller, int team) = nullptr;
   void (*select_hero)(void* pawn, void* definition) = nullptr;
+  // change_pawn_team moves a hero pawn alone. The controller's own change
+  // moves only the player's active pawn, which can be another one. Selection
+  // works without it and leaves such a pawn on its team.
+  void (*change_pawn_team)(void* pawn, int team) = nullptr;
   void* (*spawn_observer)(void* controller) = nullptr;
   void (*set_pawn)(void* controller, void* pawn, bool retain_old_pawn_team,
                    bool copy_movement_state, bool allow_team_mismatch,
@@ -46,6 +59,9 @@ struct MODLOCK_API ChangeTeamKeepingHero {
   // Move runs both native transitions with hero teardown disabled. Calls are
   // synchronous and run on the engine thread, with no C++ exceptions.
   void Move(void* controller_entity, void* pawn_entity, int team) const;
+
+  // MovePawn runs the pawn's transition alone, for a controller already on team.
+  void MovePawn(void* controller_entity, void* pawn_entity, int team) const;
 };
 
 MODLOCK_API std::expected<ChangeTeamKeepingHero, std::string> ResolveChangeTeamKeepingHero(

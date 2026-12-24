@@ -105,6 +105,13 @@ class PawnObserver::PlayerJoin {
   // it. Until then it returns an error, and asking again waits.
   std::expected<void*, std::string> CreatePawn();
 
+  // SelectHero asks the game to give pawn the hero, and fails when the game
+  // refuses it.
+  std::expected<void, std::string> SelectHero(void* pawn, const HeroChoice& hero);
+
+  // HeldHero returns the ID of pawn's hero, or of the one loading for it.
+  uint32_t HeldHero(void* pawn) const;
+
   // FinishSpectator puts a new spectator in the state of a player who has
   // finished joining.
   std::expected<void, std::string> FinishSpectator();
@@ -250,6 +257,31 @@ std::expected<void*, std::string> PawnObserver::PlayerJoin::CreatePawn() {
   return pawn;
 }
 
+uint32_t PawnObserver::PlayerJoin::HeldHero(void* pawn) const {
+  const auto& layout = observer_.layout_;
+  const auto spawned = ReadAt<uint32_t>(pawn, layout.hero_id);
+  if (spawned || !layout.loading_hero_id) {
+    return spawned;
+  }
+  return ReadAt<uint32_t>(pawn, *layout.loading_hero_id);
+}
+
+std::expected<void, std::string> PawnObserver::PlayerJoin::SelectHero(void* pawn,
+                                                                      const HeroChoice& hero) {
+  // The game takes the old hero and starts loading the new one in this call,
+  // or returns having changed nothing.
+  calls_.select_hero(pawn, hero.definition);
+  if (auto borrowed = Borrow(); !borrowed) {
+    return borrowed;
+  }
+
+  // Without the loading field an accepted hero reads as none until it spawns.
+  if (observer_.layout_.loading_hero_id && (Pawn() != pawn || HeldHero(pawn) != hero.id)) {
+    return std::unexpected("the game refused that hero; another player may have it");
+  }
+  return {};
+}
+
 std::expected<void, std::string> PawnObserver::PlayerJoin::FinishSpectator() {
   // Leaving the initial awaiting-assignment state keeps the client's picker
   // input active, so the observer can move but the mouse cannot turn its
@@ -282,12 +314,12 @@ std::expected<void, std::string> PawnObserver::PlayerJoin::AwaitHero() {
 
 std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64_t steam_id,
                                                             uint32_t generation, int32_t team,
-                                                            void* definition,
+                                                            const HeroChoice& hero,
                                                             const PlayerSelectionCalls& calls) {
   // Check the request, the calls it makes and the layout.
   const bool spectating = team == kSpectatorTeam;
   const bool callable = spectating ? calls.spawn_observer && calls.set_pawn
-                                   : definition && calls.create_pawn && calls.select_hero;
+                                   : hero.definition && calls.create_pawn && calls.select_hero;
   if (!IsPlayerSlot(slot) || !steam_id || (!spectating && !IsPlayingTeam(team)) || !callable ||
       !seams_.slot_state || !seams_.entity_system) {
     return std::unexpected("player selection unavailable");
@@ -315,6 +347,13 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
       if (auto left = join.LeaveHero(); !left) {
         return left;
       }
+    } else if (void* standing = join.Pawn(); standing && join.HeldHero(standing)) {
+      // The team change strips the hero, so ask for the new one while a
+      // refusal still costs the player nothing. A client whose hero has no ID
+      // left closes.
+      if (auto accepted = join.SelectHero(standing, hero); !accepted) {
+        return accepted;
+      }
     }
     if (auto changed = join.ChangeTeam(); !changed) {
       return changed;
@@ -332,16 +371,26 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
   }
   pending_selections_.erase(slot);
 
-  // Select the hero, then confirm the player is unchanged.
-  if (!spectating) {
-    calls.select_hero(pawn, definition);
-  }
-  if (auto borrowed = join.Borrow(); !borrowed) {
-    return borrowed;
+  // A spectator has finished joining without selecting a hero.
+  if (spectating) {
+    if (auto borrowed = join.Borrow(); !borrowed) {
+      return borrowed;
+    }
+    return join.FinishSpectator();
   }
 
-  // A spectator has finished joining without selecting a hero.
-  return spectating ? join.FinishSpectator() : std::expected<void, std::string>{};
+  // Bring a pawn the controller's change missed to the team, or the hero would
+  // spawn on none. The move can strip a hero, so the selection follows it.
+  if (static_cast<unsigned char*>(pawn)[layout_.team] != team && calls.change_pawn_team) {
+    calls.change_pawn_team(pawn, team);
+    if (auto borrowed = join.Borrow(); !borrowed) {
+      return borrowed;
+    }
+    if (join.Pawn() != pawn) {
+      return std::unexpected("player pawn changed during selection");
+    }
+  }
+  return join.SelectHero(pawn, hero);
 }
 
 std::expected<bool, std::string> PawnObserver::SeatForChoice(int32_t slot, uint64_t steam_id,

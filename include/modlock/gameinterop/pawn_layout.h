@@ -73,6 +73,9 @@ struct EntityLayout {
   size_t abs_origin = 0;
   std::optional<MovementLayout> movement;
   size_t hero_id = 0;
+  // Optional m_loadingHero of the same component: the hero the game has
+  // accepted for the pawn and still spawns. It moves to hero_id once spawned.
+  std::optional<size_t> loading_hero_id;
   size_t team = 0;
   size_t health = 0;
   size_t max_health = 0;

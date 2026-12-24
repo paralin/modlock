@@ -39,8 +39,9 @@ std::optional<uint8_t> PawnObserver::ControllerTeam(int32_t slot) {
   return current->first[layout_.team];
 }
 
-std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint32_t generation,
-                                                             RespawnPawn respawn) {
+std::expected<void, std::string> PawnObserver::RespawnPlayer(
+    int32_t slot, uint32_t generation, RespawnPawn respawn,
+    const ChangeTeamKeepingHero& change_team) {
   // Check the request and the connection.
   if (!IsPlayerSlot(slot) || !respawn || !seams_.slot_state || !seams_.entity_system) {
     return std::unexpected("native player respawn unavailable");
@@ -66,11 +67,25 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
   // been given one; respawning it only prints "unknown respawned" and leaves
   // it without a hero.
   if (ReadAt<uint32_t>(pawn, layout_.hero_id) == 0) {
-    return std::unexpected("player has no hero to respawn; select one first");
+    const bool loading =
+        layout_.loading_hero_id && ReadAt<uint32_t>(pawn, *layout_.loading_hero_id) != 0;
+    return std::unexpected(loading ? "player's hero is still loading"
+                                   : "player has no hero to respawn; select one first");
   }
 
-  // Respawn a dead hero.
+  // Respawn a dead hero on its player's team. A controller's team change
+  // reaches only the active pawn, so the hero can still be on another one.
   if (ReadAt<int32_t>(pawn, layout_.health) <= 0) {
+    const uint8_t team = controller[layout_.team];
+    if (!IsPlayingTeam(team)) {
+      return std::unexpected("player is on no team to respawn on");
+    }
+    if (ReadAt<uint8_t>(pawn, layout_.team) != team) {
+      if (!change_team) {
+        return std::unexpected("player's hero is on another team, and moving it is unavailable");
+      }
+      change_team.MovePawn(controller, pawn, team);
+    }
     std::fprintf(stderr,
                  "[modlock] player respawn requested: slot=%d generation=%u hero_handle=%u\n", slot,
                  generation, handle);

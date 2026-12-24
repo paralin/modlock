@@ -1321,7 +1321,10 @@ func (p Player) HandedOff() (string, error) {
 // SelectHero assigns a hero to the player on team 2 or 3 and returns its
 // Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
 // via the game's Change Hero UI, calls during the ~5-second transition fail
-// so the player's pick takes precedence.
+// so the player's pick takes precedence. It also fails when the game refuses
+// the hero, such as one another player has while
+// citadel_allow_duplicate_heroes is off, and the player keeps their hero and
+// team.
 func (p Player) SelectHero(hero any, team int32) (uint32, error) {
 	request := &playerspb.SelectHeroRequest{Player: p.Slot(), Team: team}
 	switch hero := hero.(type) {
@@ -1413,7 +1416,7 @@ func (p Player) Unwatch() error {
 }
 
 // Respawn revives the player's dead hero. A pawn with hero 0 has no hero to
-// revive; the call fails until SelectHero gives it one.
+// revive; the call fails until SelectHero gives it one and that hero loads.
 func (p Player) Respawn() error {
 	return invoke("Respawn", &playerspb.PlayerRequest{Player: p.Slot()}, nil)
 }

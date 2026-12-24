@@ -112,9 +112,10 @@ std::expected<players::HeroResponse, std::string> Heroes::SelectHero(
     response.set_hero(*arriving);
     return response;
   }
-  auto selected = players_.Observer().SelectPlayer(request.player(), state.xuid, state.generation,
-                                                   request.team(), hero->native_definition_pointer,
-                                                   **selection);
+  auto selected = players_.Observer().SelectPlayer(
+      request.player(), state.xuid, state.generation, request.team(),
+      {.definition = hero->native_definition_pointer, .id = static_cast<uint32_t>(hero->id)},
+      **selection);
   if (!selected) {
     return std::unexpected(selected.error());
   }
@@ -135,7 +136,12 @@ std::expected<void, std::string> Heroes::Respawn(const players::PlayerRequest& r
   if (!sample) {
     return std::unexpected(sample.error());
   }
-  return players_.Observer().RespawnPlayer(request.player(), sample->session_generation, *respawn);
+
+  // Without the team change a hero on its player's team still respawns.
+  const auto change_team = services_.ChangeTeam();
+  return players_.Observer().RespawnPlayer(
+      request.player(), sample->session_generation, *respawn,
+      change_team.value_or(gameinterop::ChangeTeamKeepingHero{}));
 }
 
 std::expected<void, std::string> Heroes::ChangeTeam(const players::ChangeTeamRequest& request) {

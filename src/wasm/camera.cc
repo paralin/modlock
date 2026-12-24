@@ -95,7 +95,7 @@ std::expected<void, std::string> Camera::Spectate(const players::PlayerRequest& 
 
   watched_.erase(request.player());
   auto selected = players_.Observer().SelectPlayer(request.player(), state.xuid, state.generation,
-                                                   1, nullptr, **selection);
+                                                   1, {}, **selection);
   if (!selected) {
     return selected;
   }
