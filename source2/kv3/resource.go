@@ -11,8 +11,8 @@ import (
 // inputs.
 func DecodeResource(data []byte, tag string) (any, error) {
 	// Bare KeyValues3 has no blocks.
-	if value, err := Decode(data); err == nil {
-		return value, nil
+	if value, err := Decode(data); err == nil || errors.Is(err, ErrLimit) {
+		return value, err
 	}
 	blocks, err := resource.Read(data)
 	if err != nil {
@@ -33,8 +33,8 @@ func DecodeResource(data []byte, tag string) (any, error) {
 		if block.Tag == "RED2" {
 			continue
 		}
-		if value, err := Decode(block.Data); err == nil {
-			return value, nil
+		if value, err := Decode(block.Data); err == nil || errors.Is(err, ErrLimit) {
+			return value, err
 		}
 	}
 	if block, ok := resource.Find(blocks, "RED2"); ok {

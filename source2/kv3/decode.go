@@ -2,7 +2,7 @@
 // the format Source 2 compiled resources store their data in.
 //
 // Decode accepts untrusted input: malformed data returns an error and
-// never panics, and a value budget bounds the work one buffer can demand.
+// never panics, and a Limit bounds the memory and work it can demand.
 package kv3
 
 import (
@@ -31,22 +31,8 @@ const headerSize = 120
 // end is the marker that follows the types of a KeyValues3 buffer.
 const end = 0xffeedd00
 
-// maxWindow bounds the Zstandard window a buffer may ask for beyond its own
-// size.
-const maxWindow = 1 << 27
-
 // maxDepth bounds how deeply values may nest.
 const maxDepth = 256
-
-// maxValues bounds how many values that cost no bytes, such as a typed
-// array of empty values, one buffer may hold, so a short input cannot claim
-// unbounded work.
-const maxValues = 1 << 22
-
-// valueBudget is how many values data of the given unpacked size may hold:
-// maxValues that cost no bytes, plus one for each byte, since every other
-// value reads at least one. A map's physics block holds tens of millions.
-func valueBudget(unpacked int) int { return maxValues + unpacked }
 
 // Compression methods named by the header.
 const (
@@ -76,13 +62,21 @@ func (b Blob) MarshalJSON() ([]byte, error) {
 	return []byte(strconv.Itoa(b.Size)), nil
 }
 
-// Decode reads binary KeyValues3 data. Objects decode as map[string]any and
-// arrays as []any; the scalars as nil, bool, int64, uint64, float64, string
-// and Blob. Flags are dropped.
+// Decode reads binary KeyValues3 data, taking up to DefaultLimit of memory.
+// Data from someone the caller does not trust needs a smaller Limit of its own.
 func Decode(data []byte) (any, error) {
+	limit := DefaultLimit
+	return limit.Decode(data)
+}
+
+// Decode reads binary KeyValues3 data, or returns ErrLimit when it needs more
+// memory than l has left. Objects decode as map[string]any and arrays as
+// []any; the scalars as nil, bool, int64, uint64, float64, string and Blob.
+// Flags are dropped. Blobs and data stored uncompressed alias data.
+func (l *Limit) Decode(data []byte) (any, error) {
 	// Check the format.
 	if len(data) >= 4 && binary.LittleEndian.Uint32(data) == magic4 {
-		return decode4(data)
+		return l.decode4(data)
 	}
 	if len(data) < headerSize {
 		return nil, errTruncated
@@ -111,30 +105,26 @@ func Decode(data []byte) (any, error) {
 	if packed1 < 0 || packed2 < 0 || headerSize+packed1+packed2 > len(data) {
 		return nil, errTruncated
 	}
-	first, err := unpack(compression, data[headerSize:headerSize+packed1], size1)
+	first, err := l.unpack(compression, data[headerSize:headerSize+packed1], size1)
 	if err != nil {
 		return nil, err
 	}
-	second, err := unpack(compression, data[headerSize+packed1:headerSize+packed1+packed2], size2)
+	second, err := l.unpack(compression, data[headerSize+packed1:headerSize+packed1+packed2], size2)
 	if err != nil {
 		return nil, err
 	}
 
 	// The first buffer holds the auxiliary lanes, whose 1-byte lane starts
 	// with the strings and whose 4-byte lane starts with their count.
-	d := &decoder{budget: valueBudget(len(first) + len(second))}
+	d := &decoder{limit: l}
 	auxiliary, _, ok := lanes(first, 0, counts1)
 	if !ok {
 		return nil, errTruncated
 	}
 	d.current = &auxiliary
-	stringCount := int(int32(d.u32()))
-	for len(d.strings) < stringCount {
-		text, ok := d.cstring()
-		if !ok {
-			return nil, errTruncated
-		}
-		d.strings = append(d.strings, text)
+	d.readStrings(int(int32(d.u32())))
+	if d.err != nil {
+		return nil, d.err
 	}
 
 	// The second buffer starts with the object sizes and the main lanes.
@@ -161,7 +151,10 @@ func Decode(data []byte) (any, error) {
 	// The blobs' bytes follow both buffers; an LZ4 payload's block sizes
 	// follow the end marker.
 	if blobs > 0 {
-		d.payload = blobPayload(compression, data[headerSize+packed1+packed2:], blobSize, frame, second[endAt+4:])
+		d.payload, err = l.blobPayload(compression, data[headerSize+packed1+packed2:], blobSize, frame, second[endAt+4:])
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Read the root value from the main lanes.
@@ -177,7 +170,7 @@ func Decode(data []byte) (any, error) {
 // game still use. Its one buffer holds the lanes, then the strings and the
 // types, whose length together the header names, then the blob sizes and the
 // end marker; an object's size is the next value of its 4-byte lane.
-func decode4(data []byte) (any, error) {
+func (l *Limit) decode4(data []byte) (any, error) {
 	// Read the compression, the lane counts and the buffer's sizes.
 	if len(data) < header4Size {
 		return nil, errTruncated
@@ -194,7 +187,7 @@ func decode4(data []byte) (any, error) {
 	if compression == compressionNone {
 		packed = size
 	}
-	if packed < 0 || header4Size+packed > len(data) {
+	if size < 0 || packed < 0 || header4Size+packed > len(data) {
 		return nil, errTruncated
 	}
 	// A Zstandard frame holds the blobs' bytes right after the buffer.
@@ -202,7 +195,7 @@ func decode4(data []byte) (any, error) {
 	if compression == compressionZstd && blobSize > 0 {
 		whole += blobSize
 	}
-	buffer, err := unpack(compression, data[header4Size:header4Size+packed], whole)
+	buffer, err := l.unpack(compression, data[header4Size:header4Size+packed], whole)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +203,7 @@ func decode4(data []byte) (any, error) {
 
 	// The 4-byte lane starts with the string count, and the strings follow
 	// the lanes at an 8-byte boundary, even when the 8-byte lane is empty.
-	d := &decoder{budget: valueBudget(len(buffer) + len(payload)), inlineObjects: true}
+	d := &decoder{limit: l, inlineObjects: true}
 	main, stringsAt, ok := lanes(buffer, 0, counts)
 	stringsAt = (stringsAt + 7) / 8 * 8
 	if !ok || stringsAt > len(buffer) {
@@ -220,12 +213,9 @@ func decode4(data []byte) (any, error) {
 	stringCount := int(int32(d.u32()))
 	rest := [4][]byte{buffer[stringsAt:]}
 	d.current = &rest
-	for len(d.strings) < stringCount {
-		text, ok := d.cstring()
-		if !ok {
-			return nil, errTruncated
-		}
-		d.strings = append(d.strings, text)
+	d.readStrings(stringCount)
+	if d.err != nil {
+		return nil, d.err
 	}
 
 	// The types fill the rest of the tail, then the blob sizes and the end
@@ -244,7 +234,10 @@ func decode4(data []byte) (any, error) {
 	// Otherwise the blobs' bytes follow the buffer, as in version 5.
 	d.payload = payload
 	if blobs > 0 && compression != compressionZstd {
-		d.payload = blobPayload(compression, data[header4Size+packed:], blobSize, frame, buffer[endAt+4:])
+		d.payload, err = l.blobPayload(compression, data[header4Size+packed:], blobSize, frame, buffer[endAt+4:])
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Read the root value; version 4 has no auxiliary lanes.
@@ -261,24 +254,30 @@ func decode4(data []byte) (any, error) {
 // LZ4 blocks of at most frame bytes each whose packed sizes are the 2-byte
 // entries of chunks. Each LZ4 block may refer back into the bytes before it.
 // It returns nil when the payload cannot be read, so the blobs keep only
-// their sizes.
-func blobPayload(compression int, packed []byte, size, frame int, chunks []byte) []byte {
+// their sizes, and ErrLimit when the payload is past the limit.
+func (l *Limit) blobPayload(compression int, packed []byte, size, frame int, chunks []byte) ([]byte, error) {
 	// Stored and Zstandard payloads unpack like a buffer.
 	if len(packed) >= 4 && binary.LittleEndian.Uint32(packed[len(packed)-4:]) == end {
 		packed = packed[:len(packed)-4]
 	}
 	if compression != compressionLZ4 {
-		out, err := unpack(compression, packed, size)
-		if err != nil || len(out) < size {
-			return nil
+		out, err := l.unpack(compression, packed, size)
+		if errors.Is(err, ErrLimit) {
+			return nil, err
 		}
-		return out[:size]
+		if err != nil || len(out) < size {
+			return nil, nil
+		}
+		return out[:size], nil
 	}
 
 	// LZ4 blocks follow one another, each decoded with up to 64 KiB of the
 	// bytes before it as its dictionary.
-	if size < 0 || size > 1<<30 {
-		return nil
+	if size < 0 {
+		return nil, nil
+	}
+	if err := l.charge(size, 1); err != nil {
+		return nil, err
 	}
 	if frame <= 0 {
 		frame = size
@@ -287,30 +286,36 @@ func blobPayload(compression int, packed []byte, size, frame int, chunks []byte)
 	for ; len(chunks) >= 2; chunks = chunks[2:] {
 		n := int(binary.LittleEndian.Uint16(chunks))
 		if n > len(packed) {
-			return nil
+			return nil, nil
 		}
 		dict := out[max(0, len(out)-64<<10):]
 		got, err := lz4.UncompressBlockWithDict(packed[:n], out[len(out):min(size, len(out)+frame)], dict)
 		if err != nil {
-			return nil
+			return nil, nil
 		}
 		out, packed = out[:len(out)+got], packed[n:]
 	}
 	if len(out) != size {
-		return nil
+		return nil, nil
 	}
-	return out
+	return out, nil
 }
 
-// unpack decompresses one buffer into size bytes.
-func unpack(compression int, packed []byte, size int) ([]byte, error) {
+// unpack decompresses one buffer into size bytes, charging them first.
+func (l *Limit) unpack(compression int, packed []byte, size int) ([]byte, error) {
 	// An uncompressed buffer is its own bytes.
-	if size < 0 || size > 1<<30 {
+	if size < 0 {
 		return nil, errTruncated
 	}
-	switch compression {
-	case compressionNone:
+	if compression == compressionNone {
 		return packed, nil
+	}
+
+	// Any other unpacks into memory of its own.
+	if err := l.charge(size, 1); err != nil {
+		return nil, err
+	}
+	switch compression {
 	case compressionLZ4:
 		out := make([]byte, size)
 		n, err := lz4.UncompressBlock(packed, out)
@@ -322,9 +327,9 @@ func unpack(compression int, packed []byte, size int) ([]byte, error) {
 		}
 		return out, nil
 	case compressionZstd:
-		// The window may be larger than a small buffer, so the limit leaves
-		// room for it; the length check below still bounds the output.
-		decoder, err := zstd.NewReader(nil, zstd.WithDecoderMaxMemory(uint64(size)+maxWindow))
+		// The frame may claim any size and window, so the reader fills the
+		// charged buffer and grows no other.
+		decoder, err := zstd.NewReader(nil, zstd.WithDecodeAllCapLimit(true))
 		if err != nil {
 			return nil, err
 		}
