@@ -29,61 +29,35 @@ const gameArchive = "game"
 // maxSource is the most of a file's text a result carries.
 const maxSource = 256 << 10
 
-// maxInline is the most pictures a render returns in its result.
-const maxInline = 8
+// defaultListed is how many lines vpk_list returns by default.
+const defaultListed = 200
 
-// Render describes pictures to draw from the game's files. A zero number takes
-// the default of modlock studio render.
-type Render struct {
-	// Models names models by archive path or pattern, each drawn from every
-	// one of Views, which are NAME:YAW:PITCH, and from Turntable more.
-	Models    []string
-	Views     []string
-	Turntable int
-	// Size is the longer side of a model's picture.
-	Size int
-	// Tint colors the models, as six hexadecimal digits.
-	Tint string
-	// Map names a map to draw instead, from each of Poses, which are
-	// NAME:X:Y:Z:PITCH:YAW:ROLL with an optional :FOV.
-	Map   string
-	Poses []string
-	// Width and Height are the size of a map's picture.
-	Width, Height int
-	// Out is the directory that takes the pictures.
-	Out string
-}
-
-// Picture is one picture a render drew, or could not.
-type Picture struct {
-	// File is the picture's file.
-	File string `json:"file"`
-	// Subject is what it shows.
-	Subject string `json:"subject"`
-	// Missing are the parts the picture lacks, with why.
-	Missing []string `json:"missing,omitempty"`
-	// Error says why there is no picture, or is empty.
-	Error string `json:"error,omitempty"`
-}
+// defaultJSON is how many bytes of JSON kv3_read returns by default.
+const defaultJSON = 64 << 10
 
 // registerAssets adds the tools that read the game's files. They need neither
 // a server nor a client.
 func (t *Tools) registerAssets(server *mcp.Server) {
 	mcp.AddTool(server, mcp.Tool{
 		Name: "vpk_list", Title: "List game files", ReadOnly: true,
-		Description: "List what a Valve archive holds. By default it lists one directory of the installed game's own archive, with the number of files under each directory. With contains, it searches every path under that directory.",
+		Description: "List what a Valve archive holds. By default it lists one directory of the installed game's own archive, with the " +
+			"number of files under each directory. With contains, it searches every path under that directory.",
 	}, t.vpkList)
 	mcp.AddTool(server, mcp.Tool{
 		Name: "kv3_read", Title: "Read KeyValues3", ReadOnly: true,
-		Description: "Read the KeyValues3 data of a compiled resource as JSON, such as scripts/heroes.vdata_c or a .vmdl_c. Data too large to return comes back as an outline of its members, to read further with path.",
+		Description: "Read the KeyValues3 data of a compiled resource as JSON, such as scripts/heroes.vdata_c or a .vmdl_c. Data too " +
+			"large to return comes back as an outline of its members, to read further with path.",
 	}, t.kv3Read)
 	mcp.AddTool(server, mcp.Tool{
 		Name: "panorama_decompile", Title: "Decompile Panorama file", ReadOnly: true,
-		Description: "Return the source of a compiled Panorama file: XML for a layout (.vxml_c), CSS for a style sheet (.vcss_c), or JavaScript for a script (.vjs_c).",
+		Description: "Return the source of a compiled Panorama file: XML for a layout (.vxml_c), CSS for a style sheet (.vcss_c), or " +
+			"JavaScript for a script (.vjs_c).",
 	}, t.panoramaDecompile)
 	mcp.AddTool(server, mcp.Tool{
 		Name: "studio_render", Title: "Render model or map",
-		Description: "Draw models from the installed game with a transparent background, or a map from cameras inside it, without running the game. Returns the pictures, or saves them as PNG files when given a directory. Needs Chromium or Chrome. A model takes seconds; a large map can take minutes and needs a GPU.",
+		Description: "Draw models from the installed game with a transparent background, or a map from cameras inside it, without " +
+			"running the game. Returns the pictures, or saves them as PNG files when given a directory. Needs Chromium or " +
+			"Chrome. A model takes seconds; a large map can take minutes and needs a GPU.",
 	}, t.studioRender)
 }
 
@@ -102,17 +76,22 @@ func (t *Tools) archivePath(name string) (string, error) {
 // archives keeps the archive the tools read last, since the game's lists far
 // more files than a call reads.
 type archives struct {
+	// mu guards the fields below.
 	mu sync.Mutex
-	// path, size and modified identify the file it was read from.
-	path     string
-	size     int64
+	// path is the file the archive was read from.
+	path string
+	// size was the file's size then.
+	size int64
+	// modified was when the file changed last.
 	modified time.Time
-	archive  *vpk.Archive
+	// archive is what the file held, or nil before the first.
+	archive *vpk.Archive
 }
 
 // open returns the archive at path, reading it again only when the file
 // changed or another was opened since.
 func (a *archives) open(path string) (*vpk.Archive, error) {
+	// Keep the archive while its file is the same.
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -122,6 +101,8 @@ func (a *archives) open(path string) (*vpk.Archive, error) {
 	if a.archive != nil && a.path == path && a.size == info.Size() && a.modified.Equal(info.ModTime()) {
 		return a.archive, nil
 	}
+
+	// Read the file.
 	archive, err := vpk.OpenArchive(path)
 	if err != nil {
 		return nil, err
@@ -132,9 +113,12 @@ func (a *archives) open(path string) (*vpk.Archive, error) {
 
 // readAsset reads a file from inside an archive, or from disk without one.
 func (t *Tools) readAsset(file, archive string) ([]byte, error) {
+	// Without an archive the file is on disk.
 	if archive == "" {
 		return os.ReadFile(file)
 	}
+
+	// Read it from the archive.
 	path, err := t.archivePath(archive)
 	if err != nil {
 		return nil, err
@@ -148,10 +132,15 @@ func (t *Tools) readAsset(file, archive string) ([]byte, error) {
 
 // vpkArgs are vpk_list's arguments.
 type vpkArgs struct {
-	Archive  string `json:"archive,omitempty" doc:"The archive's file, or game for the installed game's own, which is the default. A map is an archive of its own, in the maps directory beside it."`
-	Path     string `json:"path,omitempty" doc:"The directory inside the archive, such as panorama/layout. Default: the root."`
+	// Archive is the archive's file, or empty or gameArchive for the game's
+	// own.
+	Archive string `json:"archive,omitempty" doc:"The archive's file, or game for the installed game's own, which is the default. A map is an archive of its own, in the maps directory beside it."`
+	// Path is the directory inside the archive, or empty for the root.
+	Path string `json:"path,omitempty" doc:"The directory inside the archive, such as panorama/layout. Default: the root."`
+	// Contains is text to search every path under Path for, or empty.
 	Contains string `json:"contains,omitempty" doc:"List every file under path whose path holds this text."`
-	Limit    int    `json:"limit,omitempty" min:"1" max:"5000" doc:"The most lines to return. Default: 200."`
+	// Limit is the most lines to return, or zero for defaultListed.
+	Limit int `json:"limit,omitempty" min:"1" max:"5000" doc:"The most lines to return. Default: 200."`
 }
 
 // vpkList lists an archive's directory, or the files a search finds.
@@ -166,10 +155,24 @@ func (t *Tools) vpkList(_ context.Context, args vpkArgs) (*mcp.Result, error) {
 		return nil, err
 	}
 
+	// List what is there, up to the limit.
+	lines := listing(archive, strings.Trim(strings.ToLower(filepath.ToSlash(args.Path)), "/"), strings.ToLower(filepath.ToSlash(args.Contains)))
+	if len(lines) == 0 {
+		return nil, errors.Errorf("%s holds no such files", path)
+	}
+	limit := cmp.Or(args.Limit, defaultListed)
+	if left := len(lines) - limit; left > 0 {
+		lines = append(lines[:limit], fmt.Sprintf("(%d more; narrow it with path or contains, or raise limit)", left))
+	}
+	return mcp.Text(path + "\n" + strings.Join(lines, "\n")), nil
+}
+
+// listing describes the directories and then the files in the directory under,
+// one line each. With contains, it describes every file below under whose path
+// holds that text instead.
+func listing(archive *vpk.Archive, under, contains string) []string {
 	// Keep the files under the directory, counting those in each one inside
 	// it unless this is a search.
-	under := strings.Trim(strings.ToLower(filepath.ToSlash(args.Path)), "/")
-	contains := strings.ToLower(filepath.ToSlash(args.Contains))
 	directories := map[string]int{}
 	var files []string
 	for _, name := range archive.Names() {
@@ -196,30 +199,29 @@ func (t *Tools) vpkList(_ context.Context, args vpkArgs) (*mcp.Result, error) {
 	for _, name := range slices.Sorted(maps.Keys(directories)) {
 		lines = append(lines, fmt.Sprintf("%10s  %s/", strconv.Itoa(directories[name])+" files", name))
 	}
-	lines = append(lines, files...)
-	if len(lines) == 0 {
-		return nil, errors.Errorf("%s holds no such files", path)
-	}
-	limit := cmp.Or(args.Limit, 200)
-	if left := len(lines) - limit; left > 0 {
-		lines = append(lines[:limit], fmt.Sprintf("(%d more; narrow it with path or contains, or raise limit)", left))
-	}
-	return mcp.Text(path + "\n" + strings.Join(lines, "\n")), nil
+	return append(lines, files...)
 }
 
 // assetArgs name a compiled file.
 type assetArgs struct {
-	File    string `json:"file" doc:"The file: a path inside the archive when one is given, or else on disk."`
+	// File is the path in the archive, or on disk without one.
+	File string `json:"file" doc:"The file: a path inside the archive when one is given, or else on disk."`
+	// Archive is the archive's file, gameArchive, or empty.
 	Archive string `json:"archive,omitempty" doc:"The archive to read it from, or game for the installed game's own."`
 }
 
 // kv3Args are kv3_read's arguments.
 type kv3Args struct {
-	File     string   `json:"file" doc:"The file: a path inside the archive when one is given, or else on disk."`
-	Archive  string   `json:"archive,omitempty" doc:"The archive to read it from, or game for the installed game's own."`
-	Block    string   `json:"block,omitempty" doc:"The resource's block to read, such as DATA or RED2. Default: the first that holds KeyValues3."`
-	Path     []string `json:"path,omitempty" doc:"The member to read, as the names and list positions that lead to it, such as [\"hero_inferno\", \"m_mapStartingStats\"]."`
-	MaxBytes int      `json:"max_bytes,omitempty" min:"1" max:"1048576" doc:"The most JSON to return before an outline takes its place. Default: 65536."`
+	// File is the path in the archive, or on disk without one.
+	File string `json:"file" doc:"The file: a path inside the archive when one is given, or else on disk."`
+	// Archive is the archive's file, gameArchive, or empty.
+	Archive string `json:"archive,omitempty" doc:"The archive to read it from, or game for the installed game's own."`
+	// Block is the block to read, or empty for the first that holds KeyValues3.
+	Block string `json:"block,omitempty" doc:"The resource's block to read, such as DATA or RED2. Default: the first that holds KeyValues3."`
+	// Path leads to the member to read by names and list positions.
+	Path []string `json:"path,omitempty" doc:"The member to read, as the names and list positions that lead to it, such as [\"hero_inferno\", \"m_mapStartingStats\"]."`
+	// MaxBytes is the most JSON to return, or zero for defaultJSON.
+	MaxBytes int `json:"max_bytes,omitempty" min:"1" max:"1048576" doc:"The most JSON to return before an outline takes its place. Default: 65536."`
 }
 
 // kv3Read reads a resource's KeyValues3.
@@ -231,15 +233,14 @@ func (t *Tools) kv3Read(_ context.Context, args kv3Args) (*mcp.Result, error) {
 	}
 	value, err := kv3.DecodeResource(data, args.Block)
 	if err != nil {
-		blocks, readErr := resource.Read(data)
-		if readErr != nil {
-			return nil, err
+		if blocks, readErr := resource.Read(data); readErr == nil {
+			tags := make([]string, len(blocks))
+			for i, block := range blocks {
+				tags[i] = block.Tag
+			}
+			err = errors.Wrap(err, "of the blocks "+strings.Join(tags, ", "))
 		}
-		tags := make([]string, len(blocks))
-		for i, block := range blocks {
-			tags[i] = block.Tag
-		}
-		return nil, errors.Wrap(err, "of the blocks "+strings.Join(tags, ", "))
+		return nil, err
 	}
 
 	// Walk to the member asked for.
@@ -256,7 +257,7 @@ func (t *Tools) kv3Read(_ context.Context, args kv3Args) (*mcp.Result, error) {
 	if err := encoder.Encode(value); err != nil {
 		return nil, errors.Wrap(err, "encode the data as JSON")
 	}
-	limit := cmp.Or(args.MaxBytes, 64<<10)
+	limit := cmp.Or(args.MaxBytes, defaultJSON)
 	if text.Len() <= limit {
 		return mcp.Text(strings.TrimSpace(text.String())), nil
 	}
@@ -311,6 +312,7 @@ func outline(value any, limit int) string {
 
 // summary describes a value in a few words.
 func summary(value any) string {
+	// Count what a value with members holds.
 	switch value := value.(type) {
 	case map[string]any:
 		return fmt.Sprintf("map of %d", len(value))
@@ -319,6 +321,8 @@ func summary(value any) string {
 	case kv3.Blob:
 		return fmt.Sprintf("%d bytes", value.Size)
 	}
+
+	// Print any other, cut short.
 	text := fmt.Sprintf("%v", value)
 	if runes := []rune(text); len(runes) > 80 {
 		text = string(runes[:80]) + "..."
@@ -328,6 +332,7 @@ func summary(value any) string {
 
 // panoramaDecompile returns a compiled Panorama file's source.
 func (t *Tools) panoramaDecompile(_ context.Context, args assetArgs) (*mcp.Result, error) {
+	// Decompile it.
 	data, err := t.readAsset(args.File, args.Archive)
 	if err != nil {
 		return nil, err
@@ -336,81 +341,11 @@ func (t *Tools) panoramaDecompile(_ context.Context, args assetArgs) (*mcp.Resul
 	if err != nil {
 		return nil, err
 	}
+
+	// Return as much as a result takes.
 	if len(source) > maxSource {
 		return mcp.Text(string(source[:maxSource])).AddText(fmt.Sprintf(
 			"the source is %d bytes, and this is the first %d; write all of it with modlock panorama decompile", len(source), maxSource)), nil
 	}
 	return mcp.Text(string(source)), nil
-}
-
-// renderArgs are studio_render's arguments.
-type renderArgs struct {
-	Models    []string `json:"models,omitempty" doc:"Models by path in the game's archive, or a pattern such as models/props_street/*.vmdl_c, where * stops at a slash. NAME=MODEL names a model's pictures."`
-	Views     []string `json:"views,omitempty" doc:"Where to look at each model from, as NAME:YAW:PITCH in degrees. Yaw 0 looks at its front. Default: left:35:15 and right:-35:15."`
-	Turntable int      `json:"turntable,omitempty" min:"1" max:"360" doc:"Also draw this many views evenly around each model."`
-	Size      int      `json:"size,omitempty" min:"16" max:"8192" doc:"A model picture's longer side in pixels. Default: 1024."`
-	Tint      string   `json:"tint,omitempty" doc:"The models' color as six hexadecimal digits. Default: ffffff."`
-	Map       string   `json:"map,omitempty" doc:"Draw this map instead of models: an installed map's name, such as dl_midtown, or a map's .vpk file."`
-	Poses     []string `json:"poses,omitempty" doc:"The cameras in the map, as NAME:X:Y:Z:PITCH:YAW:ROLL with an optional :FOV, as client_camera reports them."`
-	Width     int      `json:"width,omitempty" min:"1" max:"8192" doc:"A map picture's width in pixels. Default: 1920."`
-	Height    int      `json:"height,omitempty" min:"1" max:"8192" doc:"A map picture's height in pixels. Default: 1080."`
-	Out       string   `json:"out,omitempty" doc:"The directory to save the pictures to, instead of returning them. Needed for more than 8."`
-}
-
-// studioRender draws pictures of the game's files.
-func (t *Tools) studioRender(ctx context.Context, args renderArgs) (*mcp.Result, error) {
-	// Draw one job at a time, since each fills the GPU.
-	end, err := t.render.take(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer end()
-	job := Render{
-		Models: args.Models, Views: args.Views, Turntable: args.Turntable, Size: args.Size, Tint: args.Tint,
-		Map: args.Map, Poses: args.Poses, Width: args.Width, Height: args.Height, Out: args.Out,
-	}
-
-	// Pictures to return pass through a directory of their own.
-	most := 0
-	if args.Out == "" {
-		if job.Out, err = os.MkdirTemp("", "modlock-pictures-"); err != nil {
-			return nil, err
-		}
-		defer os.RemoveAll(job.Out)
-		most = maxInline
-	}
-	pictures, err := t.config.Render(ctx, job, most)
-	if err != nil {
-		return nil, err
-	}
-
-	// Describe them, then attach those not saved.
-	failed := slices.ContainsFunc(pictures, func(p Picture) bool { return p.Error != "" })
-	if args.Out != "" {
-		result, err := mcp.JSON(pictures)
-		if err == nil {
-			result.IsError = failed
-		}
-		return result, err
-	}
-	files := make([]string, len(pictures))
-	for i := range pictures {
-		files[i], pictures[i].File = pictures[i].File, filepath.Base(pictures[i].File)
-	}
-	result, err := mcp.JSON(pictures)
-	if err != nil {
-		return nil, err
-	}
-	result.IsError = failed
-	for i, picture := range pictures {
-		if picture.Error != "" {
-			continue
-		}
-		data, err := os.ReadFile(files[i])
-		if err != nil {
-			return nil, err
-		}
-		result.AddImage("image/png", data)
-	}
-	return result, nil
 }

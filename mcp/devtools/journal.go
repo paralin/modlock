@@ -1,13 +1,16 @@
 package devtools
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/paralin/modlock/mcp"
 	"github.com/paralin/modlock/src/host_app/control"
 )
 
@@ -40,6 +43,7 @@ func (e *entry) String() string {
 
 // journal keeps the newest entries for any number of readers.
 type journal struct {
+	// mu guards the fields below.
 	mu sync.Mutex
 	// entries are in order, and at most twice the limit.
 	entries []entry
@@ -51,12 +55,15 @@ type journal struct {
 
 // add keeps one entry.
 func (j *journal) add(kind, mod, text string) {
+	// Make room by dropping the older half at once.
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.last++
 	if len(j.entries) == 2*journalLimit {
 		j.entries = slices.Delete(j.entries, 0, journalLimit)
 	}
+
+	// Keep the entry, and wake whoever waits for one.
+	j.last++
 	j.entries = append(j.entries, entry{sequence: j.last, at: time.Now(), kind: kind, mod: mod, text: text})
 	if j.changed != nil {
 		close(j.changed)
@@ -75,6 +82,7 @@ func (j *journal) sequence() uint64 {
 // match chooses, oldest first, and how many older ones it left out. The
 // channel closes when another entry arrives.
 func (j *journal) read(count int, after uint64, match func(*entry) bool) ([]entry, int, <-chan struct{}) {
+	// Walk back from the newest.
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	var chosen []entry
@@ -89,6 +97,8 @@ func (j *journal) read(count int, after uint64, match func(*entry) bool) ([]entr
 		}
 	}
 	slices.Reverse(chosen)
+
+	// Ask to be woken by the next one.
 	if j.changed == nil {
 		j.changed = make(chan struct{})
 	}
@@ -157,4 +167,55 @@ func (j *journal) record(event *control.HostEvent) {
 			}
 		}
 	}
+}
+
+// defaultLines is how many lines the log tools return by default.
+const defaultLines = 100
+
+// logArgs are mod_log's arguments.
+type logArgs struct {
+	// After leaves out entries up to this sequence.
+	After uint64 `json:"after,omitempty" doc:"Read only lines with a higher sequence."`
+	// Kinds are the kinds to read, or empty for all.
+	Kinds []string `json:"kinds,omitempty" doc:"Read only these kinds: ready, started, failed, log, message, chat, player, command_failed, slow_frame, refused."`
+	// Mod is the only mod to read, or empty for all.
+	Mod string `json:"mod,omitempty" doc:"Read only one mod's lines."`
+	// Contains is text each entry must hold, whatever its case.
+	Contains string `json:"contains,omitempty" doc:"Read only lines with this text, whatever its case."`
+	// Limit is the most entries to return, or zero for defaultLines.
+	Limit int `json:"limit,omitempty" min:"1" max:"1000" doc:"The most lines to return, the newest ones. Default: 100."`
+	// WaitSeconds bounds the wait for a first entry.
+	WaitSeconds float64 `json:"wait_seconds,omitempty" min:"0" max:"600" doc:"How long to wait for a line when there is none yet."`
+}
+
+// modLog reads the journal.
+func (t *Tools) modLog(ctx context.Context, args logArgs) (*mcp.Result, error) {
+	// Choose the lines.
+	contains := strings.ToLower(args.Contains)
+	limited, done := context.WithTimeout(ctx, seconds(args.WaitSeconds))
+	defer done()
+	entries, omitted := t.journal.await(limited, cmp.Or(args.Limit, defaultLines), args.After, func(e *entry) bool {
+		return (len(args.Kinds) == 0 || slices.Contains(args.Kinds, e.kind)) &&
+			(args.Mod == "" || e.mod == args.Mod) &&
+			strings.Contains(strings.ToLower(e.text), contains)
+	})
+
+	// Print them.
+	lines := make([]string, len(entries))
+	for i := range entries {
+		lines[i] = entries[i].String()
+	}
+	return logResult(lines, omitted, t.journal.sequence()), nil
+}
+
+// logResult returns a log's chosen lines, after how many older ones were left
+// out, or says there are none so far.
+func logResult(lines []string, omitted int, last uint64) *mcp.Result {
+	if len(lines) == 0 {
+		return mcp.Text("no such lines up to sequence " + strconv.FormatUint(last, 10))
+	}
+	if omitted != 0 {
+		lines = append([]string{"(" + strconv.Itoa(omitted) + " older lines left out)"}, lines...)
+	}
+	return mcp.Text(strings.Join(lines, "\n"))
 }
