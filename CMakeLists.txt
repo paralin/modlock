@@ -646,80 +646,80 @@ if(BUILD_TESTING)
   # modlock_tests holds the cases that need only the SDK and the host sources
   # they test.
   add_executable(modlock_tests
-    tests/ability_charge_limit_test.cc
-    tests/ability_definitions_test.cc
-    tests/ability_input_hook_test.cc
-    tests/ability_modifier_test.cc
-    tests/callbacks_test.cc
-    tests/camera_path_test.cc
-    tests/combat_events_test.cc
-    tests/console_lines_test.cc
-    tests/console_variables_test.cc
-    tests/engine_server_test.cc
-    tests/entity_rules_test.cc
-    tests/frame_clock_test.cc
-    tests/game_symbols_test.cc
-    tests/gameinterop_ability_owner_guard_test.cc
-    tests/gameinterop_connection_tracker_test.cc
-    tests/gameinterop_frame_hook_test.cc
-    tests/gameinterop_frame_timing_test.cc
-    tests/gameinterop_hero_definitions_test.cc
-    tests/gameinterop_hero_initialization_test.cc
-    tests/gameinterop_keyvalues_test.cc
-    tests/gameinterop_projectile_contact_test.cc
-    tests/gameinterop_resource_service_test.cc
-    tests/gameinterop_schema_abi_test.cc
-    tests/gameinterop_signature_test.cc
-    tests/gameinterop_teleport_test.cc
-    tests/gameinterop_thunk_owner_test.cc
-    tests/gameinterop_transmit_hook_test.cc
-    tests/gameinterop_virtual_slots_test.cc
-    tests/gameinterop_vtable_slot_hook_test.cc
-    tests/gameinterop_world_entities_test.cc
-    tests/mapped_module_image_test.cc
-    tests/modifier_states_test.cc
-    tests/client_command_hook_test.cc
-    tests/client_convar_queries_test.cc
-    tests/code_bytes_test.cc
-    tests/code_site_test.cc
-    tests/list_entry_test.cc
-    tests/native_chat_hook_test.cc
-    tests/native_effect_filter_test.cc
-    tests/own_shot_guard_test.cc
-    tests/result_list_test.cc
-    tests/hero_pair_test.cc
-    tests/native_ping_filter_test.cc
-    tests/net_listen_boot_test.cc
-    tests/pawn_observer_ability_test.cc
-    tests/pawn_observer_selection_test.cc
-    tests/pawn_observer_test.cc
-    tests/plugin_host_test.cc
-    tests/precache_list_test.cc
-    tests/preparation_movement_test.cc
-    tests/quake_movement_test.cc
-    tests/schema_enum_test.cc
-    tests/setpawn_observe_test.cc
-    tests/stdio_guard_test.cc
-    tests/step_table_test.cc
-    tests/team_seating_test.cc
-    tests/wasm_combat_queue_test.cc
-    tests/wasm_definition_changes_test.cc
-    tests/wasm_definition_text_fields_test.cc
-    tests/wasm_field_storage_test.cc
-    tests/wasm_files_test.cc
-    tests/wasm_frame_pacer_test.cc
-    tests/wasm_handoff_state_test.cc
-    tests/wasm_hero_picks_test.cc
-    tests/wasm_hero_restore_test.cc
-    tests/wasm_locales_test.cc
-    tests/wasm_metrics_test.cc
-    tests/wasm_module_cache_test.cc
-    tests/wasm_npc_restore_test.cc
-    tests/wasm_restart_offer_test.cc
-    tests/wasm_settings_test.cc
-    tests/wasm_ui_test.cc
-    tests/world_effect_game_factory_test.cc
-    tests/world_text_game_factory_test.cc
+    tests/gameinterop/abilities/ability_charge_limit_test.cc
+    tests/gameinterop/abilities/ability_definitions_test.cc
+    tests/gameinterop/abilities/ability_input_hook_test.cc
+    tests/gameinterop/abilities/ability_modifier_test.cc
+    tests/host/callbacks_test.cc
+    tests/camera/camera_path_test.cc
+    tests/gameinterop/combat/combat_events_test.cc
+    tests/wasm/console_lines_test.cc
+    tests/gameinterop/server/console_variables_test.cc
+    tests/gameinterop/server/engine_server_test.cc
+    tests/wasm/entity_rules_test.cc
+    tests/host/frame_clock_test.cc
+    tests/gameinterop/modules/game_symbols_test.cc
+    tests/gameinterop/abilities/ability_owner_guard_test.cc
+    tests/gameinterop/players/connection_tracker_test.cc
+    tests/gameinterop/server/frame_hook_test.cc
+    tests/gameinterop/server/frame_timing_test.cc
+    tests/gameinterop/players/hero_definitions_test.cc
+    tests/gameinterop/players/hero_initialization_test.cc
+    tests/gameinterop/entities/keyvalues_test.cc
+    tests/gameinterop/combat/projectile_contact_test.cc
+    tests/gameinterop/entities/resource_service_test.cc
+    tests/gameinterop/entities/schema_abi_test.cc
+    tests/gameinterop/modules/signature_test.cc
+    tests/gameinterop/entities/teleport_test.cc
+    tests/gameinterop/modules/thunk_owner_test.cc
+    tests/gameinterop/server/transmit_hook_test.cc
+    tests/gameinterop/modules/virtual_slots_test.cc
+    tests/gameinterop/modules/vtable_slot_hook_test.cc
+    tests/gameinterop/entities/world_entities_test.cc
+    tests/gameinterop/modules/mapped_module_image_test.cc
+    tests/gameinterop/abilities/modifier_states_test.cc
+    tests/gameinterop/input/client_command_hook_test.cc
+    tests/gameinterop/server/client_convar_queries_test.cc
+    tests/gameinterop/code_bytes_test.cc
+    tests/gameinterop/code_site_test.cc
+    tests/gameinterop/list_entry_test.cc
+    tests/gameinterop/messages/native_chat_hook_test.cc
+    tests/gameinterop/messages/native_effect_filter_test.cc
+    tests/gameinterop/combat/own_shot_guard_test.cc
+    tests/gameinterop/result_list_test.cc
+    tests/gameinterop/combat/hero_pair_test.cc
+    tests/gameinterop/messages/native_ping_filter_test.cc
+    tests/net/listen_boot_test.cc
+    tests/gameinterop/pawn/pawn_observer_ability_test.cc
+    tests/gameinterop/pawn/pawn_observer_selection_test.cc
+    tests/gameinterop/pawn/pawn_observer_test.cc
+    tests/host/plugin_host_test.cc
+    tests/gameinterop/server/precache_list_test.cc
+    tests/gameinterop/pawn/preparation_movement_test.cc
+    tests/quake/movement_test.cc
+    tests/gameinterop/entities/schema_enum_test.cc
+    tests/gameinterop/pawn/setpawn_observe_test.cc
+    tests/host_app/stdio_guard_test.cc
+    tests/wasm/movement/step_table_test.cc
+    tests/wasm/seating/team_seating_test.cc
+    tests/wasm/combat/combat_queue_test.cc
+    tests/wasm/definitions/definition_changes_test.cc
+    tests/wasm/definitions/definition_text_fields_test.cc
+    tests/wasm/fields/field_storage_test.cc
+    tests/wasm/files_test.cc
+    tests/wasm/plugin/frame_pacer_test.cc
+    tests/wasm/plugin/handoff_state_test.cc
+    tests/wasm/heroes/hero_picks_test.cc
+    tests/wasm/restores/hero_restore_test.cc
+    tests/wasm/ui/locales_test.cc
+    tests/wasm/metrics/metrics_test.cc
+    tests/wasm/module_cache_test.cc
+    tests/wasm/restores/npc_restore_test.cc
+    tests/wasm/plugin/restart_offer_test.cc
+    tests/wasm/settings/settings_test.cc
+    tests/wasm/ui/ui_test.cc
+    tests/render/world_effect_game_factory_test.cc
+    tests/render/world_text_game_factory_test.cc
     src/wasm/combat/combat_queue.cc
     src/wasm/console_lines.cc
     src/wasm/definitions/definition_changes.cc
@@ -753,7 +753,7 @@ if(BUILD_TESTING)
   # modlock_mod_tests holds the cases that run built mods: the Go example and
   # the Luau and Python examples on their runtimes, and a Go mod that serves
   # and calls extension services, against the host and its fixtures.
-  # wasm_instance_test runs the Go example mod, so it builds it with Go, and
+  # instance_test runs the Go example mod, so it builds it with Go, and
   # the Luau example on the Luau runtime.
   set(hello_go_wasm ${CMAKE_CURRENT_BINARY_DIR}/hello-go.wasm)
   file(GLOB_RECURSE hello_go_sources CONFIGURE_DEPENDS mod/*.go examples/hello-go/*.go src/*.pb.go)
@@ -774,12 +774,12 @@ if(BUILD_TESTING)
     DEPENDS ${extension_go_sources} go.mod)
   add_custom_target(extension_go_wasm DEPENDS ${extension_go_wasm})
   add_executable(modlock_mod_tests
-    tests/gameless_host_test.cc
-    tests/host_fixtures_test.cc
-    tests/step_module_test.cc
-    tests/wasm_host_test.cc
-    tests/wasm_instance_test.cc
-    tests/wasm_mod_log_test.cc
+    tests/host_app/gameless_host_test.cc
+    tests/host_app/host_fixtures_test.cc
+    tests/step/step_module_test.cc
+    tests/wasm/plugin/wasm_host_test.cc
+    tests/wasm/runtime/instance_test.cc
+    tests/wasm/mod_log_test.cc
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
@@ -793,10 +793,10 @@ if(BUILD_TESTING)
     src/wasm/players/player_scope.cc
     src/wasm/runtime/runtime.cc
     src/wasm/runtime/stack_samples.cc)
-  # wasm_world_test runs the host's own World, which the Windows library does
+  # world_test runs the host's own World, which the Windows library does
   # not export.
   if(NOT WIN32)
-    target_sources(modlock_mod_tests PRIVATE tests/wasm_world_test.cc)
+    target_sources(modlock_mod_tests PRIVATE tests/wasm/world/world_test.cc)
   endif()
   add_dependencies(modlock_mod_tests hello_go_wasm extension_go_wasm luau_runtime python_runtime
     quickjs_runtime)
