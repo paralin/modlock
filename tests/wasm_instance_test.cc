@@ -3,6 +3,7 @@
 // runaway loop, an oversized memory or a bad boundary call stops only that
 // mod. Mods share compiled modules through the runtime.
 #include <chrono>
+#include <stop_token>
 #include <string>
 #include <thread>
 #include <vector>
@@ -579,6 +580,118 @@ TEST(WasmInstance, BudgetSkipsAStall) {
   // A stall inside a host call is waited out.
   auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
   EXPECT_TRUE(delivered) << delivered.error();
+}
+
+// A host call that spends the budget returns to the mod, which the next epoch
+// tick stops.
+TEST(WasmInstance, BudgetStopsAModThatOverspendsInAHostCall) {
+  // Load a mod that loops for good after one host call past the budget.
+  Runtime runtime;
+  Limits limits;
+  limits.event_budget = std::chrono::milliseconds{50};
+  std::chrono::nanoseconds returned{0};
+  auto busy = [&returned](const Call&) {
+    const auto until = ThreadTime() + std::chrono::milliseconds{200};
+    while (ThreadTime() < until) {
+    }
+    returned = ThreadTime();
+    return Reply{};
+  };
+  auto instance = Instance::Load(runtime, Wat(R"((module
+    (import "modlock" "host_call" (func $call (param i32 i32) (result i32)))
+    (memory (export "memory") 1)
+    (data (i32.const 0) "\0a\05Sleep")
+    (func (export "modlock_event") (param i32) (result i64)
+      (drop (call $call (i32.const 0) (i32.const 7)))
+      (loop (br 0))
+      i64.const 0)))"),
+                                 limits, busy);
+  ASSERT_TRUE(instance) << instance.error();
+
+  // The mod runs for a tick at most. The bound leaves room for a late ticker
+  // and for Wine's 10 ms steps of thread time.
+  auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
+  const auto after = ThreadTime() - returned;
+  ASSERT_FALSE(delivered);
+  EXPECT_TRUE(delivered.error().contains("50 ms budget")) << delivered.error();
+  EXPECT_LT(after, std::chrono::milliseconds{100});
+}
+
+// Host calls do not extend the budget of a mod that makes them without end,
+// however short each one is.
+TEST(WasmInstance, BudgetStopsAModThatKeepsCalling) {
+  // Load a mod that computes a little between endless short host calls.
+  Runtime runtime;
+  Limits limits;
+  limits.event_budget = std::chrono::milliseconds{50};
+  uint64_t calls = 0;
+  auto quick = [&calls](const Call&) {
+    ++calls;
+    return Reply{};
+  };
+  auto instance = Instance::Load(runtime, Wat(R"((module
+    (import "modlock" "host_call" (func $call (param i32 i32) (result i32)))
+    (memory (export "memory") 1)
+    (data (i32.const 0) "\0a\05Quick")
+    (func (export "modlock_event") (param i32) (result i64) (local $i i32)
+      (loop $calls
+        (drop (call $call (i32.const 0) (i32.const 7)))
+        (local.set $i (i32.const 0))
+        (loop
+          (local.set $i (i32.add (local.get $i) (i32.const 1)))
+          (br_if 0 (i32.lt_u (local.get $i) (i32.const 1000))))
+        (br $calls))
+      i64.const 0)))"),
+                                 limits, quick);
+  ASSERT_TRUE(instance) << instance.error();
+
+  // It has its whole budget, and little more.
+  const auto began = ThreadTime();
+  auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
+  const auto ran = ThreadTime() - began;
+  ASSERT_FALSE(delivered);
+  EXPECT_TRUE(delivered.error().contains("50 ms budget")) << delivered.error();
+  EXPECT_GT(calls, 100U);
+  EXPECT_GE(ran, std::chrono::milliseconds{40});
+  EXPECT_LT(ran, std::chrono::milliseconds{150});
+}
+
+// A requested stop ends a mod that makes endless host calls, long before its
+// budget does.
+TEST(WasmInstance, StopEndsAModThatKeepsCalling) {
+  // Load a mod that calls the host for good, which asks for a stop on the way.
+  Runtime runtime;
+  std::stop_source source;
+  Limits limits;
+  limits.stop = source.get_token();
+  std::chrono::nanoseconds asked{0};
+  uint64_t calls = 0;
+  auto stopping = [&](const Call&) {
+    if (++calls == 100) {
+      source.request_stop();
+      asked = ThreadTime();
+    }
+    return Reply{};
+  };
+  auto instance = Instance::Load(runtime, Wat(R"((module
+    (import "modlock" "host_call" (func $call (param i32 i32) (result i32)))
+    (memory (export "memory") 1)
+    (data (i32.const 0) "\0a\05Quick")
+    (func (export "modlock_event") (param i32) (result i64)
+      (loop
+        (drop (call $call (i32.const 0) (i32.const 7)))
+        (br 0))
+      i64.const 0)))"),
+                                 limits, stopping);
+  ASSERT_TRUE(instance) << instance.error();
+
+  // The mod stops within about one epoch tick of the request.
+  auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
+  const auto after = ThreadTime() - asked;
+  ASSERT_FALSE(delivered);
+  EXPECT_TRUE(delivered.error().contains("stopped")) << delivered.error();
+  EXPECT_GE(calls, 100U);
+  EXPECT_LT(after, std::chrono::milliseconds{100});
 }
 
 TEST(WasmInstance, MemoryLimitRefusesALargeMod) {

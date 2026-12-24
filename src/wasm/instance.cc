@@ -285,9 +285,15 @@ wasmtime::Result<uint32_t, wasmtime::Trap> Instance::HostCallImport(wasmtime::Ca
   }
 
   // Answer it and hold the encoded reply for host_read. The host's work
-  // counts against the budget, in thread time; past it, the mod traps on
-  // return. The report times each call on the steady clock instead, since
-  // Wine answers thread time in 10 ms steps that round most calls to 0 or 10.
+  // counts against the budget, in thread time, but the call leaves the epoch
+  // deadline as it was: epochs count time on the clock, which thread time never
+  // passes, so the deadline comes no later than the budget's end, and its
+  // callback stops a mod past the budget or sets the next deadline. A new
+  // deadline here would let a mod that keeps calling put off a requested stop,
+  // and would cost each call a read of thread time, which is a request to
+  // another process under Wine. The report times each call on the steady clock,
+  // since Wine answers thread time in 10 ms steps that round most calls to 0 or
+  // 10.
   const auto entered = std::chrono::steady_clock::now();
   host_call_(call).SerializeToString(&pending_);
   const auto spent = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -297,7 +303,6 @@ wasmtime::Result<uint32_t, wasmtime::Trap> Instance::HostCallImport(wasmtime::Ca
     budget_.slowest = call.method();
     budget_.slowest_time = spent;
   }
-  ArmDeadline();
   return static_cast<uint32_t>(pending_.size());
 }
 
