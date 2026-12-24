@@ -1,7 +1,10 @@
 package publish
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"io"
 	"os"
@@ -9,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/paralin/modlock/internal/fetch"
 	"github.com/pkg/errors"
@@ -104,4 +108,56 @@ func WindowsCommand(ctx context.Context, version string) (string, error) {
 		return fetch.ReleaseFile(ctx, version, windowsCommand, filepath.Join(staging, "modlock.exe"))
 	})
 	return filepath.Join(dir, "modlock.exe"), err
+}
+
+// maxUploadBytes is the largest compressed mod the service takes.
+const maxUploadBytes = 96 << 20
+
+// packUpload returns mod packed for the service, or an error when it is larger
+// than the service takes.
+func packUpload(mod *Mod) ([]byte, error) {
+	body, err := packTar(mod)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxUploadBytes {
+		return nil, errors.New("the built mod exceeds 96 MiB compressed")
+	}
+	return body, nil
+}
+
+// packTar returns mod's shipped files plus any private symbol sidecars as a
+// gzip-compressed tar for the Hyperline publishing service.
+func packTar(mod *Mod) ([]byte, error) {
+	// Write each file into the tar inside the gzip stream.
+	files, err := mod.Files()
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, mod.SymbolFiles()...)
+	var buf bytes.Buffer
+	compressed := gzip.NewWriter(&buf)
+	archive := tar.NewWriter(compressed)
+	for _, name := range files {
+		data, err := os.ReadFile(filepath.Join(mod.Dir, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, errors.Wrap(err, "pack the built mod")
+		}
+		header := &tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), ModTime: time.Now()}
+		if err := archive.WriteHeader(header); err != nil {
+			return nil, err
+		}
+		if _, err := archive.Write(data); err != nil {
+			return nil, err
+		}
+	}
+
+	// Close both writers so the stream ends cleanly.
+	if err := archive.Close(); err != nil {
+		return nil, err
+	}
+	if err := compressed.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }

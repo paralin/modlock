@@ -3,22 +3,11 @@
 package publish
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/pkg/errors"
@@ -32,9 +21,6 @@ const releasesPath = "/api/mods/releases"
 
 // devLobbyJoinPath is where the service names a dev lobby's host session.
 const devLobbyJoinPath = "/api/dev-lobby/join"
-
-// maxUploadBytes is the largest compressed mod the service takes.
-const maxUploadBytes = 96 << 20
 
 // maxResponseBytes bounds one response the command line reads.
 const maxResponseBytes = 1 << 20
@@ -237,151 +223,6 @@ func refusal(origin, status string, data []byte) error {
 	return errors.New(explained.GetMessage())
 }
 
-// SavedSession returns the session saved at path for origin, or nil when
-// none is saved, it is for another origin, or it has expired.
-func SavedSession(path, origin string) *Session {
-	saved := &Session{}
-	data, err := os.ReadFile(path)
-	if err != nil || saved.UnmarshalJSON(data) != nil || !usable(saved, origin) {
-		return nil
-	}
-	return saved
-}
-
-// usable reports whether session signs in to origin and has not expired.
-func usable(session *Session, origin string) bool {
-	return session.GetOrigin() == origin && session.GetToken() != "" && session.GetExpiresAt() > time.Now().UnixMilli()
-}
-
-// token returns the saved session's credential, signing in when it is
-// missing, expired, from another origin, or refused. A given session is used
-// or fails.
-func (h *Hyperline) token(ctx context.Context, refused bool) (string, error) {
-	// Use a given session alone.
-	if h.Session != nil {
-		if refused || !usable(h.Session, h.Origin) {
-			return "", errors.Errorf("the given sign-in is not valid for %s", h.Origin)
-		}
-		return h.Session.GetToken(), nil
-	}
-
-	// Reuse the saved session while the service still takes it.
-	if saved := SavedSession(h.SessionFile, h.Origin); saved != nil && !refused {
-		return saved.GetToken(), nil
-	}
-	session, err := h.SignIn(ctx)
-	if err != nil {
-		return "", err
-	}
-	return session.GetToken(), nil
-}
-
-// SignIn signs the creator in through the browser and saves the session for
-// every later command, replacing any saved one.
-func (h *Hyperline) SignIn(ctx context.Context) (*Session, error) {
-	// Sign in only to a service that keeps the session private.
-	if err := checkOrigin(h.Origin); err != nil {
-		return nil, err
-	}
-
-	// Sign in, then save the session beside modlock's other state.
-	session, err := h.signIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	data, err := session.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	if err := os.MkdirAll(filepath.Dir(h.SessionFile), 0o700); err != nil {
-		return nil, errors.Wrap(err, "save the sign-in")
-	}
-	if err := os.WriteFile(h.SessionFile, append(data, '\n'), 0o600); err != nil {
-		return nil, errors.Wrap(err, "save the sign-in")
-	}
-	return session, nil
-}
-
-// SignOut removes the saved session. Signing out when signed out does nothing.
-func (h *Hyperline) SignOut() error {
-	if err := os.Remove(h.SessionFile); err != nil && !os.IsNotExist(err) {
-		return errors.Wrap(err, "remove the sign-in")
-	}
-	return nil
-}
-
-// signIn sends the creator to the service's sign-in page and trades the
-// code it hands back to a loopback listener for a session. A one-use state
-// binds the callback to this attempt, and the verifier proves it to the
-// service.
-func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
-	// Listen on loopback for the callback with fresh secrets for this attempt.
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return nil, errors.Wrap(err, "listen for the sign-in")
-	}
-	defer listener.Close()
-	verifier, state := randomToken(), randomToken()
-	challenge := sha256.Sum256([]byte(verifier))
-	callback := "http://" + listener.Addr().String() + "/callback"
-
-	// Take the first callback that carries this attempt's state.
-	codes := make(chan string, 1)
-	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		values := r.URL.Query()
-		if r.URL.Path != "/callback" || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(state)) != 1 || values.Get("code") == "" {
-			http.Error(w, "This sign-in link is not for this modlock. Start publishing again.", http.StatusBadRequest)
-			return
-		}
-		select {
-		case codes <- values.Get("code"):
-			_, _ = io.WriteString(w, "Signed in. Return to modlock; you can close this tab.\n")
-		default:
-			http.Error(w, "This sign-in link was already used.", http.StatusConflict)
-		}
-	})}
-	go func() { _ = server.Serve(listener) }()
-	defer server.Close()
-
-	// Send the creator to the sign-in page, and print it in case no browser
-	// opens.
-	page := h.Origin + "/desktop/authorize?" + url.Values{
-		"callback":  {callback},
-		"challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"state":     {state},
-	}.Encode()
-	_, _ = io.WriteString(h.Output, "Sign in to "+h.Origin+" in your browser:\n  "+page+"\n")
-	_ = openURL(page)
-	var code string
-	select {
-	case code = <-codes:
-	case <-ctx.Done():
-		return nil, errors.Wrap(ctx.Err(), "wait for the sign-in")
-	}
-
-	// Trade the code and verifier for a session.
-	exchange, err := (&SignInExchange{Code: code, Verifier: verifier}).MarshalVT()
-	if err != nil {
-		return nil, err
-	}
-	signedIn := &SignedIn{}
-	if err := h.send(ctx, "/api/identity/desktop/exchange", "", exchange, signedIn); err != nil {
-		return nil, errors.Wrap(err, "finish the sign-in")
-	}
-	if signedIn.GetToken() == "" {
-		return nil, errors.New("the sign-in returned no session")
-	}
-	_, _ = io.WriteString(h.Output, "Signed in as "+signedIn.GetAccount().GetDisplayName()+"\n")
-	return &Session{
-		Origin:    h.Origin,
-		Token:     signedIn.GetToken(),
-		ExpiresAt: signedIn.GetExpiresAt(),
-		Name:      signedIn.GetAccount().GetDisplayName(),
-	}, nil
-}
-
 // CheckOrigin requires origin to be a service origin over HTTPS, or HTTP on
 // loopback for a local service.
 func CheckOrigin(origin string) error {
@@ -398,72 +239,4 @@ func checkOrigin(origin string) error {
 		return errors.Errorf("%s must use https", origin)
 	}
 	return nil
-}
-
-// randomToken returns 256 random bits, URL-safe.
-func randomToken() string {
-	var token [32]byte
-	_, _ = rand.Read(token[:])
-	return base64.RawURLEncoding.EncodeToString(token[:])
-}
-
-// openURL opens page in the creator's browser.
-func openURL(page string) error {
-	switch runtime.GOOS {
-	case "darwin":
-		return exec.Command("open", page).Start()
-	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", page).Start()
-	default:
-		return exec.Command("xdg-open", page).Start()
-	}
-}
-
-// packUpload returns mod packed for the service, or an error when it is larger
-// than the service takes.
-func packUpload(mod *Mod) ([]byte, error) {
-	body, err := packTar(mod)
-	if err != nil {
-		return nil, err
-	}
-	if len(body) > maxUploadBytes {
-		return nil, errors.New("the built mod exceeds 96 MiB compressed")
-	}
-	return body, nil
-}
-
-// packTar returns mod's shipped files plus any private symbol sidecars as a
-// gzip-compressed tar for the Hyperline publishing service.
-func packTar(mod *Mod) ([]byte, error) {
-	// Write each file into the tar inside the gzip stream.
-	files, err := mod.Files()
-	if err != nil {
-		return nil, err
-	}
-	files = append(files, mod.SymbolFiles()...)
-	var buf bytes.Buffer
-	compressed := gzip.NewWriter(&buf)
-	archive := tar.NewWriter(compressed)
-	for _, name := range files {
-		data, err := os.ReadFile(filepath.Join(mod.Dir, filepath.FromSlash(name)))
-		if err != nil {
-			return nil, errors.Wrap(err, "pack the built mod")
-		}
-		header := &tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), ModTime: time.Now()}
-		if err := archive.WriteHeader(header); err != nil {
-			return nil, err
-		}
-		if _, err := archive.Write(data); err != nil {
-			return nil, err
-		}
-	}
-
-	// Close both writers so the stream ends cleanly.
-	if err := archive.Close(); err != nil {
-		return nil, err
-	}
-	if err := compressed.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
 }
