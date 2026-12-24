@@ -69,6 +69,13 @@ class Restores final : public Module, public RestoresCalls {
   bool Apply(const HeroRestore::Sample& sample, const RestoreTarget& target,
              HeroRestore::Stage stage);
 
+  // ApplyBuild writes the level, items, abilities and upgrade bonuses,
+  // ApplyVitals the health, and full stamina for a fresh hero, and ApplyPose
+  // the position and camera. Each logs why it could not.
+  bool ApplyBuild(int32_t slot, const RestoreTarget& target);
+  bool ApplyVitals(const HeroRestore::Sample& sample, const RestoreTarget& target);
+  bool ApplyPose(const HeroRestore::Sample& sample, const RestoreTarget& target);
+
   GameServices& services_;
   Roster& players_;
   World& world_;
