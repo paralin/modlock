@@ -101,6 +101,14 @@ void SetFreshMetadata(RawKeyValues3& value, std::uint8_t type, std::uint8_t subt
   value.data = 0;
 }
 
+// PackColor lays color out as the game's Color does: red in the lowest byte
+// and alpha in the highest.
+std::uint32_t PackColor(const KeyValueColor& color) {
+  return static_cast<std::uint32_t>(color.red) | (static_cast<std::uint32_t>(color.green) << 8) |
+         (static_cast<std::uint32_t>(color.blue) << 16) |
+         (static_cast<std::uint32_t>(color.alpha) << 24);
+}
+
 std::expected<void, std::string> SetFreshRawValue(RawKeyValues3& target,
                                                   const EntityKeyValue& pair) {
   if (RawType(target) != kTypeNull) {
@@ -130,10 +138,7 @@ std::expected<void, std::string> SetFreshRawValue(RawKeyValues3& target,
         } else if constexpr (std::is_same_v<T, KeyValueColor>) {
           const std::uint8_t count = value.alpha == 255 ? 3 : 4;
           SetFreshMetadata(target, kTypeArrayUint8Short, kSubtypeColor32, count);
-          target.data = static_cast<std::uint64_t>(value.red) |
-                        (static_cast<std::uint64_t>(value.green) << 8) |
-                        (static_cast<std::uint64_t>(value.blue) << 16) |
-                        (static_cast<std::uint64_t>(value.alpha) << 24);
+          target.data = PackColor(value);
         } else if constexpr (std::is_same_v<T, KeyValueVector>) {
           // AllocArray<float32>(..., KV3_ARRAY_ALLOC_EXTERN) stores a borrowed
           // contiguous triple. The caller retains pairs through queued creation.
@@ -146,6 +151,81 @@ std::expected<void, std::string> SetFreshRawValue(RawKeyValues3& target,
         return {};
       },
       pair.value);
+}
+
+// SetMember creates pair's member in ekv and writes its value there.
+std::expected<void, std::string> SetMember(const KeyValuesCalls& calls, void* ekv,
+                                           const EntityKeyValue& pair) {
+  const auto name = MakeMemberName(pair.key);
+  void* member = calls.set_key_value(ekv, &name, 0);
+  if (member == nullptr) {
+    return std::unexpected("CEntityKeyValues could not create member '" + std::string(pair.key) +
+                           "'");
+  }
+  return SetFreshRawValue(*static_cast<RawKeyValues3*>(member), pair);
+}
+
+// CallSetter gives value to pair's typed setter, which kind names, or says that
+// it is unresolved.
+template <typename Setter, typename Value>
+std::expected<void, std::string> CallSetter(Setter* setter, std::string_view kind, void* ekv,
+                                            const EntityKeyValue& pair, Value value) {
+  if (setter == nullptr) {
+    return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
+                           "' is unresolved: 'entity-keyvalues." + std::string(kind) + "'");
+  }
+  const auto name = MakeMemberName(pair.key);
+  setter(ekv, &name, value);
+  return {};
+}
+
+// SetTyped sets pair in ekv through the setter for its type.
+std::expected<void, std::string> SetTyped(const KeyValuesCalls& calls, void* ekv,
+                                          const EntityKeyValue& pair) {
+  return std::visit(
+      [&](const auto& value) {
+        using T = std::decay_t<decltype(value)>;
+        if constexpr (std::is_same_v<T, bool>) {
+          return CallSetter(calls.set_bool, "set-bool", ekv, pair, value ? 1 : 0);
+        } else if constexpr (std::is_same_v<T, int>) {
+          return CallSetter(calls.set_int, "set-int", ekv, pair, value);
+        } else if constexpr (std::is_same_v<T, float>) {
+          return CallSetter(calls.set_float, "set-float", ekv, pair, value);
+        } else if constexpr (std::is_same_v<T, std::string_view>) {
+          return CallSetter(calls.set_string, "set-string", ekv, pair, std::string(value).c_str());
+        } else if constexpr (std::is_same_v<T, KeyValueColor>) {
+          return CallSetter(calls.set_color, "set-color", ekv, pair, PackColor(value));
+        } else {
+          static_assert(std::is_same_v<T, KeyValueVector>);
+          const float xyz[3] = {value.x, value.y, value.z};
+          return CallSetter(calls.set_vector, "set-vector", ekv, pair, xyz);
+        }
+      },
+      pair.value);
+}
+
+// Construct returns new empty key values, through the injected factory when
+// there is one and the game's own allocator and constructor otherwise.
+std::expected<void*, std::string> Construct(const KeyValuesCalls& calls) {
+  void* ekv = nullptr;
+  if (calls.create_key_values != nullptr) {
+    ekv = calls.create_key_values();
+  } else if (calls.allocate != nullptr && calls.construct_key_values != nullptr &&
+             calls.set_key_value != nullptr) {
+    void* storage = calls.allocate(kEntityKeyValuesSize);
+    if (storage == nullptr) {
+      return std::unexpected("CEntityKeyValues allocation returned null");
+    }
+    ekv = calls.construct_key_values(storage, nullptr, 0);
+  } else {
+    return std::unexpected(
+        "keyvalues construction is unresolved; require the complete native "
+        "allocate/construct/set-key-value surface");
+  }
+  if (ekv == nullptr) {
+    return std::unexpected("CEntityKeyValues construction returned null");
+  }
+  return ekv;
 }
 
 }  // namespace
@@ -227,91 +307,13 @@ void FreeEmptyEntityKeyValues(void* key_values) {
 
 std::expected<void*, std::string> BuildEntityKeyValues(const KeyValuesCalls& calls,
                                                        std::span<const EntityKeyValue> pairs) {
-  // Construct the keyvalues through whichever surface resolved.
-  const bool raw_surface = calls.allocate != nullptr && calls.construct_key_values != nullptr &&
-                           calls.set_key_value != nullptr;
-  void* ekv = nullptr;
-  if (calls.create_key_values != nullptr) {
-    ekv = calls.create_key_values();
-  } else if (raw_surface) {
-    void* storage = calls.allocate(kEntityKeyValuesSize);
-    if (storage == nullptr) {
-      return std::unexpected("CEntityKeyValues allocation returned null");
-    }
-    ekv = calls.construct_key_values(storage, nullptr, 0);
-  } else {
-    return std::unexpected(
-        "keyvalues construction is unresolved; require the complete native "
-        "allocate/construct/set-key-value surface");
+  const auto ekv = Construct(calls);
+  if (!ekv) {
+    return ekv;
   }
-  if (ekv == nullptr) {
-    return std::unexpected("CEntityKeyValues construction returned null");
-  }
-
-  // Set each pair, through the raw surface or the typed setters.
+  const auto set = calls.create_key_values != nullptr ? &SetTyped : &SetMember;
   for (const auto& pair : pairs) {
-    const MemberName name = MakeMemberName(pair.key);
-    if (raw_surface && calls.create_key_values == nullptr) {
-      void* member = calls.set_key_value(ekv, &name, 0);
-      if (member == nullptr) {
-        return std::unexpected("CEntityKeyValues could not create member '" +
-                               std::string(pair.key) + "'");
-      }
-      if (auto applied = SetFreshRawValue(*static_cast<RawKeyValues3*>(member), pair);
-          !applied.has_value()) {
-        return std::unexpected(applied.error());
-      }
-      continue;
-    }
-
-    auto apply = [&](const auto& value) -> std::expected<void, std::string> {
-      using T = std::decay_t<decltype(value)>;
-      if constexpr (std::is_same_v<T, bool>) {
-        if (calls.set_bool == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-bool'");
-        }
-        calls.set_bool(ekv, &name, value ? 1 : 0);
-      } else if constexpr (std::is_same_v<T, int>) {
-        if (calls.set_int == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-int'");
-        }
-        calls.set_int(ekv, &name, value);
-      } else if constexpr (std::is_same_v<T, float>) {
-        if (calls.set_float == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-float'");
-        }
-        calls.set_float(ekv, &name, value);
-      } else if constexpr (std::is_same_v<T, std::string_view>) {
-        if (calls.set_string == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-string'");
-        }
-        const std::string owned(value);
-        calls.set_string(ekv, &name, owned.c_str());
-      } else if constexpr (std::is_same_v<T, KeyValueColor>) {
-        if (calls.set_color == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-color'");
-        }
-        const std::uint32_t packed = static_cast<std::uint32_t>(value.red) |
-                                     (static_cast<std::uint32_t>(value.green) << 8) |
-                                     (static_cast<std::uint32_t>(value.blue) << 16) |
-                                     (static_cast<std::uint32_t>(value.alpha) << 24);
-        calls.set_color(ekv, &name, packed);
-      } else if constexpr (std::is_same_v<T, KeyValueVector>) {
-        if (calls.set_vector == nullptr) {
-          return std::unexpected("keyvalues setter for '" + std::string(pair.key) +
-                                 "' is unresolved: 'entity-keyvalues.set-vector'");
-        }
-        const float xyz[3] = {value.x, value.y, value.z};
-        calls.set_vector(ekv, &name, xyz);
-      }
-      return {};
-    };
-    if (auto applied = std::visit(apply, pair.value); !applied.has_value()) {
+    if (auto applied = set(calls, *ekv, pair); !applied) {
       return std::unexpected(applied.error());
     }
   }
