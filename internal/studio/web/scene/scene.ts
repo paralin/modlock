@@ -10,11 +10,15 @@ import type { Model, Texture, World } from '../../studio.pb.js'
 import { Frame } from './frame.js'
 import { MapLight } from '../light/lighting.js'
 import {
+  type Call,
   calls,
   collisionGeometry,
+  freeMeshes,
   hasMeshes,
   Materials,
   Parts,
+  picks,
+  type Selection,
 } from './models.js'
 import { loadTexture, TextureCache } from '../textures.js'
 import { buildWorld, type WorldStats } from './world.js'
@@ -27,13 +31,6 @@ export interface Stats {
   drawCalls: number
   vertices: number
   triangles: number
-}
-
-// Selection picks which of a model's meshes draw: one level of detail and
-// the mesh groups in a mask, or every group when the model names none.
-export interface Selection {
-  lod: number
-  groups: bigint | null
 }
 
 // LoadedModel is the model the viewport holds, the draw calls it has shown
@@ -94,6 +91,8 @@ export class Viewer {
   private shading: Shading = 'material'
   private loaded: LoadedModel | null = null
   private materials: Materials | null = null
+  // picture is the material of the texture shown, which owns that texture.
+  private picture: THREE.MeshBasicMaterial | null = null
   private sun = new THREE.DirectionalLight(0xfff4e6, 1.8)
   // map finishes the frames of a map, and room lights any other asset.
   private map: Frame | null = null
@@ -158,18 +157,12 @@ export class Viewer {
 
   // clear removes and frees the drawn asset.
   clear() {
-    // Free every mesh's geometry and own material, then the asset's shared
-    // materials and textures.
-    this.content.traverse((object) => {
-      // Free this mesh's geometry, instances and own material.
-      if (!(object instanceof THREE.Mesh)) return
-      const mesh = object as THREE.Mesh
-      mesh.geometry.dispose()
-      if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
-      const own = mesh.userData.own as THREE.MeshBasicMaterial | undefined
-      own?.map?.dispose()
-      own?.dispose()
-    })
+    // Free every mesh, then a texture's plane or the asset's shared materials
+    // and textures.
+    freeMeshes(this.content)
+    this.picture?.map?.dispose()
+    this.picture?.dispose()
+    this.picture = null
     this.materials?.dispose()
     this.materials = null
     this.content.clear()
@@ -327,11 +320,7 @@ export class Viewer {
     const shown: Promise<THREE.Mesh | null>[] = []
     const hidden: Promise<THREE.Mesh | null>[] = []
     for (const call of calls(model)) {
-      const mesh = model.meshes![call.mesh]!
-      const visible =
-        (((mesh.lodMask ?? 1n) >> BigInt(selection.lod)) & 1n) !== 0n &&
-        (selection.groups === null ||
-          ((mesh.groupMask ?? 0n) & selection.groups) !== 0n)
+      const visible = picks(selection, model, call)
       let built = loaded.shown.get(call.flat)
       if (!built && visible) {
         built = this.buildCall(loaded, call)
@@ -374,7 +363,7 @@ export class Viewer {
   // null for a call whose buffers are missing.
   private async buildCall(
     loaded: LoadedModel,
-    call: ReturnType<typeof calls>[number],
+    call: Call,
   ): Promise<THREE.Mesh | null> {
     // Build the geometry and draw it in the call's material.
     const geometry = await loaded.parts.geometry(call)
@@ -479,10 +468,10 @@ export class Viewer {
       new THREE.PlaneGeometry(w / longest, h / longest),
       material,
     )
-    plane.userData.own = material
 
     // Replace what was drawn.
     this.clear()
+    this.picture = material
     this.content.add(plane)
     this.frame(new THREE.Vector3(0, 0, 1))
     return { width, height }

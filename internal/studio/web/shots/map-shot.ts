@@ -6,7 +6,7 @@ import { type MapShot, ShotResult, World } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
 import { Frame } from '../scene/frame.js'
 import { MapLight } from '../light/lighting.js'
-import { Materials } from '../scene/models.js'
+import { freeMeshes, Materials } from '../scene/models.js'
 import { TextureCache } from '../textures.js'
 import { buildWorld } from '../scene/world.js'
 
@@ -203,11 +203,7 @@ export class MapStage {
     // Free every mesh, then the materials, textures and buffers they share.
     if (!this.loaded) return
     this.scene.remove(this.loaded.group)
-    this.loaded.group.traverse((object) => {
-      if (!(object instanceof THREE.InstancedMesh)) return
-      ;(object as THREE.InstancedMesh).geometry.dispose()
-      object.dispose()
-    })
+    freeMeshes(this.loaded.group)
     this.loaded.materials.dispose()
     this.loaded.frame.dispose()
     this.loaded = null

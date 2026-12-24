@@ -10,7 +10,7 @@ import {
 } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
 import { matrixOf } from '../transform.js'
-import { calls, Parts, type Call, type Materials } from './models.js'
+import { calls, Parts, picks, type Call, type Materials } from './models.js'
 
 // WorldStats counts what a map draws.
 export interface WorldStats {
@@ -52,13 +52,8 @@ function tintOf(tint: number[] | undefined): THREE.Color | null {
 function batchesOf(model: Model, placements: Placement[]): Batch[] {
   // Find the calls a whole placement draws.
   const all = calls(model)
-  const defaults = model.defaultGroups ?? 0n
-  const whole = all.filter(({ mesh }) => {
-    const m = model.meshes![mesh]!
-    const lod = ((m.lodMask ?? 1n) & 1n) !== 0n
-    const group = defaults === 0n || ((m.groupMask ?? 0n) & defaults) !== 0n
-    return lod && group
-  })
+  const selection = { lod: 0, groups: model.defaultGroups || null }
+  const whole = all.filter((call) => picks(selection, model, call))
 
   // Add each instance to the batch of its call and material.
   const batches = new Map<string, Batch>()

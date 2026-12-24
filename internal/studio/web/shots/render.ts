@@ -14,8 +14,14 @@ import {
 } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
 import { MapStage } from './map-shot.js'
-import { calls, Materials, Parts } from '../scene/models.js'
-import { defaultGroups } from '../state.js'
+import {
+  calls,
+  defaultGroups,
+  freeMeshes,
+  Materials,
+  Parts,
+  picks,
+} from '../scene/models.js'
 import { TextureCache } from '../textures.js'
 
 // A shot is drawn at least this many times its final size, so the
@@ -248,17 +254,14 @@ class ModelStage {
     // Free the last model.
     if (this.loaded) {
       this.scene.remove(this.loaded.group)
-      this.loaded.group.traverse((object) => {
-        if (object instanceof THREE.Mesh)
-          (object as THREE.Mesh).geometry.dispose()
-      })
+      freeMeshes(this.loaded.group)
       this.loaded.materials.dispose()
       this.loaded = null
     }
 
     // Read the model and keep the calls the game draws by default.
     const model = await fetchMessage(Model, route('model', name), signal)
-    const groups = defaultGroups(model)
+    const selection = { lod: 0, groups: defaultGroups(model) }
     const missing: string[] = []
     const materials = new Materials(
       new TextureCache(this.renderer, largest, signal, (texture, reason) =>
@@ -266,13 +269,7 @@ class ModelStage {
       ),
     )
     const parts = new Parts(name, model, signal)
-    const shown = calls(model).filter((call) => {
-      const mesh = model.meshes![call.mesh]!
-      return (
-        ((mesh.lodMask ?? 1n) & 1n) !== 0n &&
-        (groups === null || ((mesh.groupMask ?? 0n) & groups) !== 0n)
-      )
-    })
+    const shown = calls(model).filter((call) => picks(selection, model, call))
     if (!shown.length) throw new Error('The model has no meshes to draw')
 
     // Build each call in its material; Source 2 is Z up and three.js Y up.

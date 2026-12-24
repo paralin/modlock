@@ -70,6 +70,44 @@ export interface Call {
   call: DrawCall
 }
 
+// Selection picks which of a model's meshes draw: one level of detail and
+// the mesh groups in a mask, or every group for null.
+export interface Selection {
+  lod: number
+  groups: bigint | null
+}
+
+// picks reports whether a selection of a model's meshes draws a call.
+export function picks({ lod, groups }: Selection, model: Model, call: Call) {
+  const { lodMask = 1n, groupMask = 0n } = model.meshes![call.mesh]!
+  return (
+    ((lodMask >> BigInt(lod)) & 1n) !== 0n &&
+    (groups === null || (groupMask & groups) !== 0n)
+  )
+}
+
+// defaultGroups returns the mesh groups the game draws by default, or null
+// for a model that names none.
+export function defaultGroups(model: Model): bigint | null {
+  // An empty default mask means every group.
+  const count = model.groups?.length ?? 0
+  if (count === 0) return null
+  const all = (1n << BigInt(count)) - 1n
+  const defaults = model.defaultGroups ?? 0n
+  return defaults === 0n ? all : defaults & all
+}
+
+// freeMeshes frees the geometry and the instances of every mesh in a group.
+// The meshes share their materials, which Materials frees.
+export function freeMeshes(group: THREE.Object3D) {
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    const mesh = object as THREE.Mesh
+    mesh.geometry.dispose()
+    if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
+  })
+}
+
 // hasMeshes reports whether a model has any draw call to draw.
 export const hasMeshes = (model: Model) =>
   (model.meshes ?? []).some((mesh) => (mesh.drawCalls?.length ?? 0) > 0)

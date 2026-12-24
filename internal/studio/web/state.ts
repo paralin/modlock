@@ -1,6 +1,7 @@
 // Studio's state machine: the archive, the outliner, the selected asset and
 // the viewport's display options, moved only by the events below.
 import type { Model, Resource, Sound, Texture, World } from '../studio.pb.js'
+import { defaultGroups } from './scene/models.js'
 import type { Shading, Stats } from './scene/scene.js'
 import type { WorldStats } from './scene/world.js'
 import { ancestors, type Filter, type Tree } from './tree.js'
@@ -279,15 +280,4 @@ function reduceAsset(asset: Asset, event: Event): Asset {
       return { state: 'failed', name, message: event.message }
   }
   return asset
-}
-
-// defaultGroups returns the mesh groups the game draws by default, or null
-// for a model that names none.
-export function defaultGroups(model: Model): bigint | null {
-  // An empty default mask means every group.
-  const count = model.groups?.length ?? 0
-  if (count === 0) return null
-  const all = (1n << BigInt(count)) - 1n
-  const defaults = model.defaultGroups ?? 0n
-  return defaults === 0n ? all : defaults & all
 }
