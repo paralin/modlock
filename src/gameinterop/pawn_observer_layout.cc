@@ -138,8 +138,6 @@ std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabl
   // Resolve the core fields that every observation needs.
   EntityLayout layout{};
   size_t hero_component = 0, spawned_hero = 0, hero_id = 0;
-
-  // Fill every one, or fail at the first missing or short one.
   const SchemaOffset core[] = {
       {"CBasePlayerController", "m_hPawn", sizeof(uint32_t), &layout.pawn_handle},
       {"CBaseEntity", "m_CBodyComponent", sizeof(void*), &layout.body_component},

@@ -68,6 +68,15 @@ Hold HoldOf(const unsigned char* pawn) {
   return {ReadAt<uint32_t>(pawn, kFlagsOffset), pawn[kTakesDamageOffset], pawn[kMoveTypeOffset]};
 }
 
+// Write puts hold on pawn and stops it. SetMoveType owns replication and the
+// physics-mode transition of the movement mode.
+void Write(unsigned char* pawn, const Hold& hold, uint8_t move_collide, SetMoveType set_move_type) {
+  WriteAt(pawn, kFlagsOffset, hold.flags);
+  WriteAt(pawn, kTakesDamageOffset, hold.takes_damage);
+  set_move_type(pawn, hold.move_type, move_collide);
+  SetEntityVelocity(pawn, {});
+}
+
 // ReleasedMoveType returns the mode a pawn found in move_type returns to. A
 // pawn still spawning holds a passing mode, MOVETYPE_NONE or MOVETYPE_PUSH,
 // until the engine gives it walking, so only a player's own modes, flying and
@@ -134,12 +143,12 @@ std::expected<void, std::string> PawnObserver::SetPreparationFrozen(int32_t slot
   if (!sample || !CurrentAbilitiesForSlot(slot)) {
     return std::unexpected("preparation pawn ownership unavailable");
   }
+  std::erase_if(frozen_pawns_, [&](const auto& entry) {
+    const auto& [frozen_slot, pawn] = entry;
+    return frozen_slot == slot &&
+           (pawn.handle != sample->pawn_handle || pawn.steam_id != sample->steam_id);
+  });
   auto held = frozen_pawns_.find(slot);
-  if (held != frozen_pawns_.end() &&
-      (held->second.handle != sample->pawn_handle || held->second.steam_id != sample->steam_id)) {
-    frozen_pawns_.erase(held);
-    held = frozen_pawns_.end();
-  }
   if (!frozen && held == frozen_pawns_.end()) {
     return {};
   }
@@ -175,10 +184,7 @@ std::expected<void, std::string> PawnObserver::SetPreparationFrozen(int32_t slot
   if (frozen && now == wanted) {
     return {};
   }
-  WriteAt(pawn, kFlagsOffset, wanted.flags);
-  WriteAt(pawn, kTakesDamageOffset, wanted.takes_damage);
-  (*set_move_type)(pawn, wanted.move_type, original.move_collide);
-  SetEntityVelocity(pawn, {});
+  Write(pawn, wanted, original.move_collide, *set_move_type);
   if (!frozen) {
     frozen_pawns_.erase(held);
   }
