@@ -1,9 +1,9 @@
 #include "modlock/gameinterop/movement_hook.h"
 
 #include <cstdio>
-#include <cstring>
 #include <optional>
 
+#include "live_memory.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -33,11 +33,6 @@ constexpr size_t kMoveFractions = 0xdc;
 
 // InButtonState begins with its vtable, followed by held, changed and scroll masks.
 constexpr size_t kButtonStates = 0x08;
-
-template <typename T>
-void Read(const unsigned char* base, size_t offset, T& value) {
-  std::memcpy(&value, base + offset, sizeof(value));
-}
 
 // Layout holds the schema offsets of the server's movement services and pawn.
 // The component's network chainer begins with its owning entity pointer.
@@ -95,117 +90,120 @@ struct Hook {
 
 Hook g_hook;
 
-// PawnOf returns the component's owner only when that pawn points back to the
-// same movement services, so a stale or foreign chain never receives writes.
-void* PawnOf(const unsigned char* services, const Layout& layout) {
-  // The pawn owns these services when its services point back to them.
-  void* pawn = nullptr;
-  Read(services, layout.chain, pawn);
-  if (!pawn) {
-    return nullptr;
-  }
-  const void* owned = nullptr;
-  Read(static_cast<const unsigned char*>(pawn), layout.services, owned);
-  return owned == services ? pawn : nullptr;
-}
-
-void Dispatch(Hook& hook, void* services, void* data) {
 #if defined(_WIN32)
-  // Resolve the layout once; without it movement stays native.
+// LayoutOf returns the server's layout, resolved at the first step, or null
+// when its schema lacks a field.
+const Layout* LayoutOf(Hook& hook) {
   if (!hook.layout && !hook.layout_failed) {
     auto layout = Resolve();
     if (layout) {
       hook.layout = *layout;
-    }
-    hook.layout_failed = !layout;
-    if (!layout) {
+    } else {
+      hook.layout_failed = true;
       std::fprintf(stderr, "[modlock] movement layout unavailable (%s); native movement retained\n",
                    layout.error().c_str());
     }
   }
-  if (!hook.layout) {
-    return hook.detour->call<void>(services, data);
-  }
+  return hook.layout ? &*hook.layout : nullptr;
+}
 
-  // Find the pawn and read the command's buttons.
-  const auto* owner = static_cast<const unsigned char*>(services);
-  auto* move = static_cast<unsigned char*>(data);
-  MovementCall call{.services = services};
-  call.pawn = PawnOf(owner, *hook.layout);
-  Read(owner, hook.layout->command, call.command);
-  Read(owner, hook.layout->buttons + kButtonStates, call.buttons);
-  const auto buttons = call.buttons;
+// PawnOf returns the component's owner only when that pawn points back to the
+// same movement services, so a stale or foreign chain never receives writes.
+void* PawnOf(const void* services, const Layout& layout) {
+  void* pawn = ReadAt<void*>(services, layout.chain);
+  return pawn && ReadAt<const void*>(pawn, layout.services) == services ? pawn : nullptr;
+}
 
-  // Read the angles and movement axes.
-  Read(move, kMoveAngles, call.angles);
-  const auto angles = call.angles;
-  std::array<float, 3> input;
-  Read(move, kMoveAxes, input);
-  call.forward = input[0];
-  call.left = input[1];
-  call.up = input[2];
+// ReadCall reads one step: the command from the pawn's movement services, and
+// the motion from the game's CMoveData.
+MovementCall ReadCall(const Layout& layout, void* services, const void* move) {
+  // Read the command: its number, buttons, view and axes.
+  MovementCall call{.services = services, .pawn = PawnOf(services, layout)};
+  call.command = ReadAt<int32_t>(services, layout.command);
+  call.buttons = ReadAt<decltype(call.buttons)>(services, layout.buttons + kButtonStates);
+  call.angles = ReadAt<decltype(call.angles)>(move, kMoveAngles);
+  const auto axes = ReadAt<std::array<float, 3>>(move, kMoveAxes);
+  call.forward = axes[0];
+  call.left = axes[1];
+  call.up = axes[2];
   for (size_t axis = 0; axis < call.command_axes.size(); ++axis) {
-    Read(owner, hook.layout->command_axes[axis], call.command_axes[axis]);
+    call.command_axes[axis] = ReadAt<float>(services, layout.command_axes[axis]);
   }
 
-  // Read the move's timing, position and ground.
-  Read(move, kMoveTicks, call.ticks);
-  Read(move, kMoveFractions, call.fractions);
-  Read(move, kMoveOrigin, call.origin);
-  Read(move, kMoveVelocity, call.velocity);
+  // Read the step's share of the command and where it starts.
+  call.ticks = ReadAt<decltype(call.ticks)>(move, kMoveTicks);
+  call.fractions = ReadAt<decltype(call.fractions)>(move, kMoveFractions);
+  call.origin = ReadAt<decltype(call.origin)>(move, kMoveOrigin);
+  call.velocity = ReadAt<decltype(call.velocity)>(move, kMoveVelocity);
+  if (!call.pawn) {
+    return call;
+  }
+
+  // Read the ground, the movement type and the player from the pawn.
+  call.ground_entity = ReadAt<uint32_t>(call.pawn, layout.ground);
+  call.move_type = ReadAt<uint8_t>(call.pawn, layout.move_type);
+  const auto controller = ReadAt<uint32_t>(call.pawn, layout.controller);
+  const auto slot = static_cast<int32_t>(EntityIndexOf(controller)) - 1;
+  if (controller != kInvalidEHandleIndex && IsPlayerSlot(slot)) {
+    call.slot = slot;
+  }
+  return call;
+}
+
+// Axes returns the axes the native step moves by.
+std::array<float, 3> Axes(const MovementCall& call) {
+  return {call.forward, call.left, call.up};
+}
+
+// WriteCommand writes what a handler changed in the command it was given. The
+// angles and axes steer the native step itself, so its movement state and
+// animation follow the replaced command.
+void WriteCommand(const Layout& layout, void* services, void* move, const MovementCall& given,
+                  const MovementCall& changed) {
+  if (changed.buttons != given.buttons) {
+    WriteAt(services, layout.buttons + kButtonStates, changed.buttons);
+  }
+  if (changed.angles != given.angles) {
+    WriteAt(move, kMoveAngles, changed.angles);
+    WriteAt(move, kMoveWishAngles, changed.angles);
+  }
+  if (Axes(changed) != Axes(given)) {
+    WriteAt(move, kMoveImpulses, Axes(changed));
+    WriteAt(move, kMoveAxes, Axes(changed));
+  }
+}
+
+// WriteMotion writes the motion a handler replaced over the native step's.
+void WriteMotion(const Layout& layout, void* move, const MovementCall& call) {
+  WriteAt(move, kMoveOrigin, call.origin);
+  WriteAt(move, kMoveVelocity, call.velocity);
   if (call.pawn) {
-    Read(static_cast<const unsigned char*>(call.pawn), hook.layout->ground, call.ground_entity);
-    Read(static_cast<const unsigned char*>(call.pawn), hook.layout->move_type, call.move_type);
-    uint32_t controller = kInvalidEHandleIndex;
-    Read(static_cast<const unsigned char*>(call.pawn), hook.layout->controller, controller);
-    const auto slot = static_cast<int32_t>(EntityIndexOf(controller)) - 1;
-    if (controller != kInvalidEHandleIndex && IsPlayerSlot(slot)) {
-      call.slot = slot;
-    }
+    WriteAt(call.pawn, layout.ground, call.ground_entity);
+  }
+}
+
+// Thunk replaces the server's ProcessMovement.
+void Thunk(void* services, void* move) {
+  // Without the layout, movement stays native.
+  const auto* layout = LayoutOf(g_hook);
+  if (!layout) {
+    return g_hook.detour->call<void>(services, move);
   }
 
-  // The handler may rewrite buttons even when it leaves movement native. The
-  // native step always runs for its per-command bookkeeping; a replacement
-  // result then overwrites its motion.
-  const bool replaced = (*hook.handler)(call);
-  if (call.buttons != buttons) {
-    std::memcpy(static_cast<unsigned char*>(services) + hook.layout->buttons + kButtonStates,
-                call.buttons.data(), sizeof(call.buttons));
-  }
+  // The handler may rewrite the command even when it leaves movement native.
+  const auto given = ReadCall(*layout, services, move);
+  auto call = given;
+  const bool replaced = (*g_hook.handler)(call);
+  WriteCommand(*layout, services, move, given, call);
 
-  // Rewritten angles and movement axes steer the native step itself, so its
-  // movement state and animation follow the replaced command.
-  if (call.angles != angles) {
-    std::memcpy(move + kMoveAngles, call.angles.data(), sizeof(call.angles));
-    std::memcpy(move + kMoveWishAngles, call.angles.data(), sizeof(call.angles));
+  // The native step always runs for its per-command bookkeeping; a
+  // replacement's motion then overwrites its own.
+  g_hook.detour->call<void>(services, move);
+  if (replaced) {
+    WriteMotion(*layout, move, call);
   }
-  const std::array<float, 3> axes{call.forward, call.left, call.up};
-  if (axes != input) {
-    std::memcpy(move + kMoveImpulses, axes.data(), sizeof(axes));
-    std::memcpy(move + kMoveAxes, axes.data(), sizeof(axes));
-  }
-
-  // Run the native step, then write a replacement's motion over it.
-  hook.detour->call<void>(services, data);
-  if (!replaced) {
-    return;
-  }
-  std::memcpy(move + kMoveOrigin, call.origin.data(), sizeof(call.origin));
-  std::memcpy(move + kMoveVelocity, call.velocity.data(), sizeof(call.velocity));
-  if (call.pawn) {
-    std::memcpy(static_cast<unsigned char*>(call.pawn) + hook.layout->ground, &call.ground_entity,
-                sizeof(call.ground_entity));
-  }
-#else
-  (void)hook;
-  (void)services;
-  (void)data;
+}
 #endif
-}
-
-void Thunk(void* services, void* data) {
-  Dispatch(g_hook, services, data);
-}
 
 }  // namespace
 
