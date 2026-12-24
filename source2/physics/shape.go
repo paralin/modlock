@@ -67,13 +67,15 @@ func capsule(attr int, pose []float64, c map[string]any) *Shape {
 // meet, as rings of latitude: the lower half around c0 and the upper around
 // c1.
 func tessellate(attr int, pose []float64, c0, c1 Vec3, radius float64) *Shape {
-	// Build a frame around the axis.
+	// The axis runs between the centers, or up when they meet.
 	b := &builder{shape: Shape{Attribute: attr, Solid: true}, pose: pose}
 	axis := c1.Sub(c0)
 	if axis.Length() < 1e-6 {
 		axis = Vec3{0, 0, 1}
 	}
 	axis = axis.Scale(1 / axis.Length())
+
+	// Build a frame around it.
 	side := Vec3{1, 0, 0}
 	if math.Abs(axis[0]) > 0.9 {
 		side = Vec3{0, 1, 0}
