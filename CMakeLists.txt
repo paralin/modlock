@@ -127,88 +127,88 @@ add_library(modlock_sdk SHARED
   src/camera/camera_path.cc
   src/engine_host.cc
   src/plugin_library.cc
-  src/gameinterop/ability_charge_limit.cc
-  src/gameinterop/ability_cooldown.cc
-  src/gameinterop/ability_creation.cc
-  src/gameinterop/ability_definitions.cc
-  src/gameinterop/ability_input_hook.cc
-  src/gameinterop/ability_modifier.cc
-  src/gameinterop/ability_slots.cc
-  src/gameinterop/projectile_impact_hook.cc
-  src/gameinterop/voice_hook.cc
-  src/gameinterop/movement_hook.cc
-  src/gameinterop/bot_creation.cc
-  src/gameinterop/bot_difficulty_definitions.cc
-  src/gameinterop/command_hook.cc
-  src/gameinterop/bot_hero_guard.cc
-  src/gameinterop/own_shot_guard.cc
-  src/gameinterop/client_command_hook.cc
-  src/gameinterop/server_addons.cc
-  src/gameinterop/combat_event_decoders.cc
-  src/gameinterop/combat_events.cc
-  src/gameinterop/connection_tracker.cc
-  src/gameinterop/vacated_seats.cc
-  src/gameinterop/console_variables.cc
-  src/gameinterop/engine_server.cc
-  src/gameinterop/ability_owner_guard.cc
-  src/gameinterop/entity_abi.cc
-  src/gameinterop/entity_dynamics.cc
-  src/gameinterop/frame_hook.cc
-  src/gameinterop/full_updates.cc
-  src/gameinterop/free_for_all_relations.cc
-  src/gameinterop/hero_pair.cc
-  src/gameinterop/transmit_hook.cc
-  src/gameinterop/view_origin_hook.cc
-  src/gameinterop/frame_timing.cc
-  src/gameinterop/game_data.cc
-  src/gameinterop/game_rules.cc
-  src/gameinterop/game_signatures.cc
+  src/gameinterop/abilities/ability_charge_limit.cc
+  src/gameinterop/abilities/ability_cooldown.cc
+  src/gameinterop/abilities/ability_creation.cc
+  src/gameinterop/abilities/ability_definitions.cc
+  src/gameinterop/abilities/ability_input_hook.cc
+  src/gameinterop/abilities/ability_modifier.cc
+  src/gameinterop/abilities/ability_owner_guard.cc
+  src/gameinterop/abilities/ability_slots.cc
+  src/gameinterop/abilities/modifier_states.cc
+  src/gameinterop/combat/combat_event_decoders.cc
+  src/gameinterop/combat/combat_events.cc
+  src/gameinterop/combat/free_for_all_relations.cc
+  src/gameinterop/combat/hero_pair.cc
+  src/gameinterop/combat/native_damage.cc
+  src/gameinterop/combat/native_trace.cc
+  src/gameinterop/combat/own_shot_guard.cc
+  src/gameinterop/combat/projectile_impact_hook.cc
+  src/gameinterop/combat/stamina_observer.cc
+  src/gameinterop/entities/entity_abi.cc
+  src/gameinterop/entities/entity_dynamics.cc
+  src/gameinterop/entities/keyvalues.cc
+  src/gameinterop/entities/world_entities.cc
+  src/gameinterop/entities/world_entities_restore.cc
+  src/gameinterop/entities/world_entities_spawn.cc
+  src/gameinterop/input/client_command_hook.cc
+  src/gameinterop/input/command_hook.cc
+  src/gameinterop/input/movement_hook.cc
+  src/gameinterop/messages/native_chat_hook.cc
+  src/gameinterop/messages/native_effect_filter.cc
+  src/gameinterop/messages/native_network_messages.cc
+  src/gameinterop/messages/native_ping_filter.cc
+  src/gameinterop/messages/native_post_filter.cc
+  src/gameinterop/messages/native_user_messages.cc
+  src/gameinterop/messages/voice_hook.cc
+  src/gameinterop/modules/enumerators.cc
+  src/gameinterop/modules/game_data.cc
+  src/gameinterop/modules/game_signatures.cc
+  src/gameinterop/modules/game_symbols.cc
+  src/gameinterop/modules/signature.cc
+  src/gameinterop/modules/thunk_owner.cc
+  src/gameinterop/modules/virtual_slots.cc
+  src/gameinterop/modules/vtable_slot_hook.cc
+  src/gameinterop/pawn/pawn_functions.cc
+  src/gameinterop/pawn/pawn_observer.cc
+  src/gameinterop/pawn/pawn_observer_abilities.cc
+  src/gameinterop/pawn/pawn_observer_ability_changes.cc
+  src/gameinterop/pawn/pawn_observer_camera.cc
+  src/gameinterop/pawn/pawn_observer_freeze.cc
+  src/gameinterop/pawn/pawn_observer_items.cc
+  src/gameinterop/pawn/pawn_observer_layout.cc
+  src/gameinterop/pawn/pawn_observer_players.cc
+  src/gameinterop/pawn/pawn_observer_pose.cc
+  src/gameinterop/pawn/pawn_observer_restore.cc
+  src/gameinterop/pawn/pawn_observer_sample.cc
+  src/gameinterop/pawn/pawn_observer_seams.cc
+  src/gameinterop/pawn/pawn_observer_selection.cc
+  src/gameinterop/pawn/pawn_observer_souls.cc
+  src/gameinterop/pawn/pawn_observer_stamina.cc
+  src/gameinterop/pawn/setpawn_observe.cc
+  src/gameinterop/pawn/teleport_pawn_control.cc
+  src/gameinterop/players/bot_creation.cc
+  src/gameinterop/players/bot_difficulty_definitions.cc
+  src/gameinterop/players/bot_hero_guard.cc
+  src/gameinterop/players/connection_tracker.cc
+  src/gameinterop/players/hero_definitions.cc
+  src/gameinterop/players/hero_initialization.cc
+  src/gameinterop/players/player_selection.cc
+  src/gameinterop/players/respawn_guard.cc
+  src/gameinterop/players/vacated_seats.cc
+  src/gameinterop/server/client_convar_queries.cc
+  src/gameinterop/server/console_variables.cc
+  src/gameinterop/server/engine_server.cc
+  src/gameinterop/server/frame_hook.cc
+  src/gameinterop/server/frame_timing.cc
+  src/gameinterop/server/full_updates.cc
+  src/gameinterop/server/game_rules.cc
+  src/gameinterop/server/match_clock.cc
+  src/gameinterop/server/server_addons.cc
+  src/gameinterop/server/startup_server_probe.cc
+  src/gameinterop/server/transmit_hook.cc
+  src/gameinterop/server/view_origin_hook.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/gameinterop/game_signatures_data.cc
-  src/gameinterop/enumerators.cc
-  src/gameinterop/game_symbols.cc
-  src/gameinterop/hero_definitions.cc
-  src/gameinterop/hero_initialization.cc
-  src/gameinterop/keyvalues.cc
-  src/gameinterop/match_clock.cc
-  src/gameinterop/native_chat_hook.cc
-  src/gameinterop/native_effect_filter.cc
-  src/gameinterop/native_network_messages.cc
-  src/gameinterop/native_ping_filter.cc
-  src/gameinterop/native_post_filter.cc
-  src/gameinterop/native_damage.cc
-  src/gameinterop/native_trace.cc
-  src/gameinterop/native_user_messages.cc
-  src/gameinterop/client_convar_queries.cc
-  src/gameinterop/modifier_states.cc
-  src/gameinterop/pawn_functions.cc
-  src/gameinterop/pawn_observer.cc
-  src/gameinterop/pawn_observer_abilities.cc
-  src/gameinterop/pawn_observer_ability_changes.cc
-  src/gameinterop/pawn_observer_camera.cc
-  src/gameinterop/pawn_observer_freeze.cc
-  src/gameinterop/pawn_observer_items.cc
-  src/gameinterop/pawn_observer_layout.cc
-  src/gameinterop/pawn_observer_players.cc
-  src/gameinterop/pawn_observer_pose.cc
-  src/gameinterop/pawn_observer_restore.cc
-  src/gameinterop/pawn_observer_sample.cc
-  src/gameinterop/pawn_observer_seams.cc
-  src/gameinterop/pawn_observer_selection.cc
-  src/gameinterop/pawn_observer_souls.cc
-  src/gameinterop/pawn_observer_stamina.cc
-  src/gameinterop/player_selection.cc
-  src/gameinterop/respawn_guard.cc
-  src/gameinterop/setpawn_observe.cc
-  src/gameinterop/signature.cc
-  src/gameinterop/stamina_observer.cc
-  src/gameinterop/startup_server_probe.cc
-  src/gameinterop/teleport_pawn_control.cc
-  src/gameinterop/virtual_slots.cc
-  src/gameinterop/vtable_slot_hook.cc
-  src/gameinterop/thunk_owner.cc
-  src/gameinterop/world_entities.cc
-  src/gameinterop/world_entities_restore.cc
-  src/gameinterop/world_entities_spawn.cc
   src/host.cc
   src/host_app/game_paths.cc
   src/host_app/stdio_guard.cc
@@ -340,8 +340,8 @@ endif()
 
 if(WIN32)
   target_sources(modlock_sdk PRIVATE
-    src/gameinterop/windows/mapped_module_image.cc
-    src/gameinterop/windows/native_memory.cc
+    src/gameinterop/modules/windows/mapped_module_image.cc
+    src/gameinterop/modules/windows/native_memory.cc
     src/host_app/windows/engine_log.cc
     src/host_app/windows/import_patch.cc
     src/host_app/windows/vconsole_port.cc
@@ -358,13 +358,13 @@ if(WIN32)
   # The native memory guard uses __try and __except, which Clang accepts only
   # with Microsoft extensions.
   if(NOT MSVC)
-    set_source_files_properties(src/gameinterop/windows/native_memory.cc
+    set_source_files_properties(src/gameinterop/modules/windows/native_memory.cc
       PROPERTIES COMPILE_OPTIONS -fms-extensions)
   endif()
 else()
   target_sources(modlock_sdk PRIVATE
-    src/gameinterop/unsupported/mapped_module_image.cc
-    src/gameinterop/unsupported/native_memory.cc)
+    src/gameinterop/modules/unsupported/mapped_module_image.cc
+    src/gameinterop/modules/unsupported/native_memory.cc)
 endif()
 
 target_link_libraries(modlock_sdk PRIVATE ${CMAKE_DL_LIBS})
