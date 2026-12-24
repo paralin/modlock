@@ -35,16 +35,20 @@ const BridgePath = "/app/relay/bridge.html"
 const maxAnswers = 8
 
 // Session is a running play session: the host with the mods and, once the
-// server is ready, the Deadlock client joined to it.
+// server is ready, the Deadlock client joined to it. A session without a game
+// is the host alone.
 type Session struct {
-	// Executable is the modlock-host.exe the session runs: MODLOCK_HOST, or
-	// the downloaded release.
+	// Executable is the modlock-host the session runs: MODLOCK_HOST, or the
+	// downloaded release.
 	Executable string
+	// WithoutGame is true when the host runs no game.
+	WithoutGame bool
 	// control is the link to the host.
 	control *Control
 	// host is the host process.
 	host *Host
-	// served is the mods' interfaces and content in the player's game.
+	// served is the mods' interfaces and content in the player's game, or nil
+	// without a game.
 	served *Served
 	// stopInterface unmounts the mods' interfaces and content from the
 	// player's game and stops serving the interfaces; it runs once.
@@ -63,12 +67,19 @@ type Session struct {
 // Start starts the host with the mods and serves its control link. It
 // returns an error marked ErrNoGame when this computer cannot run the game.
 func Start(ctx context.Context, config Config) (*Session, error) {
-	// Find the game and the host.
-	steam, gameDir, err := findGame()
-	if err != nil {
-		return nil, err
+	// Find the game and the host, or only the host that needs no game.
+	var steam *Steam
+	var gameDir string
+	var account uint64
+	find := FindNativeHost
+	if !config.WithoutGame {
+		var err error
+		if steam, gameDir, err = findGame(); err != nil {
+			return nil, err
+		}
+		account, find = steam.Account(), FindHost
 	}
-	executable, err := FindHost(ctx, config.Version)
+	executable, err := find(ctx, config.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -88,9 +99,13 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 
 	// Mount the mods' interfaces and content before the host starts, so the
 	// server loads the content too.
-	screens := NewScreens(steam.Account())
-	served := startInterface(config, gameDir, screens)
-	stopInterface := sync.OnceFunc(served.Stop)
+	screens := NewScreens(account)
+	var served *Served
+	stopInterface := func() {}
+	if !config.WithoutGame {
+		served = startInterface(config, gameDir, screens)
+		stopInterface = sync.OnceFunc(served.Stop)
+	}
 
 	// Start the host. It outlives ctx until Stop has unmounted, since a game
 	// joined to the server reloads its search paths when the server stops,
@@ -103,12 +118,19 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	}
 
 	// Stop the session when ctx ends, and pass the host's events on.
-	session := &Session{Executable: executable, control: link, host: host, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
+	session := &Session{Executable: executable, WithoutGame: config.WithoutGame, control: link, host: host, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
 	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
 	handle := session.handler(ctx, config, steam, screens)
+
+	// A host without a game reports its mods' ends as it exits, so its link
+	// outlives ctx until then.
+	linked := ctx
+	if config.WithoutGame {
+		linked = context.WithoutCancel(ctx)
+	}
 	go func() {
 		defer close(session.controlled)
-		_ = link.Run(ctx, handle)
+		_ = link.Run(linked, handle)
 	}()
 	return session, nil
 }
@@ -155,19 +177,20 @@ func startInterface(config Config, gameDir string, screens *Screens) *Served {
 // executable, the game's directory, the control link's address and Steam.
 func hostConfig(config Config, executable, gameDir, control string, steam *Steam) HostConfig {
 	return HostConfig{
-		Executable: executable,
-		GameDir:    gameDir,
-		Mods:       config.Mods,
-		Control:    control,
-		Port:       config.Port,
-		Map:        config.Map,
-		GameMode:   config.GameMode,
-		Args:       config.Args,
-		Settings:   config.Settings,
-		Files:      config.Files,
-		Fixtures:   config.Fixtures,
-		Steam:      steam,
-		Output:     config.HostOutput,
+		Executable:  executable,
+		WithoutGame: config.WithoutGame,
+		GameDir:     gameDir,
+		Mods:        config.Mods,
+		Control:     control,
+		Port:        config.Port,
+		Map:         config.Map,
+		GameMode:    config.GameMode,
+		Args:        config.Args,
+		Settings:    config.Settings,
+		Files:       config.Files,
+		Fixtures:    config.Fixtures,
+		Steam:       steam,
+		Output:      config.HostOutput,
 	}
 }
 
@@ -195,7 +218,7 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 		// Follow the event, launching the client at the first ready server.
 		framed := frame.Follow(event)
 		screens.Handle(event)
-		if event.GetReady() != nil && config.Launch && !s.launched.Swap(true) {
+		if event.GetReady() != nil && config.Launch && !config.WithoutGame && !s.launched.Swap(true) {
 			address := "127.0.0.1:" + strconv.Itoa(int(config.Port))
 			if err := steam.LaunchDeadlock(ctx, "-console", "-condebug", "+connect", address); err != nil {
 				event = failedEvent(errors.Wrap(err, "launch Deadlock"))
@@ -238,7 +261,9 @@ func answer(ctx context.Context, link *Control, fn func(context.Context, *contro
 // adding the mod's changed content to the mounted package, so the reloaded
 // mod finds the content its rebuilt addon names.
 func (s *Session) Reload(ctx context.Context, path string) error {
-	s.served.AddContent(path)
+	if s.served != nil {
+		s.served.AddContent(path)
+	}
 	return s.control.Reload(ctx, path)
 }
 
@@ -284,10 +309,14 @@ func (s *Session) Wait() error {
 // server restore the console variables it changed on each player, which a
 // client keeps after the server is gone; Stop waits for it at most
 // releaseWait. A Ready event that arrives after Stop begins launches no
-// client, which would join a server about to end.
+// client, which would join a server about to end. A host without a game does
+// all of this itself when interrupted.
 func (s *Session) Stop() {
 	s.launched.Store(true)
 	s.stopInterface()
+	if s.host.Interrupt() {
+		return
+	}
 	s.release()
 	s.host.Stop()
 }

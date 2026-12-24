@@ -10,6 +10,9 @@ import (
 type HostConfig struct {
 	// Executable is modlock-host.exe, beside its libraries.
 	Executable string
+	// WithoutGame runs the mods with no game, in a host built for this system.
+	// GameDir, Port and Steam are unused then.
+	WithoutGame bool
 	// GameDir is the Deadlock installation directory.
 	GameDir string
 	// Mods lists the built mods to load, as directories with mod.json.

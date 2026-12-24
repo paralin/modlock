@@ -33,6 +33,10 @@ var sessionFlags = append([]cli.Flag{
 		Name:  "sandbox",
 		Usage: "run the mods without the game, with a stand-in player, even where the game runs",
 	},
+	&cli.BoolFlag{
+		Name:  "sandbox-host",
+		Usage: "like --sandbox, but in modlock-host, the game server's own program, which MODLOCK_HOST names",
+	},
 }, interfaceFlags...)
 
 // interfaceFlags configure how the game shows the mods' interfaces.
@@ -151,7 +155,8 @@ type server interface {
 // startSession starts mods on the first map a mod names, in the first game
 // mode a mod names other than the standard match: in a local server that
 // writes its console to logPath, or in the sandbox when this computer cannot
-// run the game or --sandbox asks for it.
+// run the game or --sandbox asks for it. With --sandbox-host the server's own
+// program runs them without the game instead.
 func startSession(c *cli.Context, out *printer, mods []string, logPath string) (server, error) {
 	// Load the first map and the first game mode a mod names.
 	var mapName string
@@ -172,6 +177,13 @@ func startSession(c *cli.Context, out *printer, mods []string, logPath string) (
 	// Start a server unless the game cannot run here, naming the source
 	// lines of the mods' slow frames.
 	events := locateFrames(mods, out.host)
+	if c.Bool("sandbox-host") {
+		running, err := startServer(c, out, events, mods, mapName, gameMode, logPath)
+		if err != nil {
+			return nil, err
+		}
+		return running, nil
+	}
 	reason := "--sandbox asked for it"
 	if !c.Bool("sandbox") {
 		running, err := startServer(c, out, events, mods, mapName, gameMode, logPath)
@@ -226,7 +238,9 @@ func projectFixtures(path string) string {
 }
 
 // startServer starts a local server with mods on mapName in gameMode, writing
-// its console to logPath and passing the host's events to events.
+// its console to logPath and passing the host's events to events. With
+// --sandbox-host the server runs no game, so none launches or shows the mods'
+// interfaces.
 func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), mods []string, mapName string, gameMode wasm.Manifest_GameMode, logPath string) (*session.Session, error) {
 	// Keep the server's console in a file; the mods' own lines arrive as
 	// events.
@@ -239,10 +253,11 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 	}
 	context.AfterFunc(c.Context, func() { _ = log.Close() })
 
-	// Serve the mods' interfaces unless they are off.
+	// Serve the mods' interfaces unless they are off or no game shows them.
+	withoutGame := c.Bool("sandbox-host")
 	var ui string
 	var renderer *session.Renderer
-	if port := c.Uint("ui-port"); port != 0 {
+	if port := c.Uint("ui-port"); port != 0 && !withoutGame {
 		ui = "127.0.0.1:" + strconv.Itoa(int(port))
 		renderer, err = readRenderer(c.Context)
 		if err != nil {
@@ -278,25 +293,32 @@ func startServer(c *cli.Context, out *printer, events func(*control.HostEvent), 
 
 	// Start the server, which launches the client once it is ready.
 	running, err := session.Start(c.Context, session.Config{
-		Version:    Version,
-		Mods:       mods,
-		Port:       uint16(c.Uint("port")),
-		Map:        mapName,
-		GameMode:   gameMode,
-		Args:       startArgs(c.Context),
-		Settings:   configPath("settings.json"),
-		Files:      configPath("files"),
-		Fixtures:   fixtures,
-		Answer:     answer,
-		Launch:     !c.Bool("no-game"),
-		HostOutput: log,
-		Interface:  ui,
-		Relay:      c.String("ui-relay"),
-		Renderer:   renderer,
-		Events:     events,
+		Version:     Version,
+		WithoutGame: withoutGame,
+		Mods:        mods,
+		Port:        uint16(c.Uint("port")),
+		Map:         mapName,
+		GameMode:    gameMode,
+		Args:        startArgs(c.Context),
+		Settings:    configPath("settings.json"),
+		Files:       configPath("files"),
+		Fixtures:    fixtures,
+		Answer:      answer,
+		Launch:      !c.Bool("no-game"),
+		HostOutput:  log,
+		Interface:   ui,
+		Relay:       c.String("ui-relay"),
+		Renderer:    renderer,
+		Events:      events,
 	})
 	if err != nil {
 		return nil, err
+	}
+	if withoutGame {
+		out.sandbox("--sandbox-host asked for it")
+		out.field("host", running.Executable)
+		out.field("console", logPath)
+		return running, nil
 	}
 
 	// Steam cannot connect a game that is already running, so name the
@@ -548,13 +570,13 @@ func commandLine(in *modcli.Input) string {
 }
 
 // deliverGame sends in to a game session's host as a console command from
-// the first connected human, and returns a line for the creator when it
-// cannot, or empty. The host reports a command no mod took as a
-// CommandFailed event.
+// the first connected human, or the stand-in player without a game, and
+// returns a line for the creator when it cannot, or empty. The host reports a
+// command no mod took as a CommandFailed event.
 func deliverGame(ctx context.Context, game *session.Session, in *modcli.Input) string {
 	// Only a command or a press travels as a console command.
 	if in.GetChange() != nil || in.GetWindow() != nil {
-		return "input changes and list rows reach the mods only in the sandbox"
+		return "input changes and list rows reach the mods only with --sandbox"
 	}
 	line := commandLine(in)
 	if line == "" {

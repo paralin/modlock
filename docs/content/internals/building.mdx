@@ -116,8 +116,13 @@ modlock build examples/hello-ts
 build/modlock-host --no-game --plugin examples/hello-ts/build
 ```
 
-Set `MODLOCK_HOST` to that host to run the session tests against it.
+Set `MODLOCK_HOST` to that host to use it from `modlock dev` and `modlock play`,
+with reloads, fixtures and saved records, or to run the session tests against it.
 
 ```sh
-MODLOCK_HOST="$PWD/build/modlock-host" go test ./session
+export MODLOCK_HOST="$PWD/build/modlock-host"
+modlock dev --sandbox-host examples/hello-ts
+go test ./session ./cmd/modlock
 ```
+
+Unlike the default sandbox, the host simulates no bots, heroes or world objects.

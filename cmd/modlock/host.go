@@ -13,7 +13,6 @@ import (
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
-	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/pkg/errors"
@@ -40,7 +39,7 @@ func observeHosting(c *cli.Context, out *printer) *hostFeed {
 // optional: when it cannot start, the session keeps running for this PC alone.
 func hostSession(c *cli.Context, out *printer, running server, feed *hostFeed, mods []string) {
 	// Only a game server can take guests.
-	if _, sandboxed := running.(*sandbox.Sandbox); sandboxed {
+	if game, ok := running.(*session.Session); !ok || game.WithoutGame {
 		out.mark("!", yellow, "guests join only a game server, not the sandbox")
 		return
 	}
