@@ -12,8 +12,8 @@
 namespace modlock::gameinterop {
 namespace {
 
-// kSlotTableOffset locates the ability component's slot table, which the
-// find-slot and detach-slot calls take, as Deadworks RemoveAbilityImpl reads it.
+// kSlotTableOffset is where the ability component keeps its slot table, which
+// the find-slot and detach-slot calls take. The table has no schema.
 constexpr size_t kSlotTableOffset = 0x30;
 
 // DropHandle removes handle from the handle vector at address, which vector
@@ -136,8 +136,8 @@ std::expected<void, std::string> AbilitySlots::Remove(PawnObserver& observer, in
     return std::unexpected("native ability entity unavailable");
   }
 
-  // The handle vectors and OnAbilityRemoved's slot table are the native
-  // indexes used by Deadworks RemoveAbilityImpl. Validate before detaching.
+  // The game finds an ability through its handle vectors and its slot table.
+  // Check the vectors before detaching, so a removal never stops halfway.
   std::array<UtlVector<uint32_t>, 2> vectors{};
   for (size_t i = 0; i < vector_count_; ++i) {
     auto vector = ReadUtlVector<uint32_t>(component + vectors_[i], kMaxAbilities);

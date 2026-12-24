@@ -11,8 +11,7 @@ namespace modlock::gameinterop {
 
 std::expected<AbilityModifier::Calls, std::string> AbilityModifier::ResolveCalls(
     const ModuleImage& server, void* schema) {
-  // Deadworks NativeAbility and CModifierProperty provide the native call
-  // contract.
+  // Find the definition lookup and the call that adds a modifier.
   auto lookup = ResolveSignature(server, "vdata.lookup-by-hash");
   auto add = ResolveSignature(server, "modifier.add");
   if (!lookup) {
@@ -247,10 +246,7 @@ std::expected<bool, std::string> AbilityModifier::HasDefinition(
     if (!rows->data[index]) {
       continue;
     }
-    // CBaseModifier's definition pointer is at +0x10, as in Deadworks
-    // CBaseModifier.
-    const auto current = ReadAt<void*>(rows->data[index], 0x10);
-    if (current == definition_) {
+    if (ReadAt<void*>(rows->data[index], kModifierDefinitionOffset) == definition_) {
       return true;
     }
   }

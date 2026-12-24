@@ -14,6 +14,12 @@
 
 namespace modlock::gameinterop {
 
+// kModifierDefinitionOffset is where a CBaseModifier keeps the pointer to its
+// definition, a CEntitySubclassVDataBase, and kDefinitionNameOffset is where
+// that keeps its interned name. Neither field has a schema.
+inline constexpr size_t kModifierDefinitionOffset = 0x10;
+inline constexpr size_t kDefinitionNameOffset = 0x10;
+
 // AbilityModifier attaches a modifier definition to a player's hero or a live
 // entity for a fixed duration. The definition belongs to the loaded world and
 // is shared with every other user of that modifier, so its duration applies to

@@ -19,15 +19,18 @@ namespace modlock::wasm {
 
 namespace {
 
-// ModifierName copies the name of the modifier at modifier: its definition,
-// at +0x10 as in Deadworks CBaseModifier, keeps its interned name at +0x10, as
-// every CEntitySubclassVDataBase does. An unreadable name is empty.
+// ModifierName copies the name of the modifier at modifier from its
+// definition. An unreadable name is empty.
 std::string ModifierName(const unsigned char* modifier) {
   // Follow the definition and its interned name only while both are readable.
   const unsigned char* definition = nullptr;
   const char* interned = nullptr;
-  if (!gameinterop::ReadNative(modifier + 0x10, &definition, sizeof(definition)) || !definition ||
-      !gameinterop::ReadNative(definition + 0x10, &interned, sizeof(interned)) || !interned) {
+  if (!gameinterop::ReadNative(modifier + gameinterop::kModifierDefinitionOffset, &definition,
+                               sizeof(definition)) ||
+      !definition ||
+      !gameinterop::ReadNative(definition + gameinterop::kDefinitionNameOffset, &interned,
+                               sizeof(interned)) ||
+      !interned) {
     return {};
   }
   std::array<char, 128> name{};
