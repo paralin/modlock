@@ -81,37 +81,39 @@ func Unmount(source []byte, name string) ([]byte, error) {
 		return nil, errors.Errorf("gameinfo.gi's %s markers are out of order; it was left unchanged", name)
 	}
 
-	// Collect the block's own lines: the markers and each search path entry.
+	// Collect where the block's own lines start: the markers' and each search
+	// path entry's. A line may hold several of them and goes once.
 	found, err := tokens(text[begin:end])
 	if err != nil {
 		return nil, err
 	}
-	starts := []int{begin, end}
+	lineStart := func(at int) int { return strings.LastIndexByte(text[:at], '\n') + 1 }
+	starts := []int{lineStart(begin), lineStart(end)}
 	for index := 0; index+1 < len(found); index += 2 {
 		switch strings.ToLower(found[index].value) {
 		case "game", "mod", "write":
-			starts = append(starts, begin+found[index].start)
+			starts = append(starts, lineStart(begin+found[index].start))
 		}
 	}
 	slices.Sort(starts)
+	starts = slices.Compact(starts)
 
 	// Remove each line with the newline before it, the reverse of Mount.
-	for _, at := range slices.Backward(starts) {
-		lineStart := strings.LastIndexByte(text[:at], '\n') + 1
-		lineEnd := len(text)
-		if newline := strings.IndexByte(text[at:], '\n'); newline >= 0 {
-			lineEnd = at + newline
-			if text[lineEnd-1] == '\r' {
-				lineEnd--
+	for _, from := range slices.Backward(starts) {
+		to := len(text)
+		if newline := strings.IndexByte(text[from:], '\n'); newline >= 0 {
+			to = from + newline
+			if text[to-1] == '\r' {
+				to--
 			}
 		}
-		if lineStart > 0 {
-			lineStart--
-			if lineStart > 0 && text[lineStart-1] == '\r' {
-				lineStart--
+		if from > 0 {
+			from--
+			if from > 0 && text[from-1] == '\r' {
+				from--
 			}
 		}
-		text = text[:lineStart] + text[lineEnd:]
+		text = text[:from] + text[to:]
 	}
 	return []byte(text), nil
 }
