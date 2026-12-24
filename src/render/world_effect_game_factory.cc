@@ -243,7 +243,7 @@ class GameWorldEffect final : public WorldParticle {
           "accept-input, or remove)");
     }
 
-    // Create the entity, hold it by handle, and build its keyvalues.
+    // Create the entity and hold it by handle.
     void* entity = factory_.calls_.create_entity_by_name(nullptr, "info_particle_system", -1);
     if (entity == nullptr) {
       return std::unexpected("create info_particle_system returned null");
@@ -253,16 +253,8 @@ class GameWorldEffect final : public WorldParticle {
       factory_.calls_.util_remove(entity);
       return std::unexpected("info_particle_system has no live handle");
     }
-    const modlock::gameinterop::EntityKeyValue pairs[] = {
-        {.key = "effect_name", .value = std::string_view(settings_.resource)},
-        {.key = "start_active", .value = settings_.start_active},
-    };
-    auto built = modlock::gameinterop::BuildEntityKeyValues(factory_.calls_.key_values, pairs);
-    if (!built) {
-      return std::unexpected("effect: " + built.error());
-    }
 
-    // Apply the tint, data and control points.
+    // Apply the tint, data and control points, then place it.
     if (settings_.tint) {
       MODLOCK_CHECK(Tint(*settings_.tint));
     }
@@ -273,8 +265,18 @@ class GameWorldEffect final : public WorldParticle {
       MODLOCK_CHECK(ControlPoint(index, handle));
     }
 
-    // Place it, then spawn it.
     MODLOCK_CHECK(Transform(settings_.origin, settings_.angles));
+
+    // Build the keyvalues last, since only the spawn call frees them, then
+    // spawn it.
+    const modlock::gameinterop::EntityKeyValue pairs[] = {
+        {.key = "effect_name", .value = std::string_view(settings_.resource)},
+        {.key = "start_active", .value = settings_.start_active},
+    };
+    auto built = modlock::gameinterop::BuildEntityKeyValues(factory_.calls_.key_values, pairs);
+    if (!built) {
+      return std::unexpected("effect: " + built.error());
+    }
     factory_.calls_.queue_spawn_entity(factory_.calls_.entity_system,
                                        modlock::gameinterop::IdentityOf(entity), *built);
     factory_.calls_.execute_queued_creation(factory_.calls_.entity_system);
@@ -389,17 +391,7 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
     return std::unexpected("visual entity: native entity creation is unavailable");
   }
 
-  // Build the keyvalues with the classname a map would give, and create the
-  // entity. Spawn reads the key, not the factory: prop_dynamic_override marks
-  // itself an override prop only when its classname key names it.
-  std::vector<gameinterop::EntityKeyValue> keyed;
-  keyed.reserve(properties.size() + 1);
-  keyed.push_back({.key = "classname", .value = std::string_view(class_name)});
-  keyed.insert(keyed.end(), properties.begin(), properties.end());
-  auto values = gameinterop::BuildEntityKeyValues(calls_.key_values, keyed);
-  if (!values) {
-    return std::unexpected(std::string(class_name) + ": " + values.error());
-  }
+  // Create the entity.
   auto* entity = calls_.create_entity_by_name(nullptr, class_name, -1);
   if (!entity) {
     return std::unexpected(std::string("create ") + class_name + " returned null");
@@ -412,12 +404,25 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
     return std::unexpected(std::string(class_name) + " has no live handle");
   }
 
+  // Build the keyvalues last, since only the spawn call frees them. They
+  // carry the classname a map would give: Spawn reads the key, not the
+  // factory, and prop_dynamic_override marks itself an override prop only when
+  // its classname key names it.
+  std::vector<gameinterop::EntityKeyValue> keyed;
+  keyed.reserve(properties.size() + 1);
+  keyed.push_back({.key = "classname", .value = std::string_view(class_name)});
+  keyed.insert(keyed.end(), properties.begin(), properties.end());
+  auto values = gameinterop::BuildEntityKeyValues(calls_.key_values, keyed);
+  if (!values) {
+    calls_.util_remove(entity);
+    return std::unexpected(std::string(class_name) + ": " + values.error());
+  }
+
   // Place it, then spawn it.
-  auto effect = std::make_unique<GameWorldEntity>(*this, ref, angles);
   Teleport(entity, origin, angles);
   calls_.queue_spawn_entity(calls_.entity_system, gameinterop::IdentityOf(entity), *values);
   calls_.execute_queued_creation(calls_.entity_system);
-  return effect;
+  return std::make_unique<GameWorldEntity>(*this, ref, angles);
 }
 
 std::expected<std::unique_ptr<WorldEffect>, std::string>

@@ -1,5 +1,6 @@
-// Package fsutil locks files between processes and retries file operations
-// that Windows refuses while another process holds the file for a moment.
+// Package fsutil locks files between processes, replaces files whole, and
+// retries file operations that Windows refuses while another process holds the
+// file for a moment.
 package fsutil
 
 import (

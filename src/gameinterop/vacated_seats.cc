@@ -4,10 +4,10 @@
 #include <cstring>
 #include <utility>
 
+#include "entity_list.h"
 #include "memory_access.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
-#include "pawn_observer_internal.h"
 #include "try.h"
 
 namespace modlock::gameinterop {

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "memory_access.h"
+#include "client_list.h"
 #include "message_frame.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/engine_server.h"
@@ -115,13 +115,6 @@ namespace {
 constexpr std::string_view kRespondClass =
     "?$CNetMessagePB@$0BJ@VCCLCMsg_RespondCvarValue@@$0A@$00$0A@";
 
-// The server's client list is a CUtlVector of CServerSideClient pointers
-// indexed by slot: its count at kClientCountOffset and its elements at
-// kClientsOffset. The server.clients signature matches code that reads both
-// as constants, so a game update that moves them fails the signature.
-constexpr size_t kClientCountOffset = 0x268;
-constexpr size_t kClientsOffset = 0x270;
-
 // GenerationOfHuman returns the connection generation of the fully connected
 // human in slot, or nothing.
 std::optional<uint32_t> GenerationOfHuman(int32_t slot) {
@@ -172,19 +165,13 @@ void ClearThunkState() {
 // SlotOfClient returns the slot whose entry in the server's client list is
 // client, or -1.
 int32_t SlotOfClient(const void* client) {
-  const auto* server = g_server ? static_cast<const std::byte*>(*g_server) : nullptr;
-  if (!server || !client) {
+  if (!g_server || !client) {
     return -1;
   }
-  const void* const* clients = nullptr;
-  const auto count = ReadAt<int32_t>(server, kClientCountOffset);
-  ReadInto(clients, server, kClientsOffset);
-  if (!clients) {
-    return -1;
-  }
-  for (int32_t slot = 0; slot < count && slot < kMaxPlayerSlots; ++slot) {
+  const auto clients = ClientsOf(*g_server);
+  for (size_t slot = 0; slot < clients.size() && slot < kMaxPlayerSlots; ++slot) {
     if (clients[slot] == client) {
-      return slot;
+      return static_cast<int32_t>(slot);
     }
   }
   return -1;

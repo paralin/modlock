@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/internal/dist"
+	"github.com/paralin/modlock/internal/fsutil"
 	"github.com/pkg/errors"
 )
 
@@ -66,7 +67,7 @@ func Archive(ctx context.Context, mod *Mod, version, dir string) (string, error)
 	if err := file.Close(); err != nil {
 		return "", errors.Wrap(err, "write the archive")
 	}
-	return target, errors.Wrap(os.Rename(target+".tmp", target), "write the archive")
+	return target, errors.Wrap(fsutil.Rename(target+".tmp", target), "write the archive")
 }
 
 // addFile adds one compressed file to archive.

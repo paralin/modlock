@@ -3,6 +3,7 @@ package fsutil
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/pkg/errors"
@@ -64,5 +65,43 @@ func TestRetry(t *testing.T) {
 	}
 	if data, err := os.ReadFile(to); err != nil || string(data) != "from" {
 		t.Fatalf("renamed file = %q, %v", data, err)
+	}
+}
+
+// TestWriteFile replaces a file with the given permissions, whatever the
+// earlier file had, and leaves nothing behind when it fails.
+func TestWriteFile(t *testing.T) {
+	// Replace a file others could read.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "key")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(path, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "new" {
+		t.Fatalf("file = %q, %v; want new", data, err)
+	}
+	if info, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
+	}
+
+	// A directory with a file in it cannot be replaced, and stays.
+	held := filepath.Join(dir, "held")
+	if err := os.MkdirAll(filepath.Join(held, "kept"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(held, []byte("new"), 0o600); err == nil {
+		t.Fatal("replaced a directory")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Errorf("left %v, want only the file and the directory", entries)
 	}
 }

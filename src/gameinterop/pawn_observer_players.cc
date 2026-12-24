@@ -1,12 +1,12 @@
 #include <cstdio>
 #include <cstring>
 
+#include "entity_list.h"
 #include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/virtual_slots.h"
-#include "pawn_observer_internal.h"
 #include "try.h"
 
 namespace modlock::gameinterop {
@@ -247,8 +247,8 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
     auto* controller = static_cast<unsigned char*>(current->first);
     auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
     const HeroIds ids = ReadHeroIds(controller);
-    auto* released = IdentityOfHandle(EntityListOf(current->second), hero);
-    void* stripped = released ? StripHero(InstanceOf(released), current_team) : nullptr;
+    void* released = EntityInstance(current->second, hero);
+    void* stripped = released ? StripHero(released, current_team) : nullptr;
     if (stripped) {
       MODLOCK_CHECK(current = borrow());
     }
@@ -287,7 +287,7 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
   // Find the pawn, creating it when the player has none.
   const size_t pawn_field = team == 1 ? layout_.pawn_handle : *layout_.hero_pawn_handle;
   auto handle = ReadAt<uint32_t>(current->first, pawn_field);
-  void* pawn = InstanceOf(IdentityOfHandle(EntityListOf(current->second), handle));
+  void* pawn = EntityInstance(current->second, handle);
   if (!pawn) {
     // Wait for a pawn this selection already asked for.
     const auto pending = pending_selections_.find(slot);
@@ -308,7 +308,7 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
     // Reborrow through the controller before writing to the created pawn. A
     // returned object alone does not prove that it is still this player's pawn.
     ReadInto(handle, current->first, pawn_field);
-    pawn = InstanceOf(IdentityOfHandle(EntityListOf(current->second), handle));
+    pawn = EntityInstance(current->second, handle);
     if (!pawn) {
       return std::unexpected("native pawn creation awaiting controller publication");
     }
@@ -416,7 +416,7 @@ std::expected<bool, std::string> PawnObserver::SeatForChoice(int32_t slot, uint6
   // Create the hero pawn unless the controller holds one.
   auto hero = ReadAt<uint32_t>(*controller, *layout_.hero_pawn_handle);
   MODLOCK_TRY(system, seams_.entity_system());
-  if (!IdentityOfHandle(EntityListOf(*system), hero)) {
+  if (!EntityInstance(*system, hero)) {
     // An assignment waits for the pawn already requested for this connection.
     const auto pending = pending_selections_.find(slot);
     if (assigned && pending != pending_selections_.end() && pending->second.steam_id == steam_id &&
@@ -435,11 +435,11 @@ std::expected<bool, std::string> PawnObserver::SeatForChoice(int32_t slot, uint6
       pending_selections_.insert_or_assign(slot, PendingSelection{steam_id, generation, team});
       MODLOCK_CHECK(system = seams_.entity_system());
       ReadInto(hero, *controller, *layout_.hero_pawn_handle);
-      auto* published = IdentityOfHandle(EntityListOf(*system), hero);
+      void* published = EntityInstance(*system, hero);
       if (!published) {
         return std::unexpected("native pawn creation awaiting controller publication");
       }
-      if (InstanceOf(published) != created) {
+      if (published != created) {
         return std::unexpected("player pawn changed during creation");
       }
     }
@@ -479,7 +479,7 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
 
   // Find its hero pawn.
   const auto handle = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
-  auto* pawn = InstanceOf(IdentityOfHandle(EntityListOf(*system), handle));
+  void* pawn = EntityInstance(*system, handle);
   if (!pawn) {
     return std::unexpected("player hero pawn unavailable");
   }

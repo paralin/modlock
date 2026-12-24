@@ -2,6 +2,7 @@ package fsutil
 
 import (
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -36,4 +37,35 @@ func Retry(op func() error) error {
 // while another process holds either one.
 func Rename(oldpath, newpath string) error {
 	return Retry(func() error { return os.Rename(oldpath, newpath) })
+}
+
+// WriteFile replaces the file at path with data, or leaves it as it was when
+// a step fails. It writes a new file beside path, under a name no other writer
+// has, and renames it over path as Rename does. The file gets exactly the
+// permissions mode, whatever the umask or an earlier file had. The directory
+// of path must exist.
+func WriteFile(path string, data []byte, mode os.FileMode) error {
+	// Create the new file, which only its owner can read until it has its mode.
+	staged, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+
+	// Write and close it, then rename it over path.
+	_, err = staged.Write(data)
+	if err == nil {
+		err = staged.Chmod(mode)
+	}
+	if closed := staged.Close(); err == nil {
+		err = closed
+	}
+	if err == nil {
+		err = Rename(staged.Name(), path)
+	}
+
+	// Leave nothing behind when a step failed.
+	if err != nil {
+		_ = os.Remove(staged.Name())
+	}
+	return err
 }

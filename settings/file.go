@@ -1,10 +1,14 @@
 package settings
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 
+	"github.com/paralin/modlock/internal/fsutil"
 	"github.com/paralin/modlock/src/wasm/settings"
+	"github.com/pkg/errors"
 )
 
 // File keeps players' settings in memory and, given a path, in a JSON file of
@@ -19,8 +23,14 @@ type File struct {
 }
 
 // Open reads the settings file at path, or starts empty when path is empty
-// or the file does not exist. A file that does not decode starts empty, and
-// the error says why.
+// or the file does not exist. It always returns a File to use, and an error
+// that says what happened to a file it could not use:
+//
+//   - A file that does not decode moves to a name ending in .unreadable, so
+//     the first Store does not replace the only copy of a player's settings.
+//   - A file that cannot be read stays where it is, since another program may
+//     only be holding it. The File then keeps values in memory only, as it
+//     does when a file that does not decode cannot be moved.
 func Open(path string) (*File, error) {
 	// Start empty without a file.
 	f := &File{path: path, stored: &settings.StoredSettings{}}
@@ -28,18 +38,45 @@ func Open(path string) (*File, error) {
 		return f, nil
 	}
 
-	// Read the file; one that does not decode starts empty.
+	// Read the file, leaving one that cannot be read alone.
 	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
 	}
-	if err == nil {
-		err = f.stored.UnmarshalJSON(data)
-	}
 	if err != nil {
-		f.stored = &settings.StoredSettings{}
+		f.path = ""
+		return f, errors.Wrap(err, "left the file alone and will not save")
 	}
-	return f, err
+	if err = f.stored.UnmarshalJSON(data); err == nil {
+		return f, nil
+	}
+
+	// Move aside a file that does not decode.
+	f.stored = &settings.StoredSettings{}
+	aside, moveErr := setAside(path)
+	if moveErr != nil {
+		f.path = ""
+		return f, errors.Wrapf(err, "will not save, since %s does not decode and cannot be moved (%v)", path, moveErr)
+	}
+	return f, errors.Wrapf(err, "%s does not decode and is now %s", path, aside)
+}
+
+// setAside renames the file at path to path.unreadable, or to the first of
+// path.unreadable.2, path.unreadable.3 and so on that is free, since an
+// earlier one may hold the only good copy. It returns the new name.
+func setAside(path string) (string, error) {
+	aside := path + ".unreadable"
+	for number := 2; ; number++ {
+		// Take the first name that nothing has.
+		_, err := os.Lstat(aside)
+		if errors.Is(err, fs.ErrNotExist) {
+			return aside, fsutil.Rename(path, aside)
+		}
+		if err != nil {
+			return "", err
+		}
+		aside = path + ".unreadable." + strconv.Itoa(number)
+	}
 }
 
 // Value returns the value the player chose for the mod's setting and whether
@@ -62,7 +99,7 @@ func (f *File) Store(mod string, steamID uint64, key, value string) error {
 	}
 	found.Value = value
 
-	// Rewrite the file whole through a staged copy.
+	// Rewrite the file whole.
 	if f.path == "" {
 		return nil
 	}
@@ -73,11 +110,7 @@ func (f *File) Store(mod string, steamID uint64, key, value string) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
 		return err
 	}
-	staged := f.path + ".tmp"
-	if err := os.WriteFile(staged, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(staged, f.path)
+	return fsutil.WriteFile(f.path, data, 0o644)
 }
 
 // find returns the kept value of the mod's setting for the player, or nil.

@@ -4,6 +4,7 @@
 #include <memory>
 #include <span>
 
+#include "entity_list.h"
 #include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"

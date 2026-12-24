@@ -40,23 +40,6 @@ inline constexpr size_t kViewOffsetFloatStride = 8;
 inline constexpr size_t kViewOffsetSize =
     kViewOffsetFirstFloat + 2 * kViewOffsetFloatStride + sizeof(float);
 
-// EntityListOf reads the concrete entity list out of one live CGameEntitySystem.
-unsigned char* EntityListOf(void* entity_system);
-
-// IdentityOfIndex reproduces CEntitySystem::GetEntityIdentity(CEntityIndex)
-// (sourcesdk entity2/entitysystem.cpp): chunk-table pick plus the identity's
-// own index proof, so a stale identity slot never resolves.
-unsigned char* IdentityOfIndex(unsigned char* entity_list, uint32_t index);
-
-// IdentityOfHandle reproduces CEntitySystem::GetEntityIdentity(CEntityHandle):
-// same chunk-table pick, then GetRefEHandle proof where the stored serial is
-// corrected by EF_IS_INVALID_EHANDLE before comparison.
-unsigned char* IdentityOfHandle(unsigned char* entity_list, uint32_t handle);
-
-// InstanceOf reads the entity instance an identity points to, or is null
-// without an identity.
-unsigned char* InstanceOf(unsigned char* identity);
-
 // AbsOriginOf follows a pawn's body component to its scene node's
 // absolute origin, or is null when the chain is incomplete.
 const float* AbsOriginOf(const EntityLayout& layout, void* pawn);

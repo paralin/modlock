@@ -1,10 +1,10 @@
 #include <algorithm>
 #include <cstring>
 
+#include "entity_list.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_memory.h"
 #include "modlock/gameinterop/pawn_observer.h"
-#include "pawn_observer_internal.h"
 #include "try.h"
 
 namespace modlock::gameinterop {

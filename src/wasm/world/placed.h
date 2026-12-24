@@ -66,7 +66,7 @@ Result<uint64_t> SlotBits(const google::protobuf::RepeatedField<int32_t>& player
 // AtIndex reports whether the entity that handle names, index and serial, is
 // still at its index in entity_system. An entity stays there while the engine
 // deletes it, though it no longer has a live handle.
-bool AtIndex(const void* entity_system, uint32_t handle);
+bool AtIndex(void* entity_system, uint32_t handle);
 
 // Placed is every object, entity, unit and pickup a mod placed in the world,
 // and who may receive each. It removes them all, objects first, when the world

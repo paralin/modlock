@@ -272,61 +272,6 @@ std::expected<void*, std::string> EntitySystemFromResourceService(void* resource
   return ReadPointer(resource_service, kResourceServiceEntitySystemOffset);
 }
 
-std::vector<void*> EntityInstances(void* entity_system) {
-  // An unresolved system has no entities.
-  std::vector<void*> instances;
-  if (!entity_system) {
-    return instances;
-  }
-
-  // CConcreteEntityList follows the vtable and current resource manifest.
-  // Each of its 64 chunks contains 512 CEntityIdentity records of 0x70 bytes.
-  const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
-  for (uint32_t chunk = 0; chunk < kMaxEntityLists; ++chunk) {
-    const auto* entries = static_cast<const uint8_t*>(ReadPointer(chunks, chunk * sizeof(void*)));
-    if (!entries) {
-      continue;
-    }
-    for (uint32_t index = 0; index < 512; ++index) {
-      // Each live entry whose handle matches its index is an instance.
-      const auto* identity = entries + index * 0x70;
-      void* instance = ReadPointer(identity, 0);
-      if (!instance || IdentityOf(instance) != identity) {
-        continue;
-      }
-      auto handle = ReferenceHandleOf(instance);
-      if (handle && (*handle & 0x7FFF) == chunk * 512 + index) {
-        instances.push_back(instance);
-      }
-    }
-  }
-  return instances;
-}
-
-void* EntityInstance(void* entity_system, uint32_t handle) {
-  // A missing system or invalid handle names no entity.
-  if (!entity_system || handle == 0xFFFFFFFFu) {
-    return nullptr;
-  }
-
-  // Find the handle's chunk.
-  const uint32_t index = handle & 0x7FFF;
-  const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
-  const auto* chunk =
-      static_cast<const uint8_t*>(ReadPointer(chunks, (index / 512) * sizeof(void*)));
-  if (!chunk) {
-    return nullptr;
-  }
-
-  // The identity must point at a live entity holding this handle.
-  const auto* identity = chunk + (index % 512) * 0x70;
-  void* instance = ReadPointer(identity, 0);
-  if (!instance || IdentityOf(instance) != identity || ReferenceHandleOf(instance) != handle) {
-    return nullptr;
-  }
-  return instance;
-}
-
 namespace {
 
 // TraceResourceService prints the resource service's first slots when

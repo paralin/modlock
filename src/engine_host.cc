@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "callbacks.h"
+#include "installed_hooks.h"
 #include "modlock/gameinterop/ability_owner_guard.h"
 #include "modlock/gameinterop/client_command_hook.h"
 #include "modlock/gameinterop/engine_server.h"
@@ -57,17 +58,6 @@ class ConnectionDispatch final : public gameinterop::ConnectionEventSink {
   Callbacks<void(int32_t, uint64_t, int32_t)> disconnecting;
   Callbacks<void(int32_t, uint64_t, int32_t)> seat_ended;
 };
-
-// InstallOnce fills slot with the hook install returns, unless it holds one.
-template <typename Hook, typename Install>
-std::expected<void, std::string> InstallOnce(std::optional<Hook>& slot, Install install) {
-  if (!slot) {
-    std::expected<Hook, std::string> hook = install();
-    MODLOCK_CHECK(hook);
-    slot.emplace(std::move(*hook));
-  }
-  return {};
-}
 
 // InstallOnServer is InstallOnce for a hook that reads the server module.
 template <typename Hook, typename Install>
@@ -123,7 +113,6 @@ struct EngineHost::Impl {
 
   std::optional<gameinterop::EngineFrameHook> frame_hook;
   std::optional<gameinterop::NativeChatHook> chat_hook;
-  // post_filter outlives the filters that register with it.
   std::optional<gameinterop::NativePostFilter> post_filter;
   std::optional<gameinterop::NativePingFilter> ping_filter;
   std::optional<gameinterop::ClientCommandHook> command_hook;
@@ -138,6 +127,10 @@ struct EngineHost::Impl {
   std::optional<gameinterop::SetPawnObservation> pawn_assignment;
   std::optional<gameinterop::ServerAddonsHook> addons;
   std::optional<gameinterop::AbilityOwnerGuard> ability_owner_guard;
+  // post_hooks orders the hooks on the engine's event post, which are
+  // post_filter, chat_hook and stamina, and ping_filter, which registers with
+  // post_filter.
+  InstalledHooks post_hooks;
 
   // Server returns the engine's server interface, resolved on first use, or
   // null while it is unavailable.
@@ -151,6 +144,7 @@ struct EngineHost::Impl {
   }
 
   ~Impl() {
+    post_hooks.Remove();
 #if defined(_WIN32)
     for (auto cookie : directories) {
       RemoveDllDirectory(cookie);
@@ -268,7 +262,7 @@ std::expected<Subscription, std::string> EngineHost::OnFrame(std::function<void(
 std::expected<Subscription, std::string> EngineHost::OnChat(
     gameinterop::NativeChatHook::Handler callback) {
   MODLOCK_CHECK(EnsureConnectionHook());
-  MODLOCK_CHECK(InstallOnce(impl_->chat_hook, [this] {
+  MODLOCK_CHECK(impl_->post_hooks.Install(impl_->chat_hook, [this] {
     return gameinterop::NativeChatHook::Install(
         [this](const gameinterop::NativeChatHook::Message& line) { impl_->chats.Dispatch(line); });
   }));
@@ -276,8 +270,8 @@ std::expected<Subscription, std::string> EngineHost::OnChat(
 }
 
 std::expected<gameinterop::NativePostFilter*, std::string> EngineHost::Posts() {
-  MODLOCK_CHECK(
-      InstallOnce(impl_->post_filter, [] { return gameinterop::NativePostFilter::Install(); }));
+  MODLOCK_CHECK(impl_->post_hooks.Install(impl_->post_filter,
+                                          [] { return gameinterop::NativePostFilter::Install(); }));
   return &*impl_->post_filter;
 }
 
@@ -286,7 +280,7 @@ std::expected<Subscription, std::string> EngineHost::OnPing(
   // The filter reads each sender's connection from the tracker.
   MODLOCK_CHECK(EnsureConnectionHook());
   MODLOCK_TRY(posts, Posts());
-  MODLOCK_CHECK(InstallOnce(impl_->ping_filter, [&] {
+  MODLOCK_CHECK(impl_->post_hooks.Install(impl_->ping_filter, [&] {
     return gameinterop::NativePingFilter::Install(
         **posts, [this](const gameinterop::NativePingFilter::Ping& ping, uint64_t& voice_muted) {
           return impl_->pings.Dispatch(ping, voice_muted);
@@ -540,8 +534,8 @@ std::expected<void, std::string> EngineHost::ObservePawnAssignment() {
 }
 
 std::expected<gameinterop::StaminaObserver*, std::string> EngineHost::Stamina() {
-  MODLOCK_CHECK(
-      InstallOnce(impl_->stamina, [] { return gameinterop::StaminaObserver::Install(); }));
+  MODLOCK_CHECK(impl_->post_hooks.Install(impl_->stamina,
+                                          [] { return gameinterop::StaminaObserver::Install(); }));
   return &*impl_->stamina;
 }
 

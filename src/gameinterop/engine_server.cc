@@ -7,6 +7,7 @@
 #include <limits>
 #include <string>
 
+#include "client_list.h"
 #include "memory_access.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/console_variables.h"
@@ -44,13 +45,11 @@ void* NetworkGameServer() {
   return reinterpret_cast<void* (*)(void*)>(service_table[*game_server_slot])(*service);
 }
 
-// The server's client list is a CUtlVector of CServerSideClient pointers
-// indexed by slot, its count at +0x268 and its elements at +0x270; the
-// set-client-released signature reads both. The row fields below are those
-// the engine reads to print status and to pick a slot for a joiner (engine2
-// build 6864: the row printer at RVA 0xc2ee0, its reserved test at RVA
-// 0xc13d0, the free-client allocator at RVA 0xab7a0, and the client
-// disconnect at RVA 0xc1d30):
+// A client row is one CServerSideClient. The fields below are those the engine
+// reads to print status and to pick a slot for a joiner (engine2 build 6864:
+// the row printer at RVA 0xc2ee0, its reserved test at RVA 0xc13d0, the
+// free-client allocator at RVA 0xab7a0, and the client disconnect at RVA
+// 0xc1d30):
 //
 //   - +0x64, the signon state: 6 active, 3 to 5 spawning, 2 connecting, and 0
 //     once the client has disconnected.
@@ -64,8 +63,6 @@ void* NetworkGameServer() {
 // These offsets are not signature-checked. A game update that moves them
 // garbles the slot release log line, and the address clear below refuses a
 // row whose state, reservation and kind do not read as a released one.
-constexpr size_t kClientCountOffset = 0x268;
-constexpr size_t kClientsOffset = 0x270;
 constexpr size_t kSignonStateOffset = 0x64;
 constexpr size_t kReservationOffset = 0x9c;
 constexpr size_t kAddressOffset = 0xcc;
@@ -74,17 +71,9 @@ constexpr size_t kAddressKindOffset = 0x1c;
 
 // ClientAt returns slot's CServerSideClient from server's client list, or
 // null when the slot is out of range or empty.
-unsigned char* ClientAt(void* server, int32_t slot) {
-  auto* base = static_cast<unsigned char*>(server);
-  if (!base || slot < 0) {
-    return nullptr;
-  }
-  const auto count = ReadAt<int32_t>(base, kClientCountOffset);
-  auto* clients = ReadAt<unsigned char**>(base, kClientsOffset);
-  if (slot >= count || !clients) {
-    return nullptr;
-  }
-  return clients[slot];
+std::byte* ClientAt(const void* server, int32_t slot) {
+  const auto clients = ClientsOf(server);
+  return slot >= 0 && static_cast<size_t>(slot) < clients.size() ? clients[slot] : nullptr;
 }
 
 // ClientRow is a read-only copy of one client row's fields status prints.
@@ -115,7 +104,7 @@ struct ClientRow {
 // ReadClientRow copies slot's row from server's client list. It never writes.
 ClientRow ReadClientRow(void* server, int32_t slot) {
   ClientRow row;
-  const unsigned char* client = ClientAt(server, slot);
+  const std::byte* client = ClientAt(server, slot);
   if (!client) {
     return row;
   }
@@ -242,7 +231,7 @@ bool ForgetAddress(void* server, int32_t slot) {
     return false;
   }
   constexpr size_t kNetAdrSize = 0xc;
-  unsigned char* address = ClientAt(server, slot) + kAddressOffset;
+  std::byte* address = ClientAt(server, slot) + kAddressOffset;
   clear(address);
   std::memset(address + kNetAdrSize, 0, kAddressSize - kNetAdrSize);
   return true;

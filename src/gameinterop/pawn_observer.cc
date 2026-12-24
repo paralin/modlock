@@ -8,6 +8,7 @@
 #include <span>
 #include <utility>
 
+#include "entity_list.h"
 #include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
@@ -200,65 +201,6 @@ void ApplyMovementAbilities(PawnObserver::Sample::MovementState& movement,
 }
 
 }  // namespace
-
-unsigned char* EntityListOf(void* entity_system) {
-  return static_cast<unsigned char*>(entity_system) + kEntityListOffset;
-}
-
-unsigned char* IdentityOfIndex(unsigned char* entity_list, uint32_t index) {
-  // Find the identity's slot in its chunk.
-  if (index >= kMaxEntitiesInList * kMaxEntityLists) {
-    return nullptr;
-  }
-  auto* chunks = reinterpret_cast<unsigned char**>(entity_list);
-  unsigned char* chunk = chunks[index / kMaxEntitiesInList];
-  if (chunk == nullptr) {
-    return nullptr;
-  }
-  unsigned char* identity = chunk + (index % kMaxEntitiesInList) * kIdentitySize;
-
-  // The identity must hold this index and a live instance.
-  const auto ehandle = ReadAt<uint32_t>(identity, kIdentityEHandleOffset);
-  if (EntityIndexOf(ehandle) != index) {
-    return nullptr;
-  }
-  auto* instance = ReadAt<void*>(identity, kIdentityInstanceOffset);
-  if (instance == nullptr) {
-    return nullptr;
-  }
-
-  // CEntityInstance::m_pEntity must point back at the identity that produced
-  // the instance (sourcesdk public/entity2/entityinstance.h).
-  auto* back = ReadAt<void*>(instance, kIdentityOffset);
-  if (back != identity) {
-    return nullptr;
-  }
-  return identity;
-}
-
-unsigned char* IdentityOfHandle(unsigned char* entity_list, uint32_t handle) {
-  // Find the identity at the handle's index.
-  if (handle == kInvalidEHandleIndex) {
-    return nullptr;
-  }
-  const uint32_t index = EntityIndexOf(handle);
-  auto* identity = IdentityOfIndex(entity_list, index);
-  if (identity == nullptr) {
-    return nullptr;
-  }
-
-  // The identity must be live and carry the handle's serial.
-  const auto ehandle = ReadAt<uint32_t>(identity, kIdentityEHandleOffset);
-  const auto flags = ReadAt<uint32_t>(identity, kIdentityFlagsOffset);
-  if (LiveHandleOf(ehandle, flags) != handle) {
-    return nullptr;
-  }
-  return identity;
-}
-
-unsigned char* InstanceOf(unsigned char* identity) {
-  return identity ? ReadAt<unsigned char*>(identity, kIdentityInstanceOffset) : nullptr;
-}
 
 const float* AbsOriginOf(const EntityLayout& layout, void* pawn) {
   // Follow the body component to its scene node's origin.

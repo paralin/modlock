@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "gameinterop/entity_list.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "wasm/core/values.h"
@@ -19,25 +20,18 @@ Result<uint64_t> SlotBits(const google::protobuf::RepeatedField<int32_t>& player
   return slots;
 }
 
-bool AtIndex(const void* entity_system, uint32_t handle) {
+bool AtIndex(void* entity_system, uint32_t handle) {
   // Find the identity at the handle's index.
   if (entity_system == nullptr || handle == gameinterop::kInvalidEHandleIndex) {
     return false;
   }
-  const uint32_t index = gameinterop::EntityIndexOf(handle);
-  const auto* chunk = ReadAt<const unsigned char*>(
-      entity_system,
-      gameinterop::kEntityListOffset + index / gameinterop::kMaxEntitiesInList * sizeof(void*));
-  if (chunk == nullptr) {
+  auto* identity = gameinterop::IdentitySlot(gameinterop::EntityListOf(entity_system),
+                                             gameinterop::EntityIndexOf(handle));
+  if (gameinterop::InstanceOf(identity) == nullptr) {
     return false;
   }
-  const auto* identity =
-      chunk + index % gameinterop::kMaxEntitiesInList * gameinterop::kIdentitySize;
 
   // Compare its handle as LiveHandleOf does, past the marks of a deletion.
-  if (ReadAt<const void*>(identity, gameinterop::kIdentityInstanceOffset) == nullptr) {
-    return false;
-  }
   const auto stored = ReadAt<uint32_t>(identity, gameinterop::kIdentityEHandleOffset);
   const auto flags = ReadAt<uint32_t>(identity, gameinterop::kIdentityFlagsOffset);
   return gameinterop::LiveHandleOf(stored, flags & ~gameinterop::kEfDeleteFlags) == handle;

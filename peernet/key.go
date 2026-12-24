@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/paralin/modlock/internal/fsutil"
 	"github.com/pkg/errors"
 	"github.com/s4wave/spacewave/net/crypto"
 	"github.com/s4wave/spacewave/net/keypem"
@@ -32,9 +33,5 @@ func LoadKey(path string) (crypto.PrivKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	temp := path + ".new"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return nil, err
-	}
-	return key, os.Rename(temp, path)
+	return key, fsutil.WriteFile(path, data, 0o600)
 }
