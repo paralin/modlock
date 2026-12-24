@@ -110,7 +110,11 @@ func Unmount(gameDir string) error {
 // does when the session's server stops under it, so edit tries again while
 // the file is held.
 func edit(gameDir string, change func(source []byte) ([]byte, error)) error {
-	info := infoPath(gameDir)
+	// Follow a linked file to the one the game reads, so the link stays.
+	info, err := filepath.EvalSymlinks(infoPath(gameDir))
+	if err != nil {
+		return err
+	}
 	return fileretry.Do(func() error {
 		source, err := os.ReadFile(info)
 		if err != nil {
@@ -120,8 +124,42 @@ func edit(gameDir string, change func(source []byte) ([]byte, error)) error {
 		if err != nil || bytes.Equal(changed, source) {
 			return err
 		}
-		return os.WriteFile(info, changed, 0o644)
+		return replace(info, changed)
 	})
+}
+
+// replace puts data in the place of the file at path in one step. The game
+// reads its search paths from this file when it starts, so a full disk or a
+// session killed partway must leave the whole file it found.
+func replace(path string, data []byte) error {
+	// Keep the file's permissions.
+	stat, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+
+	// Write the new file whole beside the old one.
+	staged, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(staged.Name())
+	_, err = staged.Write(data)
+	if err == nil {
+		err = staged.Sync()
+	}
+	if closed := staged.Close(); err == nil {
+		err = closed
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(staged.Name(), stat.Mode().Perm()); err != nil {
+		return err
+	}
+
+	// Put it in place.
+	return os.Rename(staged.Name(), path)
 }
 
 // ClearStale unmounts a block that no live session holds, and returns
