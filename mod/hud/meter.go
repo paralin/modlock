@@ -1,6 +1,8 @@
 package hud
 
 import (
+	"cmp"
+
 	"github.com/paralin/modlock/mod/theme"
 	"github.com/paralin/modlock/mod/ui"
 )
@@ -23,20 +25,14 @@ type Meter struct {
 // Render returns the meter's panels.
 func (m Meter) Render() ui.Node {
 	// The meter is 160 by 8 unless sized, and its value stays from 0 to 1.
-	width, height := m.Width, m.Height
-	if width == 0 {
-		width = 160
-	}
-	if height == 0 {
-		height = 8
-	}
+	width, height := cmp.Or(m.Width, 160), cmp.Or(m.Height, 8)
 	value := min(1, max(0, m.Value))
 
 	// The fill scales rather than resizes, so it eases without layout work.
 	fill := panel(ui.Style{
 		Width:      ui.Percent(100),
 		Height:     ui.Percent(100),
-		Background: string(toneOr(m.Tone, theme.Accent)),
+		Background: string(cmp.Or(m.Tone, theme.Accent)),
 		Scale:      []float32{value, 1},
 		Origin:     []float32{0, 50},
 		Transition: &ui.Transition{Seconds: theme.MeterSeconds},

@@ -1,6 +1,8 @@
 package hud
 
 import (
+	"cmp"
+
 	"github.com/paralin/modlock/mod/theme"
 	"github.com/paralin/modlock/mod/ui"
 )
@@ -18,7 +20,7 @@ type Plate struct {
 // Render returns the plate's panel.
 func (b Plate) Render() ui.Node {
 	style := ui.Style{
-		Flow:            pickFlow(b.Flow, ui.Down),
+		Flow:            cmp.Or(b.Flow, ui.Down),
 		HorizontalAlign: ui.Center,
 		Background:      theme.PlateColor,
 		BorderRadius:    theme.PlateRadius,
@@ -41,7 +43,7 @@ type Pill struct {
 // Render returns the pill's panel.
 func (b Pill) Render() ui.Node {
 	style := ui.Style{
-		Flow:            pickFlow(b.Flow, ui.Right),
+		Flow:            cmp.Or(b.Flow, ui.Right),
 		HorizontalAlign: ui.Center,
 		Background:      theme.PlateColor,
 		BorderRadius:    50,
@@ -50,12 +52,4 @@ func (b Pill) Render() ui.Node {
 		Padding:         ui.Edges{3, 6},
 	}
 	return panel(style.Merge(b.Style), b.Children)
-}
-
-// pickFlow returns flow, or fallback when flow is unset.
-func pickFlow(flow, fallback ui.Flow) ui.Flow {
-	if flow == "" {
-		return fallback
-	}
-	return flow
 }

@@ -72,11 +72,3 @@ func pick(onSelect func(p mod.Player, index int), index int) func(p mod.Player) 
 	}
 	return func(p mod.Player) { onSelect(p, index) }
 }
-
-// toneOr returns tone, or fallback when tone is unset.
-func toneOr(tone, fallback theme.Tone) theme.Tone {
-	if tone == "" {
-		return fallback
-	}
-	return tone
-}

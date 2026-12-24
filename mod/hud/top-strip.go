@@ -1,6 +1,8 @@
 package hud
 
 import (
+	"cmp"
+
 	"github.com/paralin/modlock/mod/theme"
 	"github.com/paralin/modlock/mod/ui"
 )
@@ -32,7 +34,7 @@ func (s TopStrip) Render() ui.Node {
 	if s.Line != "" {
 		line = Text{
 			Role:  theme.Label,
-			Tone:  toneOr(s.LineTone, theme.Text),
+			Tone:  cmp.Or(s.LineTone, theme.Text),
 			Style: ui.Style{Margin: ui.Edges{4, 0, 0, 0}, FontSize: 18, LetterSpacing: 1},
 			Text:  s.Line,
 		}

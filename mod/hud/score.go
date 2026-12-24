@@ -1,6 +1,7 @@
 package hud
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/paralin/modlock/mod/theme"
@@ -27,8 +28,8 @@ func (s Score) Render() ui.Node {
 	}
 	colon := Text{Role: theme.Title, Tone: theme.Muted, Plated: true, Text: ":"}
 	return panel(ui.Style{Flow: ui.Right, VerticalAlign: ui.Center}, ui.Nodes{
-		side(s.Points[0], toneOr(s.Tones[0], theme.Accent)),
+		side(s.Points[0], cmp.Or(s.Tones[0], theme.Accent)),
 		colon.label(""),
-		side(s.Points[1], toneOr(s.Tones[1], theme.Text)),
+		side(s.Points[1], cmp.Or(s.Tones[1], theme.Text)),
 	})
 }

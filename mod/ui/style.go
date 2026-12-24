@@ -1,5 +1,7 @@
 package ui
 
+import "cmp"
+
 // Style lays out and paints an element. Colors are "#rrggbb" or "#rrggbbaa".
 // A zero field is unset, except where zero means something on the wire: the
 // pointer fields, and the slices and Lengths, which are unset only when nil
@@ -123,83 +125,74 @@ type Edges []float32
 // overrides an earlier one.
 func (s Style) Merge(over Style) Style {
 	// Sizes.
-	s.Width = pick(over.Width, s.Width)
-	s.Height = pick(over.Height, s.Height)
-	s.MinWidth = pick(over.MinWidth, s.MinWidth)
-	s.MaxWidth = pick(over.MaxWidth, s.MaxWidth)
-	s.MinHeight = pick(over.MinHeight, s.MinHeight)
-	s.MaxHeight = pick(over.MaxHeight, s.MaxHeight)
+	s.Width = cmp.Or(over.Width, s.Width)
+	s.Height = cmp.Or(over.Height, s.Height)
+	s.MinWidth = cmp.Or(over.MinWidth, s.MinWidth)
+	s.MaxWidth = cmp.Or(over.MaxWidth, s.MaxWidth)
+	s.MinHeight = cmp.Or(over.MinHeight, s.MinHeight)
+	s.MaxHeight = cmp.Or(over.MaxHeight, s.MaxHeight)
 
 	// Flow and placement.
-	s.Flow = pick(over.Flow, s.Flow)
-	s.X = pick(over.X, s.X)
-	s.Y = pick(over.Y, s.Y)
-	s.ZIndex = pick(over.ZIndex, s.ZIndex)
-	s.Overflow = pick(over.Overflow, s.Overflow)
-	s.OverflowX = pick(over.OverflowX, s.OverflowX)
-	s.OverflowY = pick(over.OverflowY, s.OverflowY)
+	s.Flow = cmp.Or(over.Flow, s.Flow)
+	s.X = cmp.Or(over.X, s.X)
+	s.Y = cmp.Or(over.Y, s.Y)
+	s.ZIndex = cmp.Or(over.ZIndex, s.ZIndex)
+	s.Overflow = cmp.Or(over.Overflow, s.Overflow)
+	s.OverflowX = cmp.Or(over.OverflowX, s.OverflowX)
+	s.OverflowY = cmp.Or(over.OverflowY, s.OverflowY)
 
 	// Alignment and spacing.
-	s.HorizontalAlign = pick(over.HorizontalAlign, s.HorizontalAlign)
-	s.VerticalAlign = pick(over.VerticalAlign, s.VerticalAlign)
+	s.HorizontalAlign = cmp.Or(over.HorizontalAlign, s.HorizontalAlign)
+	s.VerticalAlign = cmp.Or(over.VerticalAlign, s.VerticalAlign)
 	s.Margin = pickList(over.Margin, s.Margin)
 	s.Padding = pickList(over.Padding, s.Padding)
 
 	// Paint and text.
-	s.Background = pick(over.Background, s.Background)
-	s.Color = pick(over.Color, s.Color)
-	s.FontSize = pick(over.FontSize, s.FontSize)
+	s.Background = cmp.Or(over.Background, s.Background)
+	s.Color = cmp.Or(over.Color, s.Color)
+	s.FontSize = cmp.Or(over.FontSize, s.FontSize)
 	s.Bold = s.Bold || over.Bold
-	s.TextAlign = pick(over.TextAlign, s.TextAlign)
+	s.TextAlign = cmp.Or(over.TextAlign, s.TextAlign)
 
 	// Box and font.
-	s.BorderRadius = pick(over.BorderRadius, s.BorderRadius)
-	s.Opacity = pick(over.Opacity, s.Opacity)
-	s.Face = pick(over.Face, s.Face)
+	s.BorderRadius = cmp.Or(over.BorderRadius, s.BorderRadius)
+	s.Opacity = cmp.Or(over.Opacity, s.Opacity)
+	s.Face = cmp.Or(over.Face, s.Face)
 	s.Uppercase = s.Uppercase || over.Uppercase
-	s.LetterSpacing = pick(over.LetterSpacing, s.LetterSpacing)
+	s.LetterSpacing = cmp.Or(over.LetterSpacing, s.LetterSpacing)
 	s.Shadow = s.Shadow || over.Shadow
 
 	// Shadows, borders and fills.
-	s.TextShadow = pick(over.TextShadow, s.TextShadow)
-	s.BorderWidth = pick(over.BorderWidth, s.BorderWidth)
-	s.BorderColor = pick(over.BorderColor, s.BorderColor)
-	s.Gradient = pick(over.Gradient, s.Gradient)
-	s.BoxShadow = pick(over.BoxShadow, s.BoxShadow)
-	s.Tint = pick(over.Tint, s.Tint)
+	s.TextShadow = cmp.Or(over.TextShadow, s.TextShadow)
+	s.BorderWidth = cmp.Or(over.BorderWidth, s.BorderWidth)
+	s.BorderColor = cmp.Or(over.BorderColor, s.BorderColor)
+	s.Gradient = cmp.Or(over.Gradient, s.Gradient)
+	s.BoxShadow = cmp.Or(over.BoxShadow, s.BoxShadow)
+	s.Tint = cmp.Or(over.Tint, s.Tint)
 
 	// Filters.
-	s.Saturation = pick(over.Saturation, s.Saturation)
-	s.Brightness = pick(over.Brightness, s.Brightness)
-	s.Contrast = pick(over.Contrast, s.Contrast)
-	s.Blur = pick(over.Blur, s.Blur)
+	s.Saturation = cmp.Or(over.Saturation, s.Saturation)
+	s.Brightness = cmp.Or(over.Brightness, s.Brightness)
+	s.Contrast = cmp.Or(over.Contrast, s.Contrast)
+	s.Blur = cmp.Or(over.Blur, s.Blur)
 
 	// Text shape.
 	s.Italic = s.Italic || over.Italic
-	s.Weight = pick(over.Weight, s.Weight)
-	s.LineHeight = pick(over.LineHeight, s.LineHeight)
+	s.Weight = cmp.Or(over.Weight, s.Weight)
+	s.LineHeight = cmp.Or(over.LineHeight, s.LineHeight)
 	s.NoWrap = s.NoWrap || over.NoWrap
-	s.TextOverflow = pick(over.TextOverflow, s.TextOverflow)
-	s.Decoration = pick(over.Decoration, s.Decoration)
+	s.TextOverflow = cmp.Or(over.TextOverflow, s.TextOverflow)
+	s.Decoration = cmp.Or(over.Decoration, s.Decoration)
 
 	// Transform and motion.
 	s.Translate = pickList(over.Translate, s.Translate)
 	s.Scale = pickList(over.Scale, s.Scale)
-	s.Rotate = pick(over.Rotate, s.Rotate)
-	s.Turn = pick(over.Turn, s.Turn)
-	s.Clip = pick(over.Clip, s.Clip)
+	s.Rotate = cmp.Or(over.Rotate, s.Rotate)
+	s.Turn = cmp.Or(over.Turn, s.Turn)
+	s.Clip = cmp.Or(over.Clip, s.Clip)
 	s.Origin = pickList(over.Origin, s.Origin)
-	s.Transition = pick(over.Transition, s.Transition)
+	s.Transition = cmp.Or(over.Transition, s.Transition)
 	return s
-}
-
-// pick returns over when it is set, and else base.
-func pick[T comparable](over, base T) T {
-	var zero T
-	if over != zero {
-		return over
-	}
-	return base
 }
 
 // pickList returns over when it is set, and else base.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 
@@ -46,8 +47,8 @@ func wireStyle(style *Style) *uipb.Style {
 		MinHeight:       length(style.MinHeight),
 		MaxHeight:       length(style.MaxHeight),
 		ZIndex:          style.ZIndex,
-		OverflowX:       overflow(pick(style.OverflowX, style.Overflow)),
-		OverflowY:       overflow(pick(style.OverflowY, style.Overflow)),
+		OverflowX:       overflow(cmp.Or(style.OverflowX, style.Overflow)),
+		OverflowY:       overflow(cmp.Or(style.OverflowY, style.Overflow)),
 		Gradient:        gradient(style.Gradient),
 		BoxShadow:       shadow(style.BoxShadow),
 		TextShadow:      shadow(style.TextShadow),

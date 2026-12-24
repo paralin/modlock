@@ -1,6 +1,8 @@
 package hud
 
 import (
+	"cmp"
+
 	"github.com/paralin/modlock/mod/theme"
 	"github.com/paralin/modlock/mod/ui"
 )
@@ -39,7 +41,7 @@ func (t Text) label(align ui.Align) ui.Label {
 		FontSize:        kind.Size,
 		Uppercase:       kind.Uppercase,
 		Shadow:          !t.Plated,
-		Color:           string(toneOr(t.Tone, fallback)),
+		Color:           string(cmp.Or(t.Tone, fallback)),
 		HorizontalAlign: align,
 		TextAlign:       ui.Center,
 	}

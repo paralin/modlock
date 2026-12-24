@@ -21,6 +21,7 @@ type Switch struct {
 
 // Render returns the switch's button.
 func (s Switch) Render() ui.Node {
+	// The state sets the side the knob sits on and each part's color.
 	var align ui.Align = ui.Left
 	track, knob, color := theme.Lit, theme.Quiet, theme.Quiet
 	if s.On {

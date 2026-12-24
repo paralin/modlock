@@ -1,6 +1,7 @@
 package hud
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/paralin/modlock/mod/theme"
@@ -28,10 +29,7 @@ type Pips struct {
 // Render returns the row of pips.
 func (p Pips) Render() ui.Node {
 	// The pips are round unless shaped.
-	shape := theme.PipShapes[theme.Round]
-	if p.Shape != "" {
-		shape = theme.PipShapes[p.Shape]
-	}
+	shape := theme.PipShapes[cmp.Or(p.Shape, theme.Round)]
 
 	// Each pip is lit from the left, or from the right when mirrored.
 	pips := make(ui.Nodes, p.Total)
