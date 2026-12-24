@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing/fstest"
@@ -326,31 +325,43 @@ func (p *Project) writeBuild(content, sourceMap, wasmSymbols []byte, runtime was
 // installLibrary installs the declarations of the built library in library
 // into the script project in dir, removing any other file there.
 func installLibrary(library, dir string) error {
-	// Gather the declarations, every .d.ts file of the library and its kit,
-	// and the package that names them.
+	// Gather the declarations, every .d.ts file outside the source scriptc
+	// compiles, and the package that names them.
 	files := fstest.MapFS{"package.json": {Data: []byte(libraryPackage)}}
-	for _, sub := range []string{"", js.Kit} {
-		declarations, err := filepath.Glob(filepath.Join(library, sub, "*.d.ts"))
+	built := os.DirFS(library)
+	err := fs.WalkDir(built, ".", func(name string, entry fs.DirEntry, err error) error {
+		// Skip that source and every file but the declarations.
 		if err != nil {
-			return errors.Wrap(err, "install the modlock library")
+			return err
 		}
-		for _, file := range declarations {
-			content, err := os.ReadFile(file)
-			if err != nil {
-				return errors.Wrap(err, "install the modlock library")
-			}
-			files[path.Join(sub, filepath.Base(file))] = &fstest.MapFile{Data: content}
+		if name == js.Scriptc {
+			return fs.SkipDir
 		}
+		if entry.IsDir() || !strings.HasSuffix(name, ".d.ts") {
+			return nil
+		}
+
+		// Read the declaration.
+		content, err := fs.ReadFile(built, name)
+		files[name] = &fstest.MapFile{Data: content}
+		return err
+	})
+	if err != nil {
+		return errors.Wrap(err, "install the modlock library")
 	}
 
-	// Install them, then remove the rest, keeping the kit's directory.
+	// Install them, then remove the rest, keeping the directories they fill.
 	installed := filepath.Join(dir, libraryDir)
 	if err := installTree(installed, files); err != nil {
 		return err
 	}
-	err := fs.WalkDir(os.DirFS(installed), ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || files[name] != nil || entry.IsDir() && (name == "." || name == js.Kit) {
+	err = fs.WalkDir(os.DirFS(installed), ".", func(name string, entry fs.DirEntry, err error) error {
+		// Keep what the library installed.
+		if err != nil {
 			return err
+		}
+		if _, err := fs.Stat(files, name); err == nil {
+			return nil
 		}
 		if err := os.RemoveAll(filepath.Join(installed, filepath.FromSlash(name))); err != nil || !entry.IsDir() {
 			return err

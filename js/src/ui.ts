@@ -127,7 +127,7 @@ import { players } from './players.js'
 
 export * from './ui/element.js'
 export * from './ui/types.gen.js'
-export { Fragment, jsx, jsxs } from './ui/tree.js'
+export { Fragment, jsx, jsxs } from './ui/jsx.js'
 import {
   diff,
   type Handlers,
@@ -147,8 +147,9 @@ import type {
   Timeline,
 } from './ui/element.js'
 import { gameActions, hudParts, wireTimelineStep } from './ui/encode.gen.js'
+import { jsx } from './ui/jsx.js'
 import { defaultWindow, fillList, maxWindow } from './ui/list.js'
-import { jsx, Layout, place } from './ui/tree.js'
+import { Layout, place } from './ui/tree.js'
 import type { HudPart, Style } from './ui/types.gen.js'
 import { useDenseUiRecords as setDenseUiRecords } from './ui/value.js'
 

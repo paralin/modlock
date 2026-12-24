@@ -11,7 +11,7 @@ import type {
   Placed,
   Screen,
 } from './diff.js'
-import type { Child, Component, UiElement } from './element.js'
+import type { Child, UiElement } from './element.js'
 import {
   handlersOf,
   holdsNodes,
@@ -19,36 +19,10 @@ import {
   sharedNode,
   wireBinding,
 } from './encode.gen.js'
+import { fragment } from './jsx.js'
 import { listRows } from './list.js'
-import type { Binding, Props } from './types.gen.js'
+import type { Binding } from './types.gen.js'
 import { isElement, isList } from './value.js'
-
-/**
- * jsx builds one element, rendering a component in place; the TypeScript
- * compiler calls it for JSX.
- */
-export function jsx(
-  type: string | Component<Props>,
-  props: Props,
-  key?: string | number,
-): UiElement {
-  const named = key === undefined ? undefined : String(key)
-  if (typeof type === 'function') {
-    return { type: fragment, props: { children: type(props) }, key: named }
-  }
-  return { type, props, key: named }
-}
-
-/** fragment is the type of a component's element. */
-const fragment = 'fragment'
-
-/** jsxs builds an element with several children, as jsx does. */
-export const jsxs = jsx
-
-/** Fragment groups children without a panel of its own. */
-export function Fragment(props: { children?: Child }): Child {
-  return props.children
-}
 
 /** Mark is where a layout's logs ended: places, nodes, extras and elements. */
 type Mark = [number, number, number, number]

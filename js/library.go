@@ -138,10 +138,9 @@ const banner = "/*! Includes protobuf-es-lite under the Apache License 2.0: http
 // message roots it reads only the generated TypeScript messages.
 var sources = append([]string{"js/src", "js/tsconfig.json", "panorama/src", "panorama/browser", "internal/studio/web", "internal/studio/studio.pb.ts"}, messageRoots...)
 
-// escapingImport matches a declaration's import of a module outside the
-// declarations' directory, such as a generated message, which a script
-// project's installed library does not hold.
-var escapingImport = regexp.MustCompile(`(?:from|import\()\s*['"]\.\./[^'"]*['"]`)
+// declaredImport matches a declaration's import of a module by its path,
+// capturing the path without its .js extension.
+var declaredImport = regexp.MustCompile(`(?:from|import\()\s*['"](\.\.?/[^'"]*?)(?:\.js)?['"]`)
 
 // messageRoots are the directories whose generated messages the library and
 // renderer import.
@@ -471,21 +470,35 @@ func declare(ctx context.Context, scratch string) (map[string][]byte, error) {
 		return nil, errors.Errorf("declare the library: %s", output)
 	}
 
-	// Gather them, refusing one that imports what a project will not have.
-	declared := filepath.Join(types, "js", "src")
-	files := map[string][]byte{"jsx-runtime.js": []byte(jsxRuntime), "jsx-runtime.d.ts": []byte(jsxTypes)}
+	// Start from the modules a mod can import: the library's own and the kit's.
+	declared := os.DirFS(filepath.Join(types, "js", "src"))
+	var pending []string
 	for _, pattern := range []string{"*.d.ts", Kit + "/*.d.ts"} {
-		names, err := fs.Glob(os.DirFS(declared), pattern)
+		names, err := fs.Glob(declared, pattern)
 		if err != nil {
 			return nil, err
 		}
-		for _, name := range names {
-			if files[name], err = os.ReadFile(filepath.Join(declared, filepath.FromSlash(name))); err != nil {
-				return nil, err
+		pending = append(pending, names...)
+	}
+
+	// Gather them and every declaration they import, refusing an import of
+	// what a project will not have, such as a generated message.
+	files := map[string][]byte{"jsx-runtime.js": []byte(jsxRuntime), "jsx-runtime.d.ts": []byte(jsxTypes)}
+	for len(pending) != 0 {
+		name := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if files[name] != nil {
+			continue
+		}
+		if files[name], err = fs.ReadFile(declared, name); err != nil {
+			return nil, err
+		}
+		for _, match := range declaredImport.FindAllSubmatch(files[name], -1) {
+			imported := path.Join(path.Dir(name), string(match[1]))
+			if !fs.ValidPath(imported) {
+				return nil, errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, match[1])
 			}
-			if outside := escapingImport.Find(files[name]); outside != nil {
-				return nil, errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, outside)
-			}
+			pending = append(pending, imported+".d.ts")
 		}
 	}
 

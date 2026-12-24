@@ -33,7 +33,9 @@ function drawn(id: string, draw: () => void): Node {
 
 /** hex writes bytes as hex digits. */
 function hex(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString('hex')
+  return Array.from(bytes, (each) => each.toString(16).padStart(2, '0')).join(
+    '',
+  )
 }
 
 for (const dense of [false, true]) {

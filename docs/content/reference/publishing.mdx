@@ -21,15 +21,21 @@ for future uploads.
 
 Hyperline reviews each new mod before it goes Live. Updates skip this review.
 
+After an upload, Modlock prints any warnings Hyperline has about the release,
+such as an old Modlock version. A warning doesn't block the release.
+
 - Increment `version` in `mod.json` before each release. Hyperline accepts each version once.
 - Use `--notes` to show release notes on each game's page.
 - Use `--origin` to publish to another server that implements the Hyperline API.
+- Use `--session-file FILE` where no browser can open, such as in a script. It takes the
+  JSON that `modlock login` saves, or reads it from standard input with `--session-file -`.
 
 For GitHub releases, Modlock uses your existing [GitHub CLI](https://cli.github.com)
 sign-in and attaches the release notes to the release.
 
 Modlock preserves extra fields in the built `mod.json`, so a store can read
 its own metadata, such as a description.
+It also adds `modlockVersion`, the Modlock release that built the mod.
 
 ## Prereleases
 
@@ -41,8 +47,8 @@ others to join that Draft copy. A newer prerelease replaces the previous one.
 Promoting the Draft copy on hyperline.gg makes its prerelease build the current
 release without republishing.
 
-After the upload, `modlock publish` tells you where to play. If your mod
-includes code, players can try it on Hyperline's game servers right away.
+After the upload, `modlock publish` prints the address of your mod's page and
+tells you where to play. If your mod includes code, players can try it on Hyperline's game servers right away.
 They'll need to wait for review before running it on their own PCs. Releases
 from trusted creators can run in both places immediately.
 
