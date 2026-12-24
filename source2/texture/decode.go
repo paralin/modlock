@@ -61,6 +61,7 @@ func (t *Texture) Image() (*image.NRGBA, error) {
 
 // decodePNG decodes the PNG a PNG format stores, which has one mip.
 func (t *Texture) decodePNG() (*image.NRGBA, error) {
+	// Decode the file.
 	if t.Mips != 1 {
 		return nil, errors.Errorf("%s textures with %d mips are not supported", t.Format, t.Mips)
 	}
@@ -68,6 +69,8 @@ func (t *Texture) decodePNG() (*image.NRGBA, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "decode the texture's PNG")
 	}
+
+	// Copy the part inside the padding.
 	img := image.NewNRGBA(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight))
 	draw.Draw(img, img.Rect, decoded, decoded.Bounds().Min, draw.Src)
 	return img, nil

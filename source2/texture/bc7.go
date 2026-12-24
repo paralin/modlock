@@ -1,5 +1,7 @@
 package texture
 
+import "math/bits"
+
 // BC7 tables, from the BPTC format specification.
 
 // bc7Partitions2 holds each two subset partition's subset bit per texel.
@@ -94,131 +96,133 @@ var bc7Modes = [8]bc7Mode{
 	{2, 6, 0, 0, 5, 5, 1, false, [2]int{2, 0}},
 }
 
-// bc7Bits reads count bits of a 16 byte block from bit offset at, low bits
-// first.
-func bc7Bits(block []byte, at, count int) int {
+// bptcSubset returns the subset a texel of a partitioned block belongs to, and
+// that subset's anchor: the texel whose index is stored one bit short.
+func bptcSubset(subsets, partition, texel int) (int, int) {
+	switch subsets {
+	case 2:
+		if bc7Partitions2[partition]>>texel&1 != 0 {
+			return 1, int(bc7Anchors2[partition])
+		}
+	case 3:
+		if subset := int(bc7Partitions3[partition] >> (2 * texel) & 3); subset != 0 {
+			return subset, int(bc7Anchors3[subset-1][partition])
+		}
+	}
+	return 0, 0
+}
+
+// bc7Reader reads the fields of a 16 byte block, low bits first.
+type bc7Reader struct {
+	// block is the block's bytes.
+	block []byte
+	// at is the offset of the next bit.
+	at int
+}
+
+// read reads the next count bits.
+func (r *bc7Reader) read(count int) int {
 	value := 0
 	for i := range count {
-		bit := at + i
-		value |= int(block[bit>>3]>>(bit&7)&1) << i
+		value |= int(r.block[r.at>>3]>>(r.at&7)&1) << i
+		r.at++
 	}
 	return value
+}
+
+// bc7Endpoints are the ends of each subset's line through color space, the
+// pairs in turn, by channel.
+type bc7Endpoints [4][6]int
+
+// readEndpoints reads a block's endpoints, widened to 8 bits.
+func (m *bc7Mode) readEndpoints(r *bc7Reader) bc7Endpoints {
+	// The channels follow one another. Alpha stays opaque in a mode without it.
+	var ends bc7Endpoints
+	count := 2 * m.subsets
+	for c := range 3 {
+		for e := range count {
+			ends[c][e] = r.read(m.colorBits)
+		}
+	}
+	for e := range count {
+		ends[3][e] = 255
+		if m.alphaBits != 0 {
+			ends[3][e] = r.read(m.alphaBits)
+		}
+	}
+
+	// The p-bits come next, one per endpoint or one per subset.
+	var pBits [6]int
+	if m.pBits != 0 {
+		for s := range m.subsets {
+			pBits[2*s] = r.read(1)
+			pBits[2*s+1] = pBits[2*s]
+			if !m.shared {
+				pBits[2*s+1] = r.read(1)
+			}
+		}
+	}
+
+	// Append each endpoint's p-bit to its channels, then widen them.
+	for e := range count {
+		for c := range 3 {
+			ends[c][e] = int(expand(ends[c][e]<<m.pBits|pBits[e], m.colorBits+m.pBits))
+		}
+		if m.alphaBits != 0 {
+			ends[3][e] = int(expand(ends[3][e]<<m.pBits|pBits[e], m.alphaBits+m.pBits))
+		}
+	}
+	return ends
 }
 
 // decodeBC7 decodes a BC7 block. A block with no mode decodes to
 // transparent black, as the specification says.
 func decodeBC7(block []byte, texels *[64]byte) {
 	// The mode is the number of zero bits before the first one.
-	mode := 0
-	for mode < 8 && bc7Bits(block, mode, 1) == 0 {
-		mode++
-	}
-	if mode == 8 {
+	number := bits.TrailingZeros8(block[0])
+	if number == len(bc7Modes) {
 		*texels = [64]byte{}
 		return
 	}
-	m := &bc7Modes[mode]
+	mode := &bc7Modes[number]
 
-	// Read the mode's partition, rotation and index selection in order.
-	pos := mode + 1
-	read := func(n int) int {
-		v := bc7Bits(block, pos, n)
-		pos += n
-		return v
-	}
-	partition := read(m.partitionBits)
-	rotation := read(m.rotationBits)
-	selection := read(m.selectionBits)
+	// Read the partition, the rotation, the index selection and the endpoints.
+	r := &bc7Reader{block: block, at: number + 1}
+	partition := r.read(mode.partitionBits)
+	rotation := r.read(mode.rotationBits)
+	selection := r.read(mode.selectionBits)
+	ends := mode.readEndpoints(r)
 
-	// Read the endpoints channel by channel, each subset's pair in turn.
-	// Alpha stays opaque in a mode without it.
-	endpoints := 2 * m.subsets
-	var ep [4][6]int
-	for c := range 3 {
-		for e := range endpoints {
-			ep[c][e] = read(m.colorBits)
-		}
-	}
-	for e := range endpoints {
-		ep[3][e] = 255
-		if m.alphaBits != 0 {
-			ep[3][e] = read(m.alphaBits)
-		}
-	}
-
-	// Append the p-bits, one per endpoint or one per subset, then widen.
-	var pbits [6]int
-	if m.pBits != 0 {
-		for s := range m.subsets {
-			pbits[2*s] = read(1)
-			pbits[2*s+1] = pbits[2*s]
-			if !m.shared {
-				pbits[2*s+1] = read(1)
-			}
-		}
-	}
-	for e := range endpoints {
-		for c := range 3 {
-			ep[c][e] = int(expand(ep[c][e]<<m.pBits|pbits[e], m.colorBits+m.pBits))
-		}
-		if m.alphaBits != 0 {
-			ep[3][e] = int(expand(ep[3][e]<<m.pBits|pbits[e], m.alphaBits+m.pBits))
-		}
-	}
-
-	// Each texel's index is one bit shorter at its subset's anchor. Modes 4
-	// and 5 carry a second index set, which follows the first.
-	bits0, bits1 := m.indexBits[0], m.indexBits[1]
-	offset0, offset1 := pos, pos+16*bits0-1
+	// Modes 4 and 5 carry a second index set, which follows the first. Each
+	// set is a bit short of 16 whole indexes, at the block's one anchor.
+	first, second := mode.indexBits[0], mode.indexBits[1]
+	alpha := &bc7Reader{block: block, at: r.at + 16*first - 1}
 	for t := range 16 {
-		// Find the texel's subset and that subset's anchor.
-		subset, anchor := 0, 0
-		switch m.subsets {
-		case 2:
-			subset = int(bc7Partitions2[partition] >> t & 1)
-			if subset != 0 {
-				anchor = int(bc7Anchors2[partition])
-			}
-		case 3:
-			subset = int(bc7Partitions3[partition] >> (2 * t) & 3)
-			if subset != 0 {
-				anchor = int(bc7Anchors3[subset-1][partition])
-			}
-		}
-
-		// Read the texel's indexes.
+		// Read the texel's weights, one bit shorter at its subset's anchor.
+		subset, anchor := bptcSubset(mode.subsets, partition, t)
 		short := 0
 		if t == anchor {
 			short = 1
 		}
-		index0 := bc7Bits(block, offset0, bits0-short)
-		offset0 += bits0 - short
-		index1 := index0
-		if bits1 != 0 {
-			index1 = bc7Bits(block, offset1, bits1-short)
-			offset1 += bits1 - short
+		colorWeight := bc7Weights[first-2][r.read(first-short)]
+		alphaWeight := colorWeight
+		if second != 0 {
+			alphaWeight = bc7Weights[second-2][alpha.read(second-short)]
 		}
 
 		// The selection bit swaps which index set drives color and alpha.
-		w0 := bc7Weights[bits0-2]
-		w1 := w0
-		if bits1 != 0 {
-			w1 = bc7Weights[bits1-2]
-		}
-		fc, fa := w0[index0], w1[index1]
 		if selection != 0 {
-			fc, fa = w1[index1], w0[index0]
+			colorWeight, alphaWeight = alphaWeight, colorWeight
 		}
 
 		// Interpolate between the subset's endpoints.
 		texel := texels[t*4 : t*4+4]
 		for c := range 4 {
-			f := fc
+			weight := colorWeight
 			if c == 3 {
-				f = fa
+				weight = alphaWeight
 			}
-			a, b := ep[c][2*subset], ep[c][2*subset+1]
-			texel[c] = byte((a*(64-f) + b*f + 32) >> 6)
+			texel[c] = byte(blend(ends[c][2*subset], ends[c][2*subset+1], weight))
 		}
 
 		// Rotation swaps alpha with red, green or blue.
@@ -226,4 +230,9 @@ func decodeBC7(block []byte, texels *[64]byte) {
 			texel[3], texel[rotation-1] = texel[rotation-1], texel[3]
 		}
 	}
+}
+
+// blend returns the point weight 64ths of the way from a to b.
+func blend(a, b, weight int) int {
+	return (a*(64-weight) + b*weight + 32) >> 6
 }

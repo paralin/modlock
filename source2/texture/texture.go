@@ -5,6 +5,7 @@ package texture
 
 import (
 	"encoding/binary"
+	"iter"
 	"math"
 
 	"github.com/paralin/modlock/source2/resource"
@@ -77,17 +78,9 @@ func Read(compiled []byte) (*Texture, error) {
 	// lengths would not, since the array may run past compiled.
 	t.Pixels = compiled[cap(compiled)-cap(d)+len(d):]
 
-	// Extra data entries follow their table's offset field, and each counts
-	// its data from its own offset field. A fill entry names the visible size.
-	table := 32 + int(binary.LittleEndian.Uint32(d[32:]))
-	count := int(binary.LittleEndian.Uint32(d[36:]))
-	for i := range count {
-		at := table + 12*i
-		if at < 0 || at+12 > len(d) {
-			break
-		}
-		start := at + 4 + int(binary.LittleEndian.Uint32(d[at+4:]))
-		if binary.LittleEndian.Uint32(d[at:]) != extraFill || start < 0 || start+6 > len(d) {
+	// A fill entry names the visible size.
+	for start := range extras(d, extraFill) {
+		if start < 0 || start+6 > len(d) {
 			continue
 		}
 		w, h := int(binary.LittleEndian.Uint16(d[start+2:])), int(binary.LittleEndian.Uint16(d[start+4:]))
@@ -96,6 +89,27 @@ func Read(compiled []byte) (*Texture, error) {
 		}
 	}
 	return t, nil
+}
+
+// extras yields where the data of each extra data entry of the given type
+// starts in the header d, which may lie past its end. The entries follow their
+// table's offset field, and each counts its data from its own offset field.
+func extras(d []byte, kind uint32) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		table := 32 + int(binary.LittleEndian.Uint32(d[32:]))
+		for i := range int(binary.LittleEndian.Uint32(d[36:])) {
+			at := table + 12*i
+			if at < 0 || at+12 > len(d) {
+				return
+			}
+			if binary.LittleEndian.Uint32(d[at:]) != kind {
+				continue
+			}
+			if !yield(at + 4 + int(binary.LittleEndian.Uint32(d[at+4:]))) {
+				return
+			}
+		}
+	}
 }
 
 // MipSize returns the bytes one mip takes, every face and slice included,
