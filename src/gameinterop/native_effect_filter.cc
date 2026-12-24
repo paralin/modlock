@@ -13,6 +13,7 @@
 #include "native_network_messages.h"
 #include "src/gameinterop/engine/particle.pb.h"
 #include "src/gameinterop/engine/sound.pb.h"
+#include "string_hash.h"
 
 namespace modlock::gameinterop {
 namespace {

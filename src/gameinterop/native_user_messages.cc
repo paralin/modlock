@@ -17,6 +17,7 @@
 #include "src/gameinterop/engine/custom_game_event.pb.h"
 #include "src/gameinterop/engine/hud.pb.h"
 #include "src/gameinterop/engine/sound.pb.h"
+#include "string_hash.h"
 
 namespace modlock::gameinterop {
 namespace {

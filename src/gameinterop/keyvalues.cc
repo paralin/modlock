@@ -1,13 +1,12 @@
 #include "modlock/gameinterop/keyvalues.h"
 
-#include <cctype>
 #include <cstring>
 
 #if defined(_WIN32)
 #include <windows.h>
 #endif
 
-#include "live_memory.h"
+#include "string_hash.h"
 
 namespace modlock::gameinterop {
 namespace {
@@ -15,43 +14,6 @@ namespace {
 // kStringTokenSeed is STRINGTOKEN_MURMURHASH_SEED from
 // tier0/utlstringtoken.h.
 constexpr std::uint32_t kStringTokenSeed = 0x31415926u;
-
-// MurmurHash2 is the conventional 32-bit mix from tier1/generichash.cpp,
-// transcribed byte-for-byte so the built names hash exactly as the game's.
-std::uint32_t MurmurHash2(const unsigned char* data, size_t length, std::uint32_t seed) {
-  // Mix the input four bytes at a time.
-  constexpr std::uint32_t m = 0x5bd1e995u;
-  constexpr int r = 24;
-  std::uint32_t h = seed ^ static_cast<std::uint32_t>(length);
-  size_t position = 0;
-  while (length - position >= 4) {
-    // Mix in each four-byte block.
-    auto k = ReadAt<std::uint32_t>(data, position);
-    k *= m;
-    k ^= k >> r;
-    k *= m;
-    h *= m;
-    h ^= k;
-    position += 4;
-  }
-
-  // Mix the remaining bytes and finish.
-  const size_t remaining = length - position;
-  if (remaining == 3) {
-    h ^= static_cast<std::uint32_t>(data[position + 2]) << 16;
-  }
-  if (remaining >= 2) {
-    h ^= static_cast<std::uint32_t>(data[position + 1]) << 8;
-  }
-  if (remaining >= 1) {
-    h ^= data[position];
-    h *= m;
-  }
-  h ^= h >> 13;
-  h *= m;
-  h ^= h >> 15;
-  return h;
-}
 
 struct RawKeyValues3 {
   std::uint64_t metadata;
@@ -231,15 +193,8 @@ std::expected<void*, std::string> Construct(const KeyValuesCalls& calls) {
 }  // namespace
 
 MemberName MakeMemberName(std::string_view key) {
-  // HashStringWithBuffer lowercases into a buffer before hashing
-  // (tier0/utlstringtoken.h), so the token is case-insensitive.
-  std::string lowered(key);
-  for (char& c : lowered) {
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  }
   return MemberName{
-      .hash = MurmurHash2(reinterpret_cast<const unsigned char*>(lowered.data()), lowered.size(),
-                          kStringTokenSeed),
+      .hash = MurmurHash2(key, kStringTokenSeed),
       .symbol = kMemberNameInvalidSymbol,
       .string = key.data(),
   };
