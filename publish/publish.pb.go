@@ -178,6 +178,9 @@ type Release struct {
 	// Prerelease is true if the release is restricted to testers (always false
 	// on older servers).
 	Prerelease bool `protobuf:"varint,38,opt,name=prerelease,proto3" json:"prerelease,omitempty"`
+	// Warnings are what the service found worth fixing in the release, one
+	// sentence or two each, for its author. They do not hold the release back.
+	Warnings []string `protobuf:"bytes,43,rep,name=warnings,proto3" json:"warnings,omitempty"`
 }
 
 func (x *Release) Reset() {
@@ -226,6 +229,13 @@ func (x *Release) GetPrerelease() bool {
 		return x.Prerelease
 	}
 	return false
+}
+
+func (x *Release) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
 }
 
 // Error is a refused request's explanation.
@@ -1438,6 +1448,7 @@ func (m *Release) CloneVT() *Release {
 	r.ReviewState = m.ReviewState
 	r.ReviewNote = m.ReviewNote
 	r.Prerelease = m.Prerelease
+	r.Warnings = protobuf_go_lite.CloneSlice(m.Warnings)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -2032,6 +2043,9 @@ func (this *Release) EqualVT(that *Release) bool {
 		return false
 	}
 	if this.Prerelease != that.Prerelease {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Warnings, that.Warnings) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -3042,6 +3056,11 @@ func (x *Release) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("prerelease")
 		s.WriteBool(x.Prerelease)
 	}
+	if len(x.Warnings) > 0 || s.HasField("warnings") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("warnings")
+		s.WriteStringArray(x.Warnings)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -3077,6 +3096,13 @@ func (x *Release) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "prerelease":
 			s.AddField("prerelease")
 			x.Prerelease = s.ReadBool()
+		case "warnings":
+			s.AddField("warnings")
+			if s.ReadNil() {
+				x.Warnings = nil
+				return
+			}
+			x.Warnings = s.ReadStringArray()
 		}
 	})
 }
@@ -5122,6 +5148,15 @@ func (m *Release) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Warnings) > 0 {
+		for iNdEx := len(m.Warnings) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Warnings[iNdEx])
+			i--
+			dAtA[i] = 0x2
+			i--
+			dAtA[i] = 0xda
+		}
+	}
 	if m.Prerelease {
 		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Prerelease)
 		i--
@@ -6632,6 +6667,7 @@ func (m *Release) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.ReviewState)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ReviewNote)
 	n += protobuf_go_lite.SizeBoolNonZero(2, m.Prerelease)
+	n += protobuf_go_lite.SizeStringSlice(2, m.Warnings)
 	n += len(m.unknownFields)
 	return n
 }
@@ -7147,6 +7183,14 @@ func (x *Release) MarshalProtoText() string {
 	if x.Prerelease != false {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "prerelease")
 		protobuf_go_lite.TextWriteBool(&sb, x.Prerelease)
+	}
+	if len(x.Warnings) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "warnings")
+		for i, v := range x.Warnings {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -8250,6 +8294,16 @@ func (m *Release) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Prerelease = bool(v)
+		case 43:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Warnings", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Warnings = append(m.Warnings, v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

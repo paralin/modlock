@@ -21,6 +21,9 @@ for future uploads.
 
 Hyperline reviews each new mod before it goes Live. Updates skip this review.
 
+After an upload, Modlock prints any warnings Hyperline has about the release,
+such as an old Modlock version. A warning doesn't block the release.
+
 - Increment `version` in `mod.json` before each release. Hyperline accepts each version once.
 - Use `--notes` to show release notes on each game's page.
 - Use `--origin` to publish to another server that implements the Hyperline API.
@@ -32,6 +35,7 @@ sign-in and attaches the release notes to the release.
 
 Modlock preserves extra fields in the built `mod.json`, so a store can read
 its own metadata, such as a description.
+It also adds `modlockVersion`, the Modlock release that built the mod.
 
 ## Prereleases
 

@@ -265,6 +265,11 @@ export interface Release {
    * on older servers).
    */
   prerelease?: boolean
+  /**
+   * Warnings are what the service found worth fixing in the release, one
+   * sentence or two each, for its author. They do not hold the release back.
+   */
+  warnings?: string[]
 }
 
 export const Release: MessageType<Release> =
@@ -277,6 +282,7 @@ export const Release: MessageType<Release> =
       [10, 'review_state', 14, 0, ReviewState_Enum],
       [13, 'review_note', 9],
       [38, 'prerelease', 8],
+      [43, 'warnings', 9, 1],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Release): Release => {
@@ -301,6 +307,9 @@ export const Release: MessageType<Release> =
               break
             case 38:
               m.prerelease = r.bool()
+              break
+            case 43:
+              ;(m.warnings ??= []).push(r.string())
               break
             default:
               r.skip(t)
@@ -332,6 +341,10 @@ export const Release: MessageType<Release> =
         {
           const v = m.prerelease
           if (v) w.uint32(304).bool(v)
+        }
+        {
+          const a = m.warnings
+          if (a != null) for (const e of a) w.uint32(346).string(e)
         }
       },
     },

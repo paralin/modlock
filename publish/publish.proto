@@ -62,6 +62,10 @@ message Release {
   // Prerelease is true if the release is restricted to testers (always false
   // on older servers).
   bool prerelease = 38;
+
+  // Warnings are what the service found worth fixing in the release, one
+  // sentence or two each, for its author. They do not hold the release back.
+  repeated string warnings = 43;
 }
 
 // ReviewState is a release's review decision.

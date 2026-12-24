@@ -95,15 +95,18 @@ func WriteManifest(path string, manifest *wasm.Manifest) error {
 }
 
 // writeBuiltManifest writes the built mod's mod.json: the project's mod.json
-// naming the runtime and entry in place of the language. Fields Modlock does
+// naming the runtime, the entry and this Modlock's version. Fields Modlock does
 // not read, such as a store's description of the mod, pass through
 // unchanged, so the store a mod publishes to reads them from the built mod.
 func (p *Project) writeBuiltManifest(runtime wasm.Manifest_Runtime, entry string) error {
-	// Encode the manifest's fields, naming the runtime and the entry.
+	// Name the runtime, the entry and this Modlock.
 	built := p.Manifest.CloneVT()
 	built.Language = wasm.Manifest_LANGUAGE_UNKNOWN
 	built.Runtime = runtime
 	built.Entry = entry
+	built.ModlockVersion = modlockVersion()
+
+	// Encode the manifest's fields.
 	data, err := json.MarshalerConfig{}.Marshal(built)
 	if err != nil {
 		return errors.Wrap(err, "encode mod.json")
@@ -123,8 +126,9 @@ func (p *Project) writeBuiltManifest(runtime wasm.Manifest_Runtime, entry string
 		return errors.Wrap(err, "parse mod.json")
 	}
 
-	// Lay the fields over it, without its language.
+	// Lay the fields over it, without its language or a version it claims.
 	merged.Del("language")
+	merged.Del("modlockVersion")
 	object, err := fields.Object()
 	if err != nil {
 		return errors.Wrap(err, "encode mod.json")

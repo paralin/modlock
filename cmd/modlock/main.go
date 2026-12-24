@@ -10,6 +10,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/internal/selfupdate"
+	"github.com/paralin/modlock/project"
 )
 
 // Version is the release this command line belongs to; the release build
@@ -21,6 +22,11 @@ func main() {
 	// Stop the session cleanly on Ctrl-C or a request to end.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Name this release in the mods it builds.
+	if Version != "dev" {
+		project.Version = Version
+	}
 
 	// Report as text, or as events once the flags ask for them.
 	out := &printer{current: Version}

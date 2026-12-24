@@ -314,6 +314,11 @@ type Manifest struct {
 	// match. The game sets up a mode's lanes and structures as the match begins,
 	// so the mode belongs to the world and never changes under a running match.
 	GameMode Manifest_GameMode `protobuf:"varint,17,opt,name=game_mode,json=gameMode,proto3" json:"gameMode,omitempty"`
+	// ModlockVersion is the Modlock release that built the mod, such as
+	// v0.1.156, which a script mod's bundled library comes from. The build sets
+	// it over any value the project's mod.json holds. It is empty in a build by
+	// an unreleased Modlock and in one from before the field.
+	ModlockVersion string `protobuf:"bytes,18,opt,name=modlock_version,json=modlockVersion,proto3" json:"modlockVersion,omitempty"`
 }
 
 func (x *Manifest) Reset() {
@@ -439,6 +444,13 @@ func (x *Manifest) GetGameMode() Manifest_GameMode {
 		return x.GameMode
 	}
 	return Manifest_GAME_MODE_NORMAL
+}
+
+func (x *Manifest) GetModlockVersion() string {
+	if x != nil {
+		return x.ModlockVersion
+	}
+	return ""
 }
 
 // Service names one service a mod calls.
@@ -714,6 +726,7 @@ func (m *Manifest) CloneVT() *Manifest {
 	r.FreeForAll = m.FreeForAll
 	r.ContentAddon = m.ContentAddon
 	r.GameMode = m.GameMode
+	r.ModlockVersion = m.ModlockVersion
 	r.Movement = protobuf_go_lite.CloneVTValue(m.Movement)
 	r.Definitions = protobuf_go_lite.CloneVTSlice(m.Definitions)
 	r.Settings = protobuf_go_lite.CloneVTSlice(m.Settings)
@@ -842,6 +855,9 @@ func (this *Manifest) EqualVT(that *Manifest) bool {
 		return false
 	}
 	if this.GameMode != that.GameMode {
+		return false
+	}
+	if this.ModlockVersion != that.ModlockVersion {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1188,6 +1204,11 @@ func (x *Manifest) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("gameMode")
 		x.GameMode.MarshalProtoJSON(s)
 	}
+	if x.ModlockVersion != "" || s.HasField("modlockVersion") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("modlockVersion")
+		s.WriteString(x.ModlockVersion)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1350,6 +1371,9 @@ func (x *Manifest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "game_mode", "gameMode":
 			s.AddField("game_mode")
 			x.GameMode.UnmarshalProtoJSON(s)
+		case "modlock_version", "modlockVersion":
+			s.AddField("modlock_version")
+			x.ModlockVersion = s.ReadString()
 		}
 	})
 }
@@ -1918,6 +1942,13 @@ func (m *Manifest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.ModlockVersion) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ModlockVersion)
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x92
+	}
 	if m.GameMode != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.GameMode))
 		i--
@@ -2292,6 +2323,7 @@ func (m *Manifest) SizeVT() (n int) {
 		n += protobuf_go_lite.SizeMessage(2, l)
 	}
 	n += protobuf_go_lite.SizeVarintNonZero(2, m.GameMode)
+	n += protobuf_go_lite.SizeStringNonEmpty(2, m.ModlockVersion)
 	n += len(m.unknownFields)
 	return n
 }
@@ -2490,6 +2522,10 @@ func (x *Manifest) MarshalProtoText() string {
 	if x.GameMode != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "game_mode")
 		protobuf_go_lite.TextWriteStringer(&sb, Manifest_GameMode(x.GameMode))
+	}
+	if x.ModlockVersion != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "modlock_version")
+		protobuf_go_lite.TextWriteString(&sb, x.ModlockVersion)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -2917,6 +2953,16 @@ func (m *Manifest) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		case 18:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ModlockVersion", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ModlockVersion = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

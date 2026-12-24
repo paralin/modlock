@@ -110,6 +110,13 @@ export interface Manifest {
    * so the mode belongs to the world and never changes under a running match.
    */
   gameMode?: Manifest_GameMode
+  /**
+   * ModlockVersion is the Modlock release that built the mod, such as
+   * v0.1.156, which a script mod's bundled library comes from. The build sets
+   * it over any value the project's mod.json holds. It is empty in a build by
+   * an unreleased Modlock and in one from before the field.
+   */
+  modlockVersion?: string
 }
 
 export const Manifest: MessageType<Manifest> =
@@ -133,6 +140,7 @@ export const Manifest: MessageType<Manifest> =
       [15, 'services', 11, 1, Service.codec],
       [16, 'persist', 11, 1, RecordType.codec],
       [17, 'game_mode', 14, 0, Manifest_GameMode_Enum],
+      [18, 'modlock_version', 9],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Manifest): Manifest => {
@@ -192,6 +200,9 @@ export const Manifest: MessageType<Manifest> =
               break
             case 17:
               m.gameMode = r.int32()
+              break
+            case 18:
+              m.modlockVersion = r.string()
               break
             default:
               r.skip(t)
@@ -267,6 +278,10 @@ export const Manifest: MessageType<Manifest> =
         {
           const v = m.gameMode
           if (v) w.uint32(136).int32(v)
+        }
+        {
+          const v = m.modlockVersion
+          if (v) w.uint32(146).string(v)
         }
       },
     },

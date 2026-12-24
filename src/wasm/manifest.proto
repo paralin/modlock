@@ -133,6 +133,12 @@ message Manifest {
   // match. The game sets up a mode's lanes and structures as the match begins,
   // so the mode belongs to the world and never changes under a running match.
   GameMode game_mode = 17;
+
+  // ModlockVersion is the Modlock release that built the mod, such as
+  // v0.1.156, which a script mod's bundled library comes from. The build sets
+  // it over any value the project's mod.json holds. It is empty in a build by
+  // an unreleased Modlock and in one from before the field.
+  string modlock_version = 18;
 }
 
 // Service names one service a mod calls.

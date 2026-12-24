@@ -144,6 +144,11 @@ func publishHyperline(c *cli.Context, out *printer, mod *modpublish.Mod, name st
 	out.published("hyperline", release, "")
 	out.note("uploaded " + name + "; open it at " + strings.TrimSuffix(service.Origin, "/") + "/creators/mods/" + mod.Manifest.GetSlug())
 
+	// Print what the service found worth fixing.
+	for _, warning := range release.GetWarnings() {
+		out.note("warning: " + warning)
+	}
+
 	// Report the review.
 	if mod.Prerelease && !release.GetPrerelease() {
 		return errors.Errorf("%s was published as a release, because %s does not know prereleases yet; choose an earlier release current or withdraw it on hyperline.gg", name, c.String("origin"))

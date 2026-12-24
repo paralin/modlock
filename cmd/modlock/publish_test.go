@@ -57,11 +57,12 @@ func TestGivenSession(t *testing.T) {
 }
 
 // TestPublishHyperlineNamesThePage checks that an upload prints the address of
-// the mod's page, on the service it was published to.
+// the mod's page, on the service it was published to, and the service's
+// warnings about the release.
 func TestPublishHyperlineNamesThePage(t *testing.T) {
 	// Serve a store that holds each release for review.
 	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		data, _ := (&publish.Release{Slug: "zombie-tag", Version: "1.0.0"}).MarshalVT()
+		data, _ := (&publish.Release{Slug: "zombie-tag", Version: "1.0.0", Warnings: []string{"Rebuild it."}}).MarshalVT()
 		_, _ = w.Write(data)
 	}))
 	defer service.Close()
@@ -83,6 +84,9 @@ func TestPublishHyperlineNamesThePage(t *testing.T) {
 
 	// The page's address is among what it printed.
 	if want := service.URL + "/creators/mods/zombie-tag"; !strings.Contains(printed, want) {
+		t.Errorf("printed %q, want %s", printed, want)
+	}
+	if want := "warning: Rebuild it."; !strings.Contains(printed, want) {
 		t.Errorf("printed %q, want %s", printed, want)
 	}
 }
