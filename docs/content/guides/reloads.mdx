@@ -1,0 +1,187 @@
+---
+title: Reloads and failures
+description: Keep state across reloads and handle failed calls and slow events.
+---
+
+Whenever you save a change, `modlock dev` rebuilds your mod. If the build
+succeeds, the new version will be loaded on the server and the mod's
+variables will be reset. If the build fails, the previous version will
+continue running.
+
+The host removes your mod's objects when the map changes or the mod stops or reloads. On stop or reload, it also unfreezes heroes, releases modifier states and restores blocked input.
+
+## Failed calls
+
+If a call fails, an error will be logged and your mod will continue running.
+
+In TypeScript, functions will usually return `false` or `undefined` after an
+error occurs.
+
+`fireInput` returns `false` for unsupported inputs. If your mod creates the entity, check that creation succeeded before sending inputs.
+
+| Language | If the entity type is unknown |
+| --- | --- |
+| TypeScript | `createEntity` returns `undefined`. |
+| Luau | `createEntity` returns `nil`. |
+| Python | `create_entity` returns `None`. |
+| Go | `CreateEntity` returns `0` and an error. |
+
+## Slow and stopped mods
+
+The host counts CPU time in your handler and the game functions it calls. Disk waits don't count.
+
+If a handler uses more than 500 ms of CPU time, the host logs where it spent
+that time and warns players in chat. For the next five minutes, any player
+can type `/restartmod` to restart the mod.
+
+The host lets a slow handler finish unless it exceeds five seconds. At that
+point the host stops the mod, just as it would after a crash.
+
+When a mod stops, the host removes its objects and interfaces. Every minute,
+players see a chat reminder that they can type `/restartmod` to start a
+fresh instance of the same build. The reminders stop when someone restarts
+the mod or the server loads a new build.
+
+Frame handlers have a smaller time budget than other event handlers. If your
+mod uses more than half the server's time, the host skips some calls to your
+frame handler. See [The frame budget](/performance/frame-budget).
+
+## Restart a running mod
+
+You can use `WasmHost::Restart(mod)` to restart a mod without restarting the
+server. This can be useful if a mod starts to slow down during a long match.
+You can also restart a mod that has already stopped.
+
+On the next frame, the host will start a new instance of the same build and
+send it `onWorld` and `onPlayerJoin` events. As with a reload, the mod's
+handoff state, scope and player settings will be preserved. Any other state
+held in memory will be lost.
+
+If the mod has [put reloads on hold](#hold-a-reload), the host waits until
+the first frame after the hold ends. While a restart is pending, calling
+`Restart` again has no effect unless you pass `true`. Use `Restart(mod,
+true)` to override the hold.
+
+Use `Held(mod)` to check for a hold and `Restarting(mod)` to check for a
+pending restart.
+
+## Hold a reload
+
+To let a player finish a timed run before a reload, call `holdReload(true)` at
+the start of the run and `holdReload(false)` at the finish. If you save
+several builds during the run, the server loads only the newest one on the
+next frame after you release the hold.
+
+`WasmHost::Restart` waits for the hold unless forced. Stopping the mod releases it.
+
+<Samples>
+
+```ts
+import { holdReload } from 'modlock'
+
+function startRun() {
+  holdReload(true)
+}
+
+function endRun() {
+  holdReload(false)
+}
+```
+
+```luau
+local function startRun()
+	modlock.holdReload(true)
+end
+
+local function endRun()
+	modlock.holdReload(false)
+end
+```
+
+```python
+def start_run() -> None:
+    modlock.hold_reload(True)
+
+
+def end_run() -> None:
+    modlock.hold_reload(False)
+```
+
+```go
+func startRun() { _ = mod.HoldReload(true) }
+
+func endRun() { _ = mod.HoldReload(false) }
+```
+
+</Samples>
+
+## Hand state to the next build
+
+To resume the same round after a reload, save the round number with
+`handoff` and read it back with `handedOff`. Use the player versions of
+these calls for details like which panels a player has open.
+
+<Samples>
+
+```ts
+import { handedOff, handoff } from 'modlock'
+
+// Pick up the round the last build was on.
+let round = Number(handedOff() ?? 1)
+
+function nextRound() {
+  round += 1
+  handoff(String(round))
+}
+```
+
+```luau
+-- Pick up the round the last build was on.
+local round = tonumber(modlock.handedOff()) or 1
+
+local function nextRound()
+	round += 1
+	modlock.handoff(tostring(round))
+end
+```
+
+```python
+# Pick up the round the last build was on.
+round_number = int(modlock.handed_off() or 1)
+
+
+def next_round() -> None:
+    global round_number
+    round_number += 1
+    modlock.handoff(str(round_number))
+```
+
+```go
+var round = 1
+
+func init() {
+	// Pick up the round the last build was on.
+	mod.OnStart(func([]string) {
+		if text, err := mod.HandedOff(); err == nil {
+			if n, err := strconv.Atoi(text); err == nil {
+				round = n
+			}
+		}
+	})
+}
+
+func nextRound() {
+	round++
+	_ = mod.Handoff(strconv.Itoa(round))
+}
+```
+
+</Samples>
+
+| Call                                         | Does                                           | Ends when                             |
+| -------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| `handoff(text)`, `handedOff()`               | Write the game's state, and read it on load.   | The mod stops or the server restarts. |
+| `player.handoff(text)`, `player.handedOff()` | Write one player's state, and read it on load. | That player leaves. A bot has none.   |
+
+Handoff state lasts only through a reload in the same game. The host keeps it
+only in memory, up to 64 KiB per call. Handing off an empty string clears it.

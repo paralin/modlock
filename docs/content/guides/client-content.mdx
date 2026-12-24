@@ -1,0 +1,250 @@
+---
+title: Client content
+description: Pack layouts, style sheets, models and sounds into an addon that every player's game mounts.
+---
+
+Put the files players need in your project's `content/` directory. Modlock
+packages them as an addon that each player's game mounts.
+
+Use `{addon}` in paths that refer to the addon. The build or host substitutes
+the actual name, `SLUG-DIGEST`.
+
+The digest depends on the contents, so even a
+small edit can change the name.
+
+```xml
+<include src="file://{resources}/scripts/{addon}/scoreboard.js" />
+```
+
+Each kind of file goes in a directory under `content/`, and you refer to it by a
+path containing `{addon}`.
+
+| Kind                                  | Put it in                                                                 | Refer to it as                                     |
+| ------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| Layouts, scripts                      | `content/layout/`, `content/scripts/`, shaped like the game's `panorama/` | `file://{resources}/layout/{addon}/board.xml`      |
+| Style sheets                          | `content/styles/`                                                         | `file://{resources}/styles/{addon}/scoreboard.css` |
+| Images: `.png`, `.svg` or `.vtex_c`   | `content/images/`                                                         | `file://{images}/{addon}/mark.png`                 |
+| Compiled models, materials, particles | `content/models/`, `content/materials/`, `content/particles/`             | `models/{addon}/pawn.vmdl`                         |
+| Compiled map archives for scene panels | `content/maps/` (`.vpk` archives)                                         | `scene-SLUG/board`                                 |
+
+For example, `content/layout/scoreboard.xml` builds to
+`build/panorama/layout/SLUG-DIGEST/scoreboard.vxml_c`, and a model under
+`content/models/` builds to `models/SLUG-DIGEST/`. The other kinds follow the
+same pattern.
+
+Code-only updates keep the addon name and paths. Clients can still use resources from the previous release.
+
+- The build compiles PNG and SVG images. A PNG keeps its transparency, so a
+  white drawing on a clear background takes any color from a style's
+  `wash-color`.
+- Keep other uncompiled source files outside `content/`. The build rejects
+  formats the engine cannot load directly (such as `.vmdl` or `.vmap`). The publishing
+  check also rejects client files outside the addon's directories.
+- The build does not rewrite paths inside compiled resources. Point those paths
+  at the game's built-in resources or at the built addon name.
+
+## Draw a map in a scene panel
+
+A Panorama scene panel can draw a map of its own, such as a board for its
+pieces. Source 2 opens every map from its own `.vpk` archive on the search path
+rather than from `pak01_dir.vpk`, so ship the compiled `.vpk` archive in
+`content/maps/`, such as `content/maps/board.vpk` (or in a subdirectory such as
+`content/maps/pieces/board.vpk`).
+
+The build places it at `maps/scene-SLUG/board.vpk`, named by the mod's slug
+rather than the addon's digest, and mounts it loose beside the addon archive. A
+compiled map refers to its own files by the path it was compiled at, and that
+path must not change from one release to the next.
+
+1. Save the map's source as `maps/scene-SLUG/board.vmap` before you compile it
+   in Hammer.
+2. Put the compiled `board.vpk` archive in `content/maps/board.vpk`. The build
+   checks that the archive holds `maps/scene-SLUG/board.vmap_c`.
+3. Load it from a Panorama scene panel as `map="scene-SLUG/board"` (or
+   `map="scene-SLUG/board.vmap"`):
+
+```xml
+<CitadelScenePanel id="BoardScene" map="scene-SLUG/board" camera="board_camera" />
+```
+
+Only the map a mod plays on goes in the project's `maps/hl_<name>.vpk`.
+
+## Draw a layout in the world
+
+Entity key values take `{addon}` too, so a world panel can draw a layout from
+the mod's addon.
+
+<Samples>
+
+```ts
+create('point_clientui_world_panel', {
+  position,
+  keys: {
+    enabled: true,
+    width: 48,
+    height: 24,
+    panel_dpi: 32,
+    opaque: false,
+    orientation: 1,
+    dialog_layout_name: 'file://{resources}/layout/{addon}/board.xml',
+  },
+})
+```
+
+```luau
+local keys: entities.CPointClientUIWorldPanelKeys = {
+	enabled = true,
+	width = 48,
+	height = 24,
+	panel_dpi = 32,
+	opaque = false,
+	orientation = 1,
+	dialog_layout_name = "file://{resources}/layout/{addon}/board.xml",
+}
+entities.create("point_clientui_world_panel", { position = position, keys = keys })
+```
+
+```python
+keys: entities.CPointClientUIWorldPanelKeys = {
+    "enabled": True,
+    "width": 48,
+    "height": 24,
+    "panel_dpi": 32,
+    "opaque": False,
+    "orientation": 1,
+    "dialog_layout_name": "file://{resources}/layout/{addon}/board.xml",
+}
+entities.create("point_clientui_world_panel", position, keys=keys)
+```
+
+```go
+keys := entity.CPointClientUIWorldPanelKeys{
+	Width:       new(float32(48)),
+	Height:      new(float32(24)),
+	PanelDpi:    new(float32(32)),
+	Opaque:      new(false),
+	Orientation: new(int32(1)),
+}
+keys.Enabled = new(true)
+keys.DialogLayoutName = new("file://{resources}/layout/{addon}/board.xml")
+_, _ = entity.PointClientuiWorldPanel.Create(&mod.EntityOptions{Position: position}, &keys)
+```
+
+</Samples>
+
+If the panel is part of the map, the game sets it up before the addon name
+is known. Wait for `onWorld` so the panel exists, then update its layout
+path with `writeField`. Both `writeField` and `create` expand `{addon}` for
+you.
+
+Write the path only when it changes.
+
+Each write sends a full entity update
+to every connected client, which can briefly interrupt play.
+
+<Samples>
+
+```ts
+onWorld(() => {
+  for (const panel of findEntities('point_clientui_world_panel')) {
+    writeField(
+      panel,
+      'CBaseClientUIEntity',
+      'm_DialogXMLName',
+      'string',
+      'file://{resources}/layout/{addon}/board.xml',
+    )
+  }
+})
+```
+
+```luau
+modlock.onWorld(function()
+	for _, panel in modlock.findEntities("point_clientui_world_panel") do
+		modlock.writeField(
+			panel,
+			"CBaseClientUIEntity",
+			"m_DialogXMLName",
+			"string",
+			"file://{resources}/layout/{addon}/board.xml"
+		)
+	end
+end)
+```
+
+```python
+@modlock.on_world
+def point_panels(map_name: str) -> None:
+    for panel in modlock.find_entities("point_clientui_world_panel"):
+        modlock.write_field(
+            panel,
+            "CBaseClientUIEntity",
+            "m_DialogXMLName",
+            "string",
+            "file://{resources}/layout/{addon}/board.xml",
+        )
+```
+
+```go
+mod.OnWorld(func(mapName string) {
+	panels, _ := mod.FindEntities("point_clientui_world_panel")
+	for _, panel := range panels {
+		_ = mod.WriteField(panel, "CBaseClientUIEntity", "m_DialogXMLName", mod.FieldTypeString,
+			"file://{resources}/layout/{addon}/board.xml")
+	}
+})
+```
+
+</Samples>
+
+[`world-panel`](https://github.com/paralin/modlock/tree/master/examples/world-panel)
+is the complete mod that these samples come from.
+[`inventory`](https://github.com/paralin/modlock/tree/master/examples/inventory)
+uses a [layout](/guides/layouts) to draw an inventory. When the player drags
+an item with the cursor, the layout script sends a console command to the
+mod. The mod replies with the updated slots. The style sheet defines how the
+frame and slots look, including the fade-in effect the mod triggers by
+adding a class.
+
+Layouts that load scripts or bind event handlers execute code on players'
+clients, so publishing services may hold them for review unless the creator is
+trusted.
+
+Declarative layouts without scripts or handlers do not require code
+review.
+
+## Models and particles
+
+Put `{addon}` in every path you pass to `precache`, `createModel` and
+`createParticle`, and in entity key values.
+
+<Samples>
+
+```ts
+precache({ resources: ['models/{addon}/pawn.vmdl'] })
+createModel({ resource: 'models/{addon}/pawn.vmdl', position })
+```
+
+```luau
+modlock.precache({ resources = { "models/{addon}/pawn.vmdl" } })
+modlock.createModel({ resource = "models/{addon}/pawn.vmdl", position = position })
+```
+
+```python
+modlock.precache(modlock.PrecacheOptions(resources=["models/{addon}/pawn.vmdl"]))
+modlock.create_model(modlock.ModelOptions(resource="models/{addon}/pawn.vmdl", position=position))
+```
+
+```go
+_ = mod.Precache(&mod.PrecacheOptions{Resources: []string{"models/{addon}/pawn.vmdl"}})
+_, _ = mod.CreateModel(&mod.ModelOptions{Resource: "models/{addon}/pawn.vmdl", Position: position})
+```
+
+</Samples>
+
+## Mounting
+
+| Command                       | Mounts                                                                                                                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modlock dev`, `modlock play` | Each mod's content before the server starts, so both the server and client load it. Each rebuild adds changed content under the new addon name, and both load it on demand without restarting. |
+| `modlock join`                | The host's content, before the guest's game starts. A guest keeps the content it joined with.                                                                                                                                                |

@@ -1,0 +1,832 @@
+---
+full: true
+title: The world
+description: Place text, models and effects, and load what they need.
+---
+
+Text, models, effects and fog each return an object you can move, update or remove. The host removes these objects when the map changes or the mod stops or reloads.
+
+[World API](#world-api) · [Spots](#spots)
+
+## Place text
+
+Keep the label handle to change the text, move it or remove it later.
+
+<Samples>
+
+```ts
+import { createText } from 'modlock'
+
+const label = createText({
+  text: 'START',
+  position: { x: 0, y: 0, z: 200 },
+  fontSize: 96,
+  faceCamera: true,
+})
+label?.setText('GO!')
+label?.move({ x: 0, y: 0, z: 260 })
+label?.remove()
+```
+
+```luau
+local label = modlock.createText({
+	text = "START",
+	position = { x = 0, y = 0, z = 200 },
+	fontSize = 96,
+	faceCamera = true,
+})
+if label then
+	label:setText("GO!")
+	label:move({ x = 0, y = 0, z = 260 })
+	label:remove()
+end
+```
+
+```python
+label = modlock.create_text(
+    modlock.TextOptions(
+        text="START",
+        position=modlock.Vector(0, 0, 200),
+        font_size=96,
+        face_camera=True,
+    )
+)
+if label is not None:
+    label.set_text("GO!")
+    label.move(modlock.Vector(0, 0, 260))
+    label.remove()
+```
+
+```go
+size, faceCamera := float32(96), true
+label, err := mod.CreateText(&mod.TextOptions{
+	Text:       "START",
+	Position:   &mod.Vector{Z: 200},
+	FontSize:   &size,
+	FaceCamera: &faceCamera,
+})
+if err == nil {
+	_ = label.SetText("GO!")
+	_ = label.Move(&mod.Vector{Z: 260}, nil)
+	_ = label.Remove()
+}
+```
+
+</Samples>
+
+## Tint an effect
+
+Check the effect's `.vpcf` file before setting its color. It tells you which
+control point sets the color and whether each channel ranges from 0 to 1 or
+from 0 to 255.
+
+If an effect turns white when you tint it, check the channel range. `color`
+and `tintPoint` use values from 0 to 255. An effect that expects values
+between 0 and 1 will treat most of those values as full intensity.
+
+For those effects, set `point` to the RGB color. Each component (`x`, `y`, `z`) ranges from 0 to 1.
+
+<Samples>
+
+```ts
+import { createParticle } from 'modlock'
+
+// Orange, read from control point 3 as 0 to 1.
+createParticle({
+  resource: 'particles/{addon}/rope.vpcf',
+  position: { x: 0, y: 0, z: 100 },
+  point: { index: 3, position: { x: 1, y: 0.5, z: 0 } },
+})
+```
+
+```luau
+-- Orange, read from control point 3 as 0 to 1.
+modlock.createParticle({
+	resource = "particles/{addon}/rope.vpcf",
+	position = { x = 0, y = 0, z = 100 },
+	point = { index = 3, position = { x = 1, y = 0.5, z = 0 } },
+})
+```
+
+```python
+# Orange, read from control point 3 as 0 to 1.
+modlock.create_particle(
+    modlock.ParticleOptions(
+        resource="particles/{addon}/rope.vpcf",
+        position=modlock.Vector(0, 0, 100),
+        point=modlock.ParticlePoint(index=3, position=modlock.Vector(1, 0.5, 0)),
+    )
+)
+```
+
+```go
+// Orange, read from control point 3 as 0 to 1.
+_, _ = mod.CreateParticle(&mod.ParticleOptions{
+	Resource: "particles/{addon}/rope.vpcf",
+	Position: &mod.Vector{Z: 100},
+	Point:    &mod.ParticlePoint{Index: 3, Position: &mod.Vector{X: 1, Y: 0.5}},
+})
+```
+
+</Samples>
+
+## Load heroes and resources
+
+Request heroes, models and effects at startup. The game loads them with the next world. A missing resource can leave the first effect invisible.
+
+<Samples>
+
+```ts
+import { onStart, precache } from 'modlock'
+
+onStart(() => {
+  precache({ heroes: ['hero_atlas', 'hero_haze'] })
+})
+```
+
+```luau
+modlock.onStart(function()
+	modlock.precache({ heroes = { "hero_atlas", "hero_haze" } })
+end)
+```
+
+```python
+@modlock.on_start
+def load(args: list[str]) -> None:
+    modlock.precache(modlock.PrecacheOptions(heroes=["hero_atlas", "hero_haze"]))
+```
+
+```go
+mod.OnStart(func([]string) {
+	_ = mod.Precache(&mod.PrecacheOptions{Heroes: []string{"hero_atlas", "hero_haze"}})
+})
+```
+
+</Samples>
+
+## After a map change
+
+By the time a new world loads, the game has already removed everything your mod
+placed. So in your world event handler, drop your references to the old objects
+and place new ones.
+
+## Hide effects and mute sounds
+
+Each rule matches one sound by name or one particle by its 64-bit ID.
+Limit it to a source entity or a list of viewer slots. Without a viewer
+list, the rule applies to everyone.
+
+This example hides a parry sound from slot 1. It does not change gameplay.
+
+<Samples>
+
+```ts
+import { hideCues } from 'modlock'
+
+hideCues([
+  { sound: 'player.melee.parry.shared', viewers: [1] },
+])
+```
+
+```luau
+modlock.hideCues({
+    { sound = "player.melee.parry.shared", viewers = { 1 } },
+})
+```
+
+```python
+modlock.hide_cues([
+    modlock.CueRule(sound="player.melee.parry.shared", viewers=[1]),
+])
+```
+
+```go
+sound := "player.melee.parry.shared"
+_ = mod.HideCues([]*mod.CueRule{
+    {Sound: &sound, Viewers: []int32{1}},
+})
+```
+
+</Samples>
+
+Each call replaces the rules. An empty list restores future cues.
+
+A hidden
+particle stays hidden until the game releases it. The server cannot
+suppress a cue the client predicts locally, such as its own parry.
+
+<Only lang="luau">
+
+Pass particle IDs as decimal strings. Luau numbers cannot represent every 64-bit ID.
+
+</Only>
+
+## World API
+
+<div className="api-pair">
+<div className="api-members">
+
+**Label the finish line**
+
+<Only lang="ts">
+
+- `createText(options: TextOptions): WorldObject | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.createText(options: TextOptions): WorldObject?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.create_text(options: TextOptions) -> WorldObject | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.CreateText(options *TextOptions) (WorldObject, error)`
+
+</Only>
+
+Keep the handle to change the label. The host removes it on map change.
+
+</div>
+
+<Samples>
+
+```ts
+const label = createText({
+  text: 'Finish',
+  position: { x: 0, y: 0, z: 128 },
+})
+```
+
+```luau
+local label = modlock.createText({
+    text = "Finish",
+    position = { x = 0, y = 0, z = 128 },
+})
+```
+
+```python
+label = modlock.create_text(
+    modlock.TextOptions(
+        text="Finish",
+        position=modlock.Vector(z=128),
+    )
+)
+```
+
+```go
+label, err := mod.CreateText(&mod.TextOptions{
+    Text: "Finish",
+    Position: &mod.Vector{Z: 128},
+})
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Preload Haze**
+
+<Only lang="ts">
+
+- `precache(options: PrecacheOptions): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.precache(options: PrecacheOptions): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.precache(options: PrecacheOptions) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Precache(options *PrecacheOptions) error`
+
+</Only>
+
+Request resources before the next world loads.
+
+</div>
+
+<Samples>
+
+```ts
+precache({ heroes: ['hero_haze'] })
+```
+
+```luau
+modlock.precache({ heroes = { "hero_haze" } })
+```
+
+```python
+modlock.precache(modlock.PrecacheOptions(
+    heroes=["hero_haze"],
+))
+```
+
+```go
+_ = mod.Precache(&mod.PrecacheOptions{
+    Heroes: []string{"hero_haze"},
+})
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Push an entity upward**
+
+<Only lang="ts">
+
+- `pushEntity(entity: number, velocity: Vector, spin?: Vector): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.pushEntity(entity: number, velocity: Vector, spin: Vector?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.push_entity(entity: int, velocity: Vector, spin: Vector | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.PushEntity(entity uint32, velocity, spin *Vector) error`
+
+</Only>
+
+</div>
+
+<Samples>
+
+```ts
+pushEntity(entity, { x: 0, y: 0, z: 300 })
+```
+
+```luau
+modlock.pushEntity(entity, { x = 0, y = 0, z = 300 })
+```
+
+```python
+modlock.push_entity(entity, modlock.Vector(z=300))
+```
+
+```go
+_ = mod.PushEntity(entity, &mod.Vector{Z: 300}, nil)
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Check for an active parry**
+
+<Only lang="ts">
+
+- `modifierState(entity: number, state: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.modifierState(entity: number, state: string): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.modifier_state(entity: int, state: str) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.ModifierState(entity uint32, state string) (bool, error)`
+
+</Only>
+
+</div>
+
+<Samples>
+
+```ts
+const parrying = modifierState(entity, 'MODIFIER_STATE_PARRY_ACTIVE')
+```
+
+```luau
+local parrying = modlock.modifierState(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+```python
+parrying = modlock.modifier_state(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+```go
+parrying, err := mod.ModifierState(entity, "MODIFIER_STATE_PARRY_ACTIVE")
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Clear hidden cues**
+
+<Only lang="ts">
+
+- `hideCues(rules?: readonly CueRule[]): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.hideCues(rules: { CueRule }?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.hide_cues(rules: list[CueRule] | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.HideCues(rules []*CueRule) error`
+
+</Only>
+
+An empty list clears [cue rules](#hide-effects-and-mute-sounds) for future effects.
+
+</div>
+
+<Samples>
+
+```ts
+hideCues([])
+```
+
+```luau
+modlock.hideCues({})
+```
+
+```python
+modlock.hide_cues([])
+```
+
+```go
+_ = mod.HideCues(nil)
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Read the schema class**
+
+<Only lang="ts">
+
+- `entityClass(entity: number): EntityClassName | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.entityClass(entity: number): EntityClassName?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.entity_class(entity: int) -> EntityClassName | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.EntityClass(entity uint32) (*EntityClassName, error)`
+
+</Only>
+
+Use the schema class when [reading fields](/guides/entities).
+
+</div>
+
+<Samples>
+
+```ts
+const name = entityClass(entity)?.className
+```
+
+```luau
+local info = modlock.entityClass(entity)
+local name = if info then info.className else nil
+```
+
+```python
+info = modlock.entity_class(entity)
+name = info.class_name if info else None
+```
+
+```go
+info, err := mod.EntityClass(entity)
+if err == nil {
+    name := info.GetClassName()
+    _ = name
+}
+```
+
+</Samples>
+
+</div>
+
+<div className="api-pair">
+<div className="api-members">
+
+**Keep an empty server running**
+
+<Only lang="ts">
+
+- `serverCommand(command: string): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.serverCommand(command: string): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.server_command(command: str) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.ServerCommand(command string) error`
+
+</Only>
+
+[Command restrictions](/guides/console#limits)
+
+</div>
+
+<Samples>
+
+```ts
+serverCommand('sv_hibernate_when_empty 0')
+```
+
+```luau
+modlock.serverCommand("sv_hibernate_when_empty 0")
+```
+
+```python
+modlock.server_command("sv_hibernate_when_empty 0")
+```
+
+```go
+_ = mod.ServerCommand("sv_hibernate_when_empty 0")
+```
+
+</Samples>
+
+</div>
+
+<div className="api-group api-members">
+
+### World objects
+
+<Only lang="ts">
+
+- `createModel(options: ModelOptions): WorldObject | undefined`
+- `createParticle(options: ParticleOptions): WorldObject | undefined`
+- `createFog(options: FogOptions): WorldObject | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.createModel(options: ModelOptions): WorldObject?`
+- `modlock.createParticle(options: ParticleOptions): WorldObject?`
+- `modlock.createFog(options: FogOptions): WorldObject?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.create_model(options: ModelOptions) -> WorldObject | None`
+- `modlock.create_particle(options: ParticleOptions) -> WorldObject | None`
+- `modlock.create_fog(options: FogOptions) -> WorldObject | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.CreateModel(options *ModelOptions) (WorldObject, error)`
+- `mod.CreateParticle(options *ParticleOptions) (WorldObject, error)`
+- `mod.CreateFog(options *FogOptions) (WorldObject, error)`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+### Entities
+
+<Only lang="ts">
+
+- `moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean`
+- `emitSound(entity: number, sound: string, options?: SoundOptions): number | undefined`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.moveEntity(entity: number, position: Vector?, facing: Angles?, velocity: Vector?): boolean`
+- `modlock.emitSound(entity: number, sound: string, options: SoundOptions?): number?`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool`
+- `modlock.emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error`
+- `mod.EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, error)`
+
+</Only>
+
+[Entity fields and classes](/guides/entities)
+
+</div>
+
+<div className="api-group api-members">
+
+### Modifiers
+
+<Only lang="ts">
+
+- `holdModifierState(entity: number, state: string, active?: boolean): boolean`
+- `giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
+- `holdEntityModifier(entity: number, modifier: string, active?: boolean): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.holdModifierState(entity: number, state: string, active: boolean?): boolean`
+- `modlock.giveEntityModifier(entity: number, modifier: string, seconds: number): boolean`
+- `modlock.holdEntityModifier(entity: number, modifier: string, active: boolean?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.hold_modifier_state(entity: int, state: str, active: bool | None = None) -> bool`
+- `modlock.give_entity_modifier(entity: int, modifier: str, seconds: float) -> bool`
+- `modlock.hold_entity_modifier(entity: int, modifier: str, active: bool | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.HoldModifierState(entity uint32, state string, active *bool) error`
+- `mod.GiveEntityModifier(entity uint32, modifier string, seconds float32) error`
+- `mod.HoldEntityModifier(entity uint32, modifier string, active *bool) error`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+### Voice
+
+<Only lang="ts">
+
+- `silenceVoice(concepts?: readonly string[]): boolean`
+- `player.silenceVoice(concepts?: readonly string[]): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.silenceVoice(concepts: { string }?): boolean`
+- `player:silenceVoice(concepts: { string }?): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.silence_voice(concepts: list[str] | None = None) -> bool`
+- `player.silence_voice(concepts: list[str] | None = None) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.SilenceVoice(concepts []string) error`
+- `p.SilenceVoice(concepts []string) error`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+### Schema
+
+<Only lang="ts">
+
+- `readField(entity: number, className: string, field: string, type: FieldType): FieldValue | undefined`
+- `writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.readField(entity: number, className: string, field: string, type: FieldType): FieldValue?`
+- `modlock.writeField(entity: number, className: string, field: string, type: FieldType, value: FieldValue): boolean`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.read_field(entity: int, class_name: str, field: str, type: FieldType) -> FieldValue | None`
+- `modlock.write_field(entity: int, class_name: str, field: str, type: FieldType, value: FieldValue) -> bool`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.ReadField(entity uint32, className, field string, kind FieldType) (any, error)`
+- `mod.WriteField(entity uint32, className, field string, kind FieldType, value any) error`
+
+</Only>
+
+</div>
+
+<Only lang="ts">
+
+Import `loadSpot` and `Dropper` from `modlock/kit`. Use `encodeSpot` to serialize a [spot](#spots) for storage and `decodeSpot` to load it again.
+
+</Only>
+
+<Only lang="go">
+
+Use `mod.LoadSpot`, `mod.EncodeSpot` and `mod.DecodeSpot` to load, save and restore a [spot](#spots).
+
+</Only>
+
+## Spots
+
+A spot is a base map plus the solid objects players placed on it. The example
+mod in
+[`examples/dropper`](https://github.com/paralin/modlock/tree/master/examples/dropper)
+lets players build a spot on Midtown. `/build` opens the catalog of objects, and
+every player drops into the same spot. The protobuf schema in
+[`mod/spot/spot.proto`](https://github.com/paralin/modlock/blob/master/mod/spot/spot.proto)
+deduplicates model paths and builder IDs, so a few hundred objects fit in a few
+kilobytes.

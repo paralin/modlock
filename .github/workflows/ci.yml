@@ -1,0 +1,149 @@
+name: CI
+# The Docs workflow builds and checks docs/, and nothing here reads it, so a
+# change to the docs alone runs only that workflow.
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['docs/**']
+  pull_request:
+    paths-ignore: ['docs/**']
+# A new push to a pull request supersedes its running checks, so they stop.
+# Each push to master keeps its own run, so every commit there has a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  specs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install Bun dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check TLA+ specs
+        run: bun run check:tla
+  vscode:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # The extension bundles the repository's generated protobuf code and
+      # Panorama renderer, which resolve their packages from the root.
+      - name: Install Bun dependencies
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts --cwd vscode
+      - name: Check the extension's types
+        run: bun run --cwd vscode typecheck
+      - name: Package the extension
+        run: bun run --cwd vscode package
+  # Each library test file is a scriptc build of four to six minutes, three
+  # at a time on one runner, so TestScriptcSuite deals the runnable files to
+  # shards that run at once. It fails when the shards cannot run every file
+  # in one round of three: add a shard then.
+  scriptc:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+          # Each shard builds different files, so each keeps its own cache.
+          cache-key: scriptc-${{ matrix.shard }}
+      - name: Install Bun dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      # The same test as bun run test:scriptc, limited to this shard's files.
+      - name: Run the library tests as scriptc WebAssembly
+        env:
+          SCRIPTC_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: go test -timeout 60m -run '^TestScriptcSuite$' -v ./js
+  windows-sdk:
+    # The Master build workflow runs this build on pushes to master.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+      # Read the Windows game server's ccache entries that the Master build
+      # workflow saves.
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: windows-zig
+          max-size: 1G
+          evict-old-files: job
+          save: false
+      - name: Build and install the Windows SDK
+        run: MODLOCK_BUILD_JOBS=$(nproc) scripts/proton-build.sh
+  sdk:
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      # CMake runs every C and C++ compile, including the examples', through
+      # ccache, so unchanged sources, above all abseil and protobuf, come
+      # from the cache.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Pushes to master save the cache and pull requests read it, so the
+      # repository keeps one line of ccache entries. Entries this run did not
+      # use are dropped before the save.
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: sdk-gcc-14
+          max-size: 1G
+          evict-old-files: job
+          save: ${{ github.event_name == 'push' }}
+      - name: Resolve dependencies
+        run: go mod download github.com/aperturerobotics/protobuf github.com/aperturerobotics/abseil-cpp github.com/aperturerobotics/starpc
+      - name: Build and test SDK
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+          cmake --install build --prefix "$PWD/build/sdk"
+      - name: Build independent consumer and check admission
+        run: |
+          cmake -S examples/hello -B build-hello -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/sdk"
+          cmake --build build-hello --parallel
+          build/sdk/bin/modlock-host --check-plugin --plugin "$PWD/build-hello/libhello.so"
+          cmake -S examples/hello -B build-bad -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/sdk" -DSAMPLE_ABI_MISMATCH=ON
+          cmake --build build-bad --parallel
+          if build/sdk/bin/modlock-host --check-plugin --plugin "$PWD/build-bad/libhello.so"; then exit 1; fi
+          cmake -S examples/hello -B build-fail -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/sdk" -DSAMPLE_FAIL_START=ON
+          cmake --build build-fail --parallel
+          if build/sdk/bin/modlock-host --check-plugin --plugin "$PWD/build-fail/libhello.so"; then exit 1; fi
+      - name: Build and check TypeScript, Luau and Python mods
+        run: |
+          go build -o build/modlock ./cmd/modlock
+          for language in typescript luau python; do
+            build/modlock new --language $language build/$language-check
+            build/modlock build build/$language-check
+            build/sdk/bin/modlock-host --check-plugin --plugin "$PWD/build/$language-check/build"
+          done
+      - name: Go protocol tests
+        run: go test ./...
+      - name: Build the JavaScript library from a vendored dependency
+        run: scripts/test-vendor.sh

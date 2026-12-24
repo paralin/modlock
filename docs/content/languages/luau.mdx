@@ -1,0 +1,67 @@
+---
+title: Luau
+description: 'How to write a Modlock mod in Luau, with strict types, modules, typed entities and the console.'
+---
+
+In `main.luau`, load the Modlock library with `require("@modlock")` and
+register your handlers. Here’s a [Luau](https://luau.org) handler for a chat
+command.
+
+```luau
+local modlock = require("@modlock")
+
+modlock.command("hello", function(player)
+	player:chat("Hello from Luau!")
+end)
+```
+
+The library supports strict type checking. With the Luau language server
+installed, your editor can suggest completions for Modlock calls.
+
+Use a relative path to load a module from your project. For example,
+[`bounty`](https://github.com/paralin/modlock/tree/master/examples/bounty)
+loads its round logic with `require("./round")`.
+
+The Luau library mirrors the TypeScript API using method syntax, such as
+`player:chat(text)`. Because Luau numbers cannot represent every 64-bit
+integer, 64-bit IDs (such as Steam IDs) are passed as decimal strings.
+
+You can compare two `Player` values with `==` or use a `Player` as a table
+key.
+
+Luau gives you the same object for as long as that player holds the
+slot. If someone else takes the slot, they get a new object, so they won't
+inherit the previous player's score.
+
+Build interfaces with `@modlock/ui`, `@modlock/hud` and `@modlock/theme`.
+
+Select Luau in the sidebar to see Luau examples throughout the
+[guides](/guides/events).
+
+## Typed entities
+
+With `@modlock/entities` you read and write entity fields and create entities.
+
+Give each entity a type so the analyzer checks the fields and inputs you use.
+
+```luau
+local entities = require("@modlock/entities")
+
+local hero: entities.CCitadelPlayerPawn = entities.new("CCitadelPlayerPawn", pawn.entity)
+hero.m_iHealth = (hero.m_iHealth or 0) + 50
+
+local keys: entities.CNPC_TrooperBossKeys = { LaneNum = 2 }
+local boss: entities.CNPC_TrooperBoss? = entities.create("npc_trooper_boss", { position = position, keys = keys })
+```
+
+## The console
+
+With `@modlock/console` you set console variables with `setBoolean`,
+`setNumber` and `setString`, and run console commands with `run`.
+
+```luau
+local console = require("@modlock/console")
+
+console.setBoolean("citadel_allow_purchasing_anywhere", true)
+console.run("changelevel", "street_test")
+```

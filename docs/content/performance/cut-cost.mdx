@@ -1,0 +1,283 @@
+---
+title: Cut a frame's cost
+description: Make fewer game calls, act on changes instead of on every frame, and spread work across frames.
+---
+
+Start with the [slowest
+call](/performance/frame-budget#frames-over-the-allowance) in the
+skipped-frames log. Use the sampled stacks in `modlock play` to find the code
+that makes that call. Does it run once per player on every frame?
+
+Each game call costs more than local code. The mod encodes a request, the game
+processes it and the mod decodes the reply. Calls such as `giveModifier` also
+look up game data every time.
+
+## Act on changes, not every frame
+
+Reapplying a modifier every frame costs one host call per player per frame. Use
+`holdModifier` instead. It applies the modifier with no expiry and reapplies it
+automatically if removed or after respawn. Cache the last state you sent and
+call the host only when that state changes.
+
+<Samples>
+
+```ts
+import type { Player } from 'modlock'
+
+const boost = 'modifier_street_brawl_round_start_zipline_boost'
+const boosted = new Set<number>()
+
+function setBoost(player: Player, on: boolean) {
+  if (boosted.has(player.slot) === on) return
+  if (on) boosted.add(player.slot)
+  else boosted.delete(player.slot)
+  player.holdModifier(boost, on)
+}
+```
+
+```luau
+local boost = "modifier_street_brawl_round_start_zipline_boost"
+local boosted: { [number]: boolean } = {}
+
+local function setBoost(player: modlock.Player, on: boolean)
+	if (boosted[player.slot] == true) == on then
+		return
+	end
+	boosted[player.slot] = on or nil
+	player:holdModifier(boost, on)
+end
+```
+
+```python
+BOOST = "modifier_street_brawl_round_start_zipline_boost"
+boosted: set[int] = set()
+
+
+def set_boost(player: modlock.Player, on: bool) -> None:
+    if (player.slot in boosted) == on:
+        return
+    if on:
+        boosted.add(player.slot)
+    else:
+        boosted.discard(player.slot)
+    player.hold_modifier(BOOST, on)
+```
+
+```go
+const boost = "modifier_street_brawl_round_start_zipline_boost"
+
+var boosted = map[int32]bool{}
+
+func setBoost(player mod.Player, on bool) {
+	if boosted[player.Slot()] == on {
+		return
+	}
+	boosted[player.Slot()] = on
+	_ = player.HoldModifier(boost, &on)
+}
+```
+
+</Samples>
+
+When a player leaves, remove their slot from `boosted`. Otherwise a new player
+in that slot looks already boosted, so `setBoost` returns without calling
+`holdModifier` when you turn the boost on. Apply the same rule to other state the game keeps, such as a hero's abilities
+or model. Set it once, and set it again only when something changes it.
+
+## Query once per frame
+
+Read a value once and pass it to the code that needs it. `player.pawn()` and
+`findEntities` each make a host call, and `findEntities` also scans the world's
+entities. In Go, Luau, and Python, read each player's pawn once at the top of
+the frame, or call `pawns()` to fetch every player's pawn in a single call.
+
+The TypeScript library caches `player.pawn()` automatically within an event. It
+reads the first player's pawn directly and fetches all others in a single
+`pawns()` call, serving subsequent reads from cache until a mutating host call
+(such as a teleport) invalidates it. When a pawn's state has not changed since
+the last read, the library returns the same object, so treat pawns as
+read-only. Call `setPawnCache(false)` to disable caching when benchmarking.
+
+Look up static map entities (such as zipline nodes) once on `onWorld` and cache
+their handles. `players()` reads from the roster cached by the host, so it
+rarely makes a host call.
+
+## Cache failed lookups
+
+If a modifier doesn't exist, trying again on the next frame just repeats the
+lookup and adds another error to the log. Check for `false` (an error in Go)
+and remember which modifiers failed so you can skip them on subsequent
+frames.
+
+## Spread work across frames
+
+Try checking hiding spots or updating the scoreboard for one player per
+frame. At 64 frames per second with 12 players, each player still gets about
+five updates per second.
+
+<Samples>
+
+```ts
+import { onFrame, players } from 'modlock'
+
+let next = 0
+
+onFrame(() => {
+  const all = players()
+  if (all.length === 0) return
+  next = (next + 1) % all.length
+  checkHiding(all[next].player)
+})
+```
+
+```luau
+local nextIndex = 0
+
+modlock.onFrame(function(frame)
+	local all = modlock.players()
+	if #all == 0 then
+		return
+	end
+	nextIndex = nextIndex % #all + 1
+	checkHiding(all[nextIndex].player)
+end)
+```
+
+```python
+next_index = 0
+
+
+@modlock.on_frame
+def frame(frame: modlock.FrameEvent) -> None:
+    global next_index
+    everyone = modlock.players()
+    if not everyone:
+        return
+    next_index = (next_index + 1) % len(everyone)
+    check_hiding(everyone[next_index].player)
+```
+
+```go
+var next int
+
+func init() {
+	mod.OnFrame(func(frame *mod.FrameEvent) {
+		all, _ := mod.Players()
+		if len(all) == 0 {
+			return
+		}
+		next = (next + 1) % len(all)
+		checkHiding(mod.PlayerOf(all[next].GetPlayer()))
+	})
+}
+```
+
+</Samples>
+
+Use game time (`frame.timeSeconds`) to keep timers on pace across skipped frames.
+
+## Pace long work with a task
+
+If you're looking for the best hiding spot on a map, scoring every candidate
+in a single frame could stall the game. You can spread the work over several
+frames by running it as a task and calling `pace` after each spot.
+
+The task will start on the next frame after the frame handlers have
+finished. As long as there's time left in the frame, `pace` returns
+immediately. Otherwise, the task will resume on the next frame. Your mod can
+still respond to damage, commands and pings while the task is waiting.
+
+If you call `cancel`, the task stops the next time it reaches `pace` and
+runs its `finally` blocks.
+
+<Samples>
+
+```ts
+import { task } from 'modlock'
+
+const build = task(async (t) => {
+  for (const spot of candidates) {
+    score(spot)
+    await t.pace()
+  }
+})
+```
+
+```luau
+local build = modlock.task(function(t)
+	for _, spot in candidates do
+		score(spot)
+		t:pace()
+	end
+end)
+```
+
+</Samples>
+
+If the loop needs to stay in your frame handler, call `late()` after each
+iteration and stop when it returns `true`.
+
+For either approach, set `MODLOCK_FRAME_BUDGET` to `all` or include your
+mod's name in the list. Without a budget, `late()` always returns `false`
+and `pace` never waits. The whole task will run in the frame it starts.
+
+Tasks use async code, which scriptc cannot compile. If your TypeScript mod
+starts a task or calls a worker, the build falls back to QuickJS even if you
+select [WebAssembly](/languages/typescript#two-runtimes). The synchronous
+`late()` function works in both runtimes.
+
+## Move computation to a worker
+
+Work that does not read game state, such as decoding a large table or searching
+it, can leave the server's tick altogether. A worker is a script of the mod's
+own, named `*.worker.ts`, in the project's root or in `src/`. The build bundles
+it into the mod's `data/` directory, and the host runs it in a second
+interpreter on another thread. A worker may log and read the mod's files, and
+nothing else. It answers one request at a time, and keeps its state between
+requests. When a request runs out of time or memory, the worker loses that
+state, and the next request starts the script again. The worker script passes the function that answers each request to `serve`.
+
+<Samples>
+
+```ts
+// table.worker.ts
+import { serve } from 'modlock/worker'
+import { answer } from './table'
+
+serve(answer)
+```
+
+</Samples>
+
+Pass the same `answer` function to `worker` in your mod. When you call
+`table.call(question)`, the mod resumes with the result on a later frame.
+
+<Samples>
+
+```ts
+import { worker } from 'modlock'
+import { answer } from './table'
+
+const table = worker('table.worker.js', answer)
+const spot = await table.call(question)
+```
+
+</Samples>
+
+Copying the result back to the mod takes about 2 ms per megabyte on the server
+thread. If you're searching a large table, keep the table in the worker and
+return only the matching entry.
+
+To run the worker on a separate thread, include your mod in `MODLOCK_WORKERS`
+or set it to `all`. Otherwise, `call` runs the function as a task inside the
+mod. You get the same result, but the computation uses time from the server
+frame.
+
+## Send less
+
+If `encode` and `decode` dominate the stack samples for a slow frame, check
+how often your mod calls the host. Your mod encodes each request and decodes
+each reply. At hundreds of calls per frame, that work adds up.
+
+Start by skipping redundant calls. For example, send an interface or state
+update only when something changes.

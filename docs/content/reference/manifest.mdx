@@ -1,0 +1,629 @@
+---
+title: The manifest
+description: Every field of mod.json.
+---
+
+Create `mod.json` in the project root. Only four fields are required.
+
+```json
+{
+  "slug": "my-mod",
+  "name": "My Mod",
+  "version": "0.1.0",
+  "language": "LANGUAGE_TYPESCRIPT"
+}
+```
+
+| Field         | Required | Value                                                                                                                                 |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`        | yes      | Identifier made of lowercase letters, digits and hyphens.                                                                             |
+| `name`        | yes      | The name players see.                                                                                                                 |
+| `version`     | yes      | Bump the semantic version on publish. Use up to 64 letters, digits or `.+-`.                                         |
+| `language`    | yes      | `LANGUAGE_TYPESCRIPT`, `LANGUAGE_JAVASCRIPT`, `LANGUAGE_LUAU`, `LANGUAGE_PYTHON` or `LANGUAGE_GO`.                                    |
+| `map`         |          | The [map](/reference/manifest#map) the mod plays on.                                                                                  |
+| `gameMode`    |          | The Deadlock [game mode](/reference/manifest#game-mode) the mod plays on.                                                             |
+| `games`       |          | The [games](/reference/manifest#games) players start from hyperline.gg, and how each seats its players.                               |
+| `placement`   |          | [Where](/reference/manifest#placement) the mod's games run on hyperline.gg.                                                           |
+| `metrics`     |          | Running [totals](/reference/manifest#metrics) for each player, which the mod adds to.                                                 |
+| `settings`    |          | [Choices](/reference/manifest#settings) each player makes about the mod.                                                              |
+| `freeForAll`  |          | `true` starts the mod in [free-for-all](/guides/toolkit#play-free-for-all).                                                           |
+| `runtime`     |          | With `RUNTIME_WASM`, `modlock` publishes a TypeScript or JavaScript mod [compiled ahead of time](/languages/typescript#two-runtimes). |
+| `boards`      |          | [Rankings](/reference/manifest#boards) the mod reports scores to.                                                                     |
+| `persist`     |          | [Records](/reference/manifest#persist) the mod keeps for each player across sessions.                                                 |
+| `services`    |          | [Services](/reference/manifest#services) the mod calls, each required or optional.                                                    |
+| `definitions` |          | [Definition changes](/reference/manifest#definitions) to heroes and abilities.                                                        |
+| `movement`    |          | A [movement model](/reference/manifest#movement) that replaces how heroes move.                                                       |
+
+## Map
+
+```json
+"map": "hl_parry_ball"
+```
+
+`modlock dev` and `modlock play` start the server on the mod's configured map
+if it exists in `citadel/maps`. If `map` is omitted, the server defaults to
+`dl_midtown` both locally and on hyperline.gg.
+
+A mod plays on the stock Deadlock map, `dl_midtown`, or on a custom map. To use
+a custom map, name it `hl_<name>` and place the compiled map in
+`maps/hl_<name>.vpk`. `modlock build` copies the map into the build, and
+`modlock publish` rejects a build that lacks it. The build rejects any other map
+name because a map present only in your local `citadel/maps` would fail to load
+for other players.
+
+## Game mode
+
+```json
+"gameMode": "GAME_MODE_STREET_BRAWL"
+```
+
+`gameMode` chooses which of Deadlock's own game modes the server loads the map
+in, both locally and on hyperline.gg.
+
+| Value                    | Effect                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `GAME_MODE_NORMAL`       | The default. The standard match.                                                                            |
+| `GAME_MODE_STREET_BRAWL` | Street Brawl. The game runs its rounds, buy phases and score on one lane, and the mod plays on top of them. |
+
+The game sets up a mode's lanes and structures as the match begins, so the
+mode never changes under a running match. After you change `gameMode`, restart
+`modlock dev`. The browser sandbox does not simulate game modes.
+
+## Games
+
+```json
+"games": [
+  {
+    "gameId": "mod-prop-hunt",
+    "name": "Prop Hunt",
+    "seating": "GAME_SEATING_ROTATION"
+  }
+]
+```
+
+Each entry defines a game players can launch from hyperline.gg. If you omit
+`games` in your first release, the platform creates one game named after the
+mod, with ID `mod-<slug>`. Keep that ID when you add a list later to preserve
+the game's status and player results.
+
+If you supply `games`, the platform retires any game missing from the list. Omit `games` to keep them all.
+
+| Field          | Value                                                                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gameId`       | The game's stable ID, unique on hyperline.gg. Write `mod-<slug>` for the mod's first game.                                                                      |
+| `name`         | The name players see.                                                                                                                                           |
+| `description`  | How the game plays, in a few sentences.                                                                                                                         |
+| `summary`      | The one line on the game's card.                                                                                                                                |
+| `players`      | Who the game is for, such as `"2 or 4"`. Players read it, and the lobby ignores it. The lobby takes its limit from `seating`.                                   |
+| `length`       | How long a match runs, such as `"10 to 15 minutes"`.                                                                                                            |
+| `highlights`   | Up to 6 short lines on what makes the game worth playing.                                                                                                       |
+| `rules`        | Up to 8 lines on how the game plays, each under 200 characters.                                                                                                 |
+| `screenshots`  | Up to 8 images for the game's page. See [Page images](#page-images).                                                                                                |
+| `match`        | The sides of a team game, such as `{ "amberSize": 3, "sapphireSize": 3 }`. The lobby seats players on them.                                                         |
+| `seating`      | [Who seats the players](#seating) (`GAME_SEATING_LOBBY` by default, or `GAME_SEATING_ROTATION`).                                                                    |
+| `heroes`       | Who picks each player's hero (`GAME_HEROES_PICKER` by default for the game's own picker, or `GAME_HEROES_MOD` for the mod's script with `selectHero`).              |
+| `experimental` | With `true`, hyperline.gg badges the game as still in progress.                                                                                                 |
+| `unlisted`     | With `true`, hyperline.gg leaves the game out of the mod browser, for a game another page starts.                                                               |
+
+Developers set the game's status (Draft, Live, Paused or Retired) on the mod's
+page at hyperline.gg. The site also manages placement on the Play page and
+contributor credits.
+
+If a `games` entry tries to set any of these, `publish`
+rejects it.
+
+### Page images
+
+A game's page on hyperline.gg shows the images in `screenshots` in order.
+
+| Image     | Where it shows                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| The first | The cover backdrop behind the game's name, summary and Play button at the top of its page.      |
+| The rest  | The gallery under the page's facts, each with its caption.                                      |
+
+```json
+"screenshots": [
+  { "url": "media/cover.webp", "caption": "Two fighters on the rim of the pit." },
+  { "url": "media/stands.webp", "caption": "The crowd throws from the stands." }
+]
+```
+
+Each entry has a `url` and a `caption` under 200 characters. The `url` is an
+`https` address, a path on hyperline.gg, or a file in the mod's build.
+`modlock publish` uploads a file in the build to the site's CDN. A page shows up
+to 8 images.
+
+Take each image from the game itself, in 16:9 at 1920 by 1080, as WebP, PNG or
+JPEG. Keep each image under 1 MB, the limit for an image uploaded on the mod's
+page. A full screenshot in WebP fits well under it. The page crops the cover to
+fill its width, and draws it darker behind the text, so keep the cover's subject
+near the middle. The game's card on the Play page draws its own artwork, and
+shows none of these images.
+
+The mod's developers can also replace the images on the mod's page without a
+release. They upload the images there, or paste an `https` address.
+
+### Seating
+
+| `seating`               | Players in a lobby | Who picks teams                                                                       |
+| ----------------------- | ------------------ | ------------------------------------------------------------------------------------- |
+| `GAME_SEATING_LOBBY`    | Up to 14           | The lobby, on the team seats of `match`. Without a `match`, the players are one list. |
+| `GAME_SEATING_ROTATION` | Up to 64           | The mod. The lobby does not have team seats, and the game does not declare a `match`. |
+
+Give the game `GAME_SEATING_ROTATION` when its mod moves players between teams
+itself, as hide and seek or a [rotation mode](/mechanics/rotation) does. The
+lobby then puts nobody on a team, so the mod's own team changes stand. A lobby
+keeps the limit it opened with, so after you publish a new seating, open a new
+lobby.
+
+## Placement
+
+```json
+"placement": "dedicatedOnly"
+```
+
+`placement` controls where the mod's games run on hyperline.gg.
+
+| Value              | Effect                                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dedicatedAllowed` | The default. A lobby plays on its leader's PC, and the leader of a lobby of two or more may move it to one of Hyperline's game servers. A Draft game always plays on the leader's PC.                                    |
+| `dedicatedOnly`    | Every lobby, Draft ones too, plays on Hyperline's game servers, and the mod's code is never sent to players' PCs. Choose it when the mod keeps something from players, or needs the server to itself, such as to record. |
+
+Hyperline administrators can move lobbies for a single game or player without a new release.
+
+## Metrics
+
+Use a metric to track a count, sum or maximum for each player.
+
+```json
+"metrics": [
+  { "name": "hud.opened", "kind": "KIND_COUNT", "labels": ["full", "compact"] },
+  { "name": "round.best", "kind": "KIND_MAX" }
+]
+```
+
+| Kind         | Total                        |
+| ------------ | ---------------------------- |
+| `KIND_COUNT` | How many times it was added. |
+| `KIND_SUM`   | The sum of the added values. |
+| `KIND_MAX`   | The largest added value.     |
+
+A `name` uses letters, digits, underscores and dots. To keep a separate total
+for each value of something, such as one total per HUD layout, list the values
+in `labels`. Then pass the label as the third argument of
+`player.addMetric(name, value, label)`.
+
+The host keeps totals in memory for players only. When a player leaves or the mod stops, the host sends the totals once to the metrics service. If no service is available, the mod logs them.
+
+## Settings
+
+Players choose their own settings for the mod.
+
+```json
+"settings": [
+  {
+    "key": "layout",
+    "label": "HUD layout",
+    "kind": "KIND_CHOICE",
+    "choices": [
+      { "value": "full", "label": "Full" },
+      { "value": "compact", "label": "Compact" }
+    ],
+    "default": "compact"
+  },
+  { "key": "sounds", "label": "Sounds", "kind": "KIND_SWITCH" },
+  { "key": "volume", "label": "Volume", "kind": "KIND_NUMBER", "min": 0, "max": 100, "step": 5 }
+]
+```
+
+| Kind          | Extra fields         | Value                 | Value before the player chooses, without `default` |
+| ------------- | -------------------- | --------------------- | -------------------------------------------------- |
+| `KIND_CHOICE` | `choices`            | One choice's `value`  | The first choice                                   |
+| `KIND_SWITCH` |                      | `"true"` or `"false"` | `"false"`                                          |
+| `KIND_NUMBER` | `min`, `max`, `step` | A number on the step  | `min`                                              |
+
+A `key` is up to 64 letters, digits and underscores, and starts with a letter or
+an underscore. Every value is stored as text. `modlock build` rejects a setting
+that gives players nothing to choose from, such as a choice setting without
+choices, or a number whose `min` is not below its `max`.
+[Settings](/guides/data) shows how a mod reads and changes them.
+
+## Boards
+
+A board ranks the scores your mod reports for players or teams.
+
+```json
+"boards": [
+  {
+    "name": "aim.score",
+    "label": "Best score",
+    "unit": "UNIT_NUMBER",
+    "order": "ORDER_DESCENDING",
+    "keep": "KEEP_BEST",
+    "partitions": [
+      { "name": "scenario" },
+      { "name": "difficulty", "values": ["easy", "medium", "hard"] }
+    ],
+    "windows": ["WINDOW_ALL_TIME", "WINDOW_WEEK", "WINDOW_DAY"],
+    "tier": "TIER_ADMITTED",
+    "lowest": "0",
+    "highest": "100000"
+  }
+]
+```
+
+| Field               | Value                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | The name the mod's code reports scores to. It uses letters, digits, underscores and dots.                                                                   |
+| `label`             | The board's title on screen.                                                                                                                                |
+| `unit`              | `UNIT_NUMBER` or `UNIT_MILLISECONDS`.                                                                                                                       |
+| `order`             | With `ORDER_DESCENDING`, the board ranks the highest value first. With `ORDER_ASCENDING`, it ranks the lowest first, as for a time.                         |
+| `keep`              | The rule that turns a player's scores into their standing, from the table below.                                                                            |
+| `rating`            | `RATING_ELO` or `RATING_GLICKO2`, for a `KEEP_RATING` board.                                                                                                |
+| `partitions`        | Up to four partitions that split the board into separate rankings. Each partition may list allowed values.                                                  |
+| `windows`           | `WINDOW_ALL_TIME`, `WINDOW_DAY` and `WINDOW_WEEK`. Without `windows`, the board has only an all-time ranking. Windows follow UTC, and a week starts Monday. |
+| `tier`              | The least trusted server whose scores rank (`TIER_HOSTED`, `TIER_ADMITTED` or `TIER_DEDICATED`).                                                            |
+| `lowest`, `highest` | The range of plausible values. A host holds a score outside them for review.                                                                                |
+| `version`           | Raise it to start a fresh ranking when the unit, order, keep rule, rating, partitions or team size change.                                                  |
+| `hud`               | With `HUD_END_CARD`, the host shows the player's place after each score.                                                                                    |
+| `teamSize`          | The board ranks teams of two to four players in place of single players, as below. A team board does not keep a rating.                                     |
+
+| Keep          | Standing                                           |
+| ------------- | -------------------------------------------------- |
+| `KEEP_BEST`   | The best value by the board's order.               |
+| `KEEP_SUM`    | The sum of the values.                             |
+| `KEEP_COUNT`  | How many scores the player reported.               |
+| `KEEP_LATEST` | The latest value.                                  |
+| `KEEP_RATING` | A rating updated by `reportMatch` from finishing positions. |
+
+On a team board, each report identifies the scorer separately.
+
+The teammate
+list must therefore contain `teamSize` minus one players. For a two-player
+co-op run, report one scorer and one teammate. Enroll each player with
+`bindScorePlayer`.
+
+If Ana and Ben play as a pair, they share one row whether Ana or Ben reports
+the score. The order of the names doesn't matter. Either player can also
+compete on other teams.
+
+Each row lists a team. Look up a row with the player and all their teammates while they're still connected. In `modlock dev`, team scores must include every teammate and solo scores must include none.
+
+```ts
+reportScore(enrolled, 'duo.waves', wavesCleared, done, { teammates: [partner] })
+```
+
+Supply a value for each partition when you report a score. If you might
+retry a report, give the run a `key`. Two reports with the same key count
+once. When scores tie, the lower `tiebreak` wins.
+
+The host's scores service ranks results, controls who can report them and
+decides how much to trust each server. In `modlock dev`, that service
+doesn't run. Instead, the host checks each score against the board and logs
+it. Your mod logs any score the host rejects.
+
+## Persist
+
+Each entry in `persist` declares a type of record that the mod keeps for each
+player across sessions.
+
+```json
+"services": [{ "name": "persist" }],
+"persist": [
+  {
+    "name": "stats",
+    "writers": "WRITERS_SERVERS",
+    "fields": {
+      "roundsWon": { "kind": "KIND_COUNT" },
+      "longestHide": { "kind": "KIND_MAX" },
+      "title": { "kind": "KIND_STRING", "maxBytes": 32 },
+      "unlocks": { "kind": "KIND_TAGS" }
+    }
+  }
+]
+```
+
+Declare the `persist` service and up to 8 record types. Each player gets one
+record per type.
+
+A type can have up to 32 fields, and each record can hold up
+to 8 KB. Some hosts also limit the manifest size, so keep `mod.json` under 256
+KiB for those hosts.
+
+| Kind          | Holds                                                            | Changes                    |
+| ------------- | ---------------------------------------------------------------- | -------------------------- |
+| `KIND_COUNT`  | A whole number from zero up.                                     | `add`, `set`               |
+| `KIND_NUMBER` | Any number.                                                      | `add`, `max`, `min`, `set` |
+| `KIND_MAX`    | The highest number it was given.                                 | `max`                      |
+| `KIND_STRING` | Text of up to `maxBytes` bytes (64 by default, at most 256).     | `set`                      |
+| `KIND_TAGS`   | Up to 256 sorted tags of up to 32 bytes.                         | `insert`, `remove`         |
+
+Use `writers` to control who can change records of this type. Choose
+`WRITERS_SERVERS` for values that only a trusted game server should update.
+Choose `WRITERS_PLAYERS` to let players save their own choices as well.
+
+Loading a record takes at least one frame. During that time,
+`persist.get(player, 'stats')` returns `loading`. Once the request finishes,
+you get either `loaded` with the record or `unavailable` with the reason. A
+player who has never saved a record gets an empty one.
+
+You can make up to 32 changes in one update. The call below increments
+`roundsWon` by one. It also sets `longestHide` to 41 if the previous record
+was lower.
+
+`persist.update(player, 'stats', { roundsWon: { add: 1 }, longestHide: { max: 41 } }, { key: roundId })`
+
+The host accepts or rejects the whole update. Updates from different servers merge. If two servers `set` the same field, the last write wins.
+
+**If a request times out**, the host may already have saved the changes.
+Retry with the same `key`. Otherwise, a second attempt could count the same
+win twice. The host remembers the last 64 keys for each record. Each key can
+be up to 64 bytes long. The host rejects any update that uses `add` without
+a key.
+
+**If the host rejects an update**, the record stays unchanged. Check that
+the manifest declares every field, that each operation is valid for its
+field type and that the stored values still match the types in `mod.json`.
+The host also rejects updates that would exceed the record's size limit.
+
+A `Player` object belongs to one connection. After the player leaves, reads
+return `unavailable` and the mod rejects updates before sending them. This
+still holds if someone else takes the same slot. The host also checks the
+connection on each request and rejects requests for expired connections.
+
+In both the sandbox and the game, `modlock play` saves one file per player
+in `.modlock/persist/` under the project root. The files survive a restart.
+Even with `--forward-services`, `modlock play` handles these requests locally.
+
+In a game, `modlock play` tracks each player's slot and connection from the
+time they join. It rejects requests for bots. If an older host can't supply
+connection information, `modlock play` rejects all persistence requests from
+that host. A slot number alone could identify the wrong player.
+
+## Services
+
+Declare each service the mod calls in `mod.json`. Services are required unless
+marked `optional: true`. If a required service lacks a provider, the sandbox and
+game host refuse to start the mod and report the missing service. If an optional service lacks a provider, the mod starts and calls to it fail.
+
+```json
+"services": [
+  { "name": "example.drills.v1" },
+  { "name": "example.ghosts.v1", "optional": true }
+]
+```
+
+`modlock play` answers a service declared in `services` from a fixture in the
+project, both in the sandbox and in the game. The fixture is
+`services/<name>.json`, an object whose keys are the service's methods and whose
+values are their replies, sent as JSON. Before the mod starts, `modlock play`
+logs which provider answers each declared service, a fixture or nobody. In the
+game, it writes the fixtures to a file and passes the file's path to the host
+with `--fixtures`. Each fixture answers only its own mod.
+
+`modlock play --forward-services <origin>` routes service calls to `<origin>`
+instead of local fixtures (in-game only). The host forwards each call over
+`--control` to `modlock play`, which POSTs it to
+`<origin>/api/mods/services/call` using the session saved by `modlock login`
+and returns the response to the host. If no session is saved for that origin,
+the call fails and prompts you to run `modlock login`.
+
+The origin must be https, or http on 127.0.0.1. A forwarded service answers only
+the calls started with `callServiceLater`, and at most 8 calls wait on the
+origin at once.
+
+When `modlock play` exits, the host fails the calls still
+waiting.
+
+If a service needs time to reply, for example while it waits for a network
+request, use `callServiceLater(service, method, payload, done)`. The call
+returns immediately. On a later frame, `done(reply, error, failure)` runs
+once with the reply, an application error or a timeout. If no provider is
+registered, the host skips the request and reports `unavailable` through the
+same callback.
+
+The host waits up to 30 seconds for a reply, or less if you set a shorter
+timeout. If the mod stops or reloads, the host drops any pending calls.
+
+Even if a fixture replies immediately, your callback runs on the next frame.
+Your mod can handle replies the same way regardless of the provider.
+
+If
+you're implementing a host, use `WasmHost::ProvideLater` for a service that
+replies asynchronously.
+
+```json
+{ "read": { "key": "slide" }, "save": true }
+```
+
+## Definitions
+
+```json
+"definitions": [
+  {
+    "file": "FILE_HEROES",
+    "entry": "hero_priest",
+    "fields": { "CitadelHeroData_t.m_mapStartingStats[EStatsType.EMaxHealth]": 10000 }
+  },
+  {
+    "file": "FILE_BOT_DIFFICULTY",
+    "entry": "k_ECitadelBotDifficulty_Hard",
+    "fields": { "CBotDifficultyDefinition.low_health": 0, "CBotDifficultyDefinition.low_health_pushed": 0 }
+  },
+  {
+    "file": "FILE_NPC_UNITS",
+    "entry": "npc_player_bot_brain",
+    "fields": { "CCitadelPlayerBotNPCBrainVData.m_flDisengageFromEnemyToLaneDist": 100000 }
+  },
+  {
+    "file": "FILE_MODIFIERS",
+    "entry": "ability_doorman_hotel/pre_teleport",
+    "fields": {
+      "CModifierVData.m_flDuration": 12,
+      "CModifierVData.m_vecScriptValues[EModifierValue.MODIFIER_VALUE_FALL_SPEED_MAX]": 42
+    }
+  },
+  {
+    "entry": "gunslinger_rocket_launcher",
+    "properties": { "AbilityCooldown": 0.8, "Damage": 120 },
+    "fields": {
+      "CitadelAbilityVData.m_projectileInfo/ProjectileInfo_t.m_flSpeed": 1250,
+      "CitadelAbilityVData.m_mapWeaponInfos[primary]/CCitadelWeaponInfo.m_flBulletSpeed": 4000
+    },
+    "copyFields": {
+      "CAbilityRocketLauncherVData.m_ExplosionParticle": "CitadelAbilityVData.m_skillshotMissParticle"
+    },
+    "textFields": {
+      "CitadelAbilityVData.m_strCastSound": "Hero.Warden.Flask.Throw"
+    }
+  }
+]
+```
+
+Each entry overrides one definition on the server. Clients still use the
+original definitions for tooltips and parts of the HUD. For example, if you
+shorten an ability's cooldown, players may still see the old duration in its
+tooltip.
+
+| Field        | Value                                                                                                                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`       | `FILE_ABILITIES` (default) for abilities and items, `FILE_HEROES` for heroes, `FILE_BOT_DIFFICULTY` for bot difficulties, `FILE_NPC_UNITS` for units and the bot brain, or `FILE_MODIFIERS` for modifiers. |
+| `entry`      | The entry to change, such as `hero_priest`, `gunslinger_rocket_launcher`, `upgrade_colossus/modifier_colossus_active` or `k_ECitadelBotDifficulty_Hard`.                                                       |
+| `properties` | Ability properties and their new values, such as `AbilityCooldown`.                                                                                                                                            |
+| `fields`     | Float, range-float and modifier-level-float schema fields and their new values. Each key is a path of `Class.m_field` steps joined by `/`, such as `Class.m_field/Class.m_field`.                              |
+| `copyFields` | Each key is the path of the field to overwrite, and its value is the path of the field whose value is copied into it.                                                                                          |
+| `textFields` | Text, symbol, sound event and Panorama image schema fields by `Class.m_field/Class.m_field` path, with `{addon}` replaced by the mod's content addon.                                                          |
+
+Append `[key]` to select one map entry by name or enum value.
+
+For a map keyed by an enum, such as a hero's starting stats, the key is `[Enum.Value]`. For a map
+keyed by name, such as an ability's `m_mapWeaponInfos[primary]`, it is the key's
+name.
+
+The next step reads a field from that value. To select a modifier's `m_vecScriptValues` entry, append `[EModifierValue.Value]` to the last step.
+
+Each step's class must be the class of the data the step stands on or one of its
+base classes. The first step stands on the entry, and each later step stands on
+the type of the field or map value before it. `copyFields` needs both fields to
+have the same type, and `properties` apply only to an ability or item entry. The
+server reports a change that fails one of these rules and does not apply it.
+
+A single value sets every level of a modifier-level-float or script value. For a range-float, it sets both bounds. The server applies changes when it loads definitions and again on each map load.
+
+Each bot difficulty entry has the settings for one `ECitadelBotDifficulty`
+value. Every bot of that difficulty reads the changed record, including bots
+already playing. A bot whose difficulty does not have a record in the file uses
+the easy one. A bot retreats to its base when its health falls below
+`low_health` percent, or below `low_health_pushed` percent when it is near an
+enemy tower. Set both to 0, and bots fight to the death.
+
+Every bot reads the same `npc_player_bot_brain` unit, one entry in
+`FILE_NPC_UNITS`, so one change to it reaches every bot. When an enemy stands
+more than `m_flDisengageFromEnemyToLaneDist` beyond the front of the bot's lane,
+the bot gives up the chase and walks back to the lane. Raise that field to let
+bots fight away from the lanes.
+
+## The built manifest
+
+`modlock build` writes a `mod.json` into `build/`. That copy adds the `entry`
+file, and sets the `runtime` that runs the entry. `modlock-host --plugin build`
+loads the mod from that file.
+
+## Movement
+
+```json
+"movement": { "model": "MODEL_QUAKEWORLD", "scale": 1.25 }
+```
+
+| Field   | Value                                                                                                                                                                 |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model` | `MODEL_QUAKEWORLD` moves heroes by QuakeWorld's rules against the Quake collision in `maps/<map>.bsp`. `MODEL_STEP` lets the mod's step module move the heroes it takes. |
+| `scale` | Game units per Quake unit.                                                                                                                                            |
+| `step`  | For `MODEL_STEP`, the step module's path inside the build, such as `data/flight.wasm`. `modlock build` ships it from the project's `data/`.                           |
+
+With `MODEL_QUAKEWORLD`, the server moves heroes according to QuakeWorld
+rules. Each client still predicts movement using Deadlock's rules. When the
+two disagree, the server corrects the hero's position.
+
+A movement model applies only to the players served by that mod. When multiple
+mods run side by side on the same host, each mod's model controls its own
+players, while mods without a movement model keep default game movement. If a
+player switches mods, the new mod's movement takes effect on the next tick. When
+mods are nested (such as a lobby mod around individual game mods), the innermost
+mod with a movement model controls the player.
+
+Two configurations are unsupported. A second global movement mod fails to start
+while one is already running, and two partially overlapping mods (neither a
+subset of the other) log a warning and apply whichever model happens to win for
+shared players.
+
+### Step modules
+
+Under `MODEL_STEP`, `player.stepMovement(state)` hands the player's hero to the
+step module, starting from `state`, a block of at most 256 bytes that the module
+keeps between commands. `player.stepMovement()` hands the hero back to the
+game's own movement. `player.stepState()` returns `running`, with the block and
+the command it follows, `failed`, with the reason, or nothing while the game
+moves the hero. Heroes the module moves and heroes the game moves play in the
+same game.
+
+A step module is a WebAssembly module that imports nothing and provides these
+exports.
+
+| Export    | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `memory`  | Its memory, at most 16 MiB.                                                                   |
+| `step_io` | Returns the address of its 368-byte exchange region.                                          |
+| `step`    | Reads the command, the motion and the block from the region, and writes them back.            |
+| `view`    | Optional. Reads the region as a step left it and writes the camera pose the player sees from. |
+
+The exchange region uses little-endian layout.
+
+| Offset | Field                                                      |
+| ------ | ---------------------------------------------------------- |
+| 0      | Buttons held (u64)                                         |
+| 8      | Buttons changed (u64)                                      |
+| 16     | Buttons scrolled (u64)                                     |
+| 24     | Command number (i32)                                       |
+| 28     | Command duration in seconds (f32)                          |
+| 32     | View angles (pitch, yaw, roll in degrees, 3 x f32)         |
+| 44     | Forward, left and up input as sent (3 x f32)               |
+| 56     | Origin (3 x f32), written back                             |
+| 68     | Velocity in units per second (3 x f32), written back       |
+| 80     | Grounded (u32), written back                               |
+| 84     | Block size (u32), written back                             |
+| 88     | Block (256 bytes), written back                            |
+| 344    | Camera origin (3 x f32), written by `view`                 |
+| 356    | Camera pitch, yaw and roll in degrees (3 x f32), by `view` |
+
+The input axes contain the raw values sent by the client. Default movement zeros
+the forward and left axes unless their movement buttons are held, and clamps
+values ≥ 10 or non-finite values to 0.
+
+A step module receives the raw values
+before this filtering, so analog inputs (such as gamepad sticks) arrive intact
+and the module handles out-of-range values itself.
+
+Each command steps in a fresh instance, so nothing but the block carries over
+between commands, and a step is a pure function of its input. The same module
+gives the same bytes on every machine. A step that traps, runs past its fuel of
+about a million instructions, returns a position that is not finite or a block
+over 256 bytes hands that hero back to the game's own movement and logs once.
+
+A client running the same step module can enable client-side prediction by
+sending `modlock_step_module <sha256-hex>`. When the hash matches the server's
+module, the server streams the hero's state block via the
+`CUserMsg_CustomGameEvent` user message `modlock_step_state` after each stepped
+command (and once with a released marker when returning to default movement).
+The payload contains the command number (`i32`, the command the block follows or
+the first command handed back), kind (`u8`, `1` for running or `0` for
+released), and the block bytes. `modlock/step/step_channel.h` encodes and
+decodes this format.
+
+When client-side prediction is active and the entity camera is open, the client
+positions the camera every frame using the pose written by `view` for the latest
+predicted command, eliminating server round-trip lag for custom camera states
+(such as a drone's attitude). The server also positions the camera from `view`,
+so both sides stay in sync.
+
+`onLanded` receives the player who landed and anyone they landed on.

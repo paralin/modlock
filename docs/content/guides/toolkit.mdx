@@ -1,0 +1,395 @@
+---
+title: Toolkit
+description: Assign heroes and teams, manage the roster and reuse helpers for common game mechanics.
+---
+
+The toolkit handles common tasks such as assigning heroes, tracking players
+and setting up a race. The table lists the languages that support each helper.
+
+In TypeScript, import `Stragglers` and `RaceGate` from `modlock/kit`. Import
+the other helpers from `modlock`.
+
+| Helper                                | Does                                                                                           | Languages  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------- |
+| [`seat`](#seat-the-players)           | Gives a player a hero on a team, without a team or hero screen.                                | All        |
+| [`setFreeForAll`](#play-free-for-all) | Makes every hero an enemy of every other.                                                      | All        |
+| [`Cast`](#manage-the-roster-with-cast) | Tracks players and maintains their assigned heroes, teams and respawn delays. | All        |
+| [`Stragglers`](#clear-stragglers)     | Kicks players stuck joining and kills heroes left without a player.                            | TypeScript |
+| [`vector`](#vectors-and-hud-text)     | Measures and combines points, and turns heroes to face them.                                   | TypeScript |
+| [`format`](#vectors-and-hud-text)     | Writes numbers as a HUD shows them.                                                            | TypeScript |
+| [`ground`](#find-the-floor)           | Finds the floor under a point. Every language has `trace`, which `ground` is built on.         | TypeScript |
+| [`RaceGate`](#place-a-race-gate)      | Places a glowing gate across a lane.                                                           | TypeScript |
+| [`frameClock`](#time-your-frames)     | Shows which part of your mod takes the time in a slow frame.                                   | TypeScript |
+
+## Seat the players
+
+Call `seat` in the join handler to assign a hero and team without showing the
+selection screens.
+
+<Samples>
+
+```ts
+import { onPlayerJoin } from 'modlock'
+
+onPlayerJoin(({ connection }) => {
+  connection.player.seat({ hero: 'haze', team: 2 })
+})
+```
+
+```luau
+modlock.onPlayerJoin(function(joined)
+	joined.connection.player:seat({ hero = "haze", team = 2 })
+end)
+```
+
+```python
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    event.connection.player.seat(hero="haze", team=2)
+```
+
+```go
+mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
+	player := mod.PlayerOf(joined.GetConnection().GetPlayer())
+	player.Seat(mod.Seating{Hero: "haze", Team: 2})
+})
+```
+
+</Samples>
+
+| Option | Takes                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `hero` | A [hero name](/guides/players#heroes), an id, or `any` (the player's own hero, else a random one). `any` is the default. |
+| `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                            |
+
+The hero spawns on a later frame, so the library retries the assignment until
+it takes effect.
+
+If the player changes heroes, the library restores the
+assigned hero. Calling `seat` again replaces the assignment. It expires when
+the player leaves.
+
+Each call affects one player and returns `false` for an empty slot.
+
+To split
+players between teams, choose the team for each player in the join handler.
+
+`seat` uses [`Cast`](#manage-the-roster-with-cast) internally. Use `Cast`
+directly if you need to track state for each player or change their assigned
+hero, team or respawn delay during a match.
+
+Set the respawn delay separately with `setRespawnDelay`. It applies to every
+hero, even if you didn't call `seat`. Players keep their hero and team when
+they respawn.
+
+<Samples>
+
+```ts
+import { setRespawnDelay } from 'modlock'
+
+setRespawnDelay(3)
+```
+
+```luau
+modlock.setRespawnDelay(3)
+```
+
+```python
+modlock.set_respawn_delay(3)
+```
+
+```go
+mod.SetRespawnDelay(3 * time.Second)
+```
+
+</Samples>
+
+## Play free-for-all
+
+`setFreeForAll(true)` makes every hero an enemy of every other. New players do
+not get a hero picker, so seat them from the join handler.
+
+<Samples>
+
+```ts
+import { onPlayerJoin, onStart, setFreeForAll } from 'modlock'
+
+onStart(() => setFreeForAll(true))
+onPlayerJoin(({ connection }) => {
+  connection.player.seat()
+})
+```
+
+```luau
+modlock.onStart(function()
+	modlock.setFreeForAll(true)
+end)
+modlock.onPlayerJoin(function(joined)
+	joined.connection.player:seat()
+end)
+```
+
+```python
+@modlock.on_start
+def start(args: list[str]) -> None:
+    modlock.set_free_for_all(True)
+
+
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    event.connection.player.seat()
+```
+
+```go
+mod.OnStart(func(args []string) { _ = mod.SetFreeForAll(true) })
+mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
+	mod.PlayerOf(joined.GetConnection().GetPlayer()).Seat(mod.Seating{})
+})
+```
+
+</Samples>
+
+| While free-for-all is on |                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Friendly fire            | Is on for every hero.                                                                                                      |
+| Abilities, projectiles   | Treat teammates as enemies.                                                                                                |
+| Teams                    | Players are still on teams 2 and 3, and each player's game draws teammates as allies. Requests to change team are ignored. |
+| New players              | Join the smaller team, without a team screen or a hero picker.                                                             |
+| `setFreeForAll(false)`   | Restores the stock teams, but players keep the team they are on.                                                           |
+
+`"freeForAll": true` in [`mod.json`](/reference/manifest) starts the mod in
+free-for-all.
+
+`setTeamSeating(true)` also seats new players on the smaller team,
+without a team screen or hero picker, but it leaves friendly fire and team
+changes at the game's normal settings.
+
+## Manage the roster with Cast
+
+Use `Cast` to keep track of each player's hero, team and respawn delay. In this
+example, the mod welcomes each player, accepts any hero and respawns them three
+seconds after they die.
+
+<Samples>
+
+```ts
+import { Cast, onFrame } from 'modlock'
+
+const cast = new Cast({
+  join: ({ player, name }) => {
+    player.announce('My Mod', `Welcome, ${name}.`)
+    return { player, kills: 0 }
+  },
+  want: { hero: 'any', respawn: 3 },
+})
+
+onFrame(({ timeSeconds }) => cast.frame(timeSeconds))
+```
+
+```luau
+local cast = modlock.Cast.new({
+	join = function(connection: modlock.Connection)
+		connection.player:announce("My Mod", "Welcome, " .. connection.name .. ".")
+		return { player = connection.player, name = connection.name, kills = 0 }
+	end,
+	want = { hero = "any", respawn = 3 },
+})
+
+modlock.onFrame(function(frame)
+	cast:frame(frame.timeSeconds)
+end)
+```
+
+```python
+def welcome(connection: modlock.Connection) -> modlock.Player:
+    connection.player.announce("My Mod", f"Welcome, {connection.name}.")
+    return connection.player
+
+
+cast = modlock.Cast(welcome, want=modlock.Want(hero="any", respawn=3))
+
+
+@modlock.on_frame
+def frame(event: modlock.FrameEvent) -> None:
+    cast.frame(event.time_seconds)
+```
+
+```go
+// import "time"
+cast := mod.NewCast(mod.CastOptions[mod.Player]{
+	Join: func(connection *mod.Connection) mod.Player {
+		player := mod.PlayerOf(connection.GetPlayer())
+		_ = player.Announce("My Mod", "Welcome, "+connection.GetName()+".")
+		return player
+	},
+	Want: mod.Want{Hero: mod.AnyHero, Respawn: 3 * time.Second},
+})
+
+mod.OnFrame(func(frame *mod.FrameEvent) { cast.Frame(frame.GetTimeSeconds()) })
+```
+
+</Samples>
+
+| Option  | Does                                                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `join`  | Creates a member for each new connection. Reconnecting triggers a leave followed by a join, so the new member starts with fresh state.                                                  |
+| `leave` | Runs when the member's player leaves.                                                                                                                                                             |
+| `bots`  | Makes bots members or kicks them. Without `bots`, bots are left out.                                                                                                                              |
+| `want`  | A hero, team and respawn delay for everyone, or a function that takes the member and is called each frame. Without a team, a member keeps their hero's team or joins the side with fewer members. |
+
+`Cast` caches each member's hero once per frame. Read that cached value to
+avoid a second game call. If the hero, team or respawn delay still differs
+from the requested value, `Cast` retries the assignment at most once per
+second.
+
+`Cast` uses join and leave events to avoid scanning the roster on frames when nobody joins or leaves.
+
+| TypeScript and Luau | Python      | Go        | Returns                                   |
+| ------------------- | ----------- | --------- | ----------------------------------------- |
+| `size`              | `size`      | `Size`    | How many members there are.               |
+| `members`           | `members()` | `Members` | Every member.                             |
+| `get(player)`       | `get`       | `Get`     | The member for a player, if they are one. |
+| `pawn(player)`      | `pawn`      | `Pawn`    | The member's cached hero.   |
+
+## Clear stragglers
+
+A player whose game stalls during loading can occupy a slot with `ready` set
+to `false` until the connection times out. Even after a player disconnects,
+the game can leave their hero in the world and respawn it on a timer.
+
+`Stragglers` handles both cases. It kicks a player who has not finished joining
+within `connectSeconds` of the first sweep that saw them. Like
+[`Strays`](/mechanics/rotation#heroes-left-behind), it also kills heroes left
+behind by disconnected players.
+
+Create one `Stragglers` instance and call its `sweep(now)` method each frame.
+Pass the frame time in seconds as `now`.
+
+```ts
+import { onFrame } from 'modlock'
+import { Stragglers } from 'modlock/kit'
+
+const stragglers = new Stragglers({ connectSeconds: 120 })
+onFrame(({ timeSeconds }) => stragglers.sweep(timeSeconds))
+```
+
+`sweepStragglers(options?)` calls `sweep` every frame until the mod stops.
+
+```ts
+import { sweepStragglers } from 'modlock/kit'
+
+sweepStragglers()
+```
+
+| Option           | Default | Does                                                                                              |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `connectSeconds` | 120     | Kicks a player still joining this long after the sweep first saw them. Zero or less never kicks.  |
+| `heroes`         | `true`  | Kills each hero that has been without a player for `strayGraceSeconds` and holds off its respawn. |
+
+The sweep checks once a second and kicks each connection once, by name, with
+`kick "name"`. When a name is empty or contains a quotation mark, the sweep logs
+it instead. A player who reconnects gets a new slot connection and a new
+deadline.
+
+Handle ordinary disconnects in
+[`onPlayerLeave`](/guides/events#joins-and-leaves). When `disconnected` is
+true, the game removes the player from its list. Remove them from your teams
+and rounds in the same handler.
+
+A connection marked `65535` in `status` has no slot yet, so `Stragglers` can't kick it.
+
+## Vectors and HUD text
+
+`vector` uses world units, with z pointing up. It takes view angles in degrees,
+with positive pitch looking down.
+
+| Call                                                            | Does                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------- |
+| `vector.distance`, `flatDistance`, `toward`, `lerp`, arithmetic | Measure and combine points.                          |
+| `yawToward`, `level`, `aimAt`, `forward`                        | Turn a hero to face a point, or read where it looks. |
+
+`format` writes numbers the way players read them, because the game's scripts
+do not have locale data.
+
+| Call                          | Result    |
+| ----------------------------- | --------- |
+| `clock(65)`                   | `1:05`    |
+| `stopwatch(64.37)`            | `1:04.37` |
+| `percent(3, 4)`               | `75%`     |
+| `grouped(4210)`               | `4,210`   |
+| `ordinal(2)`                  | `2nd`     |
+| `count(3, 'kill')`            | `3 kills` |
+| `clip('Lady Geist wins', 10)` | `Lady…`   |
+
+## Find the floor
+
+`ground(point)` returns the floor position beneath a point, or `undefined` if no
+floor is within range, the point is inside solid geometry, or world collision is
+not ready. `ground(spawn) ?? spawn` keeps the point when `ground` finds nothing
+below it. `ground` traces straight down through solid and player clip, from 64
+units above the point to 1024 below. The `above`, `below` and `layers` options
+change the reach.
+
+If you need to know why a trace failed, use `trace(options)`. A `hit` tells
+you where the line first struck something. Only a `miss` means the line was
+clear all the way to the end.
+
+First check that you got a result. Invalid options are the only reason
+`trace` returns `undefined`. Then check for `'hit' in result` before using
+the hit position. If the host couldn't run the trace, check
+`result.unavailable.reason` to find out why. For example, the world may
+still be loading its collision data.
+
+## Place a race gate
+
+Call `RaceGate.stand` to place a checkpoint or finish gate across a lane.
+Set `foot` to the point on the road directly under the center of the
+opening. Set `yaw` to the direction runners will face as they pass through,
+in degrees.
+
+The gate has a checkered border with thin glowing lines inside it. The
+default color is cyan. Precache `raceGateResources` in `onStart`.
+
+```ts
+import { ground, onStart, precache } from 'modlock'
+import { RaceGate, raceGateResources } from 'modlock/kit'
+
+onStart(() => precache({ resources: raceGateResources }))
+
+const gate = RaceGate.stand({ foot: ground(spot) ?? spot, yaw: 90 })
+// Remove it later with gate.remove().
+```
+
+| Option            | Default    | Does                                                                                                                                  |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`, `height` | 112 by 144 | Size the opening, rounded to whole 8-unit cells.                                                                                      |
+| `color`, `faded`  | Cyan       | Color the band's inner and outer rings. World text and beams ignore alpha, so the outer ring uses a darker shade to look see-through. |
+| `viewer`          | Everyone   | Shows the gate to one player slot only.                                                                                               |
+
+## Time your frames
+
+`frameClock` measures how much of a server frame your mod spends and breaks it
+down by named section. Call `begin` as a frame starts, `lap` with a name after
+each part, and `end` with the frame's tick.
+
+```ts
+import { frameClock, onFrame } from 'modlock'
+
+onFrame((frame) => {
+  frameClock.begin()
+  moveBots()
+  frameClock.lap('bots')
+  drawHud()
+  frameClock.lap('hud')
+  frameClock.end(frame.tick)
+})
+```
+
+Once a minute, `frameClock` reports the median and longest frame times. For
+each part of the frame, it also reports the average and longest duration in
+milliseconds.
+
+If the game stuttered just once, look at the breakdown of the slowest frame.
+It shows which parts took the most time during that frame, even if their
+averages were low. See [Measure a mod](/performance/measure) for other ways to
+diagnose a slow frame.

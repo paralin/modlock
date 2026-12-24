@@ -1,0 +1,70 @@
+---
+title: Measure a mod
+description: Find out which functions slow down a frame during a match.
+---
+
+Measure performance in the game with as many players as you expect in a match.
+A mod that runs smoothly in the sandbox can still skip frames on a live
+server.
+
+The sandbox simulates one player without a hero pawn and doesn't throttle slow
+frames. When an event takes more than 500 ms, it only logs a message such as
+`slow: Frame took 612 ms`.
+
+## Play with bots
+
+`modlock play` starts the game with your mod, and the terminal shows what the
+host reports. When the mod skips frames, the terminal prints the host's
+[skipped-frames line](/performance/frame-budget#frames-over-the-allowance) and,
+under it, the slowest frame with the stacks the sampler recorded during that
+frame.
+
+```text
+! prophunt: a frame took 230 ms, 59 ms of it in host calls, and the mod skipped 2862 of 3906 frames to repay slow ones
+    4 of 9 samples in decode (src/net.ts:41) < readState (src/state.ts:88) < tick (src/main.ts:30) < ...
+```
+
+Read the stack from left to right. In four of the nine samples, the mod
+was in `decode`, called by `readState`, which in turn was called by `tick`.
+The sampler shows up to four levels of calls. Sampling starts only after a frame exceeds 8 ms, so faster frames
+won't appear here.
+
+To fill the server, have the mod add bots with `addBot` when it starts with a
+test argument, such as the `probe` that `modlock play -- probe` passes. Bots
+fire the same events players do, so the mod does the same work for each bot
+that it does for each player.
+See
+[Testing](/guides/testing#in-the-game).
+
+## Read names, not bundle names
+
+`modlock play` and `modlock dev` build a TypeScript or JavaScript mod without
+minifying it, and they write a source map beside the bundle. The terminal maps
+each function in a sampled stack through the source map, so the stacks show your
+functions' names, files and lines.
+
+Both a published build and a build with `--release` are minified and do not
+include a source map. Their stacks show the bundle's short names, such as `Nc
+(mod.js:2)`, and the host's log on a server shows the same short names. To find
+where a slow frame on a server spends its time, reproduce the frame with
+`modlock play`, without `--release`.
+
+## Time the parts of a frame
+
+In TypeScript, [`frameClock`](/guides/toolkit#time-your-frames) times named
+parts of your frame handler. Once a minute, it logs the median and slowest
+frame, each part's mean and slowest time, and the parts that cost the most in
+the slowest frame.
+
+Use it to compare performance before and after a change or to investigate time spread across many functions.
+
+## Check before you publish
+
+Before you publish, play a full round with a full server and watch the
+terminal for these results.
+
+- No skipped-frames line, or one that counts only a handful of frames.
+- No `slow:` line.
+- With `frameClock`, a slowest frame of a few milliseconds at most, since
+  [the server is slower](/performance/frame-budget#leave-room-for-the-server)
+  than your computer.

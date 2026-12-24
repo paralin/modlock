@@ -1,0 +1,789 @@
+---
+title: Interfaces
+description: Draw a HUD, a menu or a notice on a player's screen.
+---
+
+Build interfaces with JSX in TypeScript, `@modlock/ui` in Luau, `modlock.ui`
+in Python or `mod/ui` in Go. Each library includes `hud` for components that
+match the game's HUD and `theme` for styling your own panels.
+
+In this example, `openPicks` shows a button and a mouse cursor. It also blocks
+the fire buttons so clicking the menu won't fire a shot. When `closePicks`
+removes the menu, it restores those controls.
+
+<Samples>
+
+```tsx
+import { Buttons, freeCursor, hide, type Player, show } from 'modlock'
+
+function openPicks(player: Player): void {
+  show(
+    player,
+    <panel style={{ flow: 'down', padding: 24, background: '#101820e0' }}>
+      <label style={{ fontSize: 28 }}>Pick a hero</label>
+      <button onPress={closePicks}>Ready</button>
+    </panel>,
+  )
+  freeCursor(player, true)
+  player.blockInput(Buttons.attack | Buttons.altFire | Buttons.melee)
+}
+
+function closePicks(player: Player): void {
+  player.blockInput(0n)
+  hide(player)
+}
+```
+
+```luau
+local modlock = require("@modlock")
+local ui = require("@modlock/ui")
+
+local function closePicks(player: modlock.Player)
+	player:blockInput(0)
+	ui.hide(player)
+end
+
+local function openPicks(player: modlock.Player)
+	ui.show(player, ui.panel {
+		style = { flow = "down", padding = 24, background = "#101820e0" },
+		ui.label { style = { fontSize = 28 }, "Pick a hero" },
+		ui.button { onPress = closePicks, "Ready" },
+	})
+	ui.freeCursor(player, true)
+	-- Each button is a bit, so their sum blocks all of them.
+	player:blockInput(modlock.Buttons.attack + modlock.Buttons.altFire + modlock.Buttons.melee)
+end
+```
+
+```python
+import modlock
+from modlock.ui import button, free_cursor, hide, label, panel, show
+
+
+def open_picks(player: modlock.Player) -> None:
+    show(player, panel(style={"flow": "down", "padding": 24, "background": "#101820e0"})[
+        label(style={"font_size": 28})["Pick a hero"],
+        button(on_press=close_picks)["Ready"],
+    ])
+    free_cursor(player, True)
+    player.block_input(modlock.Buttons.ATTACK | modlock.Buttons.ALT_FIRE | modlock.Buttons.MELEE)
+
+
+def close_picks(player: modlock.Player) -> None:
+    player.block_input(0)
+    hide(player)
+```
+
+```go
+// import "github.com/paralin/modlock/mod/ui"
+func openPicks(p mod.Player) {
+	ui.Show(p, ui.Panel{
+		Style: ui.Style{Flow: ui.Down, Padding: ui.Edges{24}, Background: "#101820e0"},
+		Children: ui.Nodes{
+			ui.Label{Style: ui.Style{FontSize: 28}, Text: "Pick a hero"},
+			ui.Button{OnPress: closePicks, Children: ui.Text("Ready")},
+		},
+	})
+	ui.FreeCursor(p, true)
+	_ = p.BlockInput(mod.ButtonAttack | mod.ButtonAltFire | mod.ButtonMelee)
+}
+
+func closePicks(p mod.Player) {
+	_ = p.BlockInput(0)
+	ui.Hide(p)
+}
+```
+
+</Samples>
+
+## Interface API
+
+<div className="api-entry">
+<span data-only="ts">`show, hide`</span>
+<span data-only="luau">`ui.show, ui.hide`</span>
+<span data-only="python">`ui.show, ui.hide`</span>
+<span data-only="go">`ui.Show, ui.Hide`</span>
+
+Show a player an interface, or remove it.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`toast`</span>
+<span data-only="luau">`ui.toast`</span>
+<span data-only="python">`ui.toast`</span>
+<span data-only="go">`ui.Toast, ui.ToastFor`</span>
+
+Show a player a short notice that fades away.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`uiSound`</span>
+<span data-only="luau">`ui.uiSound`</span>
+<span data-only="python">`ui.ui_sound`</span>
+<span data-only="go">`ui.Sound`</span>
+
+Play a game sound event once to one player, whether or not they have a hero. `seconds` cuts the sound short. For a run of sounds, such as a wheel's ticks, use a timeline.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`playTimeline`</span>
+<span data-only="luau">`ui.playTimeline`</span>
+<span data-only="python">`ui.play_timeline`</span>
+<span data-only="go">`ui.PlayTimeline`</span>
+
+Play a timed list of steps. Each step starts `at` a number of seconds from the start. It gives a `class` and a `style` to the elements listed in its `measure`, and plays its `sound`. Playing a timeline again starts it over. With `clock: 'game'` it waits while the game is paused.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`cancelTimeline`</span>
+<span data-only="luau">`ui.cancelTimeline`</span>
+<span data-only="python">`ui.cancel_timeline`</span>
+<span data-only="go">`ui.CancelTimeline`</span>
+
+Stop a timeline. Its elements lose the classes and styles its steps gave them, and its sounds still to come do not play.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`hideHud`</span>
+<span data-only="luau">`ui.hideHud`</span>
+<span data-only="python">`ui.hide_hud`</span>
+<span data-only="go">`ui.HideHud`</span>
+
+Hide parts of the game's HUD, such as `'topBar'`, `'minimap'`, `'minimapPlayers'`, `'inventory'`, `'quickbuy'`, `'crosshair'`, `'castFailed'`, `'eventIndicators'`, `'statusIndicators'`, `'killFeed'`, `'objectives'`, `'hints'`, `'unitMarkers'`, `'testingTools'` or `'all'`. An empty list shows them again.
+
+</div>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`hideHudForAll(parts)`</span>
+
+Hide parts of the game's HUD from every player, including players who join later.
+
+</div>
+
+</Only>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`showChatLines(options?)`</span>
+
+Show chat lines as subtitles above the ability bar, with the speaker's portrait and name.
+
+</div>
+
+</Only>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`showSpeakers(options?)`</span>
+
+Show who each player hears on voice chat, as portraits and names at the left edge.
+
+</div>
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`freeCursor`</span>
+<span data-only="luau">`ui.freeCursor`</span>
+<span data-only="python">`ui.free_cursor`</span>
+<span data-only="go">`ui.FreeCursor`</span>
+
+Show the [cursor](#the-cursor) to let players click without holding Tab. Pass `false` to resume aiming.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityBarPresses`</span>
+<span data-only="luau">`ui.abilityBarPresses`</span>
+<span data-only="python">`ui.ability_bar_presses`</span>
+<span data-only="go">`ui.AbilityBarPresses`</span>
+
+Call `onPress` for each click on the game's ability bar, by slot. See [Abilities](/guides/abilities).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followAction`</span>
+<span data-only="luau">`ui.followAction`</span>
+<span data-only="python">`ui.follow_action`</span>
+<span data-only="go">`ui.FollowAction`</span>
+
+Call `onPhase` on each use of `'scoreboard'` or `'extraInfo'` on whichever key the player bound it to, passing `'pressed'`, then `'released'` or `'cancelled'`. See [Follow a game action](#follow-a-game-action).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followOverlay`</span>
+<span data-only="luau">`ui.followOverlay`</span>
+<span data-only="python">`ui.follow_overlay`</span>
+<span data-only="go">`ui.FollowOverlay`</span>
+
+Call `onChange` with which of the game's overlays has the player's input, such as `'chat'`, `'shop'` or `'escapeMenu'`, and with `'none'` once the game has the input back. See [Follow the stock overlays](#follow-the-stock-overlays).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`followPlacement`</span>
+<span data-only="luau">`ui.followPlacement`</span>
+<span data-only="python">`ui.follow_placement`</span>
+<span data-only="go">`ui.FollowPlacement`</span>
+
+Call `onPlace` with the screen's size, the HUD's frame and the box of each element you named with `measure`. See [Position panels on screen](#position-panels-on-screen).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`inHudFrame`</span>
+<span data-only="luau">`ui.inHudFrame`</span>
+<span data-only="python">`ui.in_hud_frame`</span>
+<span data-only="go">`ui.InHudFrame`</span>
+
+Draw the interface inside the HUD's frame.
+
+On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and the frame is that middle part.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityDisplay`</span>
+<span data-only="luau">`ui.abilityDisplay`</span>
+<span data-only="python">`ui.ability_display`</span>
+<span data-only="go">`ui.AbilityDisplay`</span>
+
+Show a viewer the abilities you list for each player on the Tab screen and the viewer's ability bar, where the game would show a replaced ability as the one it replaced. Calling it without rows brings back the game's own.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`cursorFree`</span>
+<span data-only="luau">`ui.cursorFree`</span>
+<span data-only="python">`ui.cursor_free`</span>
+<span data-only="go">`ui.CursorFree`</span>
+
+Read whether the player's cursor is up now, whether your mod or the player put it there.
+
+</div>
+
+<Only lang="ts">
+
+<div className="api-entry">
+<span data-only="ts">`items`, `item(name)`</span>
+
+The shop's items, each with its id, slot, tier, active, imbue and icon.
+
+</div>
+
+</Only>
+
+<div className="api-entry">
+<span data-only="ts">`player.screenEffect(effect: ScreenEffect, timing?: ScreenTiming): boolean`</span>
+<span data-only="luau">`player:screenEffect(effect: ScreenEffect, timing: ScreenTiming?): boolean`</span>
+<span data-only="python">`player.screen_effect(effect: ScreenEffect, timing: ScreenTiming | None = None) -> bool`</span>
+<span data-only="go">`p.ScreenEffect(effect ScreenEffect, timing *ScreenTiming) error`</span>
+
+Play `'black'`, `'killed'`, `'blinded'`, `'darkness'` or `'matchIntro'` over the player's view.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.clearScreenEffect(effect: ScreenEffect): boolean`</span>
+<span data-only="luau">`player:clearScreenEffect(effect: ScreenEffect): boolean`</span>
+<span data-only="python">`player.clear_screen_effect(effect: ScreenEffect) -> bool`</span>
+<span data-only="go">`p.ClearScreenEffect(effect ScreenEffect) error`</span>
+
+End an effect, such as lifting a black screen when a round starts.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`route`</span>
+<span data-only="luau">`ui.route`</span>
+<span data-only="python">`ui.route`</span>
+<span data-only="go">`ui.Route`</span>
+
+Pass `value` under `name` to every layout of the mod. See [Layouts](/guides/layouts).
+
+</div>
+
+## The cursor
+
+Call `freeCursor(player, true)` so players can click your menu without
+holding Tab. A click on a panel goes to the panel. If they miss the panel,
+their hero fires as usual.
+
+To prevent accidental shots, block the fire buttons with `player.blockInput`
+when you open the menu. Release them when you close it, as `openPicks` and
+`closePicks` do above.
+
+Either `hide(player)` or `freeCursor(player, false)`
+hides the cursor.
+
+You can block other buttons too, including jump, crouch, dash, abilities and
+items. Players can still walk and turn the camera because the game reads
+movement and mouse input separately.
+
+To keep the hero in place, call
+`player.freeze(true)` and undo it with `player.freeze(false)` when the menu
+closes. A frozen hero also can't take damage.
+
+The player can also dismiss the cursor with the game's own keys. Once dismissed,
+it stays hidden—even across redraws—until your mod calls
+`freeCursor(player, true)` again. `cursorFree(player)` reports whether the
+cursor is currently visible (returning `undefined` when the player has no hero,
+since the game stores cursor state on the hero). To restore it, check
+`cursorFree` on a press or timer and call `freeCursor(player, true)` if it
+returns `false`.
+
+## Follow a game action
+
+Use `followAction` to respond to a game action even if the player has changed
+the key binding. For example, you can show extra stats while the player holds
+the scoreboard key (Tab by default). The game still opens its own scoreboard.
+
+The handler receives `'pressed'` when the player presses the key and
+`'released'` when they let go. If chat, the shop, a popup or the escape menu
+takes focus while the key is down, the handler receives `'cancelled'` in place
+of `'released'`. Presses that begin while an overlay has focus never reach the
+handler.
+
+```ts
+followAction(player, 'scoreboard', (player, phase) => {
+  if (phase === 'pressed') showStats(player)
+  else hideStats(player)
+})
+```
+
+The actions are `'scoreboard'` and `'extraInfo'` (the HUD detail view key).
+Because the game only exposes Extra Info through a HUD panel flag, the client
+polls it at 20 Hz, so presses can arrive up to 50 ms late.
+
+## Follow the stock overlays
+
+`followOverlay` tracks which of the game's stock overlays, such as chat or the
+shop, has the player's input, so your mod can pause timers, hide prompts or
+cancel drags. It calls your handler at once with the overlay that has the input,
+then again on every change, and passes `'none'` when the game has the input
+back. The overlays are `'chat'`, `'shop'`, `'builds'`, `'itemDraft'`, `'popup'`
+and `'escapeMenu'`. When several are open, the handler receives the first of
+them in that list. The renderer polls the overlays ten times a second only while
+at least one mod follows them.
+
+```ts
+followOverlay(player, (player, overlay) => {
+  if (overlay === 'none') resumeRound(player)
+  else pauseRound(player)
+})
+```
+
+## Position panels on screen
+
+You place a root element with its own `style`. `horizontalAlign` and
+`verticalAlign` pick the edge or corner it sits against, and `margin` sets the
+gap from that edge. Sizes are in layout units, and the game scales them so the
+screen is 1080 units tall at any resolution.
+
+On a 21:9 screen, the player can keep the game's HUD in the middle 16:9.
+
+`inHudFrame(player, true)` draws your interface in that same frame, so a panel
+aligned to the top right corner lines up with the game's own HUD on every
+screen.
+
+```ts
+inHudFrame(player, true)
+show(
+  player,
+  <panel
+    style={{ horizontalAlign: 'right', verticalAlign: 'top', margin: [24, 24, 0, 0] }}
+  >
+    <label>Round 2</label>
+  </panel>,
+)
+```
+
+To place something that is not part of your interface, such as a world preview
+or a camera frame, relative to your panels, call `followPlacement`. It reports
+the screen's size, the HUD's frame and the box of every element you named with
+`measure`, all in layout units from the top-left corner. `followPlacement` calls
+your handler at once with the current placement, and again whenever a measured
+box moves, such as when the resolution changes. The renderer samples layout
+after each draw and four times a second only while at least one mod subscribes.
+
+```ts
+followPlacement(player, (player, { screen, hud, measured }) => {
+  const box = measured.get('preview')
+  if (box) aimPreview(player, box.x / screen.width, box.y / screen.height)
+})
+```
+
+## Replace the top bar
+
+Hiding the top bar for a scoreboard also hides chat and voice indicators under player portraits. Call `showSpeakers` and `showChatLines` when your mod loads to keep both visible.
+
+`showChatLines` displays subtitles just above the ability bar in the center
+of the screen. Each line includes a small portrait, the speaker's name in
+their team color and the message on a translucent background. The subtitles
+disappear while the chat box is open.
+
+```ts
+import { hideHudForAll, showChatLines, showSpeakers } from 'modlock'
+
+hideHudForAll(['topBar'])
+showChatLines()
+showSpeakers()
+```
+
+At most four lines show at once. The newest is at the bottom, and older ones
+are dimmer. A speaker's next line replaces their last one, and a long line
+wraps. A line sent to the team shows only to the speaker's team, and a line sent
+to all shows to everyone. A command such as `/help` does not show.
+
+`showChatLines` accepts these options.
+
+- `{ seconds }` sets how long a line stays, 6 unless you set it.
+- `{ lines }` sets how many lines show.
+- `{ bottom }` moves the lines up from the bottom edge.
+- `{ scale }` sizes each line's text, portrait, band and spacing together. At
+  `0.8`, the text is 13 pixels tall on a band at most 448 pixels wide.
+- `{ portraits: false }` leaves the portraits out.
+- `{ speaker(speaker, viewer) }` decides how each speaker looks, for a mode
+  whose sides are not the game's teams. It returns the name's `color`, the
+  portrait's `hero` (0 hides the portrait), a `note` to show after the name, and
+  whether the speaker is `out`.
+
+`showSpeakers` lists the players you can hear along the left edge of the
+screen. Each row has a portrait with a green ring, the player's name and a
+voice icon. Rows stay in slot order when several people talk at once. They
+linger briefly so they don't flicker between words.
+
+The client reads the voice indicators on the hidden top bar, so your mod
+doesn't need to track when someone starts or stops speaking. Use `{ scale }`
+to resize the rows. You can pass the same `{ speaker }` function to both
+calls to keep names and portraits consistent.
+
+Like toasts, chat and voice indicators each have their own layer over your
+interface. When a chat line expires, only the chat layer needs to redraw.
+
+`hideHud` adds to the parts hidden by `hideHudForAll`. Calling `hide(player)` leaves those parts hidden.
+
+## Style properties
+
+These style properties work on `panel`, `label`, `image`, `hero`, `button` and
+`layout`.
+
+| Group  | Properties                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout | `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `x`, `y`, `zIndex`, `margin`, `padding`, `horizontalAlign`, `verticalAlign`, `flow` (`'down'`, `'right'`, `'downWrap'`, `'rightWrap'`), `overflow`, `overflowX`, `overflowY` (`'squish'`, `'clip'`, `'scroll'`, `'show'`)                                                                                                                                   |
+| Paint  | `background`, `gradient` (`{ shape, colors, at }`), `borderRadius`, `borderWidth`, `borderColor`, `boxShadow`, `opacity`, `tint`, `saturation`, `brightness`, `contrast`, `blur`, `clip` (a box `{ rect: [top, right, bottom, left] }` in percents, or a slice `{ center?, start, sweep }` in degrees, such as a cooldown ring. A change to `clip` jumps and does not ease)                                                      |
+| Text   | `color`, `fontSize`, `face` (the game's `body`, `block` or `serif`), `bold`, `weight`, `italic`, `uppercase`, `letterSpacing`, `lineHeight`, `textAlign`, `noWrap`, `textOverflow` (`'ellipsis'`, `'shrink'`, `'clip'`), `decoration` (`'underline'`, `'strike'`), `shadow`, `textShadow`                                                                                                                                        |
+| Motion | `translate`, `scale`, `rotate`, `turn`, `origin`, `transition` (seconds or `{ seconds, delay, easing, curve }`). With a `transition`, a change to a property the game animates eases to its new value instead of jumping. `turn` eases the angle itself, so 0 to 720 spins twice, while `rotate` takes the short way round. `curve` is a cubic Bezier `[x1, y1, x2, y2]`, like CSS's `cubic-bezier`, and a `y` past 1 overshoots |
+
+## Elements and props
+
+| Prop or element         | On              | Does                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hover`                 | any             | A style laid over the element's own style while the pointer is on it.                                                                                                                                                                                                                                      |
+| `tooltip`               | any             | Text the game shows beside the element.                                                                                                                                                                                                                                                                    |
+| `item`                  | any             | An item's class name. The game shows the item's shop card in the element's place.                                                                                                                                                                                                                          |
+| `ability`               | any             | `{ name, player }`. The game shows its window for that ability in the element's place, in the player's language, with the numbers of `player`'s hero.                                                                                                                                                      |
+| `hoverSound`            | any             | A game sound event that plays when the pointer moves onto the element, such as `'UI.MainMenu.Hover'`.                                                                                                                                                                                                      |
+| `measure`               | any             | A name for the element, used in the placement reports of `followPlacement` and the steps of `playTimeline`.                                                                                                                                                                                                |
+| `enter`, `exit`         | any             | Styles the element eases from as it appears, and eases to before it goes, with its `transition`.                                                                                                                                                                                                           |
+| `cycle`                 | any             | `{ style, seconds, count }`. The element swings between its own style and this one, `count` times there and back, or forever without a `count`.                                                                                                                                                            |
+| `hideInChat`            | any             | Hides the element while the player has the game's chat box open, because the chat box shows the chat history itself.                                                                                                                                                                                       |
+| `speaking`              | any             | A player. The element shows only while the viewer hears that player on voice chat, and for a moment after. The viewer's game shows and hides it, so the mod does not redraw.                                                                                                                               |
+| `sound`, `disabled`     | `button`        | The game plays `sound` on each press, and drops presses while `disabled` is set.                                                                                                                                                                                                                           |
+| `scaling`               | `image`         | `'fit'`, `'cover'`, `'stretch'`, `'fitWidth'`, `'fitHeight'`, `'none'`.                                                                                                                                                                                                                                    |
+| `src`                   | `image`         | A game picture, or one of the mod's own pictures with `{addon}` in place of its addon, such as `'file://{images}/{addon}/mark.png'`.                                                                                                                                                                       |
+| `<hero hero={15} look>` |                 | The game's picture of a hero, with `look` set to `small`, `card`, `icon`, `vertical`, `topBar` or `minimap`.                                                                                                                                                                                              |
+| `token`, `variables`    | `label`         | The game's own text, such as `#Citadel_HeroName_Haze`, in the player's language.                                                                                                                                                                                                                           |
+| `clock`                 | `label`, `Text` | `{ seconds, up?, paused?, format?, run? }`. The player's game counts the time down to zero, or up, and shows it as `'minutes'`, `'seconds'` or `'tenths'`. The mod draws the clock once. A change to it, such as a new `run`, starts it again from `seconds`. With a `token`, the clock fills `{s:clock}`. |
+| `<avatar steamId>`      |                 | A player's Steam picture, for an entry of `players()`.                                                                                                                                                                                                                                                     |
+
+An interface can load pages, styles and scripts only from the game.
+
+## Inputs
+
+Each input passes every change to its `onChange(player, value)`.
+
+| Input        | Props                               | Value                                    |
+| ------------ | ----------------------------------- | ---------------------------------------- |
+| `<entry>`    | `value`, `placeholder`, `maxLength` | Text, cut to `maxLength` characters.     |
+| `<slider>`   | `value`, `min`, `max`, `step`       | A number, clamped to the range and step. |
+| `<range>`    | `handles`, `min`, `max`, `step`     | Every handle's number, in order.         |
+| `<toggle>`   | `on`, label as children             | On or off.                               |
+| `<dropdown>` | `options`, `selected`               | The chosen option's index.               |
+
+The host drops changes from disabled or unmounted inputs. Because the client
+keeps the player's edit on screen until the mod redraws, store each value in
+your `onChange` handler and pass it back to the input.
+
+An `<entry>` or `<slider>` debounces edits for 100 ms before sending a single
+`onChange`, or flushes immediately when it loses focus or when the player
+presses a button in the same interface. This guarantees that a Save or Apply
+button's `onPress` runs after every pending `onChange`.
+
+A range is a track with one to eight named handles, such as a minimum, a
+favored value and a maximum.
+
+```tsx
+<range
+  handles={[
+    { name: 'min', value: 0.2 },
+    { name: 'favored', value: 0.5 },
+    { name: 'max', value: 0.8 },
+  ]}
+  step={0.05}
+  onChange={(player, [min, favored, max]) => save(player, min, favored, max)}
+  onHold={(player, handle, phase) => preview(player, handle, phase)}
+  onMove={(player, [min, favored, max]) => show(player, min, favored, max)}
+/>
+```
+
+The player drags one handle at a time, and a handle stops when it reaches its
+neighbor. The handle keeps following the pointer past the track's ends, so the
+player can push it to the end without aiming. When the player lets go,
+`onChange` runs once with every handle's value. `onHold` receives each grab,
+release and cancellation, with the handle's name. While the player drags,
+`onMove` receives every handle's value up to ten times a second, so your mod
+can show what the drag would set, such as a ring in the world that grows with
+the handle.
+
+The drag is cancelled when a stock overlay opens, when the menu
+closes or when your mod disables the range, and the handles go back to where
+your mod last drew them. If your mod previews live drags, reset the preview when `onHold` reports
+cancellation. While the player holds a handle, a redraw leaves the
+handles where the player has them. If you change the handles' names, the
+player sees a new range.
+
+The range is a single stop in the game's keyboard and controller navigation.
+While it has the focus, left and right move its active handle by `step`, or by a
+twentieth of the track when it does not set a `step`, and the handle still stops
+at its neighbors. Enter, or the controller's confirm button, makes the next
+handle active, and the active handle shows an outline. Each of those moves runs
+`onChange` with every value at once, and `onHold` receives it as a release. In
+Python the element is `range_`, and in Go it is `ui.Range`.
+
+In TypeScript, set `initialFocus` on the control that should receive keyboard
+input when the menu opens. To choose the order in which keyboard and
+controller users move between buttons and inputs, set `focusOrder` on each
+control. Lower numbers come first.
+
+For example, to let a player type a name and press Enter to save it, set
+`submits` on the Save button in the same menu. The game sends the edited text
+before it activates the button. Escape closes the menu without calling your
+mod.
+
+## Long lists
+
+A leaderboard can contain more players than the interface can display at once.
+Use a scrollable list to show only the visible rows. Define one template for
+the whole list and refer to each row's text, images and variables with
+`{field}`.
+
+```tsx
+<list
+  style={{ height: 400 }}
+  rowHeight={32}
+  row={<label>{'{name}: {score}'}</label>}
+  rows={players.map((p) => ({
+    key: p.id,
+    rank: -p.score,
+    fields: { name: p.name, score: String(p.score) },
+  }))}
+/>
+```
+
+The list sorts its rows by `rank`, then by `sort`, then by `key`, and the `key`
+is each row's identity, so the list can tell the rows apart as they change. When
+two rows have the same key, the list keeps the last one. The library in your mod
+stores every row. The list renders only a virtualized window of visible rows and requests new
+windows as the player scrolls, so a 10,000-row list has the same draw and
+client cost as a 100-row list.
+
+Reuse the same `rows` array until the list changes. The library sorts the
+array once, in a single pass if it's already in order. On later draws it
+processes only the visible rows, even if you hid the list for a few frames.
+
+Pass a new array when the contents change.
+
+In TypeScript, declare the array as `ListRow[]`. If your rows have extra
+properties, the WebAssembly build copies the array on every call. The library
+treats each copy as a new list and sorts it again.
+
+In Go and Python, the library can't tell whether you're passing the same
+array. Create the rows once with `ui.NewRows` in Go or `ui.Rows` in Python.
+Reuse that value so subsequent draws process only the visible rows.
+
+Set `height` to the space available for the list and `rowHeight` to the
+height of one row, from 1 to 1000 pixels. For example, ten 32-pixel rows fit
+in a 320-pixel list.
+
+Build the row template from a panel, label or image with up to fifteen more
+panels, labels or images inside it. You can't include buttons or inputs.
+Each row can have up to sixteen fields.
+
+The host accepts up to 20,000 rows per list and 256 per visible window. All
+the lists in one player's interface share a 2 MiB limit for row data. In
+Python, use `list_`. In Go, use `ui.List`.
+
+Players can move between rows with the arrow keys or a controller. When they
+click a row, press Enter or confirm on the controller, `onChange` receives
+the row's key. Pass that key back as `selected` on the next draw.
+
+```tsx
+<list
+  rowHeight={32}
+  row={<label>{'{name}'}</label>}
+  rows={rows}
+  selected={chosen}
+  focusStyle={{ background: '#ffffff22' }}
+  selectedStyle={{ color: '#ffd24a' }}
+  onChange={(player, key) => {
+    chosen = key
+  }}
+/>
+```
+
+`focusStyle` is drawn over a row's style while the player focuses the row, and
+`selectedStyle` while the row is selected. The player's game tracks the focus,
+and it keeps the focus on the same row as rows are added, removed or reordered
+above it. When the focused row leaves the list, the focus moves to the row that
+took its place. When no row has the selected key, no row shows as selected.
+
+## Local menus and portable text
+
+A TypeScript `<menu>` gives the player a cursor to change settings or read a
+result, and gives the mouse back when they are done, without a round trip to
+the server.
+
+How it opens depends on its `mode`.
+
+- `mode="toggle"` opens the menu on one press of the game's scoreboard binding
+  (Tab by default) and closes it on the next.
+- `mode="hold"` keeps the menu open while the player holds that binding.
+- `mode="manual"`, the default, opens the menu from its optional `openLabel`
+  button when the player already has a cursor, or when its `openRequest`, a
+  positive number, increases.
+
+For a manual menu, keep the menu's JSX key the same between draws, and increase
+`openRequest` once for each new result, not on every redraw.
+
+If the shop, chat
+or another menu has the cursor when a request arrives, the request waits, and
+the menu opens once they close, unless your mod has stopped drawing it by then.
+Only one request waits at a time.
+
+A menu's `priority` orders your own menus. A request waits while one of your
+menus with a higher priority is open, and otherwise it replaces the open menu.
+So an alert at priority 2 can interrupt a warning at priority 1, and the warning
+waits behind the alert.
+
+A request always waits while another mod's menu is
+open, and the game's own interface always comes first. Put a `<menuClose>`
+inside a menu to give it a button that closes it. The menu also closes client-side—without notifying the mod—when the player
+presses Escape, a stock overlay takes focus, or its parent panel is removed.
+
+`<documentOutput text={text} />` shows plain text that the player can select and
+copy with the game's usual controls, such as an export. `<documentInput>` gives
+the player a draft of several lines to type or paste into. It does not send
+anything while they type or paste, or when they press Enter in the draft.
+Instead, the form's button sends the whole draft to `onSubmit(player, text)`.
+`submitLabel` sets the button's text, `"Submit"` by default. Use `placeholder`
+to show the format you expect, and `disabled` to stop editing and sending for a
+while. Each player can have one document input and one document output for each
+mod. Each can contain at most 262,144 UTF-8 bytes (256 KiB), while an ordinary
+`<entry>` keeps its short limit.
+
+Keep the form open during the transfer. Removing or replacing it cancels both callbacks.
+
+Otherwise, the mod gets exactly one callback. `onSubmit(player, text)`
+receives the complete document. If the transfer fails, `onFailure(player,
+failure)` tells you why.
+
+- `tooLarge` means the draft exceeded the 256 KiB limit.
+- `expired` means the transfer did not finish in time.
+- `cancelled` means the player closed the menu while the draft was sending.
+- `malformed` means frames were missing or were not valid text.
+
+A transfer has 20 seconds plus its sending time, which is about one second for
+each 14,400 bytes, so a full-size document has about 38 seconds. Show the player
+the outcome from these callbacks, because the renderer knows only that it sent
+the draft.
+
+Check the document's contents in your mod, and ask the player to confirm before
+your mod replaces a saved record with it. The host checks that the sending
+player still has the current form, and not how the player entered the text.
+Neither control gives a mod access to the player's clipboard.
+
+To try these controls, run `modlock dev examples/interface-session`. The
+example echoes back the text you give it, and does not save anything.
+
+## The HUD kit
+
+The HUD kit has components that look like the game's own HUD.
+
+This sample
+draws a round's score across the top of the screen.
+
+<Samples>
+
+```tsx
+import { Score, show, TopStrip } from 'modlock'
+
+show(
+  player,
+  <TopStrip heading="Round 2">
+    <Score points={[1, 0]} />
+  </TopStrip>,
+)
+```
+
+```luau
+local hud = require("@modlock/hud")
+
+ui.show(player, hud.TopStrip { heading = "Round 2", hud.Score { points = { 1, 0 } } })
+```
+
+```python
+from modlock.hud import score, top_strip
+
+show(player, top_strip(heading="Round 2")[score(points=(1, 0))])
+```
+
+```go
+// import "github.com/paralin/modlock/mod/hud"
+ui.Show(p, hud.TopStrip{Heading: "Round 2", Children: hud.Score{Points: [2]int{1, 0}}})
+```
+
+</Samples>
+
+| Component               | Draws                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `<Text role>`           | Text in one of the kit's type roles.                                                                                     |
+| `<Plate>`, `<Pill>`     | A dark plate under text, so the text stays readable over a bright sky.                                                   |
+| `<Pips>`                | A count, drawn the way the round counter draws it.                                                                       |
+| `<Tag>`                 | A status label.                                                                                                          |
+| `<Banner>`              | An announcement of a moment.                                                                                             |
+| `<TopStrip>`, `<Score>` | The top of the screen, with a score in it.                                                                               |
+| `<Roster>`              | The players down the top right corner, with hero portraits.                                                              |
+| `<Action kind>`         | A button in the game's menu look, with its hover, sounds and disabled state. A `danger` action ends or leaves something. |
+| `<Tabs>`                | A row of pages, the selected one over an accent rule.                                                                    |
+| `<Chips>`               | A row of options, the chosen one filled with the accent.                                                                 |
+| `<Stepper>`             | A value between two arrows, to step through a short list without a menu.                                                 |
+| `<Switch>`              | A setting that turns on or off.                                                                                          |
+| `<Meter value>`         | A bar that eases to each new value.                                                                                      |
+
+`theme` contains the tokens for your mod's own panels, such as `theme.tones`
+and `theme.sizes`. Each entry in `heroes` has its small `portrait`.
+
+[Layouts](/guides/layouts) describes layouts from the mod's content, style
+sheets, and how the game draws an interface.

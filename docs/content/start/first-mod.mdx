@@ -1,0 +1,83 @@
+---
+title: Your first mod
+description: Create a mod and change its chat reply without restarting Deadlock.
+---
+
+The starter mod replies to `/hello` in chat. You'll change that reply while
+the game is running. If you haven't already [installed
+Modlock](/start/install), do that first.
+
+## Create a project
+
+In a terminal, run `modlock new` and choose a language. Use `my-mod` as the
+name to follow along. If you installed Modlock with npm, use `npx modlock` in
+place of `modlock`.
+
+```sh
+modlock new
+cd my-mod
+modlock dev
+```
+
+If you chose a different name, use the directory Modlock created in the `cd`
+command. Modlock converts the name to a URL-friendly slug, so a project named
+“Zombie Tag” lives in `zombie-tag`.
+
+## Project files
+
+A project directory contains the manifest `mod.json`, an entry file for your
+mod (such as `main.ts`), and the editor configuration for your language.
+
+| Language   | Files                                                    | Notes                                                 |
+| ---------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| TypeScript | `mod.json`, `main.ts`, `tsconfig.json`, `node_modules/`  | `node_modules/modlock` provides the type definitions. |
+| JavaScript | `mod.json`, `main.js`, `tsconfig.json`, `node_modules/`  | Your editor checks types from JSDoc comments.         |
+| Luau       | `mod.json`, `main.luau`, `.luaurc`, `.modlock/`          | `.modlock/` provides the type definitions.            |
+| Python     | `mod.json`, `main.py`, `pyrightconfig.json`, `.modlock/` | `.modlock/` provides the type definitions.            |
+| Go         | `mod.json`, `main.go`, `go.mod`, `go.sum`                | `modlock new` requires [Go](https://go.dev/dl/).      |
+
+Every project also includes a `.gitignore`, and a `.vscode/extensions.json` that
+lists the recommended editor extensions for its language.
+
+The [manifest](/reference/manifest) in `mod.json` gives your mod its slug,
+name and version.
+
+The starter mod welcomes each player, [assigns them a team and
+hero](/guides/toolkit#seat-the-players), and replies to `/hello`.
+
+It allows
+duplicate hero picks, sets a three-second respawn timer, and disables lane
+troopers and jungle creeps. Remove any of those rules you do not need.
+
+## Run it
+
+`modlock dev` builds your mod, starts a local server, and launches Deadlock
+through Steam to connect. The terminal streams your mod's logs while it runs.
+
+Type `/hello` in chat. Now change the reply in your entry file, save it and
+type `/hello` again.
+
+You should see the new reply without restarting the
+game.
+
+If you still see the old reply, check the terminal for build errors. On
+every save, `modlock dev` rebuilds the mod and reloads it on the server.
+
+If
+the build fails, the server keeps running the last working version.
+
+On systems without Deadlock (such as macOS), `modlock dev` runs your mod in the
+[sandbox](/guides/testing#in-the-sandbox) instead, where you can type `/hello`
+directly in the terminal.
+
+## Troubleshooting
+
+| Symptom                                                  | Fix                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `modlock` is not recognized                              | See [Install](/start/install).                                                                             |
+| `Import "modlock" could not be resolved` in a Python mod | Open the mod's own folder in your editor. Pyright reads `pyrightconfig.json` only from the workspace root. |
+| `modlock new` exits before creating a Go project         | Install [Go](https://go.dev/dl/), then run `modlock new` again.                                            |
+
+## Next
+
+Follow the [tutorial](/start/tutorial) to build a game mode, then [play it with friends](/reference/play-together).

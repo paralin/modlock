@@ -1,0 +1,106 @@
+---
+title: Building Modlock
+description: Build the CLI, the host, and the libraries from source.
+---
+
+Install Go, CMake 3.24 or later and a C++23 compiler. CMake downloads
+[wasi-sdk](https://github.com/WebAssembly/wasi-sdk) when it builds QuickJS and
+Luau.
+
+```sh
+git submodule update --init --recursive
+go mod download github.com/aperturerobotics/protobuf github.com/aperturerobotics/abseil-cpp
+
+jobs=$(( $(getconf _NPROCESSORS_ONLN) / 2 ))
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel "$jobs"
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix "$PWD/build/sdk"
+```
+
+Protobuf and abseil take a long time to build, so `jobs` limits the build to
+half the cores to keep the machine usable.
+
+The native tests build into two binaries, `modlock_tests` (requires only the
+SDK) and `modlock_mod_tests` (runs built example mods, requiring Go and the
+mod runtimes). CTest runs each case in its own process. To run a few cases,
+select them by name.
+
+```sh
+cmake --build build --target modlock_tests
+ctest --test-dir build -R 'EntityRules\.'
+build/modlock_tests --gtest_filter='EntityRules.*'
+```
+
+CMake downloads the [Wasmtime C API](https://docs.wasmtime.dev/c-api/) release
+for the target platform. To build offline, pass
+`-DMODLOCK_WASMTIME_DIR=<extracted release>`. The install step puts the Wasmtime
+library next to `modlock-host`, and the host loads it from there.
+
+- **Windows.** Run `scripts/win-build.ps1` from a Visual Studio developer shell.
+- **macOS or Linux, targeting Windows.** Run `scripts/proton-build.sh` to
+  cross-build Modlock's SDK for Windows with Zig.
+
+To build from a source archive without `.git`, pass its commit with
+`-DMODLOCK_REVISION=<40-character SHA>`.
+
+After a game update, regenerate the entity and console libraries as
+[The entity system](/internals/entity-schema#updating-for-a-new-game-build)
+describes.
+
+## Pre-commit hook and scripts
+
+`bun install` installs a pre-commit hook. On each commit, the hook runs these
+steps.
+
+- Formats the staged files with oxfmt and restages them.
+- Checks the staged TypeScript for commented code paragraphs with
+  `scripts/tsstyle.ts`.
+- Lints the staged TypeScript with type-aware oxlint.
+
+These scripts run the same tools across the repository.
+
+| Script                       | Does                                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run format`             | Formats with oxfmt                                                                                                                                         |
+| `bun run lint`               | Lints with oxlint. Lint the example mods after `go run ./cmd/modlock build examples/<mod>` installs their typings                                          |
+| `bun run typecheck`          | Type checks the TypeScript                                                                                                                                 |
+| `bun run test`               | Runs the tests                                                                                                                                             |
+| `bun run lint:cc [--fix]`    | Reports or removes unused `#include` directives in C++ sources. Reads compile databases from `build/` and `scripts/proton-build.sh`, so build both first   |
+
+## Run the command from a clone
+
+To try an unreleased fix or work on Modlock itself, clone the repository and
+build the CLI from your checkout with [Go](https://go.dev/dl/).
+
+```sh
+git clone https://github.com/paralin/modlock.git
+cd modlock
+go build -o "$(go env GOPATH)/bin/modlock" ./cmd/modlock
+```
+
+Leave out `-trimpath`. The CLI uses the paths recorded by the Go compiler to
+find your checkout and build the [TypeScript
+library](https://github.com/paralin/modlock/tree/master/js), renderer and
+preview page from your local files. Rebuild the CLI after each `git pull`.
+
+With `go install`, the CLI builds the files from the Go module cache and saves the result. Release binaries extract the bundled library to your user cache on first use.
+
+A CLI built from source cannot download a release host, so set `MODLOCK_HOST` to
+a `modlock-host.exe` binary (the sandbox also needs the interpreters beside it).
+For a checkout near a release, unpack that release's host.
+
+```sh
+curl -LO https://github.com/paralin/modlock/releases/latest/download/modlock-host-windows-x64.zip
+unzip modlock-host-windows-x64.zip -d ~/modlock-host
+export MODLOCK_HOST=~/modlock-host/modlock-host.exe
+modlock new my-mod
+cd my-mod
+modlock dev
+```
+
+On Windows, build `modlock.exe` the same way and set `$env:MODLOCK_HOST`. Rebuild
+the host (the C++ code under `src/`) from the same checkout whenever you modify
+it or when the checkout's library adds host calls missing from the latest
+release. `scripts/win-build.ps1` installs the host to `build-win/sdk/bin`, and
+`scripts/proton-build.sh` installs it to `build-proton/sdk/bin`.

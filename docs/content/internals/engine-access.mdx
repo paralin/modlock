@@ -1,0 +1,131 @@
+---
+title: Engine access
+description: How long plugins can use interfaces and entity views from the host.
+---
+
+The host loads game modules and manages every native hook from installation
+to removal. Plugins borrow interfaces, function pointers and entity views
+through `PluginContext::engine`. A plugin must stop using each borrowed
+value before the corresponding module or map unloads.
+
+## Modules and interfaces
+
+`MappedModuleImage::ForModule` borrows the address and bytes of a module that is
+already loaded. `ResolveEngineInterface` calls that module's `CreateInterface`
+export with the requested registration name.
+
+Neither call loads, retains or
+unloads a module.
+
+Each returns an error when the module, the export or the
+registration is missing.
+
+On Windows, CMake selects the native implementation. On other platforms, it
+selects a stub whose calls return errors, keeping the API identical across
+platforms.
+
+Windows ABI calls and inline detours stay behind guards wherever they
+need Windows types or SafetyHook, so portable parsing, callback dispatch, and
+fixture tests run without game modules.
+
+## Signatures and addresses
+
+`ParseSignature` and `SignatureScan` work on borrowed byte spans. Every game
+signature is one entry in the game data file `data/game_signatures.txtpb`, a
+protobuf text file whose schema is
+`src/gameinterop/signatures/signatures.proto`.
+
+Each entry lists a stable ID, a pattern, the modules with exactly one match, the resolved address and the native shape.
+
+- **Loading.** The SDK embeds a build-time copy of this file. At startup,
+  `modlock-host` loads the file passed via `--game-data`, or falls back to the
+  copy beside it, so pattern updates for a game patch do not require rebuilding
+  the host. Malformed entries are logged and skipped, failing only the features
+  that resolve their IDs.
+- **Resolving.** `ResolveSignature(image, id)` returns the match itself, the
+  target of the `E8` call at a delta into the match, or the RIP-relative
+  operand of a seven-byte instruction at a delta. For a relative target, it
+  checks that the whole instruction fits before it reads the signed
+  displacement.
+- **Failing.** When the pattern matches nowhere or more than once, resolving the
+  entry fails with the entry's id.
+
+After a game update, build `modlock-sigcheck` and run it against the Deadlock
+install.
+
+```sh
+modlock-sigcheck <deadlock-dir> [--baseline <previous-deadlock-dir>] \
+  [--signatures data/game_signatures.txtpb]
+```
+
+It resolves every entry in every module you pass it, and exits nonzero when any
+entry fails. Pass `--signatures` to check an edited game data file without a
+rebuild. When you also give it a copy of the previous Deadlock install as the
+baseline,
+`modlock-sigcheck` suggests a pattern for each failed entry.
+
+It decodes the old
+match, turns its relative displacements and branch targets into wildcards, and
+prints the shortest instruction-aligned prefix that resolves once in the new
+build. Review each suggestion against the recorded shape before you replace the
+entry in the game data file.
+
+Each virtual function that modlock calls or hooks through a dispatch table has a
+`slots` entry in the same file. An entry gives the function's module, its
+class's RTTI name, the function's index when the entry was recorded, and
+a pattern for the function's entry bytes. `ResolveVirtualSlot(id)`
+(`modlock/gameinterop/virtual_slots.h`) finds the class's table through its
+RTTI, and returns the index of the one function that matches the pattern. So
+when a game update inserts a virtual function ahead of the slot, the index
+moves, the caller still works, and the host logs the move once. When the pattern
+matches zero functions or several, the call fails with an error that gives the
+slot, and the feature that needs the slot stays off.
+
+`modlock-sigcheck` checks every slot the same way. A moved slot passes, and
+`modlock-sigcheck` prints its new index. Write that index into the data file, so
+the recorded index stays current.
+
+When a slot fails, `modlock-sigcheck` prints why. Either the pattern matches
+none of the table's functions, or it matches several, in which case it prints
+the index of each match. Re-derive or lengthen the pattern.
+
+An address shows only that a pattern matched. It does not prove that calling the
+function with any particular function type is safe, so callers must use the
+recorded calling convention and layout. Schema offsets are resolved separately.
+
+## Hook lifetime
+
+`VtableSlotHook` patches one entry in the module's original dispatch table. It
+never copies the table or changes an object's table pointer, so every other slot
+in the table stays as it was.
+
+The caller passes a valid slot, and keeps the
+table alive until the hook restores the slot. Remove hooks stacked on the same
+slot in the reverse of the order you installed them.
+
+`ThunkOwner` ties a slot hook to the cleanup of its callback. When a
+`ThunkOwner` is destroyed or move-assigned, it restores the old slot first, and
+then clears the callback state.
+
+Move-assignment transfers both cleanup duties to the new owner.
+
+A callback holder
+declares its `ThunkOwner` after the handler storage it borrows so C++ destroys
+the owner first, restoring the slot before freeing the storage.
+
+Inline detours use SafetyHook directly, because native code can call a function
+without going through its virtual slot. Each hook keeps its own original-call
+signature, callback order and thread contract. The host installs and removes the
+hooks along its engine lifecycle. The RAII owners do not guard against two
+threads installing hooks at once, and they do not wait for callbacks running on
+other threads.
+
+## What the tests cover
+
+The SDK tests check that a signature matches exactly once, that a relative
+instruction stays in bounds, that a hook leaves the rest of the dispatch table
+as it was, that a move hands over ownership, and that a hook restores its slot
+before it clears its callback. The separate hello plugin checks the installed
+SDK and that the loader admits the plugin. The Windows builds check the native
+code paths, but only a run of the live game can check the patterns and ABI
+layouts against a new game binary.

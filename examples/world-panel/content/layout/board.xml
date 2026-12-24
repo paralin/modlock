@@ -1,0 +1,9 @@
+<root>
+  <styles>
+    <include src="file://{resources}/styles/{addon}/board.css" />
+  </styles>
+  <Panel class="Board">
+    <Label class="Title" text="Welcome to Midtown" />
+    <Label class="Subtitle" text="This board is the mod's own layout and style sheet, drawn in the world." />
+  </Panel>
+</root>

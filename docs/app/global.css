@@ -1,0 +1,1189 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/*
+ * The look. Fumadocs draws everything from these colors: a warm neutral ground
+ * and one ember accent, which marks links, the page a reader is on and the
+ * chosen language.
+ */
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --color-fd-background: hsl(30, 20%, 98.5%);
+  --color-fd-foreground: hsl(24, 10%, 10%);
+  --color-fd-muted: hsl(30, 14%, 94.5%);
+  --color-fd-muted-foreground: hsl(24, 6%, 40%);
+  --color-fd-popover: hsl(30, 20%, 99%);
+  --color-fd-popover-foreground: hsl(24, 10%, 14%);
+  --color-fd-card: hsl(30, 18%, 96.5%);
+  --color-fd-card-foreground: hsl(24, 10%, 10%);
+  --color-fd-border: hsla(24, 12%, 50%, 0.22);
+  --color-fd-primary: hsl(18, 88%, 44%);
+  --color-fd-primary-foreground: hsl(0, 0%, 100%);
+  --color-fd-secondary: hsl(30, 14%, 93%);
+  --color-fd-secondary-foreground: hsl(24, 10%, 12%);
+  --color-fd-accent: hsla(22, 60%, 50%, 0.12);
+  --color-fd-accent-foreground: hsl(24, 10%, 10%);
+  --color-fd-ring: hsl(18, 88%, 54%);
+}
+
+.dark {
+  --color-fd-background: hsl(24, 8%, 6.5%);
+  --color-fd-foreground: hsl(30, 12%, 92%);
+  --color-fd-muted: hsl(24, 6%, 12.5%);
+  --color-fd-muted-foreground: hsl(28, 8%, 66%);
+  --color-fd-popover: hsl(24, 7%, 10.5%);
+  --color-fd-popover-foreground: hsl(30, 12%, 88%);
+  --color-fd-card: hsl(24, 7%, 9.5%);
+  --color-fd-card-foreground: hsl(30, 12%, 96%);
+  --color-fd-border: hsla(28, 14%, 62%, 0.16);
+  --color-fd-primary: hsl(22, 96%, 61%);
+  --color-fd-primary-foreground: hsl(24, 30%, 8%);
+  --color-fd-secondary: hsl(24, 6%, 13%);
+  --color-fd-secondary-foreground: hsl(30, 12%, 92%);
+  --color-fd-accent: hsla(24, 60%, 60%, 0.13);
+  --color-fd-accent-foreground: hsl(30, 12%, 94%);
+  --color-fd-ring: hsl(22, 96%, 61%);
+}
+
+.dark #nd-sidebar {
+  --color-fd-muted: hsl(24, 6%, 14%);
+  --color-fd-secondary: hsl(24, 6%, 16%);
+  --color-fd-muted-foreground: hsl(28, 8%, 70%);
+}
+
+/*
+ * The measure. The site's own rules take every size from here, so all pages
+ * share one rhythm. The accent mixes sit on the root element with the palette,
+ * so they follow the dark theme.
+ */
+
+:root {
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 24px;
+  --mk-space-6: 32px;
+  --mk-space-7: 48px;
+  --mk-text-label: 12px;
+  --mk-text-small: 13px;
+  --mk-text-ui: 14px;
+  --mk-text-body: 15px;
+  --mk-text-h3: 17px;
+  --mk-text-h2: 20px;
+  --mk-leading: 1.65;
+  --mk-measure: 80ch;
+  --mk-radius-sm: 6px;
+  --mk-radius: 8px;
+  --mk-control: 28px;
+  --mk-accent-text: color-mix(
+    in oklab,
+    var(--color-fd-primary) 80%,
+    var(--color-fd-foreground)
+  );
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-fd-primary) 30%, transparent);
+}
+
+:focus-visible {
+  outline-color: var(--color-fd-ring);
+}
+
+/* Code reads character by character, so => stays two characters. */
+code,
+pre {
+  font-variant-ligatures: none;
+}
+
+/* Text. */
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
+.prose {
+  font-size: var(--mk-text-body);
+  line-height: var(--mk-leading);
+}
+
+/* Standard pages use the same column for prose, tables and code. Only
+ * pages without the right sidebar need an additional reading limit. */
+.prose:has(.api-group, .api-pair)
+  :where(p, ul, ol, blockquote, dl, div:has(> table)):not(
+    :where([class~='not-prose'] *)
+  ) {
+  max-width: var(--mk-measure);
+}
+
+/* The margin cancels the pill's padding and border, so a line that holds code
+ * keeps the paragraph's leading. */
+.prose :where(p, dd, li) > code:not(.api-members li code) {
+  display: inline-block;
+  max-width: 100%;
+  margin-block: -2px;
+  padding: 1px var(--mk-space-1);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+
+.prose :where(h2):not(:where([class~='not-prose'] *)) {
+  margin-top: 40px;
+  margin-bottom: var(--mk-space-3);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-fd-border);
+  font-size: var(--mk-text-h2);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.prose :where(h3):not(:where([class~='not-prose'] *)) {
+  margin-top: 28px;
+  margin-bottom: var(--mk-space-2);
+  font-size: var(--mk-text-h3);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.prose :where(code):not(:where(pre code, [class~='not-prose'] *)) {
+  font-size: 0.86em;
+}
+
+/* Code. */
+
+figure.shiki {
+  border-radius: var(--mk-radius);
+  box-shadow: none;
+}
+
+figure.shiki pre {
+  font-size: var(--mk-text-small);
+  line-height: 1.6;
+}
+
+/* Source examples number their lines; the copy button copies only the code. */
+[data-samples] pre code {
+  counter-reset: mk-line;
+}
+
+[data-samples] pre code > .line::before {
+  counter-increment: mk-line;
+  content: counter(mk-line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: var(--mk-space-4);
+  text-align: right;
+  color: var(--color-fd-muted-foreground);
+  user-select: none;
+}
+
+/* Keep the syntax theme's red and orange legible on light sample panels. */
+.light pre span[style*='#D73A49'] {
+  color: #ab263b;
+}
+
+.light pre span[style*='#E36209'] {
+  color: #974508;
+}
+
+/* The syntax theme uses the same gray for comments on both backgrounds. */
+.prose pre span[style*='#6A737D'] {
+  color: var(--color-fd-muted-foreground);
+}
+
+/* Keep identifiers intact where space permits. Stack columns on phones. */
+
+.prose table {
+  font-size: var(--mk-text-ui);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose :where(th) {
+  @apply bg-fd-muted/60 text-left;
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.prose :where(th, td) {
+  padding: 6px var(--mk-space-3);
+  vertical-align: top;
+}
+
+.prose :where(td:first-child) {
+  font-weight: 500;
+  min-width: 10ch;
+}
+
+.prose table td:first-child code {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+@media (max-width: 640px) {
+  .prose table thead {
+    @apply sr-only;
+  }
+
+  .prose table,
+  .prose table tbody,
+  .prose table tr,
+  .prose table td {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .prose table tbody tr {
+    padding-block: var(--mk-space-3);
+    border-bottom: 1px solid var(--color-fd-border);
+  }
+
+  .prose table tbody td {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .prose table tbody td:empty {
+    display: none;
+  }
+
+  .prose table tbody td:first-child {
+    margin-bottom: var(--mk-space-1);
+    font-weight: 600;
+  }
+
+  .prose table tbody td[data-column]:not([data-column='Value'])::before {
+    content: attr(data-column) ' · ';
+    color: var(--color-fd-muted-foreground);
+  }
+
+  .prose table tbody td:first-child code {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+
+  figure.shiki pre {
+    width: 100%;
+  }
+
+  figure.shiki pre,
+  figure.shiki pre code,
+  figure.shiki pre code .line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-samples] pre code > .line::before {
+    display: none;
+  }
+}
+
+/* Cards. */
+
+[data-card] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Keep the icon and title together even when the neighboring card is taller. */
+[data-card]:has(> div:first-child > svg) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--mk-space-2);
+  align-content: start;
+  align-items: center;
+}
+
+[data-card] > div:first-child:has(> svg) + h3 {
+  margin: 0;
+}
+
+[data-card] > div:first-child:has(> svg) ~ div {
+  grid-column: 1 / -1;
+}
+
+[data-card] > div:first-child:has(> svg) {
+  margin: 0;
+  padding: 0;
+  @apply text-fd-primary shadow-none;
+  background: transparent;
+  border: 0;
+}
+
+/* Navigation: dense groups under small capital labels. */
+
+:is(#nd-sidebar, #nd-sidebar-mobile) {
+  font-size: var(--mk-text-ui);
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) p {
+  margin-top: var(--mk-space-5);
+  margin-bottom: var(--mk-space-1);
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active] {
+  padding-block: 6px;
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active='true'] {
+  color: var(--mk-accent-text);
+  font-weight: 500;
+}
+
+#nd-toc a[data-active='true'] {
+  color: var(--mk-accent-text);
+}
+
+#nd-toc {
+  font-size: var(--mk-text-small);
+}
+
+/*
+ * The language switch. The root element carries the reader's language as
+ * data-lang, and these rules show the matching sample of each block, mark the
+ * chosen button and reveal language-specific notes. Everything follows from
+ * that one attribute, so the first paint is already in the right language.
+ */
+
+[data-sample],
+[data-missing],
+[data-only] {
+  display: none;
+}
+
+html[data-lang='ts'] [data-sample='ts'],
+html[data-lang='luau'] [data-sample='luau'],
+html[data-lang='python'] [data-sample='python'],
+html[data-lang='go'] [data-sample='go'],
+html[data-lang='ts'] [data-missing='ts'],
+html[data-lang='luau'] [data-missing='luau'],
+html[data-lang='python'] [data-missing='python'],
+html[data-lang='go'] [data-missing='go'],
+html[data-lang='ts'] [data-only~='ts'],
+html[data-lang='luau'] [data-only~='luau'],
+html[data-lang='python'] [data-only~='python'],
+html[data-lang='go'] [data-only~='go'],
+/* A block without the reader's language shows its first sample. */
+html[data-lang='ts'] [data-samples]:not([data-langs~='ts']) > [data-sample]:first-of-type,
+html[data-lang='luau'] [data-samples]:not([data-langs~='luau']) > [data-sample]:first-of-type,
+html[data-lang='python'] [data-samples]:not([data-langs~='python']) > [data-sample]:first-of-type,
+html[data-lang='go'] [data-samples]:not([data-langs~='go']) > [data-sample]:first-of-type {
+  display: revert;
+}
+
+/*
+ * A sample block is one card: a bar with a tab per language over the code. The
+ * sidebar's switch draws the same buttons as a pill.
+ */
+
+[data-samples] {
+  @apply bg-fd-card overflow-hidden border;
+  margin-block: var(--mk-space-5);
+  border-radius: var(--mk-radius);
+}
+
+[data-samples-bar] {
+  @apply bg-fd-muted/50 text-fd-muted-foreground flex items-center justify-between gap-3 border-b;
+  padding-inline: var(--mk-space-2);
+  font-size: var(--mk-text-small);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-samples-name] {
+  padding: var(--mk-space-2);
+  font-weight: 500;
+}
+
+[data-samples-bar] > [data-missing] {
+  margin-inline-start: auto;
+  padding: var(--mk-space-2);
+  font-size: var(--mk-text-label);
+  white-space: nowrap;
+}
+
+[data-samples] > [data-sample] > figure {
+  @apply my-0 rounded-none border-0 bg-transparent;
+}
+
+[data-language-buttons] {
+  @apply inline-flex gap-0.5;
+}
+
+[data-language-buttons] > button {
+  @apply font-medium whitespace-nowrap transition-colors;
+  min-height: var(--mk-control);
+}
+
+[data-language-buttons] > button:hover {
+  @apply text-fd-foreground;
+}
+
+[data-samples-bar] > [data-language-buttons] > button {
+  @apply -mb-px border-b-2 border-transparent px-2.5 py-2;
+}
+
+.language-select > [data-language-buttons] {
+  @apply bg-fd-muted text-fd-muted-foreground rounded-lg p-0.5;
+}
+
+.language-select > [data-language-buttons] > button {
+  @apply rounded-md px-2.5 py-1;
+}
+
+/* The chosen language's button, or the fallback sample's when a block lacks it. */
+html[data-lang='ts']
+  [data-samples-bar]
+  > [data-language-buttons]
+  > [data-language='ts'],
+html[data-lang='luau']
+  [data-samples-bar]
+  > [data-language-buttons]
+  > [data-language='luau'],
+html[data-lang='python']
+  [data-samples-bar]
+  > [data-language-buttons]
+  > [data-language='python'],
+html[data-lang='go']
+  [data-samples-bar]
+  > [data-language-buttons]
+  > [data-language='go'],
+html[data-lang='ts']
+  [data-samples]:not([data-langs~='ts'])
+  [data-language-buttons]
+  > button:first-child,
+html[data-lang='luau']
+  [data-samples]:not([data-langs~='luau'])
+  [data-language-buttons]
+  > button:first-child,
+html[data-lang='python']
+  [data-samples]:not([data-langs~='python'])
+  [data-language-buttons]
+  > button:first-child,
+html[data-lang='go']
+  [data-samples]:not([data-langs~='go'])
+  [data-language-buttons]
+  > button:first-child {
+  @apply border-fd-primary text-fd-foreground;
+}
+
+html[data-lang='ts'] .language-select [data-language='ts'],
+html[data-lang='luau'] .language-select [data-language='luau'],
+html[data-lang='python'] .language-select [data-language='python'],
+html[data-lang='go'] .language-select [data-language='go'] {
+  @apply bg-fd-background text-fd-foreground shadow-sm;
+}
+
+.language-select {
+  @apply flex flex-col gap-1.5;
+}
+
+.language-select-label {
+  @apply text-fd-muted-foreground font-medium;
+  font-size: var(--mk-text-label);
+}
+
+.language-select > [data-language-buttons] {
+  @apply flex text-xs;
+}
+
+.language-select > [data-language-buttons] > button {
+  @apply flex-1 px-1;
+}
+
+/* The home page. */
+
+.home-hero {
+  container-type: inline-size;
+  margin-bottom: var(--mk-space-6);
+  background: var(--color-fd-card);
+}
+
+.home-hero-grid {
+  display: grid;
+  gap: var(--mk-space-5);
+  padding: var(--mk-space-5);
+}
+
+@container (min-width: 760px) {
+  .home-hero-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: var(--mk-space-6);
+    padding: var(--mk-space-6);
+  }
+}
+
+.home-eyebrow,
+.home-routes-label {
+  font-size: var(--mk-text-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-eyebrow {
+  margin: 0 0 var(--mk-space-3);
+  color: var(--mk-accent-text);
+}
+
+.home-title {
+  margin: 0;
+  color: var(--color-fd-foreground);
+  font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.home-lead {
+  max-width: 52ch;
+  margin: var(--mk-space-3) 0 0;
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-body);
+  line-height: var(--mk-leading);
+}
+
+.home-lead code,
+.home-hero-code > p code {
+  padding: 1px 5px;
+  border-radius: var(--mk-radius-sm);
+  background: var(--color-fd-muted);
+  color: var(--color-fd-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mk-space-2);
+  margin-top: 20px;
+}
+
+.home-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-inline: 14px;
+  border: 1px solid var(--color-fd-border);
+  border-radius: var(--mk-radius);
+  background: var(--color-fd-background);
+  color: var(--color-fd-foreground);
+  font-size: var(--mk-text-ui);
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+
+.home-button:hover {
+  background: var(--color-fd-muted);
+}
+
+.home-button[data-variant='primary'] {
+  border-color: transparent;
+  background: var(--mk-accent-text);
+  color: var(--color-fd-primary-foreground);
+}
+
+.home-button[data-variant='primary']:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-primary) 88%,
+    var(--color-fd-foreground)
+  );
+}
+
+.home-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+:is(.home-button, .home-card, .home-link):focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+.home-hero-code {
+  min-width: 0;
+}
+
+.home-hero-code [data-samples] {
+  margin: 0;
+  background: var(--color-fd-background);
+}
+
+.home-hero-code > p {
+  margin: var(--mk-space-2) 0 0;
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-small);
+  line-height: 1.55;
+}
+
+.home-routes {
+  container-type: inline-size;
+  margin-block: var(--mk-space-6);
+}
+
+.home-routes ul {
+  display: grid;
+  gap: var(--mk-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 560px) {
+  .home-routes ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 820px) {
+  .home-routes .home-secondary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.home-card,
+.home-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-fd-card);
+  color: var(--color-fd-foreground);
+  transition: background-color 0.15s;
+}
+
+.home-card {
+  gap: 6px;
+  padding: var(--mk-space-4) 18px;
+}
+
+.home-card:hover,
+.home-link:hover {
+  background: color-mix(
+    in oklab,
+    var(--color-fd-card),
+    var(--color-fd-primary) 4%
+  );
+}
+
+.home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.home-card-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-fd-muted-foreground);
+  transition:
+    transform 0.15s,
+    color 0.15s;
+}
+
+.home-card:hover .home-card-title svg {
+  color: var(--mk-accent-text);
+  transform: translateX(2px);
+}
+
+.home-card-body {
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-ui);
+  line-height: 1.55;
+}
+
+.home-routes-label {
+  margin: var(--mk-space-5) 0 10px;
+  color: var(--color-fd-muted-foreground);
+}
+
+.home-link {
+  gap: 2px;
+  padding: 10px 14px;
+}
+
+.home-link-title {
+  font-size: var(--mk-text-ui);
+  font-weight: 600;
+}
+
+.home-link-body {
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-card-title svg {
+    transition: none;
+  }
+
+  .home-card:hover .home-card-title svg {
+    transform: none;
+  }
+}
+
+/* Pattern pages: the sample right under the title, a flow strip, then the API. */
+
+.pattern {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.pattern h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.pattern h1::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 0.75em;
+  margin-right: 16px;
+  border-inline: 6px solid var(--color-fd-primary);
+  transform: skew(-18deg);
+}
+
+.pattern .prose h2 {
+  margin-block: 32px 12px;
+  padding-top: 12px;
+  padding-bottom: 0;
+  border-top: 1px solid var(--color-fd-border);
+  border-bottom: 0;
+  font-size: 1.125rem;
+  line-height: 28px;
+}
+
+.pattern [data-samples] {
+  border-radius: var(--mk-radius);
+  margin-block: var(--mk-space-4);
+}
+
+.pattern .prose li::marker {
+  color: var(--mk-accent-text);
+}
+
+.pattern .prose h2 + p a {
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--mk-accent-text);
+}
+
+.pattern .prose h2 + p a:hover {
+  text-decoration: underline;
+}
+
+.pattern .prose h2 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.pattern .prose li {
+  padding-left: 4px;
+}
+
+html :is(#nd-sidebar, circle) {
+  transition-property: opacity, transform, color;
+}
+
+/* Phones. */
+
+@media (max-width: 640px) {
+  .prose :where(h2):not(:where([class~='not-prose'] *)) {
+    margin-top: var(--mk-space-6);
+  }
+
+  .home-hero-grid {
+    padding: var(--mk-space-4);
+  }
+
+  .home-actions > .home-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/*
+ * API rows. Each .api-pair is one row of a reference: the call on the left and
+ * its example on the right. One hairline separates rows, so a section reads as
+ * a list rather than a stack of cards. In a row the title names the task, the
+ * signatures sit directly under it and the note follows in muted type.
+ */
+.prose:has(.api-pair, .api-group) {
+  container-type: inline-size;
+}
+
+.pattern:has(.api-pair) {
+  max-width: 73rem;
+}
+
+.api-pair {
+  display: grid;
+  align-items: start;
+  gap: var(--mk-space-3);
+  margin: 0;
+  padding-block: var(--mk-space-5);
+  border-top: 1px solid var(--color-fd-border);
+}
+
+/* The heading above the first row already draws its own rule. */
+.prose :is(h2, h3) + .api-pair,
+.prose > .api-pair:first-child {
+  padding-top: var(--mk-space-2);
+  border-top: 0;
+}
+
+.api-pair:not(:has(+ .api-pair)) {
+  margin-bottom: var(--mk-space-4);
+}
+
+.api-pair > * {
+  min-width: 0;
+}
+
+.api-pair [data-samples] {
+  margin: 0;
+}
+
+/* A pattern page leads with its program, so on phones the code comes first. */
+.pattern .api-pair [data-samples] {
+  order: -1;
+}
+
+@container (min-width: 760px) {
+  .api-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--mk-space-6);
+  }
+
+  .pattern .api-pair [data-samples] {
+    order: 0;
+  }
+}
+
+/* A category and its signatures share a row. Notes follow the signatures. */
+.api-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mk-space-2);
+  padding-block: var(--mk-space-4);
+  border-top: 1px solid var(--color-fd-border);
+}
+
+.prose > .api-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.prose .api-group > :is(h2, h3) {
+  align-self: start;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.prose .api-group > p {
+  margin: 0;
+  font-size: var(--mk-text-ui);
+  color: var(--color-fd-muted-foreground);
+}
+
+@container (min-width: 660px) {
+  .api-group {
+    grid-template-columns: minmax(10rem, 20%) minmax(0, 1fr);
+    column-gap: var(--mk-space-5);
+  }
+
+  .api-group > :not(h2, h3) {
+    grid-column: 2;
+  }
+}
+
+.api-members > p {
+  margin-block: 12px 20px;
+}
+
+.api-members > p:first-child {
+  margin-top: 0;
+}
+
+.api-members ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.prose .api-members li {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-fd-border);
+  line-height: 1.6;
+}
+
+.api-members li p {
+  margin: 4px 0;
+}
+
+.api-members li code {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: 500 0.875rem/1.6 var(--font-mono);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.api-members li em {
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-small);
+  font-style: normal;
+  margin-inline-start: 8px;
+}
+
+.api-members > p > strong:only-child {
+  font-size: 1rem;
+}
+
+.api-members [data-only] + p:has(> strong:only-child) {
+  margin-top: 28px;
+}
+
+/* Row text: title, then signatures, then the note. */
+
+.api-pair .api-members > p {
+  margin: var(--mk-space-2) 0 0;
+  color: var(--color-fd-muted-foreground);
+  font-size: var(--mk-text-ui);
+  line-height: 1.55;
+}
+
+.api-pair .api-members > p:has(> strong:only-child) {
+  margin-top: 0;
+  color: var(--color-fd-foreground);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* A later group in the same row, as on pattern pages, starts a new block. */
+.api-pair .api-members > * + p:has(> strong:only-child) {
+  margin-top: var(--mk-space-5);
+}
+
+/* A signature is one line of code, set tight under its title without a rule. */
+.prose .api-members li:has(> code:only-child) {
+  margin-top: var(--mk-space-1);
+  padding: 0;
+  border-top: 0;
+  line-height: 1.5;
+}
+
+/* As a block, the code sets its own line height, so the name and its arguments
+ * share a baseline. A wrapped line hangs under the name. */
+.api-members li > code:only-child {
+  display: block;
+  max-width: 78ch;
+  padding-left: 2ch;
+  font-size: var(--mk-text-small);
+  line-height: 1.5;
+  text-indent: -2ch;
+}
+
+.prose .api-group li:first-child:has(> code:only-child) {
+  margin-top: 0;
+}
+
+/* Wrap between arguments before breaking an individual argument. */
+.api-members code > .argument {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+  vertical-align: top;
+}
+
+.prose .api-members code a {
+  color: var(--color-fd-foreground);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-fd-muted-foreground);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.prose .api-members code a:is(:hover, :focus-visible) {
+  color: var(--color-fd-primary);
+  text-decoration-color: currentColor;
+}
+
+.api-members code > b {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+}
+
+.api-members code:has(> b) {
+  color: var(--color-fd-muted-foreground);
+}
+
+/*
+ * A reference row follows the sidebar's language, so its example drops the
+ * per-block tabs and line numbers. The bar returns only when the row lacks the
+ * reader's language, to say which sample it shows instead.
+ */
+html[data-lang='ts']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='ts']
+  > [data-samples-bar],
+html[data-lang='luau']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='luau']
+  > [data-samples-bar],
+html[data-lang='python']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='python']
+  > [data-samples-bar],
+html[data-lang='go']
+  .api-pair:not(.pattern *)
+  > [data-samples][data-langs~='go']
+  > [data-samples-bar] {
+  display: none;
+}
+
+.api-pair:not(.pattern *) > [data-samples] {
+  border-radius: var(--mk-radius-sm);
+}
+
+.api-pair:not(.pattern *) > [data-samples] pre code > .line::before {
+  display: none;
+}
+
+.api-pair:not(.pattern *) > [data-samples] figure > [role='region'] {
+  padding-block: var(--mk-space-3);
+}
+
+.api-entry {
+  border-top: 1px solid var(--color-fd-border);
+  padding-block: 16px;
+}
+
+.api-entry span[data-only] code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.api-entry > p {
+  margin: 8px 0 0;
+}
+
+.prose h3 > a {
+  min-height: 24px;
+}
+
+/* Keep command names aligned and stack descriptions below them on phones. */
+.prose .cli-list {
+  display: grid;
+  grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);
+  column-gap: 0;
+  margin-block: var(--mk-space-4);
+  line-height: 1.55;
+}
+
+.prose .cli-list > :is(dt, dd) {
+  font-size: var(--mk-text-ui);
+  margin: 0;
+  padding: var(--mk-space-3) 0;
+  border-top: 1px solid var(--color-fd-border);
+}
+
+.prose .cli-list > :nth-child(-n + 2) {
+  border: 0;
+  padding-top: 0;
+}
+
+.prose .cli-list dt {
+  padding-right: var(--mk-space-4);
+}
+
+.prose .cli-list dt code,
+.prose table code {
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.prose .cli-list dt code {
+  font-size: var(--mk-text-small);
+  font-weight: 600;
+}
+
+.prose .cli-list dd {
+  color: var(--color-fd-muted-foreground);
+}
+
+@media (max-width: 760px), (min-width: 1024px) and (max-width: 1120px) {
+  .prose .cli-list {
+    display: block;
+  }
+
+  .prose .cli-list dt {
+    padding-bottom: var(--mk-space-1);
+  }
+
+  .prose .cli-list dd {
+    padding-top: 0;
+    border: 0;
+  }
+}

@@ -1,0 +1,94 @@
+---
+title: Timers
+description: Run code later, at a fixed interval or as a sequence of steps.
+---
+
+Use a timer to run a callback once after a delay or repeatedly at a fixed
+interval. Timers follow the server's match clock, so pausing the game pauses
+the countdown.
+
+| Call                 | Runs the callback                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `after(seconds, fn)` | Once, `seconds` of game time from now.                                                                                                                             |
+| `every(seconds, fn)` | At the interval you specify in seconds. If one callback runs late, the others stay on schedule.                                                                                                    |
+| `sequence(fn)`       | On the next frame. The callback receives the run count. Return the number of seconds to wait before the next run, or return nothing to stop. |
+
+The example below logs `tick` once a second and cancels that timer after ten
+seconds.
+
+It also runs a sequence that logs three steps, two seconds apart.
+
+<Samples>
+
+```ts
+import { after, every, log, sequence } from 'modlock'
+
+const heartbeat = every(1, () => log('tick'))
+after(10, () => heartbeat.cancel())
+
+// Three steps, two seconds apart.
+sequence((run) => {
+  log(`Step ${run}`)
+  return run < 3 ? 2 : undefined
+})
+```
+
+```luau
+local heartbeat = modlock.every(1, function()
+	modlock.log("tick")
+end)
+modlock.after(10, function()
+	heartbeat:cancel()
+end)
+
+-- Three steps, two seconds apart.
+modlock.sequence(function(run)
+	modlock.log(`Step {run}`)
+	return if run < 3 then 2 else nil
+end)
+```
+
+```python
+heartbeat = modlock.every(1, lambda: modlock.log("tick"))
+modlock.after(10, heartbeat.cancel)
+
+
+# Three steps, two seconds apart.
+def step(run: int) -> float | None:
+    modlock.log(f"Step {run}")
+    return 2 if run < 3 else None
+
+
+modlock.sequence(step)
+```
+
+```go
+heartbeat := mod.Every(time.Second, func() { mod.Log("tick") })
+mod.After(10*time.Second, heartbeat.Cancel)
+
+// Three steps, two seconds apart.
+mod.Sequence(func(run int) (time.Duration, bool) {
+	mod.Log("Step", run)
+	return 2 * time.Second, run < 3
+})
+```
+
+</Samples>
+
+## How timers behave
+
+Each call returns a timer with `finished` and `cancel()`.
+
+- Timers keep running across map changes.
+- A timer runs on the first frame at or after its deadline. If a repeating
+  timer comes due three times between frames, it runs once on the next
+  frame and skips the other two calls.
+- Timers due on one frame run in the order they came due.
+- A timer that you create inside a callback first runs on the next frame.
+- When a callback throws, only its own timer ends, and the mod logs
+  `timer failed`.
+
+<Only lang="go">
+  In Go, `mod.After` and `mod.Every` take a `time.Duration` instead of a number
+  of seconds, and a sequence callback returns the wait and whether to run again.
+</Only>

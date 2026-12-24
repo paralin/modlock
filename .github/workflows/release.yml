@@ -1,0 +1,190 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+      # Read the Windows game server's ccache entries that the Master build
+      # workflow saves, so a tag of a built commit recompiles nothing.
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: windows-zig
+          max-size: 1G
+          evict-old-files: job
+          save: false
+      - name: Build the files
+        # The runner only builds, so the game server compiles on every core.
+        run: MODLOCK_BUILD_JOBS=$(nproc) scripts/dist.sh "$GITHUB_REF_NAME"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Each file carries the label the release page shows in place of its
+        # name, so a reader picks by computer. Downloads still go by name.
+        # The generated notes start at the release before this one, which the
+        # master-build prerelease would otherwise stand in for.
+        run: |
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Modlock $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md --generate-notes ${previous:+--notes-start-tag "$previous"} \
+            'dist/modlock-windows-amd64.exe#modlock for Windows' \
+            'dist/modlock-darwin-arm64#modlock for Mac (Apple silicon)' \
+            'dist/modlock-darwin-amd64#modlock for Mac (Intel)' \
+            'dist/modlock-linux-amd64#modlock for Linux (x86-64)' \
+            'dist/modlock-linux-arm64#modlock for Linux (ARM64)' \
+            'dist/modlock-host-windows-x64.zip#Game server: modlock downloads this itself'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/modlock-*
+            js/built
+  # The extension carries the tag's version and downloads that release's
+  # command line. Each store publishes once its token is a repository secret;
+  # Open VSX also needs the modlock namespace made once by hand.
+  vscode:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install Bun dependencies
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts --cwd vscode
+      - name: Package the extension
+        run: bun run --cwd vscode package --version "$GITHUB_REF_NAME"
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" \
+            'vscode/modlock.vsix#VS Code extension'
+      - name: Publish to the VS Code Marketplace
+        working-directory: vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::notice::VSCE_PAT is not set; the extension is not on the VS Code Marketplace"
+            exit 0
+          fi
+          bunx vsce publish --packagePath modlock.vsix --skip-duplicate
+      - name: Publish to Open VSX
+        working-directory: vscode
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::notice::OVSX_PAT is not set; the extension is not on Open VSX"
+            exit 0
+          fi
+          bunx ovsx publish --packagePath modlock.vsix --skip-duplicate
+  npm:
+    needs: release
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+          registry-url: https://registry.npmjs.org
+      - name: Publish to npm
+        run: |
+          # publish releases the package in directory $1 unless its version
+          # is already on npm, so a rerun finishes a partial release. npm
+          # processes a provenance publish for minutes before the version
+          # reads back, so a refusal to publish over it counts as done.
+          # Sigstore's transparency log fails some entries with a server
+          # error that a later attempt clears, so each publish tries five
+          # times.
+          publish() {
+            local id
+            id=$(node -p 'const p = require(process.argv[1]); p.name + "@" + p.version' "$PWD/$1/package.json")
+            for attempt in 1 2 3 4 5; do
+              if npm view "$id" version >/dev/null 2>&1; then
+                echo "$id is already on npm"
+                return 0
+              fi
+              if npm publish --access public "$1" 2>npm-publish.log; then
+                cat npm-publish.log >&2
+                return 0
+              fi
+              cat npm-publish.log >&2
+              if grep -q 'previously published' npm-publish.log; then
+                echo "$id is already on npm"
+                return 0
+              fi
+              echo "::warning::publishing $id failed on attempt $attempt"
+              sleep $((attempt * 30))
+            done
+            return 1
+          }
+          go run ./cmd/modlock-npm -version "$GITHUB_REF_NAME"
+          for dir in dist/npm/*/; do
+            case "$dir" in
+              dist/npm/modlock/ | dist/npm/create/) ;;
+              *) publish "$dir" ;;
+            esac
+          done
+          publish dist/npm/modlock
+          # Trusted publishing cannot make a package, only release one that
+          # exists, so @modlock/create waits for its first release by hand.
+          if npm view @modlock/create name >/dev/null 2>&1; then
+            publish dist/npm/create
+          else
+            echo "::warning::@modlock/create is not on npm yet; publish dist/npm/create once by hand and add this workflow as its trusted publisher"
+          fi
+  # PyPI makes the project on its first release from a publisher registered
+  # there, so this runs once the PYPI_PUBLISH repository variable says one is.
+  pypi:
+    needs: release
+    if: vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Build the wheels
+        run: go run ./cmd/modlock-pypi -version "$GITHUB_REF_NAME"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/pypi

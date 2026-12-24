@@ -1,0 +1,167 @@
+---
+title: Abilities and items
+description: Swap, train and upgrade abilities, buy items, and redraw the ability bar.
+---
+
+You can swap, train or upgrade abilities, change a hero's ability points, buy
+or grant items, and refresh the ability bar. The game enforces its usual rules
+and costs for each operation.
+
+## Abilities and inventory
+
+<div className="api-entry">
+<span data-only="ts">`player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`</span>
+<span data-only="luau">`player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`</span>
+<span data-only="python">`player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`</span>
+<span data-only="go">`p.ReplaceAbility(index uint32, ability string, keep *bool) error`</span>
+
+Replaces the ability in slot 0 to 3. You can put an ultimate in any of these slots. The new ability starts untrained unless you pass `keep` to transfer training, upgrades, cooldown and charges from the old ability.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.trainAbility(slot: number): boolean`</span>
+<span data-only="luau">`player:trainAbility(slot: number): boolean`</span>
+<span data-only="python">`player.train_ability(slot: int) -> bool`</span>
+<span data-only="go">`p.TrainAbility(slot uint32) error`</span>
+
+Trains or upgrades the ability in the specified main slot. Learning it costs one ability unlock. Upgrading it costs ability points. A failed upgrade costs no points or unlocks.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.buyItem(item: string, imbue?: number, source?: number): boolean`</span>
+<span data-only="luau">`player:buyItem(item: string, imbue: number?, source: number?): boolean`</span>
+<span data-only="python">`player.buy_item(item: str, imbue: int | None = None, source: int | None = None) -> bool`</span>
+<span data-only="go">`p.BuyItem(item string, imbue, source *uint32) error`</span>
+
+Buys an item with the hero’s souls. The usual shop restrictions apply.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.giveItem(item: string, imbue?: number): boolean`</span>
+<span data-only="luau">`player:giveItem(item: string, imbue: number?): boolean`</span>
+<span data-only="python">`player.give_item(item: str, imbue: int | None = None) -> bool`</span>
+<span data-only="go">`p.GiveItem(item string, imbue *uint32) error`</span>
+
+Gives the hero an enabled item for free. If the hero already owns it, nothing changes.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.adjustAbilityPoints(points: number, unlocks: number): boolean`</span>
+<span data-only="luau">`player:adjustAbilityPoints(points: number, unlocks: number): boolean`</span>
+<span data-only="python">`player.adjust_ability_points(points: int, unlocks: int) -> bool`</span>
+<span data-only="go">`p.AdjustAbilityPoints(points, unlocks int32) error`</span>
+
+Gives or takes ability points and unlocks. Read the new totals from the hero.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityBarPresses`</span>
+<span data-only="luau">`ui.abilityBarPresses`</span>
+<span data-only="python">`ui.ability_bar_presses`</span>
+<span data-only="go">`ui.AbilityBarPresses`</span>
+
+Reports each click on a slot's icon or pips as `(player, slot)`.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`abilityDisplay`</span>
+<span data-only="luau">`ui.abilityDisplay`</span>
+<span data-only="python">`ui.ability_display`</span>
+<span data-only="go">`ui.AbilityDisplay`</span>
+
+Shows the viewer each row's abilities on the Tab screen and the ability bar, in place of the game's own display.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.setAbility(options: AbilityOptions): boolean`</span>
+<span data-only="luau">`player:setAbility(options: AbilityOptions): boolean`</span>
+<span data-only="python">`player.set_ability(options: AbilityOptions) -> bool`</span>
+<span data-only="go">`p.SetAbility(options *AbilityOptions) error`</span>
+
+Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`restoreHero(player: Player, snapshot: HeroSnapshot, done?: (error?: string) => void): boolean`</span>
+<span data-only="luau">`player:restoreHero(target: HeroTarget): boolean`</span>
+<span data-only="python">`player.restore_hero(target: HeroTarget) -> bool`</span>
+<span data-only="go">`p.RestoreHero(target *HeroTarget) error`</span>
+
+Gives a live hero a saved build, health and cooldowns over a few seconds. Each ability in the target specifies its definition ID and slot, so duplicate abilities are trained independently.
+
+</div>
+
+## Swapped abilities
+
+- The same ability definition can fill several main slots. Each copy is a
+  separate ability entity.
+- The game trains and upgrades the main abilities by slot. A player holds the
+  upgrade key and presses the slot's ability key. Training an untrained
+  replacement costs an ability unlock.
+- A hero change or `resetHero` restores the hero's own abilities, so apply the
+  swap again after either one.
+- `imbue` makes the item strengthen whatever ability the hero has in that
+  slot, including an ability that `replaceAbility` put there. If that ability
+  does not accept the item, the call fails without spending souls.
+
+## Cooldown length
+
+Set `cooldown` on `setAbility` to change how long the player has to wait
+between casts. For an ability with charges, this sets the recharge time.
+
+The
+value is in seconds. Use `0` to remove the cooldown or a negative value to
+restore the game's default.
+
+If the ability is already on cooldown, the current timer won't change. Use
+`cooldownEnd` to change when it expires.
+
+The override applies to that copy of the ability until the mod stops or
+reloads. Reapply it if the player changes heroes or you call
+`replaceAbility`.
+
+| Language   | Three-second cooldown                                                          |
+| ---------- | ------------------------------------------------------------------------------ |
+| TypeScript | `player.setAbility({ ability: name, cooldown: 3 })`                            |
+| Luau       | `player:setAbility({ ability = name, cooldown = 3 })`                          |
+| Python     | `player.set_ability(modlock.AbilityOptions(ability=name, cooldown=3))`         |
+| Go         | `p.SetAbility(&mod.AbilityOptions{Ability: name, Cooldown: proto.Float32(3)})` |
+
+Go's `Cooldown` is a `*float32`, so an option you do not set stays nil.
+`proto.Float32` comes from `google.golang.org/protobuf/proto`.
+
+## Commands for swapped abilities
+
+The game's built-in commands still look for the hero's original ability in
+each slot. If your mod replaces an ability, intercept these commands and
+call the corresponding function for the replacement.
+
+| Game command                               | Answer with    |
+| ------------------------------------------ | -------------- |
+| `upgrade_ability`, `trainorupgradeability` | `trainAbility` |
+| `buydependentitem`                         | `buyItem`      |
+
+## The ability bar
+
+Clicking a replaced ability on the game's ability bar does not trigger the
+stock command. `abilityBarPresses` reports those clicks so your mod can call
+`trainAbility`. Clicks on unreplaced abilities reach your mod through both
+paths. Clicks are delivered only while the mod holds the player's HUD, and stop
+when the player leaves or the session ends.
+
+The Tab screen and the ability bar draw each hero's standard abilities by slot,
+so a replaced ability shows as the one it replaced. `abilityDisplay(viewer,
+[{ player, abilities: [{ name, image, upgrades }] }])` draws the rows in the
+game's frame and pips, with the ability window over them. The call also draws
+the viewer's own row on the bar. Modlock matches each row to a Tab row by the
+player's name. When that fails, it matches by the hero's name, which is what a
+bot's row shows. When the viewer leaves or the session ends, the game's own
+display comes back.

@@ -1,0 +1,92 @@
+---
+title: Testing
+description: Try a mod in seconds without the game, and test a whole round in the game.
+---
+
+## In the sandbox
+
+If Deadlock isn't installed, `modlock dev` runs your mod in the sandbox. This
+is how you can test on macOS. The sandbox uses the server runtime and event
+limits, but it gives you only one simulated player with no hero. It also runs
+slow frames without throttling them, so [measure
+performance](/performance/measure) in the game.
+
+When you type `/hello` in the terminal and press Enter, the sandbox sends it as
+a chat message from the stand-in player. The terminal shows your mod's log and
+everything the mod sends to players. Calls that need the game, such as reading
+a hero's position, return nothing.
+
+Open `http://127.0.0.1:4322/` to preview that player's screens. Try the buttons, send chat commands or use a game screenshot as the backdrop. The preview also shows build progress, build errors and why the mod stopped.
+
+| Flag             | Does                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--sandbox`      | Uses the sandbox even where the game is installed.                                                                                                           |
+| `--preview-port` | Serves the page on another port, or turns it off with 0. When another program holds the port, the page takes a free one and the terminal prints its address. |
+
+In a Python mod, the sandbox also runs each terminal line that starts with `>`
+as Python inside the running mod, as the
+[Python](/languages/python#interactive-repl) page explains.
+
+## Without the game
+
+A test can call your handlers and game rules directly, with events it builds
+itself. Build each event with its type's `of()` helper, which defaults omitted fields to
+zero, empty strings, or empty lists—just as the host does.
+
+Tests written this
+way keep compiling when new Modlock releases add event fields, and handlers can
+read every field without null checks.
+
+<Samples>
+
+```ts
+import { Player, PlayerControllers } from 'modlock'
+
+const live = PlayerControllers.of({ player: Player.of(3), stream: 'live' })
+```
+
+```luau
+local live = modlock.PlayerControllers.of({ player = modlock.Player.new(3), stream = "live" })
+```
+
+```python
+live = modlock.PlayerControllers.of(player=modlock.Player(3), stream="live")
+```
+
+```go
+live := &mod.PlayerControllers{Player: 3, Stream: mod.ControllerStreamLive}
+```
+
+</Samples>
+
+In Go, a keyed struct literal already leaves the other fields at zero. You can
+test game rules that do not call into the game with plain `go test`, as the
+[`race`](https://github.com/paralin/modlock/tree/master/examples/race) example
+does.
+
+## In the game
+
+For a full round, build a test called a probe into your mod. For example,
+[the arena
+probe](https://github.com/paralin/modlock/blob/master/examples/arena/probe.ts)
+seats bots with `addBot`, plays a round, checks the result and logs PASS or
+FAIL before calling `serverCommand('quit')`. Start it with `modlock play --
+probe` from the example directory.
+
+In TypeScript, use `ProbeRun` for a test with several steps. On each frame,
+call `tick` with the time in seconds, the current step's label and a
+function that checks whether the step is complete. Return `true` to advance,
+`false` to wait another frame or an error string to fail the test.
+
+`ProbeRun` logs each step once and fails the test if it times out. Before
+quitting, it logs `<name> probe PASS` or `FAIL`.
+
+```ts
+const run = new ProbeRun('Duel', 120)
+onFrame((frame) => {
+  run.tick(frame.timeSeconds, 'two fighters', () => fighters() >= 2)
+})
+```
+
+A probe that seats a full server of bots also shows whether the mod keeps
+within its [frame budget](/performance/frame-budget).

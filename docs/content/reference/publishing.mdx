@@ -1,0 +1,68 @@
+---
+title: Publishing
+description: Release a mod for others to play.
+---
+
+`modlock publish` builds your mod and tests whether the host can load it. The module can import only Modlock and WASI functions. Startup and the first event must finish within the host's time limits.
+
+Choose a destination with `--to`. The default is `hyperline`.
+
+| `--to`      | Effect                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `hyperline` | The default. Upload the mod to [hyperline.gg](https://hyperline.gg).                             |
+| `archive`   | Write `SLUG-VERSION.zip` to `--out` containing the mod, `modlock.exe` and `Play.cmd` to run it on Windows. |
+| `github`    | Attach that zip to the GitHub release `SLUG-vVERSION`, creating the release if needed.           |
+
+## Publish to Hyperline
+
+Anyone can publish a mod. Your first upload grants you Creator access automatically.
+If you haven't signed in yet, Modlock opens your browser and saves the session
+for future uploads.
+
+Hyperline reviews each new mod before it goes Live. Updates skip this review.
+
+- Increment `version` in `mod.json` before each release. Hyperline accepts each version once.
+- Use `--notes` to show release notes on each game's page.
+- Use `--origin` to publish to another server that implements the Hyperline API.
+
+For GitHub releases, Modlock uses your existing [GitHub CLI](https://cli.github.com)
+sign-in and attaches the release notes to the release.
+
+Modlock preserves extra fields in the built `mod.json`, so a store can read
+its own metadata, such as a description.
+
+## Prereleases
+
+`--prerelease` publishes a version such as `0.2.0-pre.1` to hyperline.gg for the
+mod's testers only (see Your team below). Existing lobbies keep playing the
+current release. For each game in the mod, hyperline.gg creates a Draft copy
+running the prerelease (such as "Zombie Tag Prerelease"), and testers can invite
+others to join that Draft copy. A newer prerelease replaces the previous one.
+Promoting the Draft copy on hyperline.gg makes its prerelease build the current
+release without republishing.
+
+After the upload, `modlock publish` tells you where to play. If your mod
+includes code, players can try it on Hyperline's game servers right away.
+They'll need to wait for review before running it on their own PCs. Releases
+from trusted creators can run in both places immediately.
+
+`modlock publish` includes your mod's [layouts, models and sounds](/guides/client-content).
+
+## Your team
+
+Each mod on hyperline.gg has an owner, developers and testers, listed under
+Team on the mod's page.
+
+| Role      | Permissions                                                                                                        | Requirements   |
+| --------- | ------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Owner     | Everything a developer can do, plus transferring ownership to another developer. The mod's games credit the owner. | Creator access |
+| Developer | Publish releases, edit game status and pages, play Draft games, and add or remove developers and testers.          | Creator access |
+| Tester    | View and launch the mod's Draft games and prereleases, and invite others into them.                                | Sign-in only   |
+
+Whoever publishes first owns the mod. You can add anyone who has signed in to hyperline.gg.
+
+To get Creator access before your first upload, apply to publish mods on the [Creators page](https://hyperline.gg/creators).
+
+The owner cannot be removed. To transfer ownership, assign the new owner first,
+and the previous owner remains a developer. Hyperline is the owner of its
+official mods, so only administrators can transfer their ownership.

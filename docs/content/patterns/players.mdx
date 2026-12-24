@@ -1,0 +1,131 @@
+---
+title: List connected players
+description: Type /who to list ready players in chat.
+---
+
+<div className="api-pair">
+<div className="api-members">
+
+**Roster**
+
+<Only lang="ts">
+
+- `players(): Connection[]`
+
+</Only>
+
+<Only lang="luau">
+
+- `modlock.players(): { Connection }`
+
+</Only>
+
+<Only lang="python">
+
+- `modlock.players() -> list[Connection]`
+
+</Only>
+
+<Only lang="go">
+
+- `mod.Players() ([]*Connection, error)`
+
+</Only>
+
+One [Connection](/reference/game-types#connection) per occupied slot, in slot order. Slots reserved for disconnected players stay in the list.
+
+**Filter**
+
+<Only lang="ts">
+
+- `connection.ready && !connection.bot`
+
+</Only>
+
+<Only lang="luau">
+
+- `connection.ready and not connection.bot`
+
+</Only>
+
+<Only lang="python">
+
+- `connection.ready and not connection.bot`
+
+</Only>
+
+<Only lang="go">
+
+- `c.GetReady() && !c.GetBot()`
+
+</Only>
+
+Bots are always ready. Joining and away players are never ready.
+
+</div>
+
+<Samples>
+
+```ts
+import { command, players } from 'modlock'
+
+command('who', (player) => {
+  for (const connection of players()) {
+    if (connection.ready && !connection.bot) {
+      player.chat(connection.name)
+    }
+  }
+})
+```
+
+```luau
+local modlock = require("@modlock")
+
+modlock.command("who", function(player)
+    for _, c in modlock.players() do
+        if c.ready and not c.bot then
+            player:chat(c.name)
+        end
+    end
+end)
+```
+
+```python
+import modlock
+
+@modlock.command("who")
+def who(player: modlock.Player, args: str) -> None:
+    for c in modlock.players():
+        if c.ready and not c.bot:
+            player.chat(c.name)
+```
+
+```go
+package main
+
+import "github.com/paralin/modlock/mod"
+
+func init() {
+    mod.Command("who", func(p mod.Player, args string) {
+        connections, err := mod.Players()
+        if err != nil {
+            return
+        }
+        for _, c := range connections {
+            if c.GetReady() && !c.GetBot() {
+                _ = p.Chat(c.GetName())
+            }
+        }
+    })
+}
+
+func main() {}
+```
+
+</Samples>
+
+</div>
+
+Slots can change hands. Check the [connection generation](/reference/game-types#connection) before reusing saved state.
+
+[World Panel](https://github.com/paralin/modlock/blob/master/examples/world-panel/main.ts#L17-L20) uses this filter before placing a board beside each player.

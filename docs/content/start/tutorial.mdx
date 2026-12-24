@@ -1,0 +1,770 @@
+---
+title: Tutorial
+description: Build a small brawl with a countdown, a score, a HUD and a sign.
+---
+
+Start with the template from `modlock new` and build a small brawl with a
+countdown, a scoreboard on the heads-up display (HUD) and a sign in the arena.
+
+Run `modlock dev` to launch the server and the game. Leave them running as you
+work. Modlock reloads your changes whenever you save. For complete game modes
+you can play, see the [examples](/start/examples).
+
+Work in your mod's main file unless a step names another file. Add new imports
+alongside the ones you already have at the top. Append the rest of each
+snippet to the end of the file.
+
+## 1. Answer a command
+
+Add a `/roll` command that lets a player choose how many sides the die has.
+
+<Samples>
+
+```ts
+import { toast } from 'modlock'
+
+command('roll', (player, args) => {
+  const sides = Number(args) || 6
+  const roll = 1 + Math.floor(Math.random() * sides)
+  toast(player, `You rolled ${roll} out of ${sides}.`)
+})
+```
+
+```luau
+local ui = require("@modlock/ui")
+
+modlock.command("roll", function(player, args)
+	local sides = math.max(1, math.floor(tonumber(args) or 6))
+	local roll = math.random(1, sides)
+	ui.toast(player, `You rolled {roll} out of {sides}.`)
+end)
+```
+
+```python
+import random
+
+from modlock.ui import toast
+
+
+@modlock.command("roll")
+def roll(player: modlock.Player, args: str) -> None:
+    sides = int(args) if args.isdigit() and int(args) > 0 else 6
+    toast(player, f"You rolled {random.randint(1, sides)} out of {sides}.")
+```
+
+```go
+import (
+	"math/rand/v2"
+	"strconv"
+
+	"github.com/paralin/modlock/mod/ui"
+)
+
+func init() {
+	mod.Command("roll", func(p mod.Player, args string) {
+		sides, err := strconv.Atoi(args)
+		if err != nil || sides < 1 {
+			sides = 6
+		}
+		roll := 1 + rand.IntN(sides)
+		ui.Toast(p, "You rolled "+strconv.Itoa(roll)+" out of "+strconv.Itoa(sides)+".")
+	})
+}
+```
+
+</Samples>
+
+Save, then type `/roll 20` in the game's chat.
+
+A notice slides in at the lower left with your roll, and it fades after four seconds.
+
+`command` registers a handler for `/roll`. When you type `/roll 20`, the
+server passes the handler your player object and the text `20`. If the
+argument isn't a number, the handler rolls a six-sided die. It displays the
+result with `toast`, one of the [interface](/guides/interfaces) calls.
+
+## 2. Read the hero
+
+Now add a second command, `/where`, that tells you where your hero is standing and how much health it has.
+
+<Samples>
+
+```ts
+command('where', (player) => {
+  const pawn = player.pawn()
+  if (pawn === undefined || pawn.health <= 0) {
+    toast(player, 'You have no living hero.')
+    return
+  }
+  const { x, y } = pawn.position
+  toast(
+    player,
+    `You stand at ${x.toFixed(0)}, ${y.toFixed(0)} with ${pawn.health} health.`,
+  )
+})
+```
+
+```luau
+modlock.command("where", function(player)
+	local pawn = player:pawn()
+	if pawn == nil or pawn.health <= 0 then
+		player:chat("You have no living hero.")
+		return
+	end
+	local x, y = math.round(pawn.position.x), math.round(pawn.position.y)
+	player:chat(`You stand at {x}, {y} with {pawn.health} health.`)
+end)
+```
+
+```python
+@modlock.command("where")
+def where(player: modlock.Player, args: str) -> None:
+    pawn = player.pawn()
+    if pawn is None or pawn.health <= 0:
+        player.chat("You have no living hero.")
+        return
+    x, y = pawn.position.x, pawn.position.y
+    player.chat(f"You stand at {x:.0f}, {y:.0f} with {pawn.health} health.")
+```
+
+```go
+import "fmt"
+
+func init() {
+	mod.Command("where", func(p mod.Player, args string) {
+		pawn, err := p.Pawn()
+		if err != nil || pawn == nil || pawn.GetHealth() <= 0 {
+			_ = p.Chat("You have no living hero.")
+			return
+		}
+		at := pawn.GetPosition()
+		_ = p.Chat(fmt.Sprintf("You stand at %.0f, %.0f with %d health.",
+			at.GetX(), at.GetY(), pawn.GetHealth()))
+	})
+}
+```
+
+</Samples>
+
+Type `/where` once your hero has spawned. The TypeScript sample answers in a notice, as `/roll` does, and the Luau, Python and Go samples answer with a line in your chat. Before your hero spawns, or while it is dead, the answer is "You have no living hero."
+
+A pawn represents the player's hero in the current frame. It gives you the
+hero's health, team, position, aim direction and souls. Before reading the
+position, check that `pawn()` returned a hero and that the hero has health
+left. There's no pawn before spawn, and a dead hero has zero health.
+
+## 3. Count down with a timer
+
+Add a five-second countdown. When a player types `/start`, freeze every hero
+until the countdown ends.
+
+<Samples>
+
+```ts
+import { after, players } from 'modlock'
+
+let live = false
+
+command('start', () => {
+  for (const { player } of players()) {
+    player.freeze(true)
+  }
+  after(5, () => {
+    live = true
+    for (const { player } of players()) {
+      player.freeze(false)
+      player.announce('Fight!', 'The round is live.')
+    }
+  })
+})
+```
+
+```luau
+local live = false
+
+modlock.command("start", function()
+	for _, connection in modlock.players() do
+		connection.player:freeze(true)
+	end
+	modlock.after(5, function()
+		live = true
+		for _, connection in modlock.players() do
+			connection.player:freeze(false)
+			connection.player:announce("Fight!", "The round is live.")
+		end
+	end)
+end)
+```
+
+```python
+live = False
+
+
+@modlock.command("start")
+def countdown(player: modlock.Player, args: str) -> None:
+    for connection in modlock.players():
+        connection.player.freeze(True)
+
+    def go() -> None:
+        global live
+        live = True
+        for connection in modlock.players():
+            connection.player.freeze(False)
+            connection.player.announce("Fight!", "The round is live.")
+
+    modlock.after(5, go)
+```
+
+```go
+var live bool
+
+func init() {
+	mod.Command("start", func(mod.Player, string) {
+		connections, _ := mod.Players()
+		for _, c := range connections {
+			_ = mod.PlayerOf(c.GetPlayer()).Freeze(nil)
+		}
+		mod.After(5*time.Second, func() {
+			live = true
+			released := false
+			connections, _ := mod.Players()
+			for _, c := range connections {
+				p := mod.PlayerOf(c.GetPlayer())
+				_ = p.Freeze(&released)
+				_ = p.Announce("Fight!", "The round is live.")
+			}
+		})
+	})
+}
+```
+
+</Samples>
+
+Type `/start` and try to move. Your hero should stay frozen for five
+seconds. You can move again when the “Fight!” announcement appears with
+the message “The round is live.”
+
+The countdown applies to bots too, because `players()` returns both players
+and bots. The mod calls `freeze` on each hero and schedules a single callback
+with `after`.
+
+Try pausing the game halfway through the countdown. The timer uses game
+time, so it pauses too.
+
+When the five seconds are up, the callback sets
+`live`, unfreezes the heroes and announces the round. You'll use `live` in
+the next step.
+
+See [Timers](/guides/timers) for repeating timers and sequences.
+
+## 4. Decide the fights
+
+Use `live` to decide when hits should count. Block damage until the countdown
+ends, then award a point each time one player defeats another.
+
+<Samples>
+
+```ts
+import { onDamage, onKill, type Player } from 'modlock'
+
+const defeats = new Map<Player, number>()
+
+// Nobody gets hurt until the round is live.
+onDamage(() => (live ? undefined : { block: true }))
+
+// A hero's defeat scores for the player who landed the killing hit.
+onKill((kill) => {
+  const scorer = kill.attackerPlayer
+  const victim = kill.victimPlayer
+  if (victim.slot < 0 || scorer.slot < 0 || scorer === victim) {
+    return
+  }
+  defeats.set(scorer, (defeats.get(scorer) ?? 0) + 1)
+})
+```
+
+```luau
+local defeats: { [modlock.Player]: number } = {}
+
+-- Nobody gets hurt until the round is live.
+modlock.onDamage(function(hit)
+	if live then
+		return nil
+	end
+	return { block = true }
+end)
+
+-- A hero's defeat scores for the player who landed the killing hit.
+modlock.onKill(function(kill)
+	local scorer, victim = kill.attackerPlayer, kill.victimPlayer
+	if victim.slot < 0 or scorer.slot < 0 or scorer == victim then
+		return
+	end
+	defeats[scorer] = (defeats[scorer] or 0) + 1
+end)
+```
+
+```python
+defeats: dict[modlock.Player, int] = {}
+
+
+# Nobody gets hurt until the round is live.
+@modlock.on_damage
+def guard(hit: modlock.DamageEvent) -> modlock.DamageResult | None:
+    return None if live else modlock.DamageResult(block=True)
+
+
+# A hero's defeat scores for the player who landed the killing hit.
+@modlock.on_kill
+def scored(kill: modlock.KillEvent) -> None:
+    scorer, victim = kill.attacker_player, kill.victim_player
+    if victim.slot < 0 or scorer.slot < 0 or scorer is victim:
+        return
+    defeats[scorer] = defeats.get(scorer, 0) + 1
+```
+
+```go
+var defeats = map[mod.Player]int{}
+
+func init() {
+	// Nobody gets hurt until the round is live.
+	mod.OnDamage(func(hit *mod.DamageEvent) *mod.DamageResult {
+		if live {
+			return nil
+		}
+		block := true
+		return &mod.DamageResult{Block: &block}
+	})
+
+	// A hero's defeat scores for the player who landed the killing hit.
+	mod.OnKill(func(kill *mod.KillEvent) {
+		scorer, victim := mod.PlayerOf(kill.GetAttackerPlayer()), mod.PlayerOf(kill.GetVictimPlayer())
+		if victim.Slot() < 0 || scorer.Slot() < 0 || scorer == victim {
+			return
+		}
+		defeats[scorer]++
+	})
+}
+```
+
+</Samples>
+
+Try hitting a bot or a friend's hero before you type `/start`. The hit should
+do no damage. Try again after “Fight!” appears. Hits now deal damage, and each
+kill updates `defeats`. In the next step you'll display those scores.
+
+The game calls the damage handler before applying a hit. That's why you can
+block damage while `live` is false.
+
+After a lethal hit on a hero or unit, the game calls the kill handler before
+the next frame, passing both the attacker and the victim. The example awards a
+point only when both have non-negative slots and are different. A slot of `-1`
+means a non-player unit or an environmental hazard was involved. If a hero dies
+from their own damage, the attacker and victim are the same.
+
+The `defeats` map uses `Player` as its key, so if someone takes another
+player's slot, their score will start at zero. The previous player's score
+will remain in the map until you remove it.
+
+If players frequently join and leave, you can delete each player's score in
+the leave handler. The player will still be in the player list when the
+handler runs.
+
+To see who develops or tests the mod, check [`roles`](/guides/players#roles)
+on the connections you get from `players()`.
+
+## 5. Show a HUD
+
+Show each player their score in the upper right corner of the screen. Create a
+HUD module next to the main file. Name it `hud.tsx`, `hud.luau` or `hud.py`.
+In Go, put `hud.go` in the same package.
+
+<Samples>
+
+```tsx
+import { type Player, show } from 'modlock'
+
+export function drawScore(player: Player, defeats: number): void {
+  show(player, <Score defeats={defeats} />)
+}
+
+function Score(props: { defeats: number }) {
+  return (
+    <panel
+      style={{
+        horizontalAlign: 'right',
+        verticalAlign: 'top',
+        margin: [80, 24],
+        padding: 10,
+        background: '#101820d0',
+        borderRadius: 6,
+      }}
+    >
+      <label style={{ fontSize: 24, bold: true }}>
+        {props.defeats} defeats
+      </label>
+    </panel>
+  )
+}
+```
+
+```luau
+local modlock = require("@modlock")
+local ui = require("@modlock/ui")
+
+local hud = {}
+
+function hud.drawScore(player: modlock.Player, defeats: number)
+	ui.show(player, ui.panel {
+		style = {
+			horizontalAlign = "right",
+			verticalAlign = "top",
+			margin = { 80, 24 },
+			padding = 10,
+			background = "#101820d0",
+			borderRadius = 6,
+		},
+		ui.label { style = { fontSize = 24, bold = true }, `{defeats} defeats` },
+	})
+end
+
+return hud
+```
+
+```python
+import modlock
+from modlock.ui import label, panel, show
+
+
+def draw_score(player: modlock.Player, defeats: int) -> None:
+    show(player, panel(style={
+        "horizontal_align": "right",
+        "vertical_align": "top",
+        "margin": (80, 24),
+        "padding": 10,
+        "background": "#101820d0",
+        "border_radius": 6,
+    })[
+        label(style={"font_size": 24, "bold": True})[f"{defeats} defeats"],
+    ])
+```
+
+```go
+package main
+
+import (
+	"strconv"
+
+	"github.com/paralin/modlock/mod"
+	"github.com/paralin/modlock/mod/ui"
+)
+
+func drawScore(p mod.Player, defeats int) {
+	ui.Show(p, ui.Panel{
+		Style: ui.Style{
+			HorizontalAlign: ui.Right,
+			VerticalAlign:   ui.Top,
+			Margin:          ui.Edges{80, 24},
+			Padding:         ui.Edges{10},
+			Background:      "#101820d0",
+			BorderRadius:    6,
+		},
+		Children: ui.Label{
+			Style: ui.Style{FontSize: 24, Bold: true},
+			Text:  strconv.Itoa(defeats) + " defeats",
+		},
+	})
+}
+```
+
+</Samples>
+
+Draw the HUD each frame in the main module.
+
+<Samples>
+
+```ts
+import { onFrame } from 'modlock'
+import { drawScore } from './hud'
+
+onFrame(() => {
+  for (const { player } of players()) {
+    drawScore(player, defeats.get(player) ?? 0)
+  }
+})
+```
+
+```luau
+local hud = require("./hud")
+
+modlock.onFrame(function()
+	for _, connection in modlock.players() do
+		hud.drawScore(connection.player, defeats[connection.player] or 0)
+	end
+end)
+```
+
+```python
+import hud
+
+
+@modlock.on_frame
+def draw(frame: modlock.FrameEvent) -> None:
+    for connection in modlock.players():
+        hud.draw_score(connection.player, defeats.get(connection.player, 0))
+```
+
+```go
+func init() {
+	mod.OnFrame(func(*mod.FrameEvent) {
+		connections, _ := mod.Players()
+		for _, c := range connections {
+			p := mod.PlayerOf(c.GetPlayer())
+			drawScore(p, defeats[p])
+		}
+	})
+}
+```
+
+</Samples>
+
+Each player now sees a panel in the top right corner that reads "0 defeats". The number goes up each time they defeat a hero after `/start`.
+
+The scoreboard needs just two elements, a panel and a label inside it. The
+panel sets the position and the label displays the score. In TypeScript,
+write them as JSX in a `.tsx` file. In the other languages, use the `ui`
+library.
+
+On each frame, the handler reads each player's score from `defeats` and
+calls `drawScore`, which passes the panel to `show`. Although the panel is
+drawn every frame, `show` compares it with the last version sent to that
+player. If only the label has changed, only the label will be sent.
+
+If you add a button, its `onPress` handler receives the player who clicked it.
+
+[Interfaces](/guides/interfaces) lists every element and style.
+
+## 6. Place things in the world
+
+So far, everything the mod shows is on the player's screen. Now put something in the arena itself. The `/sign` command places a line of text above your hero.
+
+<Samples>
+
+```ts
+import { createText, onWorld, type WorldObject } from 'modlock'
+
+let sign: WorldObject | undefined
+
+// A new world has removed the sign.
+onWorld(() => {
+  sign = undefined
+})
+
+command('sign', (player, args) => {
+  const pawn = player.pawn()
+  if (pawn === undefined) {
+    return
+  }
+  const { x, y, z } = pawn.position
+  sign?.remove()
+  sign = createText({
+    text: args || 'Hello!',
+    position: { x, y, z: z + 120 },
+    faceCamera: true,
+  })
+})
+```
+
+```luau
+local sign: modlock.WorldObject? = nil
+
+-- A new world has removed the sign.
+modlock.onWorld(function()
+	sign = nil
+end)
+
+modlock.command("sign", function(player, args)
+	local pawn = player:pawn()
+	if pawn == nil then
+		return
+	end
+	if sign then
+		sign:remove()
+	end
+	local at = pawn.position
+	sign = modlock.createText({
+		text = if args ~= "" then args else "Hello!",
+		position = { x = at.x, y = at.y, z = at.z + 120 },
+		faceCamera = true,
+	})
+end)
+```
+
+```python
+sign: modlock.WorldObject | None = None
+
+
+# A new world has removed the sign.
+@modlock.on_world
+def forget(map_name: str) -> None:
+    global sign
+    sign = None
+
+
+@modlock.command("sign")
+def place(player: modlock.Player, args: str) -> None:
+    global sign
+    pawn = player.pawn()
+    if pawn is None:
+        return
+    if sign is not None:
+        sign.remove()
+    at = pawn.position
+    sign = modlock.create_text(
+        modlock.TextOptions(
+            text=args or "Hello!",
+            position=modlock.Vector(at.x, at.y, at.z + 120),
+            face_camera=True,
+        )
+    )
+```
+
+```go
+var sign *mod.WorldObject
+
+func init() {
+	// A new world has removed the sign.
+	mod.OnWorld(func(string) { sign = nil })
+
+	mod.Command("sign", func(p mod.Player, args string) {
+		pawn, err := p.Pawn()
+		if err != nil || pawn == nil {
+			return
+		}
+		if sign != nil {
+			_ = sign.Remove()
+		}
+		if args == "" {
+			args = "Hello!"
+		}
+		at, faceCamera := pawn.GetPosition(), true
+		text, err := mod.CreateText(&mod.TextOptions{
+			Text:       args,
+			Position:   &mod.Vector{X: at.GetX(), Y: at.GetY(), Z: at.GetZ() + 120},
+			FaceCamera: &faceCamera,
+		})
+		if err == nil {
+			sign = &text
+		}
+	})
+}
+```
+
+</Samples>
+
+Type `/sign Meet here` once your hero has spawned. The words float in white 120 units above where you stood and turn to face whoever looks at them. Type `/sign` again somewhere else, and the old sign disappears and the new one appears where you stand.
+
+`createText` returns a `WorldObject` handle. You can use it to move, update or
+remove the text. Store the handle in `sign` so the next `/sign` command can
+remove the previous sign before placing a new one.
+
+Loading a map removes all world objects. Clear the handle in `onWorld` so the
+next command won't try to remove a sign that no longer exists.
+
+You can also place props and effects. Precache models and effects at mod
+startup so the engine can load them with the map. See [The
+world](/guides/world) for models, effects and fog.
+
+## 7. Let players choose, and keep score
+
+Let players choose which corner displays their score and keep a running total
+of their kills across matches. Store the corner as a player setting and the
+total as a metric. Declare both in `mod.json` under `settings` and `metrics`.
+
+```json
+"settings": [
+  {
+    "key": "corner",
+    "label": "Score corner",
+    "kind": "KIND_CHOICE",
+    "choices": [
+      { "value": "right", "label": "Top right" },
+      { "value": "left", "label": "Top left" }
+    ]
+  }
+],
+"metrics": [{ "name": "brawl.defeats", "kind": "KIND_COUNT" }]
+```
+
+Read the player's setting in `drawScore` and use `corner` as the panel's horizontal alignment. Add to the metric in the kill handler after the line that updates `defeats`.
+
+<Samples>
+
+```ts
+const corner = player.setting('corner') === 'left' ? 'left' : 'right'
+scorer.addMetric('brawl.defeats', 1)
+```
+
+```luau
+local corner = if player:setting("corner") == "left" then "left" else "right"
+scorer:addMetric("brawl.defeats", 1)
+```
+
+```python
+corner = "left" if player.setting("corner") == "left" else "right"
+scorer.add_metric("brawl.defeats", 1)
+```
+
+```go
+var corner ui.Align = ui.Right
+if choice, _ := p.Setting("corner"); choice == "left" {
+	corner = ui.Left
+}
+_ = scorer.AddMetric("brawl.defeats", 1, nil)
+```
+
+</Samples>
+
+Choose “Top left” and check that your score moves. Other players keep their
+own layout. If a player hasn't chosen a corner, `setting` returns the default,
+“Top right”. Each kill now increments the player's `brawl.defeats` metric too.
+
+To compare scores across players, use a board. For example, you could rank
+players by their fastest time on each course. [Settings, metrics and
+boards](/guides/data) explains how to declare a board and submit scores.
+
+## 8. Split it into modules
+
+As the mod grows, split the commands, event handlers and round state into
+separate modules. In TypeScript, use `main.ts` to register the handlers and
+give them a single object that manages the round. `modlock build` bundles and
+type-checks every module that `main.ts` imports.
+
+```ts
+import { command, onDamage, onFrame, onStart, onWorld } from 'modlock'
+
+import { drawScoreboards } from './hud'
+import { Match } from './match'
+
+const match = new Match()
+
+onStart(() => match.start())
+onWorld(() => match.world())
+onDamage((hit) => match.damage(hit))
+onFrame((frame) => {
+  match.frame(frame.timeSeconds)
+  drawScoreboards(match)
+})
+command('ready', (player) => match.ready(player))
+```
+
+[`examples/arena`](https://github.com/paralin/modlock/tree/master/examples/arena) is laid out this way.
+
+Keep each handler fast. If an event handler takes more than 500 ms of CPU time, players see a warning. If it exceeds five seconds, the server halts the mod until a player runs `/restartmod` or a hot reload replaces it. [Slow and stopped mods](/guides/reloads#slow-and-stopped-mods) explains both limits.
+
+## 9. Test a whole round
+
+Last, test a whole round without a second person. Your mod can add bots, play
+the round against them and log PASS or FAIL, as
+[Testing](/guides/testing#in-the-game) shows. When the mode plays well,
+[publish it](/reference/publishing).

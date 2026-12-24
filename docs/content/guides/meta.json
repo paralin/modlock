@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "events",
+    "players",
+    "damage",
+    "interfaces",
+    "world",
+    "timers",
+    "abilities",
+    "input",
+    "toolkit",
+    "testing",
+    "reloads",
+    "data",
+    "console",
+    "entities",
+    "layouts",
+    "client-content",
+    "files",
+    "localization",
+    "camera",
+    "controllers"
+  ]
+}

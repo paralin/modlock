@@ -1,0 +1,247 @@
+---
+title: A rotation mode
+description: Rotate players through matches and balance the teams.
+---
+
+In a 1v1 duel ring or a 2v2 arena, only a few players can fight at once. Keep
+everyone else in a queue in the stands. After each match, move the fighters to
+the back of the queue and bring in the next group. The TypeScript library
+provides helpers for each step.
+
+| Piece                          | Call                                        |
+| ------------------------------ | ------------------------------------------- |
+| Active players                 | `Cast`                                      |
+| Per-session player records     | `Standings`, `Standing`                     |
+| Waiting in the stands          | `holdBystander`, `playCamera`, `curve.hold` |
+| Matchmaking and team balancing | `nextMatch`, `afterMatch`                   |
+| Hero rotation                  | `leastUsed`                                 |
+| Elo settlement                 | `settle`, `ratingChange`                    |
+| Leaderboard UI                 | `leaderboard`, `Roster`                     |
+| Orphaned hero cleanup          | `Strays`                                    |
+
+The rotation helpers are available only in TypeScript. Import them from
+`modlock/kit` (along with `holdBystander` and `Strays`), and import `Cast`,
+`playCamera`, `curve`, and `Roster` from `modlock`.
+
+Each rotation function is
+pure. Your mod owns the queue and standings, and `js/test/rotation.test.ts`
+exercises a full session without a running game server.
+
+## The line and the standings
+
+Keep the queue in an array called `line`. Add your own entrant objects in
+the order players arrive.
+
+Track results separately in a single `Standings` object. Each Steam ID has a
+`Standing` with the player's match count, rating, wins, losses and current
+win streak for this session.
+
+- A player who leaves and rejoins keeps their record and place.
+- `standings.join` creates the standing at `startingRating`. Then it raises the
+  player's matches played to the fewest that anyone present has played. Because
+  `nextMatch` picks the players with the fewest matches played, arriving late,
+  or leaving to skip a turn, never moves a player ahead of those who were
+  waiting.
+- The `Standings` constructor takes a function that returns your own extra
+  fields, and it adds them to each new standing, such as a count of the matches
+  played as each hero.
+
+This sample keeps the line and the standings.
+
+```ts
+import { Cast } from 'modlock'
+import { Standings } from 'modlock/kit'
+
+const standings = new Standings(() => ({ heroes: [0, 0] }))
+let line: Entrant[] = []
+
+const cast = new Cast({
+  join: ({ player, name, steamId }) => {
+    const standing = standings.join(
+      steamId,
+      line.map((each) => each.standing),
+    )
+    const entrant = { player, name, standing }
+    line.push(entrant)
+    return entrant
+  },
+  leave: (entrant) => {
+    line = line.filter((each) => each !== entrant)
+  },
+})
+```
+
+## The stands
+
+Players can watch from the stands while they wait for a match. Call
+`holdBystander(pawn)` when a player takes a seat and `holdBystander(pawn,
+false)` before they fight. While the hold is active, the hero can't move, shoot, cast or zoom.
+Neither team's abilities can target the hero. Bullets and melee attacks
+pass over them, and displacement effects can't pull them out of their seat.
+
+Teleport the hero to its seat, facing the ring. Then call `playCamera` with a
+`target` track at the ring's center, which is the point the camera turns
+around, and a long `distance` track. The player circles that view with the
+mouse. Each track snaps back when its curve ends, so give each curve a duration
+longer than any wait. Clear the context when the player leaves the stands.
+
+```ts
+import {
+  type Angles,
+  curve,
+  playCamera,
+  type Player,
+  type Vector,
+} from 'modlock'
+import { holdBystander } from 'modlock/kit'
+
+const context = 'arena.stands'
+
+function seat(
+  player: Player,
+  pawn: number,
+  position: Vector,
+  facing: Angles,
+): boolean {
+  player.teleport(position, facing)
+  holdBystander(pawn)
+  player.clearCamera(context)
+  const move = playCamera(player, {
+    context,
+    priority: 4,
+    tracks: {
+      target: curve.hold({ x: 0, y: 0, z: 60 }, 3600),
+      distance: curve.hold(1400, 3600),
+      verticalOffset: curve.hold(0, 3600),
+      horizontalOffset: curve.hold(0, 3600),
+    },
+  })
+  return move !== undefined
+}
+
+function unseat(player: Player, pawn: number): void {
+  holdBystander(pawn, false)
+  player.clearCamera(context)
+}
+```
+
+If the player has no active pawn yet, `playCamera` returns `undefined`. Retry
+`seat` on each frame until it returns `true`. Only then should you mark the
+seat as occupied.
+
+Bystanders can still die from falls or other environmental damage.
+
+When that
+happens, respawn them and assign their seats again.
+
+## The next match
+
+When it is time for the next fight, `nextMatch(line, size, standing)` selects
+and balances the fighters, where `standing` returns each entrant's standing. It
+works in two steps.
+
+1. It takes the `2 * size` players with the fewest matches played, breaking ties
+   by queue order.
+2. It assigns them to teams by rating in snake order to keep team ratings close.
+   From the highest rating down, the players go to the first team, the second,
+   the second, and the first. In a 2v2, the highest-rated player pairs with the
+   lowest-rated against the middle two.
+
+If fewer than `2 * size` players are available, `nextMatch` returns `undefined`
+so your HUD can show a waiting state.
+
+```ts
+const sides = nextMatch(line, size, (each) => each.standing)
+if (sides) {
+  for (const fighter of sides.flat()) {
+    fighter.standing.played++
+  }
+}
+```
+
+Increment `played` when the match starts rather than when it ends, so a
+fighter who disconnects mid-match still moves to the back of the line.
+
+## An even share of heroes
+
+To give players roughly equal time on each hero, track how many matches each
+player has played with each hero. Store the counts in the player's standing,
+as in the `heroes` array in the first example.
+
+`leastUsed(counts, prefer)` returns the index of the least played hero. It
+uses `prefer` to break a tie. Give the two sides different preferences so they
+can start with different heroes.
+
+```ts
+const choice = leastUsed(fighter.standing.heroes, side === 0 ? 0 : 1)
+fighter.standing.heroes[choice]++
+```
+
+## The result
+
+When the fight ends, record the result and send the fighters to the back of the
+line.
+
+| Call                       | Does                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `settle(winners, losers)`  | Moves both sides' ratings by the Elo step between their averages (larger for an upset), updates wins, losses and streaks, and returns the change for banners like `+16`. |
+| `ratingChange`             | The same step alone.                                                                                                                                                    |
+| `step` option              | Replaces `ratingStep` (32) for matches that should count more or less.                                                                                                  |
+| `afterMatch(line, fought)` | Sends the fighters to the back of the line, everyone else keeping their order.                                                                                          |
+
+```ts
+const change = settle(
+  winners.map((each) => each.standing),
+  losers.map((each) => each.standing),
+)
+line = afterMatch(line, [...winners, ...losers])
+```
+
+## The leaderboard
+
+Pass `standing` to `leaderboard(players, standing, rows, viewer)` to rank players by wins, then by rating. If the viewer falls outside the top `rows`, the last row shows their own score.
+
+`Roster` shows each player's hero, avatar and `activity`. Use `groups` to
+add headings for teams. As players join, the rows shrink and then split into
+columns to fit between `top` and `bottom`.
+
+To place another panel just below the roster, pass the same props to
+`rosterBottom` and use the position it returns.
+
+```ts
+const rows = leaderboard(line, (each) => each.standing, 8, viewer)
+show(
+  viewer.player,
+  Roster({
+    rows: rows.map((each) => ({
+      name: each.name,
+      self: each === viewer,
+      hero: each.hero,
+      steamId: each.steamId,
+      activity: `${each.standing.wins}-${each.standing.losses} · ${each.standing.rating}`,
+    })),
+  }),
+)
+```
+
+## Heroes left behind
+
+After a hero swap or a trip to spectator mode and back, the old hero can
+keep respawning without a player. Check whether a player's controller still
+points to the hero. A spectator can still own a hero this way.
+
+If no controller points to the hero for `strayGraceSeconds`, `Strays` kills
+the hero and permanently prevents it from respawning. Create one `Strays`
+instance and call `sweep(now)` each frame. It checks once a second, listing
+entities once and reading two fields per hero.
+
+```ts
+import { onFrame } from 'modlock'
+import { Strays } from 'modlock/kit'
+
+const strays = new Strays()
+onFrame(({ timeSeconds }) => strays.sweep(timeSeconds))
+```
+
+The sweep leaves a stray's abilities in place, because killing a live hero's
+ability entities has crashed the server.

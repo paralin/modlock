@@ -1,0 +1,223 @@
+---
+title: Layouts
+description: Load a custom shop panel, pass it data and share styles across your interface.
+---
+
+If your shop has its own client script, put the shop panel and its script
+in your mod's content addon. Only a layout can run code in the player's
+game. To open the shop with the current inventory, include
+`<layout src="shop.xml" data={stock} />` in your interface.
+
+The [shop script](#pass-data-to-a-layout) can then use `Modlock.data` to
+redraw the panel whenever the inventory changes. If you see an empty
+panel, check the game console. The game logs a warning if it hasn't
+mounted the addon's content.
+
+## Preview a layout
+
+The `modlock dev` preview uses the latest build of your mod. It renders
+the panels, inline styles and style sheets and supports scripts, snippets,
+tooltips and dragging. You can use the game's `@define` names from
+`citadel_base_styles.css`, such as `sans` and `goldColor`, in your styles.
+
+To preview a layout on its own, open `/layout/<mod>/<path>` on the preview
+server. Use your mod's slug or full addon name for `<mod>` and the layout's
+in-game path for `<path>`.
+
+## Style sheets
+
+To use `content/styles/hud.css` across all of your mod's interfaces, call
+`sheet('hud.css')`. In TypeScript, `import './content/styles/hud.css'`
+compiles to the same call. The build rejects sheets outside
+`content/styles/`.
+
+Use `class="board gold"` to apply both classes to an element. Changing the
+`class` attribute triggers any transitions defined in the sheet. If two
+sheets set the same property, the later sheet wins. An inline style
+overrides both.
+
+For each style sheet, the build generates a layout that loads just that sheet.
+The game loads this layout into the root panel, so style sheets work wherever
+layouts do.
+
+If the host supplies no `Layouts`, the interface renders without the sheets.
+If a sheet fails to load, the game logs the failure and still draws the
+interface.
+
+## Pass data to a layout
+
+For a value that only one layout needs, use the `data` prop on `<layout>`.
+If several layouts show the same score, call `route(player, 'scores',
+scores)` once.
+
+Every layout your mod shows that player can then read
+`scores`.
+
+Modlock sends values as JSON and updates the layout only when the value
+changes. To remove a route, call `route(player, name, undefined)`. In Go,
+`ui.Route` takes JSON text, and an empty string removes the route.
+
+In `<scripts>`, load `scripts/modlock/layout.js` before your script. Register one handler per value.
+
+```xml
+<scripts>
+  <include src="file://{resources}/scripts/modlock/layout.js" />
+  <include src="file://{resources}/scripts/{addon}/shop.js" />
+</scripts>
+```
+
+```js
+Modlock.data((stock) => drawShop(stock))
+Modlock.route('scores', (scores) => drawScores(scores))
+```
+
+Each handler runs at once with the current value, and again after each change.
+Until the mod sends a value, the handler gets `undefined`.
+
+When your mod sends a new value, the renderer writes it to an attribute of the
+layout's panel the next time it draws the screen. The attribute is
+`modlock_data` for the element's `data`, or `modlock_route_<name>` for a route.
+After a draw that changed any of these, the renderer plays the sound event
+`modlock_data_changed`.
+
+It uses a sound because the game does not deliver a
+custom event to a script, but it delivers `PlaySoundEffect` to every script. No
+sound has that name, so nothing plays. The library receives the event, rereads
+each attribute, and calls the handler for each changed value.
+
+`Modlock.onUnload(() => ...)` runs its handler once, when the renderer starts to
+remove or replace the layout's panel, reloads the tree, or releases the screen
+as the player leaves. In that handler, the layout's script can cancel scheduled
+timers, drop event handlers, or undo changes outside its panel. Do the cleanup
+synchronously, because the game deletes the panel on the next frame (or after
+its exit transition). A handler registered after the unload runs at once, and no
+`data` or `route` handler runs after the unload. After the renderer releases a
+layout's screen, the layout loads afresh on the next draw. Its script starts
+again from the top, so it should set up everything it needs there.
+
+The layout's script sends an action and its JSON payload back to the mod with
+`Modlock.press('buy', { item: 'boots' })`. Your mod's `onAction` handler
+receives them along with the authenticated player who sent them.
+
+```tsx
+<layout
+  src="shop.xml"
+  data={stock}
+  onAction={(player, action, payload) => buy(player, action, payload)}
+/>
+```
+
+A press runs the console command `modlockaction <mod> <node> <action>
+[payload]` in the player's game, with the payload's UTF-8 in unpadded
+base64url. The server checks the press against the player who sent it and that
+player's tree, and it takes a press only while that player's tree shows the
+layout.
+
+The action must be one to 64 letters, digits, `_`, `-` and `.`, and
+the payload must be at most 180 bytes of UTF-8. Each player gets a burst of 8
+presses, which refills at 4 a second. Once the mod stops, the server accepts no
+presses.
+
+`press` returns `false` and logs an error if the action is invalid, the payload
+exceeds 180 bytes, or the renderer did not register the layout. When the server
+rejects a press, it logs it. A layout can still run its own console commands.
+
+The sandbox renders panels but skips scripts in both `modlock dev` and `modlock play`. Test clicks in the game.
+
+## Bind named panels
+
+If you just need to update a price or handle a click on a Buy button, you
+can do that without writing a layout script. Use `bindings` to match each
+panel's `id` to the properties you want to change or the `onPress` handler
+you want to run. The layout file can still supply the fonts, artwork and
+localized text.
+
+- `text` replaces a label's words, and `token` with `variables` replaces them
+  with the game's text in the player's language, as a `<label>`'s `token` and
+  `variables` do.
+- `visible` shows or hides the panel.
+- `class` adds classes from the layout's sheets, separated by spaces.
+- `style` sets the panel's inline style.
+- `src` sets an image's picture from the game's content, as an `<image>`'s
+  `src` does.
+
+```tsx
+<layout
+  src="shop.xml"
+  bindings={{
+    price: { token: '#shop_price', variables: { gold: cost } },
+    sold_out: { visible: stock === 0 },
+    icon: { src: 'file://{images}/hud/gold.png', class: 'glow' },
+    buy: { onPress: (player) => buy(player) },
+  }}
+/>
+```
+
+Python's `layout(bindings={"buy": {"on_press": buy}})`, Luau's `bindings = {
+buy = { onPress = buy } }` and Go's `Layout.Bindings` take the same map.
+
+A property that a binding leaves unset keeps the layout's own value. When the
+mod stops setting a property, the property reverts to the layout's original
+value. Text, visibility, inline style and the classes a binding adds revert in
+this way, but the classes written in the layout file stay. `src` is the exception. The game cannot read an image path back, so the last
+image set by a binding persists until the layout reloads.
+
+When the layout loads, the renderer looks up the panels inside it and applies
+their bindings. On subsequent draws it applies only the changes.
+
+Scripts can create panels after a layout loads. The renderer retries missing panels after the script reads the draw data. If the script rebuilt the panels, the renderer repeats the full lookup and reapplies all bindings.
+
+If a panel `id` doesn't match, the renderer logs one line in the game console.
+The other bindings still work.
+
+Pressing a bound panel triggers the layout's action with the panel's `id` and no
+payload. When a layout has any `bindings`, the server accepts presses only from
+bound panels with `onPress`, rejecting `Modlock.press` calls from scripts and
+presses from unbound panels. A layout has at most 64 bindings. Each
+one binds a different panel, chosen by an `id` of up to 64 letters, digits, `_`,
+`-` and `.`. A binding's text, token, classes and image are held to the same
+limits as an element's.
+
+## The renderer
+
+Modlock loads layouts from the addons mounted for the current session.
+If your host uses a custom interface script, pass `Layouts` to `Drawing`
+in `panorama/src/draw.ts`. For example, `AddonLayouts` loads each layout
+from the `addon` specified in the screen's element tree.
+
+For other elements, the game renders the tree defined in
+[`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
+
+When a player presses an element, the mod receives the event in that
+element's `onPress` handler. The host clears the interface when the player
+leaves or the mod stops.
+
+The game draws interfaces with the renderer in
+[`panorama/`](https://github.com/paralin/modlock/tree/master/panorama).
+
+- The renderer is the layout `panorama/layout/modlock/ui.xml` and its script,
+  which a client content package installs as `scripts/modlock/ui.js`, beside
+  the layout library `scripts/modlock/layout.js`. Release builds of the
+  `modlock` CLI embed the library. To rebuild it from source into `js/built`,
+  run `go run -tags=library ./cmd/modlock-gen library` before building the CLI.
+- The game keeps a client content package, and the layout in it, loaded from
+  one match to the next. The renderer draws over the HUD.
+- `modlock dev` and `modlock play` serve the local player's interfaces on
+  `127.0.0.1:4320` (`--ui-port`, 0 for none). Deadlock's HTML panels load only
+  https pages, so the renderer reads the interfaces through a relay page at
+  `--ui-relay`, which is `https://hyperline.gg` by default. The controller
+  answers only that origin's page. The session's package loads the page at
+  `/app/relay/bridge.html?port=<port>`, and the page reads the screen from that
+  loopback port.
+- Both commands also install the renderer in the game for the session, so the
+  interfaces show without any setup. They write `game/citadel/modlock_dev`, a
+  package that adds the renderer to the stock news layout. They mount the
+  package between `// MODLOCK DEV` markers in `gameinfo.gi`, ahead of other
+  mounted content, and remove it when the session ends. The game reads the
+  package at startup, so a game that was already running shows the interfaces
+  only after a restart.
+- A press runs the console command `modlockpress <mod> <node>` in the player's
+  game. `pressCommand` in `panorama/src/draw.ts` builds that command, and a host
+  with its own renderer calls it to press the same way. The server presses the
+  node for the player who sent the command, and only when that player's
+  interface shows the node as a button.

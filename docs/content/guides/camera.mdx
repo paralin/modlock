@@ -1,0 +1,112 @@
+---
+title: Camera
+description: Move or shake the camera and animate changes over time.
+---
+
+The player controls where the camera points. If you raise the camera
+above the player's head, it won't automatically tilt down. See [Camera position and aim](#camera-position-and-aim).
+
+You can use `moveCamera` and `clearCamera` in all four languages. Only
+TypeScript supports `playCamera`, which lets you animate several settings
+at once. The client plays the animation, so you don't need to run a timer
+in your mod.
+
+## Pull back and widen the view
+
+The camera moves back 300 units in 0.4 seconds while the field of view
+widens by 15 degrees. It stays 300 units back for two seconds before
+moving in again. The field of view starts narrowing as soon as it reaches
+its widest point.
+
+```ts
+playCamera(player, {
+  relative: true,
+  tracks: {
+    distance: curve.chain(
+      curve.line(0, 300, 0.4, curve.ease.out),
+      curve.hold(300, 2),
+      curve.line(300, 0, 0.6, curve.ease.inOut),
+    ),
+    fieldOfView: curve.keyframes([
+      { at: 0, value: 0 },
+      { at: 0.4, value: 15, ease: curve.ease.out },
+      { at: 3, value: 0, ease: curve.ease.sine },
+    ]),
+  },
+})
+```
+
+With `relative: true`, offsets start from the player's usual settings. Both curves return to zero to restore the view.
+
+## Circle a point
+
+To circle `spot` for 30 seconds, repeat a 12-second orbit and cancel it
+halfway through the third lap.
+
+```ts
+const tour = playCamera(player, {
+  loop: true,
+  tracks: { target: curve.orbit({ center: spot, radius: 400, duration: 12 }) },
+})
+after(30, () => tour?.cancel())
+```
+
+The `?.` handles the case where the player has no active pawn and
+`playCamera` returns `undefined`.
+
+## Options
+
+| Option            | What it does                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracks`              | A curve for `distance`, `fieldOfView`, `target`, `verticalOffset`, or `horizontalOffset`.                                                                                                |
+| `relative`            | Adds each curve to the setting's usual value, so end each curve at zero.                                                                                                                 |
+| `loop`                | Plays the curves again until `cancel()`.                                                                                                                                                 |
+| `rate`                | How often the host samples an easing function. The default is 30 times per second. See [Curves](#curves) for which functions use this setting.                                           |
+| `context`, `priority` | Each move gets a separate context unless you specify one. When moves in two contexts overlap, the one with the higher `priority` plays, and the camera returns to the other when it ends. |
+
+`playCamera` returns a handle with `duration` and `cancel()`, or `undefined` if
+the player lacks an active pawn. Each setting snaps back to its default value
+when its curve ends, so end each curve at rest.
+
+## Curves
+
+A curve describes how a setting changes over time. Each builder in `curve`
+returns a list of spans, so you can combine curves. In the [pullback example](#pull-back-and-widen-the-view),
+`curve.chain` joins two moves with a two-second pause between them.
+
+| Call                                                                 | What it builds                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `curve.line(from, to, seconds, ease?)`, `curve.hold(value, seconds)` | Interpolate between two values or hold one value for a fixed time.                                                                       |
+| `curve.keyframes(keys, { smooth? })`                                 | Interpolate between `{ at, value, ease? }` keys using straight lines or a smooth spline.                                                            |
+| `curve.through(points, { speed, ease?, smooth? })`                   | Each segment takes its length divided by `speed` in seconds.                                                            |
+| `curve.orbit({ center, radius, duration, turns?, start?, rise? })`   | Move `target` in a circle around a point. Set `rise` to make it spiral upward.                                                            |
+| `curve.wave({ amplitude, frequency, duration, decay? })`             | Oscillates around zero. Use `decay` to reduce the amplitude over time.                                                                      |
+| `curve.chain(...)`, `repeat(c, n)`, `reverse(c)`, `pingPong(c)`      | Chains, repeats, reverses, or ping-pongs (forward then backward) curves.                                                 |
+| `curve.durationOf(c)`, `curve.valueAt(c, seconds)`                   | How long a curve plays, and its value at a time.                                                                         |
+| `cameraPulse`                                                        | Moves a setting away from its starting value, holds it and brings it back, for example to pull the camera back while an ability charges.            |
+| `cameraShake`                                                        | By default the camera shakes horizontally at 8 Hz and gradually settles.                                                                                                        |
+
+| Ease                                                                    | Plays as                                                                                                                                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linear`, `ease.bias(b)`, `ease.gain(g)` (Valve's, linear at 0.5)       | The game interpolates between the two values directly.                                                                                                                                                       |
+| `in`, `out`, `inOut`, `sine`, `back`, `elastic`, `bounce`, `shaped(fn)` | The client can play only one interpolation per frame. If its frame rate drops below `rate`, the animation can take longer than you specified.   |
+
+`curve.shaped(fn)` makes any function from 0 to 1 an ease.
+
+## Camera position and aim
+
+If you raise the camera with `verticalOffset`, it won't tilt down to look
+at the player. The player still controls where the camera points with the
+mouse. For a wider view from above, increase `distance` as well. Use
+`horizontalOffset` to move the camera left or right.
+
+You can't rotate the camera independently of the player's aim. The game's
+camera message (`CCitadelUserMsg_CameraController`) supports only the five
+settings listed under `tracks`. To point the camera in a different direction,
+you'd have to set the player's view angles, which also changes their aim.
+
+To find out what the player is aiming at, trace a ray from
+`Pawn.cameraPosition` in the direction given by `Pawn.cameraAngles`.
+
+Check that `cameraPosition` is available first. It's missing for bots and
+on hosts that can't read player commands.

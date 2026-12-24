@@ -1,0 +1,22 @@
+{
+  "title": "Modlock",
+  "pages": [
+    "index",
+    "---Patterns---",
+    "...patterns",
+    "---Reference---",
+    "...reference",
+    "---Start---",
+    "...start",
+    "---Guides---",
+    "...guides",
+    "---Mechanics---",
+    "...mechanics",
+    "---Languages---",
+    "...languages",
+    "---Performance---",
+    "...performance",
+    "---Internals---",
+    "...internals"
+  ]
+}
