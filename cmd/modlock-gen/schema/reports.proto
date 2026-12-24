@@ -5,6 +5,7 @@ package modlock.wasm.schema;
 option go_package = "github.com/paralin/modlock/cmd/modlock-gen/schema;schema";
 
 import "github.com/paralin/modlock/src/wasm/sdk/sdk.proto";
+import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 
 // The lines a player's client reports to the host: console commands, so the
 // engine names the player who sent each. A command names the mod and then its
@@ -109,8 +110,8 @@ message WheelStep {
 
 // RangeHold is the player's hold on one handle.
 message RangeHold {
-  // Phase is the ActionPhase of the hold.
-  uint32 phase = 1;
+  // Phase is the phase of the hold.
+  modlock.wasm.ui.ActionPhase phase = 1;
 
   // Handle is the handle's name.
   string handle = 2 [(sdk.prop) = {rule: RULE_ACTION_NAME}];
@@ -122,8 +123,8 @@ message RangeHold {
 
 // DocumentFrame is one piece of a submission.
 message DocumentFrame {
-  // Control is the number the host gave the form.
-  string control = 1;
+  // Control is the number the host gave the form, which is never zero.
+  uint64 control = 1;
 
   // Serial numbers the submission within the form.
   uint32 serial = 2;
@@ -135,8 +136,8 @@ message DocumentFrame {
 // DocumentPiece is a step of a submission.
 message DocumentPiece {
   oneof piece {
-    // Begin declares the document's length in bytes.
-    uint32 begin = 1 [(sdk.prop) = {tag: "b"}];
+    // Begin starts the document.
+    DocumentBegin begin = 1 [(sdk.prop) = {tag: "b"}];
 
     // Part carries the next bytes.
     DocumentPart part = 2 [(sdk.prop) = {tag: "p"}];
@@ -149,13 +150,19 @@ message DocumentPiece {
   }
 }
 
+// DocumentBegin declares a document.
+message DocumentBegin {
+  // Length is the document's length in bytes.
+  uint32 length = 1;
+}
+
 // DocumentPart is a run of a document's bytes.
 message DocumentPart {
   // Offset is where the run starts.
   uint32 offset = 1;
 
-  // Chunk is the run.
-  bytes chunk = 2 [(sdk.prop) = {as: BASE64URL max: 180}];
+  // Bytes are the run.
+  bytes bytes = 2 [(sdk.prop) = {as: BASE64URL max: 180}];
 }
 
 // Window is a run of a list's rows.
@@ -176,16 +183,16 @@ message Window {
 // GameAction is one phase of a game action.
 message GameAction {
   // Action is the GameAction's number.
-  uint32 action = 1;
+  modlock.wasm.ui.GameAction action = 1;
 
   // Phase is the ActionPhase's number.
-  uint32 phase = 2;
+  modlock.wasm.ui.ActionPhase phase = 2;
 }
 
 // Overlay is the stock overlay on the screen.
 message Overlay {
   // Overlay is the Overlay's number.
-  uint32 overlay = 1;
+  modlock.wasm.ui.Overlay overlay = 1;
 }
 
 // Placement is the whole placement of an interface, in layout units.

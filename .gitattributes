@@ -12,12 +12,17 @@ js/src/bits.ts linguist-generated
 js/src/theme.ts linguist-generated
 luau/modlock/rules.luau linguist-generated
 luau/modlock/theme.luau linguist-generated
+luau/modlock/ui.luau linguist-generated=true
+luau/test/conformance.luau linguist-generated=true
 mod/bits.go linguist-generated
 mod/theme/theme.go linguist-generated
+mod/ui/conformance.gen_test.go linguist-generated=true
 panorama/src/gen/*.ts linguist-generated
 python/modlock/hero_table.py linguist-generated
 python/modlock/rules.py linguist-generated
 python/modlock/theme.py linguist-generated
+python/modlock/ui.py linguist-generated=true
+python/test/conformance_cases.py linguist-generated=true
 mod/console/commands.go linguist-generated
 mod/console/variables.go linguist-generated
 mod/entity/abilities.go linguist-generated

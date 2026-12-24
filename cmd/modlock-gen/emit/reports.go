@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"text/template"
 
@@ -15,6 +16,7 @@ import (
 // absent when the line lacks the word or holds something else there.
 var cppWords = map[string]string{
 	"string": "std::string_view", "uint32": "std::optional<uint32_t>", "int32": "std::optional<int32_t>",
+	"enum": "std::optional<uint32_t>",
 }
 
 // reportFuncs returns the template functions of the files that hold reports.
@@ -28,10 +30,8 @@ func reportFuncs(s *schema.Schema) template.FuncMap {
 		"cppword":  cppWord,
 		"nested":   func() []*schema.Message { return nestedReports(s) },
 		"last":     func(i int, fields []*schema.Field) bool { return i == len(fields)-1 },
-		"tstype":   tsWord, "tsguard": tsGuard(s), "tsvalue": tsValue, "tsline": tsLine,
-		"tstag": func(f *schema.Field) (string, error) {
-			return tsTag(f, func(name string) (int32, error) { return phaseOf(s, name) })
-		},
+		"tstype":   tsWord, "tscase": tsCase, "tsguard": tsGuard(s), "tsvalue": tsValue, "tsline": tsLine,
+		"tstag": tsTag, "framed": isFramed,
 		"omits": func(r *schema.Report) bool { return requiredWords(r) != len(r.Message.Fields)+2 },
 		"maxof": func(message, field string) (uint32, error) { return maxOfWord(s, message, field) },
 		"lineof": func(name string) (uint32, error) {
@@ -43,6 +43,17 @@ func reportFuncs(s *schema.Schema) template.FuncMap {
 			return r.GetCommand(), err
 		},
 		"tsunions": func() []*schema.Message { return unionReports(s) },
+		"tsframe": func() (string, error) {
+			// Find the one case that holds steps of its own.
+			for _, m := range unionReports(s) {
+				for _, f := range m.Fields {
+					if isFramed(f) {
+						return tsTag(f, "", false)
+					}
+				}
+			}
+			return "", errors.New("no input is sent in steps")
+		},
 	}
 }
 
@@ -158,38 +169,69 @@ func unionReports(s *schema.Schema) []*schema.Message {
 	return unions
 }
 
-// tsWord returns the TypeScript type of f.
+// tsWord returns the TypeScript type of f, a word of a report. A group of words is
+// a tuple, since the command holds them by place.
 func tsWord(f *schema.Field) string {
-	// A union's empty case holds nothing.
+	// Spell the type of one.
 	typ := ""
-	switch {
-	case f.Message != nil && f.Message.IsEmpty():
-		return "undefined"
-	case f.Message != nil && f.Message.IsUnion():
-		typ = f.Message.Name
-	case f.Message != nil:
-		// Spell a group of words in place, since only this report has it.
-		members := make([]string, len(f.Message.Fields))
-		for i, each := range f.Message.Fields {
-			members[i] = "readonly " + lang.LowerCamel(each.Name) + ": " + tsWord(each)
+	switch m := f.Message; {
+	case f.Enum != nil:
+		typ = f.Enum.Name
+	case m != nil && m.IsUnion():
+		typ = m.Name
+	case m != nil:
+		members := make([]string, len(m.Fields))
+		for i, each := range m.Fields {
+			members[i] = tsWord(each)
 		}
-		typ = "{ " + strings.Join(members, "; ") + " }"
+		typ = "readonly [" + strings.Join(members, ", ") + "]"
 	case f.Kind == "bytes":
 		typ = "readonly number[]"
 	default:
 		typ = lang.TypeScript.Scalar(f.Kind)
 	}
-	if f.Repeated {
-		return "readonly " + typ + "[]"
+
+	// List it.
+	if !f.Repeated {
+		return typ
 	}
-	return typ
+	if strings.Contains(typ, " ") {
+		typ = "(" + typ + ")"
+	}
+	return "readonly " + typ + "[]"
 }
 
-// tsWords returns the expressions that write the words of m, read from value.
+// tsCase returns the TypeScript type of the case f of a union, which names the
+// parts of its message.
+func tsCase(f *schema.Field) string {
+	head := "{ readonly case: '" + lang.LowerCamel(f.Name) + "'"
+	switch m := f.Message; {
+	case m == nil:
+		return head + "; readonly value: " + tsWord(f) + " }"
+	case m.IsEmpty():
+		return head + " }"
+	default:
+		members := make([]string, len(m.Fields))
+		for i, each := range m.Fields {
+			members[i] = "readonly " + lang.LowerCamel(each.Name) + ": " + tsWord(each)
+		}
+		return head + "; readonly value: { " + strings.Join(members, "; ") + " } }"
+	}
+}
+
+// isFramed reports whether f, a case of a union, holds a union of its own: the
+// steps of a value too long for one report. A mod never hears a step, so the value
+// has no such case and its own writer sends them.
+func isFramed(f *schema.Field) bool {
+	return f.Message != nil && slices.ContainsFunc(f.Message.Fields, (*schema.Field).IsUnion)
+}
+
+// tsWords returns the expressions that write the words of m. They are read from the
+// tuple value, or from variables of their names when value is empty.
 func tsWords(m *schema.Message, value string) []string {
 	var words []string
-	for _, f := range m.Fields {
-		at := value + "." + lang.LowerCamel(f.Name)
+	for i, f := range m.Fields {
+		at := fmt.Sprintf("%s[%d]", value, i)
 		if value == "" {
 			at = lang.LowerCamel(f.Name)
 		}
@@ -256,52 +298,62 @@ func tsLine(r *schema.Report) string {
 	return line
 }
 
-// tsTag returns the statements that write the case f of a union, whose parts a
-// colon separates. Phases holds the number of each phase a list goes with.
-func tsTag(f *schema.Field, phases func(string) (int32, error)) (string, error) {
-	// Start with the tag, then the parts of a message or the value itself.
+// tsTag returns the expression that writes the case f of a union, whose parts a
+// colon separates. It reads the case's value from the variable value, or the parts
+// of its message from variables of their names when value is empty. Held marks a
+// value that a protobuf message holds.
+func tsTag(f *schema.Field, value string, held bool) (string, error) {
+	// Start with the tag, then the value itself or the parts of a message.
 	var parts []string
 	if tag := f.Prop.GetTag(); tag != "" {
 		parts = append(parts, "'"+tag+"'")
 	}
-	switch m := f.Message; {
-	case m == nil:
-		parts = append(parts, tsValue(f, "value.value"))
-	case !m.IsEmpty():
-		for _, each := range m.Fields {
-			at := "value.value." + lang.LowerCamel(each.Name)
-			if each.Repeated {
-				// Leave the list out beside a phase it does not go with.
-				held := make([]string, len(each.Prop.GetWith()))
-				for i, name := range each.Prop.GetWith() {
-					phase, err := phases(name)
-					if err != nil {
-						return "", err
-					}
-					held[i] = fmt.Sprintf("value.value.%s === %d", lang.LowerCamel(m.Fields[0].Name), phase)
-				}
-				return fmt.Sprintf("return %s + (%s ? `:${%s.map(finite).join(',')}` : '')",
-					tsJoin(parts, ":"), strings.Join(held, " || "), at), nil
-			}
-			parts = append(parts, tsValue(each, at))
-		}
+	if f.Message == nil {
+		return tsJoin(append(parts, tsValue(f, value)), ":"), nil
 	}
-	return "return " + tsJoin(parts, ":"), nil
-}
-
-// phaseOf returns the number of the ActionPhase named name, such as MOVED.
-func phaseOf(s *schema.Schema, name string) (int32, error) {
-	for _, e := range s.Enums {
-		if e.Name != "ActionPhase" {
+	for _, each := range f.Message.Fields {
+		at := lang.LowerCamel(each.Name)
+		if value != "" {
+			at = value + "." + at
+		}
+		if held {
+			at = orAbsent(each, at)
+		}
+		if !each.Repeated {
+			parts = append(parts, tsValue(each, at))
 			continue
 		}
-		for _, v := range e.Values {
-			if v.Name == "ACTION_PHASE_"+name {
-				return v.Number, nil
-			}
+
+		// A list ends the word, and is left out beside a phase it does not go with.
+		phase := f.Message.Fields[0]
+		if phase.Enum == nil {
+			return "", errors.Errorf("%s.%s goes with no phase", f.Message.Name, each.Name)
 		}
+		with := make([]string, len(each.Prop.GetWith()))
+		for i, name := range each.Prop.GetWith() {
+			if !slices.Contains(phase.Enum.Names(strings.ToUpper), name) {
+				return "", errors.Errorf("there is no %s %s", phase.Enum.Name, name)
+			}
+			with[i] = fmt.Sprintf("%s.%s === %s.%s", value, lang.LowerCamel(phase.Name), phase.Enum.Name, name)
+		}
+		return fmt.Sprintf("%s +\n        (%s\n          ? `:${%s.map(finite).join(',')}`\n          : '')",
+			tsJoin(parts, ":"), strings.Join(with, " || "), at), nil
 	}
-	return 0, errors.Errorf("there is no phase %s", name)
+	return tsJoin(parts, ":"), nil
+}
+
+// orAbsent returns the expression that reads f at at from a protobuf message, which
+// leaves out an unset part. A number's writer takes an absent one as it is.
+func orAbsent(f *schema.Field, at string) string {
+	switch {
+	case f.Repeated:
+		return "(" + at + " ?? [])"
+	case f.Enum != nil:
+		return "(" + at + " ?? 0)"
+	case f.Kind == "string":
+		return "(" + at + " ?? '')"
+	}
+	return at
 }
 
 // tsJoin returns the template string that joins parts with separator.

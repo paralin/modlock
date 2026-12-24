@@ -8,6 +8,7 @@ package schema
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -107,7 +108,7 @@ func Resolve(set *descriptorpb.FileDescriptorSet) (*Schema, error) {
 	}
 
 	// Read what only the generator reads, whose names stay out of the libraries.
-	if err := s.readOwn(set); err != nil {
+	if err := s.readOwn(set, r.enums); err != nil {
 		return nil, err
 	}
 
@@ -176,10 +177,12 @@ func Resolve(set *descriptorpb.FileDescriptorSet) (*Schema, error) {
 	return s, nil
 }
 
-// readOwn reads the rules, tables and reports, which only the generator reads.
-func (s *Schema) readOwn(set *descriptorpb.FileDescriptorSet) error {
+// readOwn reads the rules, tables and reports, which only the generator reads. A
+// report may hold one of enums, the boundary's.
+func (s *Schema) readOwn(set *descriptorpb.FileDescriptorSet, enums map[string]*Enum) error {
 	// Read them apart from the boundary, whose names they may repeat.
 	r, options := newReader(), newReader()
+	maps.Copy(r.enums, enums)
 	if err := r.read(set, (*File).isOwn); err != nil {
 		return err
 	}

@@ -5,36 +5,46 @@
 // string for one the host would refuse. Each is a function of its own, so a
 // layout's script bundles only the one it calls.
 
-import { finite } from '../number.js'
-import { base64Url, fromBase64Url, fromUtf8, utf8 } from '../wire.js'
+import { ActionPhase, type GameAction, type Overlay, type UiInputEvent } from '../../../src/wasm/ui/ui.pb.js'
+import { base64Url, utf8 } from '../wire.js'
 import { isActionName, isModSlug, isNodeId } from './names.js'
 
 /** maxActionPayload bounds the text a layout's press carries, in bytes. */
 export const maxActionPayload = {{maxof "Action" "payload"}}
 
 /** maxDocumentChunk bounds one part of a document, in bytes. */
-export const maxDocumentChunk = {{maxof "DocumentPart" "chunk"}}
+export const maxDocumentChunk = {{maxof "DocumentPart" "bytes"}}
 
 /** maxPlacementLine bounds a placement command, in characters. */
 export const maxPlacementLine = {{lineof "placement"}}
 
-{{range tsunions}}{{jsdoc "" (reflow .Doc)}}export type {{.Name}} =
-{{range .Fields}}{{jsdoc "  " (reflow .Doc)}}  | { readonly case: '{{lower .Name}}'; readonly value: {{tstype .}} }
+/** InputValue is the value a player gives one of a mod's inputs. */
+export type InputValue = Exclude<UiInputEvent['value'], { case: undefined } | undefined>
+
+{{range tsunions}}{{if ne .Name "InputValue"}}{{jsdoc "" (reflow .Doc)}}export type {{.Name}} =
+{{range .Fields}}{{jsdoc "  " (reflow .Doc)}}  | {{tscase .}}
 {{end}}
-{{end}}/** Report is one report, by the name of its command. */
+{{end}}{{end}}/** Report is one report, by the name of its command. */
 export type Report =
 {{range .Reports}}  | {
       readonly case: '{{lower .Name}}'
-{{if not .GetEveryMod}}      readonly mod: string
-{{end}}{{range .Message.Fields}}      readonly {{lower .Name}}: {{tstype .}}
+{{if not (and .GetEveryMod (not .Message.Fields))}}      readonly value: {
+{{if not .GetEveryMod}}        readonly mod: string
+{{end}}{{range .Message.Fields}}        readonly {{lower .Name}}: {{tstype .}}
+{{end}}      }
 {{end}}    }
 {{end}}
-{{range tsunions}}/** write{{.Name}} writes value as the last word of a command. */
+/** finite returns value, or zero when it is unset or not a finite number. */
+function finite(value: number | undefined): number {
+  return value !== undefined && Number.isFinite(value) ? value : 0
+}
+
+{{range tsunions}}{{$held := eq .Name "InputValue"}}/** write{{.Name}} writes value as the last word of a command. */
 export function write{{.Name}}(value: {{.Name}}): string {
   switch (value.case) {
-{{range .Fields}}    case '{{lower .Name}}':
-      {{tstag .}}
-{{end}}  }
+{{range .Fields}}{{if not (framed .)}}    case '{{lower .Name}}':
+      return {{tstag . "value.value" $held}}
+{{end}}{{end}}  }
 }
 
 {{end}}{{range $r := .Reports}}{{$name := print "write" (camel .Name)}}{{jsdoc "" (reflow (print $name " returns the " .GetCommand " command. " .Doc))}}export function {{$name}}(
@@ -52,30 +62,41 @@ export function write{{.Name}}(value: {{.Name}}): string {
 {{end}}{{end}}{{if not (omits .)}}  return {{$line}}
 {{end}}}
 
-{{end}}/** writeDocument returns the modlockinput command of one piece of a document. */
+{{end}}/**
+ * writeDocument returns the {{commandof "input"}} command of one step of a document,
+ * or an empty string without the control the host gave the form.
+ */
 export function writeDocument(
   mod: string,
   node: string,
-  control: string,
+  control: bigint,
   serial: number,
   piece: DocumentPiece,
 ): string {
-  return writeInput(mod, node, { case: 'document', value: { control, serial, piece } })
+  if (!isModSlug(mod) || !isNodeId(node) || control === 0n) return ''
+  const step = {{tsframe}}
+  return `{{commandof "input"}} ${mod} ${node} ${step}`
 }
 
 /**
- * readAction reads the modlockaction command line, or returns undefined for a
- * line that is another command or that the host would refuse.
+ * readAction reads what writeAction wrote, or returns undefined for a line that is
+ * another command or that the host would refuse.
  */
-export function readAction(line: string): Extract<Report, { case: 'action' }> | undefined {
+export function readAction(line: string): Extract<Report, { case: 'action' }>['value'] | undefined {
   // Check the words before the payload.
-  const [command, mod = '', node = '', action = '', encoded = '', ...rest] = line.split(' ')
+  const [command, mod = '', node = '', action = '', encoded, ...rest] = line.split(' ')
   if (command !== '{{commandof "action"}}' || rest.length !== 0) return undefined
   if (!isModSlug(mod) || !isNodeId(node) || !isActionName(action)) return undefined
+  if (encoded === undefined) return { mod, node, action, payload: '' }
 
-  // Decode the payload.
-  const bytes = fromBase64Url(encoded)
-  if (bytes === undefined || bytes.length > maxActionPayload) return undefined
-  const payload = fromUtf8(bytes)
-  return payload === undefined ? undefined : { case: 'action', mod, node, action, payload }
+  // Decode the payload's base64url, then its UTF-8.
+  if (!/^[\w-]+$/.test(encoded)) return undefined
+  try {
+    const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'))
+    const bytes = Uint8Array.from(binary, (each) => each.charCodeAt(0))
+    if (bytes.length > maxActionPayload) return undefined
+    return { mod, node, action, payload: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  } catch {
+    return undefined
+  }
 }
