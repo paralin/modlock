@@ -6,7 +6,7 @@ import {
   ClockFormat,
   type Node,
 } from '../../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from '../draw.js'
+import type { Panel, Panorama } from './panel.js'
 import { finite } from './number.js'
 
 /**

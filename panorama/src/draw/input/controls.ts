@@ -1,22 +1,15 @@
 // Controls manages native Panorama input controls: binding events, gathering
-// rapid edits, suppressing round-trip echoes, reading and writing control
-// values, and encoding input commands.
+// rapid edits, suppressing round-trip echoes, and reading and writing control
+// values.
 
-import {
-  ActionPhase,
-  type Node,
-  type Slider,
-} from '../../../../src/wasm/ui/ui.pb.js'
-import { base64Url, utf8 } from '../../wire/data.js'
-import type { Change, InputValue, Panel, Panorama } from '../../draw.js'
+import type { Node, Slider } from '../../../../src/wasm/ui/ui.pb.js'
+import { encodeInput, type InputValue } from '../../wire/commands.js'
 import { clamp, finite, trackFraction, trackValue } from '../number.js'
+import type { Panel, Panorama } from '../panel.js'
 import { type Control, entryLook } from '../style.js'
 
-/** maxKey is the most bytes a list row's key holds. */
-export const maxKey = 64
-
-/** maxInput is the most text the host takes from an entry, in bytes. */
-const maxInput = 240
+/** Change reports a change the player made to a mod's input. */
+export type Change = (mod: string, node: string, value: InputValue) => void
 
 /**
  * maxUnanswered is how many sent values an input remembers until the mod
@@ -54,31 +47,6 @@ export interface InputHost {
   current(mod: string, id: string, panel: Panel): InputTarget | undefined
   onFocus(mod: string, id: string, panel: Panel, focused: boolean): void
   onSubmit(mod: string, id: string, panel: Panel): void
-}
-
-/** encodeInput writes an input's value as inputCommand sends it. */
-export function encodeInput(value: InputValue): string {
-  switch (value.case) {
-    case 'text':
-      return base64Url(utf8(value.value, maxInput))
-    case 'number':
-      return String(finite(value.value))
-    case 'on':
-      return value.value ? '1' : '0'
-    case 'choice':
-      return String(Math.trunc(finite(value.value)))
-    case 'wheel':
-      return `wheel:${finite(value.value.delta)}:${clamp(finite(value.value.fraction), 0, 1)}`
-    case 'row':
-      return `row:${base64Url(utf8(value.value, maxKey))}`
-    case 'range': {
-      const { phase, handle, values } = value.value
-      const held = `range:${phase ?? 0}:${handle ?? ''}`
-      return phase === ActionPhase.RELEASED || phase === ActionPhase.MOVED
-        ? `${held}:${(values ?? []).map(finite).join(',')}`
-        : held
-    }
-  }
 }
 
 /**

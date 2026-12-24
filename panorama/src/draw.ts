@@ -41,11 +41,9 @@ import {
   type Slider,
   type Timeline,
   type Tree,
-  type UiInputEvent,
 } from '../../src/wasm/ui/ui.pb.js'
 import { LayoutBindings } from './draw/layout/binding.js'
 import {
-  base64Url,
   isRouteName,
   layoutDataAttribute,
   layoutDataChanged,
@@ -53,11 +51,10 @@ import {
   layoutNodeAttribute,
   layoutUnloadingAttribute,
   routeAttribute,
-  utf8,
 } from './wire/data.js'
 import { Documents, type Form } from './draw/input/document.js'
 import { LabelClocks, type Ticking } from './draw/clock.js'
-import { encodeInput, InputControls, maxKey } from './draw/input/controls.js'
+import { type Change, InputControls } from './draw/input/controls.js'
 import { SoundCues } from './draw/cues.js'
 import {
   type Control,
@@ -72,10 +69,19 @@ import {
 import { Lists, type Window } from './draw/list.js'
 import { type MenuHost, Menus, type Surface } from './draw/menu.js'
 import { RangeControl } from './draw/input/range.js'
+import type { Panel, Panorama } from './draw/panel.js'
 import { Timelines } from './draw/timeline.js'
 import { Voices } from './voice.js'
 
 export { clockText } from './draw/clock.js'
+export type { Change } from './draw/input/controls.js'
+export type { Panel, Panorama } from './draw/panel.js'
+export {
+  inputCommand,
+  type InputValue,
+  pressCommand,
+  windowCommand,
+} from './wire/commands.js'
 
 export {
   actionCommand,
@@ -89,122 +95,11 @@ export {
   routeAttribute,
 } from './wire/data.js'
 
-/** Panel is the part of a game panel the drawing uses. */
-export interface Panel {
-  readonly id: string
-  readonly paneltype: string
-  hittest: boolean
-  enabled: boolean
-  text: string
-  /** value is a native slider's position from 0 to 1. */
-  value: number
-  /**
-   * actuallayoutwidth is the panel's laid-out width in window pixels, which
-   * equals layout units only where the UI scale is 1, as at 1080 lines.
-   */
-  readonly actuallayoutwidth?: number
-  /** actualuiscale_x is window pixels per horizontal layout unit. */
-  readonly actualuiscale_x?: number
-  /** actuallayoutheight is the panel's laid-out height in window pixels. */
-  readonly actuallayoutheight?: number
-  /** actualuiscale_y is window pixels per vertical layout unit. */
-  readonly actualuiscale_y?: number
-  /** GetPositionWithinWindow returns the panel's origin in window pixels. */
-  GetPositionWithinWindow?(): { x: number; y: number }
-  /** checked reports whether a toggle button is checked. */
-  checked: boolean
-  visible: boolean
-  readonly style: Record<string, string | null>
-  IsValid(): boolean
-  /** GetParent and BHasClass find and read the game's chat box. */
-  GetParent?(): Panel | null
-  BHasClass?(name: string): boolean
-  /** FindChildrenWithClassTraverse finds the top bar's players by class. */
-  FindChildrenWithClassTraverse?(name: string): Panel[]
-  BHasKeyFocus?(): boolean
-  BHasDescendantKeyFocus?(): boolean
-  SetFocus?(): void
-  /** SetAcceptsFocus lets a panel made without acceptsfocus take the focus. */
-  SetAcceptsFocus?(accepts: boolean): void
-  GetChild(index: number): Panel | null
-  FindChildTraverse(id: string): Panel | null
-  MoveChildBefore(child: Panel, before: Panel): void
-  MoveChildAfter(child: Panel, after: Panel): void
-  SetImage(path: string): void
-  SetPanelEvent(event: string, handler: () => void): void
-  SetAttributeString(name: string, value: string): void
-  AddClass(name: string): void
-  RemoveClass(name: string): void
-  BLoadLayout(
-    path: string,
-    overrideExisting: boolean,
-    partial: boolean,
-  ): boolean
-  DeleteAsync(seconds: number): void
-  SetDialogVariable(name: string, value: string): void
-  /** AddOption, SetSelected and GetSelected hold a dropdown's options. */
-  AddOption(option: Panel): void
-  SetSelected(id: string): void
-  GetSelected(): Panel | null
-}
-
-/**
- * Panorama is the part of the game's script API the drawing uses. CreatePanel
- * takes the properties a panel is made with only when there are some, since
- * the game refuses an undefined argument. PlaySound plays one of the game's
- * sound events and returns what StopSound stops, if anything; a host without
- * sound leaves them out.
- */
-export interface Panorama {
-  CreatePanel(
-    type: string,
-    parent: Panel,
-    id: string,
-    properties?: Record<string, string>,
-  ): Panel
-  DispatchEvent(event: string, ...values: unknown[]): void
-  Msg(...values: unknown[]): void
-  PlaySound?(sound: string): number | void
-  StopSound?(playing: number): void
-  /** MousePosition returns the cursor's position in window pixels. */
-  MousePosition?(): { x: number; y: number }
-  /** RegisterEventHandler binds a native event to this panel's lifetime. */
-  RegisterEventHandler?(
-    event: string,
-    panel: Panel,
-    handler: (...args: never[]) => boolean | void,
-  ): void
-  /**
-   * Schedule runs callback after seconds. Without it, nothing eases in or
-   * cycles and each edit sends at once.
-   */
-  Schedule?(seconds: number, callback: () => void): void
-  /**
-   * Localize returns token's text in the player's language, with the
-   * dialog variables panel holds. Without it, a label shows its token.
-   */
-  Localize?(token: string, panel: Panel): string
-  /**
-   * Language returns the game's active language name (such as "english",
-   * "spanish", or "japanese"). Without it, the server keeps its default.
-   */
-  Language?(): string
-}
-
 /**
  * Press reports a press on a mod's button, or, with action, on the panel of
  * the layout node that a binding names action.
  */
 export type Press = (mod: string, node: string, action?: string) => void
-
-/** InputValue is the value a player gives one of a mod's inputs. */
-export type InputValue = Exclude<
-  UiInputEvent['value'],
-  { case: undefined } | undefined
->
-
-/** Change reports a change the player made to a mod's input. */
-export type Change = (mod: string, node: string, value: InputValue) => void
 
 /**
  * Layouts lets a host load the layouts of mods whose content it has reviewed.
@@ -314,65 +209,6 @@ function isAddonName(name: string): boolean {
 /** isClassName reports whether name can be a panel's class: letters, digits, '_' and '-'. */
 function isClassName(name: string): boolean {
   return /^[\w-]+$/.test(name)
-}
-
-/** isSlug reports whether name can be a mod's slug: lowercase letters and digits joined by single hyphens. */
-function isSlug(name: string): boolean {
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
-}
-
-/** isNodeId reports whether id can be a node's: up to 64 letters, digits, '_', '-', '.' and ':'. */
-function isNodeId(id: string): boolean {
-  return /^[\w.:-]{1,64}$/.test(id)
-}
-
-/**
- * pressCommand is the console command that presses node in mod's interface.
- * The game server hears it with the sending player, so any player's game can
- * press by running it.
- */
-export function pressCommand(mod: string, node: string): string {
-  if (isSlug(mod) && isNodeId(node)) {
-    return `modlockpress ${mod} ${node}`
-  }
-  return ''
-}
-
-/**
- * inputCommand is the console command that sends value to the input node in
- * mod's interface, as pressCommand sends a press: text as unpadded base64url
- * of its UTF-8, cut to the 240 bytes the host takes, a number in decimal, a
- * toggle's state as 1 or 0, a choice as its index, a wheel step as
- * wheel:direction:fraction, a hold on a range's handle as
- * range:phase:handle, which a move or release follows with every handle's
- * value, and a list's chosen row as row: and its key in unpadded base64url.
- */
-export function inputCommand(
-  mod: string,
-  node: string,
-  value: InputValue,
-): string {
-  if (isSlug(mod) && isNodeId(node)) {
-    return `modlockinput ${mod} ${node} ${encodeInput(value)}`
-  }
-  return ''
-}
-
-/**
- * windowCommand is the console command that asks for the run of rows of the
- * list node in mod's interface that starts at first and is count long, and
- * names the focused row's key, if any, in unpadded base64url.
- */
-export function windowCommand(
-  mod: string,
-  node: string,
-  first: number,
-  count: number,
-  focus: string,
-): string {
-  if (!isSlug(mod) || !isNodeId(node)) return ''
-  const window = `modlockwindow ${mod} ${node} ${first} ${count}`
-  return focus === '' ? window : `${window} ${base64Url(utf8(focus, maxKey))}`
 }
 
 /**

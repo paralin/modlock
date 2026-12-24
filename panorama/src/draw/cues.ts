@@ -2,7 +2,7 @@
 // once per UI lifetime and active sounds stop when the mod leaves or resets.
 
 import type { Cue } from '../../../src/wasm/ui/ui.pb.js'
-import type { Panorama } from '../draw.js'
+import type { Panorama } from './panel.js'
 
 /**
  * keptSounds is how many of a mod's sounds the drawing can stop: a sound

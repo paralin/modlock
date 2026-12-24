@@ -4,9 +4,9 @@
 
 import type { DocumentInput } from '../../../../src/wasm/ui/ui.pb.js'
 import { buttonRest } from '../button.js'
-import { base64Url, utf8 } from '../../wire/data.js'
-import type { Panel, Panorama } from '../../draw.js'
+import { base64Url, isNodeId, isSlug, utf8 } from '../../wire/text.js'
 import type { MenuHost } from '../menu.js'
+import type { Panel, Panorama } from '../panel.js'
 
 /** maxDocument is the byte limit for input and output, including newlines. */
 export const maxDocument = 262144
@@ -56,9 +56,7 @@ export class Documents {
   ): Form {
     // Only the host-stamped control can start a transfer.
     const prefix =
-      config.control &&
-      /^[a-z0-9]+(-[a-z0-9]+)*$/.test(mod) &&
-      /^[\w.:-]{1,64}$/.test(node)
+      config.control && isSlug(mod) && isNodeId(node)
         ? `modlockinput ${mod} ${node} d:${config.control}:`
         : ''
     const form = old ?? this.create(panel, config.placeholder ?? '', live)

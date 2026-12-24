@@ -15,7 +15,7 @@
 // panel the current draw binds to press.
 
 import type { Binding, Style } from '../../../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from '../../draw.js'
+import type { Panel, Panorama } from '../panel.js'
 
 /**
  * Looks turns what a binding sets into what a panel takes, as the drawing

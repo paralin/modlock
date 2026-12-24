@@ -4,7 +4,7 @@
 
 import { type Menu, MenuMode } from '../../../src/wasm/ui/ui.pb.js'
 import { buttonRest } from './button.js'
-import type { Panel, Panorama } from '../draw.js'
+import type { Panel, Panorama } from './panel.js'
 
 /** MenuHost reads the stock HUD and grants the menu its share of the cursor. */
 export interface MenuHost {

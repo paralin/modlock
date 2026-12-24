@@ -30,7 +30,7 @@ import {
   type Range,
   type RangeEvent,
 } from '../../../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from '../../draw.js'
+import type { Panel, Panorama } from '../panel.js'
 import {
   clamp,
   finite,
