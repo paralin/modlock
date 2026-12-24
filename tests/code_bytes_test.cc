@@ -14,5 +14,14 @@ TEST(CodeBytesTest, MatchesOnlyTheExpectedBytes) {
   EXPECT_FALSE(CodeMatches(code + 1, same));
 }
 
+TEST(CodeBytesTest, ReadsTheSignatureFilesText) {
+  constexpr uint8_t code[] = {0x48, 0x8b, 0x0d, 0x36, 0x60};
+  constexpr CodeBytes text("48 8B 0D ?? 60");
+  ASSERT_EQ(text.span().size(), 5u);
+  EXPECT_TRUE(CodeMatches(code, text.span()));
+  EXPECT_FALSE(CodeMatches(code + 1, text.span()));
+  EXPECT_EQ(CodeBytes("38 86").span().size(), 2u);
+}
+
 }  // namespace
 }  // namespace modlock::gameinterop
