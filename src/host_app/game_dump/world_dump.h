@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "host_app/game_dump.h"
+#include "host_app/game_dump/game_dump.h"
 #include "modlock/engine_host.h"
 
 namespace modlock::host_app {

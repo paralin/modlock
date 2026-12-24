@@ -386,16 +386,16 @@ endif()
 add_executable(modlock-host
   src/host_app/control_link.cc
   src/host_app/fixtures.cc
-  src/host_app/game_dump.cc
-  src/host_app/game_dump_console.cc
-  src/host_app/game_dump_entities.cc
-  src/host_app/game_dump_schemas.cc
+  src/host_app/game_dump/game_dump.cc
+  src/host_app/game_dump/game_dump_console.cc
+  src/host_app/game_dump/game_dump_entities.cc
+  src/host_app/game_dump/game_dump_schemas.cc
+  src/host_app/game_dump/world_dump.cc
   src/host_app/host_run.cc
   src/host_app/main.cc
   src/host_app/options.cc
   src/host_app/packet_socket.cc
   src/host_app/score_connections.cc
-  src/host_app/world_dump.cc
   src/host_app/control/control.pb.cc
   src/host_app/dump/dump.pb.cc)
 target_include_directories(modlock-host PRIVATE src)

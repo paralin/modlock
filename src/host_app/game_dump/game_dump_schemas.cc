@@ -3,7 +3,7 @@
 #include <string_view>
 #include <utility>
 
-#include "host_app/game_dump_internal.h"
+#include "host_app/game_dump/game_dump_internal.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::host_app {

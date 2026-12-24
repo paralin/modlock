@@ -1,4 +1,4 @@
-#include "host_app/game_dump.h"
+#include "host_app/game_dump/game_dump.h"
 
 #include <google/protobuf/json/json.h>
 
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "host_app/game_dump_internal.h"
+#include "host_app/game_dump/game_dump_internal.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 

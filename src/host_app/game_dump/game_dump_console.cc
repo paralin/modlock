@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "host_app/game_dump_internal.h"
+#include "host_app/game_dump/game_dump_internal.h"
 
 namespace modlock::host_app {
 

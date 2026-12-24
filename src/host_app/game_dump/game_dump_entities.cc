@@ -12,7 +12,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "host_app/game_dump_internal.h"
+#include "host_app/game_dump/game_dump_internal.h"
 
 namespace modlock::host_app {
 
