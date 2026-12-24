@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"io/fs"
+	"regexp"
 
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -24,7 +25,20 @@ type Build struct {
 	Data fs.FS
 }
 
-// ReadBuild reads the built mod in dist through its manifest.
+// slugPattern matches a valid slug.
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// Slug reports whether slug is a valid mod slug, which can name a directory
+// of the mod's own on every platform.
+func Slug(slug string) error {
+	if !slugPattern.MatchString(slug) {
+		return errors.Errorf("the slug %q must be lowercase letters, digits and single hyphens", slug)
+	}
+	return nil
+}
+
+// ReadBuild reads the built mod in dist through its manifest. It refuses a
+// manifest without a valid slug, since the slug names the mod's directories.
 func ReadBuild(dist fs.FS) (*Build, error) {
 	// Read the manifest.
 	data, err := fs.ReadFile(dist, ManifestFile)
@@ -34,6 +48,9 @@ func ReadBuild(dist fs.FS) (*Build, error) {
 	manifest := &wasm.Manifest{}
 	if err := manifest.UnmarshalJSON(data); err != nil {
 		return nil, errors.Wrap(err, "parse mod.json")
+	}
+	if err := Slug(manifest.GetSlug()); err != nil {
+		return nil, errors.Wrap(err, "mod.json")
 	}
 
 	// Read the entry it names.

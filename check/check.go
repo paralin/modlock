@@ -9,7 +9,6 @@ package check
 import (
 	"context"
 	"io/fs"
-	"regexp"
 
 	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/metrics"
@@ -36,15 +35,9 @@ const NativeDir = "native"
 // unchanged, and a release carries.
 var ShippedDirs = []string{DataDir, NativeDir, LocalesDir}
 
-// slugPattern matches a valid slug.
-var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
 // Slug reports whether slug is a valid mod slug.
 func Slug(slug string) error {
-	if !slugPattern.MatchString(slug) {
-		return errors.Errorf("the slug %q must be lowercase letters, digits and single hyphens", slug)
-	}
-	return nil
+	return sandbox.Slug(slug)
 }
 
 // Mod checks the built mod in dist and returns its manifest.
@@ -55,9 +48,6 @@ func Mod(ctx context.Context, dist fs.FS) (*wasm.Manifest, error) {
 		return nil, err
 	}
 	m := build.Manifest
-	if err := Slug(m.GetSlug()); err != nil {
-		return nil, errors.Wrap(err, "mod.json")
-	}
 	if err := Version(m.GetVersion()); err != nil {
 		return nil, err
 	}
