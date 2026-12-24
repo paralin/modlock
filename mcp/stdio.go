@@ -122,6 +122,7 @@ func (c *stdio) take(ctx context.Context, line []byte) {
 // start keeps cancel for the request with id, or reports false when one with
 // the same ID still runs.
 func (c *stdio) start(id string, cancel context.CancelFunc) bool {
+	// Requests end on their own goroutines.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
