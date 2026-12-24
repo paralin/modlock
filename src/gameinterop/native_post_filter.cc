@@ -1,6 +1,7 @@
 #include "modlock/gameinterop/native_post_filter.h"
 
 #include <algorithm>
+#include <atomic>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -36,7 +37,9 @@ namespace {
 #if defined(_WIN32)
 using PostEvent = void (*)(void*, int32_t, bool, int32_t, const uint64_t*, void*, const void*,
                            unsigned long, int32_t);
-PostEvent g_original = nullptr;
+// g_original is the post slot's displaced target, which the slot hook keeps
+// current.
+std::atomic<void*> g_original = nullptr;
 void* g_messages = nullptr;
 // g_serialize_slot and g_unserialize_slot are INetworkMessages'
 // SerializeAbstract and UnserializeAbstract resolved indexes.
@@ -94,8 +97,9 @@ class EnginePost final : public NativePostFilter::Post {
 
  private:
   void Post(const NativePostFilter::Recipients& to, const void* message) const {
-    g_original(self_, split_screen_, local_only_, clients_, to.data(), serializer_, message, size_,
-               buffer_);
+    reinterpret_cast<PostEvent>(g_original.load(std::memory_order_acquire))(
+        self_, split_screen_, local_only_, clients_, to.data(), serializer_, message, size_,
+        buffer_);
   }
 
   void* self_;
@@ -118,8 +122,8 @@ void PostThunk(void* self, int32_t split_screen, bool local_only, int32_t client
                unsigned long size, int32_t buffer) {
   const int32_t words = clients > 0 ? (clients + 63) / 64 : 0;
   const auto through = [&] {
-    g_original(self, split_screen, local_only, clients, recipients, serializer, message, size,
-               buffer);
+    reinterpret_cast<PostEvent>(g_original.load(std::memory_order_acquire))(
+        self, split_screen, local_only, clients, recipients, serializer, message, size, buffer);
   };
   if (!g_filter || GetCurrentThreadId() != g_thread || !recipients || words == 0 ||
       words > static_cast<int32_t>(NativePostFilter::kMaxRecipientWords) || !serializer ||
@@ -173,12 +177,11 @@ std::expected<NativePostFilter, std::string> NativePostFilter::Install() {
 
   // Hook the post slot and keep what the thunk needs.
   auto impl = std::make_unique<Impl>();
-  auto hook =
-      VtableSlotHook::Install(system->events, post_slot, reinterpret_cast<void*>(&PostThunk));
+  auto hook = VtableSlotHook::Install(system->events, post_slot,
+                                      reinterpret_cast<void*>(&PostThunk), &g_original);
   if (!hook) {
     return std::unexpected(hook.error());
   }
-  g_original = reinterpret_cast<PostEvent>(hook->Original());
   g_messages = system->messages;
   g_serialize_slot = serialize_slot;
   g_unserialize_slot = unserialize_slot;

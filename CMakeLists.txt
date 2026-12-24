@@ -661,6 +661,7 @@ if(BUILD_TESTING)
     tests/gameinterop_thunk_owner_test.cc
     tests/gameinterop_transmit_hook_test.cc
     tests/gameinterop_virtual_slots_test.cc
+    tests/gameinterop_vtable_slot_hook_test.cc
     tests/gameinterop_world_entities_test.cc
     tests/mapped_module_image_test.cc
     tests/modifier_states_test.cc

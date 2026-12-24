@@ -100,8 +100,14 @@ never copies the table or changes an object's table pointer, so every other slot
 in the table stays as it was.
 
 The caller passes a valid slot, and keeps the
-table alive until the hook restores the slot. Remove hooks stacked on the same
-slot in the reverse of the order you installed them.
+table alive until the hook restores the slot. You can stack several hooks on one
+slot and remove them in any order. Removing the newest one restores the target it
+replaced. Removing an older one leaves the slot as it is, and the hook installed
+after it then calls the older hook's target.
+
+Pass `Install` the atomic variable that your replacement calls through. `Install`
+stores the original there before it patches the slot, and updates it when an
+older hook on the slot is removed.
 
 `ThunkOwner` ties a slot hook to the cleanup of its callback. When a
 `ThunkOwner` is destroyed or move-assigned, it restores the old slot first, and
