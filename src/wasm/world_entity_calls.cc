@@ -110,7 +110,7 @@ gameinterop::WorldEntities::Prepare World::WriteBeforeSpawn(
   return [this, &fields](void* created) -> std::expected<void, std::string> {
     for (const auto& write : fields) {
       auto stored = StoreField(services_, created, write.class_name(), write.field(), write.type(),
-                               write.value(), addon_);
+                               write.value(), mod_, addon_);
       if (!stored) {
         return stored;
       }

@@ -575,12 +575,14 @@ class Game {
   // change them while the mod runs.
   void StartFreeForAll(bool enabled) { seating_.StartFreeForAll(enabled); }
 
-  // StartContentAddon names the content addon of the mod that starts, which
-  // CreateEntity writes in place of {addon} in a text key value, and
-  // CreateModel and CreateParticle in a resource path, so a world panel names
-  // its layout as file://{resources}/layout/{addon}/panel.xml and a model its
-  // resource as models/{addon}/pawn.vmdl.
-  void StartContentAddon(std::string addon) { world_.StartContentAddon(std::move(addon)); }
+  // StartContentAddon names the mod that starts, by slug, and its content
+  // addon, which CreateEntity writes in place of {addon} in a text key value,
+  // and CreateModel and CreateParticle in a resource path, so a world panel
+  // names its layout as file://{resources}/layout/{addon}/panel.xml and a model
+  // its resource as models/{addon}/pawn.vmdl.
+  void StartContentAddon(std::string mod, std::string addon) {
+    world_.StartContentAddon(std::move(mod), std::move(addon));
+  }
 
   // WithAddon returns text with the mod's content addon in place of each
   // {addon}.

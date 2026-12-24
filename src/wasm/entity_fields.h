@@ -51,12 +51,13 @@ std::expected<unsigned char*, std::string> FieldAddress(GameServices& services, 
                                                         fields::FieldType type, bool list);
 
 // StoreField writes a schema field of entity without telling the network
-// it changed. Text goes to a symbol field with addon,
-// the mod's content addon, in place of {addon}.
+// it changed. Text goes to a symbol field with addon, the mod's content addon,
+// in place of {addon}, and fails when Interned refuses to keep it for mod, the
+// mod's slug.
 std::expected<void, std::string> StoreField(GameServices& services, void* entity,
                                             const std::string& class_name, const std::string& field,
                                             fields::FieldType type, const fields::FieldValue& value,
-                                            std::string_view addon);
+                                            std::string_view mod, std::string_view addon);
 
 // ReadEntityField reads the field request names on its live entity.
 std::expected<fields::FieldResponse, std::string> ReadEntityField(

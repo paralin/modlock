@@ -51,7 +51,7 @@ std::expected<void, std::string> Fields::WriteField(const fields::WriteFieldRequ
     return std::unexpected(entity.error());
   }
   auto stored = StoreField(services_, *entity, request.class_name(), request.field(),
-                           request.type(), request.value(), world_.Addon());
+                           request.type(), request.value(), world_.Mod(), world_.Addon());
   if (!stored) {
     return stored;
   }

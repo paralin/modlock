@@ -15,6 +15,7 @@
 #include "gameinterop/schema_layout.h"
 #include "gtest/gtest.h"
 #include "wasm/definition_changes.h"
+#include "wasm/text_values.h"
 
 namespace {
 
@@ -49,12 +50,15 @@ const char* FakeInternSymbol(const char* text) {
 }
 
 // kGameText writes text through the fakes, with td-3f9a01c2 as the addon.
-const DefinitionText kGameText{
-    .addon = "td-3f9a01c2", .allocate = &FakeAllocate, .intern_symbol = &FakeInternSymbol};
+const DefinitionText kGameText{.mod = "td",
+                               .addon = "td-3f9a01c2",
+                               .allocate = &FakeAllocate,
+                               .intern_symbol = &FakeInternSymbol};
 
 // kNoGame writes text where the game's allocator and symbol table are
 // unavailable.
-const DefinitionText kNoGame{.addon = {},
+const DefinitionText kNoGame{.mod = "td",
+                             .addon = {},
                              .allocate = [](size_t) -> void* { return nullptr; },
                              .intern_symbol = [](const char*) -> const char* { return nullptr; }};
 
@@ -302,6 +306,41 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
                        "server.dll", undo, kNoGame);
   EXPECT_EQ(native_problems.size(), 2u);
   EXPECT_EQ(storage, snapshot);
+}
+
+// A mod that keeps writing new text reaches its own total, which a restart
+// does not reset, since the game may still point to the text. What it wrote
+// before still works, and other mods keep their own totals.
+TEST(InternedText, BoundsWhatOneModKeeps) {
+  // Refuse a text that is too long, as written or once the addon is in it.
+  using modlock::wasm::Interned;
+  const std::string longest(modlock::wasm::kMaxInternedText, 'a');
+  EXPECT_TRUE(Interned(longest, "one"));
+  EXPECT_FALSE(Interned(longest + "a", "one"));
+  EXPECT_FALSE(Interned(longest.substr(7) + "{addon}", "one", "one-0123abcd"));
+
+  // Write new texts until the mod's total is reached.
+  const auto first = Interned("text 0", "one");
+  ASSERT_TRUE(first);
+  size_t kept = 0;
+  const size_t most = modlock::wasm::kMaxInternedTotal / modlock::wasm::kMaxInternedText;
+  while (kept <= most) {
+    std::string text = std::to_string(kept);
+    text.resize(modlock::wasm::kMaxInternedText, ' ');
+    if (!Interned(text, "one")) {
+      break;
+    }
+    ++kept;
+  }
+  EXPECT_GT(kept, most * 9 / 10);
+  EXPECT_LT(kept, most);
+
+  // The mod's earlier text is the same copy, and another mod still writes.
+  const auto again = Interned("text 0", "one");
+  ASSERT_TRUE(again);
+  EXPECT_EQ(again->data(), first->data());
+  EXPECT_FALSE(Interned(std::string(4000, 'b'), "one"));
+  EXPECT_TRUE(Interned(std::string(4000, 'b'), "two"));
 }
 
 }  // namespace

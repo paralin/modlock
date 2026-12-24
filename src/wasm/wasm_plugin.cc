@@ -132,7 +132,7 @@ std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
   deferred_leaves_.clear();
   absent_calls_.clear();
   game_.StartFreeForAll(manifest_.free_for_all());
-  game_.StartContentAddon(ContentAddon(manifest_));
+  game_.StartContentAddon(manifest_.slug(), ContentAddon(manifest_));
 
   // Start it and keep the events it wants.
   auto started = mod_.Start(event);

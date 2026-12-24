@@ -44,12 +44,14 @@ class DefinitionUndo {
 };
 
 // DefinitionText says how text fields reach the game. Each {addon} in a value
-// becomes addon when addon is not empty. A CUtlString's characters come from
+// becomes addon when addon is not empty. Text the game may point to for good is
+// interned for mod, the mod's slug. A CUtlString's characters come from
 // allocate, the game's allocator, because the game may free them; a
 // CGlobalSymbol comes from intern_symbol, the game's symbol table, because the
 // game compares symbols by pointer. A field whose call returns null is
 // reported and left unchanged.
 struct DefinitionText {
+  std::string_view mod;
   std::string_view addon;
   void* (*allocate)(size_t) = gameinterop::AllocateNative;
   const char* (*intern_symbol)(const char*) = gameinterop::InternGlobalSymbol;

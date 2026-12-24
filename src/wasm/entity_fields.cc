@@ -322,7 +322,7 @@ std::expected<unsigned char*, std::string> FieldAddress(GameServices& services, 
 std::expected<void, std::string> StoreField(GameServices& services, void* entity,
                                             const std::string& class_name, const std::string& field,
                                             fields::FieldType type, const fields::FieldValue& value,
-                                            std::string_view addon) {
+                                            std::string_view mod, std::string_view addon) {
   // Refuse a field that names a console line or a script, then find the
   // field the value goes to.
   if (auto refused = RefuseField(field); !refused.empty()) {
@@ -348,7 +348,11 @@ std::expected<void, std::string> StoreField(GameServices& services, void* entity
     if (value.value_case() != fields::FieldValue::kText) {
       return std::unexpected("the value does not fit the field type");
     }
-    const char* text = Interned(WithAddon(value.text(), std::string(addon)));
+    const auto interned = Interned(value.text(), mod, addon);
+    if (!interned) {
+      return std::unexpected(class_name + "." + field + ": " + interned.error());
+    }
+    const char* text = interned->data();
     if (!gameinterop::WriteNative(*address, &text, sizeof(text))) {
       return std::unexpected("cannot write " + class_name + "." + field);
     }
