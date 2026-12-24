@@ -10,6 +10,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/account"
+	"github.com/paralin/modlock/cmd/modlock/internal/assets"
 	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
@@ -90,11 +91,11 @@ func main() {
 		}, tools(
 			mcpCommand(),
 			studioCommand(out),
-			localesCommand(),
-			panoramaCommand(out),
-			vpkCommand(out),
-			kv3Command(),
-			textureCommand(out),
+			assets.LocalesCommand(),
+			assets.PanoramaCommand(out),
+			assets.VPKCommand(out),
+			assets.KV3Command(),
+			assets.TextureCommand(out),
 			lfsCommand(out),
 			configCommand(out),
 			background.Command(out),

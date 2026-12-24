@@ -1,4 +1,4 @@
-package main
+package assets
 
 import (
 	"os"
@@ -23,8 +23,8 @@ func TestLocalesCLIWorkflow(t *testing.T) {
 	}
 
 	// Init Spanish catalog from en.json.
-	if err := runLocalesInit(dir, "spanish", false, os.Stdout); err != nil {
-		t.Fatalf("runLocalesInit failed: %v", err)
+	if err := initLocale(dir, "spanish", false, os.Stdout); err != nil {
+		t.Fatalf("initLocale failed: %v", err)
 	}
 	esPath := filepath.Join(localesDir, "es.json")
 	if _, err := os.Stat(esPath); err != nil {
@@ -36,18 +36,18 @@ func TestLocalesCLIWorkflow(t *testing.T) {
 	if err := os.WriteFile(jaPath, []byte(`{"title": "ようこそ"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := runLocalesCheck(dir, false, os.Stdout); err != nil {
+	if err := checkLocales(dir, false, os.Stdout); err != nil {
 		t.Fatalf("non-strict check failed on partial ja.json: %v", err)
 	}
-	if err := runLocalesCheck(dir, true, os.Stdout); err == nil {
+	if err := checkLocales(dir, true, os.Stdout); err == nil {
 		t.Fatalf("strict check should fail on missing key in ja.json")
 	}
 
 	// Sync fills missing key into ja.json while preserving existing translation.
-	if err := runLocalesSync(dir, "ja", os.Stdout); err != nil {
-		t.Fatalf("runLocalesSync failed: %v", err)
+	if err := syncLocale(dir, "ja", os.Stdout); err != nil {
+		t.Fatalf("syncLocale failed: %v", err)
 	}
-	if err := runLocalesCheck(dir, true, os.Stdout); err != nil {
+	if err := checkLocales(dir, true, os.Stdout); err != nil {
 		t.Fatalf("strict check failed after sync: %v", err)
 	}
 	data, err := os.ReadFile(jaPath)

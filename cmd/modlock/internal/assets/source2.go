@@ -1,4 +1,6 @@
-package main
+// Package assets holds the commands that read and write the file formats of
+// the game and of a mod's own files.
+package assets
 
 import (
 	"bytes"
@@ -26,8 +28,8 @@ import (
 // pak01_dir.vpk, instead of from a file.
 var archiveFlag = &cli.StringFlag{Name: "archive", Usage: "read the input from inside this `ARCHIVE`, such as Deadlock's game/citadel/pak01_dir.vpk"}
 
-// panoramaCommand compiles and decompiles Panorama interface files.
-func panoramaCommand(out *output.Printer) *cli.Command {
+// PanoramaCommand compiles and decompiles Panorama interface files.
+func PanoramaCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "panorama",
 		Usage: "compile and decompile Panorama layouts, scripts and style sheets without Valve's tools",
@@ -97,8 +99,8 @@ func panoramaCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// vpkCommand packs, lists and unpacks Valve archives.
-func vpkCommand(out *output.Printer) *cli.Command {
+// VPKCommand packs, lists and unpacks Valve archives.
+func VPKCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:  "vpk",
 		Usage: "pack, list and unpack Valve archives",
@@ -202,8 +204,8 @@ func vpkCommand(out *output.Printer) *cli.Command {
 	}
 }
 
-// kv3Command prints a compiled resource's KeyValues3 data as JSON.
-func kv3Command() *cli.Command {
+// KV3Command prints a compiled resource's KeyValues3 data as JSON.
+func KV3Command() *cli.Command {
 	return &cli.Command{
 		Name:      "kv3",
 		Usage:     "print the KeyValues3 data of a compiled resource as JSON",
@@ -243,8 +245,8 @@ func kv3Command() *cli.Command {
 	}
 }
 
-// textureCommand describes a compiled texture and decodes it to a PNG.
-func textureCommand(out *output.Printer) *cli.Command {
+// TextureCommand describes a compiled texture and decodes it to a PNG.
+func TextureCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
 		Name:      "texture",
 		Usage:     "describe a compiled texture and write its image as a PNG",

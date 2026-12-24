@@ -1,21 +1,23 @@
-package main
+package assets
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/check"
 	"github.com/pkg/errors"
 )
 
-// localesCommand returns the `modlock locales` tool command for checking,
-// scaffolding, and syncing optional locales/*.json catalogs.
-func localesCommand() *cli.Command {
+// LocalesCommand checks, scaffolds and syncs optional locales/*.json catalogs.
+func LocalesCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "locales",
 		Usage: "check, initialize, or sync optional locales/*.json translation catalogs",
@@ -31,11 +33,7 @@ func localesCommand() *cli.Command {
 					},
 				},
 				Action: func(c *cli.Context) error {
-					dir := "."
-					if c.NArg() > 0 {
-						dir = c.Args().First()
-					}
-					return runLocalesCheck(dir, c.Bool("strict"), os.Stdout)
+					return checkLocales(projectDir(c, 0), c.Bool("strict"), os.Stdout)
 				},
 			},
 			{
@@ -52,12 +50,7 @@ func localesCommand() *cli.Command {
 					if c.NArg() < 1 {
 						return errors.New("usage: modlock locales init <tag> [dir]")
 					}
-					tag := c.Args().Get(0)
-					dir := "."
-					if c.NArg() > 1 {
-						dir = c.Args().Get(1)
-					}
-					return runLocalesInit(dir, tag, c.Bool("force"), os.Stdout)
+					return initLocale(projectDir(c, 1), c.Args().First(), c.Bool("force"), os.Stdout)
 				},
 			},
 			{
@@ -68,19 +61,23 @@ func localesCommand() *cli.Command {
 					if c.NArg() < 1 {
 						return errors.New("usage: modlock locales sync <tag> [dir]")
 					}
-					tag := c.Args().Get(0)
-					dir := "."
-					if c.NArg() > 1 {
-						dir = c.Args().Get(1)
-					}
-					return runLocalesSync(dir, tag, os.Stdout)
+					return syncLocale(projectDir(c, 1), c.Args().First(), os.Stdout)
 				},
 			},
 		},
 	}
 }
 
-func runLocalesCheck(dir string, strict bool, out *os.File) error {
+// projectDir returns the project directory in argument i, or the current one.
+func projectDir(c *cli.Context, i int) string {
+	return cmp.Or(c.Args().Get(i), ".")
+}
+
+// checkLocales prints how complete each catalog of the project at dir is and
+// what is wrong with it. It fails on a mismatched placeholder, and when strict
+// on a missing key.
+func checkLocales(dir string, strict bool, out io.Writer) error {
+	// Read the catalogs, which a project may leave out.
 	catalogs, err := check.LoadLocales(os.DirFS(dir))
 	if err != nil {
 		return err
@@ -90,19 +87,15 @@ func runLocalesCheck(dir string, strict bool, out *os.File) error {
 		return nil
 	}
 
-	tags := make([]string, 0, len(catalogs))
-	for tag := range catalogs {
-		tags = append(tags, tag)
-	}
-	sort.Strings(tags)
-
+	// Count the source's keys that each catalog has.
 	base := catalogs["en"]
-	for _, tag := range tags {
-		if tag == "en" {
-			_, _ = fmt.Fprintf(out, "en: %d keys (source)\n", len(catalogs[tag]))
-			continue
-		}
-		if base != nil {
+	for _, tag := range slices.Sorted(maps.Keys(catalogs)) {
+		switch {
+		case tag == "en":
+			_, _ = fmt.Fprintf(out, "en: %d keys (source)\n", len(base))
+		case base == nil:
+			_, _ = fmt.Fprintf(out, "%s: %d keys\n", tag, len(catalogs[tag]))
+		default:
 			matched := 0
 			for key := range base {
 				if _, ok := catalogs[tag][key]; ok {
@@ -110,30 +103,30 @@ func runLocalesCheck(dir string, strict bool, out *os.File) error {
 				}
 			}
 			_, _ = fmt.Fprintf(out, "%s: %d/%d keys\n", tag, matched, len(base))
-		} else {
-			_, _ = fmt.Fprintf(out, "%s: %d keys\n", tag, len(catalogs[tag]))
 		}
 	}
 
-	findings := check.CompareLocales(catalogs)
-	var mismatchCount, missingCount int
-	for _, f := range findings {
+	// Print each finding.
+	var mismatched, missing int
+	for _, f := range check.CompareLocales(catalogs) {
 		switch f.Kind {
 		case check.LocaleFindingPlaceholderMismatch:
-			mismatchCount++
+			mismatched++
 			_, _ = fmt.Fprintf(out, "error: %s/%s.json: %s: placeholder mismatch (%s)\n", check.LocalesDir, f.Locale, f.Key, f.Detail)
 		case check.LocaleFindingMissing:
-			missingCount++
+			missing++
 			_, _ = fmt.Fprintf(out, "missing: %s/%s.json: %s\n", check.LocalesDir, f.Locale, f.Key)
 		case check.LocaleFindingExtra:
 			_, _ = fmt.Fprintf(out, "extra: %s/%s.json: %s\n", check.LocalesDir, f.Locale, f.Key)
 		}
 	}
-	if mismatchCount > 0 {
-		return errors.Errorf("%d placeholder mismatch(es) found", mismatchCount)
-	}
-	if strict && missingCount > 0 {
-		return errors.Errorf("%d missing translation key(s) found", missingCount)
+
+	// Fail on what breaks a translation.
+	switch {
+	case mismatched > 0:
+		return errors.Errorf("%d placeholder mismatch(es) found", mismatched)
+	case strict && missing > 0:
+		return errors.Errorf("%d missing translation key(s) found", missing)
 	}
 	return nil
 }
@@ -146,6 +139,8 @@ func loadBaseLocale(dir, rawTag string) (tag, targetPath string, base map[string
 	if tag == "" {
 		return "", "", nil, errors.Errorf("invalid locale tag %q", rawTag)
 	}
+
+	// Read it.
 	baseData, err := os.ReadFile(filepath.Join(dir, check.LocalesDir, "en.json"))
 	if err != nil {
 		return "", "", nil, errors.Wrap(err, "read locales/en.json")
@@ -157,7 +152,10 @@ func loadBaseLocale(dir, rawTag string) (tag, targetPath string, base map[string
 	return tag, filepath.Join(dir, check.LocalesDir, tag+".json"), base, nil
 }
 
-func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
+// initLocale writes the catalog of rawTag as a copy of the source's, replacing
+// one that exists only with force.
+func initLocale(dir, rawTag string, force bool, out io.Writer) error {
+	// Read the source, and keep a catalog that exists.
 	tag, targetPath, base, err := loadBaseLocale(dir, rawTag)
 	if err != nil {
 		return err
@@ -167,6 +165,8 @@ func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
 			return errors.Errorf("%s already exists (use --force to overwrite or `modlock locales sync %s` to add missing keys)", targetPath, tag)
 		}
 	}
+
+	// Write the copy.
 	if err := writeSortedCatalog(targetPath, base); err != nil {
 		return err
 	}
@@ -174,12 +174,13 @@ func runLocalesInit(dir, rawTag string, force bool, out *os.File) error {
 	return nil
 }
 
-func runLocalesSync(dir, rawTag string, out *os.File) error {
+// syncLocale adds the source's keys that the catalog of rawTag lacks to it.
+func syncLocale(dir, rawTag string, out io.Writer) error {
+	// Read the source and the catalog.
 	_, targetPath, base, err := loadBaseLocale(dir, rawTag)
 	if err != nil {
 		return err
 	}
-
 	targetData, err := os.ReadFile(targetPath)
 	if err != nil {
 		return errors.Wrapf(err, "read %s", targetPath)
@@ -189,6 +190,7 @@ func runLocalesSync(dir, rawTag string, out *os.File) error {
 		return errors.Wrapf(err, "%s", targetPath)
 	}
 
+	// Add what is missing.
 	added := 0
 	for key, val := range base {
 		if _, ok := target[key]; !ok {
