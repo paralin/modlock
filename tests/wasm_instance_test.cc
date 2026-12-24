@@ -375,6 +375,34 @@ modlock.call_service_later("example.drills.v1", "Get", b"", ended(8))
   ExpectLaterCalls(**instance, host);
 }
 
+// Every instance starts from the same snapshot of the interpreter, so the
+// runtime seeds the random module when a mod starts.
+TEST(WasmInstance, PythonDrawsDifferInEachInstance) {
+  Runtime runtime;
+  std::vector<std::string> draws;
+  for (int i = 0; i < 2; ++i) {
+    // Start a mod that logs what it draws while it imports.
+    Recorder recorder;
+    auto instance = Instance::Load(runtime, ReadFile(PYTHON_WASM), Limits{}, recorder.Answer());
+    ASSERT_TRUE(instance) << instance.error();
+    StartEvent start;
+    start.set_source(Zip({{"main.py", R"(
+import random
+
+import _modlock
+
+_modlock.handle(lambda event: b"")
+print(random.getrandbits(64))
+)"}}));
+    auto started = (*instance)->Deliver(Event("Start", start));
+    ASSERT_TRUE(started) << started.error();
+    ASSERT_EQ(recorder.calls.size(), 1u);
+    draws.push_back(Parse<LogRequest>(recorder.calls[0].request()).message());
+  }
+  EXPECT_NE(draws[0], "");
+  EXPECT_NE(draws[0], draws[1]);
+}
+
 TEST(WasmInstance, TrapStopsTheMod) {
   // Load a mod whose handler traps.
   Runtime runtime;
