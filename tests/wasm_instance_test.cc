@@ -663,6 +663,54 @@ TEST(WasmInstance, StopEndsAModThatKeepsCalling) {
   EXPECT_LT(after, std::chrono::milliseconds{100});
 }
 
+// A wait a mod asks for would hold the engine thread and spend no budget, so
+// the host answers it at once with an event for each subscription.
+TEST(WasmInstance, ClockWaitReturnsAtOnce) {
+  // Load a mod that waits three seconds on a clock, then checks the answer: no
+  // error, one event, and the subscription's user data and kind.
+  Runtime runtime;
+  Recorder recorder;
+  auto instance = Instance::Load(runtime, Wat(R"((module
+    (import "wasi_snapshot_preview1" "poll_oneoff"
+      (func $poll (param i32 i32 i32 i32) (result i32)))
+    (memory (export "memory") 1)
+    (func (export "modlock_event") (param i32) (result i64)
+      (i64.store (i32.const 0) (i64.const 77))
+      (i32.store (i32.const 16) (i32.const 1))
+      (i64.store (i32.const 24) (i64.const 3000000000))
+      (i64.store (i32.const 72) (i64.const -1))
+      (if (call $poll (i32.const 0) (i32.const 64) (i32.const 1) (i32.const 128))
+        (then unreachable))
+      (if (i32.ne (i32.load (i32.const 128)) (i32.const 1)) (then unreachable))
+      (if (i64.ne (i64.load (i32.const 64)) (i64.const 77)) (then unreachable))
+      (if (i64.ne (i64.load (i32.const 72)) (i64.const 0)) (then unreachable))
+      (if (i32.ne (call $poll (i32.const 65530) (i32.const 64) (i32.const 1) (i32.const 128))
+                  (i32.const 21))
+        (then unreachable))
+      i64.const 0)))"),
+                                 Limits{}, recorder.Answer());
+  ASSERT_TRUE(instance) << instance.error();
+
+  // The event ends long before the wait would have.
+  const auto began = std::chrono::steady_clock::now();
+  auto delivered = (*instance)->Deliver(Event("Frame", FrameEvent{}));
+  EXPECT_TRUE(delivered) << delivered.error();
+  EXPECT_LT(std::chrono::steady_clock::now() - began, std::chrono::seconds{1});
+}
+
+// An atomic wait needs a shared memory, which the host does not offer a mod, so
+// a mod cannot wait that way either.
+TEST(WasmInstance, RefusesASharedMemory) {
+  Runtime runtime;
+  Recorder recorder;
+  EXPECT_FALSE(Instance::Load(runtime, Wat(R"((module
+    (memory (export "memory") 1 1 shared)
+    (func (export "modlock_event") (param i32) (result i64)
+      (drop (memory.atomic.wait32 (i32.const 0) (i32.const 0) (i64.const 3000000000)))
+      i64.const 0)))"),
+                              Limits{}, recorder.Answer()));
+}
+
 TEST(WasmInstance, MemoryLimitRefusesALargeMod) {
   // A mod that asks for 64 pages is refused under a one megabyte limit.
   Runtime runtime;

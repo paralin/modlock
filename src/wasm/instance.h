@@ -126,6 +126,19 @@ class Instance {
   std::expected<void, std::string> Instantiate(std::span<const uint8_t> module);
   std::expected<void, std::string> DefineImports(wasmtime::Linker& linker);
 
+  // DefinePoll replaces WASI's poll_oneoff, its one function that waits, with
+  // PollImport. A wait would hold the engine thread outside the budget, which
+  // counts processor time.
+  static std::expected<void, std::string> DefinePoll(wasmtime::Linker& linker);
+
+  // PollImport answers each subscription at once, as if its time had come or
+  // its file were ready, and returns a WASI error number. Go reads the clock
+  // again after a poll and polls until a timer is due, so its sleeps keep their
+  // length and spend the budget. Go stops on an error, so a wait is answered
+  // and not refused. A Python time.sleep returns at once.
+  static uint32_t PollImport(wasmtime::Caller& caller, uint32_t subscriptions, uint32_t events,
+                             uint32_t count, uint32_t result);
+
   // Initialize runs the initialization exports holds, which registers the
   // mod's handlers, and asks an interpreter where it reads a request for its
   // own stack.
