@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <span>
 #include <string_view>
 #include <unordered_set>
 #include <utility>
@@ -39,6 +40,40 @@ std::vector<Image> LoadedModules(const GamePaths& paths) {
     }
   }
   return images;
+}
+
+// ServerRecords are the schema records of every loaded module, with the
+// server's classes apart, and the two modules an entity listing reads.
+struct ServerRecords {
+  SchemaRecords all;
+  std::unordered_set<const void*> server_classes;
+  const Image* server = nullptr;
+  const Image* tier0 = nullptr;
+};
+
+// GatherRecords finds the schema records of images, which must outlive the
+// result.
+std::expected<ServerRecords, std::string> GatherRecords(void* schema_system,
+                                                        std::span<const Image> images,
+                                                        const fs::path& server_file) {
+  ServerRecords records;
+  for (const auto& image : images) {
+    const auto found = FindSchemaRecords(schema_system, image);
+    if (image.file == server_file) {
+      records.server = &image;
+      records.server_classes.insert(found.classes.begin(), found.classes.end());
+    }
+    if (image.file == "tier0.dll") {
+      records.tier0 = &image;
+    }
+    auto& [classes, enums] = records.all;
+    classes.insert(classes.end(), found.classes.begin(), found.classes.end());
+    enums.insert(enums.end(), found.enums.begin(), found.enums.end());
+  }
+  if (!records.server || !records.tier0) {
+    return std::unexpected("server.dll or tier0.dll is not loaded");
+  }
+  return records;
 }
 
 // Build reads the install's ClientVersion from steam.inf.
@@ -96,32 +131,14 @@ std::expected<GameDumpCounts, std::string> WriteGameDump(const GamePaths& paths,
     return std::unexpected("cannot create " + directory.string() + ": " + error.message());
   }
 
-  // Gather the schema records of every loaded module.
-  SchemaRecords records;
-  std::unordered_set<const void*> server_classes;
-  const Image* server = nullptr;
-  const Image* tier0 = nullptr;
-  const auto images = LoadedModules(paths);
-  for (const auto& image : images) {
-    // Collect each module's records, noting the server and tier0.
-    auto found = FindSchemaRecords(*schema_system, image);
-    if (image.file == paths.server_dll.filename()) {
-      server = &image;
-      server_classes.insert(found.classes.begin(), found.classes.end());
-    }
-    if (image.file == "tier0.dll") {
-      tier0 = &image;
-    }
-    records.classes.insert(records.classes.end(), found.classes.begin(), found.classes.end());
-    records.enums.insert(records.enums.end(), found.enums.begin(), found.enums.end());
-  }
-  if (!server || !tier0) {
-    return std::unexpected("server.dll or tier0.dll is not loaded");
-  }
-
   // Describe the schemas, entities and console.
-  auto schemas = DescribeSchemas(std::move(records));
-  auto entities = DescribeEntities(*server, *tier0, server_classes);
+  const auto images = LoadedModules(paths);
+  auto records = GatherRecords(*schema_system, images, paths.server_dll.filename());
+  if (!records) {
+    return std::unexpected(records.error());
+  }
+  auto schemas = DescribeSchemas(std::move(records->all));
+  auto entities = DescribeEntities(*records->server, *records->tier0, records->server_classes);
   if (!entities) {
     return std::unexpected(entities.error());
   }
