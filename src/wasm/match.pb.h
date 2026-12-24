@@ -1498,8 +1498,19 @@ class MODLOCK_API TeamAssignments final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
+    kTeamScreenFieldNumber = 2,
     kAssignmentsFieldNumber = 1,
   };
+  // bool team_screen = 2;
+  void clear_team_screen() ;
+  bool team_screen() const;
+  void set_team_screen(bool value);
+
+  private:
+  bool _internal_team_screen() const;
+  void _internal_set_team_screen(bool value);
+
+  public:
   // map<uint64, int32> assignments = 1;
   int assignments_size() const;
   private:
@@ -1519,7 +1530,7 @@ class MODLOCK_API TeamAssignments final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<0, 1,
+  static const ::google::protobuf::internal::TcParseTable<0, 2,
                                    1, 0,
                                    2>
       _table_;
@@ -1541,6 +1552,7 @@ class MODLOCK_API TeamAssignments final : public ::google::protobuf::Message
         const TeamAssignments& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
+    bool team_screen_;
     ::google::protobuf::internal::MapField<TeamAssignments_AssignmentsEntry_DoNotUse, ::uint64_t, ::int32_t,
                       ::google::protobuf::internal::WireFormatLite::TYPE_UINT64,
                       ::google::protobuf::internal::WireFormatLite::TYPE_INT32>
@@ -2030,7 +2042,7 @@ inline void TeamAssignments::clear_assignments() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.assignments_.Clear();
   ClearHasBitForRepeated(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000002U);
 }
 inline const ::google::protobuf::Map<::uint64_t, ::int32_t>& TeamAssignments::_internal_assignments() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -2046,9 +2058,34 @@ inline ::google::protobuf::Map<::uint64_t, ::int32_t>* PROTOBUF_NONNULL TeamAssi
 }
 inline ::google::protobuf::Map<::uint64_t, ::int32_t>* PROTOBUF_NONNULL TeamAssignments::mutable_assignments()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
   // @@protoc_insertion_point(field_mutable_map:modlock.wasm.TeamAssignments.assignments)
   return _internal_mutable_assignments();
+}
+
+// bool team_screen = 2;
+inline void TeamAssignments::clear_team_screen() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.team_screen_ = false;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline bool TeamAssignments::team_screen() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.TeamAssignments.team_screen)
+  return _internal_team_screen();
+}
+inline void TeamAssignments::set_team_screen(bool value) {
+  _internal_set_team_screen(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.TeamAssignments.team_screen)
+}
+inline bool TeamAssignments::_internal_team_screen() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.team_screen_;
+}
+inline void TeamAssignments::_internal_set_team_screen(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.team_screen_ = value;
 }
 
 // -------------------------------------------------------------------

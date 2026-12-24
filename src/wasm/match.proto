@@ -25,6 +25,11 @@ message TeamAssignments {
   // per connection, again when its team changes, and retries until ready.
   // An empty table leaves team choice to the mod and the game.
   map<uint64, int32> assignments = 1;
+  // TeamScreen leaves each player assigned to side 2 or 3 the game's own team
+  // screen: they join with no team, and a changeteam for either side goes to
+  // their assigned side, where the stock hero picker opens. Observers and
+  // free-for-all are seated directly.
+  bool team_screen = 2;
 }
 
 // PauseRequest pauses or resumes the game.

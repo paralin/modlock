@@ -76,6 +76,7 @@ struct EngineHost::Impl {
   Callbacks<void(const gameinterop::NativeChatHook::Message&)> chats;
   Callbacks<bool(const gameinterop::NativePingFilter::Ping&, uint64_t&)> pings;
   Callbacks<bool(int32_t, std::string_view)> commands;
+  Callbacks<bool(int32_t, int32_t&)> team_choices;
   Callbacks<void(const gameinterop::CombatEvent&)> combat;
   Callbacks<bool(const gameinterop::DamageContactEvent&)> damage;
   Callbacks<void(const gameinterop::DamageContactEvent&, float&)> adjust_damage;
@@ -283,22 +284,39 @@ std::expected<Subscription, std::string> EngineHost::OnPing(
   return impl_->pings.Add(std::move(callback));
 }
 
-std::expected<Subscription, std::string> EngineHost::OnCommand(
-    std::function<bool(int32_t, std::string_view)> callback) {
+std::expected<void, std::string> EngineHost::EnsureCommandHook() {
+  // Commands come only from tracked connections; install both once.
   if (auto tracked = EnsureConnectionHook(); !tracked) {
     return std::unexpected(tracked.error());
   }
   if (!impl_->command_hook) {
-    auto hook =
-        gameinterop::ClientCommandHook::Install([this](int32_t slot, std::string_view text) {
+    auto hook = gameinterop::ClientCommandHook::Install(
+        [this](int32_t slot, std::string_view text) {
           return impl_->commands.Dispatch(slot, text);
-        });
+        },
+        [this](int32_t slot, int32_t& team) { return impl_->team_choices.Dispatch(slot, team); });
     if (!hook) {
       return std::unexpected(hook.error());
     }
     impl_->command_hook.emplace(std::move(*hook));
   }
+  return {};
+}
+
+std::expected<Subscription, std::string> EngineHost::OnCommand(
+    std::function<bool(int32_t, std::string_view)> callback) {
+  if (auto hooked = EnsureCommandHook(); !hooked) {
+    return std::unexpected(hooked.error());
+  }
   return impl_->commands.Add(std::move(callback));
+}
+
+std::expected<Subscription, std::string> EngineHost::OnTeamChoice(
+    gameinterop::ClientCommandHook::TeamRoute callback) {
+  if (auto hooked = EnsureCommandHook(); !hooked) {
+    return std::unexpected(hooked.error());
+  }
+  return impl_->team_choices.Add(std::move(callback));
 }
 
 std::expected<Subscription, std::string> EngineHost::OnCombat(

@@ -593,6 +593,7 @@ if(BUILD_TESTING)
     tests/gameinterop_world_entities_test.cc
     tests/mapped_module_image_test.cc
     tests/modifier_states_test.cc
+    tests/client_command_hook_test.cc
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
     tests/native_ping_filter_test.cc

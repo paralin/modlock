@@ -212,6 +212,13 @@ void WasmPlugin::ListenToPlayers() {
   } else {
     Log(std::string("console commands are unavailable: ") + commands.error());
   }
+  if (auto choices = engine_->OnTeamChoice([this](int32_t slot, int32_t& team) {
+        return scope_.Serves(slot) && game_.RouteTeam(slot, team);
+      })) {
+    players_.Add(std::move(*choices));
+  } else {
+    Log(std::string("team choices are unavailable: ") + choices.error());
+  }
   if (wants_.pings()) {
     if (auto pings =
             engine_->OnPing([this](const gameinterop::NativePingFilter::Ping& ping,

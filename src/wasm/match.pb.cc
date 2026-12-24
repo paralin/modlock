@@ -205,6 +205,7 @@ PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
 inline constexpr TeamAssignments::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
+        team_screen_{false},
         assignments_{} {}
 
 template <typename>
@@ -304,8 +305,10 @@ const ::uint32_t
         1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::TeamAssignments, _impl_._has_bits_),
-        4, // hasbit index offset
+        5, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::TeamAssignments, _impl_.assignments_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::TeamAssignments, _impl_.team_screen_),
+        1,
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::PauseRequest, _impl_._has_bits_),
@@ -355,12 +358,12 @@ static const ::_pbi::MigrationSchema
         {5, sizeof(::modlock::wasm::SetTeamSeatingRequest)},
         {10, sizeof(::modlock::wasm::TeamAssignments_AssignmentsEntry_DoNotUse)},
         {17, sizeof(::modlock::wasm::TeamAssignments)},
-        {22, sizeof(::modlock::wasm::PauseRequest)},
-        {27, sizeof(::modlock::wasm::MatchClockResponse)},
-        {32, sizeof(::modlock::wasm::HoldMatchClockRequest)},
-        {37, sizeof(::modlock::wasm::RiftResponse)},
-        {42, sizeof(::modlock::wasm::RiftState)},
-        {57, sizeof(::modlock::wasm::StartRiftRequest)},
+        {24, sizeof(::modlock::wasm::PauseRequest)},
+        {29, sizeof(::modlock::wasm::MatchClockResponse)},
+        {34, sizeof(::modlock::wasm::HoldMatchClockRequest)},
+        {39, sizeof(::modlock::wasm::RiftResponse)},
+        {44, sizeof(::modlock::wasm::RiftState)},
+        {59, sizeof(::modlock::wasm::StartRiftRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::_SetFreeForAllRequest_default_instance_._instance,
@@ -381,21 +384,22 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "lin/modlock/src/geometry/geometry.proto\""
     "\'\n\024SetFreeForAllRequest\022\017\n\007enabled\030\001 \001(\010"
     "\"(\n\025SetTeamSeatingRequest\022\017\n\007enabled\030\001 \001"
-    "(\010\"\212\001\n\017TeamAssignments\022C\n\013assignments\030\001 "
+    "(\010\"\237\001\n\017TeamAssignments\022C\n\013assignments\030\001 "
     "\003(\0132..modlock.wasm.TeamAssignments.Assig"
-    "nmentsEntry\0322\n\020AssignmentsEntry\022\013\n\003key\030\001"
-    " \001(\004\022\r\n\005value\030\002 \001(\005:\0028\001\"\036\n\014PauseRequest\022"
-    "\016\n\006paused\030\001 \001(\010\"%\n\022MatchClockResponse\022\017\n"
-    "\007seconds\030\001 \001(\002\"9\n\025HoldMatchClockRequest\022"
-    "\024\n\007seconds\030\001 \001(\002H\000\210\001\001B\n\n\010_seconds\"6\n\014Rif"
-    "tResponse\022&\n\005state\030\001 \001(\0132\027.modlock.wasm."
-    "RiftState\"\220\001\n\tRiftState\022\024\n\014scoring_team\030"
-    "\001 \001(\005\022\024\n\014scoring_time\030\002 \001(\002\022\027\n\017cash_in_s"
-    "tarted\030\003 \001(\002\022\024\n\014give_up_time\030\004 \001(\002\022\022\n\nne"
-    "xt_spawn\030\005 \001(\002\022\024\n\014spawn_window\030\006 \001(\002\"<\n\020"
-    "StartRiftRequest\022(\n\010position\030\001 \001(\0132\026.mod"
-    "lock.geometry.Vec3B*Z(github.com/paralin"
-    "/modlock/src/wasm;wasmb\006proto3"
+    "nmentsEntry\022\023\n\013team_screen\030\002 \001(\010\0322\n\020Assi"
+    "gnmentsEntry\022\013\n\003key\030\001 \001(\004\022\r\n\005value\030\002 \001(\005"
+    ":\0028\001\"\036\n\014PauseRequest\022\016\n\006paused\030\001 \001(\010\"%\n\022"
+    "MatchClockResponse\022\017\n\007seconds\030\001 \001(\002\"9\n\025H"
+    "oldMatchClockRequest\022\024\n\007seconds\030\001 \001(\002H\000\210"
+    "\001\001B\n\n\010_seconds\"6\n\014RiftResponse\022&\n\005state\030"
+    "\001 \001(\0132\027.modlock.wasm.RiftState\"\220\001\n\tRiftS"
+    "tate\022\024\n\014scoring_team\030\001 \001(\005\022\024\n\014scoring_ti"
+    "me\030\002 \001(\002\022\027\n\017cash_in_started\030\003 \001(\002\022\024\n\014giv"
+    "e_up_time\030\004 \001(\002\022\022\n\nnext_spawn\030\005 \001(\002\022\024\n\014s"
+    "pawn_window\030\006 \001(\002\"<\n\020StartRiftRequest\022(\n"
+    "\010position\030\001 \001(\0132\026.modlock.geometry.Vec3B"
+    "*Z(github.com/paralin/modlock/src/wasm;w"
+    "asmb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto_deps[1] = {
@@ -405,7 +409,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto = {
     false,
     false,
-    790,
+    811,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto,
     "github.com/paralin/modlock/src/wasm/match.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto_once,
@@ -1048,6 +1052,7 @@ TeamAssignments::TeamAssignments(
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
   new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  _impl_.team_screen_ = from._impl_.team_screen_;
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.TeamAssignments)
 }
@@ -1059,6 +1064,7 @@ PROTOBUF_NDEBUG_INLINE TeamAssignments::Impl_::Impl_(
 
 inline void TeamAssignments::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.team_screen_ = {};
 }
 TeamAssignments::~TeamAssignments() {
   // @@protoc_insertion_point(destructor:modlock.wasm.TeamAssignments)
@@ -1129,16 +1135,16 @@ TeamAssignments::GetClassData() const {
   return TeamAssignments_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<0, 1, 1, 0, 2>
+const ::_pbi::TcParseTable<0, 2, 1, 0, 2>
 TeamAssignments::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(TeamAssignments, _impl_._has_bits_),
     0, // no _extensions_
-    1, 0,  // max_field_number, fast_idx_mask
+    2, 0,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967294,  // skipmap
+    4294967292,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    1,  // num_field_entries
+    2,  // num_field_entries
     1,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     TeamAssignments_class_data_.base(),
@@ -1148,12 +1154,17 @@ TeamAssignments::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::TeamAssignments>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    {::_pbi::TcParser::MiniParse, {}},
+    // bool team_screen = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(TeamAssignments, _impl_.team_screen_), 0>(),
+     {16, 0, 0,
+      PROTOBUF_FIELD_OFFSET(TeamAssignments, _impl_.team_screen_)}},
   }}, {{
     65535, 65535
   }}, {{
     // map<uint64, int32> assignments = 1;
-    {PROTOBUF_FIELD_OFFSET(TeamAssignments, _impl_.assignments_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMap)},
+    {PROTOBUF_FIELD_OFFSET(TeamAssignments, _impl_.assignments_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMap)},
+    // bool team_screen = 2;
+    {PROTOBUF_FIELD_OFFSET(TeamAssignments, _impl_.team_screen_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   {{
       {::_pbi::TcParser::GetMapAuxInfo(
@@ -1170,8 +1181,11 @@ PROTOBUF_NOINLINE void TeamAssignments::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
-    _impl_.assignments_.Clear();
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    _impl_.team_screen_ = false;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _impl_.assignments_.Clear();
+    }
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -1197,7 +1211,7 @@ PROTOBUF_NOINLINE void TeamAssignments::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // map<uint64, int32> assignments = 1;
-  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
     if (!this_._internal_assignments().empty()) {
       using MapType = ::google::protobuf::Map<::uint64_t, ::int32_t>;
       using WireHelper = _pbi::MapEntryFuncs<::uint64_t, ::int32_t,
@@ -1216,6 +1230,15 @@ PROTOBUF_NOINLINE void TeamAssignments::Clear() {
               1, entry.first, entry.second, target, stream);
         }
       }
+    }
+  }
+
+  // bool team_screen = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_team_screen() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          2, this_._internal_team_screen(), target);
     }
   }
 
@@ -1243,10 +1266,16 @@ PROTOBUF_NOINLINE void TeamAssignments::Clear() {
   (void)cached_has_bits;
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
-   {
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // bool team_screen = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_team_screen() != 0) {
+        total_size += 2;
+      }
+    }
     // map<uint64, int32> assignments = 1;
-    cached_has_bits = this_._impl_._has_bits_[0];
-    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
       total_size +=
           1 * ::google::protobuf::internal::FromIntSize(this_._internal_assignments_size());
       for (const auto& entry : this_._internal_assignments()) {
@@ -1274,8 +1303,15 @@ void TeamAssignments::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
-    _this->_impl_.assignments_.MergeFrom(from._impl_.assignments_);
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_team_screen() != 0) {
+        _this->_impl_.team_screen_ = from._impl_.team_screen_;
+      }
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _this->_impl_.assignments_.MergeFrom(from._impl_.assignments_);
+    }
   }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
@@ -1294,6 +1330,7 @@ void TeamAssignments::InternalSwap(TeamAssignments* PROTOBUF_RESTRICT PROTOBUF_N
   using ::std::swap;
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  swap(_impl_.team_screen_, other->_impl_.team_screen_);
   _impl_.assignments_.InternalSwap(&other->_impl_.assignments_);
 }
 

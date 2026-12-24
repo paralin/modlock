@@ -111,12 +111,22 @@ export interface TeamAssignments {
    * An empty table leaves team choice to the mod and the game.
    */
   assignments?: { [key: string]: number }
+  /**
+   * TeamScreen leaves each player assigned to side 2 or 3 the game's own team
+   * screen: they join with no team, and a changeteam for either side goes to
+   * their assigned side, where the stock hero picker opens. Observers and
+   * free-for-all are seated directly.
+   */
+  teamScreen?: boolean
 }
 
 export const TeamAssignments: MessageType<TeamAssignments> =
   /* @__PURE__ */ createMessageType<TeamAssignments>(
     'modlock.wasm.TeamAssignments',
-    () => [[1, 'assignments', 5, 264]],
+    () => [
+      [1, 'assignments', 5, 264],
+      [2, 'team_screen', 8],
+    ],
     {
       decode: (
         r: BinaryReader,
@@ -138,6 +148,9 @@ export const TeamAssignments: MessageType<TeamAssignments> =
               m.assignments[k] = v
               break
             }
+            case 2:
+              m.teamScreen = r.bool()
+              break
             default:
               r.skip(t)
           }
@@ -154,6 +167,10 @@ export const TeamAssignments: MessageType<TeamAssignments> =
               w.uint32(16).int32(v)
               w.join(s)
             }
+        }
+        {
+          const v = m.teamScreen
+          if (v) w.uint32(16).bool(v)
         }
       },
     },
