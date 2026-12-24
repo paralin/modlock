@@ -55,12 +55,14 @@ func Command(out *output.Printer) *cli.Command {
 			&cli.IntFlag{Name: "port", Usage: "the loopback `PORT` to serve on, or a free one when taken or zero"},
 		},
 		Action: func(c *cli.Context) error {
-			// Draw the pictures, counting failures.
+			// Read what to draw.
 			out.Header("studio render", "")
 			options, err := readOptions(c)
 			if err != nil {
 				return err
 			}
+
+			// Draw the pictures, counting failures.
 			failed := 0
 			shots, err := Run(c.Context, out, options, func(picture Picture, result *studio.ShotResult) {
 				for _, missing := range result.GetMissing() {
@@ -79,6 +81,8 @@ func Command(out *output.Printer) *cli.Command {
 			if err != nil {
 				return err
 			}
+
+			// Say how many there are.
 			out.Field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
 			if failed != 0 {
 				return errors.Errorf("%d shots failed", failed)

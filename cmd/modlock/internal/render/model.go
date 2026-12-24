@@ -80,6 +80,7 @@ type view struct {
 // readViews reads the --view flags, or the default pair, then adds n
 // turntable views at pitch.
 func readViews(flags []string, n int, pitch float64) ([]view, error) {
+	// Read the flags.
 	if len(flags) == 0 && n == 0 {
 		flags = []string{"left:35:15", "right:-35:15"}
 	}
@@ -99,6 +100,8 @@ func readViews(flags []string, n int, pitch float64) ([]view, error) {
 		}
 		views = append(views, view{parts[0], float32(yaw), float32(p)})
 	}
+
+	// Circle the model.
 	for i := range n {
 		yaw := float32(360 * i / n)
 		views = append(views, view{fmt.Sprintf("yaw%03.0f", yaw), yaw, float32(pitch)})
@@ -109,11 +112,14 @@ func readViews(flags []string, n int, pitch float64) ([]view, error) {
 // readList reads the models a list file names, one per line, skipping
 // blank lines and comments.
 func readList(file string) ([]string, error) {
+	// Open the file.
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+
+	// Take each line up to its comment.
 	var targets []string
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {

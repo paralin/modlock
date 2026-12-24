@@ -167,7 +167,8 @@ func publishHyperline(c *cli.Context, out *output.Printer, mod *modpublish.Mod, 
 
 	// Report the review.
 	if mod.Prerelease && !release.GetPrerelease() {
-		return errors.Errorf("%s was published as a release, because %s does not know prereleases yet; choose an earlier release current or withdraw it on hyperline.gg", name, c.String("origin"))
+		return errors.Errorf("%s was published as a release, because %s does not know prereleases yet; "+
+			"choose an earlier release current or withdraw it on hyperline.gg", name, c.String("origin"))
 	}
 	approved := []modpublish.ReviewState{
 		modpublish.ReviewState_REVIEW_STATE_APPROVED,
@@ -248,5 +249,6 @@ func checkRuntime(asked, built wasm.Manifest_Runtime, allowFallback bool) error 
 	if asked != wasm.Manifest_RUNTIME_WASM || built == asked || allowFallback {
 		return nil
 	}
-	return errors.New("the mod asks for RUNTIME_WASM, but this build runs on QuickJS, as the warning above says; fix what scriptc reports, or publish on QuickJS with --allow-fallback")
+	return errors.New("the mod asks for RUNTIME_WASM, but this build runs on QuickJS, as the warning above says; " +
+		"fix what scriptc reports, or publish on QuickJS with --allow-fallback")
 }

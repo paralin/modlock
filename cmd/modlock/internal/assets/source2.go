@@ -309,12 +309,15 @@ func writePNG(path string, compiled []byte) error {
 // readInput reads the file named by the first argument, from inside the
 // --archive when one is named.
 func readInput(c *cli.Context) ([]byte, error) {
+	// Read a loose file.
 	if c.NArg() != 1 {
 		return nil, errors.New("name one file")
 	}
 	if c.String("archive") == "" {
 		return os.ReadFile(c.Args().First())
 	}
+
+	// Read it from inside the archive.
 	archive, err := vpk.OpenArchive(c.String("archive"))
 	if err != nil {
 		return nil, err

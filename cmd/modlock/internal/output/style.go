@@ -40,8 +40,9 @@ const (
 	Retrying
 	// Reloaded is a mod that a new build replaced.
 	Reloaded
-	// Joined and Left are a player, or this PC, coming and going.
+	// Joined is a player who came.
 	Joined
+	// Left is a player who went, or this PC leaving a session.
 	Left
 	// Next is what a person can do now.
 	Next

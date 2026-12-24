@@ -49,10 +49,9 @@ func (s *standInServer) Stop() { s.stops.Add(1) }
 func newTestDevelopment(t *testing.T, watch bool) (*development, *standInServer) {
 	running := &standInServer{}
 	opened := &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}}
-	dev := newDevelopment(&output.Printer{Brief: true}, opened, watch)
-	dev.build = func(context.Context) error { return nil }
-	dev.start = func(context.Context) (server.Server, error) { return running, nil }
-	return dev, running
+	build := func(context.Context) error { return nil }
+	start := func(context.Context) (server.Server, error) { return running, nil }
+	return newDevelopment(&output.Printer{Brief: true}, opened, watch, build, start), running
 }
 
 // TestDevelopmentStartsThenReloads starts one server at the first build and

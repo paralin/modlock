@@ -12,6 +12,12 @@ import (
 	"github.com/pkg/errors"
 )
 
+// buildFunc builds a project.
+type buildFunc func(ctx context.Context) error
+
+// startFunc starts a server with the project's build.
+type startFunc func(ctx context.Context) (server.Server, error)
+
 // development builds a project, starts it in a server at the first good build,
 // and reloads it there at each later one. A failed build keeps the running mod,
 // and without watching ends the command. One goroutine, in run, does all of
@@ -22,8 +28,8 @@ type development struct {
 	// watch rebuilds on each save.
 	watch bool
 	// build builds the project, and start starts a server with the build.
-	build func(ctx context.Context) error
-	start func(ctx context.Context) (server.Server, error)
+	build buildFunc
+	start startFunc
 	// loaded is the fingerprint of the build the server runs.
 	loaded [sha256.Size]byte
 	// failed receives why no server will start.
@@ -41,10 +47,18 @@ type development struct {
 	running server.Server
 }
 
-// newDevelopment returns the development of opened, whose build and start the
-// caller sets.
-func newDevelopment(out *output.Printer, opened *project.Project, watch bool) *development {
-	return &development{out: out, project: opened, watch: watch, failed: make(chan error, 1), started: make(chan struct{})}
+// newDevelopment returns the development of opened, which build builds and
+// start starts a server with.
+func newDevelopment(out *output.Printer, opened *project.Project, watch bool, build buildFunc, start startFunc) *development {
+	return &development{
+		out:     out,
+		project: opened,
+		watch:   watch,
+		build:   build,
+		start:   start,
+		failed:  make(chan error, 1),
+		started: make(chan struct{}),
+	}
 }
 
 // run builds now and, when watching, after each save, until ctx ends.

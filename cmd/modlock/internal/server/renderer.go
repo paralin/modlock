@@ -12,6 +12,7 @@ import (
 // ReadRenderer returns the built renderer the game draws the mods' interfaces
 // with, from the installed library.
 func ReadRenderer(ctx context.Context) (*mount.Renderer, error) {
+	// Read both of its files from the library.
 	library, err := js.Library(ctx)
 	if err != nil {
 		return nil, err

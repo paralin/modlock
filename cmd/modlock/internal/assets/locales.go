@@ -208,6 +208,7 @@ func syncLocale(dir, rawTag string, out io.Writer) error {
 // writeSortedCatalog writes entries as pretty-printed UTF-8 JSON with sorted keys
 // and unescaped HTML characters.
 func writeSortedCatalog(filePath string, entries map[string]string) error {
+	// Encode the catalog, whose keys the encoder sorts.
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

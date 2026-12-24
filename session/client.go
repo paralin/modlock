@@ -26,6 +26,7 @@ func JoinOptions(address string, more ...string) []string {
 // session that asks for the console launches the client insecure, which keeps
 // the player out of matchmaking until they restart the game.
 func clientOptions(config Config) ([]string, int, error) {
+	// Join the session's server.
 	address := "127.0.0.1:" + strconv.Itoa(int(config.Host.Port))
 	if !config.VConsole {
 		return JoinOptions(address), 0, nil

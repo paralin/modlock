@@ -21,6 +21,7 @@ func Listen(port int) (net.Listener, error) {
 
 // Serve serves handler on listener until ctx ends.
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
+	// Close the server, and with it every connection, when ctx ends.
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	stop := context.AfterFunc(ctx, func() { _ = server.Close() })
 	defer stop()

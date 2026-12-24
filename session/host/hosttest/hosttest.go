@@ -40,6 +40,7 @@ func Main(m *testing.M) {
 
 // Use has the sessions t starts run a copy of this test program as their host.
 func Use(t *testing.T) {
+	// Name this program as the host, and tell the copy to stand in for it.
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -61,6 +62,8 @@ func run(args []string) error {
 	for _, name := range []string{"settings", "files", "fixtures"} {
 		flags.String(name, "", "")
 	}
+
+	// Refuse a run with a game.
 	if err := flags.Parse(args); err != nil {
 		return err
 	}

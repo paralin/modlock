@@ -14,6 +14,7 @@ import (
 // findChromium returns the Chromium to draw in: path when given, else the
 // first Chromium or Chrome on the PATH or in its usual install place.
 func findChromium(given string) (string, error) {
+	// Take the one given, or one on the PATH.
 	if given != "" {
 		return given, nil
 	}
@@ -22,6 +23,8 @@ func findChromium(given string) (string, error) {
 			return exe, nil
 		}
 	}
+
+	// Look where this system installs it.
 	var places []string
 	switch runtime.GOOS {
 	case "darwin":
@@ -48,11 +51,14 @@ func findChromium(given string) (string, error) {
 // drawing WebGL in software when the PC has no GPU it can use, until ctx
 // ends or the browser exits.
 func runHeadless(ctx context.Context, exe, address string) error {
+	// Give the browser a profile of its own.
 	profile, err := os.MkdirTemp("", "modlock-render-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(profile)
+
+	// Have it draw without a window.
 	args := []string{
 		"--headless=new",
 		"--user-data-dir=" + profile,
@@ -66,6 +72,8 @@ func runHeadless(ctx context.Context, exe, address string) error {
 		// reach it through Vulkan, and still draws in software without one.
 		args = append(args, "--use-angle=vulkan", "--enable-features=Vulkan")
 	}
+
+	// Run it, and name the last thing it said when it fails.
 	cmd := exec.CommandContext(ctx, exe, append(args, address)...)
 	output, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {

@@ -20,10 +20,9 @@ func studioCommand(out *output.Printer) *cli.Command {
 		},
 		Subcommands: []*cli.Command{render.Command(out)},
 		Action: func(c *cli.Context) error {
-			out.Header("studio", "")
-
 			// Open the game's archive; without it the page still serves and
 			// says why.
+			out.Header("studio", "")
 			page, assets, err := render.Open(c.Context, out)
 			if err != nil {
 				return err

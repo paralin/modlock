@@ -312,10 +312,13 @@ func (s *Session) Stop() {
 // the mods, then restores the settings changed through the game's console.
 // Stop and Wait both call it, and each returns once that is done.
 func (s *Session) end() {
+	// Launch nothing from here on.
 	s.mu.Lock()
 	s.phase = ending
 	console := s.console
 	s.mu.Unlock()
+
+	// Give the game back.
 	s.served.Stop()
 	console.stop()
 }

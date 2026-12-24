@@ -60,7 +60,8 @@ func editorCommand(out *output.Printer) *cli.Command {
 		Name:  "editor",
 		Usage: "set up your editor for Modlock mods",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "editor", Usage: "the editor to set up: code, code-insiders, cursor, windsurf or codium (default: the editor whose terminal this is, or every one installed)"},
+			&cli.StringFlag{Name: "editor", Usage: "the editor to set up: code, code-insiders, cursor, windsurf or codium " +
+				"(default: the editor whose terminal this is, or every one installed)"},
 		},
 		Action: func(c *cli.Context) error {
 			// Choose the editors.
@@ -117,7 +118,8 @@ func chooseEditors(name string) ([]localEditor, error) {
 		}
 		program, err := exec.LookPath(editors[at].command)
 		if err != nil {
-			return nil, errors.Errorf("modlock cannot find %s's command line, %s; install it from the editor's command palette, or install the Modlock extension from %s", editors[at].name, editors[at].command, marketplace)
+			return nil, errors.Errorf("modlock cannot find %s's command line, %s; install it from the editor's command palette, "+
+				"or install the Modlock extension from %s", editors[at].name, editors[at].command, marketplace)
 		}
 		return []localEditor{{editor: editors[at], program: program}}, nil
 	}
@@ -135,7 +137,8 @@ func chooseEditors(name string) ([]localEditor, error) {
 		}
 	}
 	if len(found) == 0 {
-		return nil, errors.Errorf("modlock found none of VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium; install one, or install the Modlock extension from %s", marketplace)
+		return nil, errors.Errorf("modlock found none of VS Code, VS Code Insiders, Cursor, Windsurf or VSCodium; "+
+			"install one, or install the Modlock extension from %s", marketplace)
 	}
 	return found, nil
 }

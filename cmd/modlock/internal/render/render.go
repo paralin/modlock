@@ -25,43 +25,6 @@ const (
 	pageStall = 31 * time.Minute
 )
 
-// Options describe the pictures to draw.
-type Options struct {
-	// Models are the [NAME=]MODEL words, and List a file with more.
-	Models []string
-	List   string
-	// Views are NAME:YAW:PITCH words, and Turntable how many views circle each
-	// model at TurntablePitch.
-	Views          []string
-	Turntable      int
-	TurntablePitch float64
-	// Fov, Size, Margin and Tint frame and color a model.
-	Fov, Margin float64
-	Size        int
-	Tint        string
-	// Map is the map to draw instead, or empty, from the cameras in Poses and
-	// in the file PosesFile.
-	Map       string
-	Poses     []string
-	PosesFile string
-	// Width, Height and Exposure describe a map's picture.
-	Width, Height int
-	Exposure      float64
-	// Dir takes the pictures.
-	Dir string
-	// Browser is the Chromium to draw in, empty to find one, or none to print
-	// the page's address instead, which Port serves.
-	Browser string
-	Port    int
-	// Most refuses a job of more shots, unless zero.
-	Most int
-}
-
-// Defaults are the options of a command with no flags.
-func Defaults() Options {
-	return Options{TurntablePitch: 15, Fov: 30, Margin: 0.04, Size: 1024, Tint: "ffffff", Width: 1920, Height: 1080, Dir: "."}
-}
-
 // Run draws the pictures options describe and saves each as the page sends it,
 // then passes it to drawn, from one goroutine at a time. A shot that failed
 // has no file. It returns how many shots there were once each was drawn or
@@ -85,18 +48,25 @@ func Run(ctx context.Context, out *output.Printer, options Options, drawn func(P
 
 	// Draw them, saving each.
 	err = work.draw(ctx, out, options, studio.NewRender(work.shots, func(index int, result *studio.ShotResult) error {
-		if result.GetError() == "" {
-			if err := os.WriteFile(work.pictures[index].File, result.GetPng(), 0o644); err != nil {
-				return err
-			}
-		}
-		drawn(work.pictures[index], result)
-		return nil
+		return work.save(index, result, drawn)
 	}))
 	if err != nil {
 		return 0, err
 	}
 	return len(work.shots), nil
+}
+
+// save saves the picture of the shot at index, unless it failed, then passes
+// it to drawn.
+func (j *job) save(index int, result *studio.ShotResult, drawn func(Picture, *studio.ShotResult)) error {
+	picture := j.pictures[index]
+	if result.GetError() == "" {
+		if err := os.WriteFile(picture.File, result.GetPng(), 0o644); err != nil {
+			return err
+		}
+	}
+	drawn(picture, result)
+	return nil
 }
 
 // draw serves the page with rendering to a browser until every shot was drawn
@@ -112,16 +82,20 @@ func (j *job) draw(ctx context.Context, out *output.Printer, options Options, re
 		}
 	}
 
-	// Serve the page.
+	// Listen for the browser.
 	listener, err := loopback.Listen(options.Port)
 	if err != nil {
 		return err
 	}
 	address := "http://" + listener.Addr().String() + studio.RenderPage
+
+	// End the page and the browser on every return, and wait for both.
 	drawing, cancel := context.WithCancel(ctx)
 	var running sync.WaitGroup
 	defer running.Wait()
 	defer cancel()
+
+	// Serve the page until then.
 	served := make(chan error, 1)
 	running.Go(func() { served <- loopback.Serve(drawing, listener, studio.Handler(j.page, j.assets, rendering)) })
 
@@ -150,9 +124,6 @@ func (j *job) draw(ctx context.Context, out *output.Printer, options Options, re
 	}
 	return err
 }
-
-// Picture is the file a shot is saved to and what it shows.
-type Picture struct{ File, Subject string }
 
 // job is the shots to draw through the page from assets, and the picture each
 // one saves.

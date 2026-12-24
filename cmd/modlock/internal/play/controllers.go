@@ -26,6 +26,7 @@ type localControllers struct {
 // session out reports. Call it before the session starts, so its hub sees each
 // join. They are read once feed runs, until ctx ends.
 func followControllers(ctx context.Context, out *output.Printer) *localControllers {
+	// Queue the frames for feed, unless nothing takes them any more.
 	queued := make(chan *pb.ControllerFrames, 16)
 	done := make(chan struct{})
 	hub := controllers.NewHub(func(frames *pb.ControllerFrames) {
@@ -35,6 +36,8 @@ func followControllers(ctx context.Context, out *output.Printer) *localControlle
 		case <-ctx.Done():
 		}
 	})
+
+	// Bind the players as they come and go.
 	out.Tap(func(event *modcli.Event) {
 		if host := event.GetHost(); host != nil {
 			hub.Follow(host)

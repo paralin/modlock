@@ -45,18 +45,20 @@ var InterfaceFlags = []cli.Flag{
 type Options struct {
 	// Port is the server's UDP port.
 	Port uint
-	// NoGame runs only the server, and Sandbox runs neither.
-	NoGame, Sandbox bool
+	// NoGame launches no game, only the server.
+	NoGame bool
+	// Sandbox runs the mods in the sandbox, with neither game nor server.
+	Sandbox bool
 	// SandboxHost runs the mods without the game in modlock-host.
 	SandboxHost bool
-	// VConsole opens the launched game's console, on VConsolePort or on a free
-	// port when that is zero.
-	VConsole     bool
+	// VConsole opens the launched game's console, which starts it insecure.
+	VConsole bool
+	// VConsolePort is that console's port, or zero for a free one.
 	VConsolePort uint
 	// UIPort is the loopback port that serves the mods' interfaces, or zero to
-	// serve none, and UIRelay the origin of the page the game reads them
-	// through.
-	UIPort  uint
+	// serve none.
+	UIPort uint
+	// UIRelay is the origin of the page the game reads them through.
 	UIRelay string
 	// Forward is the origin that answers the mods' services, or empty.
 	Forward string

@@ -62,11 +62,10 @@ func StartInterface(config Interface) *Served {
 // package, so the server and a running game load its changed addon without a
 // restart. It reports a failure, and runs one call at a time.
 func (s *Served) AddContent(mod string) {
+	// Read the rebuilt content; there is nothing to add without a package.
 	if s == nil {
 		return
 	}
-
-	// Read the rebuilt content; there is nothing to add without a package.
 	content, err := ReadContent([]string{mod})
 	switch {
 	case err != nil:

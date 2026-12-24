@@ -67,11 +67,11 @@ func develop(c *cli.Context, out *output.Printer, command string, offer Offer) e
 	// run: in the sandbox as the stand-in player, or in a game session as
 	// the first connected human.
 	mods := []string{opened.Output()}
-	dev := newDevelopment(out, opened, c.Bool("watch"))
-	dev.build = func(ctx context.Context) error { return build.Project(ctx, out, opened, build.Mode(c)) }
-	dev.start = func(ctx context.Context) (server.Server, error) {
+	dev := newDevelopment(out, opened, c.Bool("watch"), func(ctx context.Context) error {
+		return build.Project(ctx, out, opened, build.Mode(c))
+	}, func(ctx context.Context) (server.Server, error) {
 		return server.Start(ctx, out, options, mods, filepath.Join(opened.Output(), "server.log"))
-	}
+	})
 	if port := c.Uint("preview-port"); port != 0 {
 		servePreview(c.Context, out, int(port), opened.Output(), dev.watch, dev.input)
 	}
