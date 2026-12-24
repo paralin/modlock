@@ -4,28 +4,21 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
-	"io"
-	"maps"
-	"math"
 	"net"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"testing/fstest"
 	"time"
 
 	"github.com/aperturerobotics/controllerbus/bus"
 	"github.com/aperturerobotics/controllerbus/controller"
 	"github.com/aperturerobotics/controllerbus/directive"
 	"github.com/aperturerobotics/starpc/srpc"
-	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/controllers"
 	"github.com/paralin/modlock/gamelink"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/src/host_app/control"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
-	"github.com/paralin/modlock/src/wasm/ui"
 	"github.com/pkg/errors"
 	"github.com/s4wave/spacewave/net/link"
 	"github.com/s4wave/spacewave/net/peer"
@@ -372,124 +365,6 @@ func (s *Service) newHosting(ctx context.Context, port int, guests *sessionServe
 	}, nil
 }
 
-// sessionServer serves a hosted session's Session service.
-type sessionServer struct {
-	// session is the join code's secret.
-	session uint64
-	// content shares the content of the built mods the server runs.
-	content contentShare
-	// screens holds every player's screen.
-	screens *session.Screens
-	// chat holds the newest lines said.
-	chat *session.Chat
-	// controllers binds each guest's controllers to their slot.
-	controllers *controllers.Hub
-}
-
-// Watch streams what the guest sees: whether they are in the server and the
-// whole screen first, then at most one frame of changes, presence and new
-// chat lines each FrameGap. Comparing screens instead of queuing the mods'
-// changes means a slow guest gets the newest screen, never a backlog.
-//
-// Access is gated solely by the session join-code secret (req.GetSession() ==
-// s.session); peer IDs in standalone P2P sessions are not bound to Steam IDs,
-// so per-player screens are not confidential between peers who share a join
-// code.
-func (s *sessionServer) Watch(req *WatchRequest, strm SRPCSession_WatchStream) error {
-	// Refuse a guest without the join code.
-	ctx := strm.Context()
-	if req.GetSession() != s.session {
-		return errors.New("the join code names another session")
-	}
-
-	// Send presence and the screen whole, then each change and each line
-	// said from now on.
-	sent, wasPresent := &ui.Screen{}, false
-	_, said, _ := s.chat.Since(math.MaxUint64)
-	for reset := true; ; reset = false {
-		lines, next, spoken := s.chat.Since(said)
-		for _, line := range lines {
-			if err := strm.Send(&SessionEvent{Body: &SessionEvent_Chat{Chat: line}}); err != nil {
-				return err
-			}
-		}
-		said = next
-
-		// Send presence when it changes, then the screen's changes, if any.
-		screen, present, changed := s.screens.Player(req.GetSteamId())
-		if reset || present != wasPresent {
-			if err := strm.Send(&SessionEvent{Body: &SessionEvent_Present{Present: present}}); err != nil {
-				return err
-			}
-			wasPresent = present
-		}
-		changes := session.Changes(sent, screen)
-		if reset || len(changes) != 0 || screen.GetPaused() != sent.GetPaused() {
-			frame := &ScreenFrame{Changes: changes, Reset_: reset, Paused: screen.GetPaused()}
-			if err := strm.Send(&SessionEvent{Body: &SessionEvent_Screen{Screen: frame}}); err != nil {
-				return err
-			}
-			sent = screen
-		}
-		if !waitFrame(ctx, changed, spoken) {
-			return nil
-		}
-	}
-}
-
-// contentPart is the most of a file one ContentPart carries, well under the
-// largest message a stream takes.
-const contentPart = 1 << 20
-
-// Content streams the hosted mods' content addons. Each call checks the build
-// directories, so a guest gets the newest build, and guests who read one build
-// at once share one copy in memory.
-func (s *sessionServer) Content(req *ContentRequest, strm SRPCSession_ContentStream) error {
-	// Refuse a guest without the join code.
-	if req.GetSession() != s.session {
-		return errors.New("the join code names another session")
-	}
-	files, release, err := s.content.take()
-	if err != nil {
-		return err
-	}
-	defer release()
-	return sendContent(files, strm.Send)
-}
-
-// sendContent sends each file of files in parts of at most contentPart bytes,
-// in path order. An empty file is one empty part.
-func sendContent(files fstest.MapFS, send func(*ContentPart) error) error {
-	for _, path := range slices.Sorted(maps.Keys(files)) {
-		data := files[path].Data
-		for first := true; first || len(data) != 0; first = false {
-			n := min(len(data), contentPart)
-			if err := send(&ContentPart{Path: path, Data: data[:n]}); err != nil {
-				return err
-			}
-			data = data[n:]
-		}
-	}
-	return nil
-}
-
-// waitFrame waits for changed or spoken, then for the gap between frames, and
-// reports whether ctx is still open.
-func waitFrame(ctx context.Context, changed, spoken <-chan struct{}) bool {
-	select {
-	case <-changed:
-	case <-spoken:
-	case <-ctx.Done():
-		return false
-	}
-	select {
-	case <-time.After(session.FrameGap):
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 // Join links to the session the code names and serves it to the local game
 // on a loopback port until the game leaves or the call ends.
 func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
@@ -574,85 +449,6 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 		return err
 	}
 	return nil
-}
-
-// contentQuiet bounds the wait for each part of a session's content, so a
-// host that stops answering fails the fetch this long after its last part,
-// while a large map that keeps arriving takes as long as it needs.
-const contentQuiet = time.Minute
-
-// maxContentBytes, maxContentFileBytes, and maxContentFiles cap the RAM an
-// untrusted host's Content stream can allocate in FetchContent.
-const (
-	maxContentBytes     uint64 = 1 << 30
-	maxContentFileBytes uint64 = 512 << 20
-	maxContentFiles            = 4096
-)
-
-var (
-	// errContentName reports content from a host with a file name
-	// check.ContentName refuses.
-	errContentName = errors.New("the host's content has a file outside an addon")
-	// errContentLimit reports content from a host that exceeds FetchContent's
-	// byte or file count caps.
-	errContentLimit = errors.New("the host's content exceeds the size limit")
-)
-
-// FetchContent returns the content addons of the session the host serves, as
-// session.ReadContent read them on the host: each mod's compiled Panorama
-// content and assets, and the archive of each map a mod ships, as
-// maps/<map>.vpk. It returns every file or an error, never part of one, since
-// a partial file breaks the package, and refuses the whole content at the
-// first name check.ContentName refuses, since the host is anyone who handed
-// out a join code. progress, when set, receives the bytes received so far
-// after each part.
-func FetchContent(ctx context.Context, host SRPCSessionClient, session uint64, progress func(uint64)) (fstest.MapFS, error) {
-	// Fail the fetch when the host stays quiet past contentQuiet.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	quiet := time.AfterFunc(contentQuiet, cancel)
-	defer quiet.Stop()
-	parts, err := host.Content(ctx, &ContentRequest{Session: session})
-	if err != nil {
-		return nil, err
-	}
-	defer parts.Close()
-
-	// Join each file's parts, which arrive in order.
-	files := fstest.MapFS{}
-	var received uint64
-	for {
-		part, err := parts.Recv()
-		switch {
-		case errors.Is(err, io.EOF):
-			return files, nil
-		case err != nil && ctx.Err() != nil && !quiet.Stop():
-			return nil, errors.New("the host stopped sending its content")
-		case err != nil:
-			return nil, err
-		}
-		quiet.Reset(contentQuiet)
-		file := files[part.GetPath()]
-		if file == nil {
-			if len(files) >= maxContentFiles {
-				return nil, errContentLimit
-			}
-			if _, err := check.ContentName(part.GetPath()); err != nil {
-				return nil, errors.Wrap(errContentName, err.Error())
-			}
-			file = &fstest.MapFile{Mode: 0o644}
-			files[part.GetPath()] = file
-		}
-		chunk := uint64(len(part.GetData()))
-		if uint64(len(file.Data))+chunk > maxContentFileBytes || received+chunk > maxContentBytes {
-			return nil, errContentLimit
-		}
-		file.Data = append(file.Data, part.GetData()...)
-		received += chunk
-		if progress != nil {
-			progress(received)
-		}
-	}
 }
 
 // watch forwards what the player sees from the host until ctx ends, watching
