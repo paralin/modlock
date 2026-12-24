@@ -22,6 +22,7 @@
     "src/ui.ts",
     "src/heroes.ts",
     "src/hud.ts",
+    "src/hud-roster.ts",
     "src/theme.ts",
     "src/entities.ts",
     "src/console.ts",
