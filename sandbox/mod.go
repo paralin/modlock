@@ -4,7 +4,10 @@
 package sandbox
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"strings"
 	"time"
 
 	"github.com/paralin/modlock/sandbox/hostcall"
@@ -42,6 +45,33 @@ type Mod struct {
 	pending []byte
 	// budget overrides the host's start and event budgets when nonzero.
 	budget time.Duration
+}
+
+// Options configure a loaded Mod.
+type Options struct {
+	// Calls answers the mod's host calls, or is nil to answer each with an
+	// empty reply, as a host with no game would.
+	Calls func(call *wasm.Call) *wasm.Reply
+	// Output receives the mod's standard output and error, or is nil to drop
+	// them.
+	Output io.Writer
+	// Cache keeps compiled modules for later loads, or is nil for none.
+	Cache wazero.CompilationCache
+	// Interpret runs the module in wazero's interpreter, which starts at once,
+	// rather than compiling it, which can take a minute for a large module.
+	// It suits a mod loaded to run a few calls, such as a check.
+	Interpret bool
+	// Clock is the time the mod reads from both WASI clocks, or nil for the
+	// system clocks. A check that compares two runs gives each the same
+	// clock, so the time a mod reads cannot tell the runs apart.
+	Clock func() time.Time
+	// Random is the source of the mod's WASI random bytes, or nil for the
+	// system's.
+	Random io.Reader
+	// Budget bounds initialization and each event, or is zero for the host's
+	// own limits. A check that compares builds rather than timing them sets a
+	// larger one, so a slow machine cannot stop a build the host would run.
+	Budget time.Duration
 }
 
 // Load checks that module imports only from modlock and WASI preview 1 and
@@ -206,12 +236,12 @@ func (m *Mod) Close(ctx context.Context) error {
 // call answers one host call and holds the encoded reply for host_read.
 func (m *Mod) call(_ context.Context, mod api.Module, data, size uint32) uint32 {
 	// Decode the call from the mod's memory.
-	bytes, ok := mod.Memory().Read(data, size)
+	encoded, ok := mod.Memory().Read(data, size)
 	if !ok {
 		panic(errors.New("modlock.host_call: the call is outside memory"))
 	}
 	call := &wasm.Call{}
-	if err := call.UnmarshalVT(bytes); err != nil {
+	if err := call.UnmarshalVT(encoded); err != nil {
 		panic(errors.New("modlock.host_call: invalid Call"))
 	}
 
@@ -286,3 +316,27 @@ func failure(ctx, step context.Context, err error, name string, budget time.Dura
 	}
 	return errors.Wrapf(err, "the mod failed to %s", name)
 }
+
+// lines passes each complete line written to it to write, as a mod's
+// standard output becomes log lines.
+type lines struct {
+	// write receives each line without its line ending.
+	write func(line string)
+	// partial holds the text after the last newline.
+	partial []byte
+}
+
+// Write passes on the complete lines in data and keeps the rest.
+func (l *lines) Write(data []byte) (int, error) {
+	l.partial = append(l.partial, data...)
+	for {
+		end := bytes.IndexByte(l.partial, '\n')
+		if end < 0 {
+			return len(data), nil
+		}
+		l.write(strings.TrimSuffix(string(l.partial[:end]), "\r"))
+		l.partial = l.partial[end+1:]
+	}
+}
+
+var _ io.Writer = (*lines)(nil)
