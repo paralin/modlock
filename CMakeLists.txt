@@ -188,6 +188,8 @@ add_library(modlock_sdk SHARED
   src/gameinterop/pawn_observer_players.cc
   src/gameinterop/pawn_observer_pose.cc
   src/gameinterop/pawn_observer_restore.cc
+  src/gameinterop/pawn_observer_sample.cc
+  src/gameinterop/pawn_observer_seams.cc
   src/gameinterop/pawn_observer_selection.cc
   src/gameinterop/pawn_observer_souls.cc
   src/gameinterop/pawn_observer_stamina.cc

@@ -489,6 +489,10 @@ class MODLOCK_API PawnObserver {
     uint32_t generation;
   };
 
+  // ReadSample reads what Observe reports of the pawn it located for slot, or
+  // nullopt while its pose is not finite.
+  std::optional<Sample> ReadSample(int32_t slot, const Located& here, const void* controller,
+                                   const ConnectionTracker::SlotState& connection);
   // HeroPawnOf resolves the pawn handle names through the serial proof and
   // returns it when it is a hero pawn, or why it is not.
   std::expected<void*, const char*> HeroPawnOf(unsigned char* entity_list, uint32_t handle) const;
