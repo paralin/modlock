@@ -73,6 +73,11 @@ Result<> SetModifierState(GameServices& services, uint32_t handle, const std::st
     return {};
   }
 
+  // Friendly fire lifts the check that keeps a hero's bullets off itself.
+  if (active && state == "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED") {
+    services.GuardOwnShots();
+  }
+
   // Write the mask back and send it.
   if (!TryWrite((*word)->ordinary, 0, desired)) {
     return std::unexpected("cannot write the entity's modifier states");

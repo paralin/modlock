@@ -134,4 +134,24 @@ Result<int64_t> GameServices::ModifierState(const std::string& name) {
   });
 }
 
+void GameServices::GuardOwnShots() {
+  if (own_shots_tried_) {
+    return;
+  }
+  own_shots_tried_ = true;
+  auto server = image();
+  if (!server) {
+    std::cerr << "[modlock] friendly fire: " << server.error()
+              << "; a hero's bullets may hit the hero itself\n";
+    return;
+  }
+  auto installed = gameinterop::OwnShotGuard::Install(**server);
+  if (!installed) {
+    std::cerr << "[modlock] friendly fire: " << installed.error()
+              << "; a hero's bullets may hit the hero itself\n";
+    return;
+  }
+  own_shots_.emplace(std::move(*installed));
+}
+
 }  // namespace modlock::wasm

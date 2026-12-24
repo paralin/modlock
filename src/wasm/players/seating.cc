@@ -48,6 +48,7 @@ void Seating::StartFreeForAll(bool enabled) {
 }
 
 void Seating::EnableRelations() {
+  services_.GuardOwnShots();
   // Without the relations only bullets reach teammates; the match still runs.
   if (auto relations = services_.relations()) {
     (*relations)->SetEnabled(true);

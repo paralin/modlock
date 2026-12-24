@@ -12,6 +12,7 @@
 #include "modlock/gameinterop/ability_modifier.h"
 #include "modlock/gameinterop/ability_slots.h"
 #include "modlock/gameinterop/bot_creation.h"
+#include "gameinterop/own_shot_guard.h"
 #include "modlock/gameinterop/bot_hero_guard.h"
 #include "modlock/gameinterop/client_convar_queries.h"
 #include "modlock/gameinterop/engine_server.h"
@@ -174,6 +175,10 @@ class GameServices {
   Result<render::WorldTextGameFactory*> Text();
   Result<render::WorldEffectGameFactory*> Effects();
 
+  // GuardOwnShots keeps a hero that holds friendly fire from shooting itself.
+  // It tries once and reports a failure, which leaves bullets stock.
+  void GuardOwnShots();
+
   // ConvarQueries returns the client console variable queries. It installs
   // them on first use; an install that fails logs one line and stays failed
   // for the host's life, so the hook is tried once.
@@ -193,6 +198,8 @@ class GameServices {
 
  private:
   Lazy<&gameinterop::ResolveCurrentGameRules> rules_{image};
+  std::optional<gameinterop::OwnShotGuard> own_shots_;
+  bool own_shots_tried_ = false;
   std::optional<Result<gameinterop::ClientConvarQueries>> convar_queries_;
   std::map<std::pair<std::string, std::string>, gameinterop::SchemaField> fields_;
   std::map<std::pair<const void*, std::string>, bool> derives_;

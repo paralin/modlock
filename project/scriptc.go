@@ -156,7 +156,7 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 	var diagnostics bytes.Buffer
 	for attempt := 1; ; attempt++ {
 		diagnostics.Reset()
-		build := exec.CommandContext(ctx, compiler, "build", "--lib", "--profile", "profile.json", "-o", Entry)
+		build := scriptc.Command(ctx, compiler, "build", "--lib", "--profile", "profile.json", "-o", Entry)
 		build.Dir = dir
 		build.Env = append(os.Environ(), "SCRIPTC_TARGET=wasm32-wasi", "SCRIPTC_RUNTIME_PACK="+runtimePack)
 		build.Stderr = &diagnostics

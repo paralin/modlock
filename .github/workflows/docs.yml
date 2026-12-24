@@ -28,6 +28,8 @@ jobs:
         run: bun run typecheck
       - name: Build the site
         run: bun run build
+      - name: Check canonical URLs, the sitemap and robots.txt
+        run: bun run check:site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/out
