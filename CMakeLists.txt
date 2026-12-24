@@ -143,6 +143,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/own_shot_guard.cc
   src/gameinterop/client_command_hook.cc
   src/gameinterop/server_addons.cc
+  src/gameinterop/combat_event_decoders.cc
   src/gameinterop/combat_events.cc
   src/gameinterop/connection_tracker.cc
   src/gameinterop/vacated_seats.cc
