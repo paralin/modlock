@@ -6,6 +6,7 @@
 #include <array>
 #include <cctype>
 
+#include "modlock/wasm_console_lines.h"
 #include "wasm/entity_rules.h"
 
 namespace modlock::wasm {
