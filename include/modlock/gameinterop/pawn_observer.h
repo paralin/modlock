@@ -237,6 +237,19 @@ class MODLOCK_API PawnObserver {
     bool channeling = false;
     bool sliding = false;
     std::optional<float> mantle_start_time;
+
+    // Same reports whether other reads the same ability in the same slot.
+    bool Same(const Ability& other) const {
+      return handle == other.handle && subclass_id == other.subclass_id && slot == other.slot;
+    }
+
+    // SameTimers reports whether other holds the same charges and timers.
+    bool SameTimers(const Ability& other) const {
+      return charges == other.charges && cooldown_start == other.cooldown_start &&
+             cooldown_end == other.cooldown_end &&
+             charge_recharge_start == other.charge_recharge_start &&
+             charge_recharge_end == other.charge_recharge_end;
+    }
   };
 
   // SelectPlayer reborrows the connected controller after every native callback.

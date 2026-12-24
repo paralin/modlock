@@ -36,18 +36,9 @@ SetUpgradeLowWord UpgradeLowWordSetter() {
 // or null.
 const PawnObserver::Ability* FindSame(std::span<const PawnObserver::Ability> owned,
                                       const PawnObserver::Ability& target) {
-  const auto found = std::ranges::find_if(owned, [&](const auto& ability) {
-    return ability.handle == target.handle && ability.subclass_id == target.subclass_id &&
-           ability.slot == target.slot;
-  });
+  const auto found =
+      std::ranges::find_if(owned, [&](const auto& ability) { return ability.Same(target); });
   return found == owned.end() ? nullptr : &*found;
-}
-
-// SameTimers reports whether two abilities hold the same charges and timers.
-bool SameTimers(const PawnObserver::Ability& a, const PawnObserver::Ability& b) {
-  return a.charges == b.charges && a.cooldown_start == b.cooldown_start &&
-         a.cooldown_end == b.cooldown_end && a.charge_recharge_start == b.charge_recharge_start &&
-         a.charge_recharge_end == b.charge_recharge_end;
 }
 
 // MatchUpgrades returns the handle of the one owned ability each upgrade
@@ -228,7 +219,7 @@ PawnObserver::AbilityChange::SetTimers(const Ability& target) {
   if (!found) {
     return std::unexpected("ability identity changed during timer restoration");
   }
-  if (SameTimers(*found, target)) {
+  if (found->SameTimers(target)) {
     return owned;
   }
 
@@ -250,7 +241,7 @@ PawnObserver::AbilityChange::SetTimers(const Ability& target) {
     return owned;
   }
   const auto* verified = FindSame(*owned, target);
-  if (!verified || !SameTimers(*verified, target)) {
+  if (!verified || !verified->SameTimers(target)) {
     return std::unexpected("ability timer readback differs");
   }
   return owned;
@@ -350,7 +341,7 @@ std::expected<void, std::string> PawnObserver::ApplyAbilityTimers(
   // Confirm the batch held after the last write.
   for (const auto& target : targets) {
     const auto* held = FindSame(*owned, target);
-    if (!held || !SameTimers(*held, target)) {
+    if (!held || !held->SameTimers(target)) {
       return std::unexpected("ability timers changed during batch restoration");
     }
   }

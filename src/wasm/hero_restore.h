@@ -104,6 +104,27 @@ class HeroRestore {
   Result WriteTimers(const Sample& sample, uint64_t tick);
   Result Verify(const Sample& sample, uint64_t tick);
 
+  // Match is which parts of the hero matched the target in one frame.
+  struct Match {
+    bool level = false;
+    bool health = false;
+    bool stamina = false;
+    bool bonuses = false;
+    bool upgrades = false;
+    bool items = false;
+    bool timers = false;
+  };
+
+  // Compare compares sample's hero with the target, except its pose.
+  Match Compare(const Sample& sample);
+
+  // Differences says how a hero that did not hold the target differs from it.
+  std::string Differences(const Sample& sample, const Match& match) const;
+
+  // WantedTimers returns the hero's abilities with the timers the target gives
+  // them at now, or why it cannot.
+  std::expected<std::vector<Ability>, std::string> WantedTimers(int32_t slot, float now) const;
+
   // RestoreTimers writes the timers and checks the immediate readback.
   std::expected<void, std::string> RestoreTimers(int32_t slot);
 

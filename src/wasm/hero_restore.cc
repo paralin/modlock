@@ -17,6 +17,18 @@ constexpr uint64_t kSecond = 64;
 // never resolves fails here instead of holding the player.
 constexpr uint64_t kDeadline = 30 * kSecond;
 
+// kStaminaTolerance is how far from its maximum full stamina may read.
+constexpr float kStaminaTolerance = 0.01f;
+
+// Rebase moves an interval counted from a moment onto the clock that shows
+// now at that moment. A zero interval is no timer and stays zero.
+std::array<float, 2> Rebase(const std::array<float, 2>& interval, float now) {
+  if (interval[0] == 0 && interval[1] == 0) {
+    return interval;
+  }
+  return {now + interval[0], now + interval[1]};
+}
+
 bool SamePawn(const HeroRestore::Sample& a, const HeroRestore::Sample& b) {
   return a.slot == b.slot && a.steam_id == b.steam_id && a.is_bot == b.is_bot &&
          a.session_generation == b.session_generation && a.pawn_handle == b.pawn_handle;
@@ -206,25 +218,16 @@ HeroRestore::Result HeroRestore::Verify(const Sample& sample, uint64_t tick) {
     return std::nullopt;
   }
 
-  // Compare every part of the hero with the target.
-  const bool items = ItemsMatch(sample.slot);
-  const bool stamina =
-      !target_.fresh ||
-      (sample.stamina && std::isfinite(sample.stamina->current) && sample.stamina->max > 0 &&
-       std::abs(sample.stamina->current - sample.stamina->max) <= 0.01f);
-  const bool health = healthy_ && sample.max_health == max_health_ &&
-                      (target_.fresh ? sample.effective_max_health == health_ &&
-                                           std::abs(sample.health - health_) <= 1
-                                     : sample.health >= health_ - 1);
-  const bool bonuses = target_.fresh || !target_.upgrade_bonuses ||
-                       sample.upgrade_bonuses == target_.upgrade_bonuses;
-  const bool level = !target_.level || sample.level == *target_.level;
-  const bool pawn = (held || (!target_.fresh && placed_)) && health && stamina &&
-                    (target_.fresh || aimed_) && level && bonuses && upgrades && items;
-  const bool timers = TimersMatch(sample.slot);
+  // Compare every part of the hero with the target. A person may move off an
+  // exact pose once it has landed.
+  auto match = Compare(sample);
+  match.upgrades = upgrades;
+  const bool posed = held || (!target_.fresh && placed_);
+  const bool pawn = posed && match.health && match.stamina && (target_.fresh || aimed_) &&
+                    match.level && match.bonuses && match.upgrades && match.items;
 
   // Accept after a stable second, or wait out the grace period.
-  if (pawn && timers) {
+  if (pawn && match.timers) {
     placed_ = true;
     if (++stable_frames_ < kSecond) {
       return std::nullopt;
@@ -245,14 +248,71 @@ HeroRestore::Result HeroRestore::Verify(const Sample& sample, uint64_t tick) {
       return std::nullopt;
     }
   }
-  return std::unexpected(std::format(
+  return std::unexpected(Differences(sample, match));
+}
+
+HeroRestore::Match HeroRestore::Compare(const Sample& sample) {
+  const bool full_stamina =
+      sample.stamina && std::isfinite(sample.stamina->current) && sample.stamina->max > 0 &&
+      std::abs(sample.stamina->current - sample.stamina->max) <= kStaminaTolerance;
+  const bool full_health =
+      sample.effective_max_health == health_ && std::abs(sample.health - health_) <= 1;
+  return {
+      .level = !target_.level || sample.level == *target_.level,
+      .health = healthy_ && sample.max_health == max_health_ &&
+                (target_.fresh ? full_health : sample.health >= health_ - 1),
+      .stamina = !target_.fresh || full_stamina,
+      .bonuses = target_.fresh || !target_.upgrade_bonuses ||
+                 sample.upgrade_bonuses == target_.upgrade_bonuses,
+      .items = ItemsMatch(sample.slot),
+      .timers = TimersMatch(sample.slot),
+  };
+}
+
+std::string HeroRestore::Differences(const Sample& sample, const Match& match) const {
+  const auto matches = [](bool held) {
+    return held ? "match" : "differ";
+  };
+  return std::format(
       "the hero did not hold the target: position ({:.1f}, {:.1f}, {:.1f}) for ({:.1f}, {:.1f}, "
       "{:.1f}), health {} of {} (maximum {} of {}), level {}, stamina {}, camera {}, bonuses {}, "
       "abilities {}, items {}, timers {}",
       sample.x, sample.y, sample.z, target_.position[0], target_.position[1], target_.position[2],
-      sample.health, health_, sample.max_health, max_health_, level ? "match" : "differs",
-      stamina ? "full" : "short", aimed_ ? "aimed" : "off", bonuses ? "match" : "differ",
-      upgrades ? "match" : "differ", items ? "match" : "differ", timers ? "match" : "differ"));
+      sample.health, health_, sample.max_health, max_health_, match.level ? "match" : "differs",
+      match.stamina ? "full" : "short", aimed_ ? "aimed" : "off", matches(match.bonuses),
+      matches(match.upgrades), matches(match.items), matches(match.timers));
+}
+
+std::expected<std::vector<HeroRestore::Ability>, std::string> HeroRestore::WantedTimers(
+    int32_t slot, float now) const {
+  // A fresh target readies every ability.
+  if (target_.fresh) {
+    return engine_.ready_timers(slot);
+  }
+
+  // An exact one gives the one ability each timer names its charges, and its
+  // intervals counted from now.
+  const auto owned = engine_.abilities(slot);
+  if (!owned) {
+    return owned;
+  }
+  std::vector<Ability> wanted;
+  for (const auto& timer : target_.timers) {
+    if (std::ranges::count(*owned, timer.subclass_id, &Ability::subclass_id) != 1) {
+      return std::unexpected(
+          std::format("the hero does not own exactly one of {}", timer.subclass_id));
+    }
+    auto ability = *std::ranges::find(*owned, timer.subclass_id, &Ability::subclass_id);
+    const auto cooldown = Rebase(timer.cooldown, now);
+    const auto recharge = Rebase(timer.recharge, now);
+    ability.charges = timer.charges;
+    ability.cooldown_start = cooldown[0];
+    ability.cooldown_end = cooldown[1];
+    ability.charge_recharge_start = recharge[0];
+    ability.charge_recharge_end = recharge[1];
+    wanted.push_back(ability);
+  }
+  return wanted;
 }
 
 std::expected<void, std::string> HeroRestore::RestoreTimers(int32_t slot) {
@@ -263,70 +323,28 @@ std::expected<void, std::string> HeroRestore::RestoreTimers(int32_t slot) {
     return {};
   }
 
-  // Build the timers against the current clock: ready ones for a fresh target, rebased ones for an
-  // exact one.
-  auto clock = engine_.clock();
+  // Write the timers, counted from the current clock.
+  const auto clock = engine_.clock();
   if (!clock) {
     return std::unexpected(clock.error());
   }
-  if (target_.fresh) {
-    auto ready = engine_.ready_timers(slot);
-    if (!ready) {
-      return std::unexpected(ready.error());
-    }
-    written_ = std::move(*ready);
-  } else {
-    auto owned = engine_.abilities(slot);
-    if (!owned) {
-      return std::unexpected(owned.error());
-    }
-    for (const auto& timer : target_.timers) {
-      // Find the one ability the timer names.
-      const auto matches = [&](const Ability& a) {
-        return a.subclass_id == timer.subclass_id;
-      };
-      if (std::ranges::count_if(*owned, matches) != 1) {
-        return std::unexpected(
-            std::format("the hero does not own exactly one of {}", timer.subclass_id));
-      }
-      auto ability = *std::ranges::find_if(*owned, matches);
-
-      // Rebase its intervals onto the current clock; zero stays unset.
-      const auto rebase = [&](const std::array<float, 2>& interval) {
-        if (interval[0] == 0 && interval[1] == 0) {
-          return interval;
-        }
-        return std::array{clock->current_time + interval[0], clock->current_time + interval[1]};
-      };
-      const auto cooldown = rebase(timer.cooldown);
-      const auto recharge = rebase(timer.recharge);
-
-      // Write the charges and intervals.
-      ability.charges = timer.charges;
-      ability.cooldown_start = cooldown[0];
-      ability.cooldown_end = cooldown[1];
-      ability.charge_recharge_start = recharge[0];
-      ability.charge_recharge_end = recharge[1];
-      written_.push_back(ability);
-    }
+  auto wanted = WantedTimers(slot, clock->current_time);
+  if (!wanted) {
+    return std::unexpected(wanted.error());
   }
+  written_ = std::move(*wanted);
   if (auto set = engine_.set_timers(slot, written_); !set) {
     return set;
   }
 
   // Check the write took before trusting later frames to keep it.
-  auto owned = engine_.abilities(slot);
+  const auto owned = engine_.abilities(slot);
   if (!owned) {
     return std::unexpected(owned.error());
   }
   for (const auto& target : written_) {
-    if (std::ranges::none_of(*owned, [&](const Ability& a) {
-          return a.handle == target.handle && a.subclass_id == target.subclass_id &&
-                 a.slot == target.slot && a.charges == target.charges &&
-                 a.cooldown_start == target.cooldown_start &&
-                 a.cooldown_end == target.cooldown_end &&
-                 a.charge_recharge_start == target.charge_recharge_start &&
-                 a.charge_recharge_end == target.charge_recharge_end;
+    if (std::ranges::none_of(*owned, [&](const Ability& ability) {
+          return ability.Same(target) && ability.SameTimers(target);
         })) {
       return std::unexpected("the timers read back differently");
     }
@@ -358,10 +376,8 @@ bool HeroRestore::TimersMatch(int32_t slot) {
 
   // Every written timer holds or has expired.
   for (const auto& target : written_) {
-    const auto found = std::ranges::find_if(*owned, [&](const Ability& a) {
-      return a.handle == target.handle && a.subclass_id == target.subclass_id &&
-             a.slot == target.slot;
-    });
+    const auto found =
+        std::ranges::find_if(*owned, [&](const Ability& ability) { return ability.Same(target); });
     // Clearing a recharge lets the game replenish charges. A fresh target
     // allows that gain but never a loss; an exact one keeps the count.
     if (found == owned->end() ||
