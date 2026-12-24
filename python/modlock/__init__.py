@@ -7856,9 +7856,10 @@ _NO_WANT = Want()
 class _Seat[M]:
     """_Seat is one member with what Cast last saw of their hero."""
 
+    # connection is the member's connection as the host last reported it.
     connection: Connection
     member: M
-    # joined_at is when the member joined.
+    # joined_at is when the member joined, or was last away.
     joined_at: float
     # pawn is the member's hero this frame.
     pawn: Pawn | None = None
@@ -7947,10 +7948,12 @@ class Cast[M]:
         present = {c.player.slot: c for c in players}
         for slot, seat in list(self._seats.items()):
             connection = present.get(slot)
-            if connection is None or connection.generation != seat.connection.generation:
-                del self._seats[slot]
-                if self._leave is not None:
-                    self._leave(seat.member, seat.connection)
+            if connection is not None and connection.generation == seat.connection.generation:
+                seat.connection = connection
+                continue
+            del self._seats[slot]
+            if self._leave is not None:
+                self._leave(seat.member, seat.connection)
 
         # A human who finished joining becomes a member, and a bot as the
         # policy says.
@@ -7982,6 +7985,12 @@ class Cast[M]:
             seat.fell_at = now
         seat.pawn = pawn
         seat.alive = alive
+
+        # The game refuses to seat a player who is away, so leave their hero
+        # until they return.
+        if seat.connection.away:
+            seat.joined_at = now
+            return
 
         # Note when a member who had a hero is left without one, so a hero
         # change the game is making finishes before Cast seats them again.

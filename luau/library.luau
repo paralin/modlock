@@ -659,7 +659,8 @@ export type Cast<M> = {
 
 -- Seat is one member with what Cast last saw of their hero.
 type Seat<M> = {
-	-- connection is the member's connection, whose generation keys the seat.
+	-- connection is the member's connection as the host last reported it, whose
+	-- generation keys the seat.
 	connection: Connection,
 	-- member is what the mode's join made.
 	member: M,
@@ -673,7 +674,7 @@ type Seat<M> = {
 	hero: number,
 	-- heroLostAt is when the member last went from a hero to none.
 	heroLostAt: number,
-	-- joinedAt is when the member joined.
+	-- joinedAt is when the member joined, or was last away.
 	joinedAt: number,
 	-- askedAt is when Cast last asked the game for the want.
 	askedAt: number,
@@ -762,13 +763,15 @@ end
 -- joined at now.
 local function settle<M>(cast: CastState<M>, players: { Connection }, now: number)
 	-- A member leaves when their slot empties or a new connection takes it.
-	local present: { [number]: number } = {}
+	local present: { [number]: Connection } = {}
 	for _, connection in players do
-		present[connection.player.slot] = connection.generation
+		present[connection.player.slot] = connection
 	end
 	for _, seat in table.clone(cast.order) do
 		local slot = seat.connection.player.slot
-		if present[slot] == seat.connection.generation then
+		local connection = present[slot]
+		if connection ~= nil and connection.generation == seat.connection.generation then
+			seat.connection = connection
 			continue
 		end
 		cast.seats[slot] = nil
@@ -901,6 +904,13 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 	end
 	seat.pawn = pawn
 	seat.alive = alive
+
+	-- The game refuses to seat a player who is away, so leave their hero until
+	-- they return.
+	if seat.connection.away then
+		seat.joinedAt = now
+		return
+	end
 
 	-- Note when a member who had a hero is left without one, so a hero change
 	-- the game is making finishes before Cast seats them again.
