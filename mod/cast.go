@@ -3,6 +3,53 @@ package mod
 import (
 	"math"
 	"math/rand/v2"
+	"time"
+)
+
+// AnyHero keeps the member's current hero or assigns a random released hero.
+const AnyHero = "any"
+
+// Want specifies the desired hero, team, and respawn state for a member;
+// zero-value fields are unconstrained.
+type Want struct {
+	// Hero assigns the member's hero by display name ("Calico"), internal name
+	// ("hero_nano"), numeric ID (int/uint32), or AnyHero. Nil leaves the hero
+	// unconstrained.
+	Hero any
+	// Team is the team, 2 or 3, to seat the member on. Without one a member
+	// keeps their hero's team, or else joins the side with fewer heroes.
+	Team int32
+	// Respawn is how long a fallen hero waits before Cast asks for it back.
+	// Zero leaves a fallen hero to the game.
+	Respawn time.Duration
+}
+
+// CastOptions are a mode's answers to its players coming and going.
+type CastOptions[M any] struct {
+	// Join makes the member for a player who finished joining. It is required.
+	Join func(connection *Connection) M
+	// Leave ends a member whose connection left the slot, or nil.
+	Leave func(member M, connection *Connection)
+	// Want is what every member wants. WantOf replaces it when set.
+	Want Want
+	// WantOf returns what one member wants now; nil uses Want. Cast calls it
+	// for each member on most frames, so a want follows the member's own state
+	// and the function should be cheap.
+	WantOf func(member M) Want
+	// Bots says what Cast does with a bot; BotsSkip is the default.
+	Bots BotPolicy
+}
+
+// BotPolicy is what a Cast does with a bot.
+type BotPolicy int
+
+const (
+	// BotsSkip leaves bots out of the cast.
+	BotsSkip BotPolicy = iota
+	// BotsJoin makes a bot a member as a human is.
+	BotsJoin
+	// BotsKick asks the server to remove each bot, once per connection.
+	BotsKick
 )
 
 // changeSeconds is how long Cast leaves a member without a hero after they had

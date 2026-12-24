@@ -2,6 +2,7 @@ package mod
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/players"
@@ -75,4 +76,68 @@ func Players() ([]*Connection, error) {
 		return nil, err
 	}
 	return response.GetPlayers(), nil
+}
+
+// SettingOn returns the player's value of a switch setting the manifest
+// declares.
+func (p Player) SettingOn(key string) (bool, error) {
+	value, err := p.Setting(key)
+	return value == "true", err
+}
+
+// SettingNumber returns the player's value of a number setting the manifest
+// declares.
+func (p Player) SettingNumber(key string) (float64, error) {
+	value, err := p.Setting(key)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseFloat(value, 64)
+}
+
+// connectionSet keeps the reported roster and distinguishes replacements in a slot.
+type connectionSet struct {
+	// roster is nil until the first host report, including an empty report.
+	roster []*Connection
+	// rosters counts reports so Cast settles each new list once.
+	rosters uint64
+	// generations records the last generation in each occupied slot.
+	generations map[int32]uint32
+	// tenures counts the connections each slot has lost since module start.
+	tenures map[int32]uint32
+}
+
+// connections tracks the default module's connections.
+var connections = connectionSet{tenures: map[int32]uint32{}}
+
+// update publishes the list and ends each departed connection's tenure before callbacks.
+func (c *connectionSet) update(event *PlayersChangedEvent) {
+	// Keep the list.
+	c.roster = event.GetPlayers()
+	if c.roster == nil {
+		c.roster = []*Connection{}
+	}
+	c.rosters++
+
+	// End each tenure whose connection is gone, then note the new list's.
+	current := make(map[int32]uint32, len(c.roster))
+	for _, connection := range c.roster {
+		current[connection.GetPlayer()] = connection.GetGeneration()
+	}
+	for slot, generation := range c.generations {
+		if held, ok := current[slot]; !ok || held != generation {
+			c.tenures[slot]++
+		}
+	}
+	c.generations = current
+}
+
+// snapshot borrows the current list and revision until the next host entry.
+func (c *connectionSet) snapshot() ([]*Connection, uint64) {
+	return c.roster, c.rosters
+}
+
+// tenureOf returns the current connection tenure for slot.
+func (c *connectionSet) tenureOf(slot int32) uint32 {
+	return c.tenures[slot] + 1
 }

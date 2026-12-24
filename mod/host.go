@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/paralin/modlock/src/wasm"
+	uipb "github.com/paralin/modlock/src/wasm/ui"
 )
 
 // message is a protobuf message with fast encoding.
@@ -66,4 +67,10 @@ func answer(response message, err error) *wasm.Reply {
 		return &wasm.Reply{Error: err.Error()}
 	}
 	return &wasm.Reply{Response: data}
+}
+
+// ApplyUi sends one change to the interface the player sees. Package ui builds
+// the changes; a mod draws with ui.Show rather than calling this.
+func ApplyUi(p Player, change *uipb.Change) error {
+	return invoke("Ui", &uipb.UiRequest{Player: p.Slot(), Change: change}, nil)
 }
