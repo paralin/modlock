@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/paralin/modlock/internal/prompt"
 )
 
@@ -70,7 +71,7 @@ func (p *Printer) Header(command, name string) {
 		p.Notice()
 		return
 	}
-	_, _ = os.Stdout.WriteString("\n  " + paint(p.color, bold, "modlock "+p.Version) + paint(p.color, dim, "  "+command+" "+name) + "\n\n")
+	_, _ = os.Stdout.WriteString("\n  " + paint(p.color, bold, "modlock "+p.Version) + paint(p.color, dim, "  "+command+" "+plaintext.Line(name)) + "\n\n")
 	p.mu.Unlock()
 	p.Notice()
 }
@@ -92,9 +93,12 @@ func (p *Printer) Field(label, value string) {
 // output keeps the symbol only for a warning or a failure, and starts the
 // line with a capital.
 func (p *Printer) Mark(mark Mark, text string) {
-	switch look := marks[mark]; {
-	case p.JSON:
+	if p.JSON {
 		p.Note(text)
+		return
+	}
+	text = foreign(text)
+	switch look := marks[mark]; {
 	case p.Brief && look.tone != yellow && look.tone != red:
 		first, size := utf8.DecodeRuneInString(text)
 		p.Line(string(unicode.ToUpper(first)) + text[size:])
@@ -111,7 +115,16 @@ func (p *Printer) pad() string {
 	return "  "
 }
 
-// Line prints text as one whole line on standard output.
+// foreign returns text that may come from a player, a mod or another PC, safe
+// to print. Each further line is indented, so none can pass for a line of the
+// session's own.
+func foreign(text string) string {
+	return strings.ReplaceAll(plaintext.Text(text), "\n", "\n    ")
+}
+
+// Line prints text, which may carry the printer's colors, as one whole line on
+// standard output. The caller makes text from elsewhere safe first, with
+// foreign or plaintext.Line.
 func (p *Printer) Line(text string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -126,7 +139,7 @@ func (p *Printer) failed(mod, text string) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	_, _ = os.Stderr.WriteString(p.pad() + paint(p.errColor, red, "✗") + " " + text + "\n")
+	_, _ = os.Stderr.WriteString(p.pad() + paint(p.errColor, red, "✗") + " " + foreign(text) + "\n")
 }
 
 // Dim returns text as a person sees a detail on standard output.
@@ -199,7 +212,7 @@ func (p *Printer) Note(parts ...any) {
 	}
 
 	// Print the line for a person.
-	p.Line(text[:len(text)-1])
+	p.Line(plaintext.Text(text[:len(text)-1]))
 }
 
 // Tap adds watch to the watchers. Call it before the first report.
