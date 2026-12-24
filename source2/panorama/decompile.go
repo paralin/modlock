@@ -9,6 +9,15 @@ import (
 	"github.com/pkg/errors"
 )
 
+// layoutLimit is the memory Decompile may take to read a layout, over ten
+// times what the game's largest needs.
+const layoutLimit kv3.Limit = 64 << 20
+
+// maxSource is about how long the source Decompile prints may grow. A layout
+// stores a string once however many nodes use it, and its source repeats it
+// for each.
+const maxSource = 16 << 20
+
 // Source returns the source path of a compiled Panorama resource path, such
 // as panorama/layout/hud.xml for panorama/layout/hud.vxml_c, and whether
 // DecompileFile prints that kind of resource. It inverts Compiled.
@@ -40,25 +49,13 @@ func DecompileFile(path string, compiled []byte) ([]byte, error) {
 // Decompile prints a compiled .vxml_c layout as XML that Compile builds back
 // to the same tree, apart from source positions. A layout is the only
 // Panorama resource that needs it; a compiled script's DATA block is its
-// source.
+// source. A layout whose source would be longer than maxSource is an error.
 func Decompile(compiled []byte) (string, error) {
-	// Read the layout tree.
-	tree, err := resource.ReadBlock(compiled, "LaCo")
+	limit := layoutLimit
+	root, err := layoutRoot(compiled, &limit)
 	if err != nil {
 		return "", err
 	}
-	value, err := kv3.Decode(tree)
-	if err != nil {
-		return "", err
-	}
-	top, _ := value.(map[string]any)
-	ast, _ := top["m_AST"].(map[string]any)
-	root, _ := ast["m_pRoot"].(map[string]any)
-	if root == nil {
-		return "", errors.New("The layout tree has no root")
-	}
-
-	// Print from the root.
 	var out strings.Builder
 	if err := printNode(&out, root, 0); err != nil {
 		return "", err
@@ -66,7 +63,28 @@ func Decompile(compiled []byte) (string, error) {
 	return out.String(), nil
 }
 
-// printNode writes a node with its attributes, then its children indented.
+// layoutRoot decodes a compiled layout's tree within limit and returns its
+// root node.
+func layoutRoot(compiled []byte, limit *kv3.Limit) (map[string]any, error) {
+	tree, err := resource.ReadBlock(compiled, "LaCo")
+	if err != nil {
+		return nil, err
+	}
+	value, err := limit.Decode(tree)
+	if err != nil {
+		return nil, err
+	}
+	top, _ := value.(map[string]any)
+	ast, _ := top["m_AST"].(map[string]any)
+	root, _ := ast["m_pRoot"].(map[string]any)
+	if root == nil {
+		return nil, errors.New("The layout tree has no root")
+	}
+	return root, nil
+}
+
+// printNode writes a node with its attributes, then its children indented. It
+// stops once the source passes maxSource.
 func printNode(out *strings.Builder, node map[string]any, depth int) error {
 	// Split the attributes from the child nodes.
 	indent := strings.Repeat("\t", depth)
@@ -74,6 +92,9 @@ func printNode(out *strings.Builder, node map[string]any, depth int) error {
 	var attributes strings.Builder
 	var children []map[string]any
 	for _, child := range nested(node) {
+		if out.Len()+attributes.Len() > maxSource {
+			return errors.New("The layout's source is too long to print")
+		}
 		if child["eType"] == "PANEL_ATTRIBUTE" {
 			fmt.Fprintf(&attributes, " %s=\"%s\"", child["name"], escape(target(child["child"])))
 			continue
@@ -98,6 +119,10 @@ func printNode(out *strings.Builder, node map[string]any, depth int) error {
 	default:
 		return errors.Errorf("Unknown layout node %q", kind)
 	}
+	tag := strings.Fields(name)
+	if len(tag) == 0 {
+		return errors.New("A layout panel has no name")
+	}
 
 	// Print an empty element closed, or its children between its tags.
 	if len(children) == 0 {
@@ -110,7 +135,7 @@ func printNode(out *strings.Builder, node map[string]any, depth int) error {
 			return err
 		}
 	}
-	fmt.Fprintf(out, "%s</%s>\n", indent, strings.Fields(name)[0])
+	fmt.Fprintf(out, "%s</%s>\n", indent, tag[0])
 	return nil
 }
 

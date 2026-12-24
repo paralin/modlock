@@ -348,6 +348,10 @@ func isSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
 }
 
+// maxIndent bounds how far DecompileStyle indents, so a sheet's text grows in
+// proportion to the sheet however deeply it nests.
+const maxIndent = 16
+
 // DecompileStyle prints a compiled .vcss_c style sheet with one declaration
 // per line, which Compile builds back to the same text.
 func DecompileStyle(compiled []byte) (string, error) {
@@ -373,7 +377,7 @@ func DecompileStyle(compiled []byte) (string, error) {
 	text, depth, line := data[at:], 0, true
 	indent := func() {
 		if line {
-			out.WriteString(strings.Repeat("\t", depth))
+			out.WriteString(strings.Repeat("\t", min(depth, maxIndent)))
 			line = false
 		}
 	}
