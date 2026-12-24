@@ -80,13 +80,8 @@ def _hero_name(name: str) -> str:
 
 // pythonWriter writes the Python library's module.
 type pythonWriter struct {
-	*directions
-	s     *bindings
-	out   bytes.Buffer
-	calls []*call
-	// absent holds the result field of each call that answers None when the
-	// host leaves it out.
-	absent map[*field]bool
+	*bindings
+	out bytes.Buffer
 	// methods holds the handwritten methods of each class by its name, as the
 	// lines of the class body.
 	methods map[string]string
@@ -120,13 +115,12 @@ func pythonMethods(library []byte) ([]byte, map[string]string) {
 // handwritten python/library.py.
 func writePython(s *bindings) ([]byte, error) {
 	// Read the handwritten library and separate class method bodies.
-	calls := s.calls
 	library, err := os.ReadFile(pythonLibrary)
 	if err != nil {
 		return nil, err
 	}
 	library, methods := pythonMethods(library)
-	w := &pythonWriter{directions: s.directions, s: s, calls: calls, absent: s.absent, methods: methods}
+	w := &pythonWriter{bindings: s, methods: methods}
 
 	// Render public declarations and codec tables before appending the library.
 	w.out.WriteString(pythonPreamble)
@@ -137,7 +131,7 @@ func writePython(s *bindings) ([]byte, error) {
 	if err := w.writeSchema(); err != nil {
 		return nil, err
 	}
-	for _, c := range calls {
+	for _, c := range w.calls {
 		if c.class == nil {
 			w.writeCall(c, "")
 			w.out.WriteString("\n\n")
@@ -158,7 +152,7 @@ func (w *pythonWriter) hasClass(m *message) bool {
 // schema order. An enum only the handwritten library encodes gets its table
 // alone, since a mod never names its values.
 func (w *pythonWriter) writeTypes() {
-	for e, public := range w.s.pythonEnums {
+	for e, public := range w.pythonEnums {
 		if !public {
 			w.writeEnumTable(e)
 			continue
@@ -177,7 +171,7 @@ func (w *pythonWriter) writeTypes() {
 		w.out.WriteString(line)
 		fmt.Fprintf(&w.out, "_%s: dict[Any, Any] = {\n%s}\n\n\n", e.name, strings.Join(entries, ""))
 	}
-	for m := range w.s.messages {
+	for m := range w.messages {
 		if mapped(m) != "" {
 			continue
 		}
@@ -222,7 +216,7 @@ func (w *pythonWriter) writeTypes() {
 // field, while readers keep their fields required.
 func (w *pythonWriter) writeConstructor(m *message) {
 	w.out.WriteString("\n    @classmethod\n    def of(cls, **fields: Any) -> Self:\n")
-	writePythonDocstring(&w.out, "        ", fmt.Sprintf("of returns %s with fields, each field left out taking the\nvalue it has when the host's message omits it.", article(m.name)))
+	writePythonDocstring(&w.out, "        ", constructorDoc(m))
 	fmt.Fprintf(&w.out, "        return dataclasses.replace(wire.decode(_SCHEMA, %q, b\"\"), **fields)\n", m.name)
 }
 
@@ -247,7 +241,7 @@ func (w *pythonWriter) member(m *message, f *field) string {
 		return t + " = dataclasses.field(default_factory=lambda: " + t + "())"
 	case f.optional, f.oneof != nil, f.enum != nil && w.outputs[m], f.message != nil && f.message.isBareUnion():
 		return t + " | None = None"
-	case f.message != nil, f.enum != nil, classOf(f) != nil:
+	case f.message != nil, f.enum != nil, f.holds() != nil:
 		return t
 	}
 	return t + " = " + pythonZero(f)
@@ -273,7 +267,7 @@ func (w *pythonWriter) oneofType(o *oneof) string {
 // release forgets it, compares by identity, and makes every call of the
 // class return that object.
 func (w *pythonWriter) writeClass(c *class) {
-	// Open the table an interned class keeps, then the class.
+	// Open the table an interned class keeps.
 	table := "_" + snake(c.name) + "_objects"
 	flags := "frozen=True, slots=True"
 	if c.interned {
@@ -281,6 +275,8 @@ func (w *pythonWriter) writeClass(c *class) {
 		fmt.Fprintf(&w.out, "%s: dict[int, %q] = {}\n\n\n", table, c.name)
 		flags += ", eq=False"
 	}
+
+	// Declare the class with the key it holds or takes from its parent.
 	parent := ""
 	if c.parent != nil {
 		parent = "(" + c.parent.name + ")"
@@ -363,6 +359,32 @@ func (w *pythonWriter) resultType(c *call) (string, string) {
 	return pythonBase(f) + " | None", "None"
 }
 
+// request returns the expression that builds c's request.
+func (w *pythonWriter) request(c *call) string {
+	// An options argument is the request, holding the receiver if any.
+	switch {
+	case c.options && c.receiver != nil:
+		return fmt.Sprintf("_with(options, %q, self)", c.receiver.name)
+	case c.options:
+		return "options"
+	}
+
+	// Positional arguments become its members.
+	var members []string
+	if c.receiver != nil {
+		// The codec reads the number of a field it knows as a class.
+		self := "self"
+		if c.receiver.holds() == nil {
+			self += "." + c.class.keyed().key
+		}
+		members = append(members, fmt.Sprintf("%q: %s", c.receiver.name, self))
+	}
+	for _, p := range c.params {
+		members = append(members, fmt.Sprintf("%q: %s", pythonName(p.paramName()), pythonName(p.paramName())))
+	}
+	return "{" + strings.Join(members, ", ") + "}"
+}
+
 // writeCall writes one call as a method of its class at indent, or else as a
 // function of the module.
 func (w *pythonWriter) writeCall(c *call, indent string) {
@@ -375,29 +397,8 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	fmt.Fprintf(&w.out, "%sdef %s(%s) -> %s:\n", indent, pythonName(snake(c.name)), strings.Join(params, ", "), result)
 	writePythonDocstring(&w.out, indent+"    ", rename(c.method.doc, c.method.name, snake(c.name)))
 
-	// Build the request.
-	var request string
-	switch {
-	case c.options && c.receiver != nil:
-		request = fmt.Sprintf("_with(options, %q, self)", c.receiver.name)
-	case c.options:
-		request = "options"
-	default:
-		var members []string
-		if c.receiver != nil {
-			// The codec reads the number of a field it knows as a class.
-			self := "self"
-			if classOf(c.receiver) == nil {
-				self += "." + c.class.keyed().key
-			}
-			members = append(members, fmt.Sprintf("%q: %s", c.receiver.name, self))
-		}
-		for _, p := range c.params {
-			members = append(members, fmt.Sprintf("%q: %s", pythonName(p.paramName()), pythonName(p.paramName())))
-		}
-		request = "{" + strings.Join(members, ", ") + "}"
-	}
-	send := fmt.Sprintf("_call(%q, %q, %s", c.method.name, c.method.request.name, request)
+	// Send the request, whose answer alone reports a call without a result.
+	send := fmt.Sprintf("_call(%q, %q, %s", c.method.name, c.method.request.name, w.request(c))
 	if c.result == nil {
 		fmt.Fprintf(&w.out, "%s    return %s) is not None\n", indent, send)
 		return
@@ -430,7 +431,7 @@ func (w *pythonWriter) writeSchema() error {
 	// Emit the ordered wire descriptor table.
 	w.out.WriteString("# _SCHEMA describes every message the library encodes or decodes.\n")
 	w.out.WriteString("_SCHEMA: wire.Schema = {\n")
-	for m := range w.s.pythonMessages {
+	for m := range w.pythonMessages {
 		cls := "None"
 		switch {
 		case mapped(m) != "":
@@ -489,7 +490,7 @@ func (w *pythonWriter) descriptor(f *field) (string, error) {
 	if f.enum != nil {
 		args = append(args, "enum=_"+f.enum.name)
 	}
-	if c := classOf(f); c != nil {
+	if c := f.holds(); c != nil {
 		args = append(args, "cls="+c.name, fmt.Sprintf("key=%q", c.keyed().key))
 	}
 	if f.hero {
@@ -504,7 +505,7 @@ func (w *pythonWriter) writeMod() {
 	// Record each event payload type and Python handler spelling.
 	w.out.WriteString("# _EVENTS holds each Mod method's request, response and handler.\n")
 	w.out.WriteString("_EVENTS: dict[str, tuple[str, str, str]] = {\n")
-	for _, m := range w.s.events {
+	for _, m := range w.events {
 		fmt.Fprintf(&w.out, "    %q: (%q, %q, %q),\n", m.name, m.request.name, m.response.name, snake(m.name))
 	}
 	w.out.WriteString("}\n\n\n")
@@ -545,7 +546,7 @@ func pythonType(f *field) string {
 
 // pythonBase returns the Python type of one value of a field.
 func pythonBase(f *field) string {
-	if c := classOf(f); c != nil {
+	if c := f.holds(); c != nil {
 		return c.name
 	}
 	switch {

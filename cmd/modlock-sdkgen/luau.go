@@ -76,13 +76,8 @@ end
 
 // luauWriter writes the Luau library's module.
 type luauWriter struct {
-	*directions
-	s     *bindings
-	out   bytes.Buffer
-	calls []*call
-	// absent holds the result field of each call that answers nil when the
-	// host leaves it out.
-	absent map[*field]bool
+	*bindings
+	out bytes.Buffer
 	// library is the handwritten library, whose class methods join each
 	// class's type.
 	library []byte
@@ -115,12 +110,11 @@ func (w *luauWriter) writeMethods(c *class) {
 // luau/library.luau.
 func writeLuau(s *bindings) ([]byte, error) {
 	// Read the handwritten library and attach its class methods.
-	calls := s.calls
 	library, err := os.ReadFile(luauLibrary)
 	if err != nil {
 		return nil, err
 	}
-	w := &luauWriter{directions: s.directions, s: s, calls: calls, absent: s.absent, library: library}
+	w := &luauWriter{bindings: s, library: library}
 
 	// Render public declarations and codec tables before appending the library.
 	w.out.WriteString(luauPreamble)
@@ -133,7 +127,7 @@ func writeLuau(s *bindings) ([]byte, error) {
 	if err := w.writeSchema(); err != nil {
 		return nil, err
 	}
-	for _, c := range calls {
+	for _, c := range w.calls {
 		if c.class == nil {
 			w.writeCall(c)
 		}
@@ -146,7 +140,7 @@ func writeLuau(s *bindings) ([]byte, error) {
 // writeTypes writes the enums, with their tables, and the message types in
 // schema order.
 func (w *luauWriter) writeTypes() error {
-	for e := range w.s.enums {
+	for e := range w.enums {
 		writeComment(&w.out, "", "--", e.doc)
 		var names, entries []string
 		for _, v := range e.named() {
@@ -156,7 +150,7 @@ func (w *luauWriter) writeTypes() error {
 		fmt.Fprintf(&w.out, "export type %s = %s\n", e.name, strings.Join(names, " | "))
 		fmt.Fprintf(&w.out, "local %s: { [any]: any } = {\n%s}\n\n", e.name, strings.Join(entries, ""))
 	}
-	for m := range w.s.messages {
+	for m := range w.messages {
 		if mapped(m) != "" {
 			continue
 		}
@@ -225,9 +219,11 @@ func (w *luauWriter) writeConstructor(m *message) {
 		}
 		fields = append(fields, fmt.Sprintf("%s: %s", luauKey(lowerCamel(f.name)), t))
 	}
+
+	// Decode an empty message for the values of the fields left out.
 	fmt.Fprintf(&w.out, "-- %s holds the constructor of %s.\n", m.name, article(m.name))
 	fmt.Fprintf(&w.out, "modlock.%s = {\n", m.name)
-	writeComment(&w.out, "\t", "--", fmt.Sprintf("of returns %s with fields, each field left out taking the\nvalue it has when the host's message omits it.", article(m.name)))
+	writeComment(&w.out, "\t", "--", constructorDoc(m))
 	if len(fields) == 0 {
 		fmt.Fprintf(&w.out, "\tof = function(fields: {}?): %s\n", m.name)
 	} else {
@@ -370,6 +366,35 @@ func (w *luauWriter) resultType(c *call) (string, string) {
 	return luauBase(f) + "?", "nil"
 }
 
+// request returns the expression that builds c's request.
+func (w *luauWriter) request(c *call) string {
+	// An options argument is the request, holding the receiver if any.
+	switch {
+	case c.options && c.receiver != nil:
+		return fmt.Sprintf("with(options, %q, self)", lowerCamel(c.receiver.name))
+	case c.options:
+		return "options"
+	}
+
+	// Positional arguments become its members.
+	var members []string
+	if c.receiver != nil {
+		// The codec reads the number of a field it knows as a class.
+		self := "self"
+		if c.receiver.holds() == nil {
+			self += "." + c.class.keyed().key
+		}
+		members = append(members, lowerCamel(c.receiver.name)+" = "+self)
+	}
+	for _, p := range c.params {
+		members = append(members, luauKey(p.name)+" = "+luauLocal(p.name))
+	}
+	if len(members) == 0 {
+		return "{}"
+	}
+	return "{ " + strings.Join(members, ", ") + " }"
+}
+
 // writeCall writes one call as a method of its class, or else as a function
 // of the module.
 func (w *luauWriter) writeCall(c *call) {
@@ -384,36 +409,14 @@ func (w *luauWriter) writeCall(c *call) {
 	writeComment(&w.out, "", "--", rename(c.method.doc, c.method.name, c.name))
 	fmt.Fprintf(&w.out, "function %s.%s(%s): %s\n", owner, c.name, strings.Join(params, ", "), result)
 
-	// Build the request.
-	var request string
-	switch {
-	case c.options && c.receiver != nil:
-		request = fmt.Sprintf("with(options, %q, self)", lowerCamel(c.receiver.name))
-	case c.options:
-		request = "options"
-	default:
-		var members []string
-		if c.receiver != nil {
-			// The codec reads the number of a field it knows as a class.
-			self := "self"
-			if classOf(c.receiver) == nil {
-				self += "." + c.class.keyed().key
-			}
-			members = append(members, lowerCamel(c.receiver.name)+" = "+self)
-		}
-		for _, p := range c.params {
-			members = append(members, luauKey(p.name)+" = "+luauLocal(p.name))
-		}
-		request = "{}"
-		if len(members) != 0 {
-			request = "{ " + strings.Join(members, ", ") + " }"
-		}
-	}
-	send := fmt.Sprintf("call(%q, %q, %s", c.method.name, c.method.request.name, request)
+	// Send the request, whose answer alone reports a call without a result.
+	send := fmt.Sprintf("call(%q, %q, %s", c.method.name, c.method.request.name, w.request(c))
 	if c.result == nil {
 		fmt.Fprintf(&w.out, "\treturn %s) ~= nil\nend\n\n", send)
 		return
 	}
+
+	// Return the decoded result, or the failure value when the call fails.
 	fmt.Fprintf(&w.out, "\tlocal response = %s, %q)\n", send, c.method.response.name)
 	fmt.Fprintf(&w.out, "\tif response == nil then\n\t\treturn %s\n\tend\n", failure)
 	if c.returnsResponse() {
@@ -432,7 +435,7 @@ func (w *luauWriter) writeCall(c *call) {
 // messages of the services outside Modlock, and the wire names of the enums
 // only those reach.
 func (w *luauWriter) writeSchema() error {
-	for _, e := range w.s.luauEnums {
+	for _, e := range w.luauEnums {
 		if w.enumsIn[e] || w.enumsOut[e] {
 			continue
 		}
@@ -447,7 +450,7 @@ func (w *luauWriter) writeSchema() error {
 		fmt.Fprintf(&w.out, "-- %s holds the wire names of the %s %s.\n", e.name, what, e.name)
 		fmt.Fprintf(&w.out, "local %s: { [any]: any } = {\n%s}\n\n", e.name, strings.Join(entries, ""))
 	}
-	for m := range w.s.luauMessages {
+	for m := range w.luauMessages {
 		if len(m.fields) == 0 {
 			fmt.Fprintf(&w.out, "schema.%s = {}\n", m.name)
 			continue
@@ -519,7 +522,7 @@ func (w *luauWriter) descriptor(f *field) (string, error) {
 	if f.enum != nil {
 		members = append(members, "enum = "+f.enum.name)
 	}
-	if c := classOf(f); c != nil {
+	if c := f.holds(); c != nil {
 		members = append(members, "class = "+c.name, fmt.Sprintf("key = %q", c.keyed().key))
 	}
 	if isID(f) {
@@ -537,7 +540,7 @@ func (w *luauWriter) writeMod() {
 	// Declare the public event handler record.
 	writeComment(&w.out, "", "--", "ModHandlers handles the events the game delivers to the mod.")
 	w.out.WriteString("export type ModHandlers = {\n")
-	for _, m := range w.s.events {
+	for _, m := range w.events {
 		writeComment(&w.out, "\t", "--", rename(m.doc, m.name, lowerCamel(m.name)))
 		param := ""
 		if !m.request.isEmpty() {
@@ -554,7 +557,7 @@ func (w *luauWriter) writeMod() {
 	// Record event payload types and callback spellings for dispatch.
 	w.out.WriteString("-- events holds each Mod method's request, response and handler.\n")
 	w.out.WriteString("local events: { [string]: { request: string, response: string, handler: string } } = {\n")
-	for _, m := range w.s.events {
+	for _, m := range w.events {
 		fmt.Fprintf(&w.out, "\t%s = { request = %q, response = %q, handler = %q },\n",
 			m.name, m.request.name, m.response.name, lowerCamel(m.name))
 	}
@@ -593,7 +596,7 @@ func luauType(f *field) string {
 
 // luauBase returns the Luau type of one value of a field.
 func luauBase(f *field) string {
-	if c := classOf(f); c != nil {
+	if c := f.holds(); c != nil {
 		return c.name
 	}
 	switch {
@@ -644,5 +647,5 @@ func luauLocal(name string) string {
 // isID reports whether f is a 64-bit id, which the Luau library holds as a
 // decimal string because a number cannot hold every id exactly.
 func isID(f *field) bool {
-	return is64(f) && strings.HasSuffix(f.name, "_id")
+	return f.is64() && strings.HasSuffix(f.name, "_id")
 }
