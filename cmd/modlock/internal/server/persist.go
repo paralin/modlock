@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -164,14 +164,11 @@ func (l *localPersist) player(slot int32) (uint64, uint32, bool) {
 }
 
 // answer answers the persist calls of the mods that keep records here and
-// passes every other forwarded call to next, which may be nil.
-func (l *localPersist) answer(next func(context.Context, *control.ServiceCall) ([]byte, error)) func(context.Context, *control.ServiceCall) ([]byte, error) {
+// passes every other forwarded call to next.
+func (l *localPersist) answer(next answerer) answerer {
 	return func(ctx context.Context, call *control.ServiceCall) ([]byte, error) {
 		if mod := l.mods[call.GetMod()]; mod != nil && call.GetService() == persist.Service {
 			return persist.Answer(mod.store, mod.manifest, l.player, call.GetMethod(), call.GetPayload())
-		}
-		if next == nil {
-			return nil, errors.New("this session forwards no services")
 		}
 		return next(ctx, call)
 	}

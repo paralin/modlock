@@ -12,8 +12,8 @@ import (
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/server"
 	"github.com/paralin/modlock/project"
-	"github.com/paralin/modlock/session"
 )
 
 // sandboxHostMod keeps a count in a record, reads a service fixture and keeps
@@ -51,7 +51,7 @@ func TestSandboxHostNeedsAHost(t *testing.T) {
 	keepConfig(t)
 	mod := t.TempDir()
 	writeTestFile(t, filepath.Join(mod, project.ManifestFile), `{"slug":"drills"}`)
-	running, err := startSandboxHost(t, &output.Printer{Brief: true}, mod)
+	running, err := startSandboxHost(t, &output.Printer{Version: "dev", Brief: true}, mod)
 	if err == nil || running != nil {
 		t.Fatalf("a missing host started %v, %v", running, err)
 	}
@@ -90,7 +90,7 @@ func TestSandboxHost(t *testing.T) {
 
 	// Follow what the mod logs.
 	logs := make(chan string, 256)
-	out := &output.Printer{Brief: true}
+	out := &output.Printer{Version: "dev", Brief: true}
 	out.Tap(func(event *modcli.Event) {
 		host := event.GetHost()
 		switch {
@@ -120,14 +120,14 @@ func TestSandboxHost(t *testing.T) {
 			}
 		}
 	}
-	send := func(running server, line string) {
+	send := func(running server.Server, line string) {
 		t.Helper()
 		in := &modcli.Input{Body: &modcli.Input_Command{Command: line}}
-		if note := deliverGame(t.Context(), running.(*session.Session), in); note != "" {
+		if note := running.Input(t.Context(), in); note != "" {
 			t.Fatal(note)
 		}
 	}
-	stop := func(running server) {
+	stop := func(running server.Server) {
 		t.Helper()
 		running.Stop()
 		if err := running.Wait(); err != nil {
@@ -174,16 +174,16 @@ func TestSandboxHost(t *testing.T) {
 }
 
 // startSandboxHost starts the mod built at mod as play --sandbox-host does.
-func startSandboxHost(t *testing.T, out *output.Printer, mod string) (running server, err error) {
+func startSandboxHost(t *testing.T, out *output.Printer, mod string) (running server.Server, err error) {
 	app := &cli.App{Name: "modlock", Commands: []*cli.Command{{
 		Name:  "play",
-		Flags: slices.Clone(sessionFlags),
+		Flags: slices.Clone(server.Flags),
 		Action: func(c *cli.Context) error {
-			options, optionsErr := readSessionOptions(c)
+			options, optionsErr := server.ReadOptions(c)
 			if optionsErr != nil {
 				return optionsErr
 			}
-			running, err = startSession(c.Context, out, options, []string{mod}, filepath.Join(t.TempDir(), "server.log"))
+			running, err = server.Start(c.Context, out, options, []string{mod}, filepath.Join(t.TempDir(), "server.log"))
 			return nil
 		},
 	}}}

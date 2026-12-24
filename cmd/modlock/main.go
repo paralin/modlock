@@ -13,6 +13,7 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/play"
 	"github.com/paralin/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/project"
 )
@@ -67,10 +68,10 @@ func main() {
 		},
 		Commands: append([]*cli.Command{
 			newCommand(out),
-			devCommand(out),
+			play.DevCommand(out, offerExtensionOnce),
 			build.Command(out),
-			playCommand(out),
-			joinCommand(out),
+			play.Command(out, offerExtensionOnce),
+			play.JoinCommand(out),
 			publishCommand(out),
 			linkCommand(out),
 			watchCommand(out),

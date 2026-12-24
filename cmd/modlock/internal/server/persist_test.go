@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -114,7 +114,7 @@ func TestLocalPersistDelayedRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	events := records.follow(func(*control.HostEvent) {})
-	answer := records.answer(nil)
+	answer := records.answer(refuseCall)
 	update := func(generation uint32, key string) error {
 		payload, _ := (&persistpb.UpdateRequest{Player: 2, Generation: generation, Type: "stats", UpdateKey: key, Ops: []*persistpb.Op{{Field: "roundsWon", Op: &persistpb.Op_Add{Add: 1}}}}).MarshalVT()
 		_, err := answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "persist", Method: "Update", Payload: payload})

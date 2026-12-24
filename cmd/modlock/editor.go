@@ -356,5 +356,5 @@ func offerExtensionOnce(ctx context.Context, out *output.Printer) error {
 	if err := writeConfig(path, config); err != nil {
 		return nil
 	}
-	return offerExtension(ctx, out, ask, e)
+	return cancelled(offerExtension(ctx, out, ask, e))
 }

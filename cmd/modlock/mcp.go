@@ -11,10 +11,10 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/game"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/render"
+	"github.com/paralin/modlock/cmd/modlock/internal/server"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/mcp"
 	"github.com/paralin/modlock/mcp/devtools"
-	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/source2/vconsole"
 )
@@ -52,20 +52,20 @@ func mcpCommand() *cli.Command {
 				Render:  renderTools,
 			})
 			defer tools.Close()
-			server := mcp.NewServer("modlock", Version, devtools.Instructions)
-			tools.Register(server)
+			protocol := mcp.NewServer("modlock", Version, devtools.Instructions)
+			tools.Register(protocol)
 
 			// Serve until the client leaves or a signal ends the command.
 			address := c.String("http")
 			if address == "" {
-				return server.ServeStdio(c.Context, os.Stdin, stdout)
+				return protocol.ServeStdio(c.Context, os.Stdin, stdout)
 			}
 			listener, err := mcp.ListenLoopback(address)
 			if err != nil {
 				return err
 			}
 			_, _ = os.Stderr.WriteString("serving MCP at http://" + listener.Addr().String() + mcp.Endpoint + "\n")
-			return server.ServeHTTP(c.Context, listener)
+			return protocol.ServeHTTP(c.Context, listener)
 		},
 	}
 }
@@ -86,19 +86,19 @@ func startTools(ctx context.Context, start devtools.Start) (*devtools.Started, e
 	})
 
 	// Start the server, which launches no game.
-	running, err := startSession(ctx, out, sessionOptions{
-		port:    start.Port,
-		noGame:  true,
-		sandbox: start.Sandbox,
-		uiPort:  session.DefaultInterfacePort,
-		uiRelay: session.DefaultRelay,
-		args:    start.Args,
+	running, err := server.Start(ctx, out, server.Options{
+		Port:    start.Port,
+		NoGame:  true,
+		Sandbox: start.Sandbox,
+		UIPort:  session.DefaultInterfacePort,
+		UIRelay: session.DefaultRelay,
+		Args:    start.Args,
 	}, []string{start.Build}, start.Log)
 	if err != nil {
 		return nil, err
 	}
-	started.Server = toolServer{running}
-	if _, sandboxed := running.(*sandbox.Sandbox); !sandboxed {
+	started.Server = running
+	if running.Host() != nil {
 		started.Address = "127.0.0.1:" + strconv.Itoa(int(start.Port))
 	}
 	return started, nil
@@ -128,20 +128,4 @@ func renderTools(ctx context.Context, job devtools.Render, most int) ([]devtools
 		return nil, err
 	}
 	return pictures, nil
-}
-
-// toolServer is a session that takes a player's input from the tools.
-type toolServer struct{ server }
-
-// Input passes in to the mods as the sandbox's stand-in player, or as the
-// first player in a game session.
-func (s toolServer) Input(ctx context.Context, in *modcli.Input) string {
-	switch running := s.server.(type) {
-	case *sandbox.Sandbox:
-		return deliver(ctx, running, in)
-	case *session.Session:
-		return deliverGame(ctx, running, in)
-	default:
-		return "the session takes no input"
-	}
 }

@@ -1,0 +1,173 @@
+package play
+
+import (
+	"context"
+	"crypto/sha256"
+	"sync"
+
+	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/server"
+	"github.com/paralin/modlock/project"
+	"github.com/pkg/errors"
+)
+
+// development builds a project, starts it in a server at the first good build,
+// and reloads it there at each later one. A failed build keeps the running mod,
+// and without watching ends the command. One goroutine, in run, does all of
+// it, so only that one starts the server.
+type development struct {
+	out     *output.Printer
+	project *project.Project
+	// watch rebuilds on each save.
+	watch bool
+	// build builds the project, and start starts a server with the build.
+	build func(ctx context.Context) error
+	start func(ctx context.Context) (server.Server, error)
+	// loaded is the fingerprint of the build the server runs.
+	loaded [sha256.Size]byte
+	// failed receives why no server will start.
+	failed chan error
+	// started is closed once running is set.
+	started chan struct{}
+
+	// mu guards the fields below.
+	mu sync.Mutex
+	// ended keeps a build that finishes late from starting a server.
+	ended bool
+	// starting is closed when the start under way ends, or nil before one.
+	starting chan struct{}
+	// running is the server, or nil until it started.
+	running server.Server
+}
+
+// newDevelopment returns the development of opened, whose build and start the
+// caller sets.
+func newDevelopment(out *output.Printer, opened *project.Project, watch bool) *development {
+	return &development{out: out, project: opened, watch: watch, failed: make(chan error, 1), started: make(chan struct{})}
+}
+
+// run builds now and, when watching, after each save, until ctx ends.
+func (d *development) run(ctx context.Context) {
+	d.rebuild(ctx)
+	if !d.watch {
+		return
+	}
+	err := d.project.Watch(ctx, func() {
+		d.out.Mark(output.Working, "rebuilding "+d.project.Manifest.GetSlug())
+		d.rebuild(ctx)
+	})
+	if err != nil && ctx.Err() == nil {
+		d.out.Mark(output.Warning, errors.Wrap(err, "stopped watching").Error())
+	}
+}
+
+// rebuild builds the project, then starts the server or reloads the mod in it.
+func (d *development) rebuild(ctx context.Context) {
+	// Keep the running mod when the build fails.
+	if err := d.build(ctx); err != nil {
+		if !d.watch {
+			d.failed <- errors.Wrap(err, "the build failed; fix it and run again")
+			return
+		}
+		d.out.Mark(output.Failure, "the build failed; fix it and save to try again")
+		return
+	}
+	built, err := d.project.Fingerprint()
+	if err != nil {
+		d.out.Mark(output.Warning, err.Error())
+	}
+
+	// Start the first server.
+	running := d.server()
+	if running == nil {
+		d.loaded = built
+		d.launch(ctx)
+		return
+	}
+
+	// Reload the mod when it changed. A build that made the same mod, after a
+	// save outside its inputs such as a note, leaves the game alone.
+	if err == nil && built == d.loaded {
+		d.out.Mark(output.Detail, "the mod did not change; the game keeps running it")
+		return
+	}
+	d.loaded = built
+	_ = running.Reload(ctx, d.project.Output())
+}
+
+// launch starts the server, unless the command ended during the build.
+func (d *development) launch(ctx context.Context) {
+	// Say that a start is under way, for the end to wait for.
+	d.mu.Lock()
+	if d.ended {
+		d.mu.Unlock()
+		return
+	}
+	starting := make(chan struct{})
+	d.starting = starting
+	d.mu.Unlock()
+	defer close(starting)
+
+	// Start it.
+	running, err := d.start(ctx)
+	if err != nil {
+		d.failed <- err
+		return
+	}
+	d.mu.Lock()
+	d.running = running
+	d.mu.Unlock()
+	close(d.started)
+}
+
+// server returns the running server, or nil until it started.
+func (d *development) server() server.Server {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.running
+}
+
+// input passes the player's input to the mods, and returns a line for the
+// creator when none took it, or empty.
+func (d *development) input(ctx context.Context, in *modcli.Input) string {
+	if running := d.server(); running != nil {
+		return running.Input(ctx, in)
+	}
+	return "the preview passes input to the mods once they run"
+}
+
+// wait returns the server once it started, or why none will. It returns nil
+// once ctx ends first.
+func (d *development) wait(ctx context.Context) (server.Server, error) {
+	select {
+	case <-d.started:
+		return d.server(), nil
+	case err := <-d.failed:
+		return nil, err
+	case <-ctx.Done():
+		d.end()
+		return nil, nil
+	}
+}
+
+// end keeps a build under way from starting a server, and takes down one that
+// is starting or started, so the mods never stay mounted in the player's game
+// after an interrupted start.
+func (d *development) end() {
+	// Let a start under way finish.
+	d.mu.Lock()
+	d.ended = true
+	starting := d.starting
+	d.mu.Unlock()
+	if starting == nil {
+		return
+	}
+	<-starting
+
+	// Take its server down.
+	if running := d.server(); running != nil {
+		running.Stop()
+		_ = running.Wait()
+	}
+}

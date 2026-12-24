@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/server"
 )
 
 // flagsFirst moves a command's flags ahead of its arguments, so
@@ -70,12 +71,10 @@ func commandAt(commands []*cli.Command, args []string) (*cli.Command, int) {
 	return command, at
 }
 
-// startArgsKey keys the mods' start arguments in a command's context.
-type startArgsKey struct{}
-
 // cutStartArgs removes the words after "--" from a command that runs mods,
 // such as "modlock dev -- probe 4", and returns the context that carries them
-// to startArgs. Other commands keep "--" and what follows as arguments.
+// to the server's options. Other commands keep "--" and what follows as
+// arguments.
 func cutStartArgs(ctx context.Context, commands []*cli.Command, args []string) (context.Context, []string) {
 	// Only the commands that run mods take start arguments.
 	command, at := commandAt(commands, args)
@@ -89,14 +88,7 @@ func cutStartArgs(ctx context.Context, commands []*cli.Command, args []string) (
 		return ctx, args
 	}
 	dash += at + 1
-	return context.WithValue(ctx, startArgsKey{}, args[dash+1:]), args[:dash]
-}
-
-// startArgs returns the arguments cutStartArgs took for the mods' onStart
-// handlers.
-func startArgs(ctx context.Context) []string {
-	args, _ := ctx.Value(startArgsKey{}).([]string)
-	return args
+	return server.WithArgs(ctx, args[dash+1:]), args[:dash]
 }
 
 // named returns the command called name, or nil.

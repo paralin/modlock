@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
-	"github.com/pkg/errors"
 )
 
 // localScores ranks the scores of a local server's mods on this computer,
@@ -84,16 +83,12 @@ func (l *localScores) name(steamID uint64) string {
 }
 
 // answer answers the scores calls of the mods that rank here, printing what
-// each report ranked, and passes every other forwarded call to next, which
-// may be nil.
-func (l *localScores) answer(next func(context.Context, *control.ServiceCall) ([]byte, error)) func(context.Context, *control.ServiceCall) ([]byte, error) {
+// each report ranked, and passes every other forwarded call to next.
+func (l *localScores) answer(next answerer) answerer {
 	return func(ctx context.Context, call *control.ServiceCall) ([]byte, error) {
 		// Pass on a call this session does not rank.
 		mod := l.mods[call.GetMod()]
 		if mod == nil || call.GetService() != boards.Service {
-			if next == nil {
-				return nil, errors.New("this session forwards no services")
-			}
 			return next(ctx, call)
 		}
 

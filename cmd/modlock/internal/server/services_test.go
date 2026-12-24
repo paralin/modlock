@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"os"
@@ -7,10 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
-	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/src/host_app/control"
 	scorespb "github.com/paralin/modlock/src/wasm/scores"
 )
@@ -151,7 +149,7 @@ func TestWriteFixtures(t *testing.T) {
 	scores.follow(func(*control.HostEvent) {})(&control.HostEvent{Body: &control.HostEvent_Joined{
 		Joined: &control.PlayerJoined{Slot: 0, Name: "Pilot", SteamId: 7, Generation: 1},
 	}})
-	answer := scores.answer(nil)
+	answer := scores.answer(refuseCall)
 	me := &scorespb.ScoreConnection{Slot: 0, SteamId: 7, Generation: 1, Proof: "bound"}
 	report, _ := (&scorespb.ScoreReport{Board: "trial.time", Player: 0, Value: 41250, Connection: me}).MarshalVT()
 	if _, err := answer(t.Context(), &control.ServiceCall{Mod: "trial", Service: "scores", Method: "Report", Payload: report}); err != nil {
@@ -177,133 +175,14 @@ func TestWriteFixtures(t *testing.T) {
 // TestForwarderNeedsASafeOrigin forwards nothing without the flag and refuses
 // an origin that would send the session in the clear.
 func TestForwarderNeedsASafeOrigin(t *testing.T) {
-	if answer, err := forwarder(""); answer != nil || err != nil {
-		t.Errorf("no origin: %v, %v", answer != nil, err)
+	answer, err := forwarder("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := answer(t.Context(), &control.ServiceCall{Mod: "drills", Service: "example.drills.v1"}); err == nil {
+		t.Error("a session that forwards nothing answered a call")
 	}
 	if _, err := forwarder("http://example.com"); err == nil {
 		t.Error("a plain http origin was taken")
-	}
-}
-
-// TestCommandLine checks a game session sends the console command the
-// player's game would: a press as the game's button sends it, a layout's
-// press with its payload in base64url as actionCommand writes it, and a
-// typed command without its optional slash.
-func TestCommandLine(t *testing.T) {
-	command := func(line string) *modcli.Input {
-		return &modcli.Input{Body: &modcli.Input_Command{Command: line}}
-	}
-	press := func(action, payload string) *modcli.Input {
-		return &modcli.Input{Body: &modcli.Input_Press{Press: &modcli.Press{
-			Mod: "arena", Node: "card", Action: action, Payload: payload,
-		}}}
-	}
-	cases := []struct {
-		in   *modcli.Input
-		want string
-	}{
-		{command("roll"), "roll"},
-		{command("  /start  "), "start"},
-		{command(""), ""},
-		{press("", ""), "modlockpress arena card"},
-		{press("close", ""), "modlockaction arena card close"},
-		{press("vote", `{"vote":1}`), "modlockaction arena card vote eyJ2b3RlIjoxfQ"},
-		{press("name", "Anaïs"), "modlockaction arena card name QW5hw69z"},
-		{&modcli.Input{Body: &modcli.Input_Change{Change: &modcli.Change{Mod: "arena"}}}, ""},
-	}
-	for _, c := range cases {
-		if got := commandLine(c.in); got != c.want {
-			t.Errorf("commandLine(%v) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
-// TestHostingPausesAndResumes prints a paused hosted session's cause with its
-// fix and its resumption, once even when its lobby closes for the same cause,
-// and reports both to a program.
-func TestHostingPausesAndResumes(t *testing.T) {
-	// A person reads the pause and the resumption.
-	paused := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{Paused: "you are not signed in to https://hyperline.gg; sign in with modlock login, then host or join again"}}
-	resumed := &peernet.HostEvent{Body: &peernet.HostEvent_Paused{}}
-	printed, _ := outputtest.Capture(t, func() (string, error) {
-		// Show a session hosted by code that pauses and resumes.
-		shown := &hostOutput{out: &output.Printer{}, byCode: true}
-		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
-		shown.show(paused)
-		shown.show(resumed)
-		return "", nil
-	})
-	if !strings.Contains(printed, "hosting paused: you are not signed in to https://hyperline.gg; sign in with modlock login") || !strings.Contains(printed, "hosting resumed") {
-		t.Fatalf("printed %q", printed)
-	}
-
-	// A lobby that closes for the same sign-out adds no line of its own.
-	printed, _ = outputtest.Capture(t, func() (string, error) {
-		// Show a lobby whose host signs out.
-		shown := &hostOutput{out: &output.Printer{}}
-		shown.show(paused)
-		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_SignedOut{SignedOut: true}}}})
-		return "", nil
-	})
-	if lines := strings.Split(strings.TrimSpace(printed), "\n"); len(lines) != 1 {
-		t.Fatalf("printed %q, want only the paused line", lines)
-	}
-
-	// A program reads where hosting stands after each.
-	printed, _ = outputtest.Capture(t, func() (string, error) {
-		// Report the same session as JSON events.
-		shown := &hostOutput{out: &output.Printer{JSON: true}}
-		shown.show(&peernet.HostEvent{Body: &peernet.HostEvent_JoinCode{JoinCode: "code"}})
-		shown.show(paused)
-		shown.show(resumed)
-		return "", nil
-	})
-	lines := strings.Split(strings.TrimSpace(printed), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], `"paused":"you are not signed in`) || strings.Contains(lines[2], "paused") {
-		t.Fatalf("reported %q", lines)
-	}
-}
-
-// TestJoinStepLines gives each step a joiner can reach its own line, so a
-// step added to the daemon is not shown as the generic one.
-func TestJoinStepLines(t *testing.T) {
-	_, generic := joinStepLine(peernet.JoinStep_JOIN_STEP_UNSPECIFIED)
-	seen := map[string]bool{generic: true}
-	for value := range peernet.JoinStep_name {
-		step := peernet.JoinStep(value)
-		if step == peernet.JoinStep_JOIN_STEP_UNSPECIFIED {
-			continue
-		}
-		if _, line := joinStepLine(step); seen[line] {
-			t.Errorf("%v shows %q, which another step shows too", step, line)
-		} else {
-			seen[line] = true
-		}
-	}
-}
-
-// TestLobbyKeepsTheJoinCode prints a lobby's page for friends and keeps the
-// join code to --host, even when the lobby cannot open.
-func TestLobbyKeepsTheJoinCode(t *testing.T) {
-	const url = "https://service.test/lobby?lobby=1"
-	events := []*peernet.HostEvent{
-		{Body: &peernet.HostEvent_JoinCode{JoinCode: "secret-code"}},
-		{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_Refused{Refused: "lobby refused"}}}},
-		{Body: &peernet.HostEvent_Lobby{Lobby: &peernet.LobbyState{State: &peernet.LobbyState_Url{Url: url}}}},
-	}
-	for _, byCode := range []bool{false, true} {
-		printed, _ := outputtest.Capture(t, func() (string, error) {
-			shown := &hostOutput{out: &output.Printer{}, byCode: byCode}
-			for _, event := range events {
-				shown.show(event)
-			}
-			return "", nil
-		})
-		if strings.Contains(printed, "secret-code") != byCode || strings.Contains(printed, "play with --host") == byCode {
-			t.Errorf("with --host %v printed %q", byCode, printed)
-		}
-		if !strings.Contains(printed, "lobby refused") || !strings.Contains(printed, "friends join from this page in the Hyperline desktop, or run: modlock join "+url) {
-			t.Errorf("printed %q", printed)
-		}
 	}
 }
