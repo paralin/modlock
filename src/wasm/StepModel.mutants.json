@@ -1,0 +1,59 @@
+[
+  {
+    "name": "Tag: the block is tagged with the previously processed command rather than the stepped one",
+    "replace": [
+      [
+        "                  /\\ cmd' = [cmd EXCEPT ![p] = c]",
+        "                  /\\ cmd' = [cmd EXCEPT ![p] = next[p]]"
+      ]
+    ],
+    "expect": "RunMatches"
+  },
+  {
+    "name": "Restart: a StepMovement on a running hero keeps its old block",
+    "replace": [
+      ["  /\\ block' = [block EXCEPT ![p] = s]", "  /\\ block' = block"]
+    ],
+    "expect": "RunMatches"
+  },
+  {
+    "name": "Leave: a leaving player's run stays for the slot's next player",
+    "replace": [
+      [
+        "Leave(p) ==\n  /\\ mode' = [mode EXCEPT ![p] = \"native\"]",
+        "Leave(p) ==\n  /\\ mode' = mode"
+      ]
+    ],
+    "expect": "LeaveClears"
+  },
+  {
+    "name": "Publish: a failed step still publishes the module's motion",
+    "replace": [
+      [
+        "                  /\\ moved' = [moved EXCEPT ![p] = \"native\"]",
+        "                  /\\ moved' = [moved EXCEPT ![p] = \"module\"]"
+      ]
+    ],
+    "expect": "FailedMovesNative"
+  },
+  {
+    "name": "Log: a failed hero logs again on each later command",
+    "replace": [
+      [
+        "          ELSE /\\ moved' = [moved EXCEPT ![p] = \"native\"]\n               /\\ UNCHANGED <<mode, block, cmd, held, fails, logs>>",
+        "          ELSE /\\ moved' = [moved EXCEPT ![p] = \"native\"]\n               /\\ logs' = [logs EXCEPT ![p] = IF mode[p] = \"failed\" THEN @ + 1 ELSE @]\n               /\\ UNCHANGED <<mode, block, cmd, held, fails>>"
+      ]
+    ],
+    "expect": "LogsOnce"
+  },
+  {
+    "name": "Hold: taking a hero back leaves the movement handler installed",
+    "replace": [
+      [
+        "  /\\ mode' = [mode EXCEPT ![p] = \"native\"]\n  /\\ Hold(mode')\n  /\\ UNCHANGED <<block, cmd, next, fails, logs, base, moved, fresh>>",
+        "  /\\ mode' = [mode EXCEPT ![p] = \"native\"]\n  /\\ UNCHANGED held\n  /\\ UNCHANGED <<block, cmd, next, fails, logs, base, moved, fresh>>"
+      ]
+    ],
+    "expect": "HeldMatches"
+  }
+]

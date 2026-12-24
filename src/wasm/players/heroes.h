@@ -1,0 +1,118 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "modlock/gameinterop/ability_charge_limit.h"
+#include "modlock/gameinterop/ability_cooldown.h"
+#include "modlock/gameinterop/pawn_observer.h"
+#include "src/wasm/abilities/abilities.pb.h"
+#include "src/wasm/players/players.pb.h"
+#include "try.h"
+#include "wasm/core/module.h"
+#include "wasm/host_service.gen.h"
+#include "wasm/players/hero_picks.h"
+#include "wasm/players/roster.h"
+
+namespace modlock::wasm {
+
+class GameServices;
+
+// Heroes answers a mod's calls on its players' heroes: picking, respawning,
+// moving between teams, freezing and killing a hero, its stamina, souls and
+// ability points, and its abilities and items. It owns what the mod changed
+// that outlives one call, the frozen heroes and the cooldown lengths and
+// charge limits, and gives each back when the mod stops.
+class Heroes final : public Module, public HeroesCalls {
+ public:
+  // services and players outlive the heroes.
+  Heroes(GameServices& services, Roster& players) : services_(services), players_(players) {}
+
+  Heroes(const Heroes&) = delete;
+  Heroes& operator=(const Heroes&) = delete;
+
+  Result<players::HeroResponse> SelectHero(const players::SelectHeroRequest& request) override;
+  Result<> Respawn(const players::PlayerRequest& request) override;
+  Result<> ChangeTeam(const players::ChangeTeamRequest& request) override;
+  Result<> ClearItems(const players::PlayerRequest& request) override;
+  Result<> Freeze(const players::FreezeRequest& request) override;
+  Result<> RestoreStamina(const players::PlayerRequest& request) override;
+  Result<> SetStamina(const players::SetStaminaRequest& request) override;
+  Result<> RefreshAbility(const abilities::RefreshAbilityRequest& request) override;
+  Result<abilities::AbilitiesResponse> Abilities(const players::PlayerRequest& request) override;
+  Result<> SetAbility(const abilities::AbilityOptions& request) override;
+  Result<> GiveItem(const abilities::GiveItemRequest& request) override;
+  Result<> TrainAbility(const abilities::TrainAbilityRequest& request) override;
+  Result<> BuyItem(const abilities::BuyItemRequest& request) override;
+  Result<abilities::HeroBuildResponse> HeroBuild(
+      const abilities::HeroBuildRequest& request) override;
+  Result<> ReplaceAbility(const abilities::ReplaceAbilityRequest& request) override;
+  Result<> AdjustSouls(const players::AdjustSoulsRequest& request) override;
+  Result<> AdjustAbilityPoints(const players::AdjustAbilityPointsRequest& request) override;
+  Result<> StartingSouls(const players::StartingSoulsRequest& request) override;
+  Result<> ResetHero(const players::ResetHeroRequest& request) override;
+  Result<> Kill(const players::PlayerRequest& request) override;
+
+  // ClientCommand notes a console command a player sent the game that the
+  // host follows: a selecthero pick from the game's Change Hero, which
+  // SelectHero leaves to land.
+  void ClientCommand(int32_t slot, std::string_view line);
+
+  // Cast describes one executed ability for the mod: the caster's player,
+  // and the ability's name and slot when a player's hero cast it.
+  abilities::AbilityCastEvent Cast(uint32_t caster, uint32_t ability, uint32_t target);
+
+  // HoldLevelSouls gives the slot's hero the souls its restored level needs,
+  // so the game's progression keeps the level.
+  Result<> HoldLevelSouls(int32_t slot, int32_t level);
+
+  // WorldEnding forgets the frozen heroes, which go with the world.
+  void WorldEnding() override;
+
+  // Leave forgets the slot's freeze and its pending Change Hero pick.
+  void Leave(int32_t slot) override;
+
+  // Clear unfreezes the frozen heroes and gives every ability back the
+  // game's own cooldown lengths and charge limits.
+  void Clear() override;
+
+ private:
+  // LatchTime is the time a hero's stamina latch counts from: the simulation
+  // time without the ticks the game spent paused.
+  Result<float> LatchTime();
+
+  // SetCooldownLength makes seconds the length of the ability's cooldowns,
+  // or returns it to the game's own when seconds is negative.
+  Result<> SetCooldownLength(int32_t slot, uint32_t handle, float seconds);
+
+  // LimitCharges makes maximum the most charges the player's ability holds.
+  Result<> LimitCharges(int32_t slot, uint32_t handle, int32_t maximum);
+
+  // OwnedAbility returns the ability named name of slot's live hero.
+  Result<gameinterop::PawnObserver::Ability> OwnedAbility(int32_t slot, std::string_view name);
+
+  // ImbuedAbilities returns the definition ids of the abilities that the
+  // ability with handle, owned by slot's hero, imbues; empty for most.
+  std::vector<uint32_t> ImbuedAbilities(int32_t slot, uint32_t handle);
+
+  GameServices& services_;
+  Roster& players_;
+  // picks_ holds each player's own Change Hero pick until it lands.
+  HeroPicks picks_;
+  // frozen_ is the slots whose heroes the mod froze.
+  std::set<int32_t> frozen_;
+  // cooldown_ holds the cooldown lengths the mod gave abilities, created the
+  // first time one is given; it puts the game's own lengths back when the
+  // mod stops.
+  std::unique_ptr<gameinterop::AbilityCooldown> cooldown_;
+  // charge_limit_ holds the most charges the mod gave abilities, created the
+  // first time one is limited; it puts the game's own maximums back when the
+  // mod stops.
+  std::unique_ptr<gameinterop::AbilityChargeLimit> charge_limit_;
+};
+
+}  // namespace modlock::wasm

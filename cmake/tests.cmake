@@ -12,10 +12,7 @@ include(GoogleTest)
 function(modlock_add_tests name)
   add_executable(${name} ${ARGN})
   target_include_directories(${name} PRIVATE src)
-  target_link_libraries(${name} PRIVATE modlock::sdk gtest_main)
-  if(MODLOCK_WASM_SOURCES)
-    target_link_libraries(${name} PRIVATE wasmtime::wasmtime)
-  endif()
+  target_link_libraries(${name} PRIVATE modlock::sdk wasmtime::wasmtime gtest_main)
   gtest_discover_tests(${name} DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
 endfunction()
 
@@ -29,22 +26,17 @@ list(TRANSFORM mod_tests REPLACE "(.+)" "${CMAKE_CURRENT_SOURCE_DIR}/tests/\\1_t
 file(GLOB sdk_tests CONFIGURE_DEPENDS tests/*_test.cc)
 list(REMOVE_ITEM sdk_tests ${mod_tests})
 set(sdk_test_sources ${modlock_quake_sources})
-if(MODLOCK_WASM_SOURCES)
-  foreach(source IN ITEMS console_lines definition_changes entity_rules field_storage files
-      hero_restore locales metrics module_cache npc_restore settings ui visibility)
-    list(APPEND sdk_test_sources src/wasm/${source}.cc)
-  endforeach()
-else()
-  list(FILTER sdk_tests EXCLUDE REGEX "/tests/wasm_")
-endif()
+foreach(source IN ITEMS combat/definition_changes core/console_lines core/files core/locales
+    core/metrics core/settings players/hero_restore runtime/module_cache ui/ui world/entity_rules
+    world/field_storage world/npc_restore world/visibility)
+  list(APPEND sdk_test_sources src/wasm/${source}.cc)
+endforeach()
 modlock_add_tests(modlock_tests ${sdk_tests} ${sdk_test_sources})
 target_compile_definitions(modlock_tests PRIVATE
   MODLOCK_GAME_SIGNATURES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/game_signatures.txtpb")
 
-# The mod tests need the mod runtime, the host, the language runtimes and the
-# example mods.
-if(NOT MODLOCK_HOST_SOURCES OR NOT TARGET luau_runtime
-    OR NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-go)
+# The mod tests need the language runtimes and the example mods.
+if(NOT TARGET luau_runtime OR NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-go)
   return()
 endif()
 
@@ -66,8 +58,8 @@ set(mod_test_sources)
 foreach(source IN ITEMS control/control.pb control_link fixtures score_connections)
   list(APPEND mod_test_sources src/host_app/${source}.cc)
 endforeach()
-foreach(source IN ITEMS attendance controller_table instance module_cache player_scope runtime
-    stack_samples)
+foreach(source IN ITEMS players/attendance players/controller_table players/player_scope
+    runtime/instance runtime/module_cache runtime/runtime runtime/stack_samples)
   list(APPEND mod_test_sources src/wasm/${source}.cc)
 endforeach()
 modlock_add_tests(modlock_mod_tests ${mod_tests} ${mod_test_sources})

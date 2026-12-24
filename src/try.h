@@ -1,6 +1,15 @@
 #pragma once
 
 #include <expected>
+#include <string>
+
+namespace modlock {
+
+// Result is an operation's value, or the text that says why it failed.
+template <typename T = void>
+using Result = std::expected<T, std::string>;
+
+}  // namespace modlock
 
 // MODLOCK_TRY declares name as the std::expected the expression returns. When
 // it holds an error, the enclosing function returns that error.

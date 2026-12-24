@@ -1,7 +1,5 @@
 #include "modlock/gameinterop/ability_input_hook.h"
 
-#include <vector>
-
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "try.h"

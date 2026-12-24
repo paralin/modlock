@@ -1,0 +1,137 @@
+#include "wasm/core/services.h"
+
+#include <algorithm>
+#include <iostream>
+
+#include "modlock/gameinterop/ability_definitions.h"
+#include "wasm/core/values.h"
+
+namespace modlock::wasm {
+
+using gameinterop::ModuleImage;
+
+Result<GuardedBots> ResolveBots(const ModuleImage& server) {
+  MODLOCK_TRY(creation, gameinterop::BotCreation::Resolve(server));
+  GuardedBots bots{.creation = *creation, .heroes = std::nullopt};
+
+  // Without the guard a solo bot match clears a bot's hero that a human
+  // plays; the bots still join, so a failure costs only mirrored heroes.
+  if (auto guard = gameinterop::BotHeroGuard::Install(server)) {
+    bots.heroes = std::move(*guard);
+  } else {
+    std::cerr << "mod bots: " << guard.error() << '\n';
+  }
+  return bots;
+}
+
+Result<gameinterop::AbilityDefinitions> ResolveAbilities(const ModuleImage& server, void* schema) {
+  return gameinterop::AbilityDefinitions::Resolve(server, schema);
+}
+
+Result<gameinterop::AbilityModifier::Calls> ResolveModifierCalls(const ModuleImage& server,
+                                                                 void* schema) {
+  return gameinterop::AbilityModifier::ResolveCalls(server, schema);
+}
+
+namespace {
+
+// InWorld gives a world object factory the current world's entity system,
+// since each world has its own.
+template <typename Factory>
+auto InWorld(Factory& factory)
+    -> Result<decltype(std::declval<typename Factory::Answer>()->get())> {
+  MODLOCK_TRY(built, factory());
+  MODLOCK_TRY(entities, gameinterop::ResolveLiveEntitySystem());
+  (**built)->SetEntitySystem(*entities);
+  return (*built)->get();
+}
+
+}  // namespace
+
+Result<render::WorldTextGameFactory*> GameServices::Text() {
+  return InWorld(text);
+}
+
+Result<render::WorldEffectGameFactory*> GameServices::Effects() {
+  return InWorld(effects);
+}
+
+Result<gameinterop::ClientConvarQueries*> GameServices::ConvarQueries() {
+  if (!convar_queries_) {
+    convar_queries_.emplace(gameinterop::ClientConvarQueries::Install());
+    if (!*convar_queries_) {
+      std::cerr << "console variable queries are unavailable: " << convar_queries_->error() << '\n';
+    } else {
+      std::cerr << "console variable queries installed: the reply slot held the engine's "
+                   "stub\n";
+    }
+  }
+  MODLOCK_CHECK(*convar_queries_);
+  return &**convar_queries_;
+}
+
+Result<void*> GameServices::Rules() {
+  // Read the rules through the game's pointer to its current ones.
+  MODLOCK_TRY(server, image());
+  MODLOCK_TRY(current, rules_());
+  void* rules = **current;
+  if (!rules) {
+    return std::unexpected("the game rules are not active");
+  }
+
+  // A rules object whose table leaves the server module is stale.
+  const auto table = ReadAt<uintptr_t>(rules);
+  if (table < (*server)->base() || table - (*server)->base() >= (*server)->image_bytes().size()) {
+    return std::unexpected("the game rules leave the server module");
+  }
+  return rules;
+}
+
+Result<gameinterop::SchemaField> GameServices::Field(const std::string& class_name,
+                                                     const std::string& field) {
+  return Cached(fields_, std::pair{class_name, field}, [&]() -> Result<gameinterop::SchemaField> {
+    MODLOCK_TRY(schema, gameinterop::ResolveSchemaSystem());
+    auto resolved =
+        gameinterop::SchemaFieldOf(*schema, "server.dll", class_name.c_str(), field.c_str());
+    if (!resolved) {
+      return std::unexpected(class_name + "." + field + ": " + resolved.error());
+    }
+    return *resolved;
+  });
+}
+
+bool GameServices::Derives(const void* class_info, const std::string& class_name) {
+  return *Cached(derives_, std::pair{class_info, class_name}, [&]() -> Result<bool> {
+    return gameinterop::SchemaClassDerivesFrom(class_info, class_name);
+  });
+}
+
+Result<GameServices::ModifierLayout> GameServices::Modifiers() {
+  if (!modifiers_) {
+    // Resolve the modifier property, its list and its two state masks.
+    MODLOCK_TRY(property, Field("CBaseEntity", "m_pModifierProp"));
+    MODLOCK_TRY(list, Field("CModifierProperty", "m_vecModifiers"));
+    MODLOCK_TRY(mask, Field("CModifierProperty", "m_bvEnabledStateMask"));
+    MODLOCK_TRY(predicted, Field("CModifierProperty", "m_bvEnabledPredictedStateMask"));
+    modifiers_ = {.property = property->offset,
+                  .list = list->offset,
+                  .mask = mask->offset,
+                  .predicted_mask = predicted->offset,
+                  .mask_size = std::min(mask->size, predicted->size)};
+  }
+  return *modifiers_;
+}
+
+Result<int64_t> GameServices::ModifierState(const std::string& name) {
+  return Cached(modifier_states_, name, [&]() -> Result<int64_t> {
+    MODLOCK_TRY(schema, gameinterop::ResolveSchemaSystem());
+    auto value =
+        gameinterop::SchemaEnumValueOf(*schema, "server.dll", "EModifierState", name.c_str());
+    if (!value) {
+      return std::unexpected(name + ": " + value.error());
+    }
+    return *value;
+  });
+}
+
+}  // namespace modlock::wasm

@@ -9,7 +9,7 @@
 
 #include "gtest/gtest.h"
 #include "modlock/gameinterop/client_convar_queries.h"
-#include "wasm/convar_queries.h"
+#include "wasm/players/convar_queries.h"
 
 namespace {
 

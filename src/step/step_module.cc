@@ -7,10 +7,9 @@
 #include <optional>
 #include <string_view>
 #include <utility>
-#include <wasmtime.hh>
 
 #include "try.h"
-#include "wasm/module_cache.h"
+#include "wasm/runtime/module_cache.h"
 
 namespace modlock::step {
 namespace {

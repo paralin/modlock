@@ -49,33 +49,18 @@ modlock_embed(data/game_signatures.txtpb modlock::gameinterop kBuiltInGameSignat
 configure_file(data/game_signatures.txtpb game_signatures.txtpb COPYONLY)
 list(APPEND MODLOCK_SDK_SOURCES ${game_signatures})
 
-# The mod runtime brings Wasmtime and the step modules that share its cache.
-set(MODLOCK_WASM_SOURCES ${MODLOCK_SDK_SOURCES})
-list(FILTER MODLOCK_WASM_SOURCES INCLUDE REGEX "^src/wasm/")
-list(FILTER MODLOCK_WASM_SOURCES EXCLUDE REGEX "\\.pb\\.cc$")
-if(MODLOCK_WASM_SOURCES)
-  include(cmake/wasmtime.cmake)
-  set(hero_builds ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc)
-  modlock_embed(data/hero_builds.txtpb modlock::wasm kBuiltInHeroBuilds ${hero_builds})
-  list(APPEND MODLOCK_SDK_SOURCES ${hero_builds})
-else()
-  list(FILTER MODLOCK_SDK_SOURCES EXCLUDE REGEX "^src/step/step_module\\.cc$")
-endif()
+# The hero builds a mod may name ship inside the SDK too.
+set(hero_builds ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc)
+modlock_embed(data/hero_builds.txtpb modlock::wasm kBuiltInHeroBuilds ${hero_builds})
+list(APPEND MODLOCK_SDK_SOURCES ${hero_builds})
+include(cmake/wasmtime.cmake)
 
 # The host's loader and console helpers are part of the SDK, because the engine
 # host drives them; the rest of src/host_app is the executable.
-file(GLOB MODLOCK_HOST_SOURCES CONFIGURE_DEPENDS src/host_app/*.cc)
-set(MODLOCK_HOST_SDK_SOURCES ${MODLOCK_HOST_SOURCES})
-list(FILTER MODLOCK_HOST_SDK_SOURCES INCLUDE REGEX "/(game_paths|stdio_guard)\\.cc$")
-if(MODLOCK_HOST_SOURCES)
-  list(REMOVE_ITEM MODLOCK_HOST_SOURCES ${MODLOCK_HOST_SDK_SOURCES})
-  list(APPEND MODLOCK_SDK_SOURCES ${MODLOCK_HOST_SDK_SOURCES})
-else()
-  list(FILTER MODLOCK_SDK_SOURCES EXCLUDE REGEX "^src/engine_host\\.cc$")
-  if(WIN32)
-    list(FILTER MODLOCK_SDK_SOURCES EXCLUDE REGEX "^src/net/listen_boot\\.cc$")
-  endif()
-endif()
+list(APPEND MODLOCK_SDK_SOURCES src/host_app/game_paths.cc src/host_app/stdio_guard.cc)
+file(GLOB MODLOCK_HOST_SOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
+  src/host_app/*.cc)
+list(REMOVE_ITEM MODLOCK_HOST_SOURCES src/host_app/game_paths.cc src/host_app/stdio_guard.cc)
 
 add_library(modlock_sdk SHARED ${MODLOCK_SDK_SOURCES})
 add_library(modlock::sdk ALIAS modlock_sdk)
@@ -87,10 +72,7 @@ target_include_directories(modlock_sdk PUBLIC
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(modlock_sdk PUBLIC protobuf::libprotobuf
-  PRIVATE utf8_validity ${CMAKE_DL_LIBS})
-if(MODLOCK_WASM_SOURCES)
-  target_link_libraries(modlock_sdk PRIVATE wasmtime::wasmtime)
-endif()
+  PRIVATE utf8_validity wasmtime::wasmtime ${CMAKE_DL_LIBS})
 target_compile_features(modlock_sdk PUBLIC cxx_std_23)
 target_compile_definitions(modlock_sdk PRIVATE MODLOCK_BUILDING_SDK)
 if(MSVC)
@@ -131,35 +113,29 @@ else()
   set_source_files_properties(${modlock_quake_sources} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
-if(MODLOCK_HOST_SOURCES)
-  add_executable(modlock-host ${MODLOCK_HOST_SOURCES}
-    src/host_app/control/control.pb.cc
-    src/host_app/dump/dump.pb.cc)
-  target_include_directories(modlock-host PRIVATE src)
-  target_link_libraries(modlock-host PRIVATE modlock::sdk)
-  if(WIN32)
-    target_link_libraries(modlock-host PRIVATE ws2_32)
-    # The manifest makes UTF-8 the process code page. MSVC embeds a .manifest
-    # source; Zig embeds a .manifest named on its link line.
-    set(modlock_host_manifest ${CMAKE_CURRENT_SOURCE_DIR}/src/host_app/windows/modlock-host.manifest)
-    if(MSVC)
-      target_sources(modlock-host PRIVATE ${modlock_host_manifest})
-    else()
-      target_link_options(modlock-host PRIVATE ${modlock_host_manifest})
-      set_property(TARGET modlock-host APPEND PROPERTY LINK_DEPENDS ${modlock_host_manifest})
-    endif()
-  endif()
-  install(TARGETS modlock-host RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-endif()
-install(FILES data/game_signatures.txtpb DESTINATION ${CMAKE_INSTALL_BINDIR})
-if(MODLOCK_WASM_SOURCES)
-  if(WIN32)
-    install(FILES ${MODLOCK_WASMTIME_LIBRARY} DESTINATION ${CMAKE_INSTALL_BINDIR})
+add_executable(modlock-host ${MODLOCK_HOST_SOURCES}
+  src/host_app/control/control.pb.cc
+  src/host_app/dump/dump.pb.cc)
+target_include_directories(modlock-host PRIVATE src)
+target_link_libraries(modlock-host PRIVATE modlock::sdk)
+if(WIN32)
+  target_link_libraries(modlock-host PRIVATE ws2_32)
+  # The manifest makes UTF-8 the process code page. MSVC embeds a .manifest
+  # source; Zig embeds a .manifest named on its link line.
+  set(modlock_host_manifest ${CMAKE_CURRENT_SOURCE_DIR}/src/host_app/windows/modlock-host.manifest)
+  if(MSVC)
+    target_sources(modlock-host PRIVATE ${modlock_host_manifest})
   else()
-    install(FILES ${MODLOCK_WASMTIME_LIBRARY} DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    target_link_options(modlock-host PRIVATE ${modlock_host_manifest})
+    set_property(TARGET modlock-host APPEND PROPERTY LINK_DEPENDS ${modlock_host_manifest})
   endif()
+  install(FILES ${MODLOCK_WASMTIME_LIBRARY} DESTINATION ${CMAKE_INSTALL_BINDIR})
+else()
+  install(FILES ${MODLOCK_WASMTIME_LIBRARY} DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endif()
-if(MODLOCK_WASM_SOURCES AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h)
+install(TARGETS modlock-host RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES data/game_signatures.txtpb DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h)
   include(cmake/runtimes.cmake)
 endif()
 

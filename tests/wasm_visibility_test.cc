@@ -5,7 +5,7 @@
 #include <optional>
 
 #include "transmit_fixture.h"
-#include "wasm/visibility.h"
+#include "wasm/world/visibility.h"
 
 namespace {
 

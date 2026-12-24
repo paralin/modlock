@@ -6,7 +6,6 @@
 #include <cstring>
 #include <limits>
 #include <string>
-#include <vector>
 
 #include "memory_access.h"
 #include "modlock/gameinterop/connection_tracker.h"

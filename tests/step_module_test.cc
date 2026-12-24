@@ -12,7 +12,7 @@
 
 #include "gtest/gtest.h"
 #include "modlock/step/step_channel.h"
-#include "wasm/step_command.h"
+#include "wasm/players/step_command.h"
 
 namespace {
 
