@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -264,6 +265,20 @@ void AddParameters(const google::protobuf::Value* list, const std::string& targe
   std::ranges::sort(*out, {}, &dump::Parameter::name);
 }
 
+// EntityOf returns the designer name a Pulse type names, empty for a handle to
+// any entity, or nothing when type is no entity handle.
+std::optional<std::string> EntityOf(std::string_view type) {
+  constexpr std::string_view kEntityHandle = "PVAL_EHANDLE";
+  if (!type.starts_with(kEntityHandle)) {
+    return std::nullopt;
+  }
+  type.remove_prefix(kEntityHandle.size());
+  if (!type.empty() && !type.starts_with(':')) {
+    return std::nullopt;
+  }
+  return std::string(type.empty() ? type : type.substr(1));
+}
+
 // AddPulseBindings adds the entity inputs and outputs among the server's
 // Pulse bindings. An entity binding targets an entity handle typed with the
 // designer name of its class, or untyped for every entity.
@@ -277,7 +292,6 @@ void AddPulseBindings(const google::protobuf::Struct& metadata, dump::Entities& 
   }
 
   // Add each binding that targets an entity as an input or an output.
-  constexpr std::string_view kEntityHandle = "PVAL_EHANDLE";
   for (const auto& [key, binding] : bindings->struct_value().fields()) {
     // Keep a pulse method or output.
     const auto* meta = Member(&binding, "m_MetaData");
@@ -289,24 +303,18 @@ void AddPulseBindings(const google::protobuf::Struct& metadata, dump::Entities& 
     // Its target must be an entity handle, perhaps of one class.
     const auto target = String(Member(meta, "target_arg_name"));
     const auto* parameters = Member(meta, input ? "pulse_inparams" : "pulse_outparams");
-    const auto target_type = String(Member(Member(parameters, target), "type"));
-    std::string_view type = target_type;
-    if (!type.starts_with(kEntityHandle)) {
-      continue;
-    }
-    type.remove_prefix(kEntityHandle.size());
-    if (!type.empty() && !type.starts_with(':')) {
+    const auto entity = EntityOf(String(Member(Member(parameters, target), "type")));
+    if (!entity) {
       continue;
     }
 
     // Add it to the inputs or the outputs.
-    const auto entity = std::string(type.empty() ? type : type.substr(1));
     const auto name = key.substr(key.rfind(':') + 1);
     const auto description = String(Member(&binding, "m_Description"));
     if (input) {
       // An input has parameters and returns.
       auto& added = *entities.add_inputs();
-      added.set_entity(entity);
+      added.set_entity(*entity);
       added.set_name(name);
       added.set_description(description);
       AddParameters(parameters, target, added.mutable_parameters());
@@ -314,7 +322,7 @@ void AddPulseBindings(const google::protobuf::Struct& metadata, dump::Entities& 
     } else {
       // An output has parameters.
       auto& added = *entities.add_outputs();
-      added.set_entity(entity);
+      added.set_entity(*entity);
       added.set_name(name);
       added.set_description(description);
       AddParameters(parameters, target, added.mutable_parameters());
