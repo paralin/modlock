@@ -1,4 +1,4 @@
-package session
+package host
 
 import (
 	"io"
@@ -6,20 +6,11 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 )
 
-// HostConfig describes one modlock-host run.
-type HostConfig struct {
-	// Executable is modlock-host.exe, beside its libraries.
-	Executable string
-	// WithoutGame runs the mods with no game, in a host built for this system.
-	// GameDir, Port and Steam are unused then.
-	WithoutGame bool
-	// GameDir is the Deadlock installation directory.
-	GameDir string
+// Config is how modlock-host runs the mods.
+type Config struct {
 	// Mods lists the built mods to load, as directories with mod.json.
 	Mods []string
-	// Control is the address of the controller's Control link.
-	Control string
-	// Port is the server's UDP port.
+	// Port is the server's UDP port, unused without a game.
 	Port uint16
 	// Map is the map the server starts, or empty for the host's default.
 	Map string
@@ -36,8 +27,20 @@ type HostConfig struct {
 	// Fixtures is the file of service fixtures the host answers from, a
 	// control.Fixtures message, or empty for none.
 	Fixtures string
-	// Steam is the Steam installation; on Linux its Proton runs the host.
-	Steam *Steam
 	// Output receives the host's console output.
 	Output io.Writer
+}
+
+// DeadlockAppID is Deadlock's Steam application ID.
+const DeadlockAppID = "1422450"
+
+// Game is the installed game a host runs its server from.
+type Game struct {
+	// Dir is the Deadlock installation directory.
+	Dir string
+	// Steam is the Steam installation directory.
+	Steam string
+	// Libraries lists every Steam library directory. On Linux one holds the
+	// Proton that runs the host.
+	Libraries []string
 }

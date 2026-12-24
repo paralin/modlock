@@ -9,11 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/paralin/modlock/session/host"
 	"github.com/pkg/errors"
 )
-
-// DeadlockAppID is Deadlock's Steam application ID.
-const DeadlockAppID = "1422450"
 
 // libraryPath matches one library's path in libraryfolders.vdf.
 var libraryPath = regexp.MustCompile(`"path"\s+"((?:[^"\\]|\\.)*)"`)
@@ -129,7 +127,7 @@ func lastAccount(users []byte) uint64 {
 // request; the game keeps running on its own.
 func (s *Steam) LaunchDeadlock(ctx context.Context, options ...string) error {
 	// Ask Steam to launch the game, reaping the client command in the background.
-	command := append(steamCommand(s.Root), "-applaunch", DeadlockAppID)
+	command := append(steamCommand(s.Root), "-applaunch", host.DeadlockAppID)
 	cmd := exec.CommandContext(ctx, command[0], append(command[1:], options...)...)
 	if err := cmd.Start(); err != nil {
 		return errors.Wrap(err, "start Steam")

@@ -2,11 +2,10 @@ package session
 
 import (
 	"context"
-	"io"
 
+	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
-	"github.com/paralin/modlock/src/wasm"
 )
 
 // Config describes a play session.
@@ -15,28 +14,11 @@ type Config struct {
 	// unless overridden by MODLOCK_HOST.
 	Version string
 	// WithoutGame runs the mods in modlock-host with no game, on its own frame
-	// clock and with a stand-in player. Port, Launch, Interface, Relay and
-	// Renderer are unused, since no game joins.
+	// clock and with a stand-in player. Host.Port, Launch, Interface, Relay
+	// and Renderer are unused, since no game joins.
 	WithoutGame bool
-	// Mods lists the built mods to load.
-	Mods []string
-	// Port is the server's UDP port.
-	Port uint16
-	// Map is the map the server starts, or empty for the default.
-	Map string
-	// GameMode is the game mode the server loads its maps in.
-	GameMode wasm.Manifest_GameMode
-	// Args are passed to each mod's start handlers.
-	Args []string
-	// Settings is the file path for persistent player settings, or empty for
-	// session-only settings.
-	Settings string
-	// Files is the directory for persistent mod file writes, or empty to
-	// disallow writes.
-	Files string
-	// Fixtures is the file of service fixtures the host answers from, a
-	// control.Fixtures message, or empty for none.
-	Fixtures string
+	// Host is how the host runs the mods.
+	Host host.Config
 	// Answer answers each started call of a service the fixtures forward,
 	// returning the reply or the error that fails the call. A session whose
 	// fixtures forward nothing needs none.
@@ -54,8 +36,6 @@ type Config struct {
 	// client runs commands, or why there is none. Stop closes the
 	// connection. Nil reports neither.
 	VConsoleReady func(console *vconsole.Session, err error)
-	// HostOutput receives the host's console output.
-	HostOutput io.Writer
 	// Interface is the loopback address the player's game reads the mods'
 	// interfaces from, or empty to serve none.
 	Interface string

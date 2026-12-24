@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/pkg/errors"
 )
@@ -120,9 +121,8 @@ func TestStartWithoutGame(t *testing.T) {
 	defer cancel()
 	running, err := Start(ctx, Config{
 		WithoutGame: true,
-		Mods:        []string{"mod"},
+		Host:        host.Config{Mods: []string{"mod"}, Output: t.Output()},
 		Launch:      true,
-		HostOutput:  t.Output(),
 		Events:      func(event *control.HostEvent) { events <- event },
 	})
 	if err != nil {

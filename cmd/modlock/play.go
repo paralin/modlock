@@ -20,6 +20,7 @@ import (
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
+	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
@@ -278,8 +279,8 @@ func startSession(ctx context.Context, out *printer, options sessionOptions, mod
 		Files:    configPath("files"),
 		Compiled: compiled,
 		Interpreters: func(ctx context.Context) (string, error) {
-			host, err := session.FindHost(ctx, Version)
-			return filepath.Dir(host), err
+			executable, err := host.Find(ctx, Version)
+			return filepath.Dir(executable), err
 		},
 		Events:   events,
 		Fixtures: projectFixtures,
@@ -370,21 +371,23 @@ func startServer(ctx context.Context, out *printer, options sessionOptions, even
 	running, err := session.Start(ctx, session.Config{
 		Version:     Version,
 		WithoutGame: withoutGame,
-		Mods:        mods,
-		Port:        uint16(options.port),
-		Map:         mapName,
-		GameMode:    gameMode,
-		Args:        options.args,
-		Settings:    configPath("settings.json"),
-		Files:       configPath("files"),
-		Fixtures:    fixtures,
-		Answer:      answer,
-		Launch:      !options.noGame,
-		HostOutput:  log,
-		Interface:   ui,
-		Relay:       options.uiRelay,
-		Renderer:    renderer,
-		Events:      events,
+		Host: host.Config{
+			Mods:     mods,
+			Port:     uint16(options.port),
+			Map:      mapName,
+			GameMode: gameMode,
+			Args:     options.args,
+			Settings: configPath("settings.json"),
+			Files:    configPath("files"),
+			Fixtures: fixtures,
+			Output:   log,
+		},
+		Answer:    answer,
+		Launch:    !options.noGame,
+		Interface: ui,
+		Relay:     options.uiRelay,
+		Renderer:  renderer,
+		Events:    events,
 
 		VConsole:      options.vconsole,
 		VConsolePort:  int(options.vconsolePort),

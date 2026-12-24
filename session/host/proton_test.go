@@ -1,4 +1,4 @@
-package session
+package host
 
 import (
 	"os"
@@ -32,11 +32,10 @@ func TestRequiredRuntime(t *testing.T) {
 	write(filepath.Join(library, "steamapps", "appmanifest_4183110.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"4183110\"\n\t\"installdir\"\t\t\"SteamLinuxRuntime_4\"\n}\n")
 	run := filepath.Join(library, "steamapps", "common", "SteamLinuxRuntime_4", "run")
 	write(run, "")
-	steam := &Steam{Root: root, Libraries: []string{root, library}}
+	libraries := []string{root, library}
 
 	// Find the runtime.
-	proton := &Proton{Dir: dir, steam: steam}
-	if got, err := proton.requiredRuntime(); err != nil || got != run {
+	if got, err := requiredRuntime(dir, libraries); err != nil || got != run {
 		t.Fatalf("runtime %q, %v; want %q", got, err, run)
 	}
 
@@ -44,12 +43,12 @@ func TestRequiredRuntime(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "toolmanifest.vdf")); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := proton.requiredRuntime(); err != nil || got != "" {
+	if got, err := requiredRuntime(dir, libraries); err != nil || got != "" {
 		t.Fatalf("runtime %q, %v; want none", got, err)
 	}
 }
 
-// TestPrepareCompletesPrefix checks that Prepare sets up a prefix that is
+// TestPrepareCompletesPrefix checks that prepare sets up a prefix that is
 // missing or lacks the Steam client, and leaves a complete prefix alone.
 func TestPrepareCompletesPrefix(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -66,7 +65,7 @@ func TestPrepareCompletesPrefix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "proton"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	proton := &Proton{Dir: dir, Prefix: prefix, steam: &Steam{Root: dir}}
+	standIn := &proton{dir: dir, prefix: prefix, steam: dir}
 	count := func() int {
 		t.Helper()
 		data, err := os.ReadFile(runs)
@@ -83,7 +82,7 @@ func TestPrepareCompletesPrefix(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(prefix, "pfx", "drive_c"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := proton.Prepare(t.Context()); err != nil {
+	if err := standIn.prepare(); err != nil {
 		t.Fatal(err)
 	}
 	if got := count(); got != 1 {
@@ -94,7 +93,7 @@ func TestPrepareCompletesPrefix(t *testing.T) {
 	}
 
 	// A complete prefix is kept as it is.
-	if err := proton.Prepare(t.Context()); err != nil {
+	if err := standIn.prepare(); err != nil {
 		t.Fatal(err)
 	}
 	if got := count(); got != 1 {

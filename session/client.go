@@ -34,7 +34,7 @@ func clientOptions(config Config) ([]string, int, error) {
 	}
 
 	// Join the server.
-	return append(options, "+connect", "127.0.0.1:"+strconv.Itoa(int(config.Port))), port, nil
+	return append(options, "+connect", "127.0.0.1:"+strconv.Itoa(int(config.Host.Port))), port, nil
 }
 
 // launchClient launches the Deadlock client into the server through starter

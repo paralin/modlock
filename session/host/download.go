@@ -1,4 +1,4 @@
-package session
+package host
 
 import (
 	"archive/zip"
@@ -12,12 +12,12 @@ import (
 	"github.com/pkg/errors"
 )
 
-// HostArchive is the release asset that holds the Windows host.
-const HostArchive = "modlock-host-windows-x64.zip"
+// releaseArchive is the release asset that holds the Windows host.
+const releaseArchive = "modlock-host-windows-x64.zip"
 
-// DownloadHost returns modlock-host.exe from the release tagged version,
+// download returns modlock-host.exe from the release tagged version,
 // downloading and extracting it into the user cache the first time.
-func DownloadHost(ctx context.Context, version string) (string, error) {
+func download(ctx context.Context, version string) (string, error) {
 	// Only a released build has a host to download.
 	if !fetch.Published(version) {
 		return "", errors.New("this modlock build has no release; set MODLOCK_HOST to modlock-host.exe")
@@ -31,7 +31,7 @@ func DownloadHost(ctx context.Context, version string) (string, error) {
 	err = fetch.Install(dir, func(staging string) error {
 		// Download the archive beside the staging directory, then unpack it.
 		archive := staging + ".zip"
-		if err := fetch.ReleaseFile(ctx, version, HostArchive, archive); err != nil {
+		if err := fetch.ReleaseFile(ctx, version, releaseArchive, archive); err != nil {
 			return err
 		}
 		return extract(archive, staging)

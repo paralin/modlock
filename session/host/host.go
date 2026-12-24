@@ -1,4 +1,7 @@
-package session
+// Package host finds modlock-host, the game server's own program, and runs it
+// with the mods: directly on Windows or without a game, and through Steam's
+// Proton on Linux.
+package host
 
 import (
 	"context"
@@ -15,13 +18,13 @@ import (
 	"github.com/pkg/errors"
 )
 
-// hostEngineArgs keeps the server running its frames for the session. An
+// engineArgs keeps the server running its frames for the session. An
 // empty server hibernates and runs no frames, so mods would wait for the first
 // player. A joining player's last signon message spawns their hero, which on a
 // cold host can take longer than the 200 ms burst the engine allows a client's
 // messages before it drops them; a session serves only the players it
 // invited, so allow a second.
-const hostEngineArgs = "+sv_hibernate_when_empty 0 +net_limit_sv_message_process_time_ms_drop_burst 1000"
+const engineArgs = "+sv_hibernate_when_empty 0 +net_limit_sv_message_process_time_ms_drop_burst 1000"
 
 // Host is a running modlock-host process.
 type Host struct {
@@ -29,43 +32,44 @@ type Host struct {
 	cmd *exec.Cmd
 	// proton runs the Windows host on Linux, or is nil when the host runs
 	// directly.
-	proton *Proton
+	proton *proton
 	// withoutGame is true for a host that runs no game, which ends itself
 	// when interrupted.
 	withoutGame bool
 }
 
-// StartHost starts modlock-host as a listen server with the mods. On Windows
-// the host runs directly; on Linux it runs through Steam's Proton in a prefix
-// of its own. A host without a game runs directly on every system.
-func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
-	// Choose how to run the Windows host on this system.
-	var proton *Proton
+// Start starts the modlock-host at executable as config describes, dialing its
+// controller at control. With game it is a listen server, which on Linux runs
+// in a Proton prefix of its own, set up on first use. A nil game runs the mods
+// without one, in a host built for this system. The host runs until Stop.
+func Start(executable, control string, config Config, game *Game) (*Host, error) {
+	// Choose how to run the host on this system.
+	var through *proton
 	switch {
-	case config.WithoutGame || runtime.GOOS == "windows":
+	case game == nil || runtime.GOOS == "windows":
 	case runtime.GOOS == "linux":
-		found, err := FindProton(config.Steam)
+		found, err := findProton(game)
 		if err != nil {
 			return nil, err
 		}
-		if err := found.Prepare(ctx); err != nil {
+		if err := found.prepare(); err != nil {
 			return nil, err
 		}
-		proton = found
+		through = found
 	default:
 		return nil, errors.New("Deadlock servers run on Windows, or on Linux through Proton")
 	}
 
 	// Build the command, naming every path as the host sees it.
 	var cmd *exec.Cmd
-	if proton != nil {
-		cmd = proton.Command(ctx, config.Executable, hostArguments(config, WindowsPath)...)
+	if through != nil {
+		cmd = through.command(executable, arguments(config, control, game, windowsPath)...)
 	} else {
-		cmd = exec.CommandContext(ctx, config.Executable, hostArguments(config, nativePath)...)
+		cmd = exec.Command(executable, arguments(config, control, game, nativePath)...)
 	}
 
 	// Start the host in its own directory, where its libraries are.
-	cmd.Dir = filepath.Dir(config.Executable)
+	cmd.Dir = filepath.Dir(executable)
 	if config.Output != nil {
 		output := &consoleFilter{out: config.Output}
 		cmd.Stdout, cmd.Stderr = output, output
@@ -73,19 +77,20 @@ func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Wrap(err, "start modlock-host")
 	}
-	return &Host{cmd: cmd, proton: proton, withoutGame: config.WithoutGame}, nil
+	return &Host{cmd: cmd, proton: through, withoutGame: game == nil}, nil
 }
 
-// hostArguments returns modlock-host's arguments for config, naming each path
-// through path, and leaving out each optional setting that is empty.
-func hostArguments(config HostConfig, path func(string) string) []string {
+// arguments returns modlock-host's arguments for config, its controller's
+// address and the game, naming each path through path, and leaving out each
+// optional setting that is empty.
+func arguments(config Config, control string, game *Game, path func(string) string) []string {
 	// Name the game and its server's settings, or run without one.
-	arguments := []string{"--no-game"}
-	if !config.WithoutGame {
-		arguments = []string{
-			"--game-dir", path(config.GameDir),
+	words := []string{"--no-game"}
+	if game != nil {
+		words = []string{
+			"--game-dir", path(game.Dir),
 			"--hostport", strconv.Itoa(int(config.Port)),
-			"--engine-args", hostEngineArgs,
+			"--engine-args", engineArgs,
 		}
 	}
 
@@ -103,7 +108,7 @@ func hostArguments(config HostConfig, path func(string) string) []string {
 	}{
 		{"--map", config.Map, false},
 		{"--game-mode", gameMode, false},
-		{"--control", config.Control, false},
+		{"--control", control, false},
 		{"--settings", config.Settings, true},
 		{"--files", config.Files, true},
 		{"--fixtures", config.Fixtures, true},
@@ -112,20 +117,20 @@ func hostArguments(config HostConfig, path func(string) string) []string {
 		switch {
 		case option.value == "":
 		case option.isPath:
-			arguments = append(arguments, option.flag, path(option.value))
+			words = append(words, option.flag, path(option.value))
 		default:
-			arguments = append(arguments, option.flag, option.value)
+			words = append(words, option.flag, option.value)
 		}
 	}
 
 	// Load each mod, then pass the mods' own arguments.
 	for _, mod := range config.Mods {
-		arguments = append(arguments, "--plugin", path(mod))
+		words = append(words, "--plugin", path(mod))
 	}
 	if len(config.Args) != 0 {
-		arguments = append(append(arguments, "--"), config.Args...)
+		words = append(append(words, "--"), config.Args...)
 	}
-	return arguments
+	return words
 }
 
 // nativePath names a path as a host running natively sees it: unchanged.
@@ -155,31 +160,29 @@ func (h *Host) Interrupt() bool {
 
 // Stop ends the host and, under Proton, every process in its prefix.
 func (h *Host) Stop() {
-	if h.cmd.Process != nil {
-		_ = h.cmd.Process.Kill()
-	}
+	_ = h.cmd.Process.Kill()
 	if h.proton != nil {
-		h.proton.Kill()
+		h.proton.kill()
 	}
 }
 
-// FindHost returns modlock-host.exe: MODLOCK_HOST when set, else the release
+// Find returns modlock-host.exe: MODLOCK_HOST when set, else the release
 // matching version, downloaded once into the user cache.
-func FindHost(ctx context.Context, version string) (string, error) {
+func Find(ctx context.Context, version string) (string, error) {
 	if path := os.Getenv("MODLOCK_HOST"); path != "" {
 		return filepath.Abs(path)
 	}
-	return DownloadHost(ctx, version)
+	return download(ctx, version)
 }
 
-// FindNativeHost returns the modlock-host that runs on this system without a
-// game: the one FindHost returns on Windows, and elsewhere the build
+// FindNative returns the modlock-host that runs on this system without a
+// game: the one Find returns on Windows, and elsewhere the build
 // MODLOCK_HOST names, since releases hold only the Windows host.
-func FindNativeHost(ctx context.Context, version string) (string, error) {
+func FindNative(ctx context.Context, version string) (string, error) {
 	path := os.Getenv("MODLOCK_HOST")
 	switch {
 	case runtime.GOOS == "windows":
-		return FindHost(ctx, version)
+		return Find(ctx, version)
 	case path == "":
 		return "", errors.New("releases have no modlock-host for this system; build one and set MODLOCK_HOST to it")
 	case strings.EqualFold(filepath.Ext(path), ".exe"):

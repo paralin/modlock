@@ -3,10 +3,10 @@ package session
 import (
 	"context"
 	"net"
-	"os/exec"
 	"slices"
 	"testing"
 
+	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/source2/vconsole/vconsoletest"
 )
@@ -16,9 +16,10 @@ import (
 func TestClientOptions(t *testing.T) {
 	// A session launches a secure game unless told otherwise, even with a
 	// console port set.
+	server := host.Config{Port: DefaultPort}
 	for _, config := range []Config{
-		{Port: 27067, Launch: true},
-		{Port: 27067, Launch: true, VConsolePort: 29123},
+		{Host: server, Launch: true},
+		{Host: server, Launch: true, VConsolePort: 29123},
 	} {
 		options, port, err := clientOptions(config)
 		if err != nil || port != 0 || !slices.Equal(options, []string{"-console", "-condebug", "+connect", "127.0.0.1:27067"}) {
@@ -27,7 +28,7 @@ func TestClientOptions(t *testing.T) {
 	}
 
 	// The console takes the port asked for, or a free one.
-	options, port, err := clientOptions(Config{Port: 27067, VConsole: true, VConsolePort: 29123})
+	options, port, err := clientOptions(Config{Host: server, VConsole: true, VConsolePort: 29123})
 	want := []string{"-console", "-condebug", "-insecure", "-vconport", "29123", "+connect", "127.0.0.1:27067"}
 	if err != nil || port != 29123 || !slices.Equal(options, want) {
 		t.Errorf("console options %q, port %d, %v", options, port, err)
@@ -53,6 +54,18 @@ func (s *gameStarter) LaunchDeadlock(_ context.Context, options ...string) error
 	return nil
 }
 
+// endedHost is a host that has already exited.
+type endedHost struct{}
+
+// Wait returns at once.
+func (endedHost) Wait() error { return nil }
+
+// Interrupt takes no request, as a game's server.
+func (endedHost) Interrupt() bool { return false }
+
+// Stop finds nothing to end.
+func (endedHost) Stop() {}
+
 // newClientSession returns a session with no host, whose client launches.
 func newClientSession(t *testing.T) *Session {
 	link, err := NewControl()
@@ -62,7 +75,7 @@ func newClientSession(t *testing.T) *Session {
 	t.Cleanup(func() { _ = link.Close() })
 	controlled := make(chan struct{})
 	close(controlled)
-	return &Session{control: link, host: &Host{cmd: &exec.Cmd{}}, controlled: controlled, stopInterface: func() {}}
+	return &Session{control: link, host: endedHost{}, controlled: controlled, stopInterface: func() {}}
 }
 
 // TestStopRestoresTheClient connects to the game a session launched, and gives
@@ -72,7 +85,7 @@ func TestStopRestoresTheClient(t *testing.T) {
 	game := &vconsoletest.Game{}
 	session := newClientSession(t)
 	ready := make(chan *vconsole.Session, 1)
-	config := Config{Port: 27067, VConsole: true, VConsoleReady: func(console *vconsole.Session, err error) {
+	config := Config{Host: host.Config{Port: DefaultPort}, VConsole: true, VConsoleReady: func(console *vconsole.Session, err error) {
 		if err != nil {
 			t.Error(err)
 		}

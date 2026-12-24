@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/paralin/modlock/src/wasm/players"
@@ -45,7 +46,7 @@ type Session struct {
 	// control is the link to the host.
 	control *Control
 	// host is the host process.
-	host *Host
+	host process
 	// served is the mods' interfaces and content in the player's game, or nil
 	// without a game.
 	served *Served
@@ -65,20 +66,31 @@ type Session struct {
 	console clientConsole
 }
 
+// process is a running modlock-host.
+type process interface {
+	// Wait waits for the host to exit.
+	Wait() error
+	// Interrupt asks a host that runs no game to stop its mods and exit, and
+	// reports whether it was asked.
+	Interrupt() bool
+	// Stop ends the host.
+	Stop()
+}
+
 // Start starts the host with the mods and serves its control link. It
 // returns an error marked ErrNoGame when this computer cannot run the game.
 func Start(ctx context.Context, config Config) (*Session, error) {
 	// Find the game and the host, or only the host that needs no game.
 	var steam *Steam
-	var gameDir string
+	var game *host.Game
 	var account uint64
-	find := FindNativeHost
+	find := host.FindNative
 	if !config.WithoutGame {
 		var err error
-		if steam, gameDir, err = findGame(); err != nil {
+		if steam, game, err = findGame(); err != nil {
 			return nil, err
 		}
-		account, find = steam.Account(), FindHost
+		account, find = steam.Account(), host.Find
 	}
 	executable, err := find(ctx, config.Version)
 	if err != nil {
@@ -104,14 +116,14 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	var served *Served
 	stopInterface := func() {}
 	if !config.WithoutGame {
-		served = startInterface(config, gameDir, screens)
+		served = startInterface(config, game.Dir, screens)
 		stopInterface = sync.OnceFunc(served.Stop)
 	}
 
 	// Start the host. It outlives ctx until Stop has unmounted, since a game
 	// joined to the server reloads its search paths when the server stops,
 	// holding gameinfo.gi past any unmount that follows.
-	host, err := StartHost(context.WithoutCancel(ctx), hostConfig(config, executable, gameDir, link.Address(), steam))
+	running, err := host.Start(executable, link.Address(), config.Host, game)
 	if err != nil {
 		stopInterface()
 		_ = link.Close()
@@ -119,7 +131,7 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	}
 
 	// Stop the session when ctx ends, and pass the host's events on.
-	session := &Session{Executable: executable, WithoutGame: config.WithoutGame, control: link, host: host, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
+	session := &Session{Executable: executable, WithoutGame: config.WithoutGame, control: link, host: running, controlled: make(chan struct{}), released: make(chan struct{}, 1), served: served, stopInterface: stopInterface}
 	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
 	handle := session.handler(ctx, config, steam, screens)
 
@@ -136,24 +148,24 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	return session, nil
 }
 
-// findGame finds a system that runs the host, Steam and the game, returning
-// Steam and the game's directory, or an error marked ErrNoGame.
-func findGame() (*Steam, string, error) {
+// findGame finds a system that runs the host, Steam and the game, or returns
+// an error marked ErrNoGame.
+func findGame() (*Steam, *host.Game, error) {
 	// Only Windows, or Linux through Proton, runs the host.
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
-		return nil, "", noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
+		return nil, nil, noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
 	}
 
 	// Find Steam and the game it installed.
 	steam, err := FindSteam()
 	if err != nil {
-		return nil, "", noGame(err)
+		return nil, nil, noGame(err)
 	}
-	gameDir, err := steam.Deadlock()
+	dir, err := steam.Deadlock()
 	if err != nil {
-		return nil, "", noGame(err)
+		return nil, nil, noGame(err)
 	}
-	return steam, gameDir, nil
+	return steam, &host.Game{Dir: dir, Steam: steam.Root, Libraries: steam.Libraries}, nil
 }
 
 // startInterface serves the mods' content, and their interfaces when config
@@ -161,7 +173,7 @@ func findGame() (*Steam, string, error) {
 func startInterface(config Config, gameDir string, screens *Screens) *Served {
 	// Read the mods' content; without it the game shows none.
 	iface := Interface{GameDir: gameDir, Screen: screens.Screen, Events: config.Events}
-	content, err := ReadContent(config.Mods)
+	content, err := ReadContent(config.Host.Mods)
 	if err != nil {
 		iface.fail(errors.Wrap(err, "the game shows no mod content"))
 	}
@@ -174,32 +186,11 @@ func startInterface(config Config, gameDir string, screens *Screens) *Served {
 	return StartInterface(iface)
 }
 
-// hostConfig returns the host run of the session config, with the host's
-// executable, the game's directory, the control link's address and Steam.
-func hostConfig(config Config, executable, gameDir, control string, steam *Steam) HostConfig {
-	return HostConfig{
-		Executable:  executable,
-		WithoutGame: config.WithoutGame,
-		GameDir:     gameDir,
-		Mods:        config.Mods,
-		Control:     control,
-		Port:        config.Port,
-		Map:         config.Map,
-		GameMode:    config.GameMode,
-		Args:        config.Args,
-		Settings:    config.Settings,
-		Files:       config.Files,
-		Fixtures:    config.Fixtures,
-		Steam:       steam,
-		Output:      config.HostOutput,
-	}
-}
-
 // handler returns the handler of the host's events: it answers forwarded
 // calls away from the events, and passes each other event on followed by the
 // frame it changes, launching the client at the first ready server.
 func (s *Session) handler(ctx context.Context, config Config, steam *Steam, screens *Screens) func(*control.HostEvent) {
-	frame := NewFrame(config.Version, config.Mods)
+	frame := NewFrame(config.Version, config.Host.Mods)
 	turns := make(chan struct{}, maxAnswers)
 	return func(event *control.HostEvent) {
 		// Answer a forwarded call away from the events, which go on.
