@@ -420,7 +420,11 @@ func writePython(s *schema, classes []*class, e *entities, c *console) map[strin
 		designers[i] = d.name
 	}
 	out.WriteString(pythonLiteral("DesignerName", "DesignerName is a designer name create can create.", designers))
-	out.WriteString("\n# _DESIGNERS maps each designer name to the class that implements it, its\n# data description and the subclass it needs, or empty.\n_DESIGNERS: dict[str, tuple[str, str, str]] = {\n")
+	out.WriteString(`
+# _DESIGNERS maps each designer name to the class that implements it, its
+# data description and the subclass it needs, or empty.
+_DESIGNERS: dict[str, tuple[str, str, str]] = {
+`)
 	for _, d := range e.designers {
 		fmt.Fprintf(&out, "    %q: (%q, %q, %q),\n", d.name, d.class, d.keys.name, d.subclass)
 	}
@@ -534,7 +538,13 @@ func pythonConsole(c *console) []byte {
 	out.WriteString(pythonLiteral("CommandName", "CommandName names each console command.", commands))
 
 	// Type every variable for apply, then close with the arena preset.
-	out.WriteString("\n# Settings holds values for some console variables, each documented with the\n# game's help text.\nSettings = TypedDict(\n    \"Settings\",\n    {\n")
+	out.WriteString(`
+# Settings holds values for some console variables, each documented with the
+# game's help text.
+Settings = TypedDict(
+    "Settings",
+    {
+`)
 	for _, v := range c.variables {
 		if doc := sentence(v.help); doc != "" {
 			out.WriteString(wrap("        # ", doc))

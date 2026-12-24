@@ -48,6 +48,7 @@ type console struct {
 // variable of a type a library can set and each command whose name every
 // library can spell.
 func readConsole(dir string) (*console, error) {
+	// Decode the dump.
 	data, err := os.ReadFile(filepath.Join(dir, "console.json"))
 	if err != nil {
 		return nil, err
@@ -56,6 +57,8 @@ func readConsole(dir string) (*console, error) {
 	if err := dumped.UnmarshalJSON(data); err != nil {
 		return nil, errors.Wrap(err, "decode console.json")
 	}
+
+	// Keep the entries every library can name and set.
 	c := &console{}
 	for _, v := range dumped.GetVariables() {
 		if typ, ok := consoleTypes[v.GetType()]; ok && identifier.MatchString(v.GetName()) {

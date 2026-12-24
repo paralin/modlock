@@ -391,14 +391,20 @@ func writeLuau(s *schema, classes []*class, e *entities, c *console) map[string]
 		fmt.Fprintf(&out, "keyMaps.%s = { base = %s, keys = { %s } }\n", m.name, base, strings.Join(cases, ", "))
 	}
 
-	// Name every class, and map each designer name to its class and data
-	// description, for entities.new and entities.create.
+	// Name every class for entities.new.
 	names := make([]string, len(classes))
 	for i, c := range classes {
 		names[i] = c.name
 	}
 	out.WriteString(luauUnion("ClassName", names))
-	out.WriteString("\n-- designers maps each designer name to the class that implements it, its\n-- data description and the subclass it needs, if any.\nlocal designers = {\n")
+
+	// Map each designer name to its class and data description for
+	// entities.create.
+	out.WriteString(`
+-- designers maps each designer name to the class that implements it, its
+-- data description and the subclass it needs, if any.
+local designers = {
+`)
 	for _, d := range e.designers {
 		if d.subclass == "" {
 			fmt.Fprintf(&out, "\t%s = { %q, %q },\n", d.name, d.class, d.keys.name)
@@ -503,6 +509,7 @@ return console
 // value type, which its setter takes, and one of the commands, which run
 // takes.
 func luauConsole(c *console) []byte {
+	// Name the variables of each value type.
 	var out bytes.Buffer
 	out.WriteString(luauConsolePreamble)
 	variables := map[string][]string{}
@@ -512,6 +519,8 @@ func luauConsole(c *console) []byte {
 	for _, typ := range []string{"boolean", "number", "string"} {
 		out.WriteString(luauUnion(strings.ToUpper(typ[:1])+typ[1:]+"Variable", variables[typ]))
 	}
+
+	// Name the commands, then close with the functions that take both.
 	commands := make([]string, len(c.commands))
 	for i, command := range c.commands {
 		commands[i] = command.name
@@ -564,6 +573,7 @@ const luauUnionLength = 400
 // luauUnion returns the exported type name, a union of the string singleton
 // types of members, joined from unions of at most luauUnionLength members.
 func luauUnion(name string, members []string) string {
+	// Declare a type for each part.
 	var out strings.Builder
 	var parts []string
 	for chunk := range slices.Chunk(members, luauUnionLength) {
@@ -574,6 +584,8 @@ func luauUnion(name string, members []string) string {
 			fmt.Fprintf(&out, "\t| %q\n", member)
 		}
 	}
+
+	// Join them under the exported name.
 	fmt.Fprintf(&out, "\nexport type %s = %s\n", name, strings.Join(parts, " | "))
 	return out.String()
 }

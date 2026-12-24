@@ -370,6 +370,7 @@ export const arena: Settings = {
 // console variable to its value's type and one naming each command, both
 // documented with the game's help text.
 func typeScriptConsole(c *console) []byte {
+	// Map each variable to its type, then name the commands.
 	var out bytes.Buffer
 	out.WriteString(typeScriptConsolePreamble)
 	out.WriteString("\n/** Variables maps each console variable to the type of its value. */\nexport interface Variables {\n")
@@ -397,6 +398,7 @@ func typeScriptTable(entries []string) string {
 // whose getter returns typ: a string is read only, angles read as a vector, a
 // handle as an instance of the class it names, and a list as an array.
 func typeScriptAccessor(className string, f readable, typ string) string {
+	// Read and write the field through the function its kind needs.
 	at := fmt.Sprintf("this, '%s', '%s'", className, f.name)
 	var get, set string
 	switch {
@@ -415,6 +417,8 @@ func typeScriptAccessor(className string, f readable, typ string) string {
 			set = fmt.Sprintf("put(%s, '%s', value)", at, f.wire)
 		}
 	}
+
+	// Declare the getter, and a setter unless the field is read only.
 	if !strings.HasPrefix(get, "const ") {
 		get = "return " + get
 	}
@@ -432,11 +436,14 @@ func typeScriptAccessor(className string, f readable, typ string) string {
 // typeScriptInput returns the method that sends input in, with its value
 // as the case of EntityValue it travels as, if it takes one.
 func typeScriptInput(in input) string {
-	doc := typeScriptDoc(sentence(in.description))
-	if in.value == "" {
-		return doc + fmt.Sprintf("  input%s(activator?: number): boolean {\n    return fireInput(this.handle, '%s', undefined, activator)\n  }\n", in.name, in.name)
+	param, value := "", "undefined"
+	if in.value != "" {
+		param = fmt.Sprintf("value: %s, ", typeScriptKeyTypes[string(in.value)])
+		value = fmt.Sprintf("{ %s: value }", in.value)
 	}
-	return doc + fmt.Sprintf("  input%s(value: %s, activator?: number): boolean {\n    return fireInput(this.handle, '%s', { %s: value }, activator)\n  }\n", in.name, typeScriptKeyTypes[string(in.value)], in.name, in.value)
+	return typeScriptDoc(sentence(in.description)) +
+		fmt.Sprintf("  input%s(%sactivator?: number): boolean {\n", in.name, param) +
+		fmt.Sprintf("    return fireInput(this.handle, '%s', %s, activator)\n  }\n", in.name, value)
 }
 
 // typeScriptKeyTypes maps each case of EntityValue to the type of its value.
