@@ -18,82 +18,100 @@ import (
 // archive, such as panorama/images/x_png.vtex_c, so a sheet that names a stock
 // image records its size as the game's sheets do; nil reads none.
 func CompileTree(addon string, tree fs.FS, game func(name string) ([]byte, error)) (fstest.MapFS, error) {
-	// Collect the output, refusing a name written twice.
-	out := fstest.MapFS{}
-	add := func(name string, data []byte) error {
-		if _, exists := out[name]; exists {
-			return errors.Errorf("%s is both compiled from source and present as a file", name)
-		}
-		out[name] = &fstest.MapFile{Data: data, Mode: 0o644}
-		return nil
-	}
-
-	// A sheet's images are the addon's own compiled images, then the game's.
-	read := func(name string) ([]byte, error) {
-		data, err := fs.ReadFile(out, name)
-		if err == nil || game == nil {
-			return data, err
-		}
-		return game(name)
-	}
-
 	// Compile everything but the sheets, which wait for the images they name.
-	var sheets []string
-	err := fs.WalkDir(tree, ".", func(name string, entry fs.DirEntry, err error) error {
-		// Read each regular file, leaving the sheets for last.
-		if err != nil || !entry.Type().IsRegular() {
-			return err
-		}
-		compiled, ok := Compiled(name)
-		ok = ok && strings.HasPrefix(name, "panorama/")
-		if ok && strings.HasSuffix(name, ".css") {
-			sheets = append(sheets, name)
-			return nil
-		}
-		data, err := fs.ReadFile(tree, name)
-		if err != nil {
-			return err
-		}
-
-		// Keep everything outside Panorama's sources as it is.
-		if !ok {
-			return add(name, data)
-		}
-		if data, err = Compile(addon, name, data, nil); err != nil {
-			return err
-		}
-		return add(compiled, data)
-	})
-	if err != nil {
+	b := &treeBuild{addon: addon, tree: tree, game: game, out: fstest.MapFS{}}
+	if err := fs.WalkDir(tree, ".", b.visit); err != nil {
 		return nil, err
 	}
-
-	// Compile each sheet, and the layout beside it.
-	for _, name := range sheets {
-		data, err := fs.ReadFile(tree, name)
-		if err != nil {
-			return nil, err
-		}
-		if data, err = Compile(addon, name, data, read); err != nil {
-			return nil, err
-		}
-		compiled, _ := Compiled(name)
-		if err := add(compiled, data); err != nil {
-			return nil, err
-		}
-		wrapper, source, ok := SheetLayout(name)
-		if !ok {
-			continue
-		}
-		if data, err = Compile(addon, wrapper, source, nil); err != nil {
-			return nil, err
-		}
-		compiled, _ = Compiled(wrapper)
-		if err := add(compiled, data); err != nil {
+	for _, name := range b.sheets {
+		if err := b.sheet(name); err != nil {
 			return nil, err
 		}
 	}
-	return out, nil
+	return b.out, nil
+}
+
+// treeBuild is one CompileTree.
+type treeBuild struct {
+	// addon names the addon.
+	addon string
+	// tree is the addon's content.
+	tree fs.FS
+	// game reads a file from the game's archive, or is nil.
+	game func(name string) ([]byte, error)
+	// out holds the output so far.
+	out fstest.MapFS
+	// sheets are the style sheets still to compile.
+	sheets []string
+}
+
+// visit compiles or copies one file of the tree, leaving the sheets for last.
+func (b *treeBuild) visit(name string, entry fs.DirEntry, err error) error {
+	// Read each regular file but the sheets.
+	if err != nil || !entry.Type().IsRegular() {
+		return err
+	}
+	_, ok := Compiled(name)
+	ok = ok && strings.HasPrefix(name, "panorama/")
+	if ok && strings.HasSuffix(name, ".css") {
+		b.sheets = append(b.sheets, name)
+		return nil
+	}
+	data, err := fs.ReadFile(b.tree, name)
+	if err != nil {
+		return err
+	}
+
+	// Keep everything outside Panorama's sources as it is.
+	if !ok {
+		return b.add(name, data)
+	}
+	return b.compile(name, data, nil)
+}
+
+// sheet compiles a style sheet, and the layout beside it.
+func (b *treeBuild) sheet(name string) error {
+	data, err := fs.ReadFile(b.tree, name)
+	if err != nil {
+		return err
+	}
+	if err := b.compile(name, data, b.read); err != nil {
+		return err
+	}
+	wrapper, source, ok := SheetLayout(name)
+	if !ok {
+		return nil
+	}
+	return b.compile(wrapper, source, nil)
+}
+
+// compile adds the resource the source at name compiles to.
+func (b *treeBuild) compile(name string, source []byte, read func(name string) ([]byte, error)) error {
+	data, err := Compile(b.addon, name, source, read)
+	if err != nil {
+		return err
+	}
+	compiled, _ := Compiled(name)
+	return b.add(compiled, data)
+}
+
+// add adds a file to the output, refusing a name written twice.
+func (b *treeBuild) add(name string, data []byte) error {
+	if _, exists := b.out[name]; exists {
+		return errors.Errorf("%s is both compiled from source and present as a file", name)
+	}
+	b.out[name] = &fstest.MapFile{Data: data, Mode: 0o644}
+	return nil
+}
+
+// read reads an image a sheet names: the addon's own compiled one, then the
+// game's.
+func (b *treeBuild) read(name string) ([]byte, error) {
+	data, err := fs.ReadFile(b.out, name)
+	if err == nil || b.game == nil {
+		return data, err
+	}
+	return b.game(name)
 }
 
 // SheetLayout returns the layout the build writes beside the style sheet at

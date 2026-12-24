@@ -51,6 +51,7 @@ func DecompileFile(path string, compiled []byte) ([]byte, error) {
 // Panorama resource that needs it; a compiled script's DATA block is its
 // source. A layout whose source would be longer than maxSource is an error.
 func Decompile(compiled []byte) (string, error) {
+	// Read the tree and print it from its root.
 	limit := layoutLimit
 	root, err := layoutRoot(compiled, &limit)
 	if err != nil {
@@ -66,6 +67,7 @@ func Decompile(compiled []byte) (string, error) {
 // layoutRoot decodes a compiled layout's tree within limit and returns its
 // root node.
 func layoutRoot(compiled []byte, limit *kv3.Limit) (map[string]any, error) {
+	// Decode the tree.
 	tree, err := resource.ReadBlock(compiled, "LaCo")
 	if err != nil {
 		return nil, err
@@ -74,6 +76,8 @@ func layoutRoot(compiled []byte, limit *kv3.Limit) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// The root sits inside the syntax tree.
 	top, _ := value.(map[string]any)
 	ast, _ := top["m_AST"].(map[string]any)
 	root, _ := ast["m_pRoot"].(map[string]any)
@@ -141,6 +145,7 @@ func printNode(out *strings.Builder, node map[string]any, depth int) error {
 
 // nested returns a node's child or children.
 func nested(node map[string]any) []map[string]any {
+	// A node holds one child, a list of them, or both.
 	var out []map[string]any
 	if child, ok := node["child"].(map[string]any); ok {
 		out = append(out, child)

@@ -121,6 +121,7 @@ func vectorImage(addon, path string, source []byte) ([]byte, error) {
 
 // checkSVG reports source that is not well-formed XML with an svg root.
 func checkSVG(source []byte) error {
+	// Read every token, so an error anywhere is found, and note the root.
 	decoder := xml.NewDecoder(bytes.NewReader(source))
 	root := ""
 	for {
@@ -135,6 +136,8 @@ func checkSVG(source []byte) error {
 			root = start.Name.Local
 		}
 	}
+
+	// The game draws only an svg element.
 	if root != "svg" {
 		return errors.New("The image has no svg element at its root")
 	}
