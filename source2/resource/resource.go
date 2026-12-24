@@ -66,6 +66,7 @@ func Find(blocks []Block, tag string) ([]byte, bool) {
 
 // ReadBlock reads the contents of the block tagged tag from a resource.
 func ReadBlock(resource []byte, tag string) ([]byte, error) {
+	// Read the table, then the first block with the tag.
 	blocks, err := Read(resource)
 	if err != nil {
 		return nil, err
