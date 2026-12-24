@@ -11,7 +11,7 @@
 #include "wasm/core/services.h"
 #include "wasm/core/text_values.h"
 #include "wasm/core/values.h"
-#include "wasm/world/entity_rules.h"
+#include "wasm/rules.gen.h"
 
 namespace modlock::wasm {
 
@@ -316,7 +316,7 @@ Result<> StoreField(GameServices& services, void* entity, const std::string& cla
                     const fields::FieldValue& value, std::string_view addon) {
   // Refuse a field that names a console line or a script, then find the
   // field the value goes to.
-  if (auto refused = RefuseField(field); !refused.empty()) {
+  if (auto refused = rules::RefuseField(field); !refused.empty()) {
     return std::unexpected(std::move(refused));
   }
   MODLOCK_TRY(address, FieldAddress(services, entity, class_name, field, type, false));

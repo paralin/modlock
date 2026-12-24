@@ -13,6 +13,7 @@
 #include "src/wasm/ui/ui.pb.h"
 #include "try.h"
 #include "wasm/core/locales.h"
+#include "wasm/reports.gen.h"
 #include "wasm/ui/ui_documents.h"
 
 namespace modlock::wasm {
@@ -62,24 +63,24 @@ class UiTrees {
   // IsButton reports whether slot's tree holds a button named node.
   bool IsButton(int32_t slot, std::string_view node) const;
 
-  // GameAction reads a game action's phase as a player's game sends it,
-  // "<action> <phase>" with each as its enum's number, and returns the event
-  // the mod hears from slot while slot's root follows that action.
-  [[nodiscard]] Result<ui::UiActionEvent> GameAction(int32_t slot, std::string_view line) const;
+  // GameAction checks the phase of a game action a player's game reports, and
+  // returns the event the mod hears from slot while slot's root follows that
+  // action.
+  [[nodiscard]] Result<ui::UiActionEvent> GameAction(int32_t slot,
+                                                     const reports::GameActionReport& report) const;
 
-  // Overlay reads the stock overlay a player's game reports, its enum's
-  // number, and returns the event the mod hears from slot while slot's root
-  // follows overlays.
-  [[nodiscard]] Result<ui::UiOverlayEvent> Overlay(int32_t slot, std::string_view line) const;
+  // Overlay checks the stock overlay a player's game reports, and returns the
+  // event the mod hears from slot while slot's root follows overlays.
+  [[nodiscard]] Result<ui::UiOverlayEvent> Overlay(int32_t slot,
+                                                   const reports::OverlayReport& report) const;
 
-  // Placement reads where a player's game placed the mod's interface, as the
-  // game sends it: the screen's width and height, the HUD's x, y, width and
-  // height, and then each measured node's name, x, y, width and height, all
-  // in layout units and separated by single spaces. A report holds only the
-  // boxes that changed, so Placement merges it into what slot reported
-  // before and returns the whole placement the mod hears, while slot's root
-  // follows placement. It keeps a box only for a name slot's tree measures.
-  [[nodiscard]] Result<ui::UiPlacementEvent> Placement(int32_t slot, std::string_view line);
+  // Placement checks where a player's game placed the mod's interface, in
+  // layout units. A report holds only the boxes that changed, so Placement
+  // merges it into what slot reported before and returns the whole placement
+  // the mod hears, while slot's root follows placement. It keeps a box only for
+  // a name slot's tree measures.
+  [[nodiscard]] Result<ui::UiPlacementEvent> Placement(int32_t slot,
+                                                       const reports::PlacementReport& report);
 
   // kMaxPlacement is the largest distance, in layout units, a report holds.
   static constexpr int32_t kMaxPlacement = 1 << 20;
@@ -101,39 +102,28 @@ class UiTrees {
   [[nodiscard]] Result<ui::UiInputEvent> Input(int32_t slot, std::string_view node,
                                                std::string_view value) const;
 
-  // Action checks a press a layout's script sent, as a player's game sends
-  // it: "<node> <action>" and then the payload's UTF-8 in unpadded
-  // base64url, which an empty payload leaves off. It returns the event the
-  // mod hears from slot, the player the engine names, while slot's tree shows
-  // the layout node and the player keeps under kActionsPerSecond presses a
-  // second after a burst of kActionBurst. A name, a payload or a pace past
-  // those is refused, and so is every press once the tree is gone. A layout
-  // that holds bindings takes only the presses its bindings let through.
-  [[nodiscard]] Result<ui::UiPressEvent> Action(int32_t slot, std::string_view line,
+  // Action checks a press a layout's script sent, whose payload is UTF-8. It
+  // returns the event the mod hears from slot, the player the engine names,
+  // while slot's tree shows the layout and the player keeps under
+  // kActionsPerSecond presses a second after a burst of kActionBurst. A name, a
+  // payload or a pace past those is refused, and so is every press once the
+  // tree is gone. A layout that holds bindings takes only the presses its
+  // bindings let through.
+  [[nodiscard]] Result<ui::UiPressEvent> Action(int32_t slot, const reports::ActionReport& report,
                                                 std::chrono::steady_clock::time_point now);
-
-  // kActionPayload is the most bytes of payload a layout's press carries.
-  static constexpr size_t kActionPayload = 180;
 
   // kActionBurst and kActionsPerSecond bound the presses one player's
   // layouts send: a burst, then a steady pace.
   static constexpr double kActionBurst = 8;
   static constexpr double kActionsPerSecond = 4;
 
-  // Window reads the run of a list's rows a player's renderer asks for, as
-  // the game sends it: "<node> <first> <count>", decimal, then the key of
-  // the row the player has focused, in base64url, when one is. It returns
-  // the event the mod hears from slot while slot's tree shows node as a list
-  // and count is at most kMaxWindow.
-  [[nodiscard]] Result<ui::UiWindowEvent> Window(int32_t slot, std::string_view line) const;
+  // Window checks the run of a list's rows a player's renderer asks for, and
+  // the key of the row the player has focused, when one is. It returns the
+  // event the mod hears from slot while slot's tree shows the node as a list.
+  [[nodiscard]] Result<ui::UiWindowEvent> Window(int32_t slot,
+                                                 const reports::WindowReport& report) const;
 
-  // kMaxWindow is the most rows one window asks for, and one list node
-  // holds.
-  static constexpr uint32_t kMaxWindow = 256;
-
-  // kMaxRows bounds the rows a list holds, which its node's total counts,
-  // and kMaxListBytes the encoded window rows of all of one tree's lists.
-  static constexpr size_t kMaxRows = 20000;
+  // kMaxListBytes bounds the encoded window rows of all of one tree's lists.
   static constexpr size_t kMaxListBytes = 2 << 20;
 
   // Drop forgets slot's tree when its player leaves, and reports whether it

@@ -51,86 +51,69 @@ void UiSession::Relocalize(int32_t slot, std::string_view language) {
   }
 }
 
-template <auto Read, auto Send>
-Result<> UiSession::Deliver(int32_t slot, std::string_view line) {
-  MODLOCK_TRY(event, (trees_.*Read)(slot, line));
-  static_cast<void>((mod_.events.*Send)(*event));
-  return {};
-}
-
 std::optional<bool> UiSession::Command(int32_t slot, std::string_view line) {
-  // Each command's prefix, and what delivers the rest of its line. The engine
-  // names the player who sent it.
-  struct Handler {
-    std::string_view command;
-    Result<> (UiSession::*deliver)(int32_t slot, std::string_view line);
-  };
-
-  static constexpr Handler kHandlers[] = {
-      {"modlockpress ", &UiSession::Press},
-      {"modlockinput ", &UiSession::Input},
-      {"modlockaction ", &UiSession::Action},
-      {"modlockgame ", &UiSession::Deliver<&UiTrees::GameAction, &ModClient::UiAction>},
-      {"modlockoverlay ", &UiSession::Deliver<&UiTrees::Overlay, &ModClient::UiOverlay>},
-      {"modlockplacement ", &UiSession::Deliver<&UiTrees::Placement, &ModClient::UiPlacement>},
-      {"modlockwindow ", &UiSession::Deliver<&UiTrees::Window, &ModClient::UiWindow>},
-  };
-  for (const auto& [command, deliver] : kHandlers) {
-    if (!line.starts_with(command)) {
-      continue;
-    }
-
-    // The command names a mod's build; instances of one build serve different
-    // players, so the scope already kept it to the player's own instance.
-    line.remove_prefix(command.size());
-    const auto space = line.find(' ');
-    if (space == std::string_view::npos || line.substr(0, space) != mod_.slug) {
-      return false;
-    }
-    const auto delivered = mod_.instance ? (this->*deliver)(slot, line.substr(space + 1))
-                                         : std::unexpected("is not running");
+  // The command names a mod's build; instances of one build serve different
+  // players, so the scope already kept it to the player's own instance. The
+  // engine names the player who sent it.
+  return reports::Dispatch(line, mod_.slug, [&](const auto& report) {
+    const Result<> delivered =
+        mod_.instance ? Deliver(slot, report) : std::unexpected("is not running");
     if (!delivered) {
       mod_.Log(mod_.name + " " + delivered.error());
     }
-    return true;
-  }
-  return std::nullopt;
+  });
 }
 
-Result<> UiSession::Press(int32_t slot, std::string_view node) {
-  if (!trees_.IsButton(slot, node)) {
-    return std::unexpected("shows no button " + std::string(node));
+template <typename Event, typename Handler>
+Result<> UiSession::Send(const Result<Event>& event, Handler handler) {
+  if (!event) {
+    return std::unexpected(event.error());
+  }
+  static_cast<void>((mod_.events.*handler)(*event));
+  return {};
+}
+
+Result<> UiSession::Deliver(int32_t slot, const reports::PressReport& report) {
+  if (!trees_.IsButton(slot, report.node)) {
+    return std::unexpected("shows no button " + std::string(report.node));
   }
   ui::UiPressEvent event;
   event.set_player(slot);
-  event.set_node(std::string(node));
+  event.set_node(report.node);
   static_cast<void>(mod_.events.UiPress(event));
   return {};
 }
 
-Result<> UiSession::Input(int32_t slot, std::string_view line) {
-  // The line is the input's id, a space, and its value.
-  const auto space = line.find(' ');
-  const auto node = line.substr(0, space);
-  const auto value = space == std::string_view::npos ? std::string_view() : line.substr(space + 1);
+Result<> UiSession::Deliver(int32_t slot, const reports::ActionReport& report) {
+  return Send(trees_.Action(slot, report, std::chrono::steady_clock::now()), &ModClient::UiPress);
+}
 
+Result<> UiSession::Deliver(int32_t slot, const reports::InputReport& report) {
   // A value that starts with "d:" is a frame of a document.
-  if (value.starts_with("d:")) {
-    if (auto document = trees_.Document(slot, node, value.substr(2), mod_.host.documents,
-                                        UiDocuments::Clock::now())) {
+  if (report.value.starts_with("d:")) {
+    if (auto document = trees_.Document(slot, report.node, report.value.substr(2),
+                                        mod_.host.documents, UiDocuments::Clock::now())) {
       static_cast<void>(mod_.events.UiDocument(*document));
     }
     return {};
   }
-  MODLOCK_TRY(event, trees_.Input(slot, node, value));
-  static_cast<void>(mod_.events.UiInput(*event));
-  return {};
+  return Send(trees_.Input(slot, report.node, report.value), &ModClient::UiInput);
 }
 
-Result<> UiSession::Action(int32_t slot, std::string_view line) {
-  MODLOCK_TRY(event, trees_.Action(slot, line, std::chrono::steady_clock::now()));
-  static_cast<void>(mod_.events.UiPress(*event));
-  return {};
+Result<> UiSession::Deliver(int32_t slot, const reports::WindowReport& report) {
+  return Send(trees_.Window(slot, report), &ModClient::UiWindow);
+}
+
+Result<> UiSession::Deliver(int32_t slot, const reports::GameActionReport& report) {
+  return Send(trees_.GameAction(slot, report), &ModClient::UiAction);
+}
+
+Result<> UiSession::Deliver(int32_t slot, const reports::OverlayReport& report) {
+  return Send(trees_.Overlay(slot, report), &ModClient::UiOverlay);
+}
+
+Result<> UiSession::Deliver(int32_t slot, const reports::PlacementReport& report) {
+  return Send(trees_.Placement(slot, report), &ModClient::UiPlacement);
 }
 
 void UiSession::Expire() {

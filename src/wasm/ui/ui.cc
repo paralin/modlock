@@ -9,16 +9,15 @@
 #include <ranges>
 #include <utility>
 
+#include "modlock/gameinterop/connection_tracker.h"
+#include "wasm/rules.gen.h"
 #include "wasm/ui/ui_check.h"
 #include "wasm/ui/ui_text.h"
 
 namespace modlock::wasm {
 namespace {
 
-// kMaxInput bounds the text a player sends an entry, in bytes, so its console
-// line stays short of the engine's limit; kEntryLength is an entry's limit
-// in characters when the mod sets none.
-constexpr size_t kMaxInput = 240;
+// kEntryLength is an entry's limit in characters when the mod sets none.
 constexpr uint32_t kEntryLength = 100;
 
 // IsAbilityBarNode reports whether node is the reserved press of a click on
@@ -87,7 +86,7 @@ const UiTrees::Shown* UiTrees::Find(int32_t slot, std::string_view node) const {
 
 Result<uint64_t> UiTrees::CheckTree(const Tree& tree) {
   // Bound the nodes, and the windows of every list together.
-  if (tree.size() > kMaxNodes) {
+  if (tree.size() > rules::kTreeNodesCount) {
     return std::unexpected("the interface has too many nodes");
   }
   size_t list_bytes = 0;
@@ -137,7 +136,7 @@ Result<uint64_t> UiTrees::CheckTree(const Tree& tree) {
 Result<> UiTrees::Apply(int32_t slot, const ui::Change& change, std::optional<ui::Change>* stamped,
                         std::string_view language) {
   // The slot must be a player's; a player who left must reset.
-  if (slot < 0 || slot > kMaxSlot) {
+  if (!gameinterop::IsPlayerSlot(slot)) {
     return std::unexpected("no player has slot " + std::to_string(slot));
   }
   if (!change.reset() && left_.contains(slot)) {
@@ -214,23 +213,18 @@ std::optional<ui::Change> UiTrees::Relocalize(int32_t slot, std::string_view lan
   return diff.set_size() == 0 ? std::nullopt : std::optional(std::move(diff));
 }
 
-Result<ui::UiWindowEvent> UiTrees::Window(int32_t slot, std::string_view line) const {
-  // Read the list's id, two decimal numbers and the focused key, if any.
-  const auto [node, run] = Cut(line, ' ');
-  const auto [start, rest] = Cut(run.value_or(std::string_view()), ' ');
-  if (!rest) {
+Result<ui::UiWindowEvent> UiTrees::Window(int32_t slot, const reports::WindowReport& report) const {
+  // The run must fit a list, and the focused row must have a row's key.
+  if (!report.first || !report.count) {
     return std::unexpected("a window is a list, its first row and its count");
   }
-  const auto [length, key] = Cut(*rest, ' ');
-  const auto first = Number<uint64_t>(start);
-  const auto count = Number<uint64_t>(length);
-  if (!first || !count || *first > kMaxRows || *count > kMaxWindow) {
+  if (*report.first > rules::kListTotalMost || *report.count > rules::kUiWindowEventCountMost) {
     return std::unexpected("a window starts within the list and holds at most 256 rows");
   }
   ui::UiWindowEvent window;
-  if (key) {
-    auto focus = DecodeBase64Url(*key);
-    if (!focus || focus->empty() || focus->size() > kMaxId) {
+  if (!report.focus.empty()) {
+    auto focus = DecodeBase64Url(report.focus);
+    if (!focus || focus->empty() || focus->size() > rules::kUiWindowEventFocusMax) {
       return std::unexpected("a window's focus is a row key of 1 to 64 bytes");
     }
     window.set_focus(std::move(*focus));
@@ -240,14 +234,14 @@ Result<ui::UiWindowEvent> UiTrees::Window(int32_t slot, std::string_view line) c
   if (!trees_.contains(slot)) {
     return std::unexpected("the player has no interface");
   }
-  const auto* shown = Find(slot, node);
+  const auto* shown = Find(slot, report.node);
   if (!shown || shown->kind != ui::KIND_LIST) {
-    return std::unexpected("node " + std::string(node) + " is not a list");
+    return std::unexpected("node " + std::string(report.node) + " is not a list");
   }
   window.set_player(slot);
-  window.set_node(node);
-  window.set_first(static_cast<uint32_t>(*first));
-  window.set_count(static_cast<uint32_t>(*count));
+  window.set_node(report.node);
+  window.set_first(*report.first);
+  window.set_count(*report.count);
   return window;
 }
 
@@ -315,36 +309,32 @@ bool UiTrees::IsButton(int32_t slot, std::string_view node) const {
   return found && found->kind == ui::KIND_BUTTON;
 }
 
-Result<ui::UiActionEvent> UiTrees::GameAction(int32_t slot, std::string_view line) const {
-  // Read the action and its phase; a game action is pressed, released or
-  // cancelled, and only a range moves.
-  const auto [name, rest] = Cut(line, ' ');
-  if (!rest) {
-    return std::unexpected("sent a game action without a phase");
-  }
-  const auto action = Number<int>(name);
-  const auto phase = Number<int>(*rest);
-  if (!action || !phase || !ui::ActionPhase_IsValid(*phase) || *phase == ui::ACTION_PHASE_UNKNOWN ||
-      *phase == ui::ACTION_PHASE_MOVED) {
+Result<ui::UiActionEvent> UiTrees::GameAction(int32_t slot,
+                                              const reports::GameActionReport& report) const {
+  // A game action is pressed, released or cancelled, and only a range moves.
+  const auto phase = static_cast<int>(report.phase.value_or(ui::ACTION_PHASE_UNKNOWN));
+  if (!report.action || !ui::ActionPhase_IsValid(phase) || phase == ui::ACTION_PHASE_UNKNOWN ||
+      phase == ui::ACTION_PHASE_MOVED) {
     return std::unexpected("sent a game action it cannot read");
   }
+  const auto action = static_cast<ui::GameAction>(*report.action);
 
   // Refuse an action the player's root does not follow.
   const auto* root = Find(slot, "");
-  if (!root || !std::ranges::contains(root->game_actions, *action)) {
-    return std::unexpected("follows no game action " + std::to_string(*action));
+  if (!root || !std::ranges::contains(root->game_actions, action)) {
+    return std::unexpected("follows no game action " + std::to_string(*report.action));
   }
   ui::UiActionEvent event;
   event.set_player(slot);
-  event.set_action(static_cast<ui::GameAction>(*action));
-  event.set_phase(static_cast<ui::ActionPhase>(*phase));
+  event.set_action(action);
+  event.set_phase(static_cast<ui::ActionPhase>(phase));
   return event;
 }
 
-Result<ui::UiOverlayEvent> UiTrees::Overlay(int32_t slot, std::string_view line) const {
-  // Read the overlay, and refuse it for a root that does not follow them.
-  const auto overlay = Number<int>(line);
-  if (!overlay || !ui::Overlay_IsValid(*overlay)) {
+Result<ui::UiOverlayEvent> UiTrees::Overlay(int32_t slot,
+                                            const reports::OverlayReport& report) const {
+  // The overlay must be one the schema names, and the root must follow them.
+  if (!report.overlay || !ui::Overlay_IsValid(static_cast<int>(*report.overlay))) {
     return std::unexpected("sent an overlay it cannot read");
   }
   const auto* root = Find(slot, "");
@@ -353,44 +343,41 @@ Result<ui::UiOverlayEvent> UiTrees::Overlay(int32_t slot, std::string_view line)
   }
   ui::UiOverlayEvent event;
   event.set_player(slot);
-  event.set_overlay(static_cast<ui::Overlay>(*overlay));
+  event.set_overlay(static_cast<ui::Overlay>(*report.overlay));
   return event;
 }
 
-Result<ui::UiPlacementEvent> UiTrees::Placement(int32_t slot, std::string_view line) {
+Result<ui::UiPlacementEvent> UiTrees::Placement(int32_t slot,
+                                                const reports::PlacementReport& report) {
   // Refuse a placement for a root that does not follow it.
   if (const auto* root = Find(slot, ""); !root || !root->follows_placement) {
     return std::unexpected("follows no placement");
   }
 
-  // Split the line into words, then read the screen's size and the HUD's box.
+  // Every number must be there and within kMaxPlacement, and no size negative.
   constexpr std::string_view kUnreadable = "sent a placement it cannot read";
-  std::vector<std::string_view> words;
-  for (const auto word : std::views::split(line, ' ')) {
-    words.emplace_back(word.begin(), word.end());
-  }
-  const auto number = [&](size_t at, int32_t min) -> std::optional<int32_t> {
-    const auto value = Number<int32_t>(words[at]);
-    return value && *value >= min && *value <= kMaxPlacement ? value : std::nullopt;
+  const auto within = [](std::optional<int32_t> value, int32_t min) {
+    return value && *value >= min && *value <= kMaxPlacement;
   };
-  const auto size = [&](size_t at, ui::Bounds& box) {
-    const auto width = number(at, 0);
-    const auto height = number(at + 1, 0);
-    box.set_width(width.value_or(0));
-    box.set_height(height.value_or(0));
-    return width && height;
+  const auto size = [&](const auto& from, ui::Bounds& to) {
+    if (!within(from.width, 0) || !within(from.height, 0)) {
+      return false;
+    }
+    to.set_width(*from.width);
+    to.set_height(*from.height);
+    return true;
   };
-  const auto bounds = [&](size_t at, ui::Bounds& box) {
-    const auto x = number(at, -kMaxPlacement);
-    const auto y = number(at + 1, -kMaxPlacement);
-    box.set_x(x.value_or(0));
-    box.set_y(y.value_or(0));
-    return x && y && size(at + 2, box);
+  const auto bounds = [&](const reports::Box& from, ui::Bounds& to) {
+    if (!within(from.x, -kMaxPlacement) || !within(from.y, -kMaxPlacement)) {
+      return false;
+    }
+    to.set_x(*from.x);
+    to.set_y(*from.y);
+    return size(from, to);
   };
   ui::UiPlacementEvent event;
   event.set_player(slot);
-  if (words.size() < 6 || (words.size() - 6) % 5 != 0 || !size(0, *event.mutable_screen()) ||
-      !bounds(2, *event.mutable_hud())) {
+  if (!size(report.screen, *event.mutable_screen()) || !bounds(report.hud, *event.mutable_hud())) {
     return std::unexpected(std::string(kUnreadable));
   }
 
@@ -403,13 +390,13 @@ Result<ui::UiPlacementEvent> UiTrees::Placement(int32_t slot, std::string_view l
     }
   }
   auto& measured = placements_[slot];
-  for (size_t at = 6; at < words.size(); at += 5) {
+  for (const auto& [name, from] : report.boxes) {
     ui::Bounds box;
-    if (!bounds(at + 1, box)) {
+    if (!bounds(from, box)) {
       return std::unexpected(std::string(kUnreadable));
     }
-    if (names.contains(words[at])) {
-      measured[std::string(words[at])] = box;
+    if (names.contains(name)) {
+      measured[std::string(name)] = box;
     }
   }
 
@@ -525,8 +512,9 @@ Result<ui::UiInputEvent> UiTrees::Input(int32_t slot, std::string_view node,
   switch (shown->input) {
     case ui::Node::kTextEntry: {
       const auto decoded = DecodeBase64Url(value);
-      auto text =
-          decoded && decoded->size() <= kMaxInput ? Clean(*decoded, shown->length) : std::nullopt;
+      auto text = decoded && decoded->size() <= rules::kUiInputEventTextMax
+                      ? Clean(*decoded, shown->length)
+                      : std::nullopt;
       if (!text) {
         return refuse("takes short UTF-8 text");
       }
@@ -628,14 +616,11 @@ Result<ui::RangeEvent> UiTrees::ReadRange(const Shown& shown, std::string_view v
   return event;
 }
 
-Result<ui::UiPressEvent> UiTrees::Action(int32_t slot, std::string_view line,
+Result<ui::UiPressEvent> UiTrees::Action(int32_t slot, const reports::ActionReport& report,
                                          std::chrono::steady_clock::time_point now) {
-  // Split the line into the layout node, the action and the payload.
-  const auto [node, rest] = Cut(line, ' ');
-  const auto [action, sent] = Cut(rest.value_or(std::string_view()), ' ');
-  const auto encoded = sent.value_or(std::string_view());
-
   // Refuse a press from a layout the player's tree does not show.
+  constexpr auto kMaxPayload = rules::kUiPressEventPayloadMax;
+  const auto [node, action, encoded] = report;
   const auto* shown = Find(slot, node);
   if (!shown || shown->kind != ui::KIND_LAYOUT) {
     return std::unexpected("shows no layout " + std::string(node));
@@ -643,17 +628,17 @@ Result<ui::UiPressEvent> UiTrees::Action(int32_t slot, std::string_view line,
   const auto refuse = [&](std::string_view why) {
     return std::unexpected("layout " + std::string(node) + " " + std::string(why));
   };
-  if (!IsName(action)) {
+  if (!rules::IsActionName(action)) {
     return refuse("cannot press that name");
   }
   if (shown->bound && !std::ranges::contains(shown->presses, action)) {
     return refuse("binds no press of " + std::string(action));
   }
-  if (encoded.size() > (kActionPayload * 4 + 2) / 3) {
-    return refuse("sent a payload over " + std::to_string(kActionPayload) + " bytes");
+  if (encoded.size() > (kMaxPayload * 4 + 2) / 3) {
+    return refuse("sent a payload over " + std::to_string(kMaxPayload) + " bytes");
   }
   auto payload = DecodeBase64Url(encoded);
-  if (!payload || payload->size() > kActionPayload || !IsUtf8(*payload)) {
+  if (!payload || payload->size() > kMaxPayload || !IsUtf8(*payload)) {
     return refuse("sent a payload that is not short UTF-8");
   }
 

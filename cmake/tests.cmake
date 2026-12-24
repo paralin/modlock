@@ -27,8 +27,8 @@ file(GLOB sdk_tests CONFIGURE_DEPENDS tests/*_test.cc)
 list(REMOVE_ITEM sdk_tests ${mod_tests})
 set(sdk_test_sources ${modlock_quake_sources})
 foreach(source IN ITEMS combat/definition_changes core/console_lines core/files core/locales
-    core/metrics core/settings players/hero_restore runtime/module_cache ui/ui world/bots
-    world/entity_rules world/field_storage world/npc_restore world/placed)
+    core/metrics core/settings players/hero_restore players/player_scope runtime/module_cache ui/ui
+    world/bots world/field_storage world/npc_restore world/placed)
   list(APPEND sdk_test_sources src/wasm/${source}.cc)
 endforeach()
 modlock_add_tests(modlock_tests ${sdk_tests} ${sdk_test_sources})

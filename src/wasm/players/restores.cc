@@ -10,7 +10,7 @@
 #include "try.h"
 #include "wasm/core/services.h"
 #include "wasm/core/values.h"
-#include "wasm/world/entity_rules.h"
+#include "wasm/rules.gen.h"
 
 namespace modlock::wasm {
 
@@ -240,7 +240,7 @@ Result<> Restores::RestoreNpcs(const npcs::RestoreNpcsRequest& request) {
   // Describe each NPC to restore, refusing a class that runs console lines.
   std::vector<NpcRestore::Target> targets;
   for (const auto& npc : request.npcs()) {
-    if (auto refused = RefuseEntityClass(npc.class_name()); !refused.empty()) {
+    if (auto refused = rules::RefuseEntityClass(npc.class_name()); !refused.empty()) {
       return std::unexpected(std::move(refused));
     }
     targets.push_back({

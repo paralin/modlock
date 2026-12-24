@@ -4,7 +4,7 @@
 #include <array>
 #include <cctype>
 
-#include "wasm/world/entity_rules.h"
+#include "wasm/rules.gen.h"
 
 namespace modlock::wasm {
 namespace {
@@ -265,7 +265,7 @@ std::string RefuseConsoleLine(std::string_view line) {
       }
     }
     if (name == "give") {
-      if (auto refused = RefuseEntityClass(FirstName(command.arguments)); !refused.empty()) {
+      if (auto refused = rules::RefuseEntityClass(FirstName(command.arguments)); !refused.empty()) {
         return refused;
       }
     }

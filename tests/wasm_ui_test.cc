@@ -8,10 +8,14 @@
 #include <string>
 
 #include "gtest/gtest.h"
+#include "wasm/reports.gen.h"
+#include "wasm/rules.gen.h"
 #include "wasm/ui/ui.h"
 
 namespace {
 
+namespace reports = modlock::wasm::reports;
+namespace rules = modlock::wasm::rules;
 using modlock::wasm::UiTrees;
 using modlock::wasm::ui::Change;
 using modlock::wasm::ui::Kind;
@@ -25,6 +29,14 @@ Change Set(std::string id, Kind kind, bool reset = false) {
   node->set_id(std::move(id));
   node->set_kind(kind);
   return change;
+}
+
+// Read returns the report a command's words hold, which views words.
+template <typename Report>
+Report Read(std::string_view words) {
+  Report report;
+  reports::detail::Read(reports::detail::Words(words), report);
+  return report;
 }
 
 TEST(UiTrees, TracksButtons) {
@@ -50,66 +62,69 @@ TEST(UiTrees, TakesGameActionsOnlyWhileTheRootFollowsThem) {
   // A root that follows nothing takes no game action.
   UiTrees trees;
   ASSERT_TRUE(trees.Apply(3, Set("", modlock::wasm::ui::KIND_PANEL)));
-  EXPECT_FALSE(trees.GameAction(3, "1 1"));
+  EXPECT_FALSE(trees.GameAction(3, Read<reports::GameActionReport>("1 1")));
 
   // A root that follows the scoreboard takes each phase of it.
   auto follows = Set("", modlock::wasm::ui::KIND_PANEL);
   follows.mutable_set(0)->add_game_actions(modlock::wasm::ui::GAME_ACTION_SCOREBOARD);
   ASSERT_TRUE(trees.Apply(3, follows));
-  auto pressed = trees.GameAction(3, "1 1");
+  auto pressed = trees.GameAction(3, Read<reports::GameActionReport>("1 1"));
   ASSERT_TRUE(pressed) << pressed.error();
   EXPECT_EQ(pressed->player(), 3);
   EXPECT_EQ(pressed->action(), modlock::wasm::ui::GAME_ACTION_SCOREBOARD);
   EXPECT_EQ(pressed->phase(), modlock::wasm::ui::ACTION_PHASE_PRESSED);
-  EXPECT_EQ(trees.GameAction(3, "1 3")->phase(), modlock::wasm::ui::ACTION_PHASE_CANCELLED);
+  EXPECT_EQ(trees.GameAction(3, Read<reports::GameActionReport>("1 3"))->phase(),
+            modlock::wasm::ui::ACTION_PHASE_CANCELLED);
 
   // An unknown action or phase, another player and a malformed line are refused.
   for (const char* line : {"2 1", "1 0", "1 4", "1", "1 1 1", "a 1", "1 -1", ""}) {
-    EXPECT_FALSE(trees.GameAction(3, line)) << line;
+    EXPECT_FALSE(trees.GameAction(3, Read<reports::GameActionReport>(line))) << line;
   }
-  EXPECT_FALSE(trees.GameAction(4, "1 1"));
+  EXPECT_FALSE(trees.GameAction(4, Read<reports::GameActionReport>("1 1")));
 
   // A child's list does not count, and a root that stops following takes none.
   auto child = Set("panel", modlock::wasm::ui::KIND_PANEL);
   child.mutable_set(0)->add_game_actions(modlock::wasm::ui::GAME_ACTION_SCOREBOARD);
   ASSERT_TRUE(trees.Apply(4, Set("", modlock::wasm::ui::KIND_PANEL)));
   ASSERT_TRUE(trees.Apply(4, child));
-  EXPECT_FALSE(trees.GameAction(4, "1 1"));
+  EXPECT_FALSE(trees.GameAction(4, Read<reports::GameActionReport>("1 1")));
   ASSERT_TRUE(trees.Apply(3, Set("", modlock::wasm::ui::KIND_PANEL)));
-  EXPECT_FALSE(trees.GameAction(3, "1 2"));
+  EXPECT_FALSE(trees.GameAction(3, Read<reports::GameActionReport>("1 2")));
 }
 
 TEST(UiTrees, TakesOverlaysOnlyWhileTheRootFollowsThem) {
   // A root that does not follow overlays takes none.
   UiTrees trees;
   ASSERT_TRUE(trees.Apply(3, Set("", modlock::wasm::ui::KIND_PANEL)));
-  EXPECT_FALSE(trees.Overlay(3, "1"));
+  EXPECT_FALSE(trees.Overlay(3, Read<reports::OverlayReport>("1")));
 
   // A root that follows them takes each overlay, none included.
   auto follows = Set("", modlock::wasm::ui::KIND_PANEL);
   follows.mutable_set(0)->set_follows_overlay(true);
   ASSERT_TRUE(trees.Apply(3, follows));
-  auto chat = trees.Overlay(3, "1");
+  auto chat = trees.Overlay(3, Read<reports::OverlayReport>("1"));
   ASSERT_TRUE(chat) << chat.error();
   EXPECT_EQ(chat->player(), 3);
   EXPECT_EQ(chat->overlay(), modlock::wasm::ui::OVERLAY_CHAT);
-  EXPECT_EQ(trees.Overlay(3, "0")->overlay(), modlock::wasm::ui::OVERLAY_NONE);
-  EXPECT_EQ(trees.Overlay(3, "6")->overlay(), modlock::wasm::ui::OVERLAY_ESCAPE_MENU);
+  EXPECT_EQ(trees.Overlay(3, Read<reports::OverlayReport>("0"))->overlay(),
+            modlock::wasm::ui::OVERLAY_NONE);
+  EXPECT_EQ(trees.Overlay(3, Read<reports::OverlayReport>("6"))->overlay(),
+            modlock::wasm::ui::OVERLAY_ESCAPE_MENU);
 
   // An unknown overlay, another player and a malformed line are refused.
   for (const char* line : {"7", "-1", "1 1", "a", ""}) {
-    EXPECT_FALSE(trees.Overlay(3, line)) << line;
+    EXPECT_FALSE(trees.Overlay(3, Read<reports::OverlayReport>(line))) << line;
   }
-  EXPECT_FALSE(trees.Overlay(4, "1"));
+  EXPECT_FALSE(trees.Overlay(4, Read<reports::OverlayReport>("1")));
 
   // A child's flag does not count, and a root that stops following takes none.
   auto child = Set("panel", modlock::wasm::ui::KIND_PANEL);
   child.mutable_set(0)->set_follows_overlay(true);
   ASSERT_TRUE(trees.Apply(4, Set("", modlock::wasm::ui::KIND_PANEL)));
   ASSERT_TRUE(trees.Apply(4, child));
-  EXPECT_FALSE(trees.Overlay(4, "1"));
+  EXPECT_FALSE(trees.Overlay(4, Read<reports::OverlayReport>("1")));
   ASSERT_TRUE(trees.Apply(3, Set("", modlock::wasm::ui::KIND_PANEL)));
-  EXPECT_FALSE(trees.Overlay(3, "1"));
+  EXPECT_FALSE(trees.Overlay(3, Read<reports::OverlayReport>("1")));
 }
 
 // Measured returns the bounds event reports for name, or empty bounds.
@@ -127,7 +142,7 @@ TEST(UiTrees, MergesEachPlacementReportIntoTheWholePlacement) {
   // A root that does not follow placement takes no report.
   UiTrees trees;
   ASSERT_TRUE(trees.Apply(3, Set("", modlock::wasm::ui::KIND_PANEL)));
-  EXPECT_FALSE(trees.Placement(3, "2520 1080 300 0 1920 1080"));
+  EXPECT_FALSE(trees.Placement(3, Read<reports::PlacementReport>("2520 1080 300 0 1920 1080")));
 
   // A following root with two measured nodes takes the screen, the HUD and
   // both boxes.
@@ -140,7 +155,9 @@ TEST(UiTrees, MergesEachPlacementReportIntoTheWholePlacement) {
   bar->set_id("bar");
   bar->set_measure("bar");
   ASSERT_TRUE(trees.Apply(3, follows));
-  auto first = trees.Placement(3, "2520 1080 300 0 1920 1080 preview 10 20 300 200 bar 0 -5 40 8");
+  auto first =
+      trees.Placement(3, Read<reports::PlacementReport>(
+                             "2520 1080 300 0 1920 1080 preview 10 20 300 200 bar 0 -5 40 8"));
   ASSERT_TRUE(first) << first.error();
   EXPECT_EQ(first->player(), 3);
   EXPECT_EQ(first->screen().width(), 2520);
@@ -149,7 +166,9 @@ TEST(UiTrees, MergesEachPlacementReportIntoTheWholePlacement) {
 
   // A report of one change still holds the other box, and a name the tree
   // does not measure is left out.
-  auto second = trees.Placement(3, "2520 1080 300 0 1920 1080 preview 12 20 300 200 other 1 1 1 1");
+  auto second =
+      trees.Placement(3, Read<reports::PlacementReport>(
+                             "2520 1080 300 0 1920 1080 preview 12 20 300 200 other 1 1 1 1"));
   ASSERT_TRUE(second) << second.error();
   EXPECT_EQ(second->measured().size(), 2U);
   EXPECT_EQ(Measured(*second, "preview").x(), 12);
@@ -159,7 +178,7 @@ TEST(UiTrees, MergesEachPlacementReportIntoTheWholePlacement) {
   modlock::wasm::ui::Change removed;
   removed.add_removed("bar");
   ASSERT_TRUE(trees.Apply(3, removed));
-  auto third = trees.Placement(3, "2560 1080 0 0 2560 1080");
+  auto third = trees.Placement(3, Read<reports::PlacementReport>("2560 1080 0 0 2560 1080"));
   ASSERT_TRUE(third) << third.error();
   EXPECT_EQ(third->measured().size(), 1U);
   EXPECT_EQ(third->measured(0).name(), "preview");
@@ -168,9 +187,9 @@ TEST(UiTrees, MergesEachPlacementReportIntoTheWholePlacement) {
   for (const char* line : {"", "2520 1080", "2520 1080 0 0 1920", "2520 1080 0 0 -1 1080",
                            "2520 1080 0 0 1920 1080 preview 1 1 1", "a 1080 0 0 1920 1080",
                            "2520  1080 0 0 1920 1080"}) {
-    EXPECT_FALSE(trees.Placement(3, line)) << line;
+    EXPECT_FALSE(trees.Placement(3, Read<reports::PlacementReport>(line))) << line;
   }
-  EXPECT_FALSE(trees.Placement(4, "2520 1080 300 0 1920 1080"));
+  EXPECT_FALSE(trees.Placement(4, Read<reports::PlacementReport>("2520 1080 300 0 1920 1080")));
 
   // A measure name is a word of at most 64 bytes.
   auto bad = Set("odd", modlock::wasm::ui::KIND_PANEL);
@@ -516,23 +535,23 @@ TEST(UiTrees, TakesALayoutsPressFromThePlayerWhoseTreeShowsIt) {
 
   // The press carries the slot the engine named, whatever its line says, and
   // its payload's text: "eyJ2b3RlIjoxfQ" is {"vote":1}.
-  auto press = trees.Action(3, "card vote eyJ2b3RlIjoxfQ", kStart);
+  auto press = trees.Action(3, Read<reports::ActionReport>("card vote eyJ2b3RlIjoxfQ"), kStart);
   ASSERT_TRUE(press) << press.error();
   EXPECT_EQ(press->player(), 3);
   EXPECT_EQ(press->node(), "card");
   EXPECT_EQ(press->action(), "vote");
   EXPECT_EQ(press->payload(), R"({"vote":1})");
-  auto bare = trees.Action(3, "card close", kStart);
+  auto bare = trees.Action(3, Read<reports::ActionReport>("card close"), kStart);
   ASSERT_TRUE(bare) << bare.error();
   EXPECT_EQ(bare->player(), 3);
   EXPECT_EQ(bare->payload(), "");
 
   // Another player, a button, a missing layout or a bad name is refused.
-  EXPECT_FALSE(trees.Action(4, "card vote eyJ2b3RlIjoxfQ", kStart));
-  EXPECT_FALSE(trees.Action(3, "ready vote", kStart));
-  EXPECT_FALSE(trees.Action(3, "shop vote", kStart));
+  EXPECT_FALSE(trees.Action(4, Read<reports::ActionReport>("card vote eyJ2b3RlIjoxfQ"), kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("ready vote"), kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("shop vote"), kStart));
   for (const char* line : {"card", "card ", "card a;quit", "card a/b", "card vote !!"}) {
-    EXPECT_FALSE(trees.Action(3, line, kStart)) << line;
+    EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>(line), kStart)) << line;
   }
 }
 
@@ -547,16 +566,16 @@ TEST(UiTrees, TakesALayoutsPressesOnlyFromItsBindingsThatPress) {
   ASSERT_TRUE(trees.Apply(3, change));
 
   // Only the pressing binding's press passes, with no payload.
-  auto press = trees.Action(3, "card buy", kStart);
+  auto press = trees.Action(3, Read<reports::ActionReport>("card buy"), kStart);
   ASSERT_TRUE(press) << press.error();
   EXPECT_EQ(press->action(), "buy");
-  EXPECT_FALSE(trees.Action(3, "card price", kStart));
-  EXPECT_FALSE(trees.Action(3, "card vote eyJ2b3RlIjoxfQ", kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card price"), kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card vote eyJ2b3RlIjoxfQ"), kStart));
 
   // Once the mod stops binding the press, the panel's press is refused.
   change.mutable_set(0)->mutable_bindings(0)->set_press(false);
   ASSERT_TRUE(trees.Apply(3, change));
-  EXPECT_FALSE(trees.Action(3, "card buy", kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card buy"), kStart));
 }
 
 TEST(UiTrees, RefusesBindingsALayoutCannotDraw) {
@@ -575,7 +594,7 @@ TEST(UiTrees, RefusesBindingsALayoutCannotDraw) {
   twice.mutable_set(0)->add_bindings()->set_panel("buy");
   twice.mutable_set(0)->add_bindings()->set_panel("buy");
   EXPECT_FALSE(trees.Apply(3, twice));
-  EXPECT_FALSE(trees.Action(3, "card buy", kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card buy"), kStart));
 }
 
 TEST(UiTrees, HoldsABindingsPropertiesToANodesLimits) {
@@ -619,12 +638,16 @@ TEST(UiTrees, RefusesALayoutsOversizedPayload) {
     encoded += bytes % 3 == 1 ? "QQ" : bytes % 3 == 2 ? "QUE" : "";
     return encoded;
   };
-  auto most = trees.Action(3, "card keep " + encode(UiTrees::kActionPayload), kStart);
+  auto most = trees.Action(
+      3, Read<reports::ActionReport>("card keep " + encode(rules::kUiPressEventPayloadMax)),
+      kStart);
   ASSERT_TRUE(most) << most.error();
-  EXPECT_EQ(most->payload(), std::string(UiTrees::kActionPayload, 'A'));
-  EXPECT_FALSE(trees.Action(3, "card keep " + encode(UiTrees::kActionPayload + 1), kStart));
-  EXPECT_FALSE(trees.Action(3, "card keep " + encode(3000), kStart));
-  EXPECT_FALSE(trees.Action(3, "card keep _w", kStart));
+  EXPECT_EQ(most->payload(), std::string(rules::kUiPressEventPayloadMax, 'A'));
+  EXPECT_FALSE(trees.Action(
+      3, Read<reports::ActionReport>("card keep " + encode(rules::kUiPressEventPayloadMax + 1)),
+      kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card keep " + encode(3000)), kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card keep _w"), kStart));
 }
 
 TEST(UiTrees, KeepsEachPlayersLayoutPressesToAPace) {
@@ -634,29 +657,29 @@ TEST(UiTrees, KeepsEachPlayersLayoutPressesToAPace) {
 
   // A burst passes and the next press at once is refused, for that player only.
   for (int i = 0; i < static_cast<int>(UiTrees::kActionBurst); ++i) {
-    EXPECT_TRUE(trees.Action(3, "card watch", kStart)) << i;
+    EXPECT_TRUE(trees.Action(3, Read<reports::ActionReport>("card watch"), kStart)) << i;
   }
-  EXPECT_FALSE(trees.Action(3, "card watch", kStart));
-  EXPECT_TRUE(trees.Action(4, "card watch", kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card watch"), kStart));
+  EXPECT_TRUE(trees.Action(4, Read<reports::ActionReport>("card watch"), kStart));
 
   // A quarter second later one more press passes.
   const auto later = kStart + std::chrono::milliseconds(250);
-  EXPECT_TRUE(trees.Action(3, "card watch", later));
-  EXPECT_FALSE(trees.Action(3, "card watch", later));
+  EXPECT_TRUE(trees.Action(3, Read<reports::ActionReport>("card watch"), later));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card watch"), later));
 }
 
 TEST(UiTrees, TakesNoLayoutPressOnceTheModStops) {
   // A stopping mod clears every tree, so its layouts' presses go nowhere.
   UiTrees trees;
   ASSERT_TRUE(trees.Apply(3, ShowLayout("card")));
-  ASSERT_TRUE(trees.Action(3, "card close", kStart));
+  ASSERT_TRUE(trees.Action(3, Read<reports::ActionReport>("card close"), kStart));
   EXPECT_EQ(trees.Clear(), std::vector<int32_t>{3});
-  EXPECT_FALSE(trees.Action(3, "card close", kStart));
+  EXPECT_FALSE(trees.Action(3, Read<reports::ActionReport>("card close"), kStart));
 
   // A player who leaves takes their layout's presses with them.
   ASSERT_TRUE(trees.Apply(5, ShowLayout("card")));
   EXPECT_TRUE(trees.Drop(5));
-  EXPECT_FALSE(trees.Action(5, "card close", kStart));
+  EXPECT_FALSE(trees.Action(5, Read<reports::ActionReport>("card close"), kStart));
 }
 
 // DocumentTree places an enabled form below the root and an ordinary short entry beside it.
@@ -714,10 +737,10 @@ TEST(UiTrees, DeliversOneWholeDocumentToItsCurrentPlayerAndMod) {
     return trees.Document(3, "form", prefix + std::string(frame), documents, kStart);
   };
   std::string text;
-  while (text.size() + 8 <= modlock::wasm::UiDocuments::kLimit) {
+  while (text.size() + 8 <= rules::kNodeDocumentTextMax) {
     text += "雪🙂\n";
   }
-  ASSERT_EQ(text.size(), modlock::wasm::UiDocuments::kLimit);
+  ASSERT_EQ(text.size(), rules::kNodeDocumentTextMax);
   EXPECT_FALSE(submit("b:" + std::to_string(text.size())));
   EXPECT_FALSE(trees.Document(4, "form", prefix + "e", documents, kStart));
   EXPECT_FALSE(other.Document(3, "form", prefix + "e", documents, kStart));
@@ -840,7 +863,7 @@ TEST(UiTrees, BoundsAndValidatesDocumentNodesWithoutWideningLabels) {
   label.mutable_set(0)->set_text(std::string(2000, 'x'));
   EXPECT_FALSE(trees.Apply(3, label));
   auto output = Set("export", modlock::wasm::ui::KIND_DOCUMENT_OUTPUT);
-  output.mutable_set(0)->set_document_text(std::string(modlock::wasm::UiDocuments::kLimit, 'x'));
+  output.mutable_set(0)->set_document_text(std::string(rules::kNodeDocumentTextMax, 'x'));
   ASSERT_TRUE(trees.Apply(3, output));
   output.mutable_set(0)->mutable_document_text()->push_back('x');
   EXPECT_FALSE(trees.Apply(3, output));
@@ -915,16 +938,16 @@ TEST(UiTrees, ChecksAListsTemplateAndRows) {
   AddRows(fields, 0, 1, 1, 1, 17);
   EXPECT_FALSE(trees.Apply(3, fields));
 
-  // The window fits the list: at most kMaxWindow rows, ending by the total,
-  // which is at most kMaxRows, with the focused row inside the list.
+  // The window fits the list: at most 256 rows, ending by the total,
+  // which is at most 20000, with the focused row inside the list.
   auto wide = ShowList();
-  AddRows(wide, 0, UiTrees::kMaxWindow + 1, 1000);
+  AddRows(wide, 0, rules::kListRowsCount + 1, 1000);
   EXPECT_FALSE(trees.Apply(3, wide));
   auto past = ShowList();
   AddRows(past, 10, 5, 12);
   EXPECT_FALSE(trees.Apply(3, past));
   auto huge = ShowList();
-  AddRows(huge, 0, 1, UiTrees::kMaxRows + 1);
+  AddRows(huge, 0, 1, rules::kListTotalMost + 1);
   EXPECT_FALSE(trees.Apply(3, huge));
   auto focused = ShowList();
   AddRows(focused, 0, 1, 5);
@@ -957,17 +980,17 @@ TEST(UiTrees, BoundsTheWindowsOfATreeTogether) {
   // two such windows are past the 2 MiB limit.
   UiTrees trees;
   auto first = ShowList();
-  AddRows(first, 0, UiTrees::kMaxWindow, 20000, 1000, 5);
+  AddRows(first, 0, rules::kListRowsCount, 20000, 1000, 5);
   ASSERT_TRUE(trees.Apply(3, first));
   auto second = ShowList();
   second.set_reset(false);
   second.mutable_set(0)->set_id("more");
-  AddRows(second, 0, UiTrees::kMaxWindow, 20000, 1000, 5);
+  AddRows(second, 0, rules::kListRowsCount, 20000, 1000, 5);
   EXPECT_FALSE(trees.Apply(3, second));
 
   // The refused change left the tree as it was, so a small second list fits.
-  ASSERT_TRUE(trees.Window(3, "scores 0 50"));
-  EXPECT_FALSE(trees.Window(3, "more 0 50"));
+  ASSERT_TRUE(trees.Window(3, Read<reports::WindowReport>("scores 0 50")));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("more 0 50")));
   auto small = ShowList();
   small.set_reset(false);
   small.mutable_set(0)->set_id("more");
@@ -976,22 +999,22 @@ TEST(UiTrees, BoundsTheWindowsOfATreeTogether) {
 }
 
 TEST(UiTrees, TakesAWindowOnlyForAListTheTreeShows) {
-  // A window names a shown list, its first row and at most kMaxWindow rows.
+  // A window names a shown list, its first row and at most 256 rows.
   UiTrees trees;
-  EXPECT_FALSE(trees.Window(3, "scores 0 50"));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores 0 50")));
   ASSERT_TRUE(trees.Apply(3, ShowList()));
-  auto window = trees.Window(3, "scores 120 64");
+  auto window = trees.Window(3, Read<reports::WindowReport>("scores 120 64"));
   ASSERT_TRUE(window) << window.error();
   EXPECT_EQ(window->player(), 3);
   EXPECT_EQ(window->node(), "scores");
   EXPECT_EQ(window->first(), 120u);
   EXPECT_EQ(window->count(), 64u);
-  EXPECT_FALSE(trees.Window(3, "scores 0 257"));
-  EXPECT_FALSE(trees.Window(3, "scores -1 5"));
-  EXPECT_FALSE(trees.Window(3, "scores 5"));
-  EXPECT_FALSE(trees.Window(4, "scores 0 5"));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores 0 257")));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores -1 5")));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores 5")));
+  EXPECT_FALSE(trees.Window(4, Read<reports::WindowReport>("scores 0 5")));
   ASSERT_TRUE(trees.Apply(3, Set("scores", modlock::wasm::ui::KIND_LABEL, true)));
-  EXPECT_FALSE(trees.Window(3, "scores 0 5"));
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores 0 5")));
 }
 
 TEST(UiTrees, TakesTheFocusAndChosenRowOfAList) {
@@ -1000,15 +1023,15 @@ TEST(UiTrees, TakesTheFocusAndChosenRowOfAList) {
   auto shown = ShowList();
   AddRows(shown, 0, 2, 2);
   ASSERT_TRUE(trees.Apply(3, shown));
-  auto window = trees.Window(3, "scores 0 50 cm93MQ");
+  auto window = trees.Window(3, Read<reports::WindowReport>("scores 0 50 cm93MQ"));
   ASSERT_TRUE(window) << window.error();
   EXPECT_EQ(window->focus(), "row1");
-  EXPECT_EQ(trees.Window(3, "scores 0 50")->focus(), "");
-  EXPECT_FALSE(trees.Window(3, "scores 0 50 !"));
-  EXPECT_FALSE(trees.Window(
-      3,
-      "scores 0 50 "
-      "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s"));
+  EXPECT_EQ(trees.Window(3, Read<reports::WindowReport>("scores 0 50"))->focus(), "");
+  EXPECT_FALSE(trees.Window(3, Read<reports::WindowReport>("scores 0 50 !")));
+  EXPECT_FALSE(
+      trees.Window(3, Read<reports::WindowReport>("scores 0 50 "
+                                                  "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tr"
+                                                  "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2s")));
 
   // A chosen row must be one the list holds.
   auto chosen = trees.Input(3, "scores", "row:cm93MQ");

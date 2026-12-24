@@ -9,6 +9,7 @@
 #include "src/wasm/wasm.pb.h"
 #include "try.h"
 #include "wasm/core/locales.h"
+#include "wasm/reports.gen.h"
 #include "wasm/runtime/mods.h"
 #include "wasm/ui/ui.h"
 
@@ -52,16 +53,19 @@ class UiSession {
   void Clear();
 
  private:
-  // Each of these delivers one thing the player did, from the rest of its
-  // command's line, or says why the mod's interface could not have sent it.
-  Result<> Press(int32_t slot, std::string_view node);
-  Result<> Input(int32_t slot, std::string_view line);
-  Result<> Action(int32_t slot, std::string_view line);
+  // Deliver tells the mod what a report says the player did, or returns why the
+  // mod's interface could not have sent it.
+  Result<> Deliver(int32_t slot, const reports::PressReport& report);
+  Result<> Deliver(int32_t slot, const reports::ActionReport& report);
+  Result<> Deliver(int32_t slot, const reports::InputReport& report);
+  Result<> Deliver(int32_t slot, const reports::WindowReport& report);
+  Result<> Deliver(int32_t slot, const reports::GameActionReport& report);
+  Result<> Deliver(int32_t slot, const reports::OverlayReport& report);
+  Result<> Deliver(int32_t slot, const reports::PlacementReport& report);
 
-  // Deliver reads the line with Read and sends the event it describes with
-  // Send.
-  template <auto Read, auto Send>
-  Result<> Deliver(int32_t slot, std::string_view line);
+  // Send calls the mod's handler with the event, or passes on why there is none.
+  template <typename Event, typename Handler>
+  Result<> Send(const Result<Event>& event, Handler handler);
 
   // Show passes change on to the observers, which draw it.
   void Show(int32_t slot, const ui::Change& change) {

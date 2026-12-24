@@ -16,8 +16,8 @@
 #include "wasm/core/services.h"
 #include "wasm/core/text_values.h"
 #include "wasm/core/values.h"
+#include "wasm/rules.gen.h"
 #include "wasm/world/entity_fields.h"
-#include "wasm/world/entity_rules.h"
 
 namespace modlock::wasm {
 
@@ -72,7 +72,7 @@ Result<std::vector<gameinterop::EntityKeyValue>> KeyValues(
   for (const auto& pair : pairs) {
     // Refuse a key that names a console line or a script, then convert the
     // pair's value.
-    if (auto refused = RefuseKeyValue(pair.key()); !refused.empty()) {
+    if (auto refused = rules::RefuseKeyValue(pair.key()); !refused.empty()) {
       return std::unexpected(std::move(refused));
     }
     auto value = Value(pair.value());
@@ -313,7 +313,7 @@ gameinterop::WorldEntities::Prepare World::WriteBeforeSpawn(
 Result<entities::EntityResponse> World::CreateEntity(const entities::EntityOptions& request) {
   // Refuse a class that runs console lines, then resolve the world and the
   // requested key values.
-  if (auto refused = RefuseEntityClass(request.designer_name()); !refused.empty()) {
+  if (auto refused = rules::RefuseEntityClass(request.designer_name()); !refused.empty()) {
     return std::unexpected(std::move(refused));
   }
   MODLOCK_CHECK(Entities());
@@ -378,11 +378,12 @@ Result<bool> World::FireInput(uint32_t entity, const std::string& input,
   // Refuse an input that rewires an entity or runs a script, and any input to
   // a live entity whose class runs console lines, such as one a map placed.
   // An entity that is gone is left to the world, which reports it so.
-  if (auto refused = RefuseInput(input); !refused.empty()) {
+  if (auto refused = rules::RefuseInput(input); !refused.empty()) {
     return std::unexpected(std::move(refused));
   }
   if (auto target = LiveEntity(entity)) {
-    if (auto refused = RefuseEntityClass(gameinterop::DesignerName(*target)); !refused.empty()) {
+    if (auto refused = rules::RefuseEntityClass(gameinterop::DesignerName(*target));
+        !refused.empty()) {
       return std::unexpected(std::move(refused));
     }
   }
@@ -450,7 +451,7 @@ Result<> World::ShowEntityToAll(const entities::EntityRequest& request) {
 
 Result<npcs::NpcResponse> World::SpawnNpc(const npcs::NpcOptions& request) {
   // Refuse a class that runs console lines, then resolve the world.
-  if (auto refused = RefuseEntityClass(request.class_name()); !refused.empty()) {
+  if (auto refused = rules::RefuseEntityClass(request.class_name()); !refused.empty()) {
     return std::unexpected(std::move(refused));
   }
   MODLOCK_TRY(world, Entities());

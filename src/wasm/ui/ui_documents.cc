@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "wasm/rules.gen.h"
 #include "wasm/ui/ui_text.h"
 
 namespace modlock::wasm {
@@ -39,7 +40,7 @@ DocumentResult UiDocuments::Take(int32_t slot, uint64_t control, uint64_t& last,
       return std::nullopt;
     }
     last = *serial;
-    if (*total > kLimit) {
+    if (*total > rules::kDocumentDeliveredTextMax) {
       return std::unexpected(ui::DOCUMENT_FAILURE_TOO_LARGE);
     }
     const auto until = now + kDeadline + std::chrono::milliseconds(*total * 1000 / kBytesPerSecond);

@@ -342,6 +342,7 @@ TEST(WasmInstance, PythonModAnswersEvents) {
   start.set_source(Zip({
       {"main.py", Text(HELLO_PYTHON_MAIN)},
       {"modlock/__init__.py", Text(library + "/__init__.py")},
+      {"modlock/hero_table.py", Text(library + "/hero_table.py")},
       {"modlock/heroes.py", Text(library + "/heroes.py")},
       {"modlock/wire.py", Text(library + "/wire.py")},
   }));
@@ -495,6 +496,7 @@ modlock.call_service_later("example.drills.v1", "List", b"map", ended(7), 2.5)
 modlock.call_service_later("example.drills.v1", "Get", b"", ended(8))
 )"},
       {"modlock/__init__.py", Text(library + "/__init__.py")},
+      {"modlock/hero_table.py", Text(library + "/hero_table.py")},
       {"modlock/heroes.py", Text(library + "/heroes.py")},
       {"modlock/wire.py", Text(library + "/wire.py")},
   }));

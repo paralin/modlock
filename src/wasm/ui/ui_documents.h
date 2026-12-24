@@ -23,7 +23,6 @@ using DocumentResult = std::optional<std::expected<std::string, ui::DocumentFail
 class UiDocuments {
  public:
   using Clock = std::chrono::steady_clock;
-  static constexpr size_t kLimit = 262144;
 
   // kDeadline and kBytesPerSecond bound a transfer's life: a fixed start-up
   // allowance and the renderer's pace of four 180-byte frames every 50 ms,

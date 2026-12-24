@@ -22,7 +22,7 @@
 #include "modlock/gameinterop/virtual_slots.h"
 #include "try.h"
 #include "wasm/core/text_values.h"
-#include "wasm/world/entity_rules.h"
+#include "wasm/rules.gen.h"
 
 namespace modlock::wasm {
 namespace {
@@ -512,7 +512,7 @@ std::string WriteTextField(unsigned char* definition, const Place& place, std::s
   if (place.type.empty()) {
     return "not a text field";
   }
-  if (auto refused = RefuseField(place.leaf); !refused.empty()) {
+  if (auto refused = rules::RefuseField(place.leaf); !refused.empty()) {
     return refused;
   }
   auto* storage = Locate(definition, place);

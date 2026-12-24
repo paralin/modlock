@@ -8,6 +8,7 @@
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "wasm/core/locales.h"
+#include "wasm/reports.gen.h"
 #include "wasm/runtime/wasm_plugin.h"
 
 // The events that reach the mod, and the players they come from.
@@ -120,10 +121,9 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
 
   // The player's game reports its language, "modlocklang <tag>", which applies
   // to the player across every running mod.
-  constexpr std::string_view kLanguage = "modlocklang ";
-  if (line.starts_with(kLanguage)) {
+  if (const auto report = reports::ReadLanguage(line)) {
     auto& host = mod_.host;
-    const auto tag = NormalizeLocale(std::string_view(line).substr(kLanguage.size()));
+    const auto tag = NormalizeLocale(report->tag);
     if (!tag.empty() && host.Language(slot) != tag) {
       host.languages[slot] = tag;
       ++host.languages_revision;
