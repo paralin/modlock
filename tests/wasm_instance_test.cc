@@ -102,28 +102,26 @@ Message Parse(const std::string& bytes) {
   return message;
 }
 
-TEST(WasmInstance, GoModAnswersEvents) {
-  // Load the Go example.
-  Runtime runtime;
-  Recorder recorder;
-  auto instance = Instance::Load(runtime, ReadFile(HELLO_GO_WASM), Limits{}, recorder.Answer());
-  ASSERT_TRUE(instance) << instance.error();
-
+// ExpectHello starts an example mod with start and checks that it registers a
+// frame handler, claims only its hello command, and greets the player with
+// greeting on the next frame. recorder answers the instance's host calls.
+void ExpectHello(Instance& instance, const Recorder& recorder, const StartEvent& start,
+                 std::string_view greeting) {
   // Start asks for frames because the mod registered a frame handler.
-  auto started = (*instance)->Deliver(Event("Start", StartEvent{}));
+  auto started = instance.Deliver(Event("Start", start));
   ASSERT_TRUE(started) << started.error();
   ASSERT_EQ(started->error(), "");
   EXPECT_TRUE(Parse<StartResult>(started->response()).frames());
 
   // The hello command is claimed at once, and its handler waits for the next
   // frame.
-  auto hello = (*instance)->Deliver(Command(3, "hello  there"));
+  auto hello = instance.Deliver(Command(3, "hello  there"));
   ASSERT_TRUE(hello) << hello.error();
   EXPECT_TRUE(Parse<CommandResult>(hello->response()).claimed());
   EXPECT_TRUE(recorder.calls.empty());
 
   // Other commands pass through to the game.
-  auto other = (*instance)->Deliver(Command(3, "say hi"));
+  auto other = instance.Deliver(Command(3, "say hi"));
   ASSERT_TRUE(other) << other.error();
   EXPECT_FALSE(Parse<CommandResult>(other->response()).claimed());
 
@@ -131,19 +129,30 @@ TEST(WasmInstance, GoModAnswersEvents) {
   FrameEvent tick;
   tick.set_tick(7);
   const auto frame = Event("Frame", tick);
-  ASSERT_TRUE((*instance)->Deliver(frame));
+  ASSERT_TRUE(instance.Deliver(frame));
 
   // A second frame does not greet again.
-  ASSERT_TRUE((*instance)->Deliver(frame));
+  ASSERT_TRUE(instance.Deliver(frame));
 
   // The greeting is a chat, then a log line.
   ASSERT_EQ(recorder.calls.size(), 2);
   EXPECT_EQ(recorder.calls[0].method(), "Chat");
   const auto chat = Parse<ChatRequest>(recorder.calls[0].request());
   EXPECT_EQ(chat.player(), 3);
-  EXPECT_EQ(chat.text(), "Hello from Go!");
+  EXPECT_EQ(chat.text(), greeting);
   EXPECT_EQ(recorder.calls[1].method(), "Log");
   EXPECT_EQ(Parse<LogRequest>(recorder.calls[1].request()).message(), "first frame at tick 7");
+}
+
+TEST(WasmInstance, GoModAnswersEvents) {
+  // Load the Go example.
+  Runtime runtime;
+  Recorder recorder;
+  auto instance = Instance::Load(runtime, ReadFile(HELLO_GO_WASM), Limits{}, recorder.Answer());
+  ASSERT_TRUE(instance) << instance.error();
+
+  // It greets the player who asks for it.
+  ExpectHello(**instance, recorder, StartEvent{}, "Hello from Go!");
 }
 
 TEST(WasmInstance, LuauModAnswersEvents) {
@@ -153,8 +162,7 @@ TEST(WasmInstance, LuauModAnswersEvents) {
   auto instance = Instance::Load(runtime, ReadFile(LUAU_WASM), Limits{}, recorder.Answer());
   ASSERT_TRUE(instance) << instance.error();
 
-  // Start runs the example with the library and asks for frames because the
-  // mod registered a frame handler.
+  // Run the example with the library.
   const std::string library = LUAU_LIBRARY;
   StartEvent start;
   start.set_source(Zip({
@@ -162,40 +170,7 @@ TEST(WasmInstance, LuauModAnswersEvents) {
       {"@modlock/init.luau", Text(library + "/init.luau")},
       {"@modlock/wire.luau", Text(library + "/wire.luau")},
   }));
-  auto started = (*instance)->Deliver(Event("Start", start));
-  ASSERT_TRUE(started) << started.error();
-  ASSERT_EQ(started->error(), "");
-  EXPECT_TRUE(Parse<StartResult>(started->response()).frames());
-
-  // The hello command is claimed at once, and its handler waits for the next
-  // frame.
-  auto hello = (*instance)->Deliver(Command(3, "hello  there"));
-  ASSERT_TRUE(hello) << hello.error();
-  EXPECT_TRUE(Parse<CommandResult>(hello->response()).claimed());
-  EXPECT_TRUE(recorder.calls.empty());
-
-  // Other commands pass through to the game.
-  auto other = (*instance)->Deliver(Command(3, "say hi"));
-  ASSERT_TRUE(other) << other.error();
-  EXPECT_FALSE(Parse<CommandResult>(other->response()).claimed());
-
-  // The first frame greets the player, and is logged once.
-  FrameEvent tick;
-  tick.set_tick(7);
-  const auto frame = Event("Frame", tick);
-  ASSERT_TRUE((*instance)->Deliver(frame));
-
-  // A second frame does not greet again.
-  ASSERT_TRUE((*instance)->Deliver(frame));
-
-  // The greeting is a chat, then a log line.
-  ASSERT_EQ(recorder.calls.size(), 2);
-  EXPECT_EQ(recorder.calls[0].method(), "Chat");
-  const auto chat = Parse<ChatRequest>(recorder.calls[0].request());
-  EXPECT_EQ(chat.player(), 3);
-  EXPECT_EQ(chat.text(), "Hello from Luau!");
-  EXPECT_EQ(recorder.calls[1].method(), "Log");
-  EXPECT_EQ(Parse<LogRequest>(recorder.calls[1].request()).message(), "first frame at tick 7");
+  ExpectHello(**instance, recorder, start, "Hello from Luau!");
 }
 
 TEST(WasmInstance, LuauEntityClassesReadAndWriteThroughTheDeclaringClass) {
@@ -265,8 +240,7 @@ TEST(WasmInstance, PythonModAnswersEvents) {
   auto instance = Instance::Load(runtime, ReadFile(PYTHON_WASM), Limits{}, recorder.Answer());
   ASSERT_TRUE(instance) << instance.error();
 
-  // Start runs the example with the library and asks for frames because the
-  // mod registered a frame handler.
+  // Run the example with the library.
   const std::string library = PYTHON_LIBRARY;
   StartEvent start;
   start.set_source(Zip({
@@ -275,40 +249,7 @@ TEST(WasmInstance, PythonModAnswersEvents) {
       {"modlock/heroes.py", Text(library + "/heroes.py")},
       {"modlock/wire.py", Text(library + "/wire.py")},
   }));
-  auto started = (*instance)->Deliver(Event("Start", start));
-  ASSERT_TRUE(started) << started.error();
-  ASSERT_EQ(started->error(), "");
-  EXPECT_TRUE(Parse<StartResult>(started->response()).frames());
-
-  // The hello command is claimed at once, and its handler waits for the next
-  // frame.
-  auto hello = (*instance)->Deliver(Command(3, "hello  there"));
-  ASSERT_TRUE(hello) << hello.error();
-  EXPECT_TRUE(Parse<CommandResult>(hello->response()).claimed());
-  EXPECT_TRUE(recorder.calls.empty());
-
-  // Other commands pass through to the game.
-  auto other = (*instance)->Deliver(Command(3, "say hi"));
-  ASSERT_TRUE(other) << other.error();
-  EXPECT_FALSE(Parse<CommandResult>(other->response()).claimed());
-
-  // The first frame greets the player, and is logged once.
-  FrameEvent tick;
-  tick.set_tick(7);
-  const auto frame = Event("Frame", tick);
-  ASSERT_TRUE((*instance)->Deliver(frame));
-
-  // A second frame does not greet again.
-  ASSERT_TRUE((*instance)->Deliver(frame));
-
-  // The greeting is a chat, then a log line.
-  ASSERT_EQ(recorder.calls.size(), 2);
-  EXPECT_EQ(recorder.calls[0].method(), "Chat");
-  const auto chat = Parse<ChatRequest>(recorder.calls[0].request());
-  EXPECT_EQ(chat.player(), 3);
-  EXPECT_EQ(chat.text(), "Hello from Python!");
-  EXPECT_EQ(recorder.calls[1].method(), "Log");
-  EXPECT_EQ(Parse<LogRequest>(recorder.calls[1].request()).message(), "first frame at tick 7");
+  ExpectHello(**instance, recorder, start, "Hello from Python!");
 }
 
 // LaterCalls answers each StartServiceCall with the next number from 7, and
