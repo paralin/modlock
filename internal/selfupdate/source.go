@@ -113,13 +113,11 @@ func Build(ctx context.Context, exe string, output io.Writer) (string, error) {
 		return "", err
 	}
 
-	// Build the library the command line embeds, then the command line,
-	// beside exe so the swap stays within one filesystem.
+	// Build the library the command line embeds, then the command line.
 	if err := run("go", "run", "./cmd/modlock-library"); err != nil {
 		return "", err
 	}
-	ext := filepath.Ext(exe)
-	staged := filepath.Join(filepath.Dir(exe), "."+strings.TrimSuffix(filepath.Base(exe), ext)+".update"+ext)
+	staged := stagedFile(exe)
 	defer os.Remove(staged)
 	if err := run("go", "build", "-trimpath", "-ldflags", "-X main.Version="+version, "-o", staged, "./cmd/modlock"); err != nil {
 		return "", err

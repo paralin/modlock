@@ -72,10 +72,13 @@ func Asset() string {
 // Executable returns the file of the running command line, through any
 // symbolic link that names it.
 func Executable() (string, error) {
+	// Find the file the system started.
 	exe, err := os.Executable()
 	if err != nil {
 		return "", errors.Wrap(err, "find the modlock executable")
 	}
+
+	// Follow the links to the file an update replaces.
 	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		return "", errors.Wrap(err, "find the modlock executable")
@@ -84,10 +87,11 @@ func Executable() (string, error) {
 }
 
 // Install replaces the executable at exe with the command line of version, a
-// release or a build of master. It downloads the new file beside exe, runs it once to check
-// that it starts and names version, and only then renames it into place, so
-// a failed or interrupted update leaves the old command line working. An
-// error wrapping fs.ErrPermission means exe's directory is not writable.
+// release or a build of master. It downloads the new file beside exe, runs it
+// once to check that it starts and names version, and only then renames it
+// into place, so a failed or interrupted update leaves the old command line
+// working. An error wrapping fs.ErrPermission means exe's directory is not
+// writable.
 func Install(ctx context.Context, version, exe string) error {
 	// Keep the old file's permissions.
 	mode := fs.FileMode(0o755)
@@ -95,10 +99,8 @@ func Install(ctx context.Context, version, exe string) error {
 		mode = info.Mode().Perm() | 0o100
 	}
 
-	// Download the release's file beside exe, which keeps the rename within
-	// one filesystem. It keeps exe's extension, which Windows runs it by.
-	ext := filepath.Ext(exe)
-	staged := filepath.Join(filepath.Dir(exe), "."+strings.TrimSuffix(filepath.Base(exe), ext)+".update"+ext)
+	// Download the release's file beside exe.
+	staged := stagedFile(exe)
 	defer os.Remove(staged)
 	if err := fetch.ReleaseFile(ctx, version, Asset(), staged); err != nil {
 		return err
@@ -121,6 +123,14 @@ func Install(ctx context.Context, version, exe string) error {
 		return errors.Errorf("the downloaded %s reports %q, not %s", Asset(), strings.TrimSpace(string(output)), version)
 	}
 	return swap(staged, exe)
+}
+
+// stagedFile names the file an update puts beside exe before it takes exe's
+// place, which keeps the rename within one filesystem. It keeps exe's
+// extension, which Windows runs it by.
+func stagedFile(exe string) string {
+	ext := filepath.Ext(exe)
+	return filepath.Join(filepath.Dir(exe), "."+strings.TrimSuffix(filepath.Base(exe), ext)+".update"+ext)
 }
 
 // swap renames staged over exe. Windows cannot replace a running executable,
