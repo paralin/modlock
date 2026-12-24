@@ -14,8 +14,8 @@
 // it stays until the layout loads again. A press reaches the mod only from a
 // panel the current draw binds to press.
 
-import type { Binding, Style } from '../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from './draw.js'
+import type { Binding, Style } from '../../../../src/wasm/ui/ui.pb.js'
+import type { Panel, Panorama } from '../../draw.js'
 
 /**
  * Looks turns what a binding sets into what a panel takes, as the drawing

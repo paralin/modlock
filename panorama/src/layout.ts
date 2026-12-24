@@ -40,7 +40,7 @@ import {
   layoutNodeAttribute,
   layoutUnloadingAttribute,
   routeAttribute,
-} from './data.js'
+} from './wire/data.js'
 
 /**
  * $ is the part of Panorama's script API this library calls. Declaring it here

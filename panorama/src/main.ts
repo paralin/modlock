@@ -6,15 +6,15 @@
 // command that sends it to the server.
 
 import { GameAction } from '../../src/wasm/ui/ui.pb.js'
-import { ClassAction, gameActionCommand, GameActions } from './actions.js'
-import { Bridge } from './bridge.js'
+import { ClassAction, gameActionCommand, GameActions } from './wire/actions.js'
+import { Bridge } from './wire/bridge.js'
 import { AddonLayouts, pressCommand } from './draw.js'
 import { StockGuard } from './guard.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
 import { Cursor, readScreenHud } from './hud.js'
 import { Interfaces } from './interfaces.js'
 import { LeaveButton } from './leave.js'
-import type { MenuHost } from './menu.js'
+import type { MenuHost } from './draw/menu.js'
 import { OverlayReader, stockOf } from './overlay.js'
 
 /**

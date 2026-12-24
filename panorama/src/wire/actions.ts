@@ -2,8 +2,8 @@
 // each phase of it to the mods whose roots follow it, and ends the press
 // itself when the player's input moves to a stock overlay.
 
-import { ActionPhase, GameAction } from '../../src/wasm/ui/ui.pb.js'
-import type { MenuHost } from './menu.js'
+import { ActionPhase, GameAction } from '../../../src/wasm/ui/ui.pb.js'
+import type { MenuHost } from '../draw/menu.js'
 
 /** Send runs the console command that reports one phase to mod. */
 export type Send = (mod: string, action: GameAction, phase: ActionPhase) => void

@@ -43,7 +43,7 @@ import {
   type Tree,
   type UiInputEvent,
 } from '../../src/wasm/ui/ui.pb.js'
-import { LayoutBindings } from './binding.js'
+import { LayoutBindings } from './draw/layout/binding.js'
 import {
   base64Url,
   isRouteName,
@@ -54,10 +54,10 @@ import {
   layoutUnloadingAttribute,
   routeAttribute,
   utf8,
-} from './data.js'
-import { Documents, type Form } from './document.js'
+} from './wire/data.js'
+import { Documents, type Form } from './draw/input/document.js'
 import { LabelClocks, type Ticking } from './draw/clock.js'
-import { encodeInput, InputControls, maxKey } from './draw/controls.js'
+import { encodeInput, InputControls, maxKey } from './draw/input/controls.js'
 import { SoundCues } from './draw/cues.js'
 import {
   type Control,
@@ -69,10 +69,10 @@ import {
   soundOf,
   styleOf,
 } from './draw/style.js'
-import { Lists, type Window } from './list.js'
-import { type MenuHost, Menus, type Surface } from './menu.js'
-import { RangeControl } from './range.js'
-import { Timelines } from './timeline.js'
+import { Lists, type Window } from './draw/list.js'
+import { type MenuHost, Menus, type Surface } from './draw/menu.js'
+import { RangeControl } from './draw/input/range.js'
+import { Timelines } from './draw/timeline.js'
 import { Voices } from './voice.js'
 
 export { clockText } from './draw/clock.js'
@@ -87,7 +87,7 @@ export {
   layoutUnloadingAttribute,
   maxActionPayload,
   routeAttribute,
-} from './data.js'
+} from './wire/data.js'
 
 /** Panel is the part of a game panel the drawing uses. */
 export interface Panel {

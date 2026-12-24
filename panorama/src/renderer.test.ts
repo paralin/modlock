@@ -8,8 +8,8 @@ import {
   Overlay,
   Screen,
 } from '../../src/wasm/ui/ui.pb.js'
-import { ClassAction, gameActionCommand, GameActions } from './actions.js'
-import { Bridge } from './bridge.js'
+import { ClassAction, gameActionCommand, GameActions } from './wire/actions.js'
+import { Bridge } from './wire/bridge.js'
 import {
   actionCommand,
   AddonLayouts,
@@ -48,9 +48,9 @@ import {
   maxPlacementLine,
   PlacementFollow,
   placementCommands,
-} from './placement.js'
+} from './wire/placement.js'
 import { decodeUtf8 } from './packed.js'
-import { Timelines } from './timeline.js'
+import { Timelines } from './draw/timeline.js'
 
 /** FakePanel records what the renderer does to one panel. */
 class FakePanel {

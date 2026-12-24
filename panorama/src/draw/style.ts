@@ -26,9 +26,9 @@ import {
   type Transition,
   Weight,
 } from '../../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from '../button.js'
-import { clamp, finite, trackRange } from '../number.js'
-import { rangeHandles, rangeLook } from '../range.js'
+import { buttonRest } from './button.js'
+import { clamp, finite, trackRange } from './number.js'
+import { rangeHandles, rangeLook } from './input/range.js'
 
 /** Control is the control an input draws, as its node names it. */
 export type Control = NonNullable<NonNullable<Node['input']>['case']>

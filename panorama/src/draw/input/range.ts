@@ -29,15 +29,15 @@ import {
   ActionPhase,
   type Range,
   type RangeEvent,
-} from '../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from './draw.js'
+} from '../../../../src/wasm/ui/ui.pb.js'
+import type { Panel, Panorama } from '../../draw.js'
 import {
   clamp,
   finite,
   trackFraction,
   trackRange,
   trackValue,
-} from './number.js'
+} from '../number.js'
 
 /** RangeHost is what a range needs from the drawing around it. */
 export interface RangeHost {

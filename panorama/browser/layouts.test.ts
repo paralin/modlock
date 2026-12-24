@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { actionCommand } from '../src/data.js'
+import { actionCommand } from '../src/wire/data.js'
 import {
   type Compile,
   fillPlaces,

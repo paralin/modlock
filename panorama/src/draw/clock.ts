@@ -7,7 +7,7 @@ import {
   type Node,
 } from '../../../src/wasm/ui/ui.pb.js'
 import type { Panel, Panorama } from '../draw.js'
-import { finite } from '../number.js'
+import { finite } from './number.js'
 
 /**
  * Ticking is a label's clock as the drawing runs it: key names the clock the

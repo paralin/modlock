@@ -7,7 +7,7 @@
 // keeps the boxes reported before, so each report carries the screen and the
 // HUD and the boxes that changed since the last.
 
-import type { Box, Measured } from './draw.js'
+import type { Box, Measured } from '../draw.js'
 
 /**
  * maxPlacementLine is the most characters of one report, so its console

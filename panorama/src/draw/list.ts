@@ -22,7 +22,7 @@ import {
   Overflow,
   type Row,
   type Style,
-} from '../../src/wasm/ui/ui.pb.js'
+} from '../../../src/wasm/ui/ui.pb.js'
 
 /** MAX_WINDOW is the most rows one window request asks the host for. */
 export const MAX_WINDOW = 256

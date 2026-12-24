@@ -6,11 +6,11 @@ import {
   ActionPhase,
   type Node,
   type Slider,
-} from '../../../src/wasm/ui/ui.pb.js'
-import { base64Url, utf8 } from '../data.js'
-import type { Change, InputValue, Panel, Panorama } from '../draw.js'
+} from '../../../../src/wasm/ui/ui.pb.js'
+import { base64Url, utf8 } from '../../wire/data.js'
+import type { Change, InputValue, Panel, Panorama } from '../../draw.js'
 import { clamp, finite, trackFraction, trackValue } from '../number.js'
-import { type Control, entryLook } from './style.js'
+import { type Control, entryLook } from '../style.js'
 
 /** maxKey is the most bytes a list row's key holds. */
 export const maxKey = 64

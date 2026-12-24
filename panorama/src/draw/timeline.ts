@@ -10,7 +10,7 @@ import {
   type Style,
   type Timeline,
   type TimelineStep,
-} from '../../src/wasm/ui/ui.pb.js'
+} from '../../../src/wasm/ui/ui.pb.js'
 
 /**
  * Look is what a timeline gives the nodes of one measure: classes and a style

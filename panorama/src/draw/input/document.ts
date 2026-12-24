@@ -2,11 +2,11 @@
 // take the same player-authenticated route as the short entry. The host
 // calls the mod only after the final line completes the whole document.
 
-import type { DocumentInput } from '../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from './button.js'
-import { base64Url, utf8 } from './data.js'
-import type { Panel, Panorama } from './draw.js'
-import type { MenuHost } from './menu.js'
+import type { DocumentInput } from '../../../../src/wasm/ui/ui.pb.js'
+import { buttonRest } from '../button.js'
+import { base64Url, utf8 } from '../../wire/data.js'
+import type { Panel, Panorama } from '../../draw.js'
+import type { MenuHost } from '../menu.js'
 
 /** maxDocument is the byte limit for input and output, including newlines. */
 export const maxDocument = 262144

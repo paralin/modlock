@@ -6,7 +6,7 @@
 // interfaces cannot forget one kind of report while the others keep working.
 
 import type { Overlay, Screen } from '../../src/wasm/ui/ui.pb.js'
-import { actionCommand } from './data.js'
+import { actionCommand } from './wire/data.js'
 import {
   Drawing,
   inputCommand,
@@ -18,9 +18,9 @@ import {
 } from './draw.js'
 import { readScreenHud } from './hud.js'
 import { languageCommand, normalizeLanguage } from './language.js'
-import type { MenuHost } from './menu.js'
+import type { MenuHost } from './draw/menu.js'
 import { overlayCommand, OverlayFollow } from './overlay.js'
-import { PlacementFollow } from './placement.js'
+import { PlacementFollow } from './wire/placement.js'
 
 /**
  * Command runs a console command line in the player's game, which the game

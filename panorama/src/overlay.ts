@@ -4,7 +4,7 @@
 
 import { Overlay } from '../../src/wasm/ui/ui.pb.js'
 import { CHAT_OPEN } from './draw.js'
-import type { MenuHost } from './menu.js'
+import type { MenuHost } from './draw/menu.js'
 
 /** overlayCommand is the console command that reports overlay to mod. */
 export function overlayCommand(mod: string, overlay: Overlay): string {

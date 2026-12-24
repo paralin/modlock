@@ -3,8 +3,8 @@
 // page from an https origin that reaches the controller and streams each
 // screen into its title in acknowledged parts.
 
-import { Screen } from '../../src/wasm/ui/ui.pb.js'
-import { unpackBytes } from './packed.js'
+import { Screen } from '../../../src/wasm/ui/ui.pb.js'
+import { unpackBytes } from '../packed.js'
 
 /**
  * titlePrefix marks a part of a packed screen in the state page's title:
