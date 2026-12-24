@@ -48,6 +48,9 @@ func AbilityDisplay(viewer mod.Player, rows ...AbilityRow) bool {
 	return lib.update(viewer, func(v *view) { v.display = slices.Clone(rows[:min(len(rows), maxDisplay)]) })
 }
 
+// maxDisplay is the most rows AbilityDisplay shows.
+const maxDisplay = 64
+
 // maxNameRunes is the longest player name a row carries: a Steam name is at
 // most 32 characters, within the host's 128 bytes.
 const maxNameRunes = 32

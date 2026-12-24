@@ -69,7 +69,7 @@ func (e Layout) key() string {
 }
 
 // draw fills the layout's node.
-func (e Layout) draw(l *layout, n *uipb.Node, _ string) {
+func (e Layout) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{class: e.Class, style: &e.Style, measure: e.Measure}
 	s.fill(n)
@@ -81,24 +81,24 @@ func (e Layout) draw(l *layout, n *uipb.Node, _ string) {
 	// node, and keep each press's handler.
 	bound := map[string]func(p mod.Player){}
 	for _, panel := range slices.Sorted(maps.Keys(e.Bindings)) {
-		b := e.Bindings[panel]
+		binding := e.Bindings[panel]
 		n.Bindings = append(n.Bindings, &uipb.Binding{
 			Panel:     panel,
-			Text:      b.Text,
-			Token:     optional(b.Token),
-			Variables: maps.Clone(b.Variables),
-			Visible:   b.Visible,
-			Classes:   classes(b.Class),
-			Style:     wireStyle(b.Style),
-			Image:     optional(b.Src),
-			Press:     b.OnPress != nil,
+			Text:      binding.Text,
+			Token:     optional(binding.Token),
+			Variables: maps.Clone(binding.Variables),
+			Visible:   binding.Visible,
+			Classes:   classes(binding.Class),
+			Style:     wireStyle(binding.Style),
+			Image:     optional(binding.Src),
+			Press:     binding.OnPress != nil,
 		})
-		if b.OnPress != nil {
-			bound[panel] = b.OnPress
+		if binding.OnPress != nil {
+			bound[panel] = binding.OnPress
 		}
 	}
 	if len(bound) != 0 {
-		l.record(n.Id, handlers{bound: bound})
+		b.record(n.Id, handlers{bound: bound})
 	}
 }
 

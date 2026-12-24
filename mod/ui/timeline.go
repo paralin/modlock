@@ -47,7 +47,7 @@ func PlayTimeline(p mod.Player, id string, t Timeline) bool {
 	return lib.playTimeline(p, id, t)
 }
 
-// playTimeline applies the request to this library instance.
+// playTimeline starts a new run of timeline id in the player's view.
 func (l *library) playTimeline(p mod.Player, id string, t Timeline) bool {
 	// Encode the run, numbered after every earlier one.
 	wire := &uipb.Timeline{Id: id, Run: l.nextRun}
@@ -68,8 +68,7 @@ func (l *library) playTimeline(p mod.Player, id string, t Timeline) bool {
 
 	// Replace the timeline of that id, or add it.
 	v := l.viewOf(p)
-	at := slices.IndexFunc(v.timelines, func(each *uipb.Timeline) bool { return each.Id == id })
-	if at < 0 {
+	if at := v.timeline(id); at < 0 {
 		v.timelines = append(v.timelines, wire)
 	} else {
 		v.timelines[at] = wire
@@ -80,14 +79,25 @@ func (l *library) playTimeline(p mod.Player, id string, t Timeline) bool {
 // CancelTimeline stops timeline id in player's interface, taking back its
 // looks and playing none of its sounds still to come.
 func CancelTimeline(p mod.Player, id string) bool {
-	// Find the presentation currently kept for this player.
-	v := lib.viewOf(p)
-	at := slices.IndexFunc(v.timelines, func(each *uipb.Timeline) bool { return each.Id == id })
+	return lib.cancelTimeline(p, id)
+}
+
+// cancelTimeline drops timeline id from the player's view. One the view does
+// not hold is cancelled already, and sends nothing.
+func (l *library) cancelTimeline(p mod.Player, id string) bool {
+	// Find the timeline the view holds.
+	v := l.viewOf(p)
+	at := v.timeline(id)
 	if at < 0 {
 		return true
 	}
 
-	// Remove the presentation and redraw the retained view.
+	// Drop it and redraw.
 	v.timelines = slices.Delete(v.timelines, at, at+1)
-	return lib.draw(v)
+	return l.draw(v)
+}
+
+// timeline returns the place of timeline id among the view's, or -1.
+func (v *view) timeline(id string) int {
+	return slices.IndexFunc(v.timelines, func(each *uipb.Timeline) bool { return each.Id == id })
 }

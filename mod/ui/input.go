@@ -59,14 +59,14 @@ func (e Entry) key() string {
 }
 
 // draw fills the entry's node.
-func (e Entry) draw(l *layout, n *uipb.Node, _ string) {
+func (e Entry) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
 	if e.OnChange != nil && !e.Disabled {
-		l.record(n.Id, handlers{text: e.OnChange})
+		b.record(n.Id, handlers{text: e.OnChange})
 	}
 	n.Input = &uipb.Node_TextEntry{TextEntry: &uipb.TextEntry{Text: e.Value, Placeholder: e.Placeholder, MaxLength: e.MaxLength}}
 }
@@ -119,14 +119,14 @@ func (e Dropdown) key() string {
 }
 
 // draw fills the dropdown's node.
-func (e Dropdown) draw(l *layout, n *uipb.Node, _ string) {
+func (e Dropdown) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
 	if e.OnChange != nil && !e.Disabled {
-		l.record(n.Id, handlers{choice: e.OnChange})
+		b.record(n.Id, handlers{choice: e.OnChange})
 	}
 	n.Input = &uipb.Node_Dropdown{Dropdown: &uipb.Dropdown{Options: slices.Clone(e.Options), Selected: uint32(max(0, e.Selected))}}
 }
@@ -186,14 +186,14 @@ func (e Slider) key() string {
 }
 
 // draw fills the slider's node.
-func (e Slider) draw(l *layout, n *uipb.Node, _ string) {
+func (e Slider) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
 	if !e.Disabled && (e.OnChange != nil || e.OnWheel != nil) {
-		l.record(n.Id, handlers{number: e.OnChange, wheel: e.OnWheel})
+		b.record(n.Id, handlers{number: e.OnChange, wheel: e.OnWheel})
 	}
 	n.Input = &uipb.Node_Slider{Slider: &uipb.Slider{
 		Value: e.Value,
@@ -252,14 +252,14 @@ func (e Toggle) key() string {
 }
 
 // draw fills the toggle's node.
-func (e Toggle) draw(l *layout, n *uipb.Node, _ string) {
+func (e Toggle) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
 	if e.OnChange != nil && !e.Disabled {
-		l.record(n.Id, handlers{on: e.OnChange})
+		b.record(n.Id, handlers{on: e.OnChange})
 	}
 	n.Text = e.Text
 	n.Input = &uipb.Node_Toggle{Toggle: &uipb.Toggle{On: e.On}}
@@ -342,14 +342,14 @@ func (e Range) key() string {
 }
 
 // draw fills the range's node.
-func (e Range) draw(l *layout, n *uipb.Node, _ string) {
+func (e Range) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_INPUT
 	n.Disabled = e.Disabled
 	if !e.Disabled && (e.OnChange != nil || e.OnHold != nil || e.OnMove != nil) {
-		l.record(n.Id, handlers{hold: e.hold})
+		b.record(n.Id, handlers{hold: e.hold})
 	}
 	handles := make([]*uipb.RangeHandle, len(e.Handles))
 	for i, h := range e.Handles {

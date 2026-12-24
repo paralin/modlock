@@ -13,7 +13,7 @@ type element interface {
 	Node
 	keyed
 	// draw fills n, the element's node at place at, and lays out its children.
-	draw(l *layout, n *uipb.Node, at string)
+	draw(b *builder, n *uipb.Node, at string)
 }
 
 // shared are the props every drawn element takes, as draw reads them.
@@ -125,12 +125,12 @@ func (e Panel) key() string {
 }
 
 // draw fills the panel's node and lays out its children.
-func (e Panel) draw(l *layout, n *uipb.Node, at string) {
+func (e Panel) draw(b *builder, n *uipb.Node, at string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
 	n.Kind = uipb.Kind_KIND_PANEL
-	n.Children = l.place(e.Children, at+"/", nil)
+	n.Children = b.place(e.Children, at+"/", nil)
 }
 
 // Button holds its children and calls OnPress with the player who pressed it.
@@ -183,7 +183,7 @@ func (e Button) key() string {
 }
 
 // draw fills the button's node.
-func (e Button) draw(l *layout, n *uipb.Node, at string) {
+func (e Button) draw(b *builder, n *uipb.Node, at string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
@@ -193,9 +193,9 @@ func (e Button) draw(l *layout, n *uipb.Node, at string) {
 
 	// A disabled button's press runs nothing, whoever sends it.
 	if e.OnPress != nil && !e.Disabled {
-		l.record(n.Id, handlers{press: e.OnPress})
+		b.record(n.Id, handlers{press: e.OnPress})
 	}
-	n.Children = l.place(e.Children, at+"/", nil)
+	n.Children = b.place(e.Children, at+"/", nil)
 }
 
 // Label shows text: Text, or the game's text for Token in the player's
@@ -247,7 +247,7 @@ func (e Label) key() string {
 }
 
 // draw fills the label's node.
-func (e Label) draw(_ *layout, n *uipb.Node, _ string) {
+func (e Label) draw(_ *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
@@ -320,7 +320,7 @@ func (e Image) key() string {
 }
 
 // draw fills the image's node.
-func (e Image) draw(_ *layout, n *uipb.Node, _ string) {
+func (e Image) draw(_ *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
@@ -370,7 +370,7 @@ func (e Avatar) key() string {
 }
 
 // draw fills the avatar's node.
-func (e Avatar) draw(_ *layout, n *uipb.Node, _ string) {
+func (e Avatar) draw(_ *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)
@@ -423,7 +423,7 @@ func (e Hero) key() string {
 }
 
 // draw fills the hero's node.
-func (e Hero) draw(_ *layout, n *uipb.Node, _ string) {
+func (e Hero) draw(_ *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the element's own.
 	s := shared{e.Class, &e.Style, e.Hover, e.Enter, e.Exit, e.Tooltip, e.Item, e.Ability, e.HoverSound, e.Cycle, e.Measure}
 	s.fill(n)

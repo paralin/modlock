@@ -20,7 +20,7 @@ func Hide(p mod.Player) bool {
 	return lib.hide(p)
 }
 
-// hide applies the request to this library instance.
+// hide forgets what the mod shows player and clears their screen.
 func (l *library) hide(p mod.Player) bool {
 	delete(l.views, p.Slot())
 	l.retained.invalidate(p.Slot())
@@ -90,7 +90,7 @@ func Sheet(path string) bool {
 	return lib.sheet(path)
 }
 
-// sheet applies the request to this library instance.
+// sheet adds the style sheet at path and redraws every interface with it.
 func (l *library) sheet(path string) bool {
 	// Refuse a path the renderer cannot load, and keep a sheet added before.
 	if !strings.HasSuffix(path, ".css") {
@@ -118,13 +118,18 @@ func (l *library) sheet(path string) bool {
 // is letters, digits, '_', '-' and '.'. A route with another name, or a value
 // that is not JSON, sends nothing and returns false.
 func Route(p mod.Player, name, value string) bool {
+	return lib.route(p, name, value)
+}
+
+// route stores, replaces or removes one route of the player's view.
+func (l *library) route(p mod.Player, name, value string) bool {
 	// Refuse a name no attribute can carry and a value that is not JSON.
 	if !plainName(name) || (value != "" && fastjson.Validate(value) != nil) {
 		return false
 	}
 
 	// Store the value in the route's place, or forget the route, and redraw.
-	v := lib.viewOf(p)
+	v := l.viewOf(p)
 	at := slices.IndexFunc(v.routes, func(r route) bool { return r.name == name })
 	switch {
 	case value == "" && at >= 0:
@@ -135,7 +140,7 @@ func Route(p mod.Player, name, value string) bool {
 	default:
 		v.routes = append(v.routes, route{name: name, data: value})
 	}
-	return lib.draw(v)
+	return l.draw(v)
 }
 
 // plainName reports whether name is letters, digits, '_', '-' and '.' alone.
@@ -161,7 +166,11 @@ func Sound(p mod.Player, sound string, seconds float32) bool {
 	return lib.sound(p, sound, seconds)
 }
 
-// sound applies the request to this library instance.
+// maxCues is how many sounds a view keeps, so a player whose screens come
+// slower than the mod plays sounds misses none of the last few.
+const maxCues = 8
+
+// sound adds a sound to the player's view, which plays it with the next draw.
 func (l *library) sound(p mod.Player, sound string, seconds float32) bool {
 	// Add the sound, keeping only the newest few.
 	v := l.viewOf(p)

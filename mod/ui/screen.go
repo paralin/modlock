@@ -80,9 +80,9 @@ func diff(previous *screen, next *screen) *uipb.Change {
 	return &uipb.Change{Reset_: previous == nil, Set: set, Removed: removed}
 }
 
-// layout holds one screen while place lays it out.
-type layout struct {
-	// previous is the screen the player holds, whose ids the layout keeps.
+// builder lays a tree of elements out as one screen.
+type builder struct {
+	// previous is the screen the player holds, whose ids the new one keeps.
 	previous *screen
 	// screen is the screen being laid out.
 	screen *screen
@@ -90,13 +90,13 @@ type layout struct {
 	windows map[string]listWindow
 }
 
-// newLayout builds a candidate against the previous accepted screen.
-func newLayout(previous *screen, windows map[string]listWindow) *layout {
+// newBuilder starts a screen that follows previous, or a first one without it.
+func newBuilder(previous *screen, windows map[string]listWindow) *builder {
 	next := 0
 	if previous != nil {
 		next = previous.next
 	}
-	return &layout{previous: previous, screen: newScreen(next), windows: windows}
+	return &builder{previous: previous, screen: newScreen(next), windows: windows}
 }
 
 // render lays root out as nodes, keeping the ids of elements that stayed in
@@ -105,11 +105,11 @@ func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sh
 	// The root is the full-screen panel the elements hang from, and it lists
 	// the parts of the game's HUD to hide, whether the cursor is free, the
 	// mod's sheets and its last sounds.
-	l := newLayout(previous, v.windows)
-	l.add(&uipb.Node{
+	b := newBuilder(previous, v.windows)
+	b.add(&uipb.Node{
 		Id:                "",
 		Kind:              uipb.Kind_KIND_PANEL,
-		Children:          l.place(root, "/", nil),
+		Children:          b.place(root, "/", nil),
 		HideHud:           slices.Clone(v.hud),
 		FreeCursor:        v.cursor,
 		FreeCursorAsks:    v.asks,
@@ -126,9 +126,9 @@ func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sh
 
 	// A route's id holds a colon, which no element's id does.
 	for _, r := range v.routes {
-		l.add(&uipb.Node{Id: "route:" + r.name, Kind: uipb.Kind_KIND_ROUTE, Route: r.name, Data: r.data})
+		b.add(&uipb.Node{Id: "route:" + r.name, Kind: uipb.Kind_KIND_ROUTE, Route: r.name, Data: r.data})
 	}
-	return l.finish()
+	return b.screen
 }
 
 // frame returns the frame a root is drawn in.
@@ -139,47 +139,43 @@ func frame(hud bool) uipb.Frame {
 	return uipb.Frame_FRAME_SCREEN
 }
 
-// record binds a node's callbacks to this candidate screen.
-func (l *layout) record(id string, h handlers) {
-	l.screen.handlers[id] = h
+// record keeps the handlers of the node with id.
+func (b *builder) record(id string, h handlers) {
+	b.screen.handlers[id] = h
 }
 
-// window returns the requested list window, or the initial window.
-func (l *layout) window(id string) listWindow {
-	if w, ok := l.windows[id]; ok {
+// window returns the window the player's screen asked for of the list with id,
+// or the one a list first shows.
+func (b *builder) window(id string) listWindow {
+	if w, ok := b.windows[id]; ok {
 		return w
 	}
 	return defaultWindow
 }
 
-// finish returns the completed screen, transferring ownership to the caller.
-func (l *layout) finish() *screen {
-	return l.screen
-}
-
-// add records a node.
-func (l *layout) add(n *uipb.Node) {
-	l.screen.nodes[n.Id] = n
-	l.screen.order = append(l.screen.order, n)
+// add puts a laid out node on the screen.
+func (b *builder) add(n *uipb.Node) {
+	b.screen.nodes[n.Id] = n
+	b.screen.order = append(b.screen.order, n)
 }
 
 // id returns the node id for the element at place.
-func (l *layout) id(place string) string {
+func (b *builder) id(place string) string {
 	// Keep the id the place had on the screen the player holds.
 	found, ok := "", false
-	if l.previous != nil {
-		found, ok = l.previous.ids[place]
+	if b.previous != nil {
+		found, ok = b.previous.ids[place]
 	}
 	if !ok {
-		found = strconv.FormatInt(int64(l.screen.next), 36)
-		l.screen.next++
+		found = strconv.FormatInt(int64(b.screen.next), 36)
+		b.screen.next++
 	}
-	l.screen.ids[place] = found
+	b.screen.ids[place] = found
 	return found
 }
 
 // place lays out child at place at and appends its nodes' ids to ids.
-func (l *layout) place(child Node, at string, ids []string) []string {
+func (b *builder) place(child Node, at string, ids []string) []string {
 	switch c := child.(type) {
 	case nil:
 		return ids
@@ -190,34 +186,20 @@ func (l *layout) place(child Node, at string, ids []string) []string {
 			if k, ok := item.(keyed); ok && k.key() != "" {
 				where = at + ",=" + k.key()
 			}
-			ids = l.place(item, where, ids)
+			ids = b.place(item, where, ids)
 		}
 		return ids
 	case Text:
-		n := &uipb.Node{Id: l.id(at), Kind: uipb.Kind_KIND_LABEL, Text: string(c)}
-		l.add(n)
+		n := &uipb.Node{Id: b.id(at), Kind: uipb.Kind_KIND_LABEL, Text: string(c)}
+		b.add(n)
 		return append(ids, n.Id)
 	case element:
-		n := &uipb.Node{Id: l.id(at)}
-		c.draw(l, n, at)
-		l.add(n)
+		n := &uipb.Node{Id: b.id(at)}
+		c.draw(b, n, at)
+		b.add(n)
 		return append(ids, n.Id)
 	}
 
 	// A component's nodes hang under its place.
-	return l.place(child.Render(), at+">", ids)
-}
-
-// template lays out one row and gives its root the template's empty id.
-func (l *layout) template(row Node) []*uipb.Node {
-	// A row template must have exactly one root.
-	ids := l.place(row, "", nil)
-	if len(ids) != 1 {
-		return nil
-	}
-
-	// The root is laid out after its children, so it is the last node.
-	order := l.screen.order
-	order[len(order)-1].Id = ""
-	return order
+	return b.place(child.Render(), at+">", ids)
 }

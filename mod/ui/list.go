@@ -147,7 +147,7 @@ func (e List) key() string {
 // the player's screen shows: the window moved back to end at the last row,
 // the list's total, the focused key with its place while the list holds it,
 // and the selected key only while the list holds it.
-func (e List) draw(l *layout, n *uipb.Node, _ string) {
+func (e List) draw(b *builder, n *uipb.Node, _ string) {
 	// Encode the props every element shares, then the template.
 	s := shared{class: e.Class, style: &e.Style, measure: e.Measure}
 	s.fill(n)
@@ -160,11 +160,11 @@ func (e List) draw(l *layout, n *uipb.Node, _ string) {
 	}
 	n.List = list
 	if e.OnChange != nil {
-		l.record(n.Id, handlers{row: e.OnChange})
+		b.record(n.Id, handlers{row: e.OnChange})
 	}
 
 	// Read the requested window and ordered rows.
-	window := l.window(n.Id)
+	window := b.window(n.Id)
 	var order []Row
 	var at map[string]int
 	if e.Rows != nil {
@@ -193,9 +193,18 @@ func (e List) draw(l *layout, n *uipb.Node, _ string) {
 }
 
 // template lays row out as a list's row template: its own nodes, the root
-// named "".
+// named "". A row that is not exactly one element has no template.
 func template(row Node) []*uipb.Node {
-	return newLayout(nil, nil).template(row)
+	// Lay the row out as a screen of its own.
+	b := newBuilder(nil, nil)
+	if len(b.place(row, "", nil)) != 1 {
+		return nil
+	}
+
+	// The root is laid out after its children, so it is the last node.
+	nodes := b.screen.order
+	nodes[len(nodes)-1].Id = ""
+	return nodes
 }
 
 // windowed draws the window of a list a player's screen asks for.

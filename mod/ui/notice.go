@@ -21,7 +21,10 @@ func ToastFor(p mod.Player, text string, seconds float64) bool {
 	return lib.toastFor(p, text, seconds)
 }
 
-// toastFor applies the request to this library instance.
+// maxNotices bounds the stack; a newer notice pushes out the oldest.
+const maxNotices = 4
+
+// toastFor adds a notice that expires seconds from now on the game clock.
 func (l *library) toastFor(p mod.Player, text string, seconds float64) bool {
 	// Add the notice, keeping only the newest few.
 	v := l.viewOf(p)

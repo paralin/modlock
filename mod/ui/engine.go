@@ -83,16 +83,6 @@ var lib = &library{
 	nextRun:     1,
 }
 
-const (
-	// maxCues is how many sounds the root keeps, so a player whose screens
-	// come slower than the mod plays sounds misses none of the last few.
-	maxCues = 8
-	// maxNotices bounds the stack; a newer notice pushes out the oldest.
-	maxNotices = 4
-	// maxDisplay bounds the rows AbilityDisplay shows.
-	maxDisplay = 64
-)
-
 // viewOf returns what the mod shows player, made empty on first use.
 func (l *library) viewOf(p mod.Player) *view {
 	v := l.views[p.Slot()]
@@ -110,7 +100,7 @@ func (l *library) update(p mod.Player, change func(v *view)) bool {
 	return l.draw(v)
 }
 
-// draw sends a view through the default retained-screen component.
+// draw sends the player what changed in their view.
 func (l *library) draw(v *view) bool {
 	return l.retained.draw(v, l.sheets)
 }

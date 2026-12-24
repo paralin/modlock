@@ -120,9 +120,9 @@ func TestListDrawsTheWindowTheScreenAsks(t *testing.T) {
 	if w := v.windows[id]; w.first != 500 || w.count != maxWindow {
 		t.Fatalf("window = %+v", w)
 	}
-	l := newLayout(nil, v.windows)
+	b := newBuilder(nil, v.windows)
 	n := &uipb.Node{Id: id}
-	v.root.(List).draw(l, n, "")
+	v.root.(List).draw(b, n, "")
 	if n.GetList().GetFirst() != 500 || len(n.GetList().GetRows()) != maxWindow {
 		t.Fatalf("drawn window = first %d rows %d", n.GetList().GetFirst(), len(n.GetList().GetRows()))
 	}
