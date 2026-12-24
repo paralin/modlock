@@ -29,7 +29,10 @@ const architectures: Partial<Record<string, string>> = {
 /** release names a version directory in the extension's storage. */
 const release = /^\d+\.\d+\.\d+$/
 
-/** globalState key storing the managed CLI version when newer than the extension's bundled version. */
+/**
+ * commandLineKey is the globalState key of the managed command line's release,
+ * once an update moved it past the extension's.
+ */
 const commandLineKey = 'modlock.commandLine'
 
 /**
