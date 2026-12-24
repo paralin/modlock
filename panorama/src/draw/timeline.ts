@@ -260,3 +260,54 @@ export class Timelines {
 function at(step: TimelineStep): number {
   return Math.min(Math.max(step.at ?? 0, 0), maxAt)
 }
+
+/** ModTimelines holds each mod's timelines and the UI lifetime they belong to. */
+export class ModTimelines {
+  private readonly mods = new Map<
+    string,
+    { generation: bigint; timelines: Timelines }
+  >()
+
+  /** host returns what mod's timelines reach the game through. */
+  constructor(private readonly host: (mod: string) => TimelineHost) {}
+
+  /**
+   * sync runs mod's timelines, held while the game is paused. The first
+   * screen joins each run at its end, and a new lifetime clears the old one's
+   * looks and plays its own runs.
+   */
+  sync(
+    mod: string,
+    generation: bigint,
+    timelines: readonly Timeline[],
+    paused: boolean,
+  ): void {
+    let kept = this.mods.get(mod)
+    if (kept?.generation !== generation) {
+      kept?.timelines.release()
+      kept = {
+        generation,
+        timelines: new Timelines(this.host(mod), kept === undefined),
+      }
+      this.mods.set(mod, kept)
+    }
+    kept.timelines.pause(paused)
+    kept.timelines.draw(timelines)
+  }
+
+  /** look returns the look mod's timelines give the nodes of measure, if any. */
+  look(mod: string, measure: string): Look | null {
+    if (measure === '') return null
+    return this.mods.get(mod)?.timelines.look(measure) ?? null
+  }
+
+  /** prune releases the timelines of every mod absent from active. */
+  prune(active: ReadonlyMap<string, unknown>): void {
+    for (const [mod, kept] of this.mods) {
+      if (!active.has(mod)) {
+        kept.timelines.release()
+        this.mods.delete(mod)
+      }
+    }
+  }
+}

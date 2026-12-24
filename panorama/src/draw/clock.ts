@@ -31,7 +31,7 @@ export interface ClockEntry {
 const clockTick = 0.1
 
 /** now returns the wall time in seconds. */
-function now(): number {
+export function now(): number {
   return Date.now() / 1000
 }
 
