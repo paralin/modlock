@@ -130,6 +130,13 @@ class DefinitionSchema {
   std::expected<DefinitionPlace, std::string> Resolve(std::string_view root,
                                                       std::string_view path) const;
 
+  // OwnsMemory reports whether storage of type, or a part of it, points at
+  // memory that the game frees with it, so two copies of its bytes would free
+  // one allocation twice. It knows strings, buffer strings, containers and
+  // curves by name, and looks inside arrays and the classes the module
+  // declares.
+  bool OwnsMemory(std::string_view type) const;
+
  private:
   struct Step;
   struct Layout;

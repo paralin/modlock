@@ -605,7 +605,8 @@ export interface Definition {
   fields?: { [key: string]: number }
   /**
    * CopyFields copies the field at each value's path over the field at its
-   * key's path; both must have the same type.
+   * key's path; both must have the same type. A list, a map, a curve or a
+   * class that holds one of these or text cannot be copied.
    */
   copyFields?: { [key: string]: string }
   /**

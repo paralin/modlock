@@ -40,13 +40,17 @@ constexpr uint32_t kBufferStringInlineEmpty = 0xc0000008u;
 // game may replace with a heap allocation without freeing the borrowed pointer.
 constexpr uint32_t kBufferStringAllowHeap = 0x80000000u;
 
+// kBufferStringOwned marks the length of a CBufferString that frees its
+// characters.
+constexpr uint32_t kBufferStringOwned = 0x80000000u;
+
 // A CBufferString's capacity has 30 bits, which every interned text fits.
 static_assert(kMaxInternedText < 0x3fffffffu);
 
 // BufferString is the 16-byte CBufferString header that CSoundEventName and
-// CPanoramaImageName hold in parsed VData. Purge frees chars only when bit 31
-// of length is set, so borrowed interned characters with bit 31 clear are
-// never freed when a world unloads.
+// CPanoramaImageName hold in parsed VData, and that a CResourceNameTyped starts
+// with. Purge frees chars only when kBufferStringOwned is set in length, so
+// borrowed characters are never freed when a world unloads.
 struct BufferString {
   uint32_t length;
   uint32_t allocated;
@@ -80,6 +84,12 @@ bool IsTextPointer(std::string_view type) {
 
 bool IsBufferString(std::string_view type) {
   return type == "CSoundEventName" || type == "CPanoramaImageName";
+}
+
+// StartsWithBufferString reports whether a field of type is a CBufferString or
+// starts with one, as a resource name does ahead of its inline characters.
+bool StartsWithBufferString(std::string_view type) {
+  return IsBufferString(type) || type.starts_with("CResourceNameTyped<");
 }
 
 // TextPointer returns the characters a field of type points to for value. The
@@ -213,7 +223,7 @@ class EntryChange {
     }
   }
 
-  // CopyFields copies each field's bytes from another field of its type.
+  // CopyFields copies each field from another field of its type.
   void CopyFields() {
     for (const auto& [target, source] : change_.copy_fields()) {
       const auto to = paths_.Resolve(entry_.type, target);
@@ -225,8 +235,46 @@ class EntryChange {
         problems_.push_back(target + ": cannot copy " + source);
         continue;
       }
-      Write(to_storage, from_storage, to->size);
+      if (auto copied = CopyField(*to, to_storage, from_storage); !copied) {
+        problems_.push_back(target + ": cannot copy " + source + ": " + copied.error());
+      }
     }
+  }
+
+  // CopyField copies the field at source over the one at place, which is at
+  // storage, so that the game frees each allocation once.
+  std::expected<void, std::string> CopyField(const DefinitionPlace& place, unsigned char* storage,
+                                             const unsigned char* source) {
+    // A CUtlString frees its characters, so the copy gets its own.
+    if (place.type == "CUtlString") {
+      const char* chars = nullptr;
+      std::memcpy(&chars, source, sizeof(chars));
+      const auto copy = TextPointer(place.type, chars != nullptr ? chars : "", text_);
+      if (!copy) {
+        return std::unexpected(copy.error());
+      }
+      Write(storage, &*copy, sizeof(*copy));
+      return {};
+    }
+
+    // A buffer string borrows the characters of the field it copies, which is
+    // in the same entry and lasts as long.
+    if (StartsWithBufferString(place.type) && place.size >= sizeof(BufferString)) {
+      std::vector<unsigned char> copy(source, source + place.size);
+      uint32_t length = 0;
+      std::memcpy(&length, copy.data(), sizeof(length));
+      length &= ~kBufferStringOwned;
+      std::memcpy(copy.data(), &length, sizeof(length));
+      Write(storage, copy.data(), copy.size());
+      return {};
+    }
+
+    // Nothing here can duplicate a container or a class that holds one.
+    if (paths_.OwnsMemory(place.type)) {
+      return std::unexpected(std::string(place.type) + " owns memory");
+    }
+    Write(storage, source, place.size);
+    return {};
   }
 
   // WriteTextFields writes each text, symbol, sound event or Panorama image

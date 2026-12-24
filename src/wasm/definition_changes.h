@@ -62,8 +62,10 @@ struct DefinitionText {
 // its problems. Each Class.field step of a path must name the class of the
 // data it stands on or one of that class's ancestors: the entry's class, then
 // the type of the field or map value the step before selected. A copy needs
-// both fields to have the same type. Properties need an entry that is a
-// CitadelAbilityVData. A change that fails these is reported and not written.
+// both fields to have the same type, and gives a string its own characters. A
+// type that owns other memory, such as a list or a map, is not copied.
+// Properties need an entry that is a CitadelAbilityVData. A change that fails
+// these is reported and not written.
 std::vector<std::string> ChangeDefinition(const wasm::Definition& change,
                                           const DefinitionEntry& entry, void* schema,
                                           const char* module_name, DefinitionUndo& undo,

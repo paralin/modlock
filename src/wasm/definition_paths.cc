@@ -3,8 +3,10 @@
 #include "wasm/definition_paths.h"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
+#include "gameinterop/schema_layout.h"
 #include "gameinterop/utl_vector.h"
 #include "modlock/gameinterop/entity_abi.h"
 
@@ -29,6 +31,20 @@ constexpr std::string_view kScriptValueList = "CUtlVector< ModifierScriptValue_t
 // a map keyed by name, such as m_mapWeaponInfos.
 bool IsSymbol(std::string_view type) {
   return type == "CGlobalSymbol" || type == "CUtlSymbolLarge" || type == "CUtlString";
+}
+
+// IsOwner reports whether a type the schema does not lay out frees memory it
+// points to: a buffer string, a curve, a counted reference, and every CUtl type
+// but the symbols and tokens, which the game keeps for good.
+bool IsOwner(std::string_view type) {
+  if (type.starts_with("CUtlSymbol") || type == "CUtlStringToken") {
+    return false;
+  }
+  constexpr auto kOwners = std::to_array<std::string_view>(
+      {"CUtl", "CNetworkUtl", "CBufferString", "CSoundEventName", "CPanoramaImageName",
+       "CResourceNameTyped<", "CPiecewiseCurve", "CStrongHandle", "CSmartPtr", "KeyValues3"});
+  return std::ranges::any_of(kOwners,
+                             [&](std::string_view owner) { return type.starts_with(owner); });
 }
 
 // AlignUp rounds offset up to a power-of-two alignment.
@@ -170,6 +186,38 @@ bool DefinitionSchema::IsA(std::string_view held, std::string_view named) const 
   const std::string name(held);
   auto info = gameinterop::FindDeclaredClassOf(*scope, name.c_str());
   return info && gameinterop::SchemaClassDerivesFrom(*info, named);
+}
+
+bool DefinitionSchema::OwnsMemory(std::string_view type) const {
+  // A script value, which has no type, and a pointer own nothing. An array owns
+  // what its elements do.
+  if (type.empty() || type.ends_with('*')) {
+    return false;
+  }
+  const std::string name(type.substr(0, type.find('[')));
+  if (IsOwner(name)) {
+    return true;
+  }
+
+  // A declared class owns what its bases and fields do. Another type, such as
+  // a number or an enum, owns nothing.
+  auto scope = gameinterop::FindTypeScopeOf(schema_, module_);
+  if (!scope) {
+    return false;
+  }
+  auto found = gameinterop::FindDeclaredClassOf(*scope, name.c_str());
+  if (!found) {
+    return false;
+  }
+  const auto* info = static_cast<const gameinterop::schema::ClassInfo*>(*found);
+  const std::span bases(info->bases, info->base_count);
+  const std::span fields(info->fields, info->field_count);
+  return std::ranges::any_of(bases,
+                             [&](const auto& base) { return OwnsMemory(base.info->name); }) ||
+         std::ranges::any_of(fields, [&](const auto& field) {
+           return field.type != nullptr && field.type->name != nullptr &&
+                  OwnsMemory(field.type->name);
+         });
 }
 
 std::expected<DefinitionPlace, std::string> DefinitionSchema::Resolve(std::string_view root,
