@@ -8,6 +8,7 @@ import (
 
 	"github.com/paralin/modlock/src/host_app/control"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
+	"golang.org/x/time/rate"
 )
 
 // Hub binds each controller stream on a game server to the one player whose
@@ -160,7 +161,13 @@ func (h *Hub) Forward(guest string, local *net.UDPAddr) func() {
 // Open starts a controller stream for guest, or for the host's own player
 // when guest is empty. The caller closes it when the stream ends.
 func (h *Hub) Open(guest string) *Feed {
-	feed := &Feed{hub: h, guest: guest, changed: make(chan struct{}, 1), bound: -1}
+	feed := &Feed{
+		hub:     h,
+		guest:   guest,
+		changed: make(chan struct{}, 1),
+		bound:   -1,
+		pace:    rate.NewLimiter(rate.Every(frameInterval), frameBurst),
+	}
 	h.update(func() { h.feeds[feed] = struct{}{} })
 	return feed
 }
