@@ -346,9 +346,7 @@ TEST(PawnObserver, SeatingJoinsATeamlessPlayerAndLeavesThemChoosingAHero) {
 
 TEST(PawnObserver, SeatingRefusesWithoutThePlayStateAndLeavesTheTeamScreen) {
   // Seat a teamless player.
-  static Fixture* active = nullptr;
   Fixture fixture;
-  active = &fixture;
   fixture.occupied = true;
   fixture.generation = 3;
 
@@ -370,7 +368,6 @@ TEST(PawnObserver, SeatingRefusesWithoutThePlayStateAndLeavesTheTeamScreen) {
   EXPECT_NE(refused.error().find("play state"), std::string::npos);
   EXPECT_EQ(observer.ControllerTeam(0), 0);
   EXPECT_FALSE(observer.SeatForChoice(0, fixture.xuid, 3, 1, calls));
-  active = nullptr;
 }
 
 TEST(PawnObserver, HeroSelectionDoesNotTreatObserverPawnAsHeroPawn) {
