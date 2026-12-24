@@ -1,8 +1,10 @@
 // Package luau holds the modlock library that Luau mods require as
 // "@modlock", and downloads the analyzer that type checks them.
 //
-// modlock-sdkgen writes modlock/init.luau from the schema and library.luau;
-// modlock/wire.luau is handwritten.
+// modlock-sdkgen writes modlock/init.luau from the schema and library.luau,
+// and modlock-entitygen writes modlock/console.luau and modlock/entities.luau
+// from the game dump; the other modules are handwritten. modlock/interface
+// holds the parts of @modlock/ui, and modlock/kit those of @modlock/hud.
 package luau
 
 import (
@@ -17,7 +19,7 @@ import (
 
 // Library holds the library's modules under modlock/.
 //
-//go:embed modlock/*.luau
+//go:embed modlock/*.luau modlock/interface/*.luau modlock/kit/*.luau
 var Library embed.FS
 
 // Version is the Luau release whose analyzer checks mods, matching the
@@ -35,6 +37,7 @@ var analyzers = map[string]struct{ asset, sum string }{
 // Analyzer returns luau-analyze for this system, downloading it into the
 // user cache the first time.
 func Analyzer(ctx context.Context) (string, error) {
+	// Find the release for this system.
 	release, ok := analyzers[runtime.GOOS]
 	if !ok {
 		return "", errors.Errorf("Luau publishes no analyzer for %s", runtime.GOOS)
@@ -43,6 +46,8 @@ func Analyzer(ctx context.Context) (string, error) {
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
 	}
+
+	// Unpack the analyzer into the cache, once its checksum matches.
 	dir, err := fetch.Cache("luau", Version)
 	if err != nil {
 		return "", err
