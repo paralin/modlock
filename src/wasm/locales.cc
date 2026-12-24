@@ -128,6 +128,51 @@ void SkipWs(std::string_view s, size_t& pos) {
   }
 }
 
+// ParseUnicodeEscape reads the four hex digits at pos, after a \u, and the
+// second half of a surrogate pair when one follows. It moves pos past them.
+std::expected<uint32_t, std::string> ParseUnicodeEscape(std::string_view s, size_t& pos) {
+  uint32_t cp = 0;
+  if (!ParseHex4(s, pos, cp)) {
+    return std::unexpected("invalid \\u escape in JSON string");
+  }
+  pos += 4;
+  uint32_t low = 0;
+  if (cp >= 0xD800 && cp <= 0xDBFF && s.substr(pos).starts_with("\\u") &&
+      ParseHex4(s, pos + 2, low) && low >= 0xDC00 && low <= 0xDFFF) {
+    pos += 6;
+    cp = 0x10000 + (((cp - 0xD800) << 10) | (low - 0xDC00));
+  }
+  return cp;
+}
+
+// ParseEscape reads the escape sequence at pos, after its backslash, appends
+// what it stands for to out, and moves pos past it.
+std::expected<void, std::string> ParseEscape(std::string_view s, size_t& pos, std::string& out) {
+  // Most escapes stand for one character.
+  constexpr std::string_view kEscapes = "\"\\/bfnrt";
+  constexpr std::string_view kMeanings = "\"\\/\b\f\n\r\t";
+  static_assert(kEscapes.size() == kMeanings.size());
+  if (pos >= s.size()) {
+    return std::unexpected("unterminated escape sequence in JSON string");
+  }
+  const char escape = s[pos++];
+  if (const auto at = kEscapes.find(escape); at != std::string_view::npos) {
+    out.push_back(kMeanings[at]);
+    return {};
+  }
+
+  // The other is a character by its number.
+  if (escape != 'u') {
+    return std::unexpected("unknown escape in JSON string");
+  }
+  const auto cp = ParseUnicodeEscape(s, pos);
+  if (!cp) {
+    return std::unexpected(cp.error());
+  }
+  AppendUtf8(out, *cp);
+  return {};
+}
+
 std::expected<std::string, std::string> ParseJsonString(std::string_view s, size_t& pos) {
   if (pos >= s.size() || s[pos] != '"') {
     return std::unexpected("expected JSON string");
@@ -146,55 +191,8 @@ std::expected<std::string, std::string> ParseJsonString(std::string_view s, size
       out.push_back(c);
       continue;
     }
-    if (pos >= s.size()) {
-      return std::unexpected("unterminated escape sequence in JSON string");
-    }
-    const char esc = s[pos++];
-    switch (esc) {
-      case '"':
-        out.push_back('"');
-        break;
-      case '\\':
-        out.push_back('\\');
-        break;
-      case '/':
-        out.push_back('/');
-        break;
-      case 'b':
-        out.push_back('\b');
-        break;
-      case 'f':
-        out.push_back('\f');
-        break;
-      case 'n':
-        out.push_back('\n');
-        break;
-      case 'r':
-        out.push_back('\r');
-        break;
-      case 't':
-        out.push_back('\t');
-        break;
-      case 'u': {
-        uint32_t cp = 0;
-        if (!ParseHex4(s, pos, cp)) {
-          return std::unexpected("invalid \\u escape in JSON string");
-        }
-        pos += 4;
-        if (cp >= 0xD800 && cp <= 0xDBFF) {
-          if (pos + 6 <= s.size() && s[pos] == '\\' && s[pos + 1] == 'u') {
-            uint32_t low = 0;
-            if (ParseHex4(s, pos + 2, low) && low >= 0xDC00 && low <= 0xDFFF) {
-              pos += 6;
-              cp = 0x10000 + (((cp - 0xD800) << 10) | (low - 0xDC00));
-            }
-          }
-        }
-        AppendUtf8(out, cp);
-        break;
-      }
-      default:
-        return std::unexpected("unknown escape in JSON string");
+    if (auto escaped = ParseEscape(s, pos, out); !escaped) {
+      return std::unexpected(escaped.error());
     }
   }
   return std::unexpected("unterminated JSON string");
