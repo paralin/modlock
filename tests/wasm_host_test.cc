@@ -502,6 +502,32 @@ TEST(ControllerTable, KeepsEachWatchersPressesAndOnlyTheCurrentEpoch) {
   EXPECT_TRUE(read(start).empty());
 }
 
+TEST(ControllerTable, KeepsAtMostItsDeviceLimit) {
+  namespace controllers = modlock::wasm::controllers;
+  using Table = modlock::wasm::ControllerTable;
+  Table table;
+  int mod = 0;
+  table.Watch(&mod, 3, true);
+
+  // Name a new device in each frame, twice as many as the table keeps.
+  const auto now = Table::Clock::now();
+  google::protobuf::RepeatedPtrField<controllers::ControllerFrame> frames;
+  for (uint32_t id = 0; id < 2 * Table::kMaxDevices; ++id) {
+    auto* frame = frames.Add();
+    frame->set_epoch(1);
+    frame->set_full(id == 0);
+    frame->add_added()->set_id(id);
+  }
+  table.Apply(3, frames, false, now);
+
+  // Read back the first devices named.
+  google::protobuf::RepeatedPtrField<controllers::PlayerControllers> out;
+  table.Read(&mod, &out, now);
+  ASSERT_EQ(out.size(), 1);
+  EXPECT_EQ(out[0].controllers_size(), static_cast<int>(Table::kMaxDevices));
+  EXPECT_EQ(out[0].controllers(0).info().id(), 0u);
+}
+
 TEST(ControllerTable, WantCarriesTheNewestHeldBinding) {
   namespace controllers = modlock::wasm::controllers;
   modlock::wasm::ControllerTable table;

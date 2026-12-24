@@ -183,6 +183,9 @@ void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFr
   // Attach the new devices, detach the others, and keep each changed state.
   KeepListed(stream, frame);
   for (const auto& info : frame.added()) {
+    if (stream.devices.size() == kMaxDevices && !stream.devices.contains(info.id())) {
+      continue;
+    }
     auto& device = stream.devices[info.id()];
     *device.mutable_info() = info;
     device.mutable_state()->set_id(info.id());

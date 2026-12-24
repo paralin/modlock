@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -34,6 +35,10 @@ class ControllerTable {
   // deadline covers that gap at round trips up to about 150 milliseconds, so
   // stale means the link stopped, not that QUIC is recovering a packet.
   static constexpr std::chrono::milliseconds kDeadline{500};
+
+  // kMaxDevices is the most devices a stream holds. A client that names more
+  // keeps the first ones until it removes some.
+  static constexpr size_t kMaxDevices = 64;
 
   using Clock = std::chrono::steady_clock;
 

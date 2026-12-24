@@ -15,9 +15,9 @@ const FeedProtocolID = protocol.ID("modlock/controllers/1")
 
 // ServeFeed takes the controller frames of guest, the peer the stream came
 // over, for the slot its own game connection holds, and sends the mods' want
-// for that slot as it changes, until the guest or the stream ends. An empty
-// guest feeds the host's own player, so a server calls it only with the peer
-// its transport authenticated.
+// for that slot as it changes, until the guest or the stream ends or Feed.Frame
+// refuses a frame. An empty guest feeds the host's own player, so a server calls
+// it only with the peer its transport authenticated.
 func (h *Hub) ServeFeed(guest string, strm SRPCControllerFeed_FeedStream) error {
 	// Bind the stream to the guest.
 	feed := h.Open(guest)
@@ -40,7 +40,9 @@ func (h *Hub) ServeFeed(guest string, strm SRPCControllerFeed_FeedStream) error 
 			}
 			return err
 		}
-		feed.Frame(frame)
+		if err := feed.Frame(frame); err != nil {
+			return err
+		}
 	}
 }
 
@@ -91,10 +93,7 @@ func FeedLocal(ctx context.Context, hub *Hub, commands CommandSink) {
 	}()
 
 	// Read the devices while wanted.
-	_ = Serve(ctx, nil, wants, func(frame *pb.ControllerFrame) error {
-		feed.Frame(frame)
-		return nil
-	}, commands)
+	_ = Serve(ctx, nil, wants, feed.Frame, commands)
 }
 
 // latest replaces the want waiting in wants, a channel of one, with want.
