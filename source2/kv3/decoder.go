@@ -16,12 +16,12 @@ type decoder struct {
 	strings []string
 	// current are the lanes scalar values read from: main, or auxiliary
 	// for the items of an auxiliary array.
-	current *[4][]byte
+	current *lanes
 	// main are the lanes that hold string ids, container lengths and the
 	// scalars outside auxiliary arrays.
-	main *[4][]byte
+	main *lanes
 	// auxiliary are the lanes an auxiliary array reads its scalar items from.
-	auxiliary *[4][]byte
+	auxiliary *lanes
 	// objects are the remaining object sizes.
 	objects []byte
 	// inlineObjects reads each object's size from the 4-byte lane instead,
@@ -38,6 +38,31 @@ type decoder struct {
 	limit *Limit
 	// err is the first error the walk met.
 	err error
+}
+
+// readTail reads where a buffer's types lie, from typesAt to typesEnd, and the
+// sizes of its blobs after them. It returns what follows the end marker: the
+// packed sizes of an LZ4 payload's blocks.
+func (d *decoder) readTail(buffer []byte, typesAt, typesEnd, blobs int) ([]byte, error) {
+	endAt := typesEnd + 4*blobs
+	if blobs < 0 || typesEnd < typesAt || endAt+4 > len(buffer) {
+		return nil, errTruncated
+	}
+	if binary.LittleEndian.Uint32(buffer[endAt:]) != end {
+		return nil, errors.New("KeyValues3 data has no end marker")
+	}
+	d.types, d.blobs = buffer[typesAt:typesEnd], buffer[typesEnd:endAt]
+	return buffer[endAt+4:], nil
+}
+
+// root reads the root value and everything it holds.
+func (d *decoder) root(main, auxiliary *lanes) (any, error) {
+	d.current, d.main, d.auxiliary = main, main, auxiliary
+	value := d.value(d.kind(), 0)
+	if d.err != nil {
+		return nil, d.err
+	}
+	return value, nil
 }
 
 // take returns the next width bytes of the current lane with the given
@@ -174,18 +199,20 @@ func (d *decoder) kind() byte {
 	}
 	kind := d.types[0]
 	skip := 1
-	if kind&0x80 != 0 {
+	if kind&kindFlagged != 0 {
 		skip++
 	}
-	if kind&0x40 != 0 {
+	if kind&kindReserved != 0 {
 		skip++
 	}
+
+	// Move past the type and the bytes it adds.
 	if len(d.types) < skip {
 		d.fail(errTruncated)
 		return 0
 	}
 	d.types = d.types[skip:]
-	return kind & 0x3f
+	return kind & kindMask
 }
 
 // text resolves a string id; -1 names the empty string.
@@ -214,65 +241,61 @@ func (d *decoder) value(kind byte, depth int) any {
 
 	// Read the scalar or container the type names.
 	switch kind {
-	case 1:
+	case kindNull:
 		return nil
-	case 2:
+	case kindBool:
 		return d.u8() == 1
-	case 3:
+	case kindInt64:
 		return int64(d.u64())
-	case 4:
+	case kindUint64:
 		return d.u64()
-	case 5:
+	case kindDouble:
 		return math.Float64frombits(d.u64())
-	case 6:
+	case kindString:
 		d.charge(1, headerCost)
 		return d.text(int32(d.length(false)))
-	case 7:
+	case kindBlob:
 		d.charge(1, headerCost)
 		return d.blob()
-	case 8:
+	case kindArray:
 		return d.items(d.length(false), 0, depth, d.main)
-	case 9:
+	case kindObject:
 		return d.object(depth)
-	case 10:
+	case kindTypedArray:
 		return d.items(d.length(false), d.kind(), depth, d.main)
-	case 11:
+	case kindInt32:
 		return int64(int32(d.u32()))
-	case 12:
+	case kindUint32:
 		return int64(d.u32())
-	case 13:
+	case kindTrue:
 		return true
-	case 14:
+	case kindFalse:
 		return false
-	case 15:
+	case kindInt64Zero, kindZero:
 		return int64(0)
-	case 16:
+	case kindInt64One, kindOne:
 		return int64(1)
-	case 17:
+	case kindDoubleZero:
 		return float64(0)
-	case 18:
+	case kindDoubleOne:
 		return float64(1)
-	case 19:
+	case kindFloat:
 		return float64(math.Float32frombits(d.u32()))
-	case 20:
+	case kindInt16:
 		return int64(int16(d.u16()))
-	case 21:
+	case kindUint16:
 		return int64(d.u16())
-	case 22:
+	case kindInt8:
 		return int64(int8(d.u8()))
-	case 23:
+	case kindUint8:
 		return int64(d.u8())
-	case 24:
+	case kindShortArray:
 		return d.items(d.length(true), d.kind(), depth, d.main)
-	case 25:
+	case kindAuxiliaryArray:
 		// An auxiliary array reads its scalar items from the auxiliary
 		// lanes; their strings and containers still read from the main ones.
 		length := d.length(true)
 		return d.items(length, d.kind(), depth, d.auxiliary)
-	case 26:
-		return int64(0)
-	case 27:
-		return int64(1)
 	default:
 		d.fail(errors.Errorf("Unknown KeyValues3 type %d", kind))
 		return nil
@@ -280,8 +303,8 @@ func (d *decoder) value(kind byte, depth int) any {
 }
 
 // items reads an array of length values, each of the type item, or each
-// with its own type when item is zero, reading their scalars from lanes.
-func (d *decoder) items(length int, item byte, depth int, lanes *[4][]byte) []any {
+// with its own type when item is zero, reading their scalars from scalars.
+func (d *decoder) items(length int, item byte, depth int, scalars *lanes) []any {
 	// Charge every item before making room for them.
 	if !d.charge(1, headerCost) || !d.charge(length, valueCost) {
 		return nil
@@ -299,15 +322,14 @@ func (d *decoder) items(length int, item byte, depth int, lanes *[4][]byte) []an
 		if kind == 0 {
 			kind = d.kind()
 		}
-		d.current = lanes
+		d.current = scalars
 		items = append(items, d.value(kind, depth+1))
 	}
 	return items
 }
 
 // object reads an object, whose size comes from the object size table, or
-// from the 4-byte lane in version 4, and
-// whose keys are string ids.
+// from the 4-byte lane in version 4, and whose keys are string ids.
 func (d *decoder) object(depth int) map[string]any {
 	// Read the size and charge every member before making room for them.
 	var length int

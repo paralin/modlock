@@ -61,32 +61,14 @@ func Encode(value any) ([]byte, error) {
 	second = append(second, e.types...)
 	second = binary.LittleEndian.AppendUint32(second, end)
 
-	// Write the format, the compression and its frame size, then the sizes
-	// and counts in the order version 5 declares them: no blobs, no one- or
-	// two-byte values, and one compressed block per buffer.
+	// Each buffer is one compressed block after the header.
 	packedFirst, packedSecond := lz4Literals(first), lz4Literals(second)
-	out := binary.LittleEndian.AppendUint32(nil, magic)
-	out = append(out, genericFormat[:]...)
-	out = binary.LittleEndian.AppendUint32(out, compressionLZ4)
-	out = binary.LittleEndian.AppendUint16(out, 0)
-	out = binary.LittleEndian.AppendUint16(out, frameSize)
-	for _, field := range []int{stringBytes, 1, 0, len(e.types)} {
-		out = binary.LittleEndian.AppendUint32(out, uint32(field))
-	}
-	out = binary.LittleEndian.AppendUint16(out, uint16(e.objects))
-	out = binary.LittleEndian.AppendUint16(out, uint16(e.arrays))
-	for _, field := range []int{
-		len(first) + len(second), len(packedFirst) + len(packedSecond),
-		0, 0, 0, 0,
-		len(first), len(packedFirst), len(second), len(packedSecond),
-		0, 0, len(e.bytes4) / 4, len(e.bytes8) / 8,
-		0, e.objects, e.arrays, 0,
-	} {
-		out = binary.LittleEndian.AppendUint32(out, uint32(field))
-	}
-
-	// The compressed buffers follow the header.
-	return slices.Concat(out, packedFirst, packedSecond), nil
+	header := e.header(
+		stringBytes,
+		stored{size: len(first), packed: len(packedFirst)},
+		stored{size: len(second), packed: len(packedSecond)},
+	)
+	return slices.Concat(header, packedFirst, packedSecond), nil
 }
 
 // encoder accumulates the lanes of one value walk.
@@ -105,22 +87,57 @@ type encoder struct {
 	objects, arrays int
 }
 
+// header writes the version 5 header of the walked value, whose strings take
+// stringBytes of the first buffer. There are no blobs and no one- or two-byte
+// values.
+func (e *encoder) header(stringBytes int, first, second stored) []byte {
+	// Write the format, then the compression and its frame size.
+	out := binary.LittleEndian.AppendUint32(nil, magic)
+	out = append(out, genericFormat[:]...)
+	out = binary.LittleEndian.AppendUint32(out, compressionLZ4)
+	out = binary.LittleEndian.AppendUint16(out, 0)
+	out = binary.LittleEndian.AppendUint16(out, frameSize)
+
+	// Write the counts and sizes in the order version 5 declares them.
+	out = appendFields(out, stringBytes, 1, 0, len(e.types))
+	out = binary.LittleEndian.AppendUint16(out, uint16(e.objects))
+	out = binary.LittleEndian.AppendUint16(out, uint16(e.arrays))
+	return appendFields(
+		out,
+		first.size+second.size, first.packed+second.packed,
+		0, 0, 0, 0,
+		first.size, first.packed, second.size, second.packed,
+		0, 0, len(e.bytes4)/4, len(e.bytes8)/8,
+		0, e.objects, e.arrays, 0,
+	)
+}
+
+// appendFields appends each field to b as 4 bytes.
+func appendFields(b []byte, fields ...int) []byte {
+	for _, field := range fields {
+		b = binary.LittleEndian.AppendUint32(b, uint32(field))
+	}
+	return b
+}
+
 // walk appends value and everything it holds.
 func (e *encoder) walk(value any, depth int) error {
 	if depth > maxDepth {
 		return errors.New("KeyValues3 value nests too deeply")
 	}
+
+	// Append the scalar or container value is.
 	switch v := value.(type) {
 	case nil:
-		e.types = append(e.types, 1)
+		e.types = append(e.types, kindNull)
 	case bool:
-		kind := byte(14)
+		kind := byte(kindFalse)
 		if v {
-			kind = 13
+			kind = kindTrue
 		}
 		e.types = append(e.types, kind)
 	case string:
-		e.types = append(e.types, 6)
+		e.types = append(e.types, kindString)
 		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(v)))
 	case int:
 		e.integer(int64(v))
@@ -147,32 +164,44 @@ func (e *encoder) walk(value any, depth int) error {
 	case float64:
 		e.double(v)
 	case []any:
-		e.types = append(e.types, 8)
-		e.arrays++
-		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(len(v)))
-		for _, item := range v {
-			if err := e.walk(item, depth+1); err != nil {
-				return err
-			}
-		}
+		return e.array(v, depth)
 	case map[string]any:
 		object := make(Object, 0, len(v))
 		for _, key := range slices.Sorted(maps.Keys(v)) {
 			object = append(object, Member{Key: key, Value: v[key]})
 		}
-		return e.walk(object, depth)
+		return e.object(object, depth)
 	case Object:
-		e.types = append(e.types, 9)
-		e.objects++
-		e.lengths = binary.LittleEndian.AppendUint32(e.lengths, uint32(len(v)))
-		for _, member := range v {
-			e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(member.Key)))
-			if err := e.walk(member.Value, depth+1); err != nil {
-				return err
-			}
-		}
+		return e.object(v, depth)
 	default:
 		return errors.Errorf("KeyValues3 cannot hold a %T", value)
+	}
+	return nil
+}
+
+// array appends an array and its items.
+func (e *encoder) array(items []any, depth int) error {
+	e.types = append(e.types, kindArray)
+	e.arrays++
+	e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(len(items)))
+	for _, item := range items {
+		if err := e.walk(item, depth+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// object appends an object and its members.
+func (e *encoder) object(members Object, depth int) error {
+	e.types = append(e.types, kindObject)
+	e.objects++
+	e.lengths = binary.LittleEndian.AppendUint32(e.lengths, uint32(len(members)))
+	for _, member := range members {
+		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(member.Key)))
+		if err := e.walk(member.Value, depth+1); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -181,13 +210,13 @@ func (e *encoder) walk(value any, depth int) error {
 func (e *encoder) integer(v int64) {
 	switch {
 	case v >= math.MinInt32 && v <= math.MaxInt32:
-		e.types = append(e.types, 11)
+		e.types = append(e.types, kindInt32)
 		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(int32(v)))
 	case v >= 0 && v <= math.MaxUint32:
-		e.types = append(e.types, 12)
+		e.types = append(e.types, kindUint32)
 		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(v))
 	default:
-		e.types = append(e.types, 3)
+		e.types = append(e.types, kindInt64)
 		e.bytes8 = binary.LittleEndian.AppendUint64(e.bytes8, uint64(v))
 	}
 }
@@ -199,13 +228,13 @@ func (e *encoder) unsigned(v uint64) {
 		e.integer(int64(v))
 		return
 	}
-	e.types = append(e.types, 4)
+	e.types = append(e.types, kindUint64)
 	e.bytes8 = binary.LittleEndian.AppendUint64(e.bytes8, v)
 }
 
 // double appends a float64.
 func (e *encoder) double(v float64) {
-	e.types = append(e.types, 5)
+	e.types = append(e.types, kindDouble)
 	e.bytes8 = binary.LittleEndian.AppendUint64(e.bytes8, math.Float64bits(v))
 }
 
@@ -230,9 +259,10 @@ func (e *encoder) text(s string) int32 {
 func lz4Literals(data []byte) []byte {
 	// The token holds the literal length up to 15; longer lengths continue in
 	// bytes of 255 and a remainder.
-	out := []byte{byte(min(len(data), 15) << 4)}
-	if len(data) >= 15 {
-		rest := len(data) - 15
+	const tokenMax = 15
+	out := []byte{byte(min(len(data), tokenMax) << 4)}
+	if len(data) >= tokenMax {
+		rest := len(data) - tokenMax
 		for ; rest >= 255; rest -= 255 {
 			out = append(out, 255)
 		}

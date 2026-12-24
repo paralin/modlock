@@ -58,10 +58,13 @@ func (p *textParser) space() {
 
 // word reads a run of characters that ends at space or punctuation.
 func (p *textParser) word() string {
+	// Find where the word ends.
 	n := strings.IndexAny(p.text[p.at:], " \t\r\n,=:[]{}\"")
 	if n < 0 {
 		n = len(p.text) - p.at
 	}
+
+	// Take it.
 	word := p.text[p.at : p.at+n]
 	p.at += n
 	return word
@@ -109,6 +112,7 @@ func (p *textParser) quoted() (string, error) {
 
 // value reads one value, which sits depth levels down.
 func (p *textParser) value(depth int) (any, error) {
+	// Find where the value starts.
 	if depth > maxDepth {
 		return nil, errors.New("values nest too deeply")
 	}
@@ -116,6 +120,8 @@ func (p *textParser) value(depth int) (any, error) {
 	if p.at == len(p.text) {
 		return nil, errors.New("a value is missing")
 	}
+
+	// Punctuation opens a container, a string or binary data.
 	switch p.text[p.at] {
 	case '{':
 		p.at++
@@ -129,7 +135,7 @@ func (p *textParser) value(depth int) (any, error) {
 		return p.blob()
 	}
 
-	// Read a word: a constant, a number, or a flag with its value after it.
+	// A word may be a constant, or a flag with its value after it.
 	word := p.word()
 	switch word {
 	case "":
@@ -145,6 +151,8 @@ func (p *textParser) value(depth int) (any, error) {
 		p.at++
 		return p.value(depth + 1)
 	}
+
+	// Any other word is a number.
 	if n, err := strconv.ParseInt(word, 0, 64); err == nil {
 		return n, nil
 	}
@@ -168,7 +176,7 @@ func (p *textParser) object(depth int) (any, error) {
 			return out, nil
 		}
 
-		// Read the key, then its value past the equals sign.
+		// Read the key.
 		key := ""
 		if p.text[p.at] == '"' {
 			var err error
@@ -178,6 +186,8 @@ func (p *textParser) object(depth int) (any, error) {
 		} else if key = p.word(); key == "" {
 			return nil, errors.Errorf("unexpected %q", p.text[p.at])
 		}
+
+		// Read its value past the equals sign.
 		p.space()
 		if p.at == len(p.text) || p.text[p.at] != '=' {
 			return nil, errors.Errorf("%s has no value", key)
@@ -213,11 +223,14 @@ func (p *textParser) array(depth int) (any, error) {
 
 // blob reads binary data written as hexadecimal bytes between #[ and ].
 func (p *textParser) blob() (any, error) {
+	// Find the bytes between the brackets.
 	rest, ok := strings.CutPrefix(p.text[p.at:], "#[")
 	end := strings.IndexByte(rest, ']')
 	if !ok || end < 0 {
 		return nil, errors.New("binary data has no end")
 	}
+
+	// Decode them and move past the closing bracket.
 	data, err := hex.DecodeString(strings.Join(strings.Fields(rest[:end]), ""))
 	if err != nil {
 		return nil, err
