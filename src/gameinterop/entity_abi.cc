@@ -220,7 +220,7 @@ std::string_view EntityName(void* entity) {
 std::optional<uint32_t> ReferenceHandleOf(void* entity) {
   // Read the identity, which must point back at the entity.
   auto* identity = static_cast<const uint8_t*>(IdentityOf(entity));
-  if (identity == nullptr || ReadAt<void*>(identity, 0) != entity) {
+  if (identity == nullptr || ReadAt<void*>(identity, kIdentityInstanceOffset) != entity) {
     return std::nullopt;
   }
 
@@ -271,6 +271,16 @@ std::expected<void*, std::string> EntitySystemFromResourceService(void* resource
   return ReadAt<void*>(resource_service, kResourceServiceEntitySystemOffset);
 }
 
+namespace {
+
+// EntityChunk returns the identities in one chunk of the entity list, or null
+// when the game has not allocated it.
+const uint8_t* EntityChunk(const void* entity_system, uint32_t chunk) {
+  return ReadAt<const uint8_t*>(entity_system, kEntityListOffset + chunk * sizeof(void*));
+}
+
+}  // namespace
+
 std::vector<void*> EntityInstances(void* entity_system) {
   // An unresolved system has no entities.
   std::vector<void*> instances;
@@ -278,23 +288,21 @@ std::vector<void*> EntityInstances(void* entity_system) {
     return instances;
   }
 
-  // CConcreteEntityList follows the vtable and current resource manifest.
-  // Each of its 64 chunks contains 512 CEntityIdentity records of 0x70 bytes.
-  const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
+  // Each chunk of the entity list holds the identities of consecutive indexes.
   for (uint32_t chunk = 0; chunk < kMaxEntityLists; ++chunk) {
-    const auto* entries = static_cast<const uint8_t*>(ReadAt<void*>(chunks, chunk * sizeof(void*)));
+    const auto* entries = EntityChunk(entity_system, chunk);
     if (!entries) {
       continue;
     }
-    for (uint32_t index = 0; index < 512; ++index) {
+    for (uint32_t index = 0; index < kMaxEntitiesInList; ++index) {
       // Each live entry whose handle matches its index is an instance.
-      const auto* identity = entries + index * 0x70;
-      void* instance = ReadAt<void*>(identity, 0);
+      const auto* identity = entries + index * kIdentitySize;
+      void* instance = ReadAt<void*>(identity, kIdentityInstanceOffset);
       if (!instance || IdentityOf(instance) != identity) {
         continue;
       }
       auto handle = ReferenceHandleOf(instance);
-      if (handle && (*handle & 0x7FFF) == chunk * 512 + index) {
+      if (handle && EntityIndexOf(*handle) == chunk * kMaxEntitiesInList + index) {
         instances.push_back(instance);
       }
     }
@@ -304,22 +312,20 @@ std::vector<void*> EntityInstances(void* entity_system) {
 
 void* EntityInstance(void* entity_system, uint32_t handle) {
   // A missing system or invalid handle names no entity.
-  if (!entity_system || handle == 0xFFFFFFFFu) {
+  if (!entity_system || handle == kInvalidEHandleIndex) {
     return nullptr;
   }
 
   // Find the handle's chunk.
-  const uint32_t index = handle & 0x7FFF;
-  const auto* chunks = static_cast<const uint8_t*>(entity_system) + 0x10;
-  const auto* chunk =
-      static_cast<const uint8_t*>(ReadAt<void*>(chunks, (index / 512) * sizeof(void*)));
+  const uint32_t index = EntityIndexOf(handle);
+  const auto* chunk = EntityChunk(entity_system, index / kMaxEntitiesInList);
   if (!chunk) {
     return nullptr;
   }
 
   // The identity must point at a live entity holding this handle.
-  const auto* identity = chunk + (index % 512) * 0x70;
-  void* instance = ReadAt<void*>(identity, 0);
+  const auto* identity = chunk + (index % kMaxEntitiesInList) * kIdentitySize;
+  void* instance = ReadAt<void*>(identity, kIdentityInstanceOffset);
   if (!instance || IdentityOf(instance) != identity || ReferenceHandleOf(instance) != handle) {
     return nullptr;
   }
