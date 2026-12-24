@@ -366,6 +366,7 @@ add_executable(modlock-host
   src/host_app/host_run.cc
   src/host_app/main.cc
   src/host_app/options.cc
+  src/host_app/packet_socket.cc
   src/host_app/score_connections.cc
   src/host_app/world_dump.cc
   src/host_app/control/control.pb.cc
@@ -746,6 +747,7 @@ if(BUILD_TESTING)
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
+    src/host_app/packet_socket.cc
     src/host_app/score_connections.cc
     src/wasm/attendance.cc
     src/wasm/controller_table.cc

@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "host_app/packet_socket.h"
 #include "modlock/engine_host.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/wasm_host.h"
@@ -84,7 +85,27 @@ class ControlLink final : public WasmHostObserver, public gameinterop::Connectio
   std::map<uint64_t, WasmReply> calls_;
   uint64_t next_call_ = 0;
 
-  explicit ControlLink(intptr_t socket);
+  explicit ControlLink(PacketSocket socket);
+
+  // WatchPlayers reports the players' joins, leaves and chat.
+  void WatchPlayers(EngineHost& engine);
+
+  // Run applies one request to mods.
+  void Run(const control::ControlRequest& request, WasmHost& mods);
+
+  // ApplyService answers a mod's service with reply and restarts the mod on
+  // it. A mod that does not start keeps its old answer.
+  void ApplyService(const control::ServiceReply& reply, WasmHost& mods);
+
+  // EndCall ends the forwarded call that answer names, unless it has ended.
+  void EndCall(const control::ServiceAnswer& answer);
+
+  // CallMod calls a service that a mod serves and reports its reply or error.
+  void CallMod(const control::ModCall& call, WasmHost& mods);
+
+  // SendCommand offers line to the mods as the first human's, and reports a
+  // command nobody took.
+  void SendCommand(const std::string& line, WasmHost& mods);
 
   // WatchPause reports the game's pause when it changes, while the world
   // the watch started in lasts. A pause that cannot be read stops the watch
@@ -95,7 +116,7 @@ class ControlLink final : public WasmHostObserver, public gameinterop::Connectio
   void Send(std::stop_token stop);
   void Read();
 
-  intptr_t socket_;
+  PacketSocket socket_;
   std::mutex mu_;
   std::condition_variable_any wake_;
   // events_ waits for the sender, and sending_ is true while it sends one it
