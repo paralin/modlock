@@ -1,0 +1,67 @@
+package vulkan
+
+// The structure types and flag values this package passes to Vulkan.
+const (
+	typeApplicationInfo         = 0
+	typeInstanceCreateInfo      = 1
+	typeDeviceQueueCreateInfo   = 2
+	typeDeviceCreateInfo        = 3
+	typeSubmitInfo              = 4
+	typeMemoryAllocateInfo      = 5
+	typeBufferCreateInfo        = 12
+	typeShaderModuleCreateInfo  = 16
+	typeShaderStageCreateInfo   = 18
+	typeComputePipelineInfo     = 29
+	typePipelineLayoutInfo      = 30
+	typeCommandPoolCreateInfo   = 39
+	typeCommandBufferAllocate   = 40
+	typeCommandBufferBegin      = 42
+	typeMemoryBarrier           = 46
+	typeFeatures12              = 51
+	typeFeatures2               = 1000059000
+	typeMemoryAllocateFlags     = 1000060000
+	typeBufferDeviceAddress     = 1000244001
+	typeBuildGeometry           = 1000150000
+	typeStructureDeviceAddress  = 1000150002
+	typeTrianglesData           = 1000150005
+	typeGeometry                = 1000150006
+	typeStructureFeatures       = 1000150013
+	typeStructureCreate         = 1000150017
+	typeBuildSizes              = 1000150020
+	typeInstancesData           = 1000150004
+	typeRayQueryFeatures        = 1000348013
+	stageCompute                = 0x20
+	usageTransferSource         = 0x1
+	usageTransferTarget         = 0x2
+	usageStorage                = 0x20
+	usageAddress                = 0x20000
+	usageBuildInput             = 0x80000
+	usageStructure              = 0x100000
+	memoryDeviceLocal           = 1
+	memoryHostVisible           = 2
+	memoryHostCoherent          = 4
+	memoryHostCached            = 8
+	pipelineStageCompute        = 0x800
+	pipelineStageTransfer       = 0x1000
+	pipelineStageBuild          = 0x2000000
+	accessAll                   = 0x8000 | 0x10000 // MEMORY_READ | MEMORY_WRITE
+	apiVersion12                = 1<<22 | 2<<12
+	wholeSize                   = ^uint64(0)
+	formatR32G32B32             = 106
+	indexNone                   = 1000165000
+	buildPreferFastTrace        = 0x4
+	geometryTriangles           = 0
+	geometryInstances           = 2
+	instanceNoCull              = 0x1
+	deviceTypeCPU               = 4
+	deviceTypeDiscrete          = 2
+	maxPushConstants            = 128
+	deviceNameOffset            = 20
+	devicePropertiesSize        = 1024
+	memoryPropertiesSize        = 528
+	queueFamilyPropertiesSize   = 24
+	extensionPropertiesSize     = 260
+	extensionAccelStructure     = "VK_KHR_acceleration_structure"
+	extensionRayQuery           = "VK_KHR_ray_query"
+	extensionDeferredOperations = "VK_KHR_deferred_host_operations"
+)

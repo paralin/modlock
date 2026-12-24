@@ -88,7 +88,7 @@ func (d *Device) buffer(size int, where Location, usage uint32) (*Buffer, error)
 		return nil, errors.New("no memory type fits a buffer")
 	}
 
-	// Allocate and bind it, with an address shaders can use.
+	// Allocate and bind it.
 	type allocateFlags struct {
 		kind  uint32
 		next  unsafe.Pointer
@@ -110,6 +110,8 @@ func (d *Device) buffer(size int, where Location, usage uint32) (*Buffer, error)
 	if err := check("vkBindBufferMemory", d.vk.bindBufferMemory, d.device, b.buffer, b.memory, 0); err != nil {
 		return nil, err
 	}
+
+	// Ask for the address shaders reach it by.
 	type addressInfo struct {
 		kind   uint32
 		next   unsafe.Pointer
@@ -167,6 +169,7 @@ func Send[T any](d *Device, data []T) (*Buffer, error) {
 
 // Receive returns a buffer's contents as a slice of T.
 func Receive[T any](d *Device, b *Buffer) ([]T, error) {
+	// Copy the buffer to memory the program can read, then out of it.
 	staging, err := d.Buffer(b.Size, Readback)
 	if err != nil {
 		return nil, err
