@@ -23,6 +23,7 @@ import (
 	"encoding/hex"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -30,6 +31,7 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
@@ -87,7 +89,7 @@ const Preview = "preview"
 const Worker = "worker.js"
 
 // Kit is the directory of the built library that holds the game-mode kit,
-// which mods import as modlock/kit, and its declarations.
+// which mods import as modlock/kit.
 const Kit = "kit"
 
 // Studio is the directory of the built library that holds Modlock Studio's
@@ -132,10 +134,12 @@ const banner = "/*! Includes protobuf-es-lite under the Apache License 2.0: http
 // message roots it reads only the generated TypeScript messages.
 var sources = append([]string{"js/src", "js/tsconfig.json", "panorama/src", "panorama/browser", "internal/studio/web", "internal/studio/studio.pb.ts"}, messageRoots...)
 
-// escapingImport matches a declaration's import of a module outside the
-// declarations' directory, such as a generated message, which a script
-// project's installed library does not hold.
-var escapingImport = regexp.MustCompile(`(?:from|import\()\s*['"]\.\./[^'"]*['"]`)
+// declarationSuffix ends the name of a TypeScript declaration file.
+const declarationSuffix = ".d.ts"
+
+// declaredImport matches a declaration's import of another module by its
+// relative path.
+var declaredImport = regexp.MustCompile(`(?:from|import\()\s*['"](\.{1,2}/[^'"]*)['"]`)
 
 // messageRoots are the directories whose generated messages the library and
 // renderer import.
@@ -395,39 +399,20 @@ func Build(ctx context.Context, source, out string) error {
 	}
 
 	// Gather the declarations, with index.d.ts referencing the globals.
-	declared := filepath.Join(types, "js", "src")
-	globals, err := os.ReadFile(filepath.Join(scratch, "js", "src", "globals.d.ts"))
+	declared, err := Declarations(filepath.Join(types, "js", "src"))
 	if err != nil {
 		return err
 	}
-	index, err := os.ReadFile(filepath.Join(declared, "index.d.ts"))
+	files, err := reachable(declared)
 	if err != nil {
 		return err
 	}
-	files := map[string][]byte{
-		"globals.d.ts":     globals,
-		"index.d.ts":       append([]byte("/// <reference path=\"./globals.d.ts\" />\n"), index...),
-		"jsx-runtime.js":   []byte(jsxRuntime),
-		"jsx-runtime.d.ts": []byte(jsxTypes),
+	if files["globals.d.ts"], err = os.ReadFile(filepath.Join(scratch, "js", "src", "globals.d.ts")); err != nil {
+		return err
 	}
-	for _, dir := range []string{"", Kit} {
-		emitted, err := os.ReadDir(filepath.Join(declared, dir))
-		if err != nil {
-			return err
-		}
-		for _, entry := range emitted {
-			name := path.Join(dir, entry.Name())
-			if _, written := files[name]; written || !strings.HasSuffix(name, ".d.ts") {
-				continue
-			}
-			if files[name], err = os.ReadFile(filepath.Join(declared, filepath.FromSlash(name))); err != nil {
-				return err
-			}
-			if outside := escapingImport.Find(files[name]); outside != nil {
-				return errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, outside)
-			}
-		}
-	}
+	files["index.d.ts"] = append([]byte("/// <reference path=\"./globals.d.ts\" />\n"), files["index.d.ts"]...)
+	files["jsx-runtime.js"] = []byte(jsxRuntime)
+	files["jsx-runtime.d.ts"] = []byte(jsxTypes)
 
 	// Bundle the library, the worker entry, the entity classes, the console,
 	// the game-mode kit, the renderer, the layout library and the pages, which
@@ -487,6 +472,65 @@ func Build(ctx context.Context, source, out string) error {
 		return err
 	}
 	return copyTree(filepath.Join(protobuf, "src"), filepath.Join(out, Scriptc, ScriptcProtobuf))
+}
+
+// Declarations returns the declarations of the library built in dir, in every
+// directory, by their slash paths under dir. It skips the source under
+// Scriptc, which only that compiler reads.
+func Declarations(dir string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	root := os.DirFS(dir)
+	err := fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case entry.IsDir() && name == Scriptc:
+			return fs.SkipDir
+		case entry.IsDir() || !strings.HasSuffix(name, declarationSuffix):
+			return nil
+		}
+		files[name], err = fs.ReadFile(root, name)
+		return err
+	})
+	if err != nil {
+		return nil, errors.Wrap(err, "read the library's declarations")
+	}
+	return files, nil
+}
+
+// reachable returns the declarations in files, by slash path, that a mod can
+// reach: the modules at the top of the library and in the kit, and every module
+// those import, in any directory. A module only the library's own code imports
+// stays out. It is an error for one that ships to import a module files lacks,
+// such as a generated message, since a script project installs nothing else.
+func reachable(files map[string][]byte) (map[string][]byte, error) {
+	// Start from the modules mods import, in a stable order.
+	ships := map[string][]byte{}
+	var names []string
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if dir := path.Dir(name); dir == "." || dir == Kit {
+			ships[name] = files[name]
+			names = append(names, name)
+		}
+	}
+
+	// Follow the imports, adding each module found to the end of names.
+	for i := 0; i < len(names); i++ {
+		name := names[i]
+		for _, match := range declaredImport.FindAllSubmatch(files[name], -1) {
+			module := strings.TrimSuffix(string(match[1]), ".js")
+			target := path.Join(path.Dir(name), module) + declarationSuffix
+			data, ok := files[target]
+			if !ok {
+				return nil, errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, target)
+			}
+			if _, ok := ships[target]; !ok {
+				ships[target] = data
+				names = append(names, target)
+			}
+		}
+	}
+	return ships, nil
 }
 
 // copyTree copies the files under from into to.

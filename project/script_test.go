@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,5 +81,49 @@ func TestWriteMissingScriptConfig(t *testing.T) {
 	}
 	if !bytes.Equal(kept, own) || output.Len() != 0 {
 		t.Fatalf("replaced the project's tsconfig.json with:\n%s\noutput: %q", kept, output.String())
+	}
+}
+
+// TestInstallLibrary checks that a project gets the declarations of every
+// directory of the library and nothing else, and that an install over an older
+// library removes the files and directories the new one lacks.
+func TestInstallLibrary(t *testing.T) {
+	// A built library holds more than declarations, scriptc's source included,
+	// and the project holds what an older library installed.
+	library, dir := t.TempDir(), t.TempDir()
+	installed := filepath.Join(dir, libraryDir)
+	for root, names := range map[string][]string{
+		library:   {"index.js", "index.d.ts", "kit/index.js", "kit/index.d.ts", "hud/text.d.ts", "hud/deep/tone.d.ts", "preview/index.html", "scriptc/js/src/globals.d.ts"},
+		installed: {"index.d.ts", "index.js", "kit/gone.d.ts", "hud/old/gone.d.ts", "gone/index.d.ts"},
+	} {
+		for _, name := range names {
+			file := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(root+name), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := installLibrary(library, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	// List what the project holds now, directories included.
+	var names []string
+	err := fs.WalkDir(os.DirFS(installed), ".", func(name string, _ fs.DirEntry, err error) error {
+		names = append(names, name)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".", "hud", "hud/deep", "hud/deep/tone.d.ts", "hud/text.d.ts", "index.d.ts", "kit", "kit/index.d.ts", "package.json"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("installed %v; want %v", names, want)
+	}
+	if data, err := os.ReadFile(filepath.Join(installed, "index.d.ts")); err != nil || string(data) != library+"index.d.ts" {
+		t.Fatalf("index.d.ts = %q, %v; want the library's", data, err)
 	}
 }

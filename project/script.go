@@ -390,26 +390,20 @@ func writeOrRemove(path string, data []byte, label string) error {
 // installLibrary installs the declarations of the built library in library
 // into the script project in dir, removing any other file there.
 func installLibrary(library, dir string) error {
-	// Gather the declarations, every .d.ts file of the library and its kit,
-	// and the package that names them, by slash path.
-	files := map[string][]byte{"package.json": []byte(libraryPackage)}
-	for _, sub := range []string{"", js.Kit} {
-		declarations, err := filepath.Glob(filepath.Join(library, sub, "*.d.ts"))
-		if err != nil {
-			return errors.Wrap(err, "install the modlock library")
-		}
-		for _, file := range declarations {
-			content, err := os.ReadFile(file)
-			if err != nil {
-				return errors.Wrap(err, "install the modlock library")
-			}
-			files[path.Join(sub, filepath.Base(file))] = content
-		}
+	// Gather the declarations and the package that names them, by slash path.
+	files, err := js.Declarations(library)
+	if err != nil {
+		return errors.Wrap(err, "install the modlock library")
 	}
+	files["package.json"] = []byte(libraryPackage)
 
-	// Write each file that differs.
+	// Write each file that differs, noting the directories that hold them.
 	installed := filepath.Join(dir, libraryDir)
+	dirs := map[string]bool{".": true}
 	for name, content := range files {
+		for parent := path.Dir(name); !dirs[parent]; parent = path.Dir(parent) {
+			dirs[parent] = true
+		}
 		file := filepath.Join(installed, filepath.FromSlash(name))
 		if existing, err := os.ReadFile(file); err == nil && bytes.Equal(existing, content) {
 			continue
@@ -422,24 +416,22 @@ func installLibrary(library, dir string) error {
 		}
 	}
 
-	// Remove the rest, keeping the kit's directory.
-	for _, sub := range []string{"", js.Kit} {
-		entries, err := os.ReadDir(filepath.Join(installed, sub))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+	// Remove the rest: every other file, and each directory that holds none of
+	// them. The walk starts at the directory a linked package leads to.
+	err = fs.WalkDir(os.DirFS(installed), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return errors.Wrap(err, "install the modlock library")
+			return err
 		}
-		for _, entry := range entries {
-			name := path.Join(sub, entry.Name())
-			if _, ok := files[name]; ok || (name == js.Kit && entry.IsDir()) {
-				continue
-			}
-			if err := os.RemoveAll(filepath.Join(installed, filepath.FromSlash(name))); err != nil {
-				return errors.Wrap(err, "install the modlock library")
-			}
+		if _, ok := files[name]; ok || (entry.IsDir() && dirs[name]) {
+			return nil
 		}
-	}
-	return nil
+		if err := os.RemoveAll(filepath.Join(installed, filepath.FromSlash(name))); err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return fs.SkipDir
+		}
+		return nil
+	})
+	return errors.Wrap(err, "install the modlock library")
 }
