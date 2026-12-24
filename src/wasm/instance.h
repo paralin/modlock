@@ -208,7 +208,9 @@ class Instance {
   // pending_ holds the encoded message host_read copies next.
   std::string pending_;
   Budget budget_;
-  // busy_ is true while a call into the mod is running.
+  // busy_ is true while a call into the mod is running, the one that takes an
+  // interpreter's samples included. It refuses a nested event, whose failure
+  // would free the instance under the running call.
   bool busy_ = false;
   std::optional<std::string> failure_;
 };

@@ -792,6 +792,53 @@ TEST(WasmInstance, DoesNotSampleAFastCall) {
   }
 }
 
+// The host asks an interpreter for its samples after the event returns. That
+// call runs the mod too, so an event raised from it is refused as a nested one
+// is, and one that would trap leaves the mod running.
+TEST(WasmInstance, RefusesAnEventWhileTheModReturnsItsSamples) {
+  // Load a mod whose first event spins past sample_after, whose sampling
+  // export calls the host, and whose second event traps.
+  Runtime runtime;
+  Limits limits;
+  limits.sample_after = std::chrono::milliseconds{8};
+  Instance* running = nullptr;
+  std::vector<std::string> refusals;
+  auto raise = [&](const Call&) {
+    auto nested = running->Deliver(Event("Damage", FrameEvent{}));
+    refusals.push_back(nested ? "delivered" : nested.error());
+    return Reply{};
+  };
+  auto instance = Instance::Load(runtime, Wat(R"((module
+    (import "modlock" "host_call" (func $call (param i32 i32) (result i32)))
+    (memory (export "memory") 1)
+    (global $events (mut i32) (i32.const 0))
+    (data (i32.const 0) "\0a\05Sleep")
+    (func (export "modlock_sample_flag") (result i32) i32.const 64)
+    (func (export "modlock_samples") (result i64)
+      (drop (call $call (i32.const 0) (i32.const 7)))
+      i64.const 0)
+    (func (export "modlock_event") (param i32) (result i64) (local $i i32)
+      (global.set $events (i32.add (global.get $events) (i32.const 1)))
+      (if (i32.gt_u (global.get $events) (i32.const 1)) (then unreachable))
+      (loop
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br_if 0 (i32.lt_u (local.get $i) (i32.const 300000000))))
+      i64.const 0)))"),
+                                 limits, raise);
+  ASSERT_TRUE(instance) << instance.error();
+  running = instance->get();
+
+  // The event from the sampling export is refused, and the mod still runs.
+  auto delivered = running->Deliver(Event("Frame", FrameEvent{}));
+  EXPECT_TRUE(delivered) << delivered.error();
+  EXPECT_EQ(refusals, std::vector<std::string>{"the mod is already handling an event"});
+  EXPECT_FALSE(running->Failure());
+
+  // The next event is no longer nested, so it reaches the mod.
+  EXPECT_FALSE(running->Deliver(Event("Frame", FrameEvent{})));
+  EXPECT_TRUE(running->Failure());
+}
+
 // A script mod samples its own stack: QuickJS names each function with the
 // bundle's file, line and column.
 TEST(WasmInstance, SamplesAScriptModsFunctions) {

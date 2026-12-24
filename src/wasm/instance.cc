@@ -170,13 +170,16 @@ std::expected<void, std::string> Instance::Instantiate(std::span<const uint8_t> 
     return std::unexpected("the mod must export memory and modlock_event");
   }
 
+  // Finishing the samples can run the mod again, so it stays busy until then.
   busy_ = true;
   auto initialized = Initialize(exports);
+  if (initialized) {
+    FinishSamples();
+  }
   busy_ = false;
   if (!initialized) {
     return initialized;
   }
-  FinishSamples();
   if (!sample_flag_ && limits_.sample_after > limits_.sample_after.zero()) {
     PrepareSampler();
   }
@@ -240,20 +243,24 @@ std::expected<Reply, std::string> Instance::Deliver(const Call& call) {
     return std::unexpected(Fail("modlock_event must take i32 and return i64"));
   }
 
-  // Pass the call, timing the mod within its budget.
+  // Pass the call, timing the mod within its budget. An interpreter hands over
+  // its samples through another export, which can call the host as the event
+  // does, so the mod stays busy until that returns too.
   call.SerializeToString(&pending_);
   SetBudget(EventName(call),
             call.method() == "Start" ? limits_.start_budget : limits_.event_budget);
   busy_ = true;
   auto called = typed.ok_ref().call(store_.context(), static_cast<uint32_t>(pending_.size()));
-  busy_ = false;
   budget_.spent = ThreadTime() - budget_.began;
   budget_.memory_bytes = MemoryBytes();
   pending_.clear();
+  if (called) {
+    FinishSamples();
+  }
+  busy_ = false;
   if (!called) {
     return std::unexpected(Stop(called.err().message()));
   }
-  FinishSamples();
 
   // Decode the reply the mod left in its memory.
   const uint64_t packed = called.ok();
