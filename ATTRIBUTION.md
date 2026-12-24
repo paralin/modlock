@@ -49,6 +49,17 @@ texture channels and reveal-mask thresholds. The reference files are
 `Renderer/Shaders/common/surface_environment_layers.slang`. They are MIT licensed,
 Copyright (c) 2015 ValveResourceFormat Contributors. The notice is in [LICENSE](LICENSE).
 
+## Source2Mcp
+
+The console client in `source2/vconsole` follows
+[Source2Mcp](https://github.com/ValveResourceFormat/Source2Mcp), MIT License,
+Copyright (c) 2026 Source 2 Viewer (ValveResourceFormat). Its VConsole2
+documentation describes the packets, the connection's order and the history
+replay. Its client is the reference for the echo marker that ends a command's
+output, the `BUGS` screenshot request, recording and restoring console
+variables, and removing Deadlock's hideout intro. The notice is in
+[LICENSE](LICENSE).
+
 ## Third-party libraries
 
 | Library                                                                  | Location                                                                                                                                                    | License                                                           |
