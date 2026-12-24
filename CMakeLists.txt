@@ -229,6 +229,7 @@ add_library(modlock_sdk SHARED
   src/wasm/definition_paths.cc
   src/wasm/game.cc
   src/wasm/game_services_voice.cc
+  src/wasm/hero_abilities.cc
   src/wasm/hero_builds.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc
   src/wasm/match.cc
