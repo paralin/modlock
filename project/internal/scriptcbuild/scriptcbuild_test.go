@@ -1,4 +1,4 @@
-package project
+package scriptcbuild
 
 import (
 	"encoding/json"
@@ -10,10 +10,10 @@ import (
 	"github.com/paralin/modlock/js"
 )
 
-// TestScriptcConfigResolvesProtobuf checks that the scriptc configuration
+// TestConfigResolvesProtobuf checks that the scriptc configuration
 // resolves the protobuf runtime's modules to the shipped source, the
 // well-known types under google/protobuf as well as message and enum.
-func TestScriptcConfigResolvesProtobuf(t *testing.T) {
+func TestConfigResolvesProtobuf(t *testing.T) {
 	// Ship the runtime's source files as the built library lays them out.
 	library := t.TempDir()
 	protobuf := filepath.Join(library, js.Scriptc, js.ScriptcProtobuf)
@@ -37,15 +37,15 @@ func TestScriptcConfigResolvesProtobuf(t *testing.T) {
 
 	// Write the configuration for a project with no tsconfig of its own.
 	dir := t.TempDir()
-	p := &Project{Dir: t.TempDir()}
-	if err := p.writeScriptcConfig(dir, library, nil); err != nil {
+	source := Source{Dir: t.TempDir(), Library: library}
+	if err := source.writeConfig(dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "tsconfig.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var config scriptcConfig
+	var config tsConfig
 	if err := json.Unmarshal(data, &config); err != nil {
 		t.Fatal(err)
 	}

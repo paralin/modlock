@@ -21,6 +21,7 @@ import (
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/project/internal/rolldown"
+	"github.com/paralin/modlock/project/internal/scriptcbuild"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -140,7 +141,8 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		}
 		var fallback error
 		if p.Manifest.GetRuntime() == wasm.Manifest_RUNTIME_WASM {
-			module, symbols, err := p.compileScriptc(ctx, library, tsgo, output)
+			source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
+			module, symbols, err := scriptcbuild.Compile(ctx, source, output)
 			if err == nil {
 				err = p.checkTwin(ctx, output, module, bundled)
 			}
