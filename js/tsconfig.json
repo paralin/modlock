@@ -22,7 +22,6 @@
     "src/ui.ts",
     "src/heroes.ts",
     "src/hud.ts",
-    "src/hud-roster.ts",
     "src/theme.ts",
     "src/entities.ts",
     "src/console.ts",
@@ -32,5 +31,5 @@
     "src/scriptc.ts",
     "src/worker.ts"
   ],
-  "include": ["src/events/*.ts", "src/kit/*.ts", "src/ui/*.ts"]
+  "include": ["src/events/*.ts", "src/hud/*.ts", "src/kit/*.ts", "src/ui/*.ts"]
 }

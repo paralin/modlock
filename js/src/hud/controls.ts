@@ -1,10 +1,10 @@
 // The controls of the HUD kit: the game's menu buttons, with its hover and press
 // sounds, and the tabs, chips, stepper and switch that choose and set values.
 
-import type { Player } from './host.gen.js'
-import { element } from './hud-text.js'
-import { motion, shades, sizes, sounds, tones } from './theme.js'
-import type { Child, Style, UiElement } from './ui-types.js'
+import type { Player } from '../host.gen.js'
+import { motion, shades, sizes, sounds, tones } from '../theme.js'
+import type { Child, Style, UiElement } from '../ui-types.js'
+import { element } from './text.js'
 
 /** ActionProps make a button in the game's menu look. */
 export interface ActionProps {

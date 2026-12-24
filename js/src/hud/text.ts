@@ -1,8 +1,8 @@
 // Text, the HUD kit's label, and the two builders every component of the kit
 // uses.
 
-import { type TextRole, type Tone, tones, types } from './theme.js'
-import type { Child, Clock, Style, UiElement } from './ui-types.js'
+import { type TextRole, type Tone, tones, types } from '../theme.js'
+import type { Child, Clock, Style, UiElement } from '../ui-types.js'
 
 /**
  * element builds a panel or label for the kit's components; a later style

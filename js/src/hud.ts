@@ -9,7 +9,7 @@
 //
 //   show(player, <TopStrip heading="Round 2"><Score points={[1, 0]} /></TopStrip>)
 
-import { arriving, element, Text } from './hud-text.js'
+import { arriving, element, Text } from './hud/text.js'
 import {
   emptyPip,
   motion,
@@ -27,7 +27,7 @@ import {
 } from './theme.js'
 import type { Child, Style, UiElement } from './ui-types.js'
 
-export { Text, type TextProps } from './hud-text.js'
+export { Text, type TextProps } from './hud/text.js'
 export {
   Roster,
   rosterBottom,
@@ -35,7 +35,7 @@ export {
   rosterKey,
   type RosterProps,
   type RosterRow,
-} from './hud-roster.js'
+} from './hud/roster.js'
 export {
   Action,
   type ActionProps,
@@ -47,7 +47,7 @@ export {
   type SwitchProps,
   Tabs,
   type TabsProps,
-} from './hud-controls.js'
+} from './hud/controls.js'
 
 /** BoxProps lay out a plate's or pill's children. */
 export interface BoxProps {

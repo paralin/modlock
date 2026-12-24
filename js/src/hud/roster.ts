@@ -2,10 +2,9 @@
 // groups such as teams. Its rows shrink as players join, then run in columns,
 // so all of them fit.
 
-import { clip } from './format.js'
-import { heroes } from './heroes.js'
-import type { Player } from './host.gen.js'
-import { arriving, element, Text } from './hud-text.js'
+import { clip } from '../format.js'
+import { heroes } from '../heroes.js'
+import type { Player } from '../host.gen.js'
 import {
   fpsReadoutBottom,
   minimapTop,
@@ -15,8 +14,9 @@ import {
   sounds,
   type Tone,
   tones,
-} from './theme.js'
-import type { Style, UiElement } from './ui-types.js'
+} from '../theme.js'
+import type { Style, UiElement } from '../ui-types.js'
+import { arriving, element, Text } from './text.js'
 
 /** RosterRow is one player as the roster shows them. */
 export interface RosterRow {
