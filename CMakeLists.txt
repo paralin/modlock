@@ -782,6 +782,9 @@ if(BUILD_TESTING)
     tests/host_app/gameless_host_test.cc
     tests/host_app/host_fixtures_test.cc
     tests/step/step_module_test.cc
+    tests/wasm/controllers/controller_table_test.cc
+    tests/wasm/players/attendance_test.cc
+    tests/wasm/players/player_scope_test.cc
     tests/wasm/plugin/wasm_host_test.cc
     tests/wasm/runtime/instance_test.cc
     tests/wasm/runtime/language_mods_test.cc
