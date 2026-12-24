@@ -1,7 +1,8 @@
 // Studio's state machine: the archive, the outliner, the selected asset and
 // the viewport's display options, moved only by the events below.
 import type { Model, Resource, Sound, Texture, World } from '../studio.pb.js'
-import type { Shading, Stats, WorldStats } from './scene/scene.js'
+import type { Shading, Stats } from './scene/scene.js'
+import type { WorldStats } from './scene/world.js'
 import { ancestors, type Filter, type Tree } from './tree.js'
 
 // Archive is the game archive's file list as it loads.

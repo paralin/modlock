@@ -98,7 +98,7 @@ export function buildTree(listing: Listing): Tree {
 }
 
 // parentOf returns a directory's parent path, or null for the root.
-export function parentOf(path: string): string | null {
+function parentOf(path: string): string | null {
   if (!path) return null
   const cut = path.lastIndexOf('/')
   return cut < 0 ? '' : path.slice(0, cut)

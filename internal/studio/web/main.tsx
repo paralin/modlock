@@ -16,7 +16,7 @@ import { collisionCounts, hasCollision, hasMeshes } from './scene/models.js'
 import { Outliner } from './panels/outliner.js'
 import { Properties } from './panels/properties.js'
 import { runRender } from './shots/render.js'
-import { formatName, Unavailable, Viewer, type Shading } from './scene/scene.js'
+import { Viewer, type Shading } from './scene/scene.js'
 import {
   initial,
   reduce,
@@ -25,6 +25,7 @@ import {
   type Studio,
 } from './state.js'
 import { SoundPreview } from './panels/sound-preview.js'
+import { formatName, Unavailable } from './textures.js'
 import { buildTree } from './tree.js'
 
 // select puts a file in the address's hash, which selects it, so a link or

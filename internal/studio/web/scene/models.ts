@@ -187,11 +187,4 @@ export class Parts {
     }
     return decoded
   }
-
-  // dispose frees every geometry built.
-  dispose() {
-    for (const built of this.geometries.values())
-      void built.then((geometry) => geometry?.dispose()).catch(() => {})
-    this.geometries.clear()
-  }
 }

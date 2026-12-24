@@ -28,7 +28,7 @@ interface LoadedMap {
 // cameraMatrix places a camera at a game position looking along Source
 // pitch, yaw and roll in degrees. The map keeps the game's axes in its own
 // space, x forward, y left and z up, and three.js looks along -z with y up.
-export function cameraMatrix(
+function cameraMatrix(
   position: number[],
   pitch: number,
   yaw: number,

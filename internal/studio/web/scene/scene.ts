@@ -19,9 +19,6 @@ import {
 import { loadTexture, TextureCache } from '../textures.js'
 import { buildWorld, type WorldStats } from './world.js'
 
-export { formatName, Unavailable } from '../textures.js'
-export type { WorldStats } from './world.js'
-
 // Shading is how the viewport draws a model's surfaces.
 export type Shading = 'material' | 'solid' | 'wireframe'
 

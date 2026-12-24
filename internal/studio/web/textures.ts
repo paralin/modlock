@@ -61,7 +61,7 @@ function layersOf(header: Texture, mip: number) {
 // mip, as the layers of one array: each slice of a volume, or the six faces
 // of each cube in turn. A shader blends slices and picks faces itself, since
 // WebGL has neither compressed volumes nor arrays of cubes.
-export async function loadLayers(
+async function loadLayers(
   renderer: THREE.WebGLRenderer,
   name: string,
   signal: AbortSignal,
