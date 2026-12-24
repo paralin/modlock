@@ -13,6 +13,7 @@ import (
 // waiting for it. session.Steam starts Deadlock through Steam, natively on
 // Windows and through Proton on Linux.
 type Starter interface {
+	// LaunchDeadlock starts Deadlock with options and does not wait for it.
 	LaunchDeadlock(ctx context.Context, options ...string) error
 }
 
@@ -135,11 +136,14 @@ func withPort(address string) string {
 // Attach connects to a running game's console at address, a host with an
 // optional port, and keeps the game drawing behind other windows.
 func Attach(ctx context.Context, address string) (*Session, error) {
+	// Connect to the game.
 	address = withPort(address)
 	client, err := Dial(ctx, address)
 	if err != nil {
 		return nil, errors.Wrapf(err, "reach the game's console at %s", address)
 	}
+
+	// Keep it drawing.
 	session := NewSession(client)
 	if err := session.KeepRendering(ctx); err != nil {
 		_ = client.Close()

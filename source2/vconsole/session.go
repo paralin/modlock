@@ -45,16 +45,7 @@ func (s *Session) Client() *Client { return s.client }
 func (s *Session) Close() error { return s.client.Close() }
 
 // take waits for a turn and returns the function that ends it.
-func (s *Session) take(ctx context.Context) (func(), error) {
-	select {
-	case s.turn <- struct{}{}:
-		return func() { <-s.turn }, nil
-	case <-s.client.Done():
-		return nil, s.client.Err()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
+func (s *Session) take(ctx context.Context) (func(), error) { return s.client.take(ctx, s.turn) }
 
 // Mismatch is a variable that did not take the value a command gave it, such
 // as one out of range.
@@ -111,20 +102,9 @@ func (s *Session) Run(ctx context.Context, commands string, how Execution) (*Res
 		return nil, err
 	}
 
-	// Set apart the commands the game does not have.
-	result := &Result{Output: *output}
-	result.Lines = nil
-	for _, line := range output.Lines {
-		name, unknown := unknownCommand(line.Text)
-		switch {
-		case !unknown:
-			result.Lines = append(result.Lines, line)
-		case !slices.Contains(result.Unknown, name):
-			result.Unknown = append(result.Unknown, name)
-		}
-	}
-
 	// Read the variables back, unless the game stopped running commands.
+	result := &Result{Output: *output}
+	result.Lines, result.Unknown = setApart(output.Lines)
 	if !output.Completed || len(names) == 0 {
 		return result, nil
 	}
@@ -140,6 +120,23 @@ func (s *Session) Run(ctx context.Context, commands string, how Execution) (*Res
 	return result, nil
 }
 
+// setApart returns lines without the game's complaints about commands it does
+// not have, and the names of those commands.
+func setApart(lines []Line) (rest []Line, unknown []string) {
+	named := make(map[string]bool)
+	for _, line := range lines {
+		name, complaint := unknownCommand(line.Text)
+		switch {
+		case !complaint:
+			rest = append(rest, line)
+		case !named[name]:
+			named[name] = true
+			unknown = append(unknown, name)
+		}
+	}
+	return rest, unknown
+}
+
 // Get returns the values of variables by the name given. One the game did not
 // list is left out.
 func (s *Session) Get(ctx context.Context, names ...string) (map[string]string, error) {
@@ -151,6 +148,8 @@ func (s *Session) Get(ctx context.Context, names ...string) (map[string]string, 
 	if len(names) == 0 {
 		return nil, nil
 	}
+
+	// Ask for them all at once.
 	end, err := s.take(ctx)
 	if err != nil {
 		return nil, err
@@ -177,6 +176,7 @@ func byName(names []string, values map[string]string) map[string]string {
 // Set records and sets variables in one batch, and returns the value each then
 // holds by the name given. One the game did not list is left out.
 func (s *Session) Set(ctx context.Context, sets ...Set) (map[string]string, error) {
+	// Take a turn.
 	end, err := s.take(ctx)
 	if err != nil {
 		return nil, err
@@ -244,6 +244,7 @@ type Restoration struct {
 // one batch, the last changed first, so sv_cheats outlives the variables that
 // need it. One that does not take its value stays among Changed.
 func (s *Session) Restore(ctx context.Context) (*Restoration, error) {
+	// Take a turn.
 	end, err := s.take(ctx)
 	if err != nil {
 		return nil, err
@@ -270,8 +271,12 @@ func (s *Session) Restore(ctx context.Context) (*Restoration, error) {
 
 	// The read forgot the variables that hold their old values.
 	restoration := &Restoration{Left: s.Changed()}
+	left := make(map[string]bool, len(restoration.Left))
+	for _, old := range restoration.Left {
+		left[old.Name] = true
+	}
 	for _, name := range names {
-		if !slices.ContainsFunc(restoration.Left, func(left Set) bool { return left.Name == name }) {
+		if !left[name] {
 			restoration.Restored = append(restoration.Restored, name)
 		}
 	}
@@ -285,6 +290,7 @@ const quitWait = 30 * time.Second
 // closed the connection. The variables come first because the game saves its
 // configuration as it exits.
 func (s *Session) Quit(ctx context.Context) (*Restoration, error) {
+	// Restore the variables, then quit.
 	restoration, err := s.Restore(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "restore the game's settings before it quits")
@@ -292,6 +298,8 @@ func (s *Session) Quit(ctx context.Context) (*Restoration, error) {
 	if err := s.client.SendCommand("quit"); err != nil {
 		return restoration, err
 	}
+
+	// Wait for the game to exit.
 	//gostyle:timer deadline
 	limit := time.NewTimer(quitWait)
 	defer limit.Stop()
@@ -308,6 +316,7 @@ func (s *Session) Quit(ctx context.Context) (*Restoration, error) {
 // run runs console text the session itself wrote and returns its lines.
 // Callers hold a turn.
 func (s *Session) run(ctx context.Context, commands string) ([]Line, error) {
+	// Run the text, when there is any.
 	if commands == "" {
 		return nil, nil
 	}
@@ -325,10 +334,13 @@ func (s *Session) run(ctx context.Context, commands string) ([]Line, error) {
 // for all of them. The game notes no change of some variables, so it asks the
 // console, and takes the listed value only for one that prints none.
 func (s *Session) query(ctx context.Context, names []string) (map[string]string, error) {
+	// A bare name prints its variable's value.
 	lines, err := s.run(ctx, strings.Join(names, "; "))
 	if err != nil {
 		return nil, err
 	}
+
+	// Read each value printed, or else listed.
 	values := make(map[string]string, len(names))
 	for _, name := range names {
 		if value, ok := printedValue(lines, name); ok {
@@ -344,10 +356,11 @@ func (s *Session) query(ctx context.Context, names []string) (map[string]string,
 // Callers hold a turn.
 func (s *Session) record(ctx context.Context, names []string) error {
 	// Leave out those already recorded.
-	recorded := s.Changed()
-	names = slices.DeleteFunc(slices.Clone(names), func(name string) bool {
-		return slices.ContainsFunc(recorded, func(old Set) bool { return strings.EqualFold(old.Name, name) })
-	})
+	recorded := make(map[string]bool)
+	for _, old := range s.Changed() {
+		recorded[key(old.Name)] = true
+	}
+	names = slices.DeleteFunc(slices.Clone(names), func(name string) bool { return recorded[key(name)] })
 	if len(names) == 0 {
 		return nil
 	}
@@ -373,6 +386,7 @@ func (s *Session) record(ctx context.Context, names []string) error {
 // readBack returns the values of variables by lowercase name, and forgets each
 // recorded one that holds its old value again. Callers hold a turn.
 func (s *Session) readBack(ctx context.Context, names []string) (map[string]string, error) {
+	// Read the values.
 	if len(names) == 0 {
 		return nil, nil
 	}
@@ -380,6 +394,8 @@ func (s *Session) readBack(ctx context.Context, names []string) (map[string]stri
 	if err != nil {
 		return nil, err
 	}
+
+	// Forget the variables that are as they were.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.changed = slices.DeleteFunc(s.changed, func(old Set) bool {

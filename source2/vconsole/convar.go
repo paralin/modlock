@@ -28,8 +28,10 @@ type ConVar struct {
 	Value string
 	// Default is the default value, or empty for a command.
 	Default string
-	// Min and Max bound the value, or are empty.
-	Min, Max string
+	// Min is the lowest value, or empty.
+	Min string
+	// Max is the highest value, or empty.
+	Max string
 	// Help describes the entry.
 	Help string
 	// Command is set for a command, which has no value.
@@ -108,6 +110,7 @@ func unsigned(value any) uint64 {
 // parseConVar reads a TagConVar payload, whose length tells which of two
 // layouts holds the range.
 func parseConVar(payload []byte) (ConVar, error) {
+	// Read the range and the flag bits, which follow the parts both share.
 	var found ConVar
 	var bits byte
 	switch len(payload) {
@@ -124,6 +127,8 @@ func parseConVar(payload []byte) (ConVar, error) {
 	default:
 		return ConVar{}, errors.Errorf("a variable has the unknown size %d", len(payload))
 	}
+
+	// Read the name and the engine's flags.
 	found.Name = text(payload[:64])
 	found.Flags = binary.BigEndian.Uint64(payload[64:])
 	found.Command = bits&1 != 0

@@ -18,11 +18,17 @@ type Severity int32
 
 // The severities, from the least serious.
 const (
+	// SeverityMoreDetailed marks the most detailed lines, the least serious.
 	SeverityMoreDetailed Severity = iota
+	// SeverityDetailed marks detailed lines.
 	SeverityDetailed
+	// SeverityMessage marks ordinary messages.
 	SeverityMessage
+	// SeverityWarning marks warnings.
 	SeverityWarning
+	// SeverityAssert marks failed assertions.
 	SeverityAssert
+	// SeverityError marks errors.
 	SeverityError
 )
 
@@ -108,6 +114,7 @@ type Log struct {
 
 // add numbers line, keeps it, and wakes the waiting readers without blocking.
 func (l *Log) add(line Line) {
+	// Number the line and keep it, over the oldest once the ring is full.
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.last++
@@ -117,6 +124,8 @@ func (l *Log) add(line Line) {
 	} else {
 		l.lines[(l.last-1)%LogCapacity] = line
 	}
+
+	// Wake each reader that is not awake yet.
 	for wake := range l.waiting {
 		select {
 		case wake <- struct{}{}:
@@ -128,6 +137,7 @@ func (l *Log) add(line Line) {
 // watch returns a channel that receives after lines arrive, and the function
 // that ends the watch.
 func (l *Log) watch() (<-chan struct{}, func()) {
+	// Add a wake-up channel, and take it out again when the watch ends.
 	wake := make(chan struct{}, 1)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -151,6 +161,7 @@ func (l *Log) Last() uint64 {
 
 // after returns the kept lines whose sequence is higher than sequence.
 func (l *Log) after(sequence uint64) []Line {
+	// Start from the oldest line kept when the ones asked for are gone.
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	first := max(sequence, l.last-uint64(len(l.lines)))
@@ -193,6 +204,7 @@ func ChannelID(name string) uint32 {
 // parseChannels reads the names of the channels in a TagChannels payload, by
 // ID.
 func parseChannels(payload []byte) (map[uint32]string, error) {
+	// The count leads the entries.
 	if len(payload) < 2 {
 		return nil, errors.New("the channel list is truncated")
 	}
@@ -200,6 +212,8 @@ func parseChannels(payload []byte) (map[uint32]string, error) {
 	if len(entries) < count*channelEntry {
 		return nil, errors.New("the channel list is truncated")
 	}
+
+	// Read the ID and the name of each.
 	names := make(map[uint32]string, count)
 	for i := range count {
 		entry := entries[i*channelEntry:][:channelEntry]

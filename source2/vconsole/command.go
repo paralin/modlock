@@ -42,6 +42,7 @@ func splitName(command string) (string, string) {
 
 // checkCommands refuses console text the engine would drop without a word.
 func checkCommands(commands string) error {
+	// Refuse text the engine cannot read or drops whole.
 	if strings.ContainsRune(commands, 0) {
 		return errors.New("a console command cannot hold a NUL")
 	}
@@ -49,6 +50,8 @@ func checkCommands(commands string) error {
 	if strings.Contains(lower, "jump") && strings.Contains(lower, "attack") {
 		return errors.New("the game drops console input that holds both jump and attack; send them apart")
 	}
+
+	// Refuse a command too long for its buffer.
 	for _, command := range split(commands) {
 		if len(command) >= maxCommand {
 			return errors.Errorf("a console command is %d bytes; the game runs at most %d", len(command), maxCommand-1)

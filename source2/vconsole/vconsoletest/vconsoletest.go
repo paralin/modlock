@@ -59,6 +59,7 @@ var channels = []string{"Console", "Panorama", "VConComm"}
 
 // Listen starts the game on a free loopback port until the test ends.
 func (g *Game) Listen(t testing.TB) *Game {
+	// Serve a port of this computer alone.
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -70,12 +71,15 @@ func (g *Game) Listen(t testing.TB) *Game {
 
 // Serve runs the game on listener until the test ends.
 func (g *Game) Serve(t testing.TB, listener net.Listener) {
+	// Describe a current build with a few variables, unless the test chose.
 	if g.Version == 0 {
 		g.Version = vconsole.DefaultVersion
 	}
 	if g.Vars == nil {
 		g.Vars = map[string]string{"engine_no_focus_sleep": "50", "sv_cheats": "false", "r_drawpanorama": "true"}
 	}
+
+	// Serve one console at a time.
 	g.listener = listener
 	served := make(chan struct{})
 	go func() {
@@ -88,6 +92,8 @@ func (g *Game) Serve(t testing.TB, listener net.Listener) {
 			g.serve(conn)
 		}
 	}()
+
+	// Close both ends with the test.
 	t.Cleanup(func() {
 		_ = listener.Close()
 		g.Exit()
@@ -182,7 +188,7 @@ func (g *Game) greet() {
 	copy(info[44:], "citadel")
 	g.send(vconsole.TagInfo, g.Version, info)
 
-	// List the channels and the variables.
+	// List the channels.
 	list := binary.BigEndian.AppendUint16(nil, uint16(len(channels)))
 	for _, name := range channels {
 		entry := make([]byte, 58)
@@ -192,6 +198,8 @@ func (g *Game) greet() {
 	}
 	g.send(vconsole.TagChannels, g.Version, list)
 	g.print("VConComm", vconsole.SeverityMessage, "Connection in progress...")
+
+	// List the variables and the commands.
 	names := slices.Sorted(maps.Keys(g.Vars))
 	entries := make([]any, 0, len(names)+len(commandNames))
 	for _, name := range names {
@@ -264,17 +272,7 @@ func (g *Game) answer(packet vconsole.Packet) bool {
 	case vconsole.TagPing:
 		g.send(vconsole.TagPong, packet.Version, packet.Payload)
 	case vconsole.TagScreenshot:
-		// Answer with a picture behind the request's ID and garbage.
-		picture := image.NewRGBA(image.Rect(0, 0, 32, 18))
-		for i := range picture.Pix {
-			picture.Pix[i] = 0xff
-		}
-		picture.Set(0, 0, color.Black)
-		data := bytes.NewBuffer(append(bytes.Clone(packet.Payload), 0xde, 0xad, 0xbe, 0xef))
-		if err := jpeg.Encode(data, picture, nil); err != nil {
-			panic(err)
-		}
-		g.send(vconsole.TagScreenshot, vconsole.ScreenshotVersion, data.Bytes())
+		g.sendPicture(packet.Payload)
 	case vconsole.TagCommand:
 		if packet.Version != g.Version {
 			return false
@@ -290,14 +288,35 @@ func (g *Game) answer(packet vconsole.Packet) bool {
 	return false
 }
 
+// sendPicture answers a request for a screenshot with a picture behind the
+// request's ID and garbage.
+func (g *Game) sendPicture(id []byte) {
+	// Draw a white picture with one black corner.
+	picture := image.NewRGBA(image.Rect(0, 0, 32, 18))
+	for i := range picture.Pix {
+		picture.Pix[i] = 0xff
+	}
+	picture.Set(0, 0, color.Black)
+
+	// Send it as the game does.
+	data := bytes.NewBuffer(append(bytes.Clone(id), 0xde, 0xad, 0xbe, 0xef))
+	if err := jpeg.Encode(data, picture, nil); err != nil {
+		panic(err)
+	}
+	g.send(vconsole.TagScreenshot, vconsole.ScreenshotVersion, data.Bytes())
+}
+
 // run runs one command and reports whether it quits.
 func (g *Game) run(words []string) bool {
+	// Split the command into its name and its argument.
 	if len(words) == 0 {
 		return false
 	}
 	say := func(text string) { g.print("Console", vconsole.SeverityMessage, text) }
 	name, rest := words[0], strings.Trim(strings.Join(words[1:], " "), `"`)
 	value, isVar := g.Vars[name]
+
+	// Run it. A variable's bare name prints its value.
 	switch {
 	case name == "echo" && !g.NoEcho:
 		say(rest)

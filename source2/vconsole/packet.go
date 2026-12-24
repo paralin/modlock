@@ -74,6 +74,7 @@ type Packet struct {
 
 // AppendPacket appends packet with its header to data.
 func AppendPacket(data []byte, packet Packet) []byte {
+	// Write the header, whose length counts itself, then the payload.
 	data = append(data, packet.Tag[:]...)
 	data = binary.BigEndian.AppendUint16(data, packet.Version)
 	data = binary.BigEndian.AppendUint32(data, uint32(HeaderSize+len(packet.Payload)))

@@ -1,13 +1,8 @@
 package vconsole
 
 import (
-	"bytes"
 	"context"
-	"image/jpeg"
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -61,6 +56,8 @@ const (
 	cameraPause = 16 * time.Millisecond
 	// introWait is how long after a map load the intro may take to start.
 	introWait = 5 * time.Second
+	// introPause spaces out the looks for the intro.
+	introPause = 100 * time.Millisecond
 )
 
 // ReadCamera returns the camera. Deadlock draws from behind the hero, and
@@ -90,10 +87,13 @@ func (s *Session) camera(ctx context.Context) (Camera, error) {
 
 // parseCamera reads what getpos prints: setpos X Y Z;setang PITCH YAW ROLL.
 func parseCamera(text string) (Camera, bool) {
+	// Split the two commands into their words.
 	fields := strings.FieldsFunc(text, func(r rune) bool { return r == ' ' || r == ';' })
 	if len(fields) < 8 || fields[0] != "setpos" || fields[4] != "setang" {
 		return Camera{}, false
 	}
+
+	// Read each axis of both.
 	var camera Camera
 	for i := range 3 {
 		position, err := strconv.ParseFloat(fields[1+i], 64)
@@ -127,6 +127,8 @@ func (s *Session) SetCamera(ctx context.Context, position, angles *Vector) (Came
 			}
 		}
 	}
+
+	// Take a turn, and leave the hideout's intro.
 	end, err := s.take(ctx)
 	if err != nil {
 		return Camera{}, err
@@ -157,10 +159,13 @@ func (s *Session) SetCamera(ctx context.Context, position, angles *Vector) (Came
 // settle reads the camera until it holds still, and returns the last reading.
 // Callers hold a turn.
 func (s *Session) settle(ctx context.Context) (Camera, error) {
+	// Take a first reading.
 	camera, err := s.camera(ctx)
 	if err != nil {
 		return Camera{}, err
 	}
+
+	// Read again until none differs for a while.
 	start := time.Now()
 	still := start
 	for time.Since(start) < cameraLimit && time.Since(still) < cameraStill {
@@ -213,7 +218,7 @@ func (s *Session) removeIntro(ctx context.Context, wait time.Duration) (bool, er
 		if time.Since(start) >= wait {
 			return false, nil
 		}
-		if err := pause(ctx, 100*time.Millisecond); err != nil {
+		if err := pause(ctx, introPause); err != nil {
 			return false, err
 		}
 	}
@@ -250,84 +255,4 @@ func pause(ctx context.Context, d time.Duration) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-// DefaultSettleFrames is how many frames a screenshot lets pass after the
-// commands before it.
-const DefaultSettleFrames = 3
-
-// screenshotWait is how long the game may take to send a picture.
-const screenshotWait = 30 * time.Second
-
-// Screenshot is a picture of the game with its interface.
-type Screenshot struct {
-	// JPEG is the picture as the game sent it.
-	JPEG []byte
-	// Width and Height are its size in pixels.
-	Width, Height int
-}
-
-// Screenshot lets frames pass, so earlier commands show, and returns the frame
-// the game then draws.
-func (s *Session) Screenshot(ctx context.Context, frames int) (*Screenshot, error) {
-	// Let the frames pass.
-	end, err := s.take(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer end()
-	for range frames {
-		if err := s.client.Frame(ctx); err != nil {
-			return nil, err
-		}
-	}
-
-	// Take the picture.
-	limited, cancel := context.WithTimeout(ctx, screenshotWait)
-	defer cancel()
-	data, err := s.client.RequestScreenshot(limited)
-	if err != nil {
-		if ctx.Err() == nil && limited.Err() != nil {
-			return nil, errors.Errorf("the game sent no picture within %s; it draws only while its window shows", screenshotWait)
-		}
-		return nil, err
-	}
-	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, errors.Wrap(err, "read the game's picture")
-	}
-	return &Screenshot{JPEG: data, Width: config.Width, Height: config.Height}, nil
-}
-
-// PNG returns the picture encoded as a PNG.
-func (s *Screenshot) PNG() ([]byte, error) {
-	picture, err := jpeg.Decode(bytes.NewReader(s.JPEG))
-	if err != nil {
-		return nil, errors.Wrap(err, "decode the game's picture")
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, picture); err != nil {
-		return nil, errors.Wrap(err, "encode the picture")
-	}
-	return encoded.Bytes(), nil
-}
-
-// Save writes the picture to path, creating its directory: as the game's own
-// bytes for a .jpg or .jpeg, and as a PNG for a .png.
-func (s *Screenshot) Save(path string) error {
-	data := s.JPEG
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg":
-	case ".png":
-		var err error
-		if data, err = s.PNG(); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("%s names no picture; end it in .png or .jpg", path)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o644)
 }
