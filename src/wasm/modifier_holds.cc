@@ -37,6 +37,54 @@ std::string ModifierName(const unsigned char* modifier) {
   return name.data();
 }
 
+// ModifierField is one CBaseModifier field that holds a T.
+template <typename T>
+class ModifierField {
+ public:
+  ModifierField(GameServices& services, const char* name) {
+    if (const auto field = services.Field("CBaseModifier", name)) {
+      offset_ = field->offset;
+    }
+  }
+
+  // Read returns modifier's value, or fallback where the schema or the memory
+  // denies it, so one unreadable field still lists the modifier.
+  T Read(const unsigned char* modifier, T fallback) const {
+    T value{};
+    if (!offset_ || !gameinterop::ReadNative(modifier + *offset_, &value, sizeof(value))) {
+      return fallback;
+    }
+    return value;
+  }
+
+ private:
+  std::optional<size_t> offset_;
+};
+
+// ModifierFields are the fields Modifiers reports, each found once.
+struct ModifierFields {
+  explicit ModifierFields(GameServices& services)
+      : caster(services, "m_hCaster"),
+        ability(services, "m_hAbility"),
+        created(services, "m_flCreationTime"),
+        applied(services, "m_flLastAppliedTime"),
+        duration(services, "m_flDuration"),
+        stacks(services, "m_iStackCount"),
+        max_stacks(services, "m_iMaxStackCount"),
+        team(services, "m_iTeam"),
+        disabled(services, "m_bDisabled") {}
+
+  ModifierField<uint32_t> caster;
+  ModifierField<uint32_t> ability;
+  ModifierField<float> created;
+  ModifierField<float> applied;
+  ModifierField<float> duration;
+  ModifierField<int16_t> stacks;
+  ModifierField<int16_t> max_stacks;
+  ModifierField<uint8_t> team;
+  ModifierField<uint8_t> disabled;
+};
+
 }  // namespace
 
 void ModifierHolds::KeepState(uint32_t handle, const std::string& state) {
@@ -484,65 +532,36 @@ std::expected<abilities::ModifiersResponse, std::string> ModifierHolds::Modifier
     }
   }
 
-  // Find each CBaseModifier field the answer reads once.
-  struct Read {
-    const char* field;
-    size_t offset = 0;
-    bool found = false;
-  };
+  const ModifierFields fields(services_);
 
-  // Request only the fields returned by the response.
-  std::array<Read, 9> reads{{{"m_hCaster"},
-                             {"m_hAbility"},
-                             {"m_flCreationTime"},
-                             {"m_flLastAppliedTime"},
-                             {"m_flDuration"},
-                             {"m_iStackCount"},
-                             {"m_iMaxStackCount"},
-                             {"m_iTeam"},
-                             {"m_bDisabled"}}};
-  for (auto& read : reads) {
-    if (auto found = services_.Field("CBaseModifier", read.field)) {
-      read.offset = found->offset;
-      read.found = true;
-    }
-  }
-  auto [caster, ability, created, applied, duration, stacks, max_stacks, team, disabled] = reads;
-
-  // Read what each modifier keeps; a field the schema or memory denies stays
-  // at its default, so one unreadable field still lists the modifier.
+  // Describe each modifier.
   abilities::ModifiersResponse response;
-  for (auto* modifier : *modifiers) {
-    // Read each optional schema field through a bounded native read.
-    auto field = [&]<typename T>(const Read& read, T fallback) {
-      T value = fallback;
-      if (read.found && !gameinterop::ReadNative(modifier + read.offset, &value, sizeof(value))) {
-        value = fallback;
-      }
-      return value;
-    };
-
+  for (const auto* modifier : *modifiers) {
     // Identify this modifier and its source entities.
     auto* entry = response.add_modifiers();
     entry->set_name(ModifierName(modifier));
     entry->set_class_name(gameinterop::ObjectClassName(modifier));
-    const auto caster_handle = field(caster, uint32_t{0xFFFFFFFFu});
-    const auto ability_handle = field(ability, uint32_t{0xFFFFFFFFu});
-    entry->set_caster(caster_handle == 0xFFFFFFFFu ? 0 : caster_handle);
-    entry->set_ability(ability_handle == 0xFFFFFFFFu ? 0 : ability_handle);
+    const auto entity_or_zero = [](uint32_t handle) {
+      return handle == gameinterop::kInvalidEHandleIndex ? 0 : handle;
+    };
+    entry->set_caster(
+        entity_or_zero(fields.caster.Read(modifier, gameinterop::kInvalidEHandleIndex)));
+    entry->set_ability(
+        entity_or_zero(fields.ability.Read(modifier, gameinterop::kInvalidEHandleIndex)));
 
     // Copy its state and timing into the response.
-    entry->set_stacks(field(stacks, int16_t{0}));
-    entry->set_max_stacks(field(max_stacks, int16_t{0}));
-    entry->set_team(field(team, uint8_t{0}));
-    entry->set_disabled(field(disabled, uint8_t{0}) != 0);
+    entry->set_stacks(fields.stacks.Read(modifier, 0));
+    entry->set_max_stacks(fields.max_stacks.Read(modifier, 0));
+    entry->set_team(fields.team.Read(modifier, 0));
+    entry->set_disabled(fields.disabled.Read(modifier, 0) != 0);
 
     // Times count on the server's simulation clock: a duration runs from the
     // last application, and a negative one lasts until removed.
     if (now) {
-      entry->set_age(*now - field(created, *now));
-      if (const auto seconds = field(duration, -1.0f); seconds >= 0) {
-        entry->set_remaining(std::max(0.0f, field(applied, *now) + seconds - *now));
+      entry->set_age(*now - fields.created.Read(modifier, *now));
+      if (const auto seconds = fields.duration.Read(modifier, -1.0f); seconds >= 0) {
+        const auto applied = fields.applied.Read(modifier, *now);
+        entry->set_remaining(std::max(0.0f, applied + seconds - *now));
       }
     }
   }

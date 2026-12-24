@@ -35,6 +35,16 @@ std::string EventName(const Call& call) {
   return std::format("Serve {}/{}", served.service(), served.method());
 }
 
+// Export returns instance's export name, or nothing when it has no T of that
+// name.
+template <typename T>
+std::optional<T> Export(wasmtime::Instance& instance, wasmtime::Store& store,
+                        std::string_view name) {
+  auto exported = instance.get(store.context(), name);
+  auto* found = exported ? std::get_if<T>(&*exported) : nullptr;
+  return found ? std::optional<T>(*found) : std::nullopt;
+}
+
 // ThreadTime returns the processor time the calling thread has used, in user
 // and kernel mode. Time it spends blocked, preempted or waiting for memory
 // paged in from disk is not in it.
@@ -153,45 +163,30 @@ std::expected<void, std::string> Instance::Instantiate(std::span<const uint8_t> 
   }
 
   // Find the memory and the event entry point the boundary needs.
-  auto context = store_.context();
-  auto memory = instance.ok_ref().get(context, "memory");
-  if (memory) {
-    if (auto* exported = std::get_if<wasmtime::Memory>(&*memory)) {
-      memory_ = *exported;
-    }
-  }
-  auto event = instance.ok_ref().get(context, "modlock_event");
-  if (event) {
-    if (auto* exported = std::get_if<wasmtime::Func>(&*event)) {
-      event_ = *exported;
-    }
-  }
+  auto exports = instance.ok();
+  memory_ = Export<wasmtime::Memory>(exports, store_, "memory");
+  event_ = Export<wasmtime::Func>(exports, store_, "modlock_event");
   if (!memory_ || !event_) {
     return std::unexpected("the mod must export memory and modlock_event");
   }
 
   // Run the reactor's initialization, which registers the mod's handlers.
   busy_ = true;
-  auto initialize = instance.ok_ref().get(context, "_initialize");
-  if (auto* function = initialize ? std::get_if<wasmtime::Func>(&*initialize) : nullptr) {
-    auto initialized = function->call(context, {});
-    if (!initialized) {
+  if (auto initialize = Export<wasmtime::Func>(exports, store_, "_initialize")) {
+    if (auto initialized = initialize->call(store_.context(), {}); !initialized) {
       busy_ = false;
       return std::unexpected(Stop(initialized.err().message()));
     }
   }
 
   // An interpreter samples its own stack, so ask where it reads the request.
-  auto samples = instance.ok_ref().get(context, "modlock_samples");
-  auto flag = instance.ok_ref().get(context, "modlock_sample_flag");
-  auto* samples_func = samples ? std::get_if<wasmtime::Func>(&*samples) : nullptr;
-  auto* flag_func = flag ? std::get_if<wasmtime::Func>(&*flag) : nullptr;
-  if (samples_func && flag_func) {
-    auto typed = flag_func->typed<std::tuple<>, uint32_t>(context);
-    if (typed) {
-      if (auto address = typed.ok_ref().call(context, {}); address) {
+  auto samples = Export<wasmtime::Func>(exports, store_, "modlock_samples");
+  auto flag = Export<wasmtime::Func>(exports, store_, "modlock_sample_flag");
+  if (samples && flag) {
+    if (auto typed = flag->typed<std::tuple<>, uint32_t>(store_.context())) {
+      if (auto address = typed.ok_ref().call(store_.context(), {})) {
         sample_flag_ = address.ok();
-        samples_func_ = *samples_func;
+        samples_func_ = *samples;
       }
     }
   }
