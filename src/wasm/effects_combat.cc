@@ -23,25 +23,39 @@ std::expected<void, std::string> Effects::Damage(const combat::HitOptions& reque
     return (*damage)->Hazard(*victim, request.amount());
   }
 
-  // Resolve who dealt the hit and with what.
-  auto attacker = LiveEntity(request.attacker());
-  if (!attacker) {
-    return std::unexpected(attacker.error());
-  }
-  auto inflictor = request.inflictor() == 0 ? attacker : LiveEntity(request.inflictor());
-  if (!inflictor) {
-    return std::unexpected(inflictor.error());
+  auto sources =
+      ResolveSources(request.attacker(), request.inflictor(),
+                     request.has_ability() ? std::optional(request.ability()) : std::nullopt);
+  if (!sources) {
+    return std::unexpected(sources.error());
   }
   const int32_t hit_group = request.has_hit_group() ? request.hit_group() : -1;
-  void* ability = nullptr;
-  if (request.has_ability()) {
-    auto found = LiveEntity(request.ability());
+  return (*damage)->Hit(*victim, sources->inflictor, sources->attacker, sources->ability,
+                        request.amount(), hit_group);
+}
+
+std::expected<Effects::Sources, std::string> Effects::ResolveSources(
+    uint32_t attacker, uint32_t inflictor, std::optional<uint32_t> ability) {
+  // Find the attacker and what it used.
+  auto dealer = LiveEntity(attacker);
+  if (!dealer) {
+    return std::unexpected(dealer.error());
+  }
+  auto weapon = inflictor == 0 ? dealer : LiveEntity(inflictor);
+  if (!weapon) {
+    return std::unexpected(weapon.error());
+  }
+
+  // Find the ability, if one dealt it.
+  Sources sources{.attacker = *dealer, .inflictor = *weapon, .ability = nullptr};
+  if (ability) {
+    auto found = LiveEntity(*ability);
     if (!found) {
       return std::unexpected(found.error());
     }
-    ability = *found;
+    sources.ability = *found;
   }
-  return (*damage)->Hit(*victim, *inflictor, *attacker, ability, request.amount(), hit_group);
+  return sources;
 }
 
 std::expected<void*, std::string> Effects::Combatant(uint32_t handle) {
@@ -75,24 +89,13 @@ std::expected<void, std::string> Effects::KillEntity(const combat::KillOptions& 
     return (*damage)->Kill(*victim);
   }
 
-  // Preserve generation-checked source handles; stale sources cannot get credit.
-  auto attacker = LiveEntity(request.attacker());
-  if (!attacker) {
-    return std::unexpected(attacker.error());
+  auto sources =
+      ResolveSources(request.attacker(), request.inflictor(),
+                     request.ability() == 0 ? std::nullopt : std::optional(request.ability()));
+  if (!sources) {
+    return std::unexpected(sources.error());
   }
-  auto inflictor = request.inflictor() == 0 ? attacker : LiveEntity(request.inflictor());
-  if (!inflictor) {
-    return std::unexpected(inflictor.error());
-  }
-  void* ability = nullptr;
-  if (request.ability() != 0) {
-    auto found = LiveEntity(request.ability());
-    if (!found) {
-      return std::unexpected(found.error());
-    }
-    ability = *found;
-  }
-  return (*damage)->Kill(*victim, *attacker, *inflictor, ability);
+  return (*damage)->Kill(*victim, sources->attacker, sources->inflictor, sources->ability);
 }
 
 }  // namespace modlock::wasm

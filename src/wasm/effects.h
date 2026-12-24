@@ -2,9 +2,12 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 
 #include "modlock/engine_host.h"
+#include "modlock/gameinterop/native_user_messages.h"
+#include "src/gameinterop/engine/hud.pb.h"
 #include "src/wasm/combat/combat.pb.h"
 #include "src/wasm/effects/effects.pb.h"
 #include "src/wasm/players/players.pb.h"
@@ -66,6 +69,17 @@ class Effects final : public EffectsCalls {
       const combat::TraceOptions& request) override;
 
  private:
+  // Screen is what a screen effect call needs: the message sender, the entity
+  // index the effect belongs to and the game's state for it.
+  struct Screen {
+    const gameinterop::NativeUserMessages* messages;
+    int32_t owner;
+    gameinterop::engine::ScreenEffectState state;
+  };
+
+  // ResolveScreen resolves effect on the screen of slot's player.
+  std::expected<Screen, std::string> ResolveScreen(int32_t slot, effects::ScreenEffect effect);
+
   // ScreenOwner returns the entity index a screen effect for slot belongs to.
   std::expected<int32_t, std::string> ScreenOwner(int32_t slot);
 
@@ -80,6 +94,20 @@ class Effects final : public EffectsCalls {
 
   // Combatant resolves a hero or unit that can safely receive damage events.
   std::expected<void*, std::string> Combatant(uint32_t handle);
+
+  // Sources are the live entities behind a hit or a kill.
+  struct Sources {
+    void* attacker;
+    void* inflictor;
+    // ability is null when none dealt it.
+    void* ability;
+  };
+
+  // ResolveSources resolves who dealt a hit and with what. An inflictor of 0
+  // is the attacker. The handles carry their generation, so a source that is
+  // gone fails the call and gets no credit.
+  static std::expected<Sources, std::string> ResolveSources(uint32_t attacker, uint32_t inflictor,
+                                                            std::optional<uint32_t> ability);
 
   // Unavailable returns a trace result that reports reason, logging it when
   // it differs from the last unavailable trace's reason.

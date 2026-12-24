@@ -107,6 +107,15 @@ class Heroes final : public Module, public HeroesCalls {
   std::expected<std::optional<gameinterop::PawnObserver::Ability>, std::string> AbilityIn(
       int32_t player, uint16_t slot);
 
+  // LiveAbilities are a live hero's abilities, and the table that names them.
+  struct LiveAbilities {
+    const gameinterop::AbilityDefinitions* definitions;
+    std::vector<gameinterop::PawnObserver::Ability> abilities;
+  };
+
+  // OwnedAbilities returns the abilities of slot's live hero.
+  std::expected<LiveAbilities, std::string> OwnedAbilities(int32_t slot);
+
   // OwnedAbility returns the ability named name of slot's live hero.
   std::expected<gameinterop::PawnObserver::Ability, std::string> OwnedAbility(
       int32_t slot, std::string_view name);

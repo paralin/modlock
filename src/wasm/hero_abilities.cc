@@ -80,26 +80,18 @@ abilities::AbilityCastEvent Heroes::Cast(uint32_t caster, uint32_t ability, uint
 
 std::expected<abilities::AbilitiesResponse, std::string> Heroes::Abilities(
     const players::PlayerRequest& request) {
-  // Resolve the ability table and the player's live abilities.
   const auto slot = request.player();
-  auto definitions = services_.Abilities();
-  if (!definitions) {
-    return std::unexpected(definitions.error());
-  }
-  if (auto pawn = players_.LivePawn(slot); !pawn) {
-    return std::unexpected(pawn.error());
-  }
-  auto abilities = players_.Observer().CurrentAbilitiesForSlot(slot);
-  if (!abilities) {
-    return std::unexpected(abilities.error());
+  auto live = OwnedAbilities(slot);
+  if (!live) {
+    return std::unexpected(live.error());
   }
 
   // Answer each ability's name, slot and timers.
   abilities::AbilitiesResponse response;
-  for (const auto& ability : *abilities) {
+  for (const auto& ability : live->abilities) {
     // Name the ability, its slot and its entity.
     auto* out = response.add_abilities();
-    if (auto definition = (*definitions)->Find(ability.subclass_id)) {
+    if (auto definition = live->definitions->Find(ability.subclass_id)) {
       out->set_name(definition->name);
     }
     out->set_slot(ability.slot);
@@ -117,7 +109,7 @@ std::expected<abilities::AbilitiesResponse, std::string> Heroes::Abilities(
 
     // An imbuing item names the abilities it strengthens.
     for (const auto token : ImbuedAbilities(slot, ability.handle)) {
-      if (auto definition = (*definitions)->Find(token)) {
+      if (auto definition = live->definitions->Find(token)) {
         out->add_imbues(definition->name);
       }
     }
@@ -436,9 +428,7 @@ std::expected<std::optional<gameinterop::PawnObserver::Ability>, std::string> He
   return found == owned->end() ? std::nullopt : std::optional(*found);
 }
 
-std::expected<gameinterop::PawnObserver::Ability, std::string> Heroes::OwnedAbility(
-    int32_t slot, std::string_view name) {
-  // Resolve the ability table and the player's live abilities.
+std::expected<Heroes::LiveAbilities, std::string> Heroes::OwnedAbilities(int32_t slot) {
   auto definitions = services_.Abilities();
   if (!definitions) {
     return std::unexpected(definitions.error());
@@ -450,10 +440,19 @@ std::expected<gameinterop::PawnObserver::Ability, std::string> Heroes::OwnedAbil
   if (!abilities) {
     return std::unexpected(abilities.error());
   }
+  return LiveAbilities{.definitions = *definitions, .abilities = std::move(*abilities)};
+}
+
+std::expected<gameinterop::PawnObserver::Ability, std::string> Heroes::OwnedAbility(
+    int32_t slot, std::string_view name) {
+  auto live = OwnedAbilities(slot);
+  if (!live) {
+    return std::unexpected(live.error());
+  }
 
   // Find the owned ability with that name.
-  for (const auto& ability : *abilities) {
-    const auto definition = (*definitions)->Find(ability.subclass_id);
+  for (const auto& ability : live->abilities) {
+    const auto definition = live->definitions->Find(ability.subclass_id);
     if (definition && definition->name == name) {
       return ability;
     }

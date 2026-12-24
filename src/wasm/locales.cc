@@ -436,9 +436,10 @@ const std::string* LocaleCatalog::LookupTemplate(std::string_view language,
   return lookup("en");
 }
 
-std::string LocaleCatalog::Resolve(std::string_view language, std::string_view key,
-                                   const google::protobuf::Map<std::string, std::string>& variables,
-                                   std::string_view fallback) const {
+template <typename Variables>
+std::string LocaleCatalog::ResolveWith(std::string_view language, std::string_view key,
+                                       const Variables& variables,
+                                       std::string_view fallback) const {
   const auto clean = StripHash(key);
   const auto* tmpl = LookupTemplate(language, clean);
   if (!tmpl) {
@@ -451,17 +452,15 @@ std::string LocaleCatalog::Resolve(std::string_view language, std::string_view k
 }
 
 std::string LocaleCatalog::Resolve(std::string_view language, std::string_view key,
+                                   const google::protobuf::Map<std::string, std::string>& variables,
+                                   std::string_view fallback) const {
+  return ResolveWith(language, key, variables, fallback);
+}
+
+std::string LocaleCatalog::Resolve(std::string_view language, std::string_view key,
                                    const std::map<std::string, std::string>& variables,
                                    std::string_view fallback) const {
-  const auto clean = StripHash(key);
-  const auto* tmpl = LookupTemplate(language, clean);
-  if (!tmpl) {
-    return fallback.empty() ? std::string(key) : std::string(fallback);
-  }
-  return Interpolate(*tmpl, [&](std::string_view name) -> const std::string* {
-    const auto it = variables.find(std::string(name));
-    return it == variables.end() ? nullptr : &it->second;
-  });
+  return ResolveWith(language, key, variables, fallback);
 }
 
 }  // namespace modlock::wasm

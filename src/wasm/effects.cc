@@ -151,45 +151,44 @@ std::expected<void, std::string> Effects::Heal(const players::HealRequest& reque
 
 std::expected<void, std::string> Effects::ScreenEffect(
     const effects::ScreenEffectRequest& request) {
-  // Resolve the messages, the screen's owner and the effect.
-  auto messages = services_.Messages();
-  if (!messages) {
-    return std::unexpected(messages.error());
-  }
-  auto owner = ScreenOwner(request.player());
-  if (!owner) {
-    return std::unexpected(owner.error());
-  }
-  auto state = ScreenState(request.effect());
-  if (!state) {
-    return std::unexpected(state.error());
+  auto screen = ResolveScreen(request.player(), request.effect());
+  if (!screen) {
+    return std::unexpected(screen.error());
   }
 
   // Show the effect with its timing.
   const auto& timing = request.timing();
-  return (*messages)->ScreenEffect(request.player(), *owner, *state,
-                                   {.delay = timing.delay(),
-                                    .fade_in = timing.fade_in(),
-                                    .hold = timing.hold(),
-                                    .fade_out = timing.fade_out()});
+  return screen->messages->ScreenEffect(request.player(), screen->owner, screen->state,
+                                        {.delay = timing.delay(),
+                                         .fade_in = timing.fade_in(),
+                                         .hold = timing.hold(),
+                                         .fade_out = timing.fade_out()});
 }
 
 std::expected<void, std::string> Effects::ClearScreenEffect(
     const effects::ClearScreenEffectRequest& request) {
-  // Resolve the messages, the screen's owner and the effect.
+  auto screen = ResolveScreen(request.player(), request.effect());
+  if (!screen) {
+    return std::unexpected(screen.error());
+  }
+  return screen->messages->ClearScreenEffect(request.player(), screen->owner, screen->state);
+}
+
+std::expected<Effects::Screen, std::string> Effects::ResolveScreen(int32_t slot,
+                                                                   effects::ScreenEffect effect) {
   auto messages = services_.Messages();
   if (!messages) {
     return std::unexpected(messages.error());
   }
-  auto owner = ScreenOwner(request.player());
+  auto owner = ScreenOwner(slot);
   if (!owner) {
     return std::unexpected(owner.error());
   }
-  auto state = ScreenState(request.effect());
+  auto state = ScreenState(effect);
   if (!state) {
     return std::unexpected(state.error());
   }
-  return (*messages)->ClearScreenEffect(request.player(), *owner, *state);
+  return Screen{.messages = *messages, .owner = *owner, .state = *state};
 }
 
 std::expected<int32_t, std::string> Effects::ScreenOwner(int32_t slot) {

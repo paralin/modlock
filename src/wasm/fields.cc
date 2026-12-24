@@ -37,6 +37,28 @@ bool Reserve(ListHeader& list, int32_t count, size_t stride) {
   return true;
 }
 
+// List is a list field of an entity: its address and the header read there.
+struct List {
+  unsigned char* address;
+  ListHeader header;
+};
+
+// OpenList finds the list field request names on entity and reads its header.
+template <typename Request>
+std::expected<List, std::string> OpenList(GameServices& services, void* entity,
+                                          const Request& request) {
+  auto address =
+      FieldAddress(services, entity, request.class_name(), request.field(), request.type(), true);
+  if (!address) {
+    return std::unexpected(address.error());
+  }
+  auto header = ReadList(*address);
+  if (!header) {
+    return std::unexpected(header.error());
+  }
+  return List{.address = *address, .header = *header};
+}
+
 }  // namespace
 
 std::expected<fields::FieldResponse, std::string> Fields::ReadField(
@@ -94,19 +116,15 @@ std::expected<fields::FieldListResponse, std::string> Fields::ReadFieldList(
   if (stride == 0) {
     return std::unexpected("the field type is unknown");
   }
-  auto address =
-      FieldAddress(services_, *entity, request.class_name(), request.field(), request.type(), true);
-  if (!address) {
-    return std::unexpected(address.error());
-  }
-  auto list = ReadList(*address);
+  auto list = OpenList(services_, *entity, request);
   if (!list) {
     return std::unexpected(list.error());
   }
 
   // Copy every element through the operating system, then decode each.
-  std::vector<unsigned char> bytes(static_cast<size_t>(list->size) * stride);
-  if (!bytes.empty() && !gameinterop::ReadNative(list->elements, bytes.data(), bytes.size())) {
+  std::vector<unsigned char> bytes(static_cast<size_t>(list->header.size) * stride);
+  if (!bytes.empty() &&
+      !gameinterop::ReadNative(list->header.elements, bytes.data(), bytes.size())) {
     return std::unexpected("cannot read " + request.class_name() + "." + request.field());
   }
   fields::FieldListResponse response;
@@ -144,29 +162,25 @@ std::expected<void, std::string> Fields::WriteFieldList(
   }
 
   // Find the list field's address and its header.
-  auto address =
-      FieldAddress(services_, *entity, request.class_name(), request.field(), request.type(), true);
-  if (!address) {
-    return std::unexpected(address.error());
-  }
-  auto list = ReadList(*address);
+  auto list = OpenList(services_, *entity, request);
   if (!list) {
     return std::unexpected(list.error());
   }
 
   const auto count = request.values_size();
-  if (!Reserve(*list, count, stride)) {
+  if (!Reserve(list->header, count, stride)) {
     return std::unexpected("cannot grow " + request.field());
   }
 
   // Fill the elements before the header, so the list never counts an element
   // that is not there.
   const std::string name = request.class_name() + "." + request.field();
-  if (!bytes.empty() && !gameinterop::WriteNative(list->elements, bytes.data(), bytes.size())) {
+  if (!bytes.empty() &&
+      !gameinterop::WriteNative(list->header.elements, bytes.data(), bytes.size())) {
     return std::unexpected("cannot write " + name);
   }
-  list->size = count;
-  if (!gameinterop::WriteNative(*address, &*list, sizeof(*list))) {
+  list->header.size = count;
+  if (!gameinterop::WriteNative(list->address, &list->header, sizeof(list->header))) {
     return std::unexpected("cannot write " + name);
   }
   if (!gameinterop::NotifyEntityStateChanged(*entity)) {
