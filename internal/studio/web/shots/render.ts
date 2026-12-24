@@ -4,7 +4,6 @@
 // model with an even margin and keeps straight alpha. A map shot draws a map
 // from a camera inside it.
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {
   Model,
   type ModelShot,
@@ -13,7 +12,7 @@ import {
   ShotResult,
 } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
-import { MapStage } from './map-shot.js'
+import { lightFromRoom, warmLamp } from '../light/room.js'
 import {
   calls,
   defaultGroups,
@@ -23,6 +22,8 @@ import {
   picks,
 } from '../scene/models.js'
 import { TextureCache } from '../textures.js'
+import { answer } from './answer.js'
+import { MapStage } from './map-shot.js'
 
 // A shot is drawn at least this many times its final size, so the
 // downscale smooths every edge.
@@ -57,7 +58,7 @@ class ModelStage {
   })
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera()
-  private key = new THREE.DirectionalLight(0xfff4e6, 1.8)
+  private key = warmLamp()
   private rim = new THREE.DirectionalLight(0xe6eeff, 1.2)
   private loaded: Loaded | null = null
 
@@ -69,13 +70,7 @@ class ModelStage {
 
     // Light from the viewport's soft studio room for fill and reflections,
     // a warm key and a cool rim.
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(
-      new RoomEnvironment(),
-      0.04,
-    ).texture
-    this.scene.environmentIntensity = 0.55
-    pmrem.dispose()
+    lightFromRoom(this.scene, this.renderer)
     this.scene.add(this.key, this.key.target, this.rim, this.rim.target)
   }
 
@@ -192,19 +187,7 @@ class ModelStage {
       out.height - 2 * pad,
     )
 
-    // Encode it as a PNG.
-    const png = await new Promise<Blob>((resolve, reject) =>
-      out.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('No PNG'))),
-        'image/png',
-      ),
-    )
-    return ShotResult.create({
-      png: new Uint8Array(await png.arrayBuffer()),
-      missing,
-      loadMs: Math.round(loadMs),
-      drawMs: Math.round(performance.now() - started - loadMs),
-    })
+    return answer(out, missing, { started, loadMs })
   }
 
   // draw renders the stage into a square of side pixels and returns it on a

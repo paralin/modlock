@@ -5,10 +5,9 @@
 // formats, so the browser decodes buffers and the GPU decodes texels.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Model, Texture, World } from '../../studio.pb.js'
-import { Frame } from './frame.js'
-import { MapLight } from '../light/lighting.js'
+import { lightFromRoom, warmLamp } from '../light/room.js'
+import type { Frame } from './frame.js'
 import {
   type Call,
   calls,
@@ -21,7 +20,7 @@ import {
   type Selection,
 } from './models.js'
 import { loadTexture, TextureCache } from '../textures.js'
-import { buildWorld, type WorldStats } from './world.js'
+import { buildWorld, stageWorld, type WorldStats } from './world.js'
 
 // Shading is how the viewport draws a model's surfaces.
 export type Shading = 'material' | 'solid' | 'wireframe'
@@ -93,7 +92,7 @@ export class Viewer {
   private materials: Materials | null = null
   // picture is the material of the texture shown, which owns that texture.
   private picture: THREE.MeshBasicMaterial | null = null
-  private sun = new THREE.DirectionalLight(0xfff4e6, 1.8)
+  private sun = warmLamp()
   // map finishes the frames of a map, and room lights any other asset.
   private map: Frame | null = null
   private room: THREE.Texture
@@ -116,11 +115,7 @@ export class Viewer {
 
     // Light the scene from a soft studio room for reflections and ambient
     // light, and one sun for shape.
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environment = this.room
-    this.scene.environmentIntensity = 0.55
-    pmrem.dispose()
+    this.room = lightFromRoom(this.scene, this.renderer)
     this.sun.position.set(1.2, 1.4, 0.8)
     this.scene.add(this.sun, this.content)
 
@@ -394,24 +389,10 @@ export class Viewer {
   ): Promise<WorldStats> {
     // A map brings its own light, sky and post processing.
     const materials = this.replace(worldTextureLimit, signal)
-    const { capabilities } = this.renderer
+    const { renderer, scene, content } = this
     this.sun.visible = false
-    this.scene.environment = null
-    materials.lightWith(
-      new MapLight(
-        world,
-        materials.textures,
-        this.content,
-        capabilities.maxTextures,
-      ),
-    )
-    this.map = new Frame(
-      this.renderer,
-      this.scene,
-      world,
-      materials.textures,
-      this.content,
-    )
+    scene.environment = null
+    this.map = stageWorld(renderer, scene, world, materials, content)
 
     // Draw each batch as it is built, framing the map once a few have.
     const above = new THREE.Vector3(0.4, 1, 0.6)

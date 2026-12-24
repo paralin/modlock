@@ -2,13 +2,13 @@
 // opaque picture for each. The map loads once and stays for every shot that
 // names it.
 import * as THREE from 'three'
-import { type MapShot, ShotResult, World } from '../../studio.pb.js'
+import { type MapShot, type ShotResult, World } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
-import { Frame } from '../scene/frame.js'
-import { MapLight } from '../light/lighting.js'
+import type { Frame } from '../scene/frame.js'
 import { freeMeshes, Materials } from '../scene/models.js'
 import { TextureCache } from '../textures.js'
-import { buildWorld } from '../scene/world.js'
+import { buildWorld, stageWorld } from '../scene/world.js'
+import { answer } from './answer.js'
 
 // Map textures load up to this size, so a large map fits a common GPU.
 const textureLimit = 1024
@@ -111,19 +111,9 @@ export class MapStage {
     this.renderer.setSize(width, height, false)
     frame.render(this.camera, shot.exposure ?? 0)
     signal.throwIfAborted()
-    const png = await new Promise<Blob>((resolve, reject) =>
-      this.canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('No PNG'))),
-        'image/png',
-      ),
-    )
+    const result = await answer(this.canvas, missing, { started, loadMs })
     this.throwIfLost()
-    return ShotResult.create({
-      png: new Uint8Array(await png.arrayBuffer()),
-      missing,
-      loadMs: Math.round(loadMs),
-      drawMs: Math.round(performance.now() - started - loadMs),
-    })
+    return result
   }
 
   // throwIfLost fails when the browser took the GPU away, as it does when a
@@ -161,22 +151,8 @@ export class MapStage {
     const materials = new Materials(
       new TextureCache(this.renderer, textureLimit, signal, note),
     )
-    materials.lightWith(
-      new MapLight(
-        world,
-        materials.textures,
-        group,
-        this.renderer.capabilities.maxTextures,
-      ),
-    )
     this.scene.add(group)
-    const frame = new Frame(
-      this.renderer,
-      this.scene,
-      world,
-      materials.textures,
-      group,
-    )
+    const frame = stageWorld(this.renderer, this.scene, world, materials, group)
     this.loaded = { world: name, group, materials, frame }
 
     // Build every model.

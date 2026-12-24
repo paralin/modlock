@@ -9,7 +9,9 @@ import {
   type World,
 } from '../../studio.pb.js'
 import { fetchMessage, route } from '../api.js'
+import { MapLight } from '../light/lighting.js'
 import { matrixOf } from '../transform.js'
+import { Frame } from './frame.js'
 import { calls, Parts, picks, type Call, type Materials } from './models.js'
 
 // WorldStats counts what a map draws.
@@ -94,6 +96,21 @@ function batchesOf(model: Model, placements: Placement[]): Batch[] {
     }
   }
   return [...batches.values()]
+}
+
+// stageWorld lights a map's materials and hangs its sky in a scene, and returns
+// the frame that finishes its pictures. space is the group that places the map.
+export function stageWorld(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  world: World,
+  materials: Materials,
+  space: THREE.Object3D,
+): Frame {
+  const { textures } = materials
+  const { maxTextures } = renderer.capabilities
+  materials.lightWith(new MapLight(world, textures, space, maxTextures))
+  return new Frame(renderer, scene, world, textures, space)
 }
 
 // buildWorld loads every model a world places and calls onMesh with each
