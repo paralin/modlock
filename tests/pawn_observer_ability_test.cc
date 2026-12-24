@@ -19,15 +19,10 @@ TEST(PawnObserver, ReadsOwnedAbilitiesAndRejectsIncompleteOrStaleLoadouts) {
   // Seat a player with a controller and a pawn.
   Fixture fixture;
   fixture.occupied = true;
+  PlacedPawn placed{fixture};
+  Instance& pawn = placed.entity;
   const uint32_t pawn_handle = HandleOf(2, 7);
-  fixture.controller = MakeController(pawn_handle);
-  Instance pawn{}, body{}, scene{}, ability{};
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-
-  // Register the controller, pawn and ability.
-  fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
+  Instance ability{};
   fixture.image.SetIdentity(3, ability.data(), 9, 0);
 
   // Give the pawn a handle vector whose live entry is the ability, which it owns.
@@ -228,14 +223,9 @@ TEST(PawnObserver, RefusesAnObserverPawnAndTornAbilityVectors) {
   // Seat a spectator whose active pawn is an observer pawn.
   Fixture fixture;
   fixture.occupied = true;
-  const uint32_t pawn_handle = HandleOf(2, 7);
-  fixture.controller = MakeController(pawn_handle);
+  PlacedPawn placed{fixture};
+  Instance& pawn = placed.entity;
   fixture.controller[kTeamField] = 1;
-  Instance pawn{}, body{}, scene{};
-  WritePointer(pawn.data() + kBodyComponentField, body.data());
-  WritePointer(body.data() + kSceneNodeField, scene.data());
-  fixture.image.SetIdentity(1, fixture.controller.data(), 1, 0);
-  fixture.image.SetIdentity(2, pawn.data(), 7, 0);
   fixture.observer_pawn = pawn.data();
 
   // Past the observer pawn's end lies whatever the allocator put there: here,
