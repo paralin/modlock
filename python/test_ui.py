@@ -67,10 +67,10 @@ def connect(*connections: modlock.Connection) -> None:
     deliver("PlayersChanged", "PlayersChangedEvent", {"players": connections})
 
 
-def seat(slot: int, name: str, generation: int) -> modlock.Connection:
+def seat(slot: int, name: str, generation: int, away: bool = False) -> modlock.Connection:
     """seat returns the connection of the player name in slot."""
     player = modlock.Player(slot)
-    return modlock.Connection.of(player=player, name=name, generation=generation)
+    return modlock.Connection.of(player=player, name=name, generation=generation, away=away)
 
 
 def root() -> dict[str, Any]:
@@ -105,6 +105,60 @@ class AbilityDisplayTest(unittest.TestCase):
         # Without rows the root shows none, and the game's own come back.
         self.assertTrue(ui.ability_display(viewer))
         self.assertEqual(root()["ability_display"], [])
+
+
+class LeaveTest(unittest.TestCase):
+    """LeaveTest checks what the library keeps of a player who leaves."""
+
+    def setUp(self) -> None:
+        """Slots 4 and 5 each have a player, whose screens hide a part of the
+        HUD, free the cursor and hold a route and a notice."""
+        connect(seat(4, "Ada", 1), seat(5, "Bebop", 2))
+        for slot in (4, 5):
+            player = modlock.Player(slot)
+            ui.hide_hud(player, ["souls"])
+            ui.free_cursor(player, True)
+            ui.route(player, "stock", [slot])
+            ui.toast(player, "Welcome")
+
+    def tearDown(self) -> None:
+        """Everyone leaves, so no test starts with another's players."""
+        connect()
+
+    def assert_fresh(self, slot: int) -> None:
+        """assert_fresh checks that slot's next screen goes whole and holds
+        only what the mod now shows."""
+        ui.show(modlock.Player(slot), ui.label()["Hello"])
+        change = sent[-1]["change"]
+        self.assertTrue(change["reset"])
+        self.assertEqual([node["text"] for node in change["set"]], ["Hello", ""])
+        self.assertEqual((root()["hide_hud"], root()["free_cursor"]), ([], False))
+
+    def test_a_slot_starts_over_after_a_leave(self) -> None:
+        """A player who takes a slot some time after its last one left starts
+        with nothing of theirs, and the player who stayed keeps their screen."""
+        connect(seat(5, "Bebop", 2))
+        connect(seat(4, "Cora", 3), seat(5, "Bebop", 2))
+        self.assert_fresh(4)
+        ui.hide_hud(modlock.Player(5), ["souls", "minimap"])
+        self.assertFalse(sent[-1]["change"]["reset"])
+        self.assertTrue(root()["free_cursor"])
+
+    def test_a_slot_starts_over_when_taken_at_once(self) -> None:
+        """A player who has the slot in the next player list starts over too."""
+        connect(seat(4, "Cora", 3), seat(5, "Bebop", 2))
+        self.assert_fresh(4)
+
+    def test_a_returning_player_keeps_their_screen(self) -> None:
+        """A player who was only away gets their whole screen back."""
+        connect(seat(4, "Ada", 1, away=True), seat(5, "Bebop", 2))
+        back = seat(4, "Ada", 1)
+        connect(back, seat(5, "Bebop", 2))
+        deliver("PlayerReturned", "PlayerReturnedEvent", {"connection": back})
+        self.assertEqual(sent[-1]["player"], modlock.Player(4))
+        self.assertTrue(sent[-1]["change"]["reset"])
+        self.assertEqual(len(root()["hide_hud"]), 1)
+        self.assertTrue(root()["free_cursor"])
 
 
 if __name__ == "__main__":

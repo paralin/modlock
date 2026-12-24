@@ -63,6 +63,7 @@ from typing import Concatenate, Unpack
 
 from . import (
     ActionPhase,
+    Connection,
     GameAction,
     Overlay,
     Player,
@@ -73,6 +74,7 @@ from . import (
     Wheel,
     _serve_ui,  # pyright: ignore[reportPrivateUsage]
     _UiHandlers,  # pyright: ignore[reportPrivateUsage]
+    _watch_players,  # pyright: ignore[reportPrivateUsage]
     on_player_return,
     read_field,
 )
@@ -126,6 +128,10 @@ from ._interface.types import (
     Transition as Transition,
     pct as pct,
 )
+
+# _generations holds each occupied slot's connection generation from the last
+# player list, to tell a new player in a slot from the one before.
+_generations: dict[int, int] = {}
 
 # _now is the game clock at the last frame, in seconds.
 _now = 0.0
@@ -561,6 +567,20 @@ def _windowed(event: UiWindowEvent) -> None:
     view.windows[event.node] = (event.first, min(event.count, _MAX_WINDOW), event.focus)
     _screen.draw(view.player)
 
+
+def _forget(players: list[Connection]) -> None:
+    """_forget drops the view and screen of each slot whose player left, or
+    whose connection a new player took, so a new player starts from nothing."""
+    global _generations
+    present = {connection.player.slot: connection.generation for connection in players}
+    for slot, generation in _generations.items():
+        if present.get(slot) != generation:
+            _view.views.pop(slot, None)
+            _screen.screens.pop(slot, None)
+    _generations = present
+
+
+_watch_players(_forget)
 
 _serve_ui(
     _UiHandlers(
