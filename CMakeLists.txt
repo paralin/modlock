@@ -718,6 +718,9 @@ if(BUILD_TESTING)
     tests/wasm/plugin/restart_offer_test.cc
     tests/wasm/settings/settings_test.cc
     tests/wasm/ui/ui_test.cc
+    tests/wasm/ui/ui_documents_test.cc
+    tests/wasm/ui/ui_layouts_test.cc
+    tests/wasm/ui/ui_lists_test.cc
     tests/render/world_effect_game_factory_test.cc
     tests/render/world_text_game_factory_test.cc
     src/wasm/combat/combat_queue.cc
