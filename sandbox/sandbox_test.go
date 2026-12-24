@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -105,6 +106,39 @@ func TestSandbox(t *testing.T) {
 	}
 	if !slices.Equal(events, want) {
 		t.Fatalf("got events\n%q\nwant\n%q", events, want)
+	}
+}
+
+// TestSandboxRefusesSlug starts no mod whose slug could name a directory other
+// than the mod's own, and says why.
+func TestSandboxRefusesSlug(t *testing.T) {
+	for _, slug := range []string{"../../outside", "a/b", `a\\b`, "..", ""} {
+		// Give a mod that would start the slug under test.
+		dist := writeTrapMod(t, onRequest)
+		manifest := `{"slug": "` + slug + `", "version": "0.1.0", "runtime": "RUNTIME_WASM", "entry": "mod.wasm"}`
+		if err := os.WriteFile(filepath.Join(dist, "mod.json"), []byte(manifest), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		// Play it until the sandbox reports how it went.
+		settled := make(chan *control.HostEvent, 1)
+		box := Start(t.Context(), Config{
+			Mods:  []string{dist},
+			Files: filepath.Join(t.TempDir(), "files"),
+			Events: func(event *control.HostEvent) {
+				if event.GetStarted() != nil || event.GetFailed() != nil {
+					settled <- event
+				}
+			},
+		})
+		event := <-settled
+		box.Stop()
+		if err := box.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(event.GetFailed().GetError(), "the slug") {
+			t.Errorf("slug %q: got %v, want a refused slug", slug, event)
+		}
 	}
 }
 
