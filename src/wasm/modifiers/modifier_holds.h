@@ -17,7 +17,6 @@
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
 #include "wasm/players/roster.h"
-#include "wasm/world/world.h"
 
 namespace modlock::wasm {
 
@@ -31,9 +30,8 @@ class GameServices;
 // entities, so an endless modifier never outlives the mod.
 class ModifierHolds final : public Module, public ModifiersCalls {
  public:
-  // services, players and world outlive the holds.
-  ModifierHolds(GameServices& services, Roster& players, World& world)
-      : services_(services), players_(players), world_(world) {}
+  // services and players outlive the holds.
+  ModifierHolds(GameServices& services, Roster& players) : services_(services), players_(players) {}
 
   ModifierHolds(const ModifierHolds&) = delete;
   ModifierHolds& operator=(const ModifierHolds&) = delete;
@@ -122,8 +120,6 @@ class ModifierHolds final : public Module, public ModifiersCalls {
 
   GameServices& services_;
   Roster& players_;
-  // world_ removes the held modifiers from their entities on Clear.
-  World& world_;
   // states_ is the modifier states held, by entity handle and name; Frame
   // sets them again.
   std::set<std::pair<uint32_t, std::string>> states_;

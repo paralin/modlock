@@ -650,7 +650,7 @@ class Game {
   Match match_{services_, world_};
   ApartPlayers apart_{services_, players_};
   Fields fields_{services_, world_};
-  ModifierHolds modifiers_{services_, players_, world_};
+  ModifierHolds modifiers_{services_, players_};
   wasm::Heroes heroes_{services_, players_};
   Camera camera_{services_, players_, world_, modifiers_};
   wasm::HeroMovement movement_{services_, players_, world_, modifiers_};
