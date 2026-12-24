@@ -2,12 +2,13 @@ import { expect, test } from 'bun:test'
 import { actionCommand } from '../../src/wire/data.js'
 import {
   type Compile,
-  fillPlaces,
+  layoutFile,
+  layoutPath,
   LayoutScope,
   layoutPress,
-  localize,
   panelEvents,
   scriptPath,
+  sheetPath,
 } from './layouts.js'
 
 test('a layout press reads back from the command the library writes', () => {
@@ -47,6 +48,30 @@ test('a layout script loads from the page', () => {
   expect(scriptPath('file://{resources}/layout/arena/board.xml', '')).toBe('')
 })
 
+test('a layout and its sheets load from the paths the page serves', () => {
+  // A page path stays as it is, and either game path form maps to one, with
+  // its query kept for the fetch and left out of the layout's reported file.
+  const page = '/layout/arena/board.xml?build=4'
+  expect(layoutPath(page)).toBe(page)
+  expect(layoutPath(`file://{resources}${page}`)).toBe(page)
+  expect(layoutPath('s2r://panorama/layout/arena/board.xml')).toBe(
+    '/layout/arena/board.xml',
+  )
+  expect(layoutFile(page)).toBe('file://{resources}/layout/arena/board.xml')
+
+  // A sheet goes by its addon and path, under the name it is served by.
+  expect(sheetPath('file://{resources}/styles/arena/ui/board.css')).toBe(
+    'arena/ui/board.css',
+  )
+  expect(sheetPath('s2r://panorama/styles/arena/board.vcss')).toBe(
+    'arena/board.css',
+  )
+
+  // The page serves nothing else.
+  expect(layoutPath('https://example.com/board.xml')).toBe('')
+  expect(sheetPath('file://{resources}/scripts/arena/board.js')).toBe('')
+})
+
 test("a layout's events bind in its own script scope", () => {
   // Two layouts, an outer one and one nested inside it, each compile an
   // event's code with their own scope.
@@ -77,19 +102,6 @@ test("a layout's events bind in its own script scope", () => {
   // Each handler runs its code in the scope of the layout that declared it.
   for (const handler of handlers) handler()
   expect(ran).toEqual(['outer:Open()', 'inner:RollDice()', 'inner:Close()'])
-})
-
-test('a label fills its dialog variable places', () => {
-  // A place with a value fills, and one without stays as written.
-  const values: Record<string, string> = { score: '3', hero: '7' }
-  const lookup = (name: string) => values[name]
-  expect(fillPlaces('{d:score} / {s:goal}', lookup)).toBe('3 / {s:goal}')
-  expect(fillPlaces('{g:citadel_hero_name:hero}', lookup)).toBe('hero 7')
-
-  // A bare token shows the panel's own values, and one with places fills them.
-  expect(localize('#hud_score', { score: '3' }, lookup)).toBe('#hud_score 3')
-  expect(localize('#hud_score', {}, lookup)).toBe('#hud_score')
-  expect(localize('Score {d:score}', { score: '3' }, lookup)).toBe('Score 3')
 })
 
 test('an event attribute in panel event syntax reads as its events', () => {

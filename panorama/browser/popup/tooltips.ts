@@ -3,8 +3,7 @@
 // shows, and the tooltip appears beside that panel until the matching hide
 // event, or until the panel leaves the page.
 
-import type { DomPanel } from '../dom.js'
-import { top } from '../panel/drag.js'
+import { DomPanel } from '../panel/panel.js'
 
 /**
  * tooltipEvents are the panel events that show and hide tooltips, with the
@@ -47,15 +46,6 @@ export class Tooltips {
   private readonly shown = new Map<string, Shown>()
   private frame = 0
 
-  /**
-   * make returns a new panel of type with id; localize returns what the page
-   * shows for a text, a #token included, on a panel.
-   */
-  constructor(
-    private readonly make: (type: string, id: string) => DomPanel,
-    private readonly localize: (text: string, panel: DomPanel) => string,
-  ) {}
-
   /** dispatch handles one tooltip event on owner. */
   dispatch(event: string, owner: DomPanel, values: readonly unknown[]): void {
     // Each value is text, or a number shown as text.
@@ -65,7 +55,10 @@ export class Tooltips {
         ? String(value)
         : ''
     }
-    const text = (index: number) => this.localize(name(index), owner)
+    const text = (index: number) => {
+      const value = name(index)
+      return value.startsWith('#') ? owner.localize(value) : value
+    }
     switch (event) {
       case 'UIShowTextTooltip':
       case 'UIShowTextTooltipStyled': {
@@ -123,7 +116,7 @@ export class Tooltips {
       this.shown.set(key, shown)
     }
     shown.owner = owner
-    top(owner).element.append(shown.container.element)
+    owner.top().element.append(shown.container.element)
 
     // Show it beside its panel from this frame on.
     shown.container.AddClass('TooltipVisible')
@@ -143,7 +136,7 @@ export class Tooltips {
   // look the game's tooltip sheets give them.
   private build(owner: DomPanel, contentsClass: string): Shown {
     // The container takes no pointer and fades in and out.
-    const container = this.make('TooltipBase', '')
+    const container = new DomPanel('TooltipBase', '')
     container.AddClass('TooltipContainer')
     container.hittest = false
     container.hittestchildren = false
@@ -157,17 +150,17 @@ export class Tooltips {
 
     // Its arrows surround a row of the side arrows and the contents.
     for (const id of ['TopArrow', 'Row', 'BottomArrow']) {
-      const part = this.make('Panel', id === 'Row' ? '' : id)
+      const part = new DomPanel('Panel', id === 'Row' ? '' : id)
       part.SetParent(container)
       if (id !== 'Row') continue
       part.AddClass('TooltipRow')
       part.applyStyle({ flowChildren: 'right' })
     }
     const row = container.GetChild(1)!
-    this.make('Panel', 'LeftArrow').SetParent(row)
-    const contents = this.make('TooltipContents', 'Contents')
+    new DomPanel('Panel', 'LeftArrow').SetParent(row)
+    const contents = new DomPanel('TooltipContents', 'Contents')
     contents.SetParent(row)
-    this.make('Panel', 'RightArrow').SetParent(row)
+    new DomPanel('Panel', 'RightArrow').SetParent(row)
 
     // The contents draw as the game's dark rounded box.
     contents.applyStyle({
@@ -192,7 +185,7 @@ export class Tooltips {
     if (found) return found
 
     // Make it in the game's text or title style.
-    const label = this.make('Label', id)
+    const label = new DomPanel('Label', id)
     label.SetParent(contents)
     const title = id === 'TitleLabel'
     Object.assign(label.style, {
@@ -229,7 +222,7 @@ export class Tooltips {
   // arrow toward the panel.
   private place(shown: Shown): void {
     // Measure the panel and the tooltip in the top panel's units.
-    const screen = top(shown.owner).element
+    const screen = shown.owner.top().element
     const bounds = screen.getBoundingClientRect()
     const scale = bounds.width / (screen.offsetWidth || 1)
     const owner = shown.owner.element.getBoundingClientRect()

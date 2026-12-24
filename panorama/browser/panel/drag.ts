@@ -16,7 +16,7 @@
 // DragLeave and DragDrop, which get the innermost panel under the pointer, as
 // in the game.
 
-import type { DomPanel } from '../dom.js'
+import type { DomPanel } from './panel.js'
 
 /**
  * DragSettings is the object the game passes a DragStart handler, which takes
@@ -248,13 +248,13 @@ export class Drags {
     fire: (panel, event, value) => panel.fire(event, value),
     origin: (panel) => {
       const bounds = panel.element.getBoundingClientRect()
-      return stage(top(panel), bounds.left, bounds.top)
+      return stage(panel.top(), bounds.left, bounds.top)
     },
     lift: (display) => {
       // The display panel rides above every panel and takes no pointer, so
       // the panel under it hears the drag.
       display.keepSheets()
-      top(display).element.append(display.element)
+      display.top().element.append(display.element)
       display.element.style.pointerEvents = 'none'
       display.applyStyle({ zIndex: '1001' })
     },
@@ -330,7 +330,7 @@ export class Drags {
     // Press the panel under the pointer.
     const panel = this.panelAt(target)
     if (!panel) return
-    const root = top(panel)
+    const root = panel.top()
     const { x, y } = stage(root, event.clientX, event.clientY)
     if (!this.drag.press(panel, x, y, event.button)) return
     this.pressed = panel
@@ -409,15 +409,6 @@ function stage(root: DomPanel, x: number, y: number): { x: number; y: number } {
   const bounds = root.element.getBoundingClientRect()
   const scale = bounds.width / (root.element.offsetWidth || 1)
   return { x: (x - bounds.left) / scale, y: (y - bounds.top) / scale }
-}
-
-// top returns the page's top panel above panel.
-export function top(panel: DomPanel): DomPanel {
-  let each = panel
-  for (let parent = each.GetParent(); parent; parent = parent.GetParent()) {
-    each = parent
-  }
-  return each
 }
 
 // clearTextSelection drops any text the browser selected in a text field of
