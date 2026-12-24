@@ -411,12 +411,34 @@ func (w *tsWriter) writeClass(c *class) error {
 		fmt.Fprintf(&w.out, "const %s = new Map<number, %s>()\n\n", table, c.name)
 	}
 
-	// Write the entity identity, followed by the methods that use it.
+	// Write the identity a class declares or takes from its parent, followed
+	// by the methods that use it.
 	writeDoc(&w.out, "", c.doc)
-	fmt.Fprintf(&w.out, "export class %s {\n", c.name)
-	writeDoc(&w.out, "  ", c.keyDoc)
-	fmt.Fprintf(&w.out, "  readonly %s: number\n\n", c.key)
-	fmt.Fprintf(&w.out, "  constructor(%s: number) {\n    this.%s = %s\n  }\n", c.key, c.key, c.key)
+	if c.parent != nil {
+		fmt.Fprintf(&w.out, "export class %s extends %s {\n", c.name, c.parent.name)
+	} else {
+		fmt.Fprintf(&w.out, "export class %s {\n", c.name)
+		writeDoc(&w.out, "  ", c.keyDoc)
+		fmt.Fprintf(&w.out, "  readonly %s: number\n\n", c.key)
+		fmt.Fprintf(&w.out, "  constructor(%s: number) {\n    this.%s = %s\n  }\n", c.key, c.key, c.key)
+	}
+	if c.alias != "" {
+		key := c.keyed().key
+		writeDoc(&w.out, "  ", fmt.Sprintf("%s is another name of %s.\n@deprecated Use %s.", c.alias, key, key))
+		fmt.Fprintf(&w.out, "  get %s(): number {\n    return this.%s\n  }\n", c.alias, key)
+	}
+
+	// Tell the pawn cache which entities a call can never change a Pawn
+	// through.
+	if c.extended() || c.scenery {
+		w.out.WriteString("\n")
+		writeDoc(&w.out, "  ", "keepsPawns tells whether moving or removing this leaves every player's\nPawn as it was, so reads after it need no new one.")
+		override := ""
+		if c.parent != nil {
+			override = "override "
+		}
+		fmt.Fprintf(&w.out, "  protected %skeepsPawns(): boolean {\n    return %t\n  }\n", override, c.scenery)
+	}
 
 	// Provide canonical objects for classes interned by connection.
 	if c.interned {
@@ -431,9 +453,13 @@ func (w *tsWriter) writeClass(c *class) error {
 		writeDoc(&w.out, "  ", fmt.Sprintf("release forgets the %s for %s, so the next %s.of makes a new one.", c.name, c.key, c.name))
 		fmt.Fprintf(&w.out, "  static release(%s: number): void {\n    %s.delete(%s)\n  }\n", c.key, table, c.key)
 	}
+	first := c.parent != nil && c.alias == "" && !c.scenery
 	for _, call := range w.calls {
 		if call.class == c {
-			w.out.WriteString("\n")
+			if !first {
+				w.out.WriteString("\n")
+			}
+			first = false
 			if err := w.writeCall(call, "  "); err != nil {
 				return err
 			}
@@ -485,8 +511,11 @@ func (w *tsWriter) writeCall(c *call, indent string) error {
 		return nil
 	}
 	send := fmt.Sprintf("call('%s', %s)", c.method.name, request)
-	if c.method.readOnly {
+	switch {
+	case c.method.readOnly:
 		send = fmt.Sprintf("callRead('%s', %s)", c.method.name, request)
+	case c.class != nil && c.class.extended():
+		send = fmt.Sprintf("call('%s', %s, this.keepsPawns())", c.method.name, request)
 	}
 	if c.result == nil {
 		fmt.Fprintf(&w.out, "%sreturn %s !== undefined\n%s}\n", body, send, indent)
@@ -526,7 +555,7 @@ func (w *tsWriter) request(c *call) (string, error) {
 	}
 	var members []string
 	if c.receiver != nil {
-		members = append(members, fmt.Sprintf("%s: this.%s", lowerCamel(c.receiver.name), c.class.key))
+		members = append(members, fmt.Sprintf("%s: this.%s", lowerCamel(c.receiver.name), c.class.keyed().key))
 	}
 	switch {
 	case c.options && c.receiver == nil && w.converts(m):
@@ -740,7 +769,7 @@ func (w *tsWriter) fromField(f *field, value string) string {
 // toValue returns the expression that encodes value, one value of f.
 func (w *tsWriter) toValue(f *field, value string) string {
 	if c := classOf(f); c != nil {
-		return value + "." + c.key
+		return value + "." + c.keyed().key
 	}
 	switch {
 	case f.enum != nil:

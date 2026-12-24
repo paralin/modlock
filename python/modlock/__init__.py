@@ -4285,58 +4285,91 @@ class Player:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class WorldObject:
-    """WorldObject is one object the mod placed in the world."""
+class Entity:
+    """Entity is one entity in the world, by its entity handle. Any live entity
+    can be moved and pushed; the mod hides, shows and removes only its own.
+    """
 
-    # id identifies the object among the mod's objects.
-    id: int
+    # entity is the entity's handle, as traces and damage events report it.
+    entity: int
 
-    def move(self, position: Vector, facing: Angles | None = None) -> bool:
-        """move moves an object as MoveEntity does. Use MoveEntity."""
-        return _call("MoveObject", "MoveObjectRequest", {"object": self, "position": position, "facing": facing}) is not None
+    def remove(self) -> bool:
+        """remove takes an entity the mod created out of the world without
+        rewards, whichever call created it. It reports false when the entity was
+        already gone.
+        """
+        response = _call("RemoveEntity", "EntityRequest", {"entity": self.entity}, "AliveResponse")
+        if response is None:
+            return False
+        return response["alive"]
+
+    def set_hidden(self, player: Player, hidden: bool) -> bool:
+        """set_hidden hides an entity the mod created from one player or shows
+        it again. Other players still see it. The rule covers the entities
+        parented to it too. A player who leaves sees every entity when they
+        return.
+        """
+        return _call("SetEntityHidden", "SetEntityHiddenRequest", {"entity": self.entity, "player": player, "hidden": hidden}) is not None
+
+    def show_only_to(self, players: list[int] | None = None) -> bool:
+        """show_only_to sends an entity the mod created only to the players with
+        the listed server slots; every other client drops it, or never receives
+        it when the call follows its creation in the same frame. With no players
+        no client receives it. The list replaces any earlier one. A player who
+        leaves is taken off every list, so whoever joins in their slot does not
+        receive the entity. The rule covers the entities parented to it too, and
+        an entity created with TransmitAlways. A removed entity keeps its rule
+        while the engine retires it.
+        """
+        return _call("ShowEntityOnlyTo", "ShowEntityOnlyToRequest", {"entity": self.entity, "players": players}) is not None
+
+    def show_to_all(self) -> bool:
+        """show_to_all sends an entity the mod created to every player the game
+        would send it to again, undoing ShowEntityOnlyTo.
+        """
+        return _call("ShowEntityToAll", "EntityRequest", {"entity": self.entity}) is not None
+
+    def move(self, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool:
+        """move places any live entity, such as a projectile, and replaces its
+        facing and motion when given. Without a position it leaves the entity
+        where it is, so a velocity alone steers a body the physics simulates, such
+        as a prop_physics, which carries the motion on against the world. It fails
+        once the entity is gone. A unit from SpawnNpc moves without the teleport
+        that would reset its animation, and its velocity drives its walk, so a
+        mode can steer its units every frame. The physics step pulls a solid model
+        from CreateModel to its new place over one tick, so a model moved each
+        frame strikes physics props such as the Hideout ball with its speed
+        instead of passing through them.
+        """
+        return _call("MoveEntity", "MoveEntityRequest", {"entity": self.entity, "position": position, "facing": facing, "velocity": velocity}) is not None
+
+    def push(self, velocity: Vector, spin: Vector | None = None) -> bool:
+        """push adds a velocity and an angular velocity to any entity. On a
+        body the physics simulates, such as a prop_physics, it acts like an
+        impulse that the simulation carries on.
+        """
+        return _call("PushEntity", "PushEntityRequest", {"entity": self.entity, "velocity": velocity, "spin": spin}) is not None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class WorldObject(Entity):
+    """WorldObject is one model, text, particle effect or fog box the mod placed
+    in the world.
+    """
+
+    @property
+    def id(self) -> int:
+        """id is another name of entity. Deprecated: use entity."""
+        return self.entity
 
     def set_text(self, text: str) -> bool:
         """set_text replaces a text object's words."""
         return _call("SetText", "SetTextRequest", {"object": self, "text": text}) is not None
 
-    def set_hidden(self, player: Player, hidden: bool) -> bool:
-        """set_hidden hides an object from one player or shows it again. Use
-        SetEntityHidden.
-        """
-        return _call("SetObjectHidden", "SetObjectHiddenRequest", {"object": self, "player": player, "hidden": hidden}) is not None
-
-    def show_only_to(self, players: list[int] | None = None) -> bool:
-        """show_only_to sends an object only to the listed players. Use
-        ShowEntityOnlyTo.
-        """
-        return _call("ShowObjectOnlyTo", "ShowObjectOnlyToRequest", {"object": self, "players": players}) is not None
-
-    def show_to_all(self) -> bool:
-        """show_to_all sends an object to every player again. Use
-        ShowEntityToAll.
-        """
-        return _call("ShowObjectToAll", "ObjectRequest", {"object": self}) is not None
-
-    def remove(self) -> bool:
-        """remove takes an object out of the world. Use RemoveEntity."""
-        return _call("RemoveObject", "ObjectRequest", {"object": self}) is not None
-
-    def entity(self) -> int | None:
-        """entity returns the entity handle of a live model, particle or fog
-        box, which is the object's own number. Use that number.
-        """
-        response = _call("ObjectEntity", "ObjectRequest", {"object": self}, "EntityResponse")
-        if response is None:
-            return None
-        return response["entity"]
-
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class Npc:
+class Npc(Entity):
     """Npc is one unit the mod spawned."""
-
-    # entity is the unit's entity handle, as damage events report it.
-    entity: int
 
     def read(self) -> NpcState | None:
         """read returns the unit's state, or nothing once it is gone."""
@@ -4344,15 +4377,6 @@ class Npc:
         if response is None:
             return None
         return response["state"]
-
-    def move(self, position: Vector, facing: Angles | None = None, velocity: Vector | None = None) -> bool:
-        """move moves a unit as MoveEntity does. It reports false once the unit
-        is gone. Use MoveEntity.
-        """
-        response = _call("MoveNpc", "MoveNpcRequest", {"npc": self, "position": position, "facing": facing, "velocity": velocity}, "AliveResponse")
-        if response is None:
-            return False
-        return response["alive"]
 
     def set_health(self, health: int, max_health: int | None = None) -> bool:
         """set_health sets the unit's health, and its maximum when given. It
@@ -4363,35 +4387,16 @@ class Npc:
             return False
         return response["alive"]
 
-    def remove(self) -> bool:
-        """remove takes a unit the mod spawned out of the world. Use
-        RemoveEntity.
-        """
-        response = _call("RemoveNpc", "NpcRequest", {"npc": self}, "AliveResponse")
-        if response is None:
-            return False
-        return response["alive"]
-
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class Pickup:
+class Pickup(Entity):
     """Pickup is one pickup the mod placed."""
-
-    # entity is the pickup's entity handle.
-    entity: int
 
     def present(self) -> bool:
         """present reports whether the pickup still lies in the world,
         uncollected.
         """
         response = _call("PickupPresent", "PickupRequest", {"pickup": self}, "AliveResponse")
-        if response is None:
-            return False
-        return response["alive"]
-
-    def remove(self) -> bool:
-        """remove takes a pickup out of the world. Use RemoveEntity."""
-        response = _call("RemovePickup", "PickupRequest", {"pickup": self}, "AliveResponse")
         if response is None:
             return False
         return response["alive"]
@@ -5629,15 +5634,6 @@ _SCHEMA: wire.Schema = {
             wire.Field(5, "team", "int32"),
         ],
     ),
-    "MoveNpcRequest": (
-        None,
-        [
-            wire.Field(1, "npc", "uint32", cls=Npc, key="entity"),
-            wire.Field(2, "position", "message", message="Vec3"),
-            wire.Field(3, "facing", "message", optional=True, message="EulerAngles"),
-            wire.Field(4, "velocity", "message", optional=True, message="Vec3"),
-        ],
-    ),
     "SetNpcHealthRequest": (
         None,
         [
@@ -5734,43 +5730,14 @@ _SCHEMA: wire.Schema = {
     "ObjectResponse": (
         None,
         [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
-        ],
-    ),
-    "ObjectRequest": (
-        None,
-        [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
-        ],
-    ),
-    "MoveObjectRequest": (
-        None,
-        [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
-            wire.Field(2, "position", "message", message="Vec3"),
-            wire.Field(3, "facing", "message", optional=True, message="EulerAngles"),
+            wire.Field(1, "object", "uint32", cls=WorldObject, key="entity"),
         ],
     ),
     "SetTextRequest": (
         None,
         [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
+            wire.Field(1, "object", "uint32", cls=WorldObject, key="entity"),
             wire.Field(2, "text", "string"),
-        ],
-    ),
-    "SetObjectHiddenRequest": (
-        None,
-        [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
-            wire.Field(2, "player", "int32", cls=Player, key="slot"),
-            wire.Field(3, "hidden", "bool"),
-        ],
-    ),
-    "ShowObjectOnlyToRequest": (
-        None,
-        [
-            wire.Field(1, "object", "uint32", cls=WorldObject, key="id"),
-            wire.Field(2, "players", "int32", repeated=True),
         ],
     ),
     "RestoredEvent": (
@@ -7376,7 +7343,7 @@ def start_service_call(service: str, method: str, payload: bytes, timeout_millis
     return response["call"]
 
 
-def create_entity(options: EntityOptions) -> int | None:
+def create_entity(options: EntityOptions) -> Entity | None:
     """create_entity creates an entity the server knows by its designer name,
     such as npc_trooper_boss or prop_dynamic, with spawn key values and fields
     written before it spawns. The world removes it when the world ends;
@@ -7389,7 +7356,7 @@ def create_entity(options: EntityOptions) -> int | None:
     response = _call("CreateEntity", "EntityOptions", options, "EntityResponse")
     if response is None:
         return None
-    return response["entity"]
+    return Entity(response["entity"])
 
 
 def fire_input(entity: int, input: str, value: EntityValue | None = None, activator: int | None = None) -> bool:
@@ -7403,46 +7370,6 @@ def fire_input(entity: int, input: str, value: EntityValue | None = None, activa
     if response is None:
         return False
     return response["alive"]
-
-
-def remove_entity(entity: int) -> bool:
-    """remove_entity takes an entity the mod created out of the world without
-    rewards, whichever call created it. It reports false when the entity was
-    already gone.
-    """
-    response = _call("RemoveEntity", "EntityRequest", {"entity": entity}, "AliveResponse")
-    if response is None:
-        return False
-    return response["alive"]
-
-
-def set_entity_hidden(entity: int, player: Player, hidden: bool) -> bool:
-    """set_entity_hidden hides an entity the mod created from one player or shows
-    it again. Other players still see it. The rule covers the entities
-    parented to it too. A player who leaves sees every entity when they
-    return.
-    """
-    return _call("SetEntityHidden", "SetEntityHiddenRequest", {"entity": entity, "player": player, "hidden": hidden}) is not None
-
-
-def show_entity_only_to(entity: int, players: list[int] | None = None) -> bool:
-    """show_entity_only_to sends an entity the mod created only to the players with
-    the listed server slots; every other client drops it, or never receives
-    it when the call follows its creation in the same frame. With no players
-    no client receives it. The list replaces any earlier one. A player who
-    leaves is taken off every list, so whoever joins in their slot does not
-    receive the entity. The rule covers the entities parented to it too, and
-    an entity created with TransmitAlways. A removed entity keeps its rule
-    while the engine retires it.
-    """
-    return _call("ShowEntityOnlyTo", "ShowEntityOnlyToRequest", {"entity": entity, "players": players}) is not None
-
-
-def show_entity_to_all(entity: int) -> bool:
-    """show_entity_to_all sends an entity the mod created to every player the game
-    would send it to again, undoing ShowEntityOnlyTo.
-    """
-    return _call("ShowEntityToAll", "EntityRequest", {"entity": entity}) is not None
 
 
 def spawn_npc(options: NpcOptions) -> Npc | None:
@@ -7572,29 +7499,6 @@ def rift() -> RiftState | None:
 def start_rift(position: Vector) -> bool:
     """start_rift opens the Rift objective at position now."""
     return _call("StartRift", "StartRiftRequest", {"position": position}) is not None
-
-
-def move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool:
-    """move_entity places any live entity, such as a projectile, and replaces its
-    facing and motion when given. Without a position it leaves the entity
-    where it is, so a velocity alone steers a body the physics simulates, such
-    as a prop_physics, which carries the motion on against the world. It fails
-    once the entity is gone. A unit from SpawnNpc moves without the teleport
-    that would reset its animation, and its velocity drives its walk, so a
-    mode can steer its units every frame. The physics step pulls a solid model
-    from CreateModel to its new place over one tick, so a model moved each
-    frame strikes physics props such as the Hideout ball with its speed
-    instead of passing through them.
-    """
-    return _call("MoveEntity", "MoveEntityRequest", {"entity": entity, "position": position, "facing": facing, "velocity": velocity}) is not None
-
-
-def push_entity(entity: int, velocity: Vector, spin: Vector | None = None) -> bool:
-    """push_entity adds a velocity and an angular velocity to any entity. On a
-    body the physics simulates, such as a prop_physics, it acts like an
-    impulse that the simulation carries on.
-    """
-    return _call("PushEntity", "PushEntityRequest", {"entity": entity, "velocity": velocity, "spin": spin}) is not None
 
 
 def emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None:

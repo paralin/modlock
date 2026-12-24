@@ -93,8 +93,18 @@ func writeGo(s *bindings) ([]byte, error) {
 		}
 		writeComment(&w.out, "", "//", c.doc)
 		fmt.Fprintf(&w.out, "type %s struct {\n", c.name)
-		writeComment(&w.out, "\t", "//", rename(c.keyDoc, c.key, c.goKey))
-		fmt.Fprintf(&w.out, "\t%s %s\n}\n\n", c.goKey, c.goType)
+		if c.parent != nil {
+			fmt.Fprintf(&w.out, "\t%s\n", c.parent.name)
+		} else {
+			writeComment(&w.out, "\t", "//", rename(c.keyDoc, c.key, c.goKey))
+			fmt.Fprintf(&w.out, "\t%s %s\n", c.goKey, c.goType)
+		}
+		if c.goAlias != "" {
+			key := c.keyed()
+			writeComment(&w.out, "\t", "//", fmt.Sprintf("%s is the same number as %s, set by the call that made the %s.\n\nDeprecated: Use %s.", c.goAlias, key.goKey, c.name, key.goKey))
+			fmt.Fprintf(&w.out, "\t%s %s\n", c.goAlias, key.goType)
+		}
+		w.out.WriteString("}\n\n")
 	}
 	for _, c := range calls {
 		if err := w.writeCall(c); err != nil {
@@ -502,7 +512,7 @@ func (c *class) goRead(v string) string {
 	if c.interned {
 		return v + "." + c.goKey + "()"
 	}
-	return v + "." + c.goKey
+	return v + "." + c.keyed().goKey
 }
 
 // goMake returns the expression that makes the value of class c with key.
@@ -510,5 +520,12 @@ func (c *class) goMake(key string) string {
 	if c.interned {
 		return c.name + "Of(" + key + ")"
 	}
-	return fmt.Sprintf("%s{%s: %s}", c.name, c.goKey, key)
+	if c.parent == nil {
+		return fmt.Sprintf("%s{%s: %s}", c.name, c.goKey, key)
+	}
+	alias := ""
+	if c.goAlias != "" {
+		alias = fmt.Sprintf(", %s: %s", c.goAlias, key)
+	}
+	return fmt.Sprintf("%s{%s: %s%s}", c.name, c.parent.name, c.parent.goMake(key), alias)
 }

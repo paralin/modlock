@@ -190,7 +190,7 @@ export function create<D extends DesignerName>(
       keyValues.push(encoded)
     }
   }
-  const handle = createEntity({
+  const created = createEntity({
     ...options,
     designerName,
     subclass: options.subclass ?? subclass ?? '',
@@ -198,7 +198,7 @@ export function create<D extends DesignerName>(
     transmitAlways: options.transmitAlways ?? false,
     keyValues,
   })
-  return handle === undefined ? undefined : (new make(handle) as DesignerClass<D>)
+  return created === undefined ? undefined : (new make(created.entity) as DesignerClass<D>)
 }
 `
 

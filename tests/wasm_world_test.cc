@@ -1,13 +1,11 @@
 // Contract tests for what a mod places in the world: the host's own World runs
-// over a fake game, and a mod built with the previous library makes, moves,
-// hides and removes one entity of each kind through it.
+// over a fake game, and mods built with the previous library and with this one
+// make, move, hide and remove one entity of each kind through it.
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <deque>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -17,6 +15,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
+#include "mod_source.h"
 #include "wasm/game.h"
 #include "wasm/instance.h"
 
@@ -364,12 +363,6 @@ struct Update {
   alignas(void*) std::array<uint8_t, TransmitSet::kSlotOffset + 8> info{};
 };
 
-// ReadFile returns the bytes of a built module or script.
-std::vector<uint8_t> ReadFile(const char* path) {
-  std::ifstream file(path, std::ios::binary);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
-
 // Event returns a call delivering request to the mod's method.
 Call Event(std::string method, const google::protobuf::MessageLite& request) {
   Call call;
@@ -633,6 +626,120 @@ TEST_F(ModTest, StoppingAModOfThePreviousLibraryLeavesNothing) {
   const auto source = ReadFile(ENTITIES_PREVIOUS_JS);
   ASSERT_NO_FATAL_FAILURE(Start(QUICKJS_WASM, {source.begin(), source.end()}));
   Run("make");
+  Run("only");
+  const auto made = Made();
+
+  // Stop the mod: nothing it made stays, and no limit outlives it.
+  instance_.reset();
+  world_->Clear();
+  EXPECT_EQ(Receivers(made), (Strings{"AB", "AB", "AB", "AB", "AB", "AB"}));
+  services_->elapsed = std::chrono::seconds(3);
+  world_->Frame();
+  EXPECT_EQ(Now().Living(), 0U);
+}
+
+// Library is a language whose current library runs the mod in ENTITIES_MOD.
+struct Library {
+  const char* name;
+  const char* module;
+  std::string (*source)();
+};
+
+// LuauMod packs the mod with the Luau library.
+std::string LuauMod() {
+  const std::string library = LUAU_LIBRARY;
+  return Zip({
+      {"main.luau", Text(ENTITIES_MOD "/main.luau")},
+      {"@modlock/init.luau", Text(library + "/init.luau")},
+      {"@modlock/wire.luau", Text(library + "/wire.luau")},
+  });
+}
+
+// PythonMod packs the mod with the Python library.
+std::string PythonMod() {
+  const std::string library = PYTHON_LIBRARY;
+  return Zip({
+      {"main.py", Text(ENTITIES_MOD "/main.py")},
+      {"modlock/__init__.py", Text(library + "/__init__.py")},
+      {"modlock/heroes.py", Text(library + "/heroes.py")},
+      {"modlock/wire.py", Text(library + "/wire.py")},
+  });
+}
+
+// LibraryTest runs the mod that reaches every kind through Entity's methods.
+class LibraryTest : public ModTest, public ::testing::WithParamInterface<Library> {};
+
+INSTANTIATE_TEST_SUITE_P(Libraries, LibraryTest,
+                         ::testing::Values(Library{"Luau", LUAU_WASM, &LuauMod},
+                                           Library{"Python", PYTHON_WASM, &PythonMod}),
+                         [](const auto& test) { return test.param.name; });
+
+TEST_P(LibraryTest, EntityServesEveryKind) {
+  // Make one of each kind.
+  ASSERT_NO_FATAL_FAILURE(Start(GetParam().module, GetParam().source()));
+  EXPECT_EQ(Run("make"), "make true true");
+  EXPECT_EQ(errors_, Strings{});
+  const auto made = Made();
+  EXPECT_EQ(Now().Living(), made.size());
+
+  // One call moves them all, each in the way its kind moves.
+  const std::string all = " true true true true true true";
+  EXPECT_EQ(Run("move"), "move" + all);
+  Strings moved;
+  for (const auto handle : made) {
+    const auto& entity = Now().Find(handle);
+    moved.push_back(entity.moved);
+    EXPECT_EQ(entity.position, (Vector{100, 200, 300})) << entity.name;
+    EXPECT_EQ(entity.facing, (Vector{0, 30, 0})) << entity.name;
+    EXPECT_EQ(entity.velocity, (Vector{5, 0, 0})) << entity.name;
+  }
+  EXPECT_EQ(moved[3], "set");
+
+  // A part the mod leaves out stays.
+  EXPECT_EQ(Run("turn"), "turn" + all);
+  for (const auto handle : made) {
+    const auto& entity = Now().Find(handle);
+    EXPECT_EQ(entity.position, (Vector{100, 200, 300})) << entity.name;
+    EXPECT_EQ(entity.facing, (Vector{0, 60, 0})) << entity.name;
+  }
+
+  // A kind keeps the calls that are its own.
+  EXPECT_EQ(Run("rename"), "rename true");
+  EXPECT_EQ(Now().Find(made[1]).text, "two");
+
+  // Hide every one from Bob, a unit and a pickup included, and show it again.
+  EXPECT_EQ(Run("hide"), "hide" + all);
+  EXPECT_EQ(Receivers(made), (Strings{"A", "A", "A", "A", "A", "A"}));
+  EXPECT_EQ(Run("reveal"), "reveal" + all);
+  EXPECT_EQ(Receivers(made), (Strings{"AB", "AB", "AB", "AB", "AB", "AB"}));
+
+  // Show every one only to Bob, then to everyone.
+  EXPECT_EQ(Run("only"), "only" + all);
+  EXPECT_EQ(Receivers(made), (Strings{"B", "B", "B", "B", "B", "B"}));
+  EXPECT_EQ(Run("all"), "all" + all);
+  EXPECT_EQ(Receivers(made), (Strings{"AB", "AB", "AB", "AB", "AB", "AB"}));
+
+  // Remove them. The particle's entity stays until its end cap has played.
+  EXPECT_EQ(Run("remove"), "remove" + all);
+  EXPECT_EQ(errors_, Strings{});
+  EXPECT_EQ(Now().Living(), 1U);
+  services_->elapsed = std::chrono::seconds(3);
+  EXPECT_EQ(Run("gone"), "gone false false");
+  EXPECT_EQ(errors_, Strings{"MoveEntity: no live entity has that handle"});
+  EXPECT_EQ(Now().Living(), 0U);
+
+  // The library reached no call that is deprecated.
+  EXPECT_EQ(calls_,
+            (std::set<std::string>{"CreateEntity", "CreateModel", "CreateParticle", "CreatePickup",
+                                   "CreateText", "MoveEntity", "PickupPresent", "RemoveEntity",
+                                   "SetEntityHidden", "SetText", "ShowEntityOnlyTo",
+                                   "ShowEntityToAll", "SpawnNpc"}));
+}
+
+TEST_P(LibraryTest, StoppingTheModLeavesNothing) {
+  // Make one of each kind, shown only to Bob.
+  ASSERT_NO_FATAL_FAILURE(Start(GetParam().module, GetParam().source()));
+  EXPECT_EQ(Run("make"), "make true true");
   Run("only");
   const auto made = Made();
 

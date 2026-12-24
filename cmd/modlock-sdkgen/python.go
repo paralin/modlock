@@ -281,13 +281,23 @@ func (w *pythonWriter) writeClass(c *class) {
 		fmt.Fprintf(&w.out, "%s: dict[int, %q] = {}\n\n\n", table, c.name)
 		flags += ", eq=False"
 	}
-	fmt.Fprintf(&w.out, "@dataclasses.dataclass(%s)\nclass %s:\n", flags, c.name)
-	writePythonDocstring(&w.out, "    ", c.doc)
-	if c.doc != "" {
-		w.out.WriteString("\n")
+	parent := ""
+	if c.parent != nil {
+		parent = "(" + c.parent.name + ")"
 	}
-	writeComment(&w.out, "    ", "#", c.keyDoc)
-	fmt.Fprintf(&w.out, "    %s: int\n", c.key)
+	fmt.Fprintf(&w.out, "@dataclasses.dataclass(%s)\nclass %s%s:\n", flags, c.name, parent)
+	writePythonDocstring(&w.out, "    ", c.doc)
+	if c.parent == nil {
+		w.out.WriteString("\n")
+		writeComment(&w.out, "    ", "#", c.keyDoc)
+		fmt.Fprintf(&w.out, "    %s: int\n", c.key)
+	}
+	if c.alias != "" {
+		key := c.keyed().key
+		fmt.Fprintf(&w.out, "\n    @property\n    def %s(self) -> int:\n", c.alias)
+		writePythonDocstring(&w.out, "        ", fmt.Sprintf("%s is another name of %s. Deprecated: use %s.", c.alias, key, key))
+		fmt.Fprintf(&w.out, "        return self.%s\n", key)
+	}
 
 	// Intern the objects of an interned class.
 	if c.interned {
@@ -375,7 +385,12 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	default:
 		var members []string
 		if c.receiver != nil {
-			members = append(members, fmt.Sprintf("%q: self", c.receiver.name))
+			// The codec reads the number of a field it knows as a class.
+			self := "self"
+			if classOf(c.receiver) == nil {
+				self += "." + c.class.keyed().key
+			}
+			members = append(members, fmt.Sprintf("%q: %s", c.receiver.name, self))
 		}
 		for _, p := range c.params {
 			members = append(members, fmt.Sprintf("%q: %s", pythonName(p.paramName()), pythonName(p.paramName())))
@@ -399,11 +414,14 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 		fmt.Fprintf(&w.out, "%s    return response\n", indent)
 		return
 	}
+	value := fmt.Sprintf("response[%q]", pythonName(c.result.name))
 	if w.hasClass(c.method.response) {
-		fmt.Fprintf(&w.out, "%s    return response.%s\n", indent, pythonName(c.result.name))
-		return
+		value = "response." + pythonName(c.result.name)
 	}
-	fmt.Fprintf(&w.out, "%s    return response[%q]\n", indent, pythonName(c.result.name))
+	if made := c.result.class; made != nil {
+		value = made.name + "(" + value + ")"
+	}
+	fmt.Fprintf(&w.out, "%s    return %s\n", indent, value)
 }
 
 // writeSchema writes the descriptor of every message the library encodes or
@@ -472,7 +490,7 @@ func (w *pythonWriter) descriptor(f *field) (string, error) {
 		args = append(args, "enum=_"+f.enum.name)
 	}
 	if c := classOf(f); c != nil {
-		args = append(args, "cls="+c.name, fmt.Sprintf("key=%q", c.key))
+		args = append(args, "cls="+c.name, fmt.Sprintf("key=%q", c.keyed().key))
 	}
 	if f.hero {
 		args = append(args, "resolve=_hero_name")

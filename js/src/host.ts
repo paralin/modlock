@@ -80,11 +80,6 @@ const keepsPawns = new Set([
   'CreateText',
   'CreateFog',
   'CreatePickup',
-  'MoveObject',
-  'RemoveObject',
-  'SetObjectHidden',
-  'ShowObjectToAll',
-  'ShowObjectOnlyTo',
   'ShowEntityToAll',
   'ShowEntityOnlyTo',
   'SetEntityHidden',
@@ -275,15 +270,18 @@ function fallbackReply(bytes: Uint8Array): Uint8Array | undefined {
  * call calls one Host method with its encoded request and returns the
  * encoded response, or undefined when the call failed; the host logs why.
  * The response may be a view into the reply the transport returned. The call
- * may change the game, so it moves the revision.
+ * may change the game, so it moves the revision. A caller that knows what the
+ * call names sets keeps when it leaves every player's Pawn as it was, as
+ * moving a text does and moving a hero does not.
  */
 export function call(
   method: string,
   request: Uint8Array,
+  keeps = false,
 ): Uint8Array | undefined {
   const reply = transport(encodeCall(method, request))
   revision++
-  if (!keepsPawns.has(method)) pawnRev++
+  if (!keeps && !keepsPawns.has(method)) pawnRev++
   return decodeReply(reply)
 }
 

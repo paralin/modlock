@@ -67,8 +67,8 @@ label, err := mod.CreateText(&mod.TextOptions{
 })
 if err == nil {
 	_ = label.SetText("GO!")
-	_ = label.Move(&mod.Vector{Z: 260}, nil)
-	_ = label.Remove()
+	_ = label.Move(&mod.Vector{Z: 260}, nil, nil)
+	_, _ = label.Remove()
 }
 ```
 
@@ -358,46 +358,49 @@ _ = mod.Precache(&mod.PrecacheOptions{
 
 <Only lang="ts">
 
-- `pushEntity(entity: number, velocity: Vector, spin?: Vector): boolean`
+- `entity.push(velocity: Vector, spin?: Vector): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `modlock.pushEntity(entity: number, velocity: Vector, spin: Vector?): boolean`
+- `entity:push(velocity: Vector, spin: Vector?): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `modlock.push_entity(entity: int, velocity: Vector, spin: Vector | None = None) -> bool`
+- `entity.push(velocity: Vector, spin: Vector | None = None) -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `mod.PushEntity(entity uint32, velocity, spin *Vector) error`
+- `entity.Push(velocity, spin *Vector) error`
 
 </Only>
+
+Any live entity takes a push, one the map placed too. Name it by the handle
+that a trace, a damage event or a pawn reports.
 
 </div>
 
 <Samples>
 
 ```ts
-pushEntity(entity, { x: 0, y: 0, z: 300 })
+new Entity(hit.entity).push({ x: 0, y: 0, z: 300 })
 ```
 
 ```luau
-modlock.pushEntity(entity, { x = 0, y = 0, z = 300 })
+modlock.Entity.new(hit.entity):push({ x = 0, y = 0, z = 300 })
 ```
 
 ```python
-modlock.push_entity(entity, modlock.Vector(z=300))
+modlock.Entity(hit.entity).push(modlock.Vector(z=300))
 ```
 
 ```go
-_ = mod.PushEntity(entity, &mod.Vector{Z: 300}, nil)
+_ = mod.Entity{Handle: hit.GetEntity()}.Push(&mod.Vector{Z: 300}, nil)
 ```
 
 </Samples>
@@ -670,35 +673,63 @@ _ = mod.ServerCommand("sv_hibernate_when_empty 0")
 
 ### Entities
 
+Models, text, effects, fog, units, pickups and everything `createEntity` makes
+share these methods.
+
 <Only lang="ts">
 
-- `moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean`
+- `createEntity(options: EntityOptions): Entity | undefined`
+- `entity.move(position?: Vector, facing?: Angles, velocity?: Vector): boolean`
+- `entity.push(velocity: Vector, spin?: Vector): boolean`
+- `entity.setHidden(player: Player, hidden: boolean): boolean`
+- `entity.showOnlyTo(players?: readonly number[]): boolean`
+- `entity.showToAll(): boolean`
+- `entity.remove(): boolean`
 - `emitSound(entity: number, sound: string, options?: SoundOptions): number | undefined`
 
 </Only>
 
 <Only lang="luau">
 
-- `modlock.moveEntity(entity: number, position: Vector?, facing: Angles?, velocity: Vector?): boolean`
+- `modlock.createEntity(options: EntityOptions): Entity?`
+- `entity:move(position: Vector?, facing: Angles?, velocity: Vector?): boolean`
+- `entity:push(velocity: Vector, spin: Vector?): boolean`
+- `entity:setHidden(player: Player, hidden: boolean): boolean`
+- `entity:showOnlyTo(players: { number }?): boolean`
+- `entity:showToAll(): boolean`
+- `entity:remove(): boolean`
 - `modlock.emitSound(entity: number, sound: string, options: SoundOptions?): number?`
 
 </Only>
 
 <Only lang="python">
 
-- `modlock.move_entity(entity: int, position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool`
+- `modlock.create_entity(options: EntityOptions) -> Entity | None`
+- `entity.move(position: Vector | None = None, facing: Angles | None = None, velocity: Vector | None = None) -> bool`
+- `entity.push(velocity: Vector, spin: Vector | None = None) -> bool`
+- `entity.set_hidden(player: Player, hidden: bool) -> bool`
+- `entity.show_only_to(players: list[int] | None = None) -> bool`
+- `entity.show_to_all() -> bool`
+- `entity.remove() -> bool`
 - `modlock.emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None`
 
 </Only>
 
 <Only lang="go">
 
-- `mod.MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error`
+- `mod.CreateEntity(options *EntityOptions) (Entity, error)`
+- `entity.Move(position *Vector, facing *Angles, velocity *Vector) error`
+- `entity.Push(velocity, spin *Vector) error`
+- `entity.SetHidden(player Player, hidden bool) error`
+- `entity.ShowOnlyTo(players []int32) error`
+- `entity.ShowToAll() error`
+- `entity.Remove() (bool, error)`
 - `mod.EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, error)`
 
 </Only>
 
-[Entity fields and classes](/guides/entities)
+A mod can move and push any live entity, but hide, show and remove only the
+entities it made. [Entity fields and classes](/guides/entities)
 
 </div>
 

@@ -728,6 +728,7 @@ if(BUILD_TESTING)
     EXTENSION_GO_WASM="${extension_go_wasm}" LUAU_WASM="${luau_wasm}"
     QUICKJS_WASM="${quickjs_wasm}"
     ENTITIES_PREVIOUS_JS="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities-previous/build/mod.js"
+    ENTITIES_MOD="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities"
     HELLO_LUAU_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-luau/main.luau"
     LUAU_LIBRARY="${CMAKE_CURRENT_SOURCE_DIR}/luau/modlock" PYTHON_WASM="${python_wasm}"
     HELLO_PYTHON_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-python/main.py"

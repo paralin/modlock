@@ -14,6 +14,7 @@ const types = new Set([
   'CameraParam',
   'SoundOptions',
   'CueRule',
+  'Entity',
   'WorldObject',
   'TextOptions',
   'TextAlign',

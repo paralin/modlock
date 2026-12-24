@@ -5489,92 +5489,131 @@ export class Player {
   }
 }
 
-/** WorldObject is one object the mod placed in the world. */
-export class WorldObject {
-  /** id identifies the object among the mod's objects. */
-  readonly id: number
-
-  constructor(id: number) {
-    this.id = id
-  }
-
-  /** move moves an object as MoveEntity does. Use MoveEntity. */
-  move(position: Vector, facing?: Angles): boolean {
-    return call('MoveObject', objectsPb.MoveObjectRequest.toBinary({ object: this.id, position, facing })) !== undefined
-  }
-
-  /** setText replaces a text object's words. */
-  setText(text: string): boolean {
-    return call('SetText', objectsPb.SetTextRequest.toBinary({ object: this.id, text })) !== undefined
-  }
-
-  /**
-   * setHidden hides an object from one player or shows it again. Use
-   * SetEntityHidden.
-   */
-  setHidden(player: Player, hidden: boolean): boolean {
-    return call('SetObjectHidden', objectsPb.SetObjectHiddenRequest.toBinary({ object: this.id, player: player.slot, hidden })) !== undefined
-  }
-
-  /**
-   * showOnlyTo sends an object only to the listed players. Use
-   * ShowEntityOnlyTo.
-   */
-  showOnlyTo(players?: readonly number[]): boolean {
-    return call('ShowObjectOnlyTo', objectsPb.ShowObjectOnlyToRequest.toBinary({ object: this.id, players: players?.map((v) => int32(v)) })) !== undefined
-  }
-
-  /**
-   * showToAll sends an object to every player again. Use
-   * ShowEntityToAll.
-   */
-  showToAll(): boolean {
-    return call('ShowObjectToAll', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
-  }
-
-  /** remove takes an object out of the world. Use RemoveEntity. */
-  remove(): boolean {
-    return call('RemoveObject', objectsPb.ObjectRequest.toBinary({ object: this.id })) !== undefined
-  }
-
-  /**
-   * entity returns the entity handle of a live model, particle or fog
-   * box, which is the object's own number. Use that number.
-   */
-  entity(): number | undefined {
-    const reply = callRead('ObjectEntity', objectsPb.ObjectRequest.toBinary({ object: this.id }))
-    if (reply === undefined) return undefined
-    const response = entitiesPb.EntityResponse.fromBinary(reply)
-    return response.entity ?? 0
-  }
-}
-
-/** Npc is one unit the mod spawned. */
-export class Npc {
-  /** entity is the unit's entity handle, as damage events report it. */
+/**
+ * Entity is one entity in the world, by its entity handle. Any live entity
+ * can be moved and pushed; the mod hides, shows and removes only its own.
+ */
+export class Entity {
+  /** entity is the entity's handle, as traces and damage events report it. */
   readonly entity: number
 
   constructor(entity: number) {
     this.entity = entity
   }
 
+  /**
+   * keepsPawns tells whether moving or removing this leaves every player's
+   * Pawn as it was, so reads after it need no new one.
+   */
+  protected keepsPawns(): boolean {
+    return false
+  }
+
+  /**
+   * remove takes an entity the mod created out of the world without
+   * rewards, whichever call created it. It reports false when the entity was
+   * already gone.
+   */
+  remove(): boolean {
+    const reply = call('RemoveEntity', entitiesPb.EntityRequest.toBinary({ entity: this.entity }), this.keepsPawns())
+    if (reply === undefined) return false
+    const response = entitiesPb.AliveResponse.fromBinary(reply)
+    return response.alive ?? false
+  }
+
+  /**
+   * setHidden hides an entity the mod created from one player or shows
+   * it again. Other players still see it. The rule covers the entities
+   * parented to it too. A player who leaves sees every entity when they
+   * return.
+   */
+  setHidden(player: Player, hidden: boolean): boolean {
+    return call('SetEntityHidden', entitiesPb.SetEntityHiddenRequest.toBinary({ entity: this.entity, player: player.slot, hidden }), this.keepsPawns()) !== undefined
+  }
+
+  /**
+   * showOnlyTo sends an entity the mod created only to the players with
+   * the listed server slots; every other client drops it, or never receives
+   * it when the call follows its creation in the same frame. With no players
+   * no client receives it. The list replaces any earlier one. A player who
+   * leaves is taken off every list, so whoever joins in their slot does not
+   * receive the entity. The rule covers the entities parented to it too, and
+   * an entity created with TransmitAlways. A removed entity keeps its rule
+   * while the engine retires it.
+   */
+  showOnlyTo(players?: readonly number[]): boolean {
+    return call('ShowEntityOnlyTo', entitiesPb.ShowEntityOnlyToRequest.toBinary({ entity: this.entity, players: players?.map((v) => int32(v)) }), this.keepsPawns()) !== undefined
+  }
+
+  /**
+   * showToAll sends an entity the mod created to every player the game
+   * would send it to again, undoing ShowEntityOnlyTo.
+   */
+  showToAll(): boolean {
+    return call('ShowEntityToAll', entitiesPb.EntityRequest.toBinary({ entity: this.entity }), this.keepsPawns()) !== undefined
+  }
+
+  /**
+   * move places any live entity, such as a projectile, and replaces its
+   * facing and motion when given. Without a position it leaves the entity
+   * where it is, so a velocity alone steers a body the physics simulates, such
+   * as a prop_physics, which carries the motion on against the world. It fails
+   * once the entity is gone. A unit from SpawnNpc moves without the teleport
+   * that would reset its animation, and its velocity drives its walk, so a
+   * mode can steer its units every frame. The physics step pulls a solid model
+   * from CreateModel to its new place over one tick, so a model moved each
+   * frame strikes physics props such as the Hideout ball with its speed
+   * instead of passing through them.
+   */
+  move(position?: Vector, facing?: Angles, velocity?: Vector): boolean {
+    return call('MoveEntity', entitiesPb.MoveEntityRequest.toBinary({ entity: this.entity, position, facing, velocity }), this.keepsPawns()) !== undefined
+  }
+
+  /**
+   * push adds a velocity and an angular velocity to any entity. On a
+   * body the physics simulates, such as a prop_physics, it acts like an
+   * impulse that the simulation carries on.
+   */
+  push(velocity: Vector, spin?: Vector): boolean {
+    return call('PushEntity', entitiesPb.PushEntityRequest.toBinary({ entity: this.entity, velocity, spin }), this.keepsPawns()) !== undefined
+  }
+}
+
+/**
+ * WorldObject is one model, text, particle effect or fog box the mod placed
+ * in the world.
+ */
+export class WorldObject extends Entity {
+  /**
+   * id is another name of entity.
+   * @deprecated Use entity.
+   */
+  get id(): number {
+    return this.entity
+  }
+
+  /**
+   * keepsPawns tells whether moving or removing this leaves every player's
+   * Pawn as it was, so reads after it need no new one.
+   */
+  protected override keepsPawns(): boolean {
+    return true
+  }
+
+  /** setText replaces a text object's words. */
+  setText(text: string): boolean {
+    return call('SetText', objectsPb.SetTextRequest.toBinary({ object: this.entity, text })) !== undefined
+  }
+}
+
+/** Npc is one unit the mod spawned. */
+export class Npc extends Entity {
   /** read returns the unit's state, or nothing once it is gone. */
   read(): NpcState | undefined {
     const reply = callRead('ReadNpc', npcsPb.NpcRequest.toBinary({ npc: this.entity }))
     if (reply === undefined) return undefined
     const response = npcsPb.NpcStateResponse.fromBinary(reply)
     return response.state === undefined ? undefined : fromNpcState(response.state)
-  }
-
-  /**
-   * move moves a unit as MoveEntity does. It reports false once the unit
-   * is gone. Use MoveEntity.
-   */
-  move(position: Vector, facing?: Angles, velocity?: Vector): boolean {
-    const reply = call('MoveNpc', npcsPb.MoveNpcRequest.toBinary({ npc: this.entity, position, facing, velocity }))
-    if (reply === undefined) return false
-    const response = entitiesPb.AliveResponse.fromBinary(reply)
-    return response.alive ?? false
   }
 
   /**
@@ -5587,42 +5626,16 @@ export class Npc {
     const response = entitiesPb.AliveResponse.fromBinary(reply)
     return response.alive ?? false
   }
-
-  /**
-   * remove takes a unit the mod spawned out of the world. Use
-   * RemoveEntity.
-   */
-  remove(): boolean {
-    const reply = call('RemoveNpc', npcsPb.NpcRequest.toBinary({ npc: this.entity }))
-    if (reply === undefined) return false
-    const response = entitiesPb.AliveResponse.fromBinary(reply)
-    return response.alive ?? false
-  }
 }
 
 /** Pickup is one pickup the mod placed. */
-export class Pickup {
-  /** entity is the pickup's entity handle. */
-  readonly entity: number
-
-  constructor(entity: number) {
-    this.entity = entity
-  }
-
+export class Pickup extends Entity {
   /**
    * present reports whether the pickup still lies in the world,
    * uncollected.
    */
   present(): boolean {
     const reply = callRead('PickupPresent', entitiesPb.PickupRequest.toBinary({ pickup: this.entity }))
-    if (reply === undefined) return false
-    const response = entitiesPb.AliveResponse.fromBinary(reply)
-    return response.alive ?? false
-  }
-
-  /** remove takes a pickup out of the world. Use RemoveEntity. */
-  remove(): boolean {
-    const reply = call('RemovePickup', entitiesPb.PickupRequest.toBinary({ pickup: this.entity }))
     if (reply === undefined) return false
     const response = entitiesPb.AliveResponse.fromBinary(reply)
     return response.alive ?? false
@@ -6058,11 +6071,11 @@ export function startServiceCall(service: string, method: string, payload: Uint8
  * checks, such as point_servercommand, and key values that name a console
  * line or a script, such as vscripts.
  */
-export function createEntity(options: EntityOptions): number | undefined {
+export function createEntity(options: EntityOptions): Entity | undefined {
   const reply = call('CreateEntity', entitiesPb.EntityOptions.toBinary(toEntityOptions(options)))
   if (reply === undefined) return undefined
   const response = entitiesPb.EntityResponse.fromBinary(reply)
-  return response.entity ?? 0
+  return new Entity(response.entity ?? 0)
 }
 
 /**
@@ -6077,50 +6090,6 @@ export function fireInput(entity: number, input: string, value?: EntityValue, ac
   if (reply === undefined) return false
   const response = entitiesPb.AliveResponse.fromBinary(reply)
   return response.alive ?? false
-}
-
-/**
- * removeEntity takes an entity the mod created out of the world without
- * rewards, whichever call created it. It reports false when the entity was
- * already gone.
- */
-export function removeEntity(entity: number): boolean {
-  const reply = call('RemoveEntity', entitiesPb.EntityRequest.toBinary({ entity }))
-  if (reply === undefined) return false
-  const response = entitiesPb.AliveResponse.fromBinary(reply)
-  return response.alive ?? false
-}
-
-/**
- * setEntityHidden hides an entity the mod created from one player or shows
- * it again. Other players still see it. The rule covers the entities
- * parented to it too. A player who leaves sees every entity when they
- * return.
- */
-export function setEntityHidden(entity: number, player: Player, hidden: boolean): boolean {
-  return call('SetEntityHidden', entitiesPb.SetEntityHiddenRequest.toBinary({ entity, player: player.slot, hidden })) !== undefined
-}
-
-/**
- * showEntityOnlyTo sends an entity the mod created only to the players with
- * the listed server slots; every other client drops it, or never receives
- * it when the call follows its creation in the same frame. With no players
- * no client receives it. The list replaces any earlier one. A player who
- * leaves is taken off every list, so whoever joins in their slot does not
- * receive the entity. The rule covers the entities parented to it too, and
- * an entity created with TransmitAlways. A removed entity keeps its rule
- * while the engine retires it.
- */
-export function showEntityOnlyTo(entity: number, players?: readonly number[]): boolean {
-  return call('ShowEntityOnlyTo', entitiesPb.ShowEntityOnlyToRequest.toBinary({ entity, players: players?.map((v) => int32(v)) })) !== undefined
-}
-
-/**
- * showEntityToAll sends an entity the mod created to every player the game
- * would send it to again, undoing ShowEntityOnlyTo.
- */
-export function showEntityToAll(entity: number): boolean {
-  return call('ShowEntityToAll', entitiesPb.EntityRequest.toBinary({ entity })) !== undefined
 }
 
 /**
@@ -6262,31 +6231,6 @@ export function rift(): RiftState | undefined {
 /** startRift opens the Rift objective at position now. */
 export function startRift(position: Vector): boolean {
   return call('StartRift', matchPb.StartRiftRequest.toBinary({ position })) !== undefined
-}
-
-/**
- * moveEntity places any live entity, such as a projectile, and replaces its
- * facing and motion when given. Without a position it leaves the entity
- * where it is, so a velocity alone steers a body the physics simulates, such
- * as a prop_physics, which carries the motion on against the world. It fails
- * once the entity is gone. A unit from SpawnNpc moves without the teleport
- * that would reset its animation, and its velocity drives its walk, so a
- * mode can steer its units every frame. The physics step pulls a solid model
- * from CreateModel to its new place over one tick, so a model moved each
- * frame strikes physics props such as the Hideout ball with its speed
- * instead of passing through them.
- */
-export function moveEntity(entity: number, position?: Vector, facing?: Angles, velocity?: Vector): boolean {
-  return call('MoveEntity', entitiesPb.MoveEntityRequest.toBinary({ entity, position, facing, velocity })) !== undefined
-}
-
-/**
- * pushEntity adds a velocity and an angular velocity to any entity. On a
- * body the physics simulates, such as a prop_physics, it acts like an
- * impulse that the simulation carries on.
- */
-export function pushEntity(entity: number, velocity: Vector, spin?: Vector): boolean {
-  return call('PushEntity', entitiesPb.PushEntityRequest.toBinary({ entity, velocity, spin })) !== undefined
 }
 
 /**

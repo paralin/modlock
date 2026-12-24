@@ -80,6 +80,9 @@ type field struct {
 	// as hero_nano. The libraries take any name heroNamed accepts there, such
 	// as Calico, and send the game's name.
 	hero bool
+	// class is the class a call's result holds although its field's name does
+	// not say so, as classes lists by method.
+	class *class
 }
 
 // heroFields are the fields, by message and field name, that name a hero by
@@ -146,6 +149,9 @@ type method struct {
 	// readOnly is set for a method marked NO_SIDE_EFFECTS, which changes
 	// nothing in the game, so a reader may keep what it read before it.
 	readOnly bool
+	// deprecated is set for a method the host still answers for published
+	// mods, which the libraries no longer call.
+	deprecated bool
 }
 
 // readSchema builds the schema from a compiled descriptor set that includes
@@ -287,11 +293,12 @@ func readSchema(set *descriptorpb.FileDescriptorSet, file string) (*schema, erro
 		svc := &service{name: sd.GetName(), doc: serviceDocs[fmt.Sprint(6, ".", i)]}
 		for j, md := range sd.GetMethod() {
 			m := &method{
-				name:     md.GetName(),
-				doc:      serviceDocs[fmt.Sprint(6, ".", i, ".2.", j)],
-				request:  s.messages[md.GetInputType()],
-				response: s.messages[md.GetOutputType()],
-				readOnly: md.GetOptions().GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+				name:       md.GetName(),
+				doc:        serviceDocs[fmt.Sprint(6, ".", i, ".2.", j)],
+				request:    s.messages[md.GetInputType()],
+				response:   s.messages[md.GetOutputType()],
+				readOnly:   md.GetOptions().GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+				deprecated: md.GetOptions().GetDeprecated(),
 			}
 			if m.request == nil || m.response == nil || md.GetClientStreaming() || md.GetServerStreaming() {
 				return nil, fmt.Errorf("method %s.%s needs unary messages", svc.name, m.name)
@@ -398,14 +405,28 @@ type class struct {
 	// name is the class's name in every language.
 	name string
 	doc  string
-	// field is the field name that holds the class's number.
+	// parent is the class this one extends, or nil. A class with a parent
+	// holds the parent's number and has every method of the parent.
+	parent *class
+	// field is the field name that holds the class's number, or empty for a
+	// class whose calls and results are listed by method instead.
 	field string
+	// calls are the methods that belong to the class though their first
+	// field's name does not say so.
+	calls []string
+	// makes are the methods whose result is a value of the class though its
+	// field's name does not say so.
+	makes []string
 	// key is the member that holds the number, in lowerCamel form, and
 	// goKey and goType are its Go name and type.
 	key    string
 	keyDoc string
 	goKey  string
 	goType string
+	// alias is a deprecated name of the key, in lowerCamel form, and goAlias
+	// its Go name, or empty.
+	alias   string
+	goAlias string
 	// noun is the word a method name drops, such as Object in MoveObject.
 	noun string
 	// also are other field names that hold the class, such as the two players
@@ -418,9 +439,27 @@ type class struct {
 	// and release it when the holder changes; Go's value carries a count of
 	// the holders, kept by hand beside the library's player list.
 	interned bool
+	// scenery marks a class whose values are never a player's hero, so moving
+	// or removing one leaves every Pawn the mod read in the event as it was.
+	scenery bool
 }
 
-// classes are the classes of the mod libraries.
+// entityClass is the class of any entity, which every kind of thing a mod
+// places in the world extends. Many other calls take an entity's handle as a
+// number, so its calls and results are listed by method.
+var entityClass = &class{
+	name:   "Entity",
+	doc:    "Entity is one entity in the world, by its entity handle. Any live entity\ncan be moved and pushed; the mod hides, shows and removes only its own.",
+	key:    "entity",
+	goKey:  "Handle",
+	goType: "uint32",
+	keyDoc: "entity is the entity's handle, as traces and damage events report it.",
+	noun:   "Entity",
+	calls:  []string{"MoveEntity", "PushEntity", "RemoveEntity", "SetEntityHidden", "ShowEntityOnlyTo", "ShowEntityToAll"},
+	makes:  []string{"CreateEntity"},
+}
+
+// classes are the classes of the mod libraries, each after its parent.
 var classes = []*class{
 	{
 		name:     "Player",
@@ -434,40 +473,52 @@ var classes = []*class{
 		also:     []string{"victim_player", "attacker_player", "target_player", "healer_player"},
 		interned: true,
 	},
+	entityClass,
 	{
-		name:   "WorldObject",
-		doc:    "WorldObject is one object the mod placed in the world.",
-		field:  "object",
-		key:    "id",
-		goKey:  "ID",
-		goType: "uint32",
-		keyDoc: "id identifies the object among the mod's objects.",
-		noun:   "Object",
+		name:    "WorldObject",
+		doc:     "WorldObject is one model, text, particle effect or fog box the mod placed\nin the world.",
+		parent:  entityClass,
+		field:   "object",
+		alias:   "id",
+		goAlias: "ID",
+		noun:    "Object",
+		scenery: true,
 	},
 	{
 		name:   "Npc",
 		doc:    "Npc is one unit the mod spawned.",
+		parent: entityClass,
 		field:  "npc",
-		key:    "entity",
-		goKey:  "Entity",
-		goType: "uint32",
-		keyDoc: "entity is the unit's entity handle, as damage events report it.",
 		noun:   "Npc",
 	},
 	{
 		name:   "Pickup",
 		doc:    "Pickup is one pickup the mod placed.",
+		parent: entityClass,
 		field:  "pickup",
-		key:    "entity",
-		goKey:  "Entity",
-		goType: "uint32",
-		keyDoc: "entity is the pickup's entity handle.",
 		noun:   "Pickup",
 	},
 }
 
+// keyed returns the class that declares the number c holds: its parent, or c
+// itself.
+func (c *class) keyed() *class {
+	if c.parent != nil {
+		return c.parent
+	}
+	return c
+}
+
+// extended reports whether another class extends c.
+func (c *class) extended() bool {
+	return slices.ContainsFunc(classes, func(other *class) bool { return other.parent == c })
+}
+
 // classOf returns the class a field holds, or nil.
 func classOf(f *field) *class {
+	if f.class != nil {
+		return f.class
+	}
 	if f.message != nil || f.enum != nil || f.repeated {
 		return nil
 	}
@@ -477,6 +528,32 @@ func classOf(f *field) *class {
 		}
 	}
 	return nil
+}
+
+// receiverOf returns the class m is a method of, or nil for a free function.
+func receiverOf(m *method) *class {
+	if len(m.request.fields) == 0 {
+		return nil
+	}
+	for _, c := range classes {
+		if slices.Contains(c.calls, m.name) {
+			return c
+		}
+	}
+	return classOf(m.request.fields[0])
+}
+
+// resultOf returns f, the field holding m's result, marked with the class
+// that lists m as making its values.
+func resultOf(m *method, f *field) *field {
+	for _, c := range classes {
+		if slices.Contains(c.makes, m.name) {
+			made := *f
+			made.class = c
+			return &made
+		}
+	}
+	return f
 }
 
 // skipped are Host methods the libraries call by hand instead of through a
@@ -518,21 +595,20 @@ type param struct {
 	optional bool
 }
 
-// calls returns the Host methods the libraries generate, in schema order.
+// calls returns the Host methods the libraries generate, in schema order. A
+// deprecated method stays with the host alone.
 func (s *schema) calls() ([]*call, error) {
 	var calls []*call
 	for _, m := range s.host.methods {
-		if skipped[m.name] {
+		if skipped[m.name] || m.deprecated {
 			continue
 		}
 		c := &call{method: m, name: lowerCamel(m.name)}
 		fields := m.request.fields
-		if len(fields) != 0 {
-			if class := classOf(fields[0]); class != nil {
-				c.receiver, c.class = fields[0], class
-				c.name = lowerCamel(strings.Replace(m.name, class.noun, "", 1))
-				fields = fields[1:]
-			}
+		if class := receiverOf(m); class != nil {
+			c.receiver, c.class = fields[0], class
+			c.name = lowerCamel(strings.Replace(m.name, class.noun, "", 1))
+			fields = fields[1:]
 		}
 		if strings.HasSuffix(m.request.name, "Options") {
 			c.options = true
@@ -558,7 +634,7 @@ func (s *schema) calls() ([]*call, error) {
 			c.result = &field{kind: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, message: m.response}
 		case len(m.response.fields) == 0:
 		case len(m.response.fields) == 1:
-			c.result = m.response.fields[0]
+			c.result = resultOf(m, m.response.fields[0])
 		default:
 			return nil, fmt.Errorf("%s: a response holds at most one field or one oneof", m.name)
 		}

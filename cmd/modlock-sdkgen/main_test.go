@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aperturerobotics/protobuf-go-lite/types/descriptorpb"
@@ -15,23 +17,9 @@ import (
 // every field as optional and fills the ones left out through the decoder,
 // so a fixture built with it keeps compiling.
 func TestOutputConstructorsAbsorbNewFields(t *testing.T) {
-	t.Chdir("../..")
-	set, err := compile(context.Background(), ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addField(t, set, "PlayerControllers", "added_note")
-	s, err := readSchema(set, schemaFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.loadParts(partsFile); err != nil {
-		t.Fatal(err)
-	}
-	b, err := s.bind()
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := bindSchema(t, func(set *descriptorpb.FileDescriptorSet) {
+		addField(t, set, "PlayerControllers", "added_note")
+	})
 
 	checks := []struct {
 		write func(*bindings) ([]byte, error)
@@ -63,6 +51,66 @@ func TestOutputConstructorsAbsorbNewFields(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestNoLibraryCallsADeprecatedMethod checks that the host still answers each
+// method the schema marks deprecated, which a published mod may call, and that
+// no library calls one.
+func TestNoLibraryCallsADeprecatedMethod(t *testing.T) {
+	// Find the deprecated methods.
+	var deprecated []string
+	b := bindSchema(t, func(set *descriptorpb.FileDescriptorSet) {
+		for _, file := range set.GetFile() {
+			for _, service := range file.GetService() {
+				for _, m := range service.GetMethod() {
+					if m.GetOptions().GetDeprecated() {
+						deprecated = append(deprecated, m.GetName())
+					}
+				}
+			}
+		}
+	})
+	if !slices.Contains(deprecated, "MoveObject") {
+		t.Fatalf("the schema deprecates %v, want MoveObject among them", deprecated)
+	}
+
+	// The host's dispatch names every one, and the libraries none.
+	for _, output := range outputs {
+		out, err := output.write(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		host := strings.HasSuffix(output.path, ".h")
+		for _, name := range deprecated {
+			if named := regexp.MustCompile(`["']` + name + `["']`).Match(out); named != host {
+				t.Errorf("%s names %s: %t, want %t", output.path, name, named, host)
+			}
+		}
+	}
+}
+
+// bindSchema compiles the repository's schema, applies change to it and
+// resolves the bindings the writers take.
+func bindSchema(t *testing.T, change func(*descriptorpb.FileDescriptorSet)) *bindings {
+	t.Helper()
+	t.Chdir("../..")
+	set, err := compile(context.Background(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	change(set)
+	s, err := readSchema(set, schemaFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.loadParts(partsFile); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.bind()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // addField appends a string field named name to the message called message

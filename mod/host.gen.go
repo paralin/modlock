@@ -1101,22 +1101,31 @@ func toCameraMotion(value any) (*playerspb.CameraMotion, error) {
 	return nil, fmt.Errorf("a CameraMotion is a *CameraHold, *CameraApproach, *CameraSpring, *CameraLerp or *CameraLag, not %T", value)
 }
 
-// WorldObject is one object the mod placed in the world.
+// Entity is one entity in the world, by its entity handle. Any live entity
+// can be moved and pushed; the mod hides, shows and removes only its own.
+type Entity struct {
+	// Handle is the entity's handle, as traces and damage events report it.
+	Handle uint32
+}
+
+// WorldObject is one model, text, particle effect or fog box the mod placed
+// in the world.
 type WorldObject struct {
-	// ID identifies the object among the mod's objects.
+	Entity
+	// ID is the same number as Handle, set by the call that made the WorldObject.
+	//
+	// Deprecated: Use Handle.
 	ID uint32
 }
 
 // Npc is one unit the mod spawned.
 type Npc struct {
-	// Entity is the unit's entity handle, as damage events report it.
-	Entity uint32
+	Entity
 }
 
 // Pickup is one pickup the mod placed.
 type Pickup struct {
-	// Entity is the pickup's entity handle.
-	Entity uint32
+	Entity
 }
 
 // logLine writes one line to the server log under the mod's name.
@@ -1851,7 +1860,7 @@ func CreateModel(options *ModelOptions) (WorldObject, error) {
 	if err := invoke("CreateModel", options, response); err != nil {
 		return WorldObject{}, err
 	}
-	return WorldObject{ID: response.GetObject()}, nil
+	return WorldObject{Entity: Entity{Handle: response.GetObject()}, ID: response.GetObject()}, nil
 }
 
 // CreateText places text that floats in the world.
@@ -1860,7 +1869,7 @@ func CreateText(options *TextOptions) (WorldObject, error) {
 	if err := invoke("CreateText", options, response); err != nil {
 		return WorldObject{}, err
 	}
-	return WorldObject{ID: response.GetObject()}, nil
+	return WorldObject{Entity: Entity{Handle: response.GetObject()}, ID: response.GetObject()}, nil
 }
 
 // CreateParticle starts a particle effect. Removing the object stops it
@@ -1871,7 +1880,7 @@ func CreateParticle(options *ParticleOptions) (WorldObject, error) {
 	if err := invoke("CreateParticle", options, response); err != nil {
 		return WorldObject{}, err
 	}
-	return WorldObject{ID: response.GetObject()}, nil
+	return WorldObject{Entity: Entity{Handle: response.GetObject()}, ID: response.GetObject()}, nil
 }
 
 // CreateFog fills a box with tinted fog whose density fades across the
@@ -1881,51 +1890,12 @@ func CreateFog(options *FogOptions) (WorldObject, error) {
 	if err := invoke("CreateFog", options, response); err != nil {
 		return WorldObject{}, err
 	}
-	return WorldObject{ID: response.GetObject()}, nil
-}
-
-// Move moves an object as MoveEntity does. Use MoveEntity.
-func (w WorldObject) Move(position *Vector, facing *Angles) error {
-	return invoke("MoveObject", &objectspb.MoveObjectRequest{Object: w.ID, Position: position, Facing: facing}, nil)
+	return WorldObject{Entity: Entity{Handle: response.GetObject()}, ID: response.GetObject()}, nil
 }
 
 // SetText replaces a text object's words.
 func (w WorldObject) SetText(text string) error {
-	return invoke("SetText", &objectspb.SetTextRequest{Object: w.ID, Text: text}, nil)
-}
-
-// SetHidden hides an object from one player or shows it again. Use
-// SetEntityHidden.
-func (w WorldObject) SetHidden(player Player, hidden bool) error {
-	return invoke("SetObjectHidden", &objectspb.SetObjectHiddenRequest{Object: w.ID, Player: player.Slot(), Hidden: hidden}, nil)
-}
-
-// ShowOnlyTo sends an object only to the listed players. Use
-// ShowEntityOnlyTo.
-func (w WorldObject) ShowOnlyTo(players []int32) error {
-	return invoke("ShowObjectOnlyTo", &objectspb.ShowObjectOnlyToRequest{Object: w.ID, Players: players}, nil)
-}
-
-// ShowToAll sends an object to every player again. Use
-// ShowEntityToAll.
-func (w WorldObject) ShowToAll() error {
-	return invoke("ShowObjectToAll", &objectspb.ObjectRequest{Object: w.ID}, nil)
-}
-
-// Remove takes an object out of the world. Use RemoveEntity.
-func (w WorldObject) Remove() error {
-	return invoke("RemoveObject", &objectspb.ObjectRequest{Object: w.ID}, nil)
-}
-
-// Entity returns the entity handle of a live model, particle or fog
-// box, which is the object's own number. Use that number.
-func (w WorldObject) Entity() (uint32, error) {
-	request := &objectspb.ObjectRequest{Object: w.ID}
-	response := &entitiespb.EntityResponse{}
-	if err := invoke("ObjectEntity", request, response); err != nil {
-		return 0, err
-	}
-	return response.GetEntity(), nil
+	return invoke("SetText", &objectspb.SetTextRequest{Object: w.Handle, Text: text}, nil)
 }
 
 // AddBot adds a bot player and returns it. The bot leaves when the world
@@ -2039,12 +2009,12 @@ func (p Player) StartConvarQuery(name string, timeoutMilliseconds uint32) (uint6
 // a class that runs console lines or loads scripts or entities past a mod's
 // checks, such as point_servercommand, and key values that name a console
 // line or a script, such as vscripts.
-func CreateEntity(options *EntityOptions) (uint32, error) {
+func CreateEntity(options *EntityOptions) (Entity, error) {
 	response := &entitiespb.EntityResponse{}
 	if err := invoke("CreateEntity", options, response); err != nil {
-		return 0, err
+		return Entity{}, err
 	}
-	return response.GetEntity(), nil
+	return Entity{Handle: response.GetEntity()}, nil
 }
 
 // FireInput sends an input to a live entity, as a map's output would, such
@@ -2068,11 +2038,11 @@ func FireInput(entity uint32, input string, value any, activator *uint32) (bool,
 	return response.GetAlive(), nil
 }
 
-// RemoveEntity takes an entity the mod created out of the world without
+// Remove takes an entity the mod created out of the world without
 // rewards, whichever call created it. It reports false when the entity was
 // already gone.
-func RemoveEntity(entity uint32) (bool, error) {
-	request := &entitiespb.EntityRequest{Entity: entity}
+func (e Entity) Remove() (bool, error) {
+	request := &entitiespb.EntityRequest{Entity: e.Handle}
 	response := &entitiespb.AliveResponse{}
 	if err := invoke("RemoveEntity", request, response); err != nil {
 		return false, err
@@ -2080,15 +2050,15 @@ func RemoveEntity(entity uint32) (bool, error) {
 	return response.GetAlive(), nil
 }
 
-// SetEntityHidden hides an entity the mod created from one player or shows
+// SetHidden hides an entity the mod created from one player or shows
 // it again. Other players still see it. The rule covers the entities
 // parented to it too. A player who leaves sees every entity when they
 // return.
-func SetEntityHidden(entity uint32, player Player, hidden bool) error {
-	return invoke("SetEntityHidden", &entitiespb.SetEntityHiddenRequest{Entity: entity, Player: player.Slot(), Hidden: hidden}, nil)
+func (e Entity) SetHidden(player Player, hidden bool) error {
+	return invoke("SetEntityHidden", &entitiespb.SetEntityHiddenRequest{Entity: e.Handle, Player: player.Slot(), Hidden: hidden}, nil)
 }
 
-// ShowEntityOnlyTo sends an entity the mod created only to the players with
+// ShowOnlyTo sends an entity the mod created only to the players with
 // the listed server slots; every other client drops it, or never receives
 // it when the call follows its creation in the same frame. With no players
 // no client receives it. The list replaces any earlier one. A player who
@@ -2096,14 +2066,14 @@ func SetEntityHidden(entity uint32, player Player, hidden bool) error {
 // receive the entity. The rule covers the entities parented to it too, and
 // an entity created with TransmitAlways. A removed entity keeps its rule
 // while the engine retires it.
-func ShowEntityOnlyTo(entity uint32, players []int32) error {
-	return invoke("ShowEntityOnlyTo", &entitiespb.ShowEntityOnlyToRequest{Entity: entity, Players: players}, nil)
+func (e Entity) ShowOnlyTo(players []int32) error {
+	return invoke("ShowEntityOnlyTo", &entitiespb.ShowEntityOnlyToRequest{Entity: e.Handle, Players: players}, nil)
 }
 
-// ShowEntityToAll sends an entity the mod created to every player the game
+// ShowToAll sends an entity the mod created to every player the game
 // would send it to again, undoing ShowEntityOnlyTo.
-func ShowEntityToAll(entity uint32) error {
-	return invoke("ShowEntityToAll", &entitiespb.EntityRequest{Entity: entity}, nil)
+func (e Entity) ShowToAll() error {
+	return invoke("ShowEntityToAll", &entitiespb.EntityRequest{Entity: e.Handle}, nil)
 }
 
 // SpawnNpc adds a unit that is not a player, such as a trooper, as
@@ -2115,12 +2085,12 @@ func SpawnNpc(options *NpcOptions) (Npc, error) {
 	if err := invoke("SpawnNpc", options, response); err != nil {
 		return Npc{}, err
 	}
-	return Npc{Entity: response.GetNpc()}, nil
+	return Npc{Entity: Entity{Handle: response.GetNpc()}}, nil
 }
 
 // Read returns the unit's state, or nothing once it is gone.
 func (n Npc) Read() (*NpcState, error) {
-	request := &npcspb.NpcRequest{Npc: n.Entity}
+	request := &npcspb.NpcRequest{Npc: n.Handle}
 	response := &npcspb.NpcStateResponse{}
 	if err := invoke("ReadNpc", request, response); err != nil {
 		return nil, err
@@ -2128,34 +2098,12 @@ func (n Npc) Read() (*NpcState, error) {
 	return response.GetState(), nil
 }
 
-// Move moves a unit as MoveEntity does. It reports false once the unit
-// is gone. Use MoveEntity.
-func (n Npc) Move(position *Vector, facing *Angles, velocity *Vector) (bool, error) {
-	request := &npcspb.MoveNpcRequest{Npc: n.Entity, Position: position, Facing: facing, Velocity: velocity}
-	response := &entitiespb.AliveResponse{}
-	if err := invoke("MoveNpc", request, response); err != nil {
-		return false, err
-	}
-	return response.GetAlive(), nil
-}
-
 // SetHealth sets the unit's health, and its maximum when given. It
 // reports false once the unit is gone.
 func (n Npc) SetHealth(health int32, maxHealth *int32) (bool, error) {
-	request := &npcspb.SetNpcHealthRequest{Npc: n.Entity, Health: health, MaxHealth: maxHealth}
+	request := &npcspb.SetNpcHealthRequest{Npc: n.Handle, Health: health, MaxHealth: maxHealth}
 	response := &entitiespb.AliveResponse{}
 	if err := invoke("SetNpcHealth", request, response); err != nil {
-		return false, err
-	}
-	return response.GetAlive(), nil
-}
-
-// Remove takes a unit the mod spawned out of the world. Use
-// RemoveEntity.
-func (n Npc) Remove() (bool, error) {
-	request := &npcspb.NpcRequest{Npc: n.Entity}
-	response := &entitiespb.AliveResponse{}
-	if err := invoke("RemoveNpc", request, response); err != nil {
 		return false, err
 	}
 	return response.GetAlive(), nil
@@ -2169,25 +2117,15 @@ func CreatePickup(kind PickupKind, position *Vector) (Pickup, error) {
 	if err := invoke("CreatePickup", request, response); err != nil {
 		return Pickup{}, err
 	}
-	return Pickup{Entity: response.GetPickup()}, nil
+	return Pickup{Entity: Entity{Handle: response.GetPickup()}}, nil
 }
 
 // Present reports whether the pickup still lies in the world,
 // uncollected.
 func (p Pickup) Present() (bool, error) {
-	request := &entitiespb.PickupRequest{Pickup: p.Entity}
+	request := &entitiespb.PickupRequest{Pickup: p.Handle}
 	response := &entitiespb.AliveResponse{}
 	if err := invoke("PickupPresent", request, response); err != nil {
-		return false, err
-	}
-	return response.GetAlive(), nil
-}
-
-// Remove takes a pickup out of the world. Use RemoveEntity.
-func (p Pickup) Remove() (bool, error) {
-	request := &entitiespb.PickupRequest{Pickup: p.Entity}
-	response := &entitiespb.AliveResponse{}
-	if err := invoke("RemovePickup", request, response); err != nil {
 		return false, err
 	}
 	return response.GetAlive(), nil
@@ -2299,7 +2237,7 @@ func StartRift(position *Vector) error {
 	return invoke("StartRift", &wasmpb.StartRiftRequest{Position: position}, nil)
 }
 
-// MoveEntity places any live entity, such as a projectile, and replaces its
+// Move places any live entity, such as a projectile, and replaces its
 // facing and motion when given. Without a position it leaves the entity
 // where it is, so a velocity alone steers a body the physics simulates, such
 // as a prop_physics, which carries the motion on against the world. It fails
@@ -2309,15 +2247,15 @@ func StartRift(position *Vector) error {
 // from CreateModel to its new place over one tick, so a model moved each
 // frame strikes physics props such as the Hideout ball with its speed
 // instead of passing through them.
-func MoveEntity(entity uint32, position *Vector, facing *Angles, velocity *Vector) error {
-	return invoke("MoveEntity", &entitiespb.MoveEntityRequest{Entity: entity, Position: position, Facing: facing, Velocity: velocity}, nil)
+func (e Entity) Move(position *Vector, facing *Angles, velocity *Vector) error {
+	return invoke("MoveEntity", &entitiespb.MoveEntityRequest{Entity: e.Handle, Position: position, Facing: facing, Velocity: velocity}, nil)
 }
 
-// PushEntity adds a velocity and an angular velocity to any entity. On a
+// Push adds a velocity and an angular velocity to any entity. On a
 // body the physics simulates, such as a prop_physics, it acts like an
 // impulse that the simulation carries on.
-func PushEntity(entity uint32, velocity, spin *Vector) error {
-	return invoke("PushEntity", &entitiespb.PushEntityRequest{Entity: entity, Velocity: velocity, Spin: spin}, nil)
+func (e Entity) Push(velocity, spin *Vector) error {
+	return invoke("PushEntity", &entitiespb.PushEntityRequest{Entity: e.Handle, Velocity: velocity, Spin: spin}, nil)
 }
 
 // EmitSound plays one game sound on any entity, such as a projectile, and

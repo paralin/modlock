@@ -100,6 +100,6 @@ func (c *Course) Forget() {
 // remove takes one label out of the world, skipping one the game refused.
 func (c *Course) remove(label mod.WorldObject) {
 	if label != (mod.WorldObject{}) {
-		_ = label.Remove()
+		_, _ = label.Remove()
 	}
 }

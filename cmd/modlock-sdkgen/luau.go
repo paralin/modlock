@@ -260,9 +260,14 @@ func (w *luauWriter) oneofType(o *oneof) string {
 func (w *luauWriter) writeNew(c *class) {
 	// Use a plain value constructor for classes without connection interning.
 	if !c.interned {
-		fmt.Fprintf(&w.out, "-- new returns the %s with %s.\n", c.name, c.key)
-		fmt.Fprintf(&w.out, "function %s.new(%s: number): %s\n", c.name, c.key, c.name)
-		fmt.Fprintf(&w.out, "\treturn setmetatable({ %s = %s }, %s) :: any\nend\n\n", c.key, c.key, c.name)
+		key := c.keyed().key
+		fields := key + " = " + key
+		if c.alias != "" {
+			fields += ", " + c.alias + " = " + key
+		}
+		fmt.Fprintf(&w.out, "-- new returns the %s with %s.\n", c.name, key)
+		fmt.Fprintf(&w.out, "function %s.new(%s: number): %s\n", c.name, key, c.name)
+		fmt.Fprintf(&w.out, "\treturn setmetatable({ %s }, %s) :: any\nend\n\n", fields, c.name)
 		return
 	}
 
@@ -291,12 +296,19 @@ func (w *luauWriter) writeClass(c *class) {
 	// Declare the class identity and its callable methods.
 	writeComment(&w.out, "", "--", c.doc)
 	fmt.Fprintf(&w.out, "export type %s = {\n", c.name)
-	writeComment(&w.out, "\t", "--", c.keyDoc)
-	fmt.Fprintf(&w.out, "\t%s: number,\n", c.key)
+	key := c.keyed().key
+	writeComment(&w.out, "\t", "--", c.keyed().keyDoc)
+	fmt.Fprintf(&w.out, "\t%s: number,\n", key)
+	if c.alias != "" {
+		writeComment(&w.out, "\t", "--", fmt.Sprintf("%s is another name of %s. Deprecated: use %s.", c.alias, key, key))
+		fmt.Fprintf(&w.out, "\t%s: number,\n", c.alias)
+	}
 	for _, call := range w.calls {
-		if call.class == c {
+		// A class lists its parent's methods with the parent as self, so its
+		// type is one of the parent's.
+		if call.class == c || call.class == c.parent && c.parent != nil {
 			writeComment(&w.out, "\t", "--", rename(call.method.doc, call.method.name, call.name))
-			params := append([]string{"self: " + c.name}, w.params(call)...)
+			params := append([]string{"self: " + call.class.name}, w.params(call)...)
 			result, _ := w.resultType(call)
 			fmt.Fprintf(&w.out, "\t%s: (%s) -> %s,\n", call.name, strings.Join(params, ", "), result)
 		}
@@ -305,7 +317,11 @@ func (w *luauWriter) writeClass(c *class) {
 	// Attach handwritten methods before constructing the class table.
 	w.writeMethods(c)
 	w.out.WriteString("}\n")
-	fmt.Fprintf(&w.out, "local %s = {}\n%s.__index = %s\n\n", c.name, c.name, c.name)
+	if c.parent != nil {
+		fmt.Fprintf(&w.out, "local %s = setmetatable({}, %s) :: any\n%s.__index = %s\n\n", c.name, c.parent.name, c.name, c.name)
+	} else {
+		fmt.Fprintf(&w.out, "local %s = {}\n%s.__index = %s\n\n", c.name, c.name, c.name)
+	}
 
 	// Add the constructor and generated methods before exporting the class.
 	w.writeNew(c)
@@ -378,7 +394,12 @@ func (w *luauWriter) writeCall(c *call) {
 	default:
 		var members []string
 		if c.receiver != nil {
-			members = append(members, lowerCamel(c.receiver.name)+" = self")
+			// The codec reads the number of a field it knows as a class.
+			self := "self"
+			if classOf(c.receiver) == nil {
+				self += "." + c.class.keyed().key
+			}
+			members = append(members, lowerCamel(c.receiver.name)+" = "+self)
 		}
 		for _, p := range c.params {
 			members = append(members, luauKey(p.name)+" = "+luauLocal(p.name))
@@ -399,7 +420,11 @@ func (w *luauWriter) writeCall(c *call) {
 		w.out.WriteString("\treturn response\nend\n\n")
 		return
 	}
-	fmt.Fprintf(&w.out, "\treturn response%s\nend\n\n", luauIndex(lowerCamel(c.result.name)))
+	value := "response" + luauIndex(lowerCamel(c.result.name))
+	if made := c.result.class; made != nil {
+		value = made.name + ".new(" + value + ")"
+	}
+	fmt.Fprintf(&w.out, "\treturn %s\nend\n\n", value)
 }
 
 // writeSchema writes the descriptor of every message the library encodes or
@@ -495,7 +520,7 @@ func (w *luauWriter) descriptor(f *field) (string, error) {
 		members = append(members, "enum = "+f.enum.name)
 	}
 	if c := classOf(f); c != nil {
-		members = append(members, "class = "+c.name, fmt.Sprintf("key = %q", c.key))
+		members = append(members, "class = "+c.name, fmt.Sprintf("key = %q", c.keyed().key))
 	}
 	if isID(f) {
 		members = append(members, "id = true")

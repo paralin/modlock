@@ -642,7 +642,7 @@ func init() {
 			return
 		}
 		if sign != nil {
-			_ = sign.Remove()
+			_, _ = sign.Remove()
 		}
 		if args == "" {
 			args = "Hello!"

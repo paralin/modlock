@@ -15,7 +15,7 @@ for file in [root / 'src/geometry/geometry.pb.go', *(root / 'src/wasm').rglob('*
         structs[name] = body
 
 names = """Vector Angles Lane Pawn PlayerScore BotOptions Ability AbilityOptions
-CameraOptions CameraParam SoundOptions CueRule WorldObject TextOptions TextAlign
+CameraOptions CameraParam SoundOptions CueRule Entity WorldObject TextOptions TextAlign
 TextVerticalAlign ModelOptions ParticleOptions ParticlePoint ParticleAnchor FogOptions
 PrecacheOptions EntityClassName FieldType FieldValue""".split()
 
@@ -32,6 +32,12 @@ def declarations(name):
         yield 'luau', re.findall(r'"[^"]+"', luau.split(f'export type {name} = ')[1].splitlines()[0])
         yield 'python', re.findall(r'"[^"]+"', python.split(f'type {name} = Literal[')[1].split(']')[0])
         yield 'go', re.findall(r'^\s*(' + name + r'\w+)\s+=', go, re.M)
+        return
+    if name == 'Entity':
+        yield 'ts', ['readonly entity: number']
+        yield 'luau', ['entity: number']
+        yield 'python', ['entity: int']
+        yield 'go', ['Handle uint32']
         return
     if name == 'WorldObject':
         yield 'ts', ['readonly id: number']
@@ -71,6 +77,10 @@ for name in names:
         page.append('Positions use game units.')
     if name == 'Angles':
         page.append('Pitch, yaw and roll are in degrees.')
+    if name == 'Entity':
+        page.append('[The world](/guides/world#entities) lists its methods.')
+    if name == 'WorldObject':
+        page.append('A `WorldObject` is an [Entity](#entity). This older name of its handle is deprecated.')
     for lang, fields in declarations(name):
         if not fields:
             raise ValueError((name, lang))
