@@ -11,6 +11,7 @@
 #endif
 
 #include "code_bytes.h"
+#include "free_for_all_hero.h"
 #include "hero_pair.h"
 #include "modlock/gameinterop/entity_abi.h"
 
@@ -243,6 +244,16 @@ std::expected<uint8_t*, std::string> ResolveSite(const ModuleImage& server, cons
 #endif
 
 }  // namespace
+
+bool IsFreeForAllHero(void* entity) {
+#if defined(_WIN32)
+  // Without the team field nobody can be told apart.
+  return g_enabled && g_team_offset != 0 && entity != nullptr && IsHero(entity);
+#else
+  (void)entity;
+  return false;
+#endif
+}
 
 struct FreeForAllRelations::Impl {
 #if defined(_WIN32)

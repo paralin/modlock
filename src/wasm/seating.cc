@@ -48,7 +48,9 @@ void Seating::StartFreeForAll(bool enabled) {
 }
 
 void Seating::EnableRelations() {
-  // Without the relations only bullets reach teammates; the match still runs.
+  // The shot hook lets a hero's bullets reach its teammates in free-for-all.
+  // Without the relations, only bullets do; the match still runs.
+  services_.GuardOwnShots();
   if (auto relations = services_.Relations()) {
     (*relations)->SetEnabled(true);
   } else {

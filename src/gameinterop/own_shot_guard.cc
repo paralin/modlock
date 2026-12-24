@@ -3,7 +3,9 @@
 #include <cstring>
 #include <utility>
 
+#include "free_for_all_hero.h"
 #include "live_memory.h"
+#include "modlock/gameinterop/entity_abi.h"
 
 #if defined(_WIN32)
 #include <safetyhook.hpp>
@@ -26,23 +28,38 @@ safetyhook::MidHook* g_hook = nullptr;
 // BeforeSkip runs at the store of the layers a new bullet skips: RDI is the
 // bullet, R14 the shot and RCX the layers, 0 for none.
 void BeforeSkip(safetyhook::Context& context) {
-  IgnoreShooter(reinterpret_cast<void*>(context.rdi), reinterpret_cast<const void*>(context.r14),
-                context.rcx);
+  const auto* shot = reinterpret_cast<const void*>(context.r14);
+
+  // Only a shot that skips a team needs to know who fired it.
+  bool free_for_all = false;
+  if (context.rcx != 0) {
+    const auto entities = ResolveLiveEntitySystem();
+    free_for_all = entities && IsFreeForAllHero(
+                                   EntityInstance(*entities, ReadAt<uint32_t>(shot, kShotShooter)));
+  }
+  context.rcx =
+      SkippedLayers(reinterpret_cast<void*>(context.rdi), shot, context.rcx, free_for_all);
 }
 #endif
 
 }  // namespace
 
-void IgnoreShooter(void* bullet, const void* shot, uint64_t excluded) {
+uint64_t SkippedLayers(void* bullet, const void* shot, uint64_t excluded, bool free_for_all) {
   auto* fields = static_cast<unsigned char*>(bullet);
-  if (excluded != 0 || fields[kBulletSeeksAllies] != 0 || fields[kBulletSkipsNoTeam] != 0) {
-    return;
+  if (fields[kBulletSeeksAllies] != 0 || fields[kBulletSkipsNoTeam] != 0) {
+    return excluded;
   }
+  if (excluded != 0 && !free_for_all) {
+    return excluded;
+  }
+
+  // Nothing else keeps this bullet off its shooter.
   const auto ignored = ReadAt<uint32_t>(fields, kBulletIgnored);
   if (ignored == kNoEntity) {
     std::memcpy(fields + kBulletIgnored, static_cast<const unsigned char*>(shot) + kShotShooter,
                 sizeof(ignored));
   }
+  return 0;
 }
 
 struct OwnShotGuard::Impl {

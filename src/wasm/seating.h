@@ -85,8 +85,8 @@ class Seating final : public Module, public SeatingCalls {
   void SeatPlayers();
   // ApplyFreeForAll holds friendly fire on every living hero in free-for-all.
   void ApplyFreeForAll();
-  // EnableRelations makes teammates enemies to abilities and projectiles,
-  // installing the relations on first use.
+  // EnableRelations makes teammates enemies to abilities, projectiles and
+  // bullets, installing the hooks on first use.
   void EnableRelations();
   // ReleaseFreeForAll gives back the friendly fire holds free-for-all took
   // and restores the stock team relations.

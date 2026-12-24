@@ -12,8 +12,14 @@ constexpr uint32_t kNobody = 0xffffffff;
 constexpr uint32_t kShooter = 0x1230bb7;
 constexpr uint64_t kTeamLayer = 0x80000000;
 
-// Built is the entity a bullet ignores after the guard sees it built.
-uint32_t Built(uint64_t excluded, uint32_t ignored = kNobody, size_t flag = 0) {
+// Bullet is what the guard makes of a bullet the game builds.
+struct Bullet {
+  uint64_t skipped;
+  uint32_t ignored;
+  bool operator==(const Bullet&) const = default;
+};
+
+Bullet Built(uint64_t excluded, bool free_for_all, uint32_t ignored = kNobody, size_t flag = 0) {
   std::array<unsigned char, 0x150> bullet{};
   std::array<unsigned char, 0x140> shot{};
   std::memcpy(bullet.data() + 0x18, &ignored, sizeof(ignored));
@@ -21,22 +27,30 @@ uint32_t Built(uint64_t excluded, uint32_t ignored = kNobody, size_t flag = 0) {
   if (flag != 0) {
     bullet[flag] = 1;
   }
-  IgnoreShooter(bullet.data(), shot.data(), excluded);
+  const auto skipped = SkippedLayers(bullet.data(), shot.data(), excluded, free_for_all);
   std::memcpy(&ignored, bullet.data() + 0x18, sizeof(ignored));
-  return ignored;
+  return {skipped, ignored};
 }
 
 TEST(OwnShotGuardTest, FriendlyFireBulletIgnoresItsShooter) {
-  EXPECT_EQ(Built(0), kShooter);
+  EXPECT_EQ(Built(0, false), (Bullet{0, kShooter}));
+  EXPECT_EQ(Built(0, true), (Bullet{0, kShooter}));
+}
+
+TEST(OwnShotGuardTest, FreeForAllHeroReachesItsTeamWithoutFriendlyFire) {
+  EXPECT_EQ(Built(kTeamLayer, true), (Bullet{0, kShooter}));
+  EXPECT_EQ(Built(kTeamLayer, true, 0x42), (Bullet{0, 0x42}));
 }
 
 TEST(OwnShotGuardTest, OtherBulletsStayAsTheGameMadeThem) {
   // A bullet that skips its shooter's team, one that already ignores an
   // entity, one that seeks allies and one that skips no team by design.
-  EXPECT_EQ(Built(kTeamLayer), kNobody);
-  EXPECT_EQ(Built(0, 0x42), 0x42u);
-  EXPECT_EQ(Built(0, kNobody, 0xd3), kNobody);
-  EXPECT_EQ(Built(0, kNobody, 0x130), kNobody);
+  EXPECT_EQ(Built(kTeamLayer, false), (Bullet{kTeamLayer, kNobody}));
+  EXPECT_EQ(Built(0, false, 0x42), (Bullet{0, 0x42}));
+  for (const bool free_for_all : {false, true}) {
+    EXPECT_EQ(Built(0, free_for_all, kNobody, 0xd3), (Bullet{0, kNobody}));
+    EXPECT_EQ(Built(0, free_for_all, kNobody, 0x130), (Bullet{0, kNobody}));
+  }
 }
 
 }  // namespace

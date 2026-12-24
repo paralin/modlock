@@ -202,8 +202,9 @@ class GameServices {
   std::expected<const gameinterop::PawnMotion*, std::string> Motion();
   std::expected<const gameinterop::EntityDynamics*, std::string> Dynamics();
   std::expected<const gameinterop::BotCreation*, std::string> Bots();
-  // GuardOwnShots keeps a hero that holds friendly fire from shooting itself.
-  // It tries once and reports a failure, which leaves bullets stock.
+  // GuardOwnShots lets a hero's bullets reach its teammates in free-for-all,
+  // and keeps a bullet that can reach them off its own shooter. It tries once
+  // and reports a failure, which leaves bullets stock.
   void GuardOwnShots();
   std::expected<gameinterop::FreeForAllRelations*, std::string> Relations();
   // DisableRelations restores the stock team relations, if Relations
@@ -382,8 +383,9 @@ class GameServices {
   std::optional<gameinterop::BotCreation> bots_;
   // bot_heroes_ lets bots keep a human's hero once a mod adds one.
   std::optional<gameinterop::BotHeroGuard> bot_heroes_;
-  // own_shots_ keeps a hero that holds friendly fire from shooting itself, and
-  // own_shots_tried_ is true once a mod held the state.
+  // own_shots_ decides which layers a hero's bullets skip, and
+  // own_shots_tried_ is true once a mod held friendly fire or started a
+  // free-for-all.
   std::optional<gameinterop::OwnShotGuard> own_shots_;
   bool own_shots_tried_ = false;
   // relations_ makes teammates enemies while a mod runs a free-for-all.
