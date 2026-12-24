@@ -21,6 +21,7 @@ const closeGrace = 5 * time.Second
 // out, until in ends or ctx does. Requests run beside one another, so a slow
 // tool holds up no other. It returns once every call has.
 func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) error {
+	// Whatever ends the session ends its calls.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	c := &stdio{server: s, out: out, cancel: cancel, calls: map[string]context.CancelFunc{}}
@@ -62,6 +63,7 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 
 // stdio is one client on standard input and output.
 type stdio struct {
+	// server has the tools.
 	server *Server
 	// cancel ends every call, once nobody reads the answers.
 	cancel context.CancelFunc
@@ -69,7 +71,8 @@ type stdio struct {
 	running sync.WaitGroup
 
 	// mu keeps answers whole and guards calls.
-	mu  sync.Mutex
+	mu sync.Mutex
+	// out takes the answers.
 	out io.Writer
 	// calls cancels each request in progress, by its ID as sent.
 	calls map[string]context.CancelFunc
@@ -92,40 +95,56 @@ func (c *stdio) take(ctx context.Context, line []byte) {
 	id := string(r.ID)
 	if r.notification() {
 		if r.Method == "notifications/cancelled" {
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			if cancel := c.calls[string(r.params.RequestID)]; cancel != nil {
-				cancel()
-			}
+			c.abort(string(r.params.RequestID))
 		}
 		return
 	}
 
-	// Run it beside the others.
+	// Hold its ID while it runs.
 	ctx, cancel := context.WithCancel(ctx)
-	c.mu.Lock()
-	_, taken := c.calls[id]
-	if !taken {
-		c.calls[id] = cancel
-	}
-	c.mu.Unlock()
-	if taken {
+	if !c.start(id, cancel) {
 		cancel()
 		c.write(fail(r.ID, codeInvalidRequest, "a request with this id is still running"))
 		return
 	}
+
+	// Run it beside the others. A canceled request takes no answer.
 	c.running.Go(func() {
 		defer cancel()
 		answer := c.server.answer(ctx, r)
-		c.mu.Lock()
-		delete(c.calls, id)
-		c.mu.Unlock()
-
-		// A canceled request takes no answer.
+		c.finish(id)
 		if ctx.Err() == nil {
 			c.write(answer)
 		}
 	})
+}
+
+// start keeps cancel for the request with id, or reports false when one with
+// the same ID still runs.
+func (c *stdio) start(id string, cancel context.CancelFunc) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, taken := c.calls[id]; taken {
+		return false
+	}
+	c.calls[id] = cancel
+	return true
+}
+
+// finish frees the ID of a request that ended.
+func (c *stdio) finish(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.calls, id)
+}
+
+// abort cancels the request with id, if it still runs.
+func (c *stdio) abort(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if cancel := c.calls[id]; cancel != nil {
+		cancel()
+	}
 }
 
 // write sends one answer, and ends the session when the client is gone.

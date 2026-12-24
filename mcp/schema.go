@@ -3,6 +3,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -14,21 +15,30 @@ import (
 
 // schema is the JSON Schema of a tool's arguments.
 type schema struct {
-	Type        string `json:"type"`
+	// Type is the JSON type: object, array, string, integer, number or
+	// boolean.
+	Type string `json:"type"`
+	// Description tells the client's model what the value is for.
 	Description string `json:"description,omitempty"`
 	// Properties are an object's fields. An object with none of its own is a
 	// map, whose values Additional describes.
 	Properties map[string]*schema `json:"properties,omitempty"`
-	Required   []string           `json:"required,omitempty"`
-	Additional any                `json:"additionalProperties,omitempty"`
-	// Items describes an array's elements, of which there are MinItems to
-	// MaxItems.
-	Items    *schema `json:"items,omitempty"`
-	MinItems *int    `json:"minItems,omitempty"`
-	MaxItems *int    `json:"maxItems,omitempty"`
-	// Enum lists a string's values, and Minimum and Maximum bound a number.
-	Enum    []string `json:"enum,omitempty"`
+	// Required names the fields an object must have.
+	Required []string `json:"required,omitempty"`
+	// Additional is the schema of a map's values, or false for an object that
+	// takes only its own fields.
+	Additional any `json:"additionalProperties,omitempty"`
+	// Items describes an array's elements.
+	Items *schema `json:"items,omitempty"`
+	// MinItems is the least elements an array has, or nil for any number.
+	MinItems *int `json:"minItems,omitempty"`
+	// MaxItems is the most elements an array has, or nil for any number.
+	MaxItems *int `json:"maxItems,omitempty"`
+	// Enum lists a string's values, or is empty for any text.
+	Enum []string `json:"enum,omitempty"`
+	// Minimum is the least a number may be, or nil.
 	Minimum *float64 `json:"minimum,omitempty"`
+	// Maximum is the most a number may be, or nil.
 	Maximum *float64 `json:"maximum,omitempty"`
 }
 
@@ -88,10 +98,13 @@ func describeStruct(t reflect.Type) *schema {
 
 // bound returns the number in a field's tag, or otherwise without one.
 func bound(field reflect.StructField, tag string, otherwise *float64) *float64 {
+	// A field without the tag keeps the bound of its type.
 	text, ok := field.Tag.Lookup(tag)
 	if !ok {
 		return otherwise
 	}
+
+	// A bad number is a mistake in the tool.
 	value, err := strconv.ParseFloat(text, 64)
 	if err != nil {
 		panic("mcp: " + field.Name + " has a bad " + tag + " tag")
@@ -102,6 +115,7 @@ func bound(field reflect.StructField, tag string, otherwise *float64) *float64 {
 // check returns why the arguments in raw do not fit the schema, naming the
 // argument at fault.
 func (s *schema) check(raw []byte) error {
+	// Keep numbers as text, to tell an integer from a fraction.
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	var value any
@@ -114,28 +128,22 @@ func (s *schema) check(raw []byte) error {
 // checkValue checks the value at path, which is empty for the arguments
 // themselves.
 func (s *schema) checkValue(path string, value any) error {
+	// Name the value for a refusal.
 	at := path
 	if at == "" {
 		at = "the arguments"
 	}
+
+	// Check the value against the rules of its type.
 	switch value := value.(type) {
 	case map[string]any:
 		if s.Type == "object" {
 			return s.checkObject(path, value)
 		}
 	case []any:
-		if s.Type != "array" {
-			break
+		if s.Type == "array" {
+			return s.checkArray(at, value)
 		}
-		if s.MinItems != nil && len(value) != *s.MinItems {
-			return errors.Errorf("%s takes %d items, not %d", at, *s.MinItems, len(value))
-		}
-		for i, item := range value {
-			if err := s.Items.checkValue(at+"["+strconv.Itoa(i)+"]", item); err != nil {
-				return err
-			}
-		}
-		return nil
 	case string:
 		if s.Type != "string" {
 			break
@@ -153,11 +161,26 @@ func (s *schema) checkValue(path string, value any) error {
 			return s.checkNumber(at, value)
 		}
 	}
+
+	// Say which type it should have been.
 	article := "a "
 	if strings.ContainsRune("aio", rune(s.Type[0])) {
 		article = "an "
 	}
 	return errors.New(at + " must be " + article + s.Type)
+}
+
+// checkArray checks an array's length and elements.
+func (s *schema) checkArray(at string, items []any) error {
+	if s.MinItems != nil && len(items) != *s.MinItems {
+		return errors.Errorf("%s takes %d items, not %d", at, *s.MinItems, len(items))
+	}
+	for i, item := range items {
+		if err := s.Items.checkValue(at+"["+strconv.Itoa(i)+"]", item); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkObject checks an object's fields. A null stands for a field left out.
@@ -170,12 +193,7 @@ func (s *schema) checkObject(path string, object map[string]any) error {
 	}
 
 	// Check each field in a fixed order, so the same mistake reads the same.
-	names := make([]string, 0, len(object))
-	for name := range object {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(object)) {
 		property, ok := s.Properties[name]
 		if values, isMap := s.Additional.(*schema); isMap {
 			property, ok = values, true
@@ -195,6 +213,7 @@ func (s *schema) checkObject(path string, object map[string]any) error {
 
 // checkNumber checks a number's kind and bounds.
 func (s *schema) checkNumber(at string, text json.Number) error {
+	// Read it as the type the schema asks for.
 	value, err := text.Float64()
 	if err != nil {
 		return errors.Errorf("%s is out of range", at)
@@ -204,6 +223,8 @@ func (s *schema) checkNumber(at string, text json.Number) error {
 			return errors.Errorf("%s must be an integer", at)
 		}
 	}
+
+	// Hold it to the bounds there are.
 	least, most := math.Inf(-1), math.Inf(1)
 	if s.Minimum != nil {
 		least = *s.Minimum

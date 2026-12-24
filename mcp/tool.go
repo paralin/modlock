@@ -41,7 +41,7 @@ type tool struct {
 // text the client's model reads.
 func AddTool[A any](s *Server, described Tool, call func(ctx context.Context, arguments A) (*Result, error)) {
 	input := describe(reflect.TypeFor[A]())
-	s.tools = append(s.tools, &tool{Tool: described, input: input, call: func(ctx context.Context, raw json.RawMessage) (*Result, error) {
+	s.add(&tool{Tool: described, input: input, call: func(ctx context.Context, raw json.RawMessage) (*Result, error) {
 		// Check the arguments before reading them, for errors that name the
 		// argument at fault.
 		if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
@@ -50,6 +50,8 @@ func AddTool[A any](s *Server, described Tool, call func(ctx context.Context, ar
 		if err := input.check(raw); err != nil {
 			return nil, err
 		}
+
+		// Read them and run the tool.
 		var arguments A
 		if err := json.Unmarshal(raw, &arguments); err != nil {
 			return nil, errors.Wrap(err, "read the arguments")
@@ -72,56 +74,4 @@ func (t *tool) listed() any {
 			"openWorldHint":   false,
 		},
 	}
-}
-
-// Result is what a tool returns.
-type Result struct {
-	// Content is the result's text and pictures.
-	Content []Content
-	// IsError is set when the tool failed, and its text says why.
-	IsError bool
-}
-
-// Content is one piece of text, or one picture.
-type Content struct {
-	// Type is text or image.
-	Type string `json:"type"`
-	// Text is the text.
-	Text string `json:"text,omitempty"`
-	// Data is the picture's file, which travels as base64.
-	Data []byte `json:"data,omitempty"`
-	// MimeType is the picture's type.
-	MimeType string `json:"mimeType,omitempty"`
-}
-
-// Text returns a result of one text.
-func Text(text string) *Result {
-	return (&Result{}).AddText(text)
-}
-
-// JSON returns a result whose text is value as JSON.
-func JSON(value any) (*Result, error) {
-	var text bytes.Buffer
-	encoder := json.NewEncoder(&text)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return nil, errors.Wrap(err, "encode the result")
-	}
-	return Text(string(bytes.TrimSpace(text.Bytes()))), nil
-}
-
-// AddText adds text to the result and returns the result. An empty text says
-// so, because a client may drop a text with nothing in it.
-func (r *Result) AddText(text string) *Result {
-	if text == "" {
-		text = "(empty)"
-	}
-	r.Content = append(r.Content, Content{Type: "text", Text: text})
-	return r
-}
-
-// AddImage adds a picture's file to the result and returns the result.
-func (r *Result) AddImage(mimeType string, data []byte) *Result {
-	r.Content = append(r.Content, Content{Type: "image", Data: data, MimeType: mimeType})
-	return r
 }

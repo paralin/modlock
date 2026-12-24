@@ -25,7 +25,10 @@ func ListenLoopback(address string) (net.Listener, error) {
 		return nil, errors.Wrap(err, "read the address")
 	}
 	if !loopback(host) {
-		return nil, errors.Errorf("%s is not a loopback address; whoever reaches the server can run commands on this computer, so give one such as 127.0.0.1:7778", address)
+		return nil, errors.Errorf(
+			"%s is not a loopback address; whoever reaches the server can run commands on this computer, so give one such as 127.0.0.1:7778",
+			address,
+		)
 	}
 	return net.Listen("tcp", address)
 }
@@ -33,6 +36,7 @@ func ListenLoopback(address string) (net.Listener, error) {
 // ServeHTTP answers clients on listener until ctx ends, then ends the calls in
 // progress and returns once they have.
 func (s *Server) ServeHTTP(ctx context.Context, listener net.Listener) error {
+	// Shut down when ctx ends, giving the calls in progress a moment.
 	server := &http.Server{
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -47,6 +51,8 @@ func (s *Server) ServeHTTP(ctx context.Context, listener net.Listener) error {
 			_ = server.Close()
 		}
 	})
+
+	// Serve until then, and wait for the shutdown once it began.
 	err := server.Serve(listener)
 	if !stop() {
 		<-stopped
@@ -140,15 +146,14 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request, body []byte) {
 // the network do not match it. A legacy message carries only its version, and
 // the first one not even that.
 func checkHeaders(header http.Header, r *request) *response {
+	// A legacy message is done once its version is one the server speaks.
 	version := header.Get("MCP-Protocol-Version")
 	if !r.modern() {
 		if version == "" || slices.Contains(legacy, version) {
 			return nil
 		}
 		if version != Modern {
-			refusal := fail(r.ID, codeUnsupportedVersion, "protocol version "+version+" is not supported")
-			refusal.Error.Data = map[string]any{"supported": supported(), "requested": version}
-			return refusal
+			return refuseVersion(r.ID, version)
 		}
 	}
 

@@ -5,12 +5,9 @@
 package mcp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"slices"
-
-	"github.com/pkg/errors"
 )
 
 // Modern is the stateless revision of the protocol, whose every request names
@@ -20,22 +17,13 @@ const Modern = "2026-07-28"
 // legacy are the revisions that open with initialize, newest first.
 var legacy = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
-// The JSON-RPC and protocol error codes a server answers with.
-const (
-	codeParse              = -32700
-	codeInvalidRequest     = -32600
-	codeMethodNotFound     = -32601
-	codeInvalidParams      = -32602
-	codeInternal           = -32603
-	codeHeaderMismatch     = -32020
-	codeUnsupportedVersion = -32022
-)
-
 // Server answers a client's messages with its tools. Add every tool before it
 // serves; after that any number of goroutines may use it.
 type Server struct {
-	// name and version identify the server to a client.
-	name, version string
+	// name identifies the server to a client.
+	name string
+	// version is the server's own version, which a client may show.
+	version string
 	// instructions tell the client's model how the tools go together.
 	instructions string
 	// tools are the tools in the order added.
@@ -48,114 +36,11 @@ func NewServer(name, version, instructions string) *Server {
 	return &Server{name: name, version: version, instructions: instructions}
 }
 
-// request is a message from a client: a request, or a notification when it
-// has no ID.
-type request struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params"`
-
-	// params are the parameters read from Params.
-	params params
-}
-
-// params are the parameters of every method the server has.
-type params struct {
-	// Meta describes a modern request.
-	Meta struct {
-		// Version is the revision the request follows, or empty in a legacy
-		// one.
-		Version string `json:"io.modelcontextprotocol/protocolVersion"`
-	} `json:"_meta"`
-	// Version is the revision an initialize request asks for.
-	Version string `json:"protocolVersion"`
-	// Name and Arguments are the tool to call and what to pass it.
-	Name      string          `json:"name"`
-	Arguments json.RawMessage `json:"arguments"`
-	// RequestID is the request a cancellation ends.
-	RequestID json.RawMessage `json:"requestId"`
-}
-
-// modern reports whether the request follows a revision without a handshake.
-func (r *request) modern() bool { return r.params.Meta.Version != "" }
-
-// notification reports whether the message takes no answer.
-func (r *request) notification() bool { return len(r.ID) == 0 }
-
-// response answers one request.
-type response struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  any             `json:"result,omitempty"`
-	Error   *wireError      `json:"error,omitempty"`
-}
-
-// wireError says why a request has no result.
-type wireError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	Data    any    `json:"data,omitempty"`
-}
-
-// fail returns the response that refuses the request with id, or a message
-// whose ID could not be read when id is empty.
-func fail(id json.RawMessage, code int, message string) *response {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
-	}
-	return &response{JSONRPC: "2.0", ID: id, Error: &wireError{Code: code, Message: message}}
-}
-
-// parse reads one message. It returns a refusal for one that is not a valid
-// request, and neither for an answer, since the server asks nothing.
-func parse(message []byte) (*request, *response) {
-	// Read the envelope.
-	message = bytes.TrimSpace(message)
-	if !json.Valid(message) {
-		return nil, fail(nil, codeParse, "the message is not JSON")
-	}
-	if message[0] != '{' {
-		return nil, fail(nil, codeInvalidRequest, "send one JSON-RPC request at a time; batches are not supported")
-	}
-	var r request
-	if err := json.Unmarshal(message, &r); err != nil {
-		return nil, fail(nil, codeInvalidRequest, "the message is not a JSON-RPC request")
-	}
-
-	// Check that it can be answered.
-	if len(r.ID) != 0 && r.ID[0] != '"' && r.ID[0] != '-' && (r.ID[0] < '0' || r.ID[0] > '9') {
-		return nil, fail(nil, codeInvalidRequest, "a request's id must be a string or a number")
-	}
-	switch {
-	case r.JSONRPC != "2.0":
-		return nil, fail(r.ID, codeInvalidRequest, `the message does not say "jsonrpc": "2.0"`)
-	case r.Method == "" && len(r.ID) != 0:
-		var answer struct{ Result, Error json.RawMessage }
-		if json.Unmarshal(message, &answer) == nil && (answer.Result != nil || answer.Error != nil) {
-			return nil, nil
-		}
-		fallthrough
-	case r.Method == "":
-		return nil, fail(r.ID, codeInvalidRequest, "the request names no method")
-	}
-
-	// Read the parameters, which are always an object.
-	if len(r.Params) != 0 {
-		if err := json.Unmarshal(r.Params, &r.params); err != nil {
-			return nil, fail(r.ID, codeInvalidParams, "the request's params do not fit "+r.Method)
-		}
-	}
-	return &r, nil
-}
-
 // answer runs one request and returns its response.
 func (s *Server) answer(ctx context.Context, r *request) *response {
 	// Refuse a revision the server does not speak.
 	if r.modern() && r.params.Meta.Version != Modern {
-		refusal := fail(r.ID, codeUnsupportedVersion, "protocol version "+r.params.Meta.Version+" is not supported")
-		refusal.Error.Data = map[string]any{"supported": supported(), "requested": r.params.Meta.Version}
-		return refusal
+		return refuseVersion(r.ID, r.params.Meta.Version)
 	}
 
 	// Run the method. A modern client has no handshake and no ping.
@@ -203,6 +88,17 @@ func (s *Server) answer(ctx context.Context, r *request) *response {
 	}
 	return &response{JSONRPC: "2.0", ID: r.ID, Result: result}
 }
+
+// refuseVersion refuses the request with id for following a revision the
+// server does not speak.
+func refuseVersion(id json.RawMessage, version string) *response {
+	refusal := fail(id, codeUnsupportedVersion, "protocol version "+version+" is not supported")
+	refusal.Error.Data = map[string]any{"supported": supported(), "requested": version}
+	return refusal
+}
+
+// add adds a tool after those there are.
+func (s *Server) add(t *tool) { s.tools = append(s.tools, t) }
 
 // call runs the tool a tools/call request names, or refuses the request when
 // there is none.
@@ -254,13 +150,4 @@ func supported() []string { return append([]string{Modern}, legacy...) }
 // and for every client, to be asked for again after an hour.
 func cacheable(result map[string]any) {
 	result["ttlMs"], result["cacheScope"] = 3600_000, "public"
-}
-
-// encode returns the response as one line of JSON.
-func (r *response) encode() []byte {
-	data, err := json.Marshal(r)
-	if err != nil {
-		data, _ = json.Marshal(fail(r.ID, codeInternal, errors.Wrap(err, "encode the result").Error()))
-	}
-	return data
 }
