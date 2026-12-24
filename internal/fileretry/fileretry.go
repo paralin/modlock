@@ -30,6 +30,7 @@ func Do(op func() error) error {
 		if err == nil || !busy(err) || time.Now().Add(wait).After(deadline) {
 			return err
 		}
+		//gostyle:timer backoff
 		time.Sleep(wait)
 	}
 }

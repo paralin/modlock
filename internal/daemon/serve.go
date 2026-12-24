@@ -54,6 +54,7 @@ func serve(ctx context.Context, dir, version string, idle time.Duration, lis net
 		open, changed := counted.open()
 		var idleCh <-chan time.Time
 		if open == 0 {
+			//gostyle:timer deadline
 			idleCh = time.After(idle)
 		}
 		select {
