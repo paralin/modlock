@@ -66,26 +66,29 @@ func (t *Texture) cubeMips() ([][][3]float32, error) {
 	mips := make([][][3]float32, t.Mips)
 	at := 0
 	for mip := t.Mips - 1; mip >= 0; mip-- {
-		// Find the mip's blocks, whose bytes are as many as its texels.
+		// Find the mip's blocks.
 		size := t.Width >> mip
 		if size < 4 {
 			return nil, errors.Errorf("Mip %d is smaller than a block", mip)
 		}
-		count := t.Depth * 6 * size * size
-		if at+count > len(t.Pixels) {
+		blocks := cubeBlocks(t.Depth, size)
+		if at+blocks*16 > len(t.Pixels) {
 			return nil, errors.New("The texture is shorter than its mips")
 		}
 
-		// Decode each block and put its texels in their faces' rows.
-		mips[mip] = make([][3]float32, count)
+		// Decode each block and put its texels in their faces' rows, leaving
+		// out those past a face's edge.
+		mips[mip] = make([][3]float32, t.Depth*6*size*size)
 		var texels [16][3]float32
-		for n := range count / 16 {
+		for n := range blocks {
 			DecodeBC6H(t.Pixels[at+n*16:], &texels)
 			for i, c := range texels {
-				mips[mip][texelOf(n, i, size)] = c
+				if texel, inside := texelOf(n, i, size); inside {
+					mips[mip][texel] = c
+				}
 			}
 		}
-		at += count
+		at += blocks * 16
 	}
 	return mips, nil
 }
@@ -106,32 +109,42 @@ func readHarmonics(d []byte, light []Harmonics) {
 	}
 }
 
+// cubeBlocks returns how many blocks of 16 bytes a mip of cubes takes, for
+// faces of the given size. A face that is not whole blocks wide ends inside its
+// last ones.
+func cubeBlocks(cubes, size int) int {
+	across := (size + 3) / 4
+	return cubes * 6 * across * across
+}
+
 // texelOf returns where texel i of a mip's block n lies among its texels, for
-// faces of the given size.
-func texelOf(n, i, size int) int {
-	across := size / 4
+// faces of the given size, and whether it is inside its face. For a texel past
+// the edge it returns the nearest one inside.
+func texelOf(n, i, size int) (texel int, inside bool) {
+	across := (size + 3) / 4
 	face, in := n/(across*across), n%(across*across)
 	x, y := in%across*4+i%4, in/across*4+i/4
-	return (face*size+y)*size + x
+	return (face*size+min(y, size-1))*size + min(x, size-1), x < size && y < size
 }
 
 // Compile encodes the array as a compiled texture. run calls work for every
 // block number below count, in any order and on as many threads as it likes.
 func (a *CubeArray) Compile(run func(count int, work func(block int))) ([]byte, error) {
-	// The header stores the sizes in 16 bits.
+	// The header stores the sizes in 16 bits, and the largest mip is whole
+	// blocks.
 	cubes := len(a.Light)
-	if a.Size < 4 || a.Size > math.MaxUint16 || cubes == 0 || cubes > math.MaxUint16 || len(a.Mips) == 0 || a.Size>>(len(a.Mips)-1) < 4 {
+	if a.Size < 4 || a.Size%4 != 0 || a.Size > math.MaxUint16 || cubes == 0 || cubes > math.MaxUint16 || len(a.Mips) == 0 || a.Size>>(len(a.Mips)-1) < 4 {
 		return nil, errors.Errorf("%d cubes %d wide with %d mips cannot be a texture", cubes, a.Size, len(a.Mips))
 	}
 
-	// Each mip holds every cube's faces.
-	total := 0
+	// Each mip holds every cube's faces, stored in blocks.
+	blocks := 0
 	for mip, texels := range a.Mips {
 		size := a.Size >> mip
 		if len(texels) != cubes*6*size*size {
 			return nil, errors.Errorf("Mip %d holds %d texels for %d cubes %d wide", mip, len(texels), cubes, size)
 		}
-		total += len(texels)
+		blocks += cubeBlocks(cubes, size)
 	}
 
 	// The mips follow the resource, smallest first.
@@ -144,17 +157,19 @@ func (a *CubeArray) Compile(run func(count int, work func(block int))) ([]byte, 
 		return nil, err
 	}
 	at := len(out)
-	out = append(out, make([]byte, total)...)
+	out = append(out, make([]byte, blocks*16)...)
 	for mip := len(a.Mips) - 1; mip >= 0; mip-- {
 		texels, size, pixels := a.Mips[mip], a.Size>>mip, out[at:]
-		run(len(texels)/16, func(n int) {
+		count := cubeBlocks(cubes, size)
+		run(count, func(n int) {
 			var block [16][3]float32
 			for i := range block {
-				block[i] = texels[texelOf(n, i, size)]
+				texel, _ := texelOf(n, i, size)
+				block[i] = texels[texel]
 			}
 			EncodeBC6H(&block, pixels[n*16:n*16+16])
 		})
-		at += len(texels)
+		at += count * 16
 	}
 	return out, nil
 }
