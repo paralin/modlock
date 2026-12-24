@@ -58,8 +58,8 @@ func run(c *cli.Context, out *output.Printer, running server.Server, players *co
 	// Read the lines, and stop on closed input for a program.
 	ctx, cancel := context.WithCancel(c.Context)
 	defer cancel()
+	lines := bufio.NewScanner(os.Stdin)
 	go func() {
-		lines := bufio.NewScanner(os.Stdin)
 		for lines.Scan() {
 			input(ctx, out, running, lines.Text())
 		}

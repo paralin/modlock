@@ -18,14 +18,17 @@ import (
 )
 
 // standInServer counts what is asked of it.
-type standInServer struct{ reloads, inputs, stops, waits atomic.Int32 }
+type standInServer struct{ reloads, calls, inputs, stops, waits atomic.Int32 }
 
 func (s *standInServer) Reload(context.Context, string) error {
 	s.reloads.Add(1)
 	return nil
 }
 
-func (s *standInServer) Call(context.Context, *control.ModCall) error { return nil }
+func (s *standInServer) Call(context.Context, *control.ModCall) error {
+	s.calls.Add(1)
+	return nil
+}
 
 func (s *standInServer) Input(context.Context, *modcli.Input) string {
 	s.inputs.Add(1)
