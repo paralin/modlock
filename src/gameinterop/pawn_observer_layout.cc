@@ -125,6 +125,35 @@ std::expected<StaminaLayout, std::string> ResolveStaminaLayout() {
   return offsets;
 }
 
+// ResolveAbilitySlotNumbers resolves the ability slots the observer names from
+// the game's own enumeration.
+std::expected<AbilitySlotNumbers, std::string> ResolveAbilitySlotNumbers(void* schema_system) {
+  // Fill every slot by its enumerator's name, or fail at the first missing one.
+  AbilitySlotNumbers slots;
+
+  const struct {
+    const char* name;
+    uint16_t* slot;
+  } named[] = {
+      {"ESlot_ActiveItem_First", &slots.first_active_item},
+      {"ESlot_ActiveItem_Last", &slots.last_active_item},
+      {"ESlot_Ability_ZipLine", &slots.zip_line},
+      {"ESlot_Ability_Mantle", &slots.mantle},
+      {"ESlot_Ability_Jump", &slots.jump},
+      {"ESlot_Ability_Slide", &slots.slide},
+      {"ESlot_None", &slots.unbound},
+  };
+
+  for (const auto& [name, slot] : named) {
+    auto value = SchemaEnumValueOf(schema_system, "server.dll", "EAbilitySlots_t", name);
+    if (!value) {
+      return std::unexpected(value.error());
+    }
+    *slot = static_cast<uint16_t>(*value);
+  }
+  return slots;
+}
+
 }  // namespace
 
 std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabled) {
@@ -185,33 +214,6 @@ std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabl
     layout.movement = ResolveMovementLayout(*schema_system);
   }
   return layout;
-}
-
-std::expected<AbilitySlotNumbers, std::string> ResolveAbilitySlotNumbers(void* schema_system) {
-  // Fill every slot by its enumerator's name, or fail at the first missing one.
-  AbilitySlotNumbers slots;
-
-  const struct {
-    const char* name;
-    uint16_t* slot;
-  } named[] = {
-      {"ESlot_ActiveItem_First", &slots.first_active_item},
-      {"ESlot_ActiveItem_Last", &slots.last_active_item},
-      {"ESlot_Ability_ZipLine", &slots.zip_line},
-      {"ESlot_Ability_Mantle", &slots.mantle},
-      {"ESlot_Ability_Jump", &slots.jump},
-      {"ESlot_Ability_Slide", &slots.slide},
-      {"ESlot_None", &slots.unbound},
-  };
-
-  for (const auto& [name, slot] : named) {
-    auto value = SchemaEnumValueOf(schema_system, "server.dll", "EAbilitySlots_t", name);
-    if (!value) {
-      return std::unexpected(value.error());
-    }
-    *slot = static_cast<uint16_t>(*value);
-  }
-  return slots;
 }
 
 std::expected<AbilityLayout, std::string> ResolveAbilityLayout() {
