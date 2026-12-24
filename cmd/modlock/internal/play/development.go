@@ -30,8 +30,6 @@ type development struct {
 	// build builds the project, and start starts a server with the build.
 	build buildFunc
 	start startFunc
-	// loaded is the fingerprint of the build the server runs.
-	loaded [sha256.Size]byte
 	// failed receives why no server will start.
 	failed chan error
 	// started is closed once running is set.
@@ -39,6 +37,9 @@ type development struct {
 
 	// mu guards the fields below.
 	mu sync.Mutex
+	// loaded is the fingerprint of the build the server runs, or zero when none
+	// does, as after the mod failed.
+	loaded [sha256.Size]byte
 	// ended keeps a build that finishes late from starting a server.
 	ended bool
 	// starting is closed when the start under way ends, or nil before one.
@@ -92,22 +93,37 @@ func (d *development) rebuild(ctx context.Context) {
 		d.out.Mark(output.Warning, err.Error())
 	}
 
+	// Note the build before the server runs it, since its failure clears it.
+	d.mu.Lock()
+	running, loaded := d.running, d.loaded
+	d.loaded = built
+	d.mu.Unlock()
+
 	// Start the first server.
-	running := d.server()
 	if running == nil {
-		d.loaded = built
 		d.launch(ctx)
 		return
 	}
 
-	// Reload the mod when it changed. A build that made the same mod, after a
-	// save outside its inputs such as a note, leaves the game alone.
-	if err == nil && built == d.loaded {
+	// Reload the mod when it changed or no longer runs. A build that made the
+	// same mod, after a save outside its inputs such as a note, leaves the game
+	// alone.
+	if err == nil && built == loaded {
 		d.out.Mark(output.Detail, "the mod did not change; the game keeps running it")
 		return
 	}
-	d.loaded = built
 	_ = running.Reload(ctx, d.project.Output())
+}
+
+// observe follows the command's events. A mod that failed no longer runs, so
+// the next build starts it again even when it made the same mod.
+func (d *development) observe(event *modcli.Event) {
+	if event.GetHost().GetFailed() == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.loaded = [sha256.Size]byte{}
 }
 
 // launch starts the server, unless the command ended during the build.
