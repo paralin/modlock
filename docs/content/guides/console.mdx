@@ -47,6 +47,10 @@ can also set a development-only or cheat-protected variable. A variable whose
 value is a vector or a color does not have a typed setter, so set it with
 `serverCommand` yourself.
 
+The server starts with `sv_cheats` off, so players cannot use `noclip` or `god`.
+Your mod can still run any cheat command through `serverCommand`. If you want
+players to have them too, set `sv_cheats` to `true`.
+
 ## Set up a mode
 
 `apply(settings)` sets several variables in order and returns the names of any

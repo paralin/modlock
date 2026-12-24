@@ -6704,9 +6704,10 @@ end
 
 -- serverCommand runs one line at the server console, as if typed there. A
 -- line that sets a variable may set a development-only or cheat-protected
--- one. A line that reaches the engine's controls for files, logging, the
--- network or the process, or stores a command to run later, is refused with
--- the name of the command.
+-- one, and a line may run a cheat command while sv_cheats is off, as it is
+-- when the server starts. A line that reaches the engine's controls for
+-- files, logging, the network or the process, or stores a command to run
+-- later, is refused with the name of the command.
 function modlock.serverCommand(command: string): boolean
 	return call("ServerCommand", "ServerCommandRequest", { command = command }) ~= nil
 end
