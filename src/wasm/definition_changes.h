@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -8,6 +9,7 @@
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/gameinterop/native_memory.h"
 #include "src/wasm/manifest.pb.h"
+#include "wasm/definition_entries.h"
 
 namespace modlock::wasm {
 
@@ -51,15 +53,6 @@ struct DefinitionText {
   std::string_view addon;
   void* (*allocate)(size_t) = gameinterop::AllocateNative;
   const char* (*intern_symbol)(const char*) = gameinterop::InternGlobalSymbol;
-};
-
-// DefinitionEntry is one entry's parsed data and the schema class that data
-// is, such as CitadelHeroData_t or CCitadelPlayerBotNPCBrainVData. The class
-// bounds every change: a field path starts at it, so a change reaches only
-// storage the data really has.
-struct DefinitionEntry {
-  unsigned char* data = nullptr;
-  std::string type;
 };
 
 // ChangeDefinition applies one definition's properties, fields, copies and

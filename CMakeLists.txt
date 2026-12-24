@@ -213,6 +213,8 @@ add_library(modlock_sdk SHARED
   src/wasm/stack_samples.cc
   src/wasm/runtime.cc
   src/wasm/definition_changes.cc
+  src/wasm/definition_entries.cc
+  src/wasm/definition_paths.cc
   src/wasm/game.cc
   src/wasm/game_services_voice.cc
   src/wasm/hero_builds.cc
@@ -666,6 +668,8 @@ if(BUILD_TESTING)
     tests/world_text_game_factory_test.cc
     src/wasm/console_lines.cc
     src/wasm/definition_changes.cc
+    src/wasm/definition_entries.cc
+    src/wasm/definition_paths.cc
     src/wasm/entity_rules.cc
     src/wasm/field_storage.cc
     src/wasm/files.cc
