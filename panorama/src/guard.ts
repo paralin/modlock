@@ -122,6 +122,7 @@ const NAMED_PART_IDS: ReadonlySet<string> = new Set([
   'minimap_persp',
   'AbilitiesContainer',
   'hudPlayerStats',
+  'hudActivePlayerStats',
   'join_team',
   'ModsContainer',
   'CitadelHudQuickbuy',
@@ -231,7 +232,12 @@ export const finders: Partial<Record<HudPart, Finder>> = {
   [HudPart.SOULS]: (hud) => ownPanel(hud, 'gold_and_ap_container'),
   [HudPart.MINIMAP]: (hud) => ownPanel(hud, 'minimap_persp'),
   [HudPart.ABILITIES]: (hud) => ownPanel(hud, 'AbilitiesContainer'),
-  [HudPart.STATS]: (hud) => ownPanel(hud, 'hudPlayerStats'),
+  // The game draws the block in hudActivePlayerStats, with the bonuses in
+  // effect, and keeps an older copy of it in hudPlayerStats collapsed.
+  [HudPart.STATS]: (hud) => [
+    ...ownPanel(hud, 'hudPlayerStats'),
+    ...ownPanel(hud, 'hudActivePlayerStats'),
+  ],
   // The corner mark sits outside the game's HUD, under the interface's root.
   [HudPart.STATUS]: (hud) => ownPanel(top(hud), 'DefaultStatus'),
   // The game fades the picker out by a class once a team is joined, so
