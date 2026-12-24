@@ -152,7 +152,8 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 | While free-for-all is on |                                                                                                                            |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | Friendly fire            | Is on for every hero.                                                                                                      |
-| Abilities, projectiles   | Treat teammates as enemies.                                                                                                |
+| Abilities, projectiles   | Treat teammates as enemies. A hero and its own summons stay on the same side.                                              |
+| Melee                    | Hurts teammates.                                                                                                           |
 | Teams                    | Players are still on teams 2 and 3, and each player's game draws teammates as allies. Requests to change team are ignored. |
 | New players              | Join the smaller team, without a team screen or a hero picker.                                                             |
 | `setFreeForAll(false)`   | Restores the stock teams, but players keep the team they are on.                                                           |

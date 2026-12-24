@@ -156,6 +156,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/frame_hook.cc
   src/gameinterop/full_updates.cc
   src/gameinterop/free_for_all_relations.cc
+  src/gameinterop/hero_pair.cc
   src/gameinterop/transmit_hook.cc
   src/gameinterop/view_origin_hook.cc
   src/gameinterop/frame_timing.cc
@@ -664,9 +665,11 @@ if(BUILD_TESTING)
     tests/modifier_states_test.cc
     tests/client_command_hook_test.cc
     tests/client_convar_queries_test.cc
+    tests/code_bytes_test.cc
     tests/native_chat_hook_test.cc
     tests/native_effect_filter_test.cc
     tests/own_shot_guard_test.cc
+    tests/hero_pair_test.cc
     tests/native_ping_filter_test.cc
     tests/net_listen_boot_test.cc
     tests/pawn_observer_ability_test.cc
