@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 
+#include "gameinterop/entities/entity_list.h"
 #include "gameinterop/finite.h"
 #include "gameinterop/live_memory.h"
 #include "gameinterop/pawn/pawn_observer_internal.h"

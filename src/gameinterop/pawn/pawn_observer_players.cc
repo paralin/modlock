@@ -1,5 +1,6 @@
 #include <cstdio>
 
+#include "gameinterop/entities/entity_list.h"
 #include "gameinterop/live_memory.h"
 #include "gameinterop/pawn/pawn_observer_internal.h"
 #include "modlock/gameinterop/native_damage.h"

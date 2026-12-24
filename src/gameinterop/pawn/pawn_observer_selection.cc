@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 
+#include "gameinterop/entities/entity_list.h"
 #include "gameinterop/live_memory.h"
 #include "gameinterop/pawn/pawn_observer_internal.h"
 #include "modlock/gameinterop/entity_abi.h"

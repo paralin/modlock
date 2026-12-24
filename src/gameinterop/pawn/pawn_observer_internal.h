@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "gameinterop/entities/entity_list.h"
 #include "modlock/gameinterop/pawn_observer.h"
 
 namespace modlock::gameinterop {
@@ -39,27 +40,6 @@ inline constexpr size_t kViewOffsetFirstFloat = 0x10;
 inline constexpr size_t kViewOffsetFloatStride = 8;
 inline constexpr size_t kViewOffsetSize =
     kViewOffsetFirstFloat + 2 * kViewOffsetFloatStride + sizeof(float);
-
-// EntityListOf reads the concrete entity list out of one live CGameEntitySystem.
-unsigned char* EntityListOf(void* entity_system);
-
-// IdentityOfIndex reproduces CEntitySystem::GetEntityIdentity(CEntityIndex)
-// (sourcesdk entity2/entitysystem.cpp): chunk-table pick plus the identity's
-// own index proof, so a stale identity slot never resolves.
-unsigned char* IdentityOfIndex(unsigned char* entity_list, uint32_t index);
-
-// IdentityOfHandle reproduces CEntitySystem::GetEntityIdentity(CEntityHandle):
-// same chunk-table pick, then GetRefEHandle proof where the stored serial is
-// corrected by EF_IS_INVALID_EHANDLE before comparison.
-unsigned char* IdentityOfHandle(unsigned char* entity_list, uint32_t handle);
-
-// InstanceOf reads the entity instance an identity points to.
-void* InstanceOf(unsigned char* identity);
-
-// EntityOfIndex and EntityOfHandle return the live entity an index or a handle
-// names, or null when there is none.
-void* EntityOfIndex(unsigned char* entity_list, uint32_t index);
-void* EntityOfHandle(unsigned char* entity_list, uint32_t handle);
 
 // AbsOriginOf follows a pawn's body component to its scene node's
 // absolute origin, or is null when the chain is incomplete.

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "gameinterop/entities/entity_list.h"
 #include "gameinterop/live_memory.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -178,16 +179,6 @@ std::expected<void*, std::string> EntitySystemFromResourceService(void* resource
   return ReadAt<void*>(resource_service, kResourceServiceEntitySystemOffset);
 }
 
-namespace {
-
-// EntityChunk returns the identities in one chunk of the entity list, or null
-// when the game has not allocated it.
-const uint8_t* EntityChunk(const void* entity_system, uint32_t chunk) {
-  return ReadAt<const uint8_t*>(entity_system, kEntityListOffset + chunk * sizeof(void*));
-}
-
-}  // namespace
-
 std::vector<void*> EntityInstances(void* entity_system) {
   // An unresolved system has no entities.
   std::vector<void*> instances;
@@ -197,7 +188,8 @@ std::vector<void*> EntityInstances(void* entity_system) {
 
   // Each chunk of the entity list holds the identities of consecutive indexes.
   for (uint32_t chunk = 0; chunk < kMaxEntityLists; ++chunk) {
-    const auto* entries = EntityChunk(entity_system, chunk);
+    const auto* entries =
+        ReadAt<const uint8_t*>(entity_system, kEntityListOffset + chunk * sizeof(void*));
     if (!entries) {
       continue;
     }
@@ -218,25 +210,7 @@ std::vector<void*> EntityInstances(void* entity_system) {
 }
 
 void* EntityInstance(void* entity_system, uint32_t handle) {
-  // A missing system or invalid handle names no entity.
-  if (!entity_system || handle == kInvalidEHandleIndex) {
-    return nullptr;
-  }
-
-  // Find the handle's chunk.
-  const uint32_t index = EntityIndexOf(handle);
-  const auto* chunk = EntityChunk(entity_system, index / kMaxEntitiesInList);
-  if (!chunk) {
-    return nullptr;
-  }
-
-  // The identity must point at a live entity holding this handle.
-  const auto* identity = chunk + (index % kMaxEntitiesInList) * kIdentitySize;
-  void* instance = ReadAt<void*>(identity, kIdentityInstanceOffset);
-  if (!instance || IdentityOf(instance) != identity || ReferenceHandleOf(instance) != handle) {
-    return nullptr;
-  }
-  return instance;
+  return entity_system ? EntityOfHandle(EntityListOf(entity_system), handle) : nullptr;
 }
 
 namespace {

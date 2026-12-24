@@ -147,6 +147,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/combat/stamina_observer.cc
   src/gameinterop/entities/entity_abi.cc
   src/gameinterop/entities/entity_dynamics.cc
+  src/gameinterop/entities/entity_list.cc
   src/gameinterop/entities/keyvalues.cc
   src/gameinterop/entities/schema.cc
   src/gameinterop/entities/world_entities.cc
