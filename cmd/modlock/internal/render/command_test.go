@@ -1,4 +1,4 @@
-package main
+package render
 
 import (
 	"testing"
@@ -11,11 +11,11 @@ import (
 // command's, and refuses flags that would do nothing.
 func TestRenderOptions(t *testing.T) {
 	// read reads the options of a command line.
-	read := func(args ...string) (options renderOptions, err error) {
-		command := studioRenderCommand(&output.Printer{})
+	read := func(args ...string) (options Options, err error) {
+		command := Command(&output.Printer{})
 		command.Action = func(c *cli.Context) error {
 			var err error
-			options, err = readRenderOptions(c)
+			options, err = readOptions(c)
 			return err
 		}
 		app := &cli.App{Name: "modlock", Commands: []*cli.Command{command}}
@@ -28,9 +28,9 @@ func TestRenderOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := defaultRenderOptions()
-	if got.turntablePitch != want.turntablePitch || got.fov != want.fov || got.margin != want.margin || got.size != want.size ||
-		got.tint != want.tint || got.width != want.width || got.height != want.height || got.dir != want.dir {
+	want := Defaults()
+	if got.TurntablePitch != want.TurntablePitch || got.Fov != want.Fov || got.Margin != want.Margin || got.Size != want.Size ||
+		got.Tint != want.Tint || got.Width != want.Width || got.Height != want.Height || got.Dir != want.Dir {
 		t.Errorf("the flags default to %+v, and a tool's render to %+v", got, want)
 	}
 
@@ -40,7 +40,7 @@ func TestRenderOptions(t *testing.T) {
 			t.Errorf("took %q", args)
 		}
 	}
-	if options, err := read("--map", "dl_a", "--width", "64"); err != nil || options.width != 64 || options.world != "dl_a" {
+	if options, err := read("--map", "dl_a", "--width", "64"); err != nil || options.Width != 64 || options.Map != "dl_a" {
 		t.Errorf("a map's flags read as %+v, %v", options, err)
 	}
 }

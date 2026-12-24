@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/game"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/panorama"
@@ -54,7 +55,7 @@ func panoramaCommand(out *output.Printer) *cli.Command {
 					if addon == "" {
 						addon = filepath.Base(dir)
 					}
-					files, err := panorama.CompileTree(addon, os.DirFS(dir), stockFiles())
+					files, err := panorama.CompileTree(addon, os.DirFS(dir), game.Stock())
 					if err != nil {
 						return err
 					}

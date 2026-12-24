@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/game"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
 )
@@ -46,7 +47,7 @@ func buildProject(ctx context.Context, out *output.Printer, opened *project.Proj
 	// record the stock images they name.
 	out.Building(opened.Dir)
 	if opened.Stock == nil {
-		opened.Stock = stockFiles()
+		opened.Stock = game.Stock()
 	}
 	err := opened.Build(ctx, os.Stderr, mode)
 	out.Built(opened.Dir, err)

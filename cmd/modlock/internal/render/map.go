@@ -1,13 +1,15 @@
-package main
+package render
 
 import (
 	"bufio"
+	"context"
 	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/pkg/errors"
 )
@@ -15,6 +17,55 @@ import (
 // defaultMapFov is the field of view of a pose that names none, the game's
 // own default.
 const defaultMapFov = 90
+
+// maxPictureSide is the longest side a map's picture may have, which every
+// GPU that runs the game can draw.
+const maxPictureSide = 8192
+
+// listMap opens the game's assets, with a loose map's archive over them, and
+// lists a shot of the map from each pose.
+func listMap(ctx context.Context, out *output.Printer, options Options) (*job, error) {
+	// Refuse to draw both.
+	if len(options.Models) != 0 {
+		return nil, errors.New("name either models or a --map, not both")
+	}
+
+	// Read the poses and the pictures' size.
+	poses, err := mapPoses(options.Poses, options.PosesFile)
+	if err != nil {
+		return nil, err
+	}
+	width, height := options.Width, options.Height
+	if min(width, height) < 1 || max(width, height) > maxPictureSide {
+		return nil, errors.Errorf("a picture's sides must be from 1 to %d pixels", maxPictureSide)
+	}
+
+	// Open the archives and find the map's world.
+	work, err := openJob(ctx, out, mapArchives(options.Map)...)
+	if err != nil {
+		return nil, err
+	}
+	name, world, err := findWorld(work.assets, options.Map)
+	if err != nil {
+		return nil, err
+	}
+
+	// List a shot of the world at each pose.
+	for _, pose := range poses {
+		work.add(&studio.Shot{Subject: &studio.Shot_Map{Map: &studio.MapShot{
+			World:    world,
+			Position: pose.position[:],
+			Pitch:    pose.pitch,
+			Yaw:      pose.yaw,
+			Roll:     pose.roll,
+			Fov:      verticalFov(pose.fov),
+			Width:    uint32(width),
+			Height:   uint32(height),
+			Exposure: float32(options.Exposure),
+		}}}, Picture{filepath.Join(options.Dir, pose.name+".png"), name + " " + pose.name})
+	}
+	return work, nil
+}
 
 // mapPose is one named camera in a map: a position in units and Source
 // angles in degrees, with the field of view as the game counts it.
@@ -174,26 +225,4 @@ func findWorld(assets *studio.Assets, given string) (string, string, error) {
 		return "", "", errors.Errorf("%s holds %d maps, none named %s", given, len(worlds), name)
 	}
 	return strings.TrimSuffix(strings.TrimPrefix(worlds[0], "maps/"), "/world.vwrld_c"), worlds[0], nil
-}
-
-// mapShots lists a shot of the world at each pose, and the picture each saves
-// in dir as NAME.png.
-func mapShots(name, world string, poses []mapPose, dir string, width, height uint32, exposure float32) ([]*studio.Shot, []renderOutput) {
-	var shots []*studio.Shot
-	var outputs []renderOutput
-	for _, pose := range poses {
-		shots = append(shots, &studio.Shot{Subject: &studio.Shot_Map{Map: &studio.MapShot{
-			World:    world,
-			Position: pose.position[:],
-			Pitch:    pose.pitch,
-			Yaw:      pose.yaw,
-			Roll:     pose.roll,
-			Fov:      verticalFov(pose.fov),
-			Width:    width,
-			Height:   height,
-			Exposure: exposure,
-		}}})
-		outputs = append(outputs, renderOutput{filepath.Join(dir, pose.name+".png"), name + " " + pose.name})
-	}
-	return shots, outputs
 }

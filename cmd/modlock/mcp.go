@@ -8,7 +8,9 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/game"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/render"
 	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/mcp"
 	"github.com/paralin/modlock/mcp/devtools"
@@ -43,10 +45,10 @@ func mcpCommand() *cli.Command {
 			tools := devtools.New(devtools.Config{
 				Project: c.Args().First(),
 				Port:    c.Uint("port"),
-				Stock:   stockFiles(),
+				Stock:   game.Stock(),
 				Start:   startTools,
 				Starter: func() (vconsole.Starter, error) { return session.FindSteam() },
-				Game:    citadelDir,
+				Game:    game.Archives,
 				Render:  renderTools,
 			})
 			defer tools.Close()
@@ -106,20 +108,20 @@ func startTools(ctx context.Context, start devtools.Start) (*devtools.Started, e
 // does, and reports its progress on standard error.
 func renderTools(ctx context.Context, job devtools.Render, most int) ([]devtools.Picture, error) {
 	// Take the command's defaults for what the job leaves out.
-	options := defaultRenderOptions()
-	options.targets, options.views, options.turntable = job.Models, job.Views, job.Turntable
-	options.world, options.poses = job.Map, job.Poses
-	options.size = cmp.Or(job.Size, options.size)
-	options.tint = cmp.Or(job.Tint, options.tint)
-	options.width = cmp.Or(job.Width, options.width)
-	options.height = cmp.Or(job.Height, options.height)
-	options.dir, options.most = job.Out, most
+	options := render.Defaults()
+	options.Models, options.Views, options.Turntable = job.Models, job.Views, job.Turntable
+	options.Map, options.Poses = job.Map, job.Poses
+	options.Size = cmp.Or(job.Size, options.Size)
+	options.Tint = cmp.Or(job.Tint, options.Tint)
+	options.Width = cmp.Or(job.Width, options.Width)
+	options.Height = cmp.Or(job.Height, options.Height)
+	options.Dir, options.Most = job.Out, most
 
 	// Draw them.
 	var pictures []devtools.Picture
-	_, err := render(ctx, &output.Printer{Version: Version}, options, func(drawn renderOutput, result *studio.ShotResult) {
+	_, err := render.Run(ctx, &output.Printer{Version: Version}, options, func(drawn render.Picture, result *studio.ShotResult) {
 		pictures = append(pictures, devtools.Picture{
-			File: drawn.file, Subject: drawn.subject, Missing: result.GetMissing(), Error: result.GetError(),
+			File: drawn.File, Subject: drawn.Subject, Missing: result.GetMissing(), Error: result.GetError(),
 		})
 	})
 	if err != nil {
