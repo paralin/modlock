@@ -1,9 +1,15 @@
 import { expect, test } from 'bun:test'
 
 import {
+  AliveResponse,
   EntityOptions,
+  EntityRequest,
   EntityResponse,
+  PickupResponse,
+  SetEntityHiddenRequest,
 } from '../../src/wasm/entities/entities.pb.js'
+import { NpcResponse } from '../../src/wasm/npcs/npcs.pb.js'
+import { ObjectResponse } from '../../src/wasm/objects/objects.pb.js'
 import {
   PawnResponse,
   PawnsResponse,
@@ -14,7 +20,7 @@ import { TraceResult } from '../../src/wasm/combat/combat.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 import { CCitadel_BreakableProp, create } from '../src/entities.js'
 import * as generated from '../src/host.gen.js'
-import { type Pawn, Player } from '../src/host.gen.js'
+import { Entity, type Pawn, Player, WorldObject } from '../src/host.gen.js'
 import { bind, call, callKeep, deliver } from '../src/host.js'
 import * as modlock from '../src/index.js'
 import { onFrame } from '../src/index.js'
@@ -173,6 +179,19 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(two.pawn()?.health).toBe(200)
     expect(methods()).toEqual(['Log', 'CenterText', 'BlockInput'])
 
+    // A text or model is no player's hero, so moving one keeps them too.
+    const sign = new WorldObject(50)
+    sign.move({ x: 1, y: 2, z: 3 })
+    sign.remove()
+    expect(one.pawn()).toBe(first)
+    expect(methods()).toEqual(['MoveEntity', 'RemoveEntity'])
+
+    // Any other entity may be a hero, so moving it drops the reads.
+    new Entity(11).move(undefined, undefined, { x: 0, y: 0, z: 9 })
+    expect(one.pawn()).toBe(first)
+    expect(two.pawn()?.health).toBe(200)
+    expect(methods()).toEqual(['MoveEntity', 'Pawn', 'Pawns'])
+
     // A call that may write drops the reads; unchanged bytes keep their Pawn,
     // and changed ones decode anew.
     health.set(2, 150)
@@ -223,6 +242,88 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(methods()).toEqual(['Pawn', 'Pawn'])
   })
   setPawnCache(true)
+})
+
+test('one set of methods serves every kind the mod places', () => {
+  // The stand-in host makes a new entity for each creation and answers the
+  // rest as done.
+  let next = 100
+  bind((bytes) => {
+    const c = Call.fromBinary(bytes)
+    sent.push({
+      method: c.method ?? '',
+      request: c.request ?? new Uint8Array(),
+    })
+    switch (c.method) {
+      case 'CreateEntity':
+        return Reply.toBinary({
+          response: EntityResponse.toBinary({ entity: next++ }),
+        })
+      case 'CreateText':
+        return Reply.toBinary({
+          response: ObjectResponse.toBinary({ object: next++ }),
+        })
+      case 'SpawnNpc':
+        return Reply.toBinary({
+          response: NpcResponse.toBinary({ npc: next++ }),
+        })
+      case 'CreatePickup':
+        return Reply.toBinary({
+          response: PickupResponse.toBinary({ pickup: next++ }),
+        })
+      case 'RemoveEntity':
+        return Reply.toBinary({
+          response: AliveResponse.toBinary({ alive: true }),
+        })
+    }
+    return Reply.toBinary({})
+  })
+
+  // Each creation call returns its kind, and every kind is an Entity.
+  const position = { x: 0, y: 0, z: 0 }
+  const placed: (Entity | undefined)[] = [
+    modlock.createEntity({
+      designerName: 'prop_dynamic',
+      subclass: '',
+      team: 0,
+      position,
+    }),
+    modlock.createText({ text: 'one', position }),
+    modlock.spawnNpc({
+      className: 'npc_trooper',
+      unit: 'trooper_melee',
+      team: 4,
+      position,
+    }),
+    modlock.createPickup('urn', position),
+  ]
+  expect(placed.every((each) => each instanceof Entity)).toBe(true)
+  expect(placed.map((each) => each?.entity)).toEqual([100, 101, 102, 103])
+  expect((placed[1] as WorldObject).id).toBe(101)
+
+  // The shared methods name every kind by its handle.
+  for (const each of placed) {
+    sent.length = 0
+    expect(each?.move(position)).toBe(true)
+    expect(each?.setHidden(Player.of(3), true)).toBe(true)
+    expect(each?.showOnlyTo([3])).toBe(true)
+    expect(each?.showToAll()).toBe(true)
+    expect(each?.remove()).toBe(true)
+    expect(sent.map((c) => c.method)).toEqual([
+      'MoveEntity',
+      'SetEntityHidden',
+      'ShowEntityOnlyTo',
+      'ShowEntityToAll',
+      'RemoveEntity',
+    ])
+    const named = sent.map((c) => EntityRequest.fromBinary(c.request).entity)
+    expect(new Set(named)).toEqual(new Set([each?.entity]))
+    expect(SetEntityHiddenRequest.fromBinary(sent[1]!.request)).toEqual({
+      entity: each!.entity,
+      player: 3,
+      hidden: true,
+    })
+  }
 })
 
 test('every generated constructor is reachable from the package root', () => {

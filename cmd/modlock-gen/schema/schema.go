@@ -130,11 +130,14 @@ func Resolve(set *descriptorpb.FileDescriptorSet) (*Schema, error) {
 	byHand := map[string][]*Message{}
 	var called []*Message
 	for _, m := range host.methods {
+		if m.Deprecated {
+			continue
+		}
 		if m.Call.GetByHand() {
 			byHand[m.Name] = []*Message{m.Request, m.Response}
 			continue
 		}
-		c, err := newCall(m)
+		c, err := newCall(s.Classes, m)
 		if err != nil {
 			return nil, err
 		}

@@ -134,10 +134,12 @@ modlock.{{.Name}} = {
 {{end}}
 
 {{- define "class"}}{{comment "--" .Doc}}export type {{.Name}} = {
-{{comment "\t--" .KeyDoc}}	{{.Key}}: number,
-{{range .Calls}}{{comment "\t--" (.DocAs .Label)}}	{{.Label}}: ({{params .}}) -> {{(result .).Type}},
+{{comment "\t--" .Keyed.KeyDoc}}	{{.Keyed.Key}}: number,
+{{if .Alias}}{{comment "\t--" (printf "%s is another name of %s. Deprecated: use %s." .Alias .Keyed.Key .Keyed.Key)}}	{{.Alias}}: number,
+{{end}}{{if .Parent}}{{range .Parent.Calls}}{{comment "\t--" (.DocAs .Label)}}	{{.Label}}: ({{params .}}) -> {{(result .).Type}},
+{{end}}{{end}}{{range .Calls}}{{comment "\t--" (.DocAs .Label)}}	{{.Label}}: ({{params .}}) -> {{(result .).Type}},
 {{end}}{{methods .}}}
-local {{.Name}} = {}
+local {{.Name}} = {{if .Parent}}setmetatable({}, {{.Parent.Name}}) :: any{{else}}{}{{end}}
 {{.Name}}.__index = {{.Name}}
 
 {{if .Interned}}{{$table := print (lower .Name) "Objects"}}-- {{$table}} holds the {{.Name}} of each {{.Key}} that {{.Name}}.new made.
@@ -160,9 +162,9 @@ function {{.Name}}.release({{.Key}}: number)
 	{{$table}}[{{.Key}}] = nil
 end
 
-{{else}}-- new returns the {{.Name}} with {{.Key}}.
-function {{.Name}}.new({{.Key}}: number): {{.Name}}
-	return setmetatable({ {{.Key}} = {{.Key}} }, {{.Name}}) :: any
+{{else}}-- new returns the {{.Name}} with {{.Keyed.Key}}.
+function {{.Name}}.new({{.Keyed.Key}}: number): {{.Name}}
+	return setmetatable({ {{.Keyed.Key}} = {{.Keyed.Key}}{{if .Alias}}, {{.Alias}} = {{.Keyed.Key}}{{end}} }, {{.Name}}) :: any
 end
 
 {{end}}{{range .Calls}}{{template "call" .}}{{end}}modlock.{{.Name}} = {{.Name}}
@@ -175,7 +177,7 @@ end
 	if response == nil then
 		return {{$result.Failure}}
 	end
-	return response{{if not .ReturnsResponse}}{{index .Result}}{{end}}
+	return {{read .}}
 {{end}}end
 
 {{end}}

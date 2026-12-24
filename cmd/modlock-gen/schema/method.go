@@ -19,6 +19,9 @@ type Method struct {
 	// ReadOnly marks a method that changes nothing in the game, so a reader may
 	// keep what it read before it.
 	ReadOnly bool
+	// Deprecated marks a method the host still answers for older mods, which the
+	// libraries no longer call.
+	Deprecated bool
 	// Call describes a Host method, or is nil for a Mod method.
 	Call *sdk.Call
 	// Event describes a Mod method, or is nil for a Host method.

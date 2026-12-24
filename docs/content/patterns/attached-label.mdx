@@ -10,33 +10,33 @@ description: Parent a point_worldtext entity to a pawn and resend its text or au
 
 <Only lang="ts">
 
-- `createEntity(options: EntityOptions): number | undefined`
+- `createEntity(options: EntityOptions): Entity | undefined`
 - `fireInput(entity: number, input: string, value?: EntityValue, activator?: number): boolean`
-- `removeEntity(entity: number): boolean`
+- `entity.remove(): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `modlock.createEntity(options: EntityOptions): number?`
+- `modlock.createEntity(options: EntityOptions): Entity?`
 - `modlock.fireInput(entity: number, input: string, value: EntityValue?, activator: number?): boolean`
-- `modlock.removeEntity(entity: number): boolean`
+- `entity:remove(): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `modlock.create_entity(options: EntityOptions) -> int | None`
+- `modlock.create_entity(options: EntityOptions) -> Entity | None`
 - `modlock.fire_input(entity: int, input: str, value: EntityValue | None = None, activator: int | None = None) -> bool`
-- `modlock.remove_entity(entity: int) -> bool`
+- `entity.remove() -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `mod.CreateEntity(options *EntityOptions) (uint32, error)`
+- `mod.CreateEntity(options *EntityOptions) (Entity, error)`
 - `mod.FireInput(entity uint32, input string, value any, activator *uint32) (bool, error)`
-- `mod.RemoveEntity(entity uint32) (bool, error)`
+- `entity.Remove() (bool, error)`
 
 </Only>
 
@@ -46,43 +46,43 @@ Parenting makes the label follow client-side prediction smoothly without telepor
 
 <Only lang="ts">
 
-- `showEntityOnlyTo(entity: number, players?: readonly number[]): boolean`
-- `showEntityToAll(entity: number): boolean`
+- `entity.showOnlyTo(players?: readonly number[]): boolean`
+- `entity.showToAll(): boolean`
 
 </Only>
 
 <Only lang="luau">
 
-- `modlock.showEntityOnlyTo(entity: number, players: { number }?): boolean`
-- `modlock.showEntityToAll(entity: number): boolean`
+- `entity:showOnlyTo(players: { number }?): boolean`
+- `entity:showToAll(): boolean`
 
 </Only>
 
 <Only lang="python">
 
-- `modlock.show_entity_only_to(entity: int, players: list[int] | None = None) -> bool`
-- `modlock.show_entity_to_all(entity: int) -> bool`
+- `entity.show_only_to(players: list[int] | None = None) -> bool`
+- `entity.show_to_all() -> bool`
 
 </Only>
 
 <Only lang="go">
 
-- `mod.ShowEntityOnlyTo(entity uint32, players []int32) error`
-- `mod.ShowEntityToAll(entity uint32) error`
+- `entity.ShowOnlyTo(players []int32) error`
+- `entity.ShowToAll() error`
 
 </Only>
 
-Scope a label to specific slots right after creation, or call `showEntityToAll` when everyone should see it.
+Scope a label to specific slots right after creation, or call `showToAll` when everyone should see it.
 
 </div>
 
 <Samples>
 
 ```ts
-import { createEntity, fireInput, removeEntity, showEntityOnlyTo, type Pawn } from 'modlock'
+import { createEntity, fireInput, type Entity, type Pawn } from 'modlock'
 
 interface Label {
-  entity: number
+  entity: Entity
   pawn: number
   text: string
 }
@@ -92,7 +92,7 @@ const labels = new Map<number, Label>()
 export function updateLabel(slot: number, pawn: Pawn, text: string, viewers?: number[]): void {
   let label = labels.get(slot)
   if (label && label.pawn !== pawn.entity) {
-    removeEntity(label.entity)
+    label.entity.remove()
     labels.delete(slot)
     label = undefined
   }
@@ -116,15 +116,15 @@ export function updateLabel(slot: number, pawn: Pawn, text: string, viewers?: nu
       ],
     })
     if (entity === undefined) return
-    fireInput(entity, 'SetMessage', { text })
-    fireInput(entity, 'SetParent', { text: '!activator' }, pawn.entity)
+    fireInput(entity.entity, 'SetMessage', { text })
+    fireInput(entity.entity, 'SetParent', { text: '!activator' }, pawn.entity)
     // SetLocalOrigin prevents drift if the pawn moved before SetParent ran.
-    fireInput(entity, 'SetLocalOrigin', { vector: { x: 0, y: 0, z: height } })
-    if (viewers) showEntityOnlyTo(entity, viewers)
+    fireInput(entity.entity, 'SetLocalOrigin', { vector: { x: 0, y: 0, z: height } })
+    if (viewers) entity.showOnlyTo(viewers)
     label = { entity, pawn: pawn.entity, text }
     labels.set(slot, label)
   } else if (label.text !== text) {
-    if (fireInput(label.entity, 'SetMessage', { text })) {
+    if (fireInput(label.entity.entity, 'SetMessage', { text })) {
       label.text = text
     }
   }
@@ -135,7 +135,7 @@ export function updateLabel(slot: number, pawn: Pawn, text: string, viewers?: nu
 local modlock = require("@modlock")
 
 type Label = {
-    entity: number,
+    entity: modlock.Entity,
     pawn: number,
     text: string,
 }
@@ -145,7 +145,7 @@ local labels: { [number]: Label } = {}
 local function updateLabel(slot: number, pawn: modlock.Pawn, text: string, viewers: { number }?)
     local label = labels[slot]
     if label and label.pawn ~= pawn.entity then
-        modlock.removeEntity(label.entity)
+        label.entity:remove()
         labels[slot] = nil
         label = nil
     end
@@ -171,16 +171,16 @@ local function updateLabel(slot: number, pawn: modlock.Pawn, text: string, viewe
         if not entity then
             return
         end
-        modlock.fireInput(entity, "SetMessage", { text = text })
-        modlock.fireInput(entity, "SetParent", { text = "!activator" }, pawn.entity)
+        modlock.fireInput(entity.entity, "SetMessage", { text = text })
+        modlock.fireInput(entity.entity, "SetParent", { text = "!activator" }, pawn.entity)
         -- SetLocalOrigin prevents drift if the pawn moved before SetParent ran.
-        modlock.fireInput(entity, "SetLocalOrigin", { vector = { x = 0, y = 0, z = height } })
+        modlock.fireInput(entity.entity, "SetLocalOrigin", { vector = { x = 0, y = 0, z = height } })
         if viewers then
-            modlock.showEntityOnlyTo(entity, viewers)
+            entity:showOnlyTo(viewers)
         end
         labels[slot] = { entity = entity, pawn = pawn.entity, text = text }
     elseif label.text ~= text then
-        if modlock.fireInput(label.entity, "SetMessage", { text = text }) then
+        if modlock.fireInput(label.entity.entity, "SetMessage", { text = text }) then
             label.text = text
         end
     end
@@ -196,7 +196,7 @@ import modlock
 
 @dataclasses.dataclass
 class Label:
-    entity: int
+    entity: modlock.Entity
     pawn: int
     text: str
 
@@ -207,7 +207,7 @@ labels: dict[int, Label] = {}
 def update_label(slot: int, pawn: modlock.Pawn, text: str, viewers: list[int] | None = None) -> None:
     label = labels.get(slot)
     if label is not None and label.pawn != pawn.entity:
-        modlock.remove_entity(label.entity)
+        label.entity.remove()
         del labels[slot]
         label = None
     if label is None:
@@ -233,15 +233,15 @@ def update_label(slot: int, pawn: modlock.Pawn, text: str, viewers: list[int] | 
         )
         if entity is None:
             return
-        modlock.fire_input(entity, "SetMessage", modlock.EntityValue(text=text))
-        modlock.fire_input(entity, "SetParent", modlock.EntityValue(text="!activator"), pawn.entity)
+        modlock.fire_input(entity.entity, "SetMessage", modlock.EntityValue(text=text))
+        modlock.fire_input(entity.entity, "SetParent", modlock.EntityValue(text="!activator"), pawn.entity)
         # SetLocalOrigin prevents drift if the pawn moved before SetParent ran.
-        modlock.fire_input(entity, "SetLocalOrigin", modlock.EntityValue(vector=modlock.Vector(z=height)))
+        modlock.fire_input(entity.entity, "SetLocalOrigin", modlock.EntityValue(vector=modlock.Vector(z=height)))
         if viewers is not None:
-            modlock.show_entity_only_to(entity, viewers)
+            entity.show_only_to(viewers)
         labels[slot] = Label(entity=entity, pawn=pawn.entity, text=text)
     elif label.text != text:
-        if modlock.fire_input(label.entity, "SetMessage", modlock.EntityValue(text=text)):
+        if modlock.fire_input(label.entity.entity, "SetMessage", modlock.EntityValue(text=text)):
             label.text = text
 ```
 
@@ -254,7 +254,7 @@ import (
 )
 
 type label struct {
-    entity uint32
+    entity mod.Entity
     pawn   uint32
     text   string
 }
@@ -264,7 +264,7 @@ var labels = map[int32]*label{}
 func updateLabel(slot int32, pawn *mod.Pawn, text string, viewers []int32) {
     l := labels[slot]
     if l != nil && l.pawn != pawn.GetEntity() {
-        _, _ = mod.RemoveEntity(l.entity)
+        _, _ = l.entity.Remove()
         delete(labels, slot)
         l = nil
     }
@@ -292,16 +292,16 @@ func updateLabel(slot int32, pawn *mod.Pawn, text string, viewers []int32) {
             return
         }
         activator := pawn.GetEntity()
-        _, _ = mod.FireInput(entity, "SetMessage", text, nil)
-        _, _ = mod.FireInput(entity, "SetParent", "!activator", &activator)
+        _, _ = mod.FireInput(entity.Handle, "SetMessage", text, nil)
+        _, _ = mod.FireInput(entity.Handle, "SetParent", "!activator", &activator)
         // SetLocalOrigin prevents drift if the pawn moved before SetParent ran.
-        _, _ = mod.FireInput(entity, "SetLocalOrigin", &mod.Vector{Z: height}, nil)
+        _, _ = mod.FireInput(entity.Handle, "SetLocalOrigin", &mod.Vector{Z: height}, nil)
         if viewers != nil {
-            _ = mod.ShowEntityOnlyTo(entity, viewers)
+            _ = entity.ShowOnlyTo(viewers)
         }
         labels[slot] = &label{entity: entity, pawn: activator, text: text}
     } else if l.text != text {
-        if ok, err := mod.FireInput(l.entity, "SetMessage", text, nil); err == nil && ok {
+        if ok, err := mod.FireInput(l.entity.Handle, "SetMessage", text, nil); err == nil && ok {
             l.text = text
         }
     }
@@ -313,5 +313,5 @@ func updateLabel(slot int32, pawn *mod.Pawn, text string, viewers []int32) {
 </div>
 
 - World text lies flat unless `roll` is `90`. Read the pawn's position fresh after any same-frame teleport before spawning the label.
-- Clear `labels` without calling `removeEntity` inside `onWorld`, and remove the entity when a player leaves.
+- Clear `labels` without calling `remove` inside `onWorld`, and remove the entity when a player leaves.
 - See [Entities](/guides/entities#create-entities-and-send-inputs) for spawn keys and entity input types.

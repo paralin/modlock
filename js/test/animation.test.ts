@@ -4,6 +4,7 @@ import {
 } from '../../src/wasm/entities/entities.pb.js'
 import { expect, test } from 'bun:test'
 import { animationTrack, playModelAnimation } from '../src/animation.js'
+import { WorldObject } from '../src/host.gen.js'
 import { bind } from '../src/host.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
 test('custom motion holds endpoints and eases through asymmetric keys', () => {
@@ -25,6 +26,7 @@ test('custom motion holds endpoints and eases through asymmetric keys', () => {
 })
 test('a model plays a custom sequence only while live', () => {
   const calls: string[] = []
+  let alive = true
   bind((bytes) => {
     const call = Call.fromBinary(bytes)
     calls.push(call.method ?? '')
@@ -33,9 +35,12 @@ test('a model plays a custom sequence only while live', () => {
     )
     expect(request.input).toBe('SetAnimationLooping')
     expect(request.entity).toBe(7)
-    return Reply.toBinary({ response: AliveResponse.toBinary({ alive: true }) })
+    return Reply.toBinary({ response: AliveResponse.toBinary({ alive }) })
   })
-  expect(playModelAnimation({ entity: () => undefined }, 'helm')).toBe(false)
-  expect(playModelAnimation({ entity: () => 7 }, 'helm', 'loop')).toBe(true)
-  expect(calls).toEqual(['FireInput'])
+  const model = new WorldObject(7)
+  expect(playModelAnimation(model, ' ', 'loop')).toBe(false)
+  expect(playModelAnimation(model, 'helm', 'loop')).toBe(true)
+  alive = false
+  expect(playModelAnimation(model, 'helm', 'loop')).toBe(false)
+  expect(calls).toEqual(['FireInput', 'FireInput'])
 })

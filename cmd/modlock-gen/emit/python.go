@@ -147,7 +147,11 @@ func (w *python) request(c *schema.Call) string {
 	// Name the receiver and each argument.
 	var members []string
 	if c.Receiver != nil {
-		members = append(members, fmt.Sprintf("%q: self", c.Receiver.Name))
+		self := "self"
+		if c.Receiver.Class == nil {
+			self += "." + c.Class.Keyed().Key
+		}
+		members = append(members, fmt.Sprintf("%q: %s", c.Receiver.Name, self))
 	}
 	for _, p := range c.Params {
 		name := w.Name(p.Name())
@@ -170,14 +174,19 @@ func (w *python) class(m *schema.Message) string {
 
 // read returns the expression that reads c's result from response.
 func (w *python) read(c *schema.Call) string {
+	// Return the whole union response, or unwrap and wrap one field.
 	if c.ReturnsResponse() {
 		return "response"
 	}
 	name := w.Name(c.Result.Name)
+	value := fmt.Sprintf("response[%q]", name)
 	if w.class(c.Response) != w.Nil {
-		return "response." + name
+		value = "response." + name
 	}
-	return fmt.Sprintf("response[%q]", name)
+	if c.Result.Class != nil && len(c.Response.Fields) == 1 && c.Response.Fields[0].Class == nil {
+		return c.Result.Class.Name + "(" + value + ")"
+	}
+	return value
 }
 
 // descriptor returns the arguments of the wire.Field that describes f to the
@@ -209,7 +218,7 @@ func (w *python) descriptor(f *schema.Field) (string, error) {
 		args = append(args, "enum=_"+f.Enum.Name)
 	}
 	if f.Class != nil {
-		args = append(args, fmt.Sprintf("cls=%s, key=%q", f.Class.Name, f.Class.Key))
+		args = append(args, fmt.Sprintf("cls=%s, key=%q", f.Class.Name, f.Class.Keyed().Key))
 	}
 	if f.IsHero() {
 		args = append(args, "resolve=_hero_name")

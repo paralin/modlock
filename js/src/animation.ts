@@ -1,24 +1,20 @@
 // Model sequences run in the engine. Scalar tracks let a mod animate local
 // offsets from the same clock or control value for every part of a rig.
-import { fireInput, type WorldObject } from './host.gen.js'
+import { fireInput, type Entity } from './host.gen.js'
 
 /** Play a named sequence embedded in a stock or custom compiled model.
  * Call once on entry to a pose. Success means the entity accepted the
  * input, not that its model contains the sequence. */
 export function playModelAnimation(
-  model: Pick<WorldObject, 'entity'>,
+  model: Pick<Entity, 'entity'>,
   sequence: string,
   mode: 'once' | 'loop' = 'once',
 ): boolean {
   if (!sequence.trim()) return false
-  const handle = model.entity()
-  return (
-    handle !== undefined &&
-    fireInput(
-      handle,
-      mode === 'loop' ? 'SetAnimationLooping' : 'SetAnimationNotLooping',
-      { text: sequence },
-    )
+  return fireInput(
+    model.entity,
+    mode === 'loop' ? 'SetAnimationLooping' : 'SetAnimationNotLooping',
+    { text: sequence },
   )
 }
 

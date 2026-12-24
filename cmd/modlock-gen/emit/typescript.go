@@ -101,14 +101,15 @@ func (w *typeScript) params(c *schema.Call) string {
 // response.
 func (w *typeScript) send(c *schema.Call) (string, error) {
 	request, err := w.request(c)
-	function := "call"
 	switch {
 	case c.ReadOnly:
-		function = "callRead"
+		return fmt.Sprintf("callRead('%s', %s)", c.Name, request), err
 	case c.Call.GetKeepsPawns():
-		function = "callKeep"
+		return fmt.Sprintf("callKeep('%s', %s)", c.Name, request), err
+	case c.Class != nil && c.Class.Extended:
+		return fmt.Sprintf("call('%s', %s, this.keepsPawns())", c.Name, request), err
 	}
-	return fmt.Sprintf("%s('%s', %s)", function, c.Name, request), err
+	return fmt.Sprintf("call('%s', %s)", c.Name, request), err
 }
 
 // request returns the expression that encodes c's request.
@@ -131,7 +132,7 @@ func (w *typeScript) request(c *schema.Call) (string, error) {
 	// Join the receiver and the arguments as one literal.
 	var members []string
 	if c.Receiver != nil {
-		members = append(members, lang.LowerCamel(c.Receiver.Name)+": this."+c.Class.Key)
+		members = append(members, lang.LowerCamel(c.Receiver.Name)+": this."+c.Class.Keyed().Key)
 	}
 	if c.Options {
 		members = append(members, "...to"+m.Name+"(options)")
@@ -187,7 +188,7 @@ func converts(m *schema.Message) bool {
 func (w *typeScript) encode(f *schema.Field, value string) string {
 	switch {
 	case f.Class != nil:
-		return value + "." + f.Class.Key
+		return value + "." + f.Class.Keyed().Key
 	case f.Enum != nil:
 		return fmt.Sprintf("%sValues[%s]", lang.LowerCamel(f.Enum.Name), value)
 	case f.Message != nil && f.Message.Mapped() == "" && converts(f.Message):

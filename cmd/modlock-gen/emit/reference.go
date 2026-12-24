@@ -11,14 +11,16 @@ import (
 
 // referenceNames are the types the reference describes, in page order.
 var referenceNames = strings.Fields(`Vector Angles Lane Pawn PlayerScore BotOptions Ability AbilityOptions
-	CameraOptions CameraParam SoundOptions CueRule WorldObject TextOptions TextAlign TextVerticalAlign
+	CameraOptions CameraParam SoundOptions CueRule Entity WorldObject TextOptions TextAlign TextVerticalAlign
 	ModelOptions ParticleOptions ParticlePoint ParticleAnchor FogOptions PrecacheOptions EntityClassName
 	FieldType FieldValue`)
 
 // referenceNotes are the sentences that open a type's entry.
 var referenceNotes = map[string]string{
-	"Vector": "Positions use game units.",
-	"Angles": "Pitch, yaw and roll are in degrees.",
+	"Vector":      "Positions use game units.",
+	"Angles":      "Pitch, yaw and roll are in degrees.",
+	"Entity":      "[The world](/guides/world#entities) lists its methods.",
+	"WorldObject": "A `WorldObject` is an [Entity](#entity). This older name of its handle is deprecated.",
 }
 
 // referenceEntry is one type of the reference.
@@ -58,11 +60,15 @@ func WriteReference(s *schema.Schema) ([]byte, error) {
 // reference returns the declarations of the type s names name in each language, or
 // nil when it has none.
 func reference(s *schema.Schema, name string) []referenceLanguage {
-	// A class shows its key.
+	// A class shows its key, or its deprecated alias when it extends a parent.
 	if i := slices.IndexFunc(s.Classes, func(c *schema.Class) bool { return c.Name == name }); i >= 0 {
 		c := s.Classes[i]
-		return referenceLanguages([]string{"readonly " + c.Key + ": number"}, []string{c.Key + ": number"},
-			[]string{c.Key + ": int"}, []string{c.GoKey + " " + c.GoType})
+		key, goKey, goType := c.Key, c.GoKey, c.GoType
+		if c.Parent != nil && c.Alias != "" {
+			key, goKey, goType = c.Alias, c.GoAlias, c.Keyed().GoType
+		}
+		return referenceLanguages([]string{"readonly " + key + ": number"}, []string{key + ": number"},
+			[]string{key + ": int"}, []string{goKey + " " + goType})
 	}
 
 	// An enum shows its values.

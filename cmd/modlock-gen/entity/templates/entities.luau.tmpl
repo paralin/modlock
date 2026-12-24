@@ -269,7 +269,7 @@ function entities.create(designerName: DesignerName, options: Spawn<any>): any
 			table.insert(keyValues, encoded)
 		end
 	end
-	local handle = modlock.createEntity({
+	local created = modlock.createEntity({
 		designerName = designerName,
 		subclass = options.subclass or subclass or "",
 		team = options.team or 0,
@@ -279,7 +279,7 @@ function entities.create(designerName: DesignerName, options: Spawn<any>): any
 		keyValues = keyValues,
 		fields = options.fields,
 	})
-	return if handle == nil then nil else new(className, handle)
+	return if created == nil then nil else new(className, created.entity)
 end
 
 return entities

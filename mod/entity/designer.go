@@ -34,8 +34,8 @@ func (d Designer[E, K]) Create(options *mod.EntityOptions, keys *K) (E, error) {
 		request.Subclass = d.Subclass
 	}
 	request.KeyValues = append(request.KeyValues, keyValues(keys)...)
-	handle, err := mod.CreateEntity(request)
-	return E(CEntityInstance{Handle: handle}), err
+	created, err := mod.CreateEntity(request)
+	return E(CEntityInstance{Handle: created.Handle}), err
 }
 
 // keyValues returns the key values a key value struct sets.

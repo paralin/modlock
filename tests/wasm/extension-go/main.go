@@ -53,7 +53,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		return nil, mod.ShowEntityOnlyTo(0, []int32{int32(slot)})
+		return nil, mod.Entity{}.ShowOnlyTo([]int32{int32(slot)})
 	})
 	mod.Serve("probe", func(string, []byte) ([]byte, error) {
 		call, err := (&wasm.Call{Method: "NoSuchMethod"}).MarshalVT()

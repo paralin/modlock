@@ -244,10 +244,8 @@ func goDecode(c *schema.Call) string {
 	// Present a class or a union as the library does.
 	value := "response.Get" + lang.Camel(f.Name) + "()"
 	switch {
-	case f.Class != nil && f.Class.Interned:
-		return f.Class.Name + "Of(" + value + ")"
 	case f.Class != nil:
-		return fmt.Sprintf("%s{%s: %s}", f.Class.Name, f.Class.GoKey, value)
+		return goMake(f.Class, value)
 	case f.IsUnion():
 		return "from" + f.Message.Name + "(" + value + ")"
 	case f.Optional && f.Message == nil:
@@ -324,5 +322,21 @@ func goKey(c *schema.Class, v string) string {
 	if c.Interned {
 		return v + "." + c.GoKey + "()"
 	}
-	return v + "." + c.GoKey
+	return v + "." + c.Keyed().GoKey
+}
+
+// goMake returns the expression that makes the value of class c with key.
+func goMake(c *schema.Class, key string) string {
+	// Return an interned constructor or a plain struct literal.
+	if c.Interned {
+		return c.Name + "Of(" + key + ")"
+	}
+	if c.Parent == nil {
+		return fmt.Sprintf("%s{%s: %s}", c.Name, c.GoKey, key)
+	}
+	alias := ""
+	if c.GoAlias != "" {
+		alias = fmt.Sprintf(", %s: %s", c.GoAlias, key)
+	}
+	return fmt.Sprintf("%s{%s: %s%s}", c.Name, c.Parent.Name, goMake(c.Parent, key), alias)
 }

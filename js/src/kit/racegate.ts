@@ -19,10 +19,8 @@ import {
   createParticle,
   createText,
   fireInput,
-  removeEntity,
-  showEntityOnlyTo,
+  type Entity,
   type Vector,
-  type WorldObject,
 } from 'modlock'
 
 /** RaceGateOptions place a gate and choose its look; most have a default. */
@@ -108,10 +106,7 @@ let nextPoint = 0
 
 /** RaceGate is a gate standing in the world, which remove takes down. */
 export class RaceGate {
-  private constructor(
-    private readonly objects: WorldObject[],
-    private readonly entities: number[],
-  ) {}
+  private constructor(private readonly parts: Entity[]) {}
 
   /**
    * stand stands a gate across yaw at foot. A part the world refuses is left
@@ -130,7 +125,7 @@ export class RaceGate {
     }
 
     // Draw the window's outer line and inner rail, then the band round them.
-    const made: Made = { objects: [], entities: [] }
+    const made: Entity[] = []
     const rail = ((color & ~0xff) | railAlpha) >>> 0
     outline(plane, halfWidth, height, 0, color, frameWidth, made)
     outline(plane, halfWidth, height, railInset, rail, frameWidth / 2, made)
@@ -139,27 +134,19 @@ export class RaceGate {
     // Show the gate to its one viewer, when it has one.
     if (options.viewer !== undefined) {
       const viewers = [options.viewer]
-      made.objects.forEach((object) => object.showOnlyTo(viewers))
-      made.entities.forEach((entity) => showEntityOnlyTo(entity, viewers))
+      made.forEach((part) => part.showOnlyTo(viewers))
     }
-    return new RaceGate(made.objects, made.entities)
+    return new RaceGate(made)
   }
 
-  /** remove takes every part of the gate out of the world. */
+  /**
+   * remove takes every part of the gate out of the world, the newest first,
+   * so a beam goes before its named points and a point before its carrier.
+   */
   remove(): void {
-    this.entities.forEach((entity) => removeEntity(entity))
-    this.objects.forEach((object) => object.remove())
-    this.objects.length = 0
-    this.entities.length = 0
+    this.parts.reverse().forEach((part) => part.remove())
+    this.parts.length = 0
   }
-}
-
-/** Made collects the parts a gate stands, for remove to take down. */
-interface Made {
-  /** objects are the band's texts and the beams' carrier particles. */
-  readonly objects: WorldObject[]
-  /** entities are the beams and their named points. */
-  readonly entities: number[]
 }
 
 /** Plane is the gate's plane: its foot, its yaw in radians, and its across. */
@@ -191,7 +178,7 @@ function band(
   height: number,
   lit: number,
   faded: number,
-  made: Made,
+  made: Entity[],
 ): void {
   // Count the cells: the band reaches margin cells past the sides and top.
   const width = halfWidth + margin * cell
@@ -248,7 +235,7 @@ interface Strip {
   /** color is the strip's color, 0xRRGGBBAA. */
   readonly color: number
   /** made collects the strip's texts. */
-  readonly made: Made
+  readonly made: Entity[]
 }
 
 /**
@@ -277,7 +264,7 @@ function strip(
         align: pitch === 90 ? 'left' : 'center',
         verticalAlign: 'center',
       })
-      if (shown) made.objects.push(shown)
+      if (shown) made.push(shown)
     }
   }
 }
@@ -293,7 +280,7 @@ function outline(
   inset: number,
   color: number,
   width: number,
-  made: Made,
+  made: Entity[],
 ): void {
   // Name one point at each corner, shared by the two beams that meet there.
   const corners = [
@@ -325,7 +312,7 @@ function outline(
         { key: 'spawnflags', value: { integer: 1 } },
       ],
     })
-    if (beam) made.entities.push(beam)
+    if (beam) made.push(beam)
   })
 }
 
@@ -333,18 +320,14 @@ function outline(
  * anchor spawns a named point at position for a beam's end, riding an empty
  * particle, and returns its name. Both parts join made.
  */
-function anchor(position: Vector, made: Made): string | undefined {
+function anchor(position: Vector, made: Entity[]): string | undefined {
   // Spawn the empty particle the point rides.
   const carrier = createParticle({ resource: anchorParticle, position })
-  const host = carrier?.entity()
-  if (!carrier || !host) {
-    carrier?.remove()
-    return undefined
-  }
-  made.objects.push(carrier)
+  if (!carrier) return undefined
+  made.push(carrier)
 
   // Name the point uniquely past a reload, and set it on the particle.
-  const name = `racegate_${host}_${nextPoint++}`
+  const name = `racegate_${carrier.entity}_${nextPoint++}`
   const point = createEntity({
     designerName: 'info_particle_system',
     subclass: '',
@@ -353,7 +336,7 @@ function anchor(position: Vector, made: Made): string | undefined {
     keyValues: [{ key: 'targetname', value: { text: name } }],
   })
   if (!point) return undefined
-  made.entities.push(point)
-  fireInput(point, 'SetParent', { text: '!activator' }, host)
+  made.push(point)
+  fireInput(point.entity, 'SetParent', { text: '!activator' }, carrier.entity)
   return name
 }

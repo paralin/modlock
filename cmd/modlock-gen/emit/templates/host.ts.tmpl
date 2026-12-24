@@ -169,12 +169,20 @@ export const {{.Name}} = {
 {{- define "class"}}{{$table := print (lower .Name) "Objects"}}
 {{- if .Interned}}{{jsdoc "" (print $table " holds the " .Name " of each " .Key " that " .Name ".of made.")}}const {{$table}} = new Map<number, {{.Name}}>()
 
-{{end}}{{jsdoc "" .Doc}}export class {{.Name}} {
-{{jsdoc "  " .KeyDoc}}  readonly {{.Key}}: number
+{{end}}{{jsdoc "" .Doc}}export class {{.Name}}{{if .Parent}} extends {{.Parent.Name}}{{end}} {
+{{if not .Parent}}{{jsdoc "  " .KeyDoc}}  readonly {{.Key}}: number
 
   constructor({{.Key}}: number) {
     this.{{.Key}} = {{.Key}}
   }
+{{end}}{{if .Alias}}{{jsdoc "  " (printf "%s is another name of %s.\n@deprecated Use %s." .Alias .Keyed.Key .Keyed.Key)}}  get {{.Alias}}(): number {
+    return this.{{.Keyed.Key}}
+  }
+{{end}}{{if or .Extended .Scenery}}
+{{jsdoc "  " "keepsPawns tells whether moving or removing this leaves every player's\nPawn as it was, so reads after it need no new one."}}  protected {{if .Parent}}override {{end}}keepsPawns(): boolean {
+    return {{.Scenery}}
+  }
+{{end}}
 {{if .Interned}}
   /**
    * of returns the {{.Name}} for {{.Key}}, the same object each time until release

@@ -162,13 +162,7 @@ func (l *LoadedSpot) Place(object *SpotObject) (*Placed, error) {
 	}
 
 	// Keep it only with the handle a trace reports.
-	entity, err := world.Entity()
-	if err != nil {
-		_ = world.Remove()
-		Log("spot: skipped ", object.Model, ": ", err)
-		return nil, err
-	}
-	placed := &Placed{Object: object, World: world, Entity: entity}
+	placed := &Placed{Object: object, World: world, Entity: world.Handle}
 	l.placed = append(l.placed, placed)
 	return placed, nil
 }
@@ -186,7 +180,7 @@ func (l *LoadedSpot) At(entity uint32) *Placed {
 // Remove takes a placed object out of the world and the spot.
 func (l *LoadedSpot) Remove(placed *Placed) {
 	if index := slices.Index(l.placed, placed); index >= 0 {
-		_ = placed.World.Remove()
+		_, _ = placed.World.Remove()
 		l.placed = slices.Delete(l.placed, index, index+1)
 	}
 }
@@ -194,7 +188,7 @@ func (l *LoadedSpot) Remove(placed *Placed) {
 // Clear removes every placed object.
 func (l *LoadedSpot) Clear() {
 	for _, placed := range l.placed {
-		_ = placed.World.Remove()
+		_, _ = placed.World.Remove()
 	}
 	l.placed = nil
 }

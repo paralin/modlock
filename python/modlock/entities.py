@@ -23573,7 +23573,7 @@ def create(
                 encoded.append(KeyValue(key=key, value=_entity_value(case, value)))
                 break
             map_name = base
-    handle = create_entity(
+    created = create_entity(
         EntityOptions(
             designer_name=designer_name,
             subclass=subclass or default_subclass,
@@ -23585,4 +23585,4 @@ def create(
             fields=list(fields or []),
         )
     )
-    return None if handle is None else _CLASSES[class_name](handle)
+    return None if created is None else _CLASSES[class_name](created.entity)

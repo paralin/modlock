@@ -247,10 +247,10 @@ const guardian = createEntity({
   keyValues: [{ key: 'rendercolor', value: { text: '255 0 0' } }],
 })
 if (guardian !== undefined) {
-  fireInput(guardian, 'Alpha', { integer: 128 })
-  fireInput(guardian, 'Color', { color: 0x00ff00ff })
-  fireInput(guardian, 'DisableShadow')
-  // removeEntity(guardian)
+  fireInput(guardian.entity, 'Alpha', { integer: 128 })
+  fireInput(guardian.entity, 'Color', { color: 0x00ff00ff })
+  fireInput(guardian.entity, 'DisableShadow')
+  // guardian.remove()
 }
 ```
 
@@ -263,10 +263,10 @@ local guardian = modlock.createEntity({
 	keyValues = { { key = "rendercolor", value = { text = "255 0 0" } } },
 })
 if guardian then
-	modlock.fireInput(guardian, "Alpha", { integer = 128 })
-	modlock.fireInput(guardian, "Color", { color = 0x00ff00ff })
-	modlock.fireInput(guardian, "DisableShadow")
-	-- modlock.removeEntity(guardian)
+	modlock.fireInput(guardian.entity, "Alpha", { integer = 128 })
+	modlock.fireInput(guardian.entity, "Color", { color = 0x00ff00ff })
+	modlock.fireInput(guardian.entity, "DisableShadow")
+	-- guardian:remove()
 end
 ```
 
@@ -281,10 +281,10 @@ guardian = modlock.create_entity(
     )
 )
 if guardian is not None:
-    modlock.fire_input(guardian, "Alpha", modlock.EntityValue(integer=128))
-    modlock.fire_input(guardian, "Color", modlock.EntityValue(color=0x00FF00FF))
-    modlock.fire_input(guardian, "DisableShadow")
-    # modlock.remove_entity(guardian)
+    modlock.fire_input(guardian.entity, "Alpha", modlock.EntityValue(integer=128))
+    modlock.fire_input(guardian.entity, "Color", modlock.EntityValue(color=0x00FF00FF))
+    modlock.fire_input(guardian.entity, "DisableShadow")
+    # guardian.remove()
 ```
 
 ```go
@@ -300,19 +300,25 @@ guardian, err := mod.CreateEntity(&mod.EntityOptions{
 	}},
 })
 if err == nil {
-	_, _ = mod.FireInput(guardian, "Alpha", int32(128), nil)
-	_, _ = mod.FireInput(guardian, "Color", uint32(0x00ff00ff), nil)
-	_, _ = mod.FireInput(guardian, "DisableShadow", nil, nil)
-	// _, _ = mod.RemoveEntity(guardian)
+	_, _ = mod.FireInput(guardian.Handle, "Alpha", int32(128), nil)
+	_, _ = mod.FireInput(guardian.Handle, "Color", uint32(0x00ff00ff), nil)
+	_, _ = mod.FireInput(guardian.Handle, "DisableShadow", nil, nil)
+	// _, _ = guardian.Remove()
 }
 ```
 
 </Samples>
 
 To despawn the Guardian immediately, uncomment the last call in your
-language's example. In TypeScript, also import `removeEntity` from
-`modlock`. Modlock automatically removes entities your mod created when
-the map unloads or your mod stops or reloads.
+language's example. Modlock automatically removes entities your mod created
+when the map unloads or your mod stops or reloads.
+
+`createEntity` returns an `Entity`. Models, text, effects, fog, units and
+pickups are entities too, so all of them have the same methods to move, push,
+hide, show and remove them. Calls such as `fireInput` take an entity's handle,
+which is its `entity`, or `Handle` in Go. To move an entity your mod didn't
+create, make an `Entity` from the handle a trace, an event or `findEntities`
+reports.
 
 You must match the input type listed in `entities.json`. For example,
 `Alpha` accepts the integer `128`, but the game won't convert the string
@@ -321,7 +327,7 @@ You must match the input type listed in `entities.json`. For example,
 `uint32` for colors.
 
 If the server doesn't recognize the designer name, `createEntity` won't
-return a handle. If the entity exists but doesn't support the requested
+return an entity. If the entity exists but doesn't support the requested
 input, `fireInput` will return `false`. In either case, an error will be
 logged and your mod will continue running. In Go, both functions also return
 an error.
@@ -418,15 +424,17 @@ schema, tests entities, generates classes for each language and validates
 calls on the host.
 
 For entities your mod creates, you can choose which players receive them.
-To show a dialog to just one player, call `showEntityOnlyTo` with that
-player's slot immediately after creating the `point_clientui_dialog`. That
-way no other client receives it. You can list several slots or call
-`showEntityToAll` later to make the entity visible to everyone.
+To show a dialog to just one player, call `showOnlyTo` with that player's
+slot immediately after creating the `point_clientui_dialog`. That way no other
+client receives it. You can list several slots or call `showToAll` later to
+make the entity visible to everyone. To hide an entity from one player and
+leave it visible to the rest, call `setHidden`. Each of these calls also covers
+the entities parented to the one you name.
 
 <Samples>
 
 ```ts
-import { showEntityOnlyTo } from 'modlock'
+import { Entity } from 'modlock'
 import { create } from 'modlock/entities'
 
 const dialog = create('point_clientui_dialog', {
@@ -434,26 +442,26 @@ const dialog = create('point_clientui_dialog', {
   transmitAlways: true,
   keys,
 })
-if (dialog) showEntityOnlyTo(dialog.handle, [player.slot])
+if (dialog) new Entity(dialog.handle).showOnlyTo([player.slot])
 ```
 
 ```luau
 local dialog = entities.create("point_clientui_dialog", { position = position, transmitAlways = true })
 if dialog then
-	modlock.showEntityOnlyTo(dialog.handle, { player.slot })
+	modlock.Entity.new(dialog.handle):showOnlyTo({ player.slot })
 end
 ```
 
 ```python
 dialog = entities.create("point_clientui_dialog", position, transmit_always=True)
 if dialog is not None:
-    modlock.show_entity_only_to(dialog.handle, [player.slot])
+    modlock.Entity(dialog.handle).show_only_to([player.slot])
 ```
 
 ```go
 dialog, err := entity.PointClientuiDialog.Create(&mod.EntityOptions{Position: position, TransmitAlways: new(true)}, nil)
 if err == nil {
-	_ = mod.ShowEntityOnlyTo(dialog.Handle, []int32{p.Slot()})
+	_ = mod.Entity{Handle: dialog.Handle}.ShowOnlyTo([]int32{p.Slot()})
 }
 ```
 
@@ -462,9 +470,6 @@ if err == nil {
 With `transmitAlways`, the server sends the entity to every client. The option
 overrides the game's rule
 that never sends an entity without a model.
-
-Visibility applies to one entity at a time. If you attach a child entity,
-set its visibility separately.
 
 When a player leaves, the host removes their slot from each entity's viewer
 list. Whoever takes that slot won't inherit access. The host discards the

@@ -180,6 +180,6 @@ func main() {}
 
 </div>
 
-- Skip calling `removeEntity` or `remove()` on handles stored before `onWorld`; clearing your own arrays and maps is enough.
+- Skip calling `remove()` on entities stored before `onWorld`; clearing your own arrays and maps is enough.
 - Spawning atmosphere volumes or world-space lines directly inside `onWorld` can fail before the client finishes loading the map.
 - Wait a short delay after `onWorld` if your markers need collision geometry or particle systems to finish initializing.

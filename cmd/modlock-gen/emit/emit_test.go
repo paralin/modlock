@@ -58,10 +58,17 @@ func TestSchema(t *testing.T) {
 		calls[c.Name] = c
 	}
 
-	// A method drops its class's noun, and a union response returns whole.
-	move := calls["MoveObject"]
-	if move == nil || move.Label != "move" || move.Class == nil || move.Class.Name != "WorldObject" {
-		t.Errorf("MoveObject resolved to %+v", move)
+	// A method drops its class's noun, deprecated methods stay out of the
+	// libraries, and a union response returns whole.
+	move := calls["MoveEntity"]
+	if move == nil || move.Label != "move" || move.Class == nil || move.Class.Name != "Entity" {
+		t.Errorf("MoveEntity resolved to %+v", move)
+	}
+	if calls["MoveObject"] != nil {
+		t.Error("MoveObject is deprecated and must not be generated for libraries")
+	}
+	if create := calls["CreateEntity"]; create == nil || create.Result == nil || create.Result.Class == nil || create.Result.Class.Name != "Entity" {
+		t.Errorf("CreateEntity resolved to %+v", create)
 	}
 	if read := calls["ReadField"]; read == nil || read.ReturnsResponse() || !read.Result.IsUnion() {
 		t.Errorf("ReadField resolved to %+v", read)

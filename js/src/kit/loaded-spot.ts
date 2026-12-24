@@ -70,17 +70,15 @@ export class LoadedSpot {
     })
 
     // Skip an object the game does not create.
-    const entity = world?.entity()
-    if (!world || entity === undefined) {
-      world?.remove()
+    if (!world) {
       log(`spot: skipped ${object.model}`)
       return undefined
     }
 
     // Index the placed object by its entity.
-    const placed = { object, world, entity }
+    const placed = { object, world, entity: world.entity }
     this.placed.push(placed)
-    this.entities.set(entity, placed)
+    this.entities.set(placed.entity, placed)
     return placed
   }
 

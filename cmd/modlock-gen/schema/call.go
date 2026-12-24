@@ -27,12 +27,12 @@ type Call struct {
 }
 
 // newCall resolves how the libraries present the Host method m.
-func newCall(m *Method) (*Call, error) {
-	// A first field that holds a class makes the call its method.
+func newCall(classes []*Class, m *Method) (*Call, error) {
+	// A class that lists m, or whose field comes first, makes the call its method.
 	c := &Call{Method: m, Label: lang.LowerCamel(m.Name), Options: strings.HasSuffix(m.Request.Name, "Options")}
-	if !m.Request.IsEmpty() && m.Request.Fields[0].Class != nil {
+	if class := receiverOf(classes, m); class != nil {
 		c.Receiver = m.Request.Fields[0]
-		c.Class = c.Receiver.Class
+		c.Class = class
 		c.Label = lang.LowerCamel(strings.Replace(m.Name, c.Class.Noun, "", 1))
 	}
 
@@ -57,7 +57,7 @@ func newCall(m *Method) (*Call, error) {
 	case m.Response.IsUnion():
 		c.Result = &Field{Kind: "message", Message: m.Response}
 	case len(m.Response.Fields) == 1:
-		c.Result = m.Response.Fields[0]
+		c.Result = resultOf(classes, m, m.Response.Fields[0])
 	case !m.Response.IsEmpty():
 		return nil, errors.Errorf("%s: a response holds at most one field or one oneof", m.Name)
 	}

@@ -21,6 +21,9 @@ func (s *Schema) check(events []*Method, result *Message) error {
 			return errors.Wrapf(err, "call %s", m.Name)
 		}
 	}
+	if err := checkClasses(s.Classes, s.Methods); err != nil {
+		return err
+	}
 	if err := checkEvents(events, result); err != nil {
 		return err
 	}
@@ -71,6 +74,30 @@ func checkCall(m *Method) error {
 		return errors.New("reaches players, but its request has no player or players")
 	case (reach == sdk.Call_WORLD || reach == sdk.Call_MOD) && named:
 		return errors.Errorf("names players, so its reach is not %s", reach)
+	}
+	return nil
+}
+
+// checkClasses refuses a class table entry that names a missing or deprecated
+// Host method.
+func checkClasses(classes []*Class, methods []*Method) error {
+	// Index the Host methods by name.
+	byName := map[string]*Method{}
+	for _, m := range methods {
+		byName[m.Name] = m
+	}
+
+	// Refuse any class table method that is missing or deprecated.
+	for _, c := range classes {
+		for _, name := range slices.Concat(c.Methods, c.Makes) {
+			m := byName[name]
+			if m == nil {
+				return errors.Errorf("class %s: no Host method %s", c.Name, name)
+			}
+			if m.Deprecated {
+				return errors.Errorf("class %s: Host method %s is deprecated", c.Name, name)
+			}
+		}
 	}
 	return nil
 }

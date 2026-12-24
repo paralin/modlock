@@ -127,7 +127,8 @@ func (r *reader) readFile(f *descriptorpb.FileDescriptorProto) error {
 			m := &Method{
 				Name: md.GetName(), Doc: r.docs[at(path, serviceMethod, j)],
 				Request: r.messages[md.GetInputType()], Response: r.messages[md.GetOutputType()],
-				ReadOnly: md.GetOptions().GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+				ReadOnly:   md.GetOptions().GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+				Deprecated: md.GetOptions().GetDeprecated(),
 			}
 			if m.Request == nil || m.Response == nil || md.GetClientStreaming() || md.GetServerStreaming() {
 				return errors.Errorf("method %s.%s needs unary messages", sd.GetName(), m.Name)

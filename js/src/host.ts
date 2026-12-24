@@ -222,8 +222,9 @@ function fallbackReply(bytes: Uint8Array): Uint8Array | undefined {
 export function call(
   method: string,
   request: Uint8Array,
+  keeps = false,
 ): Uint8Array | undefined {
-  pawnRev++
+  if (!keeps) pawnRev++
   return callKeep(method, request)
 }
 

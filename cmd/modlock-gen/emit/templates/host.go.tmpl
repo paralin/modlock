@@ -33,8 +33,10 @@ type {{$m.Name}}{{$case}} = {{pb $m.File (print $m.Name "_" $case)}}
 {{end}}{{end}}{{end}}{{end}}
 {{- range .PublicMessages}}{{if .IsUnion}}{{template "union" .}}{{end}}{{end}}
 {{- range .Classes}}{{if not .Interned}}{{comment "//" .Doc}}type {{.Name}} struct {
-{{comment "//" (rename .KeyDoc .Key .GoKey)}}	{{.GoKey}} {{.GoType}}
-}
+{{if .Parent}}	{{.Parent.Name}}
+{{else}}{{comment "//" (rename .KeyDoc .Key .GoKey)}}	{{.GoKey}} {{.GoType}}
+{{end}}{{if .GoAlias}}{{comment "//" (printf "%s is the same number as %s, set by the call that made the %s.\n\nDeprecated: Use %s." .GoAlias .Keyed.GoKey .Name .Keyed.GoKey)}}	{{.GoAlias}} {{.Keyed.GoType}}
+{{end}}}
 
 {{end}}{{end}}
 {{- range .Calls}}{{template "call" .}}{{end}}

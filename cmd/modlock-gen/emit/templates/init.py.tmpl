@@ -132,9 +132,14 @@ def _serve_mod(handlers: Mapping[str, Callable[[Any], Any]], data: bytes) -> byt
 
 
 {{end}}@dataclasses.dataclass(frozen=True, slots=True{{if .Interned}}, eq=False{{end}})
-class {{.Name}}:
-{{docstring "    " .Doc}}
-{{comment "    #" .KeyDoc}}    {{.Key}}: int
+class {{.Name}}{{if .Parent}}({{.Parent.Name}}){{end}}:
+{{docstring "    " .Doc}}{{if not .Parent}}
+{{comment "    #" .KeyDoc}}    {{.Key}}: int{{end}}{{if .Alias}}
+
+    @property
+    def {{.Alias}}(self) -> int:
+        """{{.Alias}} is another name of {{.Keyed.Key}}. Deprecated: use {{.Keyed.Key}}."""
+        return self.{{.Keyed.Key}}{{end}}
 {{if .Interned}}
     def __new__(cls, {{.Key}}: int) -> "{{.Name}}":
         """__new__ returns the {{.Name}} for {{.Key}}, the same object each time until

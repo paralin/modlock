@@ -35,7 +35,7 @@ func WriteLuau(s *schema.Schema, library string) ([]byte, error) {
 	maps.Copy(funcs, template.FuncMap{
 		"library": func() string { return w.library },
 		"typ":     w.typ, "member": w.member, "partial": w.partial, "params": w.params, "request": w.request,
-		"index": w.index, "methods": w.methods, "descriptor": w.descriptor,
+		"index": w.index, "read": w.read, "methods": w.methods, "descriptor": w.descriptor,
 	})
 	return render("init.luau.tmpl", w.funcs(funcs), s)
 }
@@ -102,7 +102,11 @@ func (w *luau) request(c *schema.Call) string {
 	// Name the receiver and each argument.
 	var members []string
 	if c.Receiver != nil {
-		members = append(members, lang.LowerCamel(c.Receiver.Name)+" = self")
+		self := "self"
+		if c.Receiver.Class == nil {
+			self += "." + c.Class.Keyed().Key
+		}
+		members = append(members, lang.LowerCamel(c.Receiver.Name)+" = "+self)
 	}
 	for _, p := range c.Params {
 		name := lang.LowerCamel(p.Name())
@@ -112,6 +116,19 @@ func (w *luau) request(c *schema.Call) string {
 		return "{}"
 	}
 	return "{ " + strings.Join(members, ", ") + " }"
+}
+
+// read returns the expression that reads c's result from response.
+func (w *luau) read(c *schema.Call) string {
+	// Unwrap the response field and wrap it when a class makes it.
+	if c.ReturnsResponse() {
+		return "response"
+	}
+	value := "response" + w.index(c.Result)
+	if c.Result.Class != nil && len(c.Response.Fields) == 1 && c.Response.Fields[0].Class == nil {
+		return c.Result.Class.Name + ".new(" + value + ")"
+	}
+	return value
 }
 
 // index returns the expression suffix that reads f from a table.
@@ -174,7 +191,7 @@ func (w *luau) descriptor(f *schema.Field) (string, error) {
 		members = append(members, "enum = "+f.Enum.Name)
 	}
 	if f.Class != nil {
-		members = append(members, fmt.Sprintf("class = %s, key = %q", f.Class.Name, f.Class.Key))
+		members = append(members, fmt.Sprintf("class = %s, key = %q", f.Class.Name, f.Class.Keyed().Key))
 	}
 
 	// Say how the library presents the value.

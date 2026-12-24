@@ -57,8 +57,12 @@ the request before spawning the entity.
    call fails.
 6. It spawns the entity and returns its handle.
 
-The host tracks the entities your mod creates and removes them when the
-map unloads or the mod stops or reloads.
+The host keeps everything your mod places in one table by entity handle:
+entities, units, pickups, models, text, effects and fog. The methods of
+`Entity` work on all of them, and `move` follows the kind the table records. A
+unit moves without the teleport that would reset its animation, and a solid
+model is pulled to its new place over one tick. The host removes what is in the
+table when the map unloads or the mod stops or reloads.
 
 ### Units and pickups
 

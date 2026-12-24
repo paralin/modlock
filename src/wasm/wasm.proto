@@ -29,7 +29,13 @@ import "github.com/paralin/modlock/src/wasm/ui/ui.proto";
 //
 //   - A request's first field named player, object, npc or pickup makes the
 //     call a method of that class, and the method name drops the class's
-//     noun: MoveObject becomes WorldObject.move.
+//     noun: SetNpcHealth becomes Npc.setHealth.
+//   - The calls that act on any entity, such as MoveEntity, are the methods
+//     of Entity, which WorldObject, Npc and Pickup extend. The generator's
+//     class table names them, since most other calls that name an entity
+//     take its handle as a number.
+//   - A method marked deprecated has a replacement the libraries call. The
+//     host answers it for mods built with an older library.
 //   - A request named *Options is one options argument. Any other request's
 //     fields are positional arguments in declaration order.
 //   - A field marked optional, or repeated, may be omitted. A host treats an
