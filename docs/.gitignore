@@ -11,6 +11,9 @@
 /build
 *.tsbuildinfo
 
+# ranks search/rank.ts stores
+/search/ranks-*.json
+
 # misc
 .DS_Store
 *.pem
