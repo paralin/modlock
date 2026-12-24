@@ -1,32 +1,34 @@
-#include <cstring>
-
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
+#include "modlock/gameinterop/player_teams.h"
 #include "pawn_observer_internal.h"
 
 namespace modlock::gameinterop {
 
+namespace {
+
+constexpr char kCameraNotReady[] = "the player's camera is not ready";
+
+}  // namespace
+
 std::expected<void*, std::string> PawnObserver::CameraPawnForSlot(
     int32_t slot, const PlayerSelectionCalls& calls) {
-  // Resolve the player's controller.
-  auto current = ControllerOfSlot(slot);
+  // Read the player's active pawn and hero.
+  const auto current = ControllerOfSlot(slot);
   if (!current) {
     return std::unexpected(current.error());
   }
-
-  // Read its active pawn and its hero.
-  auto [controller, list] = *current;
-  auto handle = ReadAt<uint32_t>(controller, layout_.pawn_handle);
+  const auto [controller, list] = *current;
+  const auto handle = ReadAt<uint32_t>(controller, layout_.pawn_handle);
   const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
-  auto* identity = IdentityOfHandle(list, handle);
-  void* pawn = identity ? InstanceOf(identity) : nullptr;
+  void* pawn = EntityOfHandle(list, handle);
 
   // A spectator's pawn is its camera, and so is any pawn other than the hero:
   // an earlier watch's camera or the game's own camera after the hero died.
-  if (controller[layout_.team] == 1 || (pawn && handle != hero)) {
+  if (controller[layout_.team] == kSpectatorTeam || (pawn && handle != hero)) {
     if (!pawn) {
-      return std::unexpected("the player's camera is not ready");
+      return std::unexpected(kCameraNotReady);
     }
     return pawn;
   }
@@ -34,41 +36,50 @@ std::expected<void*, std::string> PawnObserver::CameraPawnForSlot(
   // The game turns a living hero's camera back to the hero, so a watch that
   // asks every frame binds the camera it recorded again. Spawning another
   // each time would leave the one before it in the world.
-  if (const auto earlier = cameras_.find(slot); earlier != cameras_.end() && calls.set_pawn) {
-    auto* recorded = IdentityOfHandle(list, earlier->second);
-    if (void* camera = recorded ? InstanceOf(recorded) : nullptr) {
-      calls.set_pawn(controller, camera, false, false, false, false);
-      std::memcpy(&handle, controller + layout_.pawn_handle, sizeof(handle));
-      if (handle == earlier->second) {
-        return camera;
-      }
-    } else {
-      cameras_.erase(earlier);
-    }
+  if (void* camera = RebindCamera(slot, controller, list, calls)) {
+    return camera;
   }
+  return SpawnCamera(slot, controller, hero, calls);
+}
 
+void* PawnObserver::RebindCamera(int32_t slot, unsigned char* controller,
+                                 unsigned char* entity_list, const PlayerSelectionCalls& calls) {
+  const auto recorded = cameras_.find(slot);
+  if (recorded == cameras_.end() || !calls.set_pawn) {
+    return nullptr;
+  }
+  void* camera = EntityOfHandle(entity_list, recorded->second);
+  if (!camera) {
+    cameras_.erase(recorded);
+    return nullptr;
+  }
+  calls.set_pawn(controller, camera, false, false, false, false);
+  return ReadAt<uint32_t>(controller, layout_.pawn_handle) == recorded->second ? camera : nullptr;
+}
+
+std::expected<void*, std::string> PawnObserver::SpawnCamera(int32_t slot, unsigned char* controller,
+                                                            uint32_t hero,
+                                                            const PlayerSelectionCalls& calls) {
   // A player with a hero watches through a camera of its own while the hero
-  // stays where it stands, as the game binds one when the hero dies. Record
-  // whatever camera the spawn bound, even one the watch then refuses, so
-  // ReturnToHero removes it.
+  // stays where it stands, as the game binds one when the hero dies.
   if (!calls.spawn_observer) {
     return std::unexpected("native camera unavailable");
   }
   void* created = calls.spawn_observer(controller);
-  current = ControllerOfSlot(slot);
+  const auto current = ControllerOfSlot(slot);
   if (!current) {
     return std::unexpected(current.error());
   }
 
-  // Record the camera now bound, and accept it only if the spawn made it.
-  std::memcpy(&handle, current->first + layout_.pawn_handle, sizeof(handle));
-  identity = IdentityOfHandle(current->second, handle);
-  pawn = identity ? InstanceOf(identity) : nullptr;
+  // Record whatever camera the spawn bound, even one the watch then refuses,
+  // so ReturnToHero removes it. Accept it only if the spawn made it.
+  const auto handle = ReadAt<uint32_t>(current->first, layout_.pawn_handle);
+  void* pawn = EntityOfHandle(current->second, handle);
   if (pawn && handle != hero) {
     cameras_.insert_or_assign(slot, handle);
   }
   if (!created || pawn != created) {
-    return std::unexpected("the player's camera is not ready");
+    return std::unexpected(kCameraNotReady);
   }
   return pawn;
 }
@@ -89,22 +100,16 @@ std::expected<uint32_t, std::string> PawnObserver::ReturnToHero(int32_t slot,
     return std::unexpected(current.error());
   }
 
-  // Read the player's active pawn and hero.
+  // Read the player's active pawn, and the hero and its health.
   auto [controller, list] = *current;
   const auto handle = ReadAt<uint32_t>(controller, layout_.pawn_handle);
   const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
-
-  // Read the hero's health.
-  auto* identity = IdentityOfHandle(list, hero);
-  void* pawn = identity ? InstanceOf(identity) : nullptr;
-  int32_t health = 0;
-  if (pawn) {
-    std::memcpy(&health, static_cast<const char*>(pawn) + layout_.health, sizeof(health));
-  }
+  void* pawn = EntityOfHandle(list, hero);
+  const auto health = pawn ? ReadAt<int32_t>(pawn, layout_.health) : 0;
 
   // A spectator has no hero to return to, and a dead hero's respawn returns
   // the player once the game binds it; until then the camera stays bound.
-  if (controller[layout_.team] == 1 || handle == hero || !pawn || health <= 0) {
+  if (controller[layout_.team] == kSpectatorTeam || handle == hero || !pawn || health <= 0) {
     if (owned == handle && handle != hero) {
       return 0;
     }

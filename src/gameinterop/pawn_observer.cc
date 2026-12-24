@@ -11,6 +11,7 @@
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/player_teams.h"
 #include "modlock/gameinterop/virtual_slots.h"
 #include "pawn_observer_internal.h"
 
@@ -252,6 +253,16 @@ void* InstanceOf(unsigned char* identity) {
   return ReadAt<void*>(identity, kIdentityInstanceOffset);
 }
 
+void* EntityOfIndex(unsigned char* entity_list, uint32_t index) {
+  auto* identity = IdentityOfIndex(entity_list, index);
+  return identity ? InstanceOf(identity) : nullptr;
+}
+
+void* EntityOfHandle(unsigned char* entity_list, uint32_t handle) {
+  auto* identity = IdentityOfHandle(entity_list, handle);
+  return identity ? InstanceOf(identity) : nullptr;
+}
+
 const float* AbsOriginOf(const EntityLayout& layout, void* pawn) {
   // Follow the body component to its scene node's origin.
   const auto body = ReadAt<void*>(pawn, layout.body_component);
@@ -416,6 +427,16 @@ std::expected<void, std::string> PawnObserver::ResolveLayout() {
   return {};
 }
 
+std::expected<void, std::string> PawnObserver::ResolveHeroLayout() {
+  if (auto resolved = ResolveLayout(); !resolved) {
+    return resolved;
+  }
+  if (!layout_.hero_pawn_handle) {
+    return std::unexpected("native hero pawn handle unavailable");
+  }
+  return {};
+}
+
 void PawnObserver::Prepare() {
   static_cast<void>(ResolveLayout());
   if (seams_.prepare) {
@@ -427,7 +448,7 @@ uint32_t PawnObserver::ObservedPawnHandle(const void* controller) const {
   // Death or a watch can switch the active pawn to a spectator or a camera
   // while the hero remains available for observation and round restoration.
   const auto* bytes = static_cast<const unsigned char*>(controller);
-  const size_t field = bytes[layout_.team] == 1
+  const size_t field = bytes[layout_.team] == kSpectatorTeam
                            ? layout_.pawn_handle
                            : layout_.hero_pawn_handle.value_or(layout_.pawn_handle);
   return ReadAt<uint32_t>(bytes, field);
@@ -634,8 +655,7 @@ std::expected<PawnObserver::Located, std::string> PawnObserver::Locate(int32_t s
     return std::unexpected(system.error());
   }
   auto* list = EntityListOf(*system);
-  auto* controller_identity = IdentityOfIndex(list, slot + 1);
-  auto* controller = controller_identity ? InstanceOf(controller_identity) : nullptr;
+  auto* controller = EntityOfIndex(list, slot + 1);
   if (!controller) {
     return std::unexpected("player controller unavailable");
   }
@@ -685,8 +705,7 @@ std::optional<int32_t> PawnObserver::SlotOfPawn(uint32_t handle) const {
     if (!seams_.slot_state(slot).occupied) {
       continue;
     }
-    auto* identity = IdentityOfIndex(list, slot + 1);
-    auto* controller = identity ? InstanceOf(identity) : nullptr;
+    auto* controller = EntityOfIndex(list, slot + 1);
     if (controller && ObservedPawnHandle(controller) == handle) {
       return slot;
     }

@@ -96,8 +96,7 @@ std::optional<uint32_t> VacatedSeats::ClearSlot(int32_t slot) {
   if (!system) {
     return std::nullopt;
   }
-  auto* identity = IdentityOfIndex(EntityListOf(*system), static_cast<uint32_t>(slot) + 1);
-  void* controller = identity ? InstanceOf(identity) : nullptr;
+  void* controller = EntityOfIndex(EntityListOf(*system), static_cast<uint32_t>(slot) + 1);
   const auto controller_handle = controller ? ReferenceHandleOf(controller) : std::nullopt;
   if (!controller_handle) {
     return std::nullopt;

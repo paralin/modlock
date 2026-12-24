@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "modlock/gameinterop/player_teams.h"
 #include "src/wasm/match.pb.h"
 
 namespace modlock::wasm {
@@ -20,7 +21,7 @@ class TeamSeating {
     // Validate the replacement before changing a confirmed seat.
     std::map<uint64_t, int32_t> next;
     for (const auto& [steam_id, team] : request.assignments()) {
-      if (!steam_id || team < 1 || team > 3) {
+      if (!steam_id || (team != gameinterop::kSpectatorTeam && !gameinterop::IsPlayingTeam(team))) {
         return std::unexpected("a team assignment needs a Steam ID and team 1, 2 or 3");
       }
       next.emplace(steam_id, team);

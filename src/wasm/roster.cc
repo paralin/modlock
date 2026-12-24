@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/player_teams.h"
 #include "wasm/game.h"
 #include "wasm/game_internal.h"
 #include "wasm/modifier_masks.h"
@@ -154,7 +155,7 @@ void Roster::FillPawn(int32_t slot, const gameinterop::PawnObserver::Sample& sam
 std::expected<gameinterop::PawnObserver::Sample, std::string> Roster::Live(int32_t slot) {
   // A spectator's observed pawn is its camera, not a hero.
   auto sample = observer_.Observe(slot);
-  if (!sample || sample->team == 1) {
+  if (!sample || sample->team == gameinterop::kSpectatorTeam) {
     return std::unexpected("the player has no live hero");
   }
   return *sample;

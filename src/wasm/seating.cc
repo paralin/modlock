@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/player_teams.h"
 #include "wasm/game.h"
 
 namespace modlock::wasm {
@@ -192,12 +193,15 @@ std::expected<void, std::string> Seating::SeatAssignedPlayer(int32_t slot, uint3
   // On the team screen the player chooses, and RouteTeam sends the choice to
   // this side: wait while they choose, and confirm once they are there. A
   // choice that could not be routed is moved below.
-  if (team >= 2 && assignments_.TeamScreen() && !free_for_all_ &&
+  if (team >= gameinterop::kFirstPlayingTeam && assignments_.TeamScreen() && !free_for_all_ &&
       (*current == 0 || *current == team)) {
     return {};
   }
-  const auto hero = team != 1 && *current >= 2 ? players_.Observer().Observe(slot) : std::nullopt;
-  if (hero && hero->team >= 2 && hero->hero_id != 0) {
+  const bool playing = *current >= gameinterop::kFirstPlayingTeam;
+  const auto hero = team != gameinterop::kSpectatorTeam && playing
+                        ? players_.Observer().Observe(slot)
+                        : std::nullopt;
+  if (hero && hero->team >= gameinterop::kFirstPlayingTeam && hero->hero_id != 0) {
     if (*current == team && hero->team == team) {
       return {};
     }
@@ -213,7 +217,7 @@ std::expected<void, std::string> Seating::SeatAssignedPlayer(int32_t slot, uint3
   if (!selection) {
     return std::unexpected(selection.error());
   }
-  if (team == 1) {
+  if (team == gameinterop::kSpectatorTeam) {
     return players_.Observer().SelectPlayer(slot, steam_id, generation, team, nullptr, **selection);
   }
   auto seated =

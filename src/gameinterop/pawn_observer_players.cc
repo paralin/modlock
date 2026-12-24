@@ -1,10 +1,10 @@
 #include <cstdio>
-#include <cstring>
 
 #include "live_memory.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/pawn_observer.h"
+#include "modlock/gameinterop/player_teams.h"
 #include "pawn_observer_internal.h"
 
 namespace modlock::gameinterop {
@@ -15,11 +15,8 @@ PawnObserver::ControllerOfSlot(int32_t slot) {
   if (!IsPlayerSlot(slot) || !seams_.entity_system) {
     return std::unexpected("player controller unavailable");
   }
-  if (auto resolved = ResolveLayout(); !resolved) {
+  if (auto resolved = ResolveHeroLayout(); !resolved) {
     return std::unexpected(resolved.error());
-  }
-  if (!layout_.hero_pawn_handle) {
-    return std::unexpected("native hero pawn handle unavailable");
   }
 
   // Find the controller at index slot + 1.
@@ -28,8 +25,7 @@ PawnObserver::ControllerOfSlot(int32_t slot) {
     return std::unexpected(system.error());
   }
   auto* list = EntityListOf(*system);
-  auto* identity = IdentityOfIndex(list, slot + 1);
-  auto* controller = identity ? static_cast<unsigned char*>(InstanceOf(identity)) : nullptr;
+  auto* controller = static_cast<unsigned char*>(EntityOfIndex(list, slot + 1));
   if (!controller) {
     return std::unexpected("player controller unavailable");
   }
@@ -54,30 +50,15 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
   if (!connection.occupied || connection.generation != generation) {
     return std::unexpected("player connection changed before respawn");
   }
-  if (auto resolved = ResolveLayout(); !resolved) {
-    return resolved;
-  }
-  if (!layout_.hero_pawn_handle) {
-    return std::unexpected("native hero pawn handle unavailable");
+  const auto current = ControllerOfSlot(slot);
+  if (!current) {
+    return std::unexpected(current.error());
   }
 
-  // Find the player's controller.
-  auto system = seams_.entity_system();
-  if (!system) {
-    return std::unexpected(system.error());
-  }
-  auto* controller_identity = IdentityOfIndex(EntityListOf(*system), slot + 1);
-  auto* controller = controller_identity ? InstanceOf(controller_identity) : nullptr;
-  if (!controller) {
-    return std::unexpected("player controller unavailable");
-  }
-
-  // Find its hero pawn.
-  uint32_t handle = 0;
-  std::memcpy(&handle, static_cast<const char*>(controller) + *layout_.hero_pawn_handle,
-              sizeof(handle));
-  auto* identity = IdentityOfHandle(EntityListOf(*system), handle);
-  auto* pawn = identity ? InstanceOf(identity) : nullptr;
+  // Find the player's hero pawn.
+  const auto [controller, list] = *current;
+  const auto handle = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
+  void* pawn = EntityOfHandle(list, handle);
   if (!pawn) {
     return std::unexpected("player hero pawn unavailable");
   }
@@ -85,14 +66,12 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
   // A pawn without a hero is the game's placeholder for a player who has not
   // been given one; respawning it only prints "unknown respawned" and leaves
   // it without a hero.
-  const auto hero_id = ReadAt<uint32_t>(pawn, layout_.hero_id);
-  if (hero_id == 0) {
+  if (ReadAt<uint32_t>(pawn, layout_.hero_id) == 0) {
     return std::unexpected("player has no hero to respawn; select one first");
   }
 
   // Respawn a dead hero.
-  const auto health = ReadAt<int32_t>(pawn, layout_.health);
-  if (health <= 0) {
+  if (ReadAt<int32_t>(pawn, layout_.health) <= 0) {
     std::fprintf(stderr,
                  "[modlock] player respawn requested: slot=%d generation=%u hero_handle=%u\n", slot,
                  generation, handle);
@@ -105,7 +84,7 @@ std::expected<void, std::string> PawnObserver::MovePlayer(int32_t slot, uint32_t
                                                           int32_t team,
                                                           ChangeTeamKeepingHero change_team) {
   // Check the request and the connection.
-  if (team < 2 || team > 3 || !change_team || !seams_.slot_state) {
+  if (!IsPlayingTeam(team) || !change_team || !seams_.slot_state) {
     return std::unexpected("player team change unavailable");
   }
   const auto connection = seams_.slot_state(slot);
@@ -121,9 +100,8 @@ std::expected<void, std::string> PawnObserver::MovePlayer(int32_t slot, uint32_t
   // Only a hero changes sides; a player with none joins through hero selection.
   const auto hero = ReadAt<uint32_t>(controller, *layout_.hero_pawn_handle);
   const uint8_t from = controller[layout_.team];
-  auto* identity = IdentityOfHandle(list, hero);
-  auto* pawn = identity ? static_cast<unsigned char*>(InstanceOf(identity)) : nullptr;
-  if (from < 2 || !pawn) {
+  auto* pawn = static_cast<unsigned char*>(EntityOfHandle(list, hero));
+  if (from < kFirstPlayingTeam || !pawn) {
     return std::unexpected("player has no hero to move; select one on the team instead");
   }
   if (from != team || pawn[layout_.team] != team) {

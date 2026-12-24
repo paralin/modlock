@@ -435,12 +435,16 @@ class MODLOCK_API PawnObserver {
                                                   const ItemFunctions& functions);
 
  private:
+  // PlayerJoin takes one player through SelectPlayer or SeatForChoice.
+  class PlayerJoin;
+
   // A successful creation may precede controller-handle publication. Never
   // create another actor while that connection is awaiting its first pawn.
   struct PendingSelection {
     uint64_t steam_id;
     uint32_t generation;
     int32_t team;
+    friend bool operator==(const PendingSelection&, const PendingSelection&) = default;
   };
 
   std::map<int32_t, PendingSelection> pending_selections_;
@@ -462,6 +466,9 @@ class MODLOCK_API PawnObserver {
   void NoteDegradation(const char* reason);
   // ResolveLayout resolves the schema layout once per world.
   std::expected<void, std::string> ResolveLayout();
+  // ResolveHeroLayout resolves the layout for a call that needs a player's
+  // hero pawn, whose field is optional.
+  std::expected<void, std::string> ResolveHeroLayout();
   // ObservedPawnHandle returns the handle of the pawn a frame observes for
   // controller: the hero, which stays the player's while the active pawn is a
   // camera, or the active pawn of a spectator, which is usually an observer
@@ -497,20 +504,16 @@ class MODLOCK_API PawnObserver {
   // ImbueOwned imbues the hero's ability with its item, both by handle.
   std::expected<void, std::string> ImbueOwned(int32_t slot, uint32_t item, uint32_t ability,
                                               const ImbueFunctions& imbue);
+  // RebindCamera binds slot's controller to the camera recorded for it, and
+  // returns that camera, or null when it is gone or the game keeps another.
+  void* RebindCamera(int32_t slot, unsigned char* controller, unsigned char* entity_list,
+                     const PlayerSelectionCalls& calls);
+  // SpawnCamera spawns a camera for slot, whose hero is hero, and records it.
+  std::expected<void*, std::string> SpawnCamera(int32_t slot, unsigned char* controller,
+                                                uint32_t hero, const PlayerSelectionCalls& calls);
   // PinnedAbilities reads the abilities of the pawn before still selects.
   std::expected<std::vector<Ability>, std::string> PinnedAbilities(int32_t slot,
                                                                    const Located& before);
-
-  // HeroIds are a controller's hero IDs, 0 where the schema lacks one.
-  struct HeroIds {
-    uint32_t hero = 0;
-    uint32_t pregame = 0;
-  };
-
-  // ReadHeroIds reads controller's hero IDs, and RestoreHeroIds writes back
-  // each nonzero one of ids the controller now holds as 0. The caller notifies.
-  HeroIds ReadHeroIds(const unsigned char* controller) const;
-  void RestoreHeroIds(unsigned char* controller, const HeroIds& ids) const;
 
   Seams seams_;
   bool movement_enabled_ = false;

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/player_teams.h"
 
 namespace modlock::gameinterop {
 
@@ -22,7 +23,7 @@ std::expected<BotCreation, std::string> BotCreation::Resolve(const ModuleImage& 
 std::expected<int32_t, std::string> BotCreation::Create(
     const char* name, int32_t team, uint32_t hero_id, const std::array<float, 3>& position) const {
   // Validate the request.
-  if (!create_ || !name || !*name || team < 2 || team > 3 || !hero_id) {
+  if (!create_ || !name || !*name || !IsPlayingTeam(team) || !hero_id) {
     return std::unexpected("native bot creation requires a name, team and hero");
   }
   for (const float value : position) {
