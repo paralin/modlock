@@ -15,6 +15,23 @@
 
 namespace modlock::wasm {
 
+namespace {
+
+// CarryTimers gives fresh the cooldown and recharge times of old, and its
+// charges when both abilities hold them.
+void CarryTimers(const gameinterop::PawnObserver::Ability& old,
+                 gameinterop::PawnObserver::Ability& fresh) {
+  fresh.cooldown_start = old.cooldown_start;
+  fresh.cooldown_end = old.cooldown_end;
+  fresh.charge_recharge_start = old.charge_recharge_start;
+  fresh.charge_recharge_end = old.charge_recharge_end;
+  if (old.charges > 0 && fresh.charges > 0) {
+    fresh.charges = std::min(old.charges, fresh.charges);
+  }
+}
+
+}  // namespace
+
 std::expected<void, std::string> Heroes::RefreshAbility(
     const abilities::RefreshAbilityRequest& request) {
   // Find the player's ability and clear its cooldown.
@@ -396,7 +413,7 @@ std::expected<void, std::string> Heroes::ReplaceAbility(
     return replaced;
   }
 
-  // Carry the cooldown, and the charges when both abilities hold them.
+  // Carry the old ability's progress, unless the slot still holds it.
   const auto created = AbilityIn(player, slot);
   if (!created) {
     return std::unexpected(created.error());
@@ -405,13 +422,7 @@ std::expected<void, std::string> Heroes::ReplaceAbility(
     return {};
   }
   auto fresh = **created;
-  fresh.cooldown_start = old->cooldown_start;
-  fresh.cooldown_end = old->cooldown_end;
-  fresh.charge_recharge_start = old->charge_recharge_start;
-  fresh.charge_recharge_end = old->charge_recharge_end;
-  if (old->charges > 0 && fresh.charges > 0) {
-    fresh.charges = std::min(old->charges, fresh.charges);
-  }
+  CarryTimers(*old, fresh);
   return players_.Observer().ApplyAbilityTimers(player, std::span(&fresh, 1));
 }
 
