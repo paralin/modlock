@@ -30,6 +30,10 @@ struct HeroLookup {
 // null.
 MODLOCK_API void* HeroBehind(void* entity, const HeroLookup& lookup);
 
+// Belongs returns whether entity is owner, or owner owns it through at most four
+// owners. It asks nothing about heroes. Either may be null, which gives false.
+MODLOCK_API bool Belongs(void* entity, void* owner, const HeroLookup& lookup);
+
 // AuraHero returns the hero an aura must not treat as its enemy: the carrier
 // when it is a hero, else the hero behind caster, the entity that cast the
 // aura, else the hero behind the carrier. It returns null when no hero is

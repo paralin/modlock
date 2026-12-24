@@ -67,6 +67,30 @@ TEST(HeroPairTest, AttackerOnAnotherTeamIsNoPair) {
   EXPECT_EQ(PairOf(&rival, &target, 3, kLookup), HeroPair::kRivals);
 }
 
+TEST(HeroPairTest, BelongsFollowsOwnersWithoutAskingForAHero) {
+  static int asked = 0;
+  constexpr HeroLookup counted{
+      [](void*) { return ++asked > 0; },
+      kLookup.owner,
+      kLookup.team,
+  };
+  Entity hero{true};
+  Entity rival{true};
+  Entity turret{false, &hero};
+  Entity bolt{false, &turret};
+  EXPECT_TRUE(Belongs(&hero, &hero, counted));
+  EXPECT_TRUE(Belongs(&bolt, &hero, counted));
+  EXPECT_FALSE(Belongs(&bolt, &rival, counted));
+  EXPECT_FALSE(Belongs(nullptr, &hero, counted));
+  EXPECT_FALSE(Belongs(&hero, nullptr, counted));
+
+  // A loop of owners ends.
+  Entity loop;
+  loop.owner = &loop;
+  EXPECT_FALSE(Belongs(&loop, &hero, counted));
+  EXPECT_EQ(asked, 0);
+}
+
 TEST(HeroPairTest, AuraSparesItsCarrierBeforeItsCaster) {
   Entity hero{true};
   Entity other{true};

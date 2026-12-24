@@ -166,14 +166,18 @@ void AbilityQueryThunk(safetyhook::Context& context) {
   }
 }
 
+// g_aura_types returns the target types an aura searches for.
+uint32_t (*g_aura_types)(void* aura) = nullptr;
+
 // g_aura_ability returns the ability an aura came from, or null.
 void* (*g_aura_ability)(void* aura) = nullptr;
 
-// AuraQueryThunk runs where an aura is about to search around its carrier: RBX
-// is the aura, RAX the carrier, EDI the target types and R9 the ignored
-// entity. R9 is always null here, because the instruction before the hook is
-// xor r9d, r9d and the signature covers it. One query ignores one entity, so an
-// aura that a rival carries can still reach the hero that cast it.
+// AuraQueryThunk runs where the search most auras share is about to look around
+// the carrier: RBX is the aura, RAX the carrier, EDI the target types and R9 the
+// ignored entity. R9 is always null here, because the instruction before the
+// hook is xor r9d, r9d and the signature covers it. The search is for the
+// carrier's team, so it ignores the carrier when that is a hero, even where an
+// aura deals its own damage. AuraTargetThunk spares the hero that cast it.
 void AuraQueryThunk(safetyhook::Context& context) {
   auto* carrier = reinterpret_cast<void*>(context.rax);
   if (carrier == nullptr) {
@@ -186,6 +190,32 @@ void AuraQueryThunk(safetyhook::Context& context) {
   auto* ability = g_aura_ability(reinterpret_cast<void*>(context.rbx));
   auto* caster = ability != nullptr ? OwnerOf(ability) : nullptr;
   context.r9 = reinterpret_cast<uintptr_t>(QueryHero(AuraHero(carrier, caster, kGameLookup), team));
+}
+
+// AuraTargetThunk runs for each target an aura is about to affect, once the
+// aura has said whether to leave it out: RBX is the aura, RSI the target and AL
+// the answer. Whichever search found the target, an aura that names enemy types
+// only leaves out the hero that owns its ability. It still affects a rival that
+// carries it, because the game hurts the enemy an aura was put on.
+//
+// An aura that deals damage from its own search does not come through here.
+void AuraTargetThunk(safetyhook::Context& context) {
+  if (!g_enabled) {
+    return;
+  }
+
+  auto* aura = reinterpret_cast<void*>(context.rbx);
+  auto* target = reinterpret_cast<void*>(context.rsi);
+  if (!LiftsTeamSkip(TeamOf(target), g_aura_types(aura))) {
+    return;
+  }
+
+  // IsHero takes the classifier's lock, so it is asked last, and only about a
+  // target the ability belongs to.
+  auto* ability = g_aura_ability(aura);
+  if (ability != nullptr && Belongs(OwnerOf(ability), target, kGameLookup) && IsHero(target)) {
+    context.rax = 1;
+  }
 }
 
 void FilterThunk(int team, void* caster, uint32_t types, void* arg, QueryFilter* filter) {
@@ -413,7 +443,10 @@ constexpr CodeSite kAbilityQuerySite{"team.ability-query-ignored", 0xf4,
 constexpr CodeSite kAuraQuerySite{"team.aura-query", 0xb3,
                                   // mov qword [rsp+0x40], 0; movaps xmm2, xmm6
                                   "48 C7 44 24 40 00 00 00 00 0F 28 D6"};
-constexpr CodeSite kAuraAbilitySite{"team.aura-query", 0x47,
+constexpr CodeSite kAuraTargetSite{"team.aura-targets", 0x20,
+                                   // test al, al; jne rel8; mov r9b, 1
+                                   "84 C0 75 ?? 41 B1 01"};
+constexpr CodeSite kAuraAbilitySite{"team.aura-types", 0x17,
                                     // call rel32; test rax, rax
                                     "E8 ?? ?? ?? ?? 48 85 C0"};
 
@@ -452,12 +485,14 @@ struct FreeForAllRelations::Impl {
   std::array<safetyhook::MidHook, std::size(kTraceSites)> traces;
   safetyhook::MidHook ability_query;
   safetyhook::MidHook aura_query;
+  safetyhook::MidHook aura_target;
 
   ~Impl() {
     if (g_classify != &classify) {
       return;
     }
     g_enabled = false;
+    aura_target.reset();
     aura_query.reset();
     ability_query.reset();
     for (auto& trace : traces) {
@@ -474,13 +509,13 @@ struct FreeForAllRelations::Impl {
     g_filter = nullptr;
     g_collision = nullptr;
     g_check = nullptr;
+    g_aura_types = nullptr;
     g_aura_ability = nullptr;
   }
 
-  // InstallCheck and InstallAuraQuery add their hook after the classifier is
-  // hooked, or return why the game stays without it.
+  // InstallCheck adds its hook after the classifier is hooked, or returns why
+  // the game stays without it.
   std::expected<void, std::string> InstallCheck(const ModuleImage& server);
-  std::expected<void, std::string> InstallAuraQuery(const ModuleImage& server);
 #endif
 };
 
@@ -526,10 +561,12 @@ std::expected<void, std::string> InstallAt(const ModuleImage& server, const Code
   return {};
 }
 
-}  // namespace
-
-std::expected<void, std::string> FreeForAllRelations::Impl::InstallAuraQuery(
-    const ModuleImage& server) {
+// ResolveAuraReads finds what the aura thunks call.
+std::expected<void, std::string> ResolveAuraReads(const ModuleImage& server) {
+  auto types = ResolveSignature(server, kAuraAbilitySite.id);
+  if (!types) {
+    return std::unexpected(types.error());
+  }
   auto call = ResolveSite(server, kAuraAbilitySite);
   if (!call) {
     return std::unexpected(call.error());
@@ -539,10 +576,9 @@ std::expected<void, std::string> FreeForAllRelations::Impl::InstallAuraQuery(
   int32_t distance = 0;
   std::memcpy(&distance, *call + 1, sizeof(distance));
   g_aura_ability = reinterpret_cast<void* (*)(void*)>(*call + 5 + distance);
-  return InstallAt(server, kAuraQuerySite, &AuraQueryThunk, aura_query);
+  g_aura_types = reinterpret_cast<uint32_t (*)(void*)>(*types);
+  return {};
 }
-
-namespace {
 
 // ResolvePairFields finds the entity fields a pair is decided from.
 std::expected<void, std::string> ResolvePairFields() {
@@ -638,7 +674,11 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
   report(fields ? InstallAt(server, kAbilityQuerySite, &AbilityQueryThunk, impl->ability_query)
                 : fields,
          "an ability's area may hit its own caster");
-  report(fields ? impl->InstallAuraQuery(server) : fields, "an aura may hit its own caster");
+  const auto auras = fields ? ResolveAuraReads(server) : fields;
+  report(auras ? InstallAt(server, kAuraQuerySite, &AuraQueryThunk, impl->aura_query) : auras,
+         "an aura may hit its own carrier");
+  report(auras ? InstallAt(server, kAuraTargetSite, &AuraTargetThunk, impl->aura_target) : auras,
+         "an aura may hit its own caster");
   return FreeForAllRelations(std::move(impl));
 
 #else

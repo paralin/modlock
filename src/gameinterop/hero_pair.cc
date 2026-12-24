@@ -22,6 +22,16 @@ void* HeroBehind(void* entity, const HeroLookup& lookup) {
   return nullptr;
 }
 
+bool Belongs(void* entity, void* owner, const HeroLookup& lookup) {
+  for (int owners = 0; entity != nullptr && owners <= kMaxOwners; ++owners) {
+    if (entity == owner) {
+      return true;
+    }
+    entity = lookup.owner(entity);
+  }
+  return false;
+}
+
 void* AuraHero(void* carrier, void* caster, const HeroLookup& lookup) {
   if (carrier != nullptr && lookup.is_hero(carrier)) {
     return carrier;
