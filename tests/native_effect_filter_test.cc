@@ -1,35 +1,18 @@
 #include "modlock/gameinterop/native_effect_filter.h"
 
-#include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <span>
 #include <vector>
 
+#include "message_fixture.h"
 #include "src/gameinterop/engine/particle.pb.h"
 #include "src/gameinterop/engine/sound.pb.h"
 #include "src/gameinterop/native_network_messages.h"
 
 namespace modlock::gameinterop {
 namespace {
-
-std::vector<uint8_t> Frame(const google::protobuf::MessageLite& message) {
-  // Frame the message with its length, as the serializer does.
-  const auto size = message.ByteSizeLong();
-  std::vector<uint8_t> bytes(size + 5);
-  size_t written = 0;
-  {
-    google::protobuf::io::ArrayOutputStream stream(bytes.data(), static_cast<int>(bytes.size()));
-    google::protobuf::io::CodedOutputStream output(&stream);
-    output.WriteVarint32(static_cast<uint32_t>(size));
-    EXPECT_TRUE(message.SerializeToCodedStream(&output));
-    written = output.ByteCount();
-  }
-  bytes.resize(written);
-  return bytes;
-}
 
 // The parry particle and the parrier's pawn from the Forge capture: a
 // networked handle whose low 14 bits are entity 3160.

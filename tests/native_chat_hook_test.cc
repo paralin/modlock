@@ -1,13 +1,12 @@
 #include "modlock/gameinterop/native_chat_hook.h"
 
-#include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 #include <gtest/gtest.h>
 
 #include <array>
 #include <span>
 #include <vector>
 
+#include "message_fixture.h"
 #include "src/gameinterop/engine/chat.pb.h"
 
 namespace modlock::gameinterop {
@@ -19,22 +18,6 @@ constexpr std::array<uint8_t, 40> kHumanReady{
     0x27, 0x08, 0x01, 0x10, 0x01, 0x1a, 0x10, 0x43, 0x73, 0x74, 0x72, 0x69, 0x6b, 0x65,
     0x5f, 0x43, 0x68, 0x61, 0x74, 0x5f, 0x41, 0x6c, 0x6c, 0x22, 0x03, 0x64, 0x64, 0x6b,
     0x2a, 0x06, 0x2f, 0x72, 0x65, 0x61, 0x64, 0x79, 0x32, 0x00, 0x3a, 0x00};
-
-std::vector<uint8_t> EncodeChat(const google::protobuf::MessageLite& message) {
-  // Frame the message with its length, as the serializer does.
-  const auto size = message.ByteSizeLong();
-  std::vector<uint8_t> bytes(size + 5);
-  size_t written = 0;
-  {
-    google::protobuf::io::ArrayOutputStream stream(bytes.data(), static_cast<int>(bytes.size()));
-    google::protobuf::io::CodedOutputStream output(&stream);
-    output.WriteVarint32(static_cast<uint32_t>(size));
-    EXPECT_TRUE(message.SerializeToCodedStream(&output));
-    written = output.ByteCount();
-  }
-  bytes.resize(written);
-  return bytes;
-}
 
 TEST(NativeChatHook, DecodesRecordedHumanAllChatToItsClientSlot) {
   // A recorded all chat names its sender's slot; another id refuses it.
@@ -55,7 +38,7 @@ TEST(NativeChatHook, DecodesGlobalAndTeamGameChatToTheSenderSlot) {
       for (const auto text : {"/ready", "/again", "/souls 40000"}) {
         // Each command decodes with its sender's slot.
         message.set_text(text);
-        const auto chat = NativeChatHook::Decode(314, EncodeChat(message));
+        const auto chat = NativeChatHook::Decode(314, Frame(message));
         ASSERT_TRUE(chat);
         EXPECT_EQ(chat->slot, slot);
         EXPECT_EQ(chat->text, text);
@@ -69,7 +52,7 @@ TEST(NativeChatHook, DecodesGlobalAndTeamGameChatToTheSenderSlot) {
   pinged.set_player_slot(0);
   pinged.set_text("push");
   pinged.set_lane_color(4);
-  const auto chat = NativeChatHook::Decode(314, EncodeChat(pinged));
+  const auto chat = NativeChatHook::Decode(314, Frame(pinged));
   ASSERT_TRUE(chat);
   EXPECT_EQ(chat->lane, 4);
 }
@@ -86,7 +69,7 @@ TEST(NativeChatHook, DecodesConsoleTeamChatWhileAliveOrDead) {
     for (const auto prefix : {"", "#"}) {
       // The audience decodes with or without its prefix.
       message.set_message_name(std::string(prefix) + audience);
-      const auto chat = NativeChatHook::Decode(118, EncodeChat(message));
+      const auto chat = NativeChatHook::Decode(118, Frame(message));
       ASSERT_TRUE(chat);
       EXPECT_EQ(chat->slot, 1);
       EXPECT_EQ(chat->text, "/again");
@@ -102,12 +85,12 @@ TEST(NativeChatHook, RejectsInvalidGameChatSendersAndIncompleteMessages) {
   message.set_all_chat(false);
   for (const int slot : {-1, 64}) {
     message.set_player_slot(slot);
-    EXPECT_FALSE(NativeChatHook::Decode(314, EncodeChat(message)));
+    EXPECT_FALSE(NativeChatHook::Decode(314, Frame(message)));
   }
 
   // A truncated message is refused.
   message.set_player_slot(0);
-  const auto bytes = EncodeChat(message);
+  const auto bytes = Frame(message);
   EXPECT_FALSE(NativeChatHook::Decode(314, std::span(bytes).first(bytes.size() - 1)));
 }
 

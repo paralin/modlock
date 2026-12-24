@@ -1,7 +1,6 @@
 #include "modlock/gameinterop/native_ping_filter.h"
 
 #include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 #include <google/protobuf/unknown_field_set.h>
 #include <gtest/gtest.h>
 
@@ -9,27 +8,12 @@
 #include <span>
 #include <vector>
 
+#include "message_fixture.h"
 #include "src/gameinterop/engine/ping.pb.h"
 #include "src/gameinterop/native_network_messages.h"
 
 namespace modlock::gameinterop {
 namespace {
-
-std::vector<uint8_t> EncodePing(const google::protobuf::MessageLite& message) {
-  // Frame the message with its length, as the serializer does.
-  const auto size = message.ByteSizeLong();
-  std::vector<uint8_t> bytes(size + 5);
-  size_t written = 0;
-  {
-    google::protobuf::io::ArrayOutputStream stream(bytes.data(), static_cast<int>(bytes.size()));
-    google::protobuf::io::CodedOutputStream output(&stream);
-    output.WriteVarint32(static_cast<uint32_t>(size));
-    EXPECT_TRUE(message.SerializeToCodedStream(&output));
-    written = output.ByteCount();
-  }
-  bytes.resize(written);
-  return bytes;
-}
 
 engine::PingMessage WheelPing(int32_t slot, uint32_t option) {
   engine::PingMessage message;
@@ -40,7 +24,7 @@ engine::PingMessage WheelPing(int32_t slot, uint32_t option) {
 }
 
 TEST(NativePingFilter, DecodesAWheelPingToItsSenderAndOption) {
-  const auto bytes = EncodePing(WheelPing(3, 12));
+  const auto bytes = Frame(WheelPing(3, 12));
   const auto ping = NativePingFilter::Decode(kPingWheelMessageId, bytes);
   ASSERT_TRUE(ping);
   EXPECT_EQ(ping->slot, 3);
@@ -51,7 +35,7 @@ TEST(NativePingFilter, DecodesAWheelPingToItsSenderAndOption) {
 
 TEST(NativePingFilter, ReadsTheOptionOnlyFromAWheelPing) {
   // Field 2 means something else in a map ping.
-  const auto bytes = EncodePing(WheelPing(3, 12));
+  const auto bytes = Frame(WheelPing(3, 12));
   const auto ping = NativePingFilter::Decode(kMapPingMessageId, bytes);
   ASSERT_TRUE(ping);
   EXPECT_EQ(ping->kind, NativePingFilter::Kind::kMap);
@@ -59,10 +43,10 @@ TEST(NativePingFilter, ReadsTheOptionOnlyFromAWheelPing) {
 }
 
 TEST(NativePingFilter, RefusesOtherMessagesAndBadSenders) {
-  const auto bytes = EncodePing(WheelPing(3, 12));
+  const auto bytes = Frame(WheelPing(3, 12));
   EXPECT_FALSE(NativePingFilter::Decode(118, bytes));
-  EXPECT_FALSE(NativePingFilter::Decode(kPingWheelMessageId, EncodePing(WheelPing(-1, 12))));
-  EXPECT_FALSE(NativePingFilter::Decode(kPingWheelMessageId, EncodePing(engine::PingMessage{})));
+  EXPECT_FALSE(NativePingFilter::Decode(kPingWheelMessageId, Frame(WheelPing(-1, 12))));
+  EXPECT_FALSE(NativePingFilter::Decode(kPingWheelMessageId, Frame(engine::PingMessage{})));
   EXPECT_FALSE(
       NativePingFilter::Decode(kPingWheelMessageId, std::span(bytes.data(), bytes.size() - 1)));
 }
@@ -88,7 +72,7 @@ TEST(NativePingFilter, MutesTheVoiceLineAndKeepsTheMarker) {
   common->mutable_unknown_fields()->AddLengthDelimited(2, "location");
   common->mutable_unknown_fields()->AddVarint(9, 4);
 
-  const auto voiceless = NativePingFilter::WithoutVoice(kPingWheelMessageId, EncodePing(message));
+  const auto voiceless = NativePingFilter::WithoutVoice(kPingWheelMessageId, Frame(message));
   ASSERT_TRUE(voiceless);
   const auto result = ParseWire(*voiceless);
   EXPECT_FALSE(result.ping_data().has_speech_concept());
@@ -110,7 +94,7 @@ TEST(NativePingFilter, MutesTheVoiceLineAndKeepsTheMarker) {
 }
 
 TEST(NativePingFilter, RefusesToRewriteWhatItCannotRead) {
-  const auto bytes = EncodePing(WheelPing(3, 12));
+  const auto bytes = Frame(WheelPing(3, 12));
   EXPECT_FALSE(NativePingFilter::WithoutVoice(118, bytes));
   EXPECT_FALSE(
       NativePingFilter::WithoutVoice(kMapPingMessageId, std::span(bytes.data(), bytes.size() - 1)));
@@ -181,7 +165,7 @@ TEST(NativePostFilter, RoutesOnlyTheIdsItsFiltersWant) {
     }
     EXPECT_FALSE(NativePingFilter::Install(
         posts, [](const NativePingFilter::Ping&, uint64_t&) { return false; }));
-    const FakePost ping(EncodePing(WheelPing(3, 12)));
+    const FakePost ping(Frame(WheelPing(3, 12)));
     posts.Dispatch(kPingWheelMessageId, ping);
     EXPECT_FALSE(asked);
     ASSERT_EQ(ping.forwards.size(), 1U);
