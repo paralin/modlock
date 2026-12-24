@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -26,6 +27,7 @@
 #include "wasm/runtime/mods.h"
 #include "wasm/runtime/restart_offer.h"
 #include "wasm/runtime/service_desk.h"
+#include "wasm/runtime/stand_in_calls.h"
 #include "wasm/ui/ui_session.h"
 
 namespace modlock::wasm {
@@ -98,6 +100,9 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   // it. The game's own commands reach it through the engine; the host's
   // controller sends others in the player's name.
   bool Command(int32_t slot, std::string_view line);
+
+  // HearRestart offers a console command line to this mod's restart offer.
+  bool HearRestart(std::string_view line) { return restart_.HearCommand(line); }
 
   // BoardVersion returns the version in the manifest attached to this instance.
   std::optional<uint32_t> BoardVersion(std::string_view name) const;
@@ -224,6 +229,7 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   // game_ answers the running instance's calls and holds what it placed in
   // the game.
   Game game_;
+  StandInCalls stand_in_;
   Tuning tuning_;
   QuakeModel quake_;
   CombatFeed combat_;
@@ -244,6 +250,8 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   // clock_error_ is the last reason the server clock could not be read, so
   // each new reason is logged once.
   std::string clock_error_;
+  // absent_calls_ records each method logged as unavailable without a game.
+  std::set<std::string> absent_calls_;
   // map_ names the loaded world, so a reload starts in it at once, and
   // world_due_ is true while the running instance waits for the next frame to
   // hear of it.

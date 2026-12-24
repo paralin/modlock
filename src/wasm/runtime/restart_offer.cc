@@ -32,29 +32,35 @@ void RestartOffer::Listen() {
 }
 
 void RestartOffer::Heard(std::string_view text) {
-  // Accept only the restart command, with the prefixes the mod's own commands
-  // take, for this mod or for all.
-  constexpr std::string_view kCommand = "restartmod";
   if (text.empty() || !std::string_view("/.+-").contains(text.front())) {
     return;
   }
   text.remove_prefix(1);
-  if (!std::ranges::equal(text.substr(0, kCommand.size()), kCommand,
+  static_cast<void>(HearCommand(text));
+}
+
+bool RestartOffer::HearCommand(std::string_view text) {
+  // Accept only the restart command, for this mod or for all.
+  constexpr std::string_view kCommand = "restartmod";
+  if (text.size() < kCommand.size() ||
+      !std::ranges::equal(text.substr(0, kCommand.size()), kCommand,
                           [](unsigned char a, unsigned char b) { return std::tolower(a) == b; })) {
-    return;
+    return false;
   }
   text.remove_prefix(kCommand.size());
   const auto named = text.find_first_not_of(' ');
   if (!text.empty() && (text.front() != ' ' ||
                         (named != std::string_view::npos && text.substr(named) != mod_.name))) {
-    return;
+    return false;
   }
 
   // Take the request while a restart is offered.
   if (state_ == State::kStopped ||
       (state_ == State::kSlow && std::chrono::steady_clock::now() < slow_until_)) {
     state_ = State::kAsked;
+    return true;
   }
+  return false;
 }
 
 void RestartOffer::Slowed() {
@@ -101,12 +107,19 @@ void RestartOffer::Drop() {
 
 void RestartOffer::Warn(std::string_view what) {
   warned_at_ = std::chrono::steady_clock::now();
+  const auto& title = mod_.build.manifest.name();
+  const auto text = (title.empty() ? mod_.name : title) + " " + std::string(what);
+  if (mod_.WithoutGame()) {
+    mod_.Tell(&WasmHostObserver::Messaged,
+              WasmMessage{.slot = EngineHost::kStandInSlot,
+                          .kind = WasmMessage::Kind::kChat,
+                          .text = text});
+    return;
+  }
   auto messages = mod_.host.game.services.messages();
   if (!messages) {
     return;
   }
-  const auto& title = mod_.build.manifest.name();
-  const auto text = (title.empty() ? mod_.name : title) + " " + std::string(what);
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     const auto player = gameinterop::ConnectionTracker::StateForSlot(slot);
     if (player.occupied && !player.is_bot) {

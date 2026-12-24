@@ -22,6 +22,10 @@ class RestartOffer {
   // stopped instance has no commands of its own.
   void Listen();
 
+  // HearCommand checks a console command line for the restart command, and
+  // reports whether it matched (even if no restart is currently offered).
+  bool HearCommand(std::string_view text);
+
   // Slowed warns the players of a slow event, which held the server's tick,
   // and offers them a restart in case the mod is stuck.
   void Slowed();

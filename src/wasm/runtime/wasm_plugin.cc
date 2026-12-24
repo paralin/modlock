@@ -63,6 +63,12 @@ WasmPlugin::WasmPlugin(Mods& host, std::string name, std::string slug, const Plu
            .engine = context.engine,
            .events = ModClient([this](const wasm::Call& call) { return Send(call); })},
       game_(host.game, context.engine, *this, mod_.name),
+      stand_in_(
+          game_.roster,
+          [this](const WasmMessage& message) {
+            mod_.Tell(&WasmHostObserver::Messaged, message);
+          },
+          [this](std::string_view text) { mod_.Log(text); }),
       tuning_(mod_),
       quake_(mod_, game_),
       combat_(mod_, game_),
@@ -102,14 +108,19 @@ bool WasmPlugin::Start() {
   if (!Begin(false)) {
     return false;
   }
-  if (!mod_.GameOpen()) {
+  if (!mod_.WorldOpen()) {
     return true;
   }
 
   // Player commands need the network system, which loads with the first world.
   Keep(world_,
-       mod_.engine->OnWorld([this](std::string_view) { mod_.host.game.console.WorldStarting(); },
-                            [this](std::string_view map) { WorldReady(map); }),
+       mod_.engine->OnWorld(
+           [this](std::string_view) {
+             if (mod_.GameOpen()) {
+               mod_.host.game.console.WorldStarting();
+             }
+           },
+           [this](std::string_view map) { WorldReady(map); }),
        "player commands are unavailable: ");
   Keep(world_, mod_.engine->OnWorldEnding([this] {
     tuning_.WorldEnding();
@@ -124,11 +135,15 @@ void WasmPlugin::WorldReady(std::string_view map) {
   map_ = std::string(map);
   tuning_.WorldReady();
   combat_.NewWorld();
-  mod_.host.game.WorldReady();
-  game_.WorldReady();
+  if (mod_.GameOpen()) {
+    mod_.host.game.WorldReady();
+    game_.WorldReady();
+  }
   restart_.Listen();
   ListenToPlayers();
-  combat_.Listen();
+  if (mod_.GameOpen()) {
+    combat_.Listen();
+  }
   world_due_ = true;
 }
 
@@ -165,6 +180,7 @@ Result<> WasmPlugin::Begin(bool reloaded) {
 
   // Clear the previous run and apply the manifest to this one.
   roster_.Reset();
+  absent_calls_.clear();
   game_.seating.StartFreeForAll(manifest.free_for_all());
   game_.world.StartContentAddon(ContentAddon(manifest));
 
@@ -411,6 +427,10 @@ void WasmPlugin::Frame(std::chrono::steady_clock::time_point began) {
   if (mod_.GameOpen()) {
     Observe(frame);
     meter_.observe.Add(began);
+  } else if (mod_.WithoutGame()) {
+    const auto now = mod_.engine->Time();
+    frame.set_tick(now.tick);
+    frame.set_time_seconds(now.seconds);
   }
   frame.set_budget_microseconds(FrameBudget());
   static_cast<void>(mod_.events.Frame(frame));

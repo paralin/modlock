@@ -86,7 +86,10 @@ func (r *run) startGame(ctx context.Context, dirs []string) (game, error) {
 	}
 	r.frames = newLocator(mods)
 
-	// Start a server where the game runs.
+	// Start a server where the game runs, or modlock-host without the game.
+	if r.SandboxHost {
+		return r.startServer(ctx, mods, dirs)
+	}
 	reason := "--sandbox asked for it"
 	if !r.Sandbox {
 		running, err := r.startServer(ctx, mods, dirs)
@@ -175,10 +178,10 @@ func (r *run) startServer(ctx context.Context, mods []mod, dirs []string) (game,
 // startSession starts the session of a server with mods whose console goes to
 // log.
 func (r *run) startSession(ctx context.Context, mods []mod, dirs []string, log *os.File) (*session.Session, error) {
-	// Serve the mods' interfaces unless they are off.
+	// Serve the mods' interfaces unless they are off or no game shows them.
 	var address string
 	var renderer *session.Renderer
-	if r.Interface.Port != 0 {
+	if r.Interface.Port != 0 && !r.SandboxHost {
 		var err error
 		address = loopback(int(r.Interface.Port))
 		if renderer, err = readRenderer(ctx); err != nil {
@@ -199,18 +202,19 @@ func (r *run) startSession(ctx context.Context, mods []mod, dirs []string, log *
 	// Start it.
 	name, mode := world(mods)
 	return session.Start(ctx, session.Config{
-		Version:    r.Version,
-		Mods:       dirs,
-		Port:       r.Port,
-		Map:        name,
-		GameMode:   mode,
-		Args:       r.Args,
-		Settings:   configPath("settings.json"),
-		Files:      configPath("files"),
-		Fixtures:   fixtures,
-		Answer:     answers.answer,
-		Launch:     !r.NoGame,
-		VConsole:   r.VConsole,
+		Version:     r.Version,
+		WithoutGame: r.SandboxHost,
+		Mods:        dirs,
+		Port:        r.Port,
+		Map:         name,
+		GameMode:    mode,
+		Args:        r.Args,
+		Settings:    configPath("settings.json"),
+		Files:       configPath("files"),
+		Fixtures:    fixtures,
+		Answer:      answers.answer,
+		Launch:      !r.NoGame && !r.SandboxHost,
+		VConsole:    r.VConsole && !r.SandboxHost,
 		VConsolePort: r.VConsolePort,
 		VConsoleReady: func(console *vconsole.Session, err error) {
 			if err != nil {

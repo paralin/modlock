@@ -17,7 +17,7 @@ void PlayerFeed::Report() {
   // Report only a changed set of players. Mark it heard first, so a build
   // that refuses the report gets it once per change rather than before every
   // event.
-  if (!mod_.GameOpen() || !mod_.instance) {
+  if (!mod_.WorldOpen() || !mod_.instance) {
     return;
   }
   const std::tuple revision(gameinterop::ConnectionTracker::Revision(), mod_.host.roles_revision,

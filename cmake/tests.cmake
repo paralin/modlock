@@ -18,7 +18,7 @@ endfunction()
 
 # The cases that run built mods on their language runtimes, or a compiled step
 # module, against the host.
-set(mod_tests host_fixtures step_module wasm_host wasm_instance)
+set(mod_tests gameless_host host_fixtures step_module wasm_host wasm_instance)
 list(TRANSFORM mod_tests REPLACE "(.+)" "${CMAKE_CURRENT_SOURCE_DIR}/tests/\\1_test.cc")
 
 # modlock_tests holds the other cases, which need only the SDK. It compiles the

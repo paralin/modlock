@@ -39,6 +39,21 @@ struct WasmScope {
   bool apart = false;
 };
 
+// WasmMessage is a message a mod shows one player. It borrows its text for the
+// call it is passed to.
+struct WasmMessage {
+  // Kind is where the message shows: a line in chat, the center of the screen,
+  // or an announcement under its title.
+  enum class Kind { kChat, kCenter, kAnnouncement };
+
+  int32_t slot = 0;
+  Kind kind = Kind::kChat;
+  // title heads an announcement.
+  std::string_view title;
+  // text is the message; empty center text clears it.
+  std::string_view text;
+};
+
 // WasmHostObserver learns what happens to a WasmHost's mods. Its methods run
 // on the engine thread, or on the thread that loads the mods before the engine
 // starts.
@@ -62,6 +77,10 @@ class MODLOCK_API WasmHostObserver {
   // Ui carries a change to the interface mod shows the player in slot. A mod
   // that stops, and a player who leaves, end with a reset change.
   virtual void Ui(std::string_view mod, int32_t slot, const wasm::ui::Change& change) = 0;
+
+  // Messaged reports a message mod showed a player on a host without a game,
+  // where no game shows it.
+  virtual void Messaged(std::string_view /*mod*/, const WasmMessage& /*message*/) {}
 
   // Halted reports that mod's running build stopped: for a reload, a
   // restart, a failure or the mod's end. Its started service calls are
@@ -279,7 +298,8 @@ class MODLOCK_API WasmHost {
 
   // Command offers line to the running mods, in name order, as a console
   // command the player in slot sent from their game, and reports whether one
-  // took it. The game itself never runs the line.
+  // took it. The game itself never runs the line. The players' restart command
+  // counts as taken by each mod it restarts.
   bool Command(int32_t slot, std::string_view line);
 
  private:

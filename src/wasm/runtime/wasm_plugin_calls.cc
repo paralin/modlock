@@ -16,9 +16,12 @@ Reply WasmPlugin::Call(const wasm::Call& call) {
   if (refused) {
     reply.set_error(std::move(refusal));
   } else {
-    reply = Dispatch(mod_.GameOpen() ? game_.Calls(*this)
-                                     : HostCalls{.plugin = this, .absent = "no game is running"},
-                     call);
+    const auto calls =
+        mod_.WithoutGame()
+            ? HostCalls{.plugin = this, .players = &stand_in_, .effects = &stand_in_, .absent = kNoGame}
+            : (mod_.GameOpen() ? game_.Calls(*this)
+                               : HostCalls{.plugin = this, .absent = kNoGame});
+    reply = Dispatch(calls, call);
   }
 
   // Its player list holds only its players.
@@ -30,8 +33,15 @@ Reply WasmPlugin::Call(const wasm::Call& call) {
     }
   }
 
-  // Count the call, and report a failed one in the server log too.
+  // Count the call, clear game-only misses when running without a game, and
+  // report a failed call in the server log too.
   meter_.Count(call, reply, refused, began);
+  if (mod_.WithoutGame() && reply.error() == kNoGame) {
+    if (absent_calls_.insert(call.method()).second) {
+      mod_.Log(call.method() + " needs the game, which is not running; it answers empty");
+    }
+    reply.clear_error();
+  }
   if (!reply.error().empty()) {
     mod_.Log(reply.error());
   }
@@ -94,6 +104,9 @@ Result<ServiceCallStarted> WasmPlugin::StartServiceCall(const StartServiceCallRe
 
 Result<players::ConvarQueryStarted> WasmPlugin::StartConvarQuery(
     const players::StartConvarQueryRequest& request) {
+  if (mod_.WithoutGame()) {
+    return std::unexpected(std::string(kNoGame));
+  }
   return services_.StartQuery(request);
 }
 

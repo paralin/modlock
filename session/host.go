@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
+	"syscall"
+	"time"
 
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -26,23 +29,31 @@ const hostEngineArgs = "+sv_hibernate_when_empty 0 +net_limit_sv_message_process
 type Host struct {
 	// cmd is the host process, or Proton's wrapper around it.
 	cmd *exec.Cmd
-	// proton runs the host on Linux, or is nil on Windows.
+	// proton runs the Windows host on Linux, or is nil when the host runs
+	// directly.
 	proton *Proton
+	// withoutGame is true for a host that runs no game, which ends itself
+	// when interrupted.
+	withoutGame bool
+	// done is closed once cmd.Wait returns; waitErr holds its error.
+	done    chan struct{}
+	waitErr error
 }
 
 // StartHost starts modlock-host as a listen server with the mods. On Windows
 // the host runs directly; on Linux it runs through Steam's Proton in a prefix
-// of its own. ctx bounds the start, which sets that prefix up the first time.
+// of its own. A host without a game runs directly on every system. ctx bounds
+// the start, which sets that prefix up the first time.
 // The running host ends only by Stop or by itself: it has a process group of
 // its own, so a Ctrl-C at the terminal, which reaches the whole group, does not
 // end the server before Stop has released its players.
 func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
-	// Choose how to run the Windows host on this system.
-	host := &Host{}
-	switch runtime.GOOS {
-	case "windows":
+	// Choose how to run the host on this system.
+	host := &Host{withoutGame: config.WithoutGame, done: make(chan struct{})}
+	switch {
+	case config.WithoutGame || runtime.GOOS == "windows":
 		host.cmd = exec.Command(config.Executable, hostArguments(config, nativePath)...)
-	case "linux":
+	case runtime.GOOS == "linux":
 		proton, err := FindProton(config.Steam)
 		if err != nil {
 			return nil, err
@@ -65,6 +76,10 @@ func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
 	if err := host.start(ctx); err != nil {
 		return nil, err
 	}
+	go func() {
+		host.waitErr = host.cmd.Wait()
+		close(host.done)
+	}()
 	return host, nil
 }
 
@@ -81,11 +96,14 @@ func (h *Host) start(ctx context.Context) error {
 // hostArguments returns modlock-host's arguments for config, naming each path
 // through path, and leaving out each optional setting that is empty.
 func hostArguments(config HostConfig, path func(string) string) []string {
-	// Pass the required settings.
-	arguments := []string{
-		"--game-dir", path(config.GameDir),
-		"--hostport", strconv.Itoa(int(config.Port)),
-		"--engine-args", hostEngineArgs,
+	// Name the game and its server's settings, or run without one.
+	arguments := []string{"--no-game"}
+	if !config.WithoutGame {
+		arguments = []string{
+			"--game-dir", path(config.GameDir),
+			"--hostport", strconv.Itoa(int(config.Port)),
+			"--engine-args", hostEngineArgs,
+		}
 	}
 
 	// The host plays the standard match unless told another mode, which a host
@@ -134,7 +152,37 @@ func nativePath(path string) string {
 
 // Wait waits for the host to exit.
 func (h *Host) Wait() error {
+	if h.done != nil {
+		<-h.done
+		return h.waitErr
+	}
 	return h.cmd.Wait()
+}
+
+// interruptWait bounds how long an interrupted host has to stop its mods and
+// send their last events before Stop kills it.
+const interruptWait = 3 * time.Second
+
+// Interrupt asks a host without a game to stop its mods and exit, waits up to
+// interruptWait for it to exit, kills it if it is still running, and returns
+// only once the host has exited. A game server, and any host on Windows, takes
+// no such request and returns false.
+func (h *Host) Interrupt() bool {
+	if h == nil || !h.withoutGame || h.cmd == nil || h.cmd.Process == nil {
+		return false
+	}
+	if h.cmd.Process.Signal(syscall.SIGTERM) != nil {
+		return false
+	}
+	if h.done != nil {
+		select {
+		case <-h.done:
+		case <-time.After(interruptWait):
+			h.Stop()
+			<-h.done
+		}
+	}
+	return true
 }
 
 // Stop ends the host with every process it started and, under Proton, every
@@ -147,6 +195,9 @@ func (h *Host) Stop() {
 	if h.proton != nil {
 		h.proton.Kill()
 	}
+	if h.done != nil {
+		<-h.done
+	}
 }
 
 // FindHost returns modlock-host.exe: MODLOCK_HOST when set, else the release
@@ -156,6 +207,22 @@ func FindHost(ctx context.Context, version string) (string, error) {
 		return filepath.Abs(path)
 	}
 	return DownloadHost(ctx, version)
+}
+
+// FindNativeHost returns the modlock-host that runs on this system without a
+// game: the one FindHost returns on Windows, and elsewhere the build
+// MODLOCK_HOST names, since releases hold only the Windows host.
+func FindNativeHost(ctx context.Context, version string) (string, error) {
+	path := os.Getenv("MODLOCK_HOST")
+	switch {
+	case runtime.GOOS == "windows":
+		return FindHost(ctx, version)
+	case path == "":
+		return "", errors.New("releases have no modlock-host for this system; build one and set MODLOCK_HOST to it")
+	case strings.EqualFold(filepath.Ext(path), ".exe"):
+		return "", errors.Errorf("MODLOCK_HOST names the Windows host %s; set it to a modlock-host built for this system", path)
+	}
+	return filepath.Abs(path)
 }
 
 // consoleNoise starts the line the server's text console writes on every

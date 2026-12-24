@@ -30,6 +30,10 @@ type Config struct {
 	// Version is the CLI release version whose host binary the session runs,
 	// unless overridden by MODLOCK_HOST.
 	Version string
+	// WithoutGame runs the mods in modlock-host with no game, on its own frame
+	// clock and with a stand-in player. Port, Launch, Interface, Relay and
+	// Renderer are unused, since no game joins.
+	WithoutGame bool
 	// Mods lists the built mods to load.
 	Mods []string
 	// Port is the server's UDP port.

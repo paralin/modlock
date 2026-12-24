@@ -23,13 +23,14 @@ import (
 // this test binary run as that host.
 const standInEnv = "MODLOCK_TEST_STAND_IN"
 
-// TestMain runs the tests, or the stand-in host in a process they start.
-func TestMain(m *testing.M) {
-	if log := os.Getenv(standInEnv); log != "" {
-		standIn(log)
-		return
+func init() {
+	testMainHook = func() bool {
+		if log := os.Getenv(standInEnv); log != "" {
+			standIn(log)
+			return true
+		}
+		return false
 	}
-	os.Exit(m.Run())
 }
 
 // standIn is a host without a game: it dials the control link, reports a ready

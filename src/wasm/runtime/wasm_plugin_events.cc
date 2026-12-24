@@ -147,7 +147,7 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
 
 void WasmPlugin::LanguageChanged(int32_t slot, std::string_view language) {
   ui_.Relocalize(slot, language);
-  if (!mod_.instance || !mod_.GameOpen()) {
+  if (!mod_.instance || !mod_.WorldOpen()) {
     return;
   }
   players::PlayerLanguageChangedEvent event;

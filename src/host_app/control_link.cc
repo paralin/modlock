@@ -195,6 +195,7 @@ Result<std::unique_ptr<ControlLink>> ControlLink::Dial(std::string_view address)
 }
 
 Result<> ControlLink::Watch(EngineHost& engine) {
+  engine_ = &engine;
   // Player joins need the network system, which loads with the first world.
   auto world = engine.OnWorld(nullptr, [this, &engine](std::string_view map) {
     // Report the ready world, and watch its pause.
@@ -325,7 +326,9 @@ void ControlLink::Run(const control::ControlRequest& request, WasmHost& mods) {
     }
     case control::ControlRequest::kRelease: {
       control::HostEvent event;
-      event.mutable_released()->set_count(ReleaseHumans());
+      const int32_t count =
+          engine_ && engine_->WithoutGame() ? (engine_->ReleaseStandIn() ? 1 : 0) : ReleaseHumans();
+      event.mutable_released()->set_count(count);
       Push(std::move(event));
       break;
     }
@@ -454,6 +457,16 @@ void ControlLink::ControllersWanted(const wasm::controllers::ControllerWants& wa
   Push(std::move(event));
 }
 
+bool ControlLink::Closed() {
+  std::lock_guard lock(mu_);
+  return closed_;
+}
+
+void ControlLink::Flush(std::chrono::milliseconds timeout) {
+  std::unique_lock lock(mu_);
+  sent_.wait_for(lock, timeout, [this] { return closed_ || (events_.empty() && !sending_); });
+}
+
 void ControlLink::Ui(std::string_view mod, int32_t slot, const wasm::ui::Change& change) {
   // Report the mod's interface change.
   control::HostEvent event;
@@ -461,6 +474,27 @@ void ControlLink::Ui(std::string_view mod, int32_t slot, const wasm::ui::Change&
   ui->set_mod(std::string(mod));
   ui->set_slot(slot);
   *ui->mutable_change() = change;
+  Push(std::move(event));
+}
+
+void ControlLink::Messaged(std::string_view mod, const WasmMessage& message) {
+  control::HostEvent event;
+  auto* shown = event.mutable_message();
+  shown->set_mod(std::string(mod));
+  shown->set_slot(message.slot);
+  switch (message.kind) {
+    case WasmMessage::Kind::kChat:
+      shown->set_kind(control::MESSAGE_KIND_CHAT);
+      break;
+    case WasmMessage::Kind::kCenter:
+      shown->set_kind(control::MESSAGE_KIND_CENTER);
+      break;
+    case WasmMessage::Kind::kAnnouncement:
+      shown->set_kind(control::MESSAGE_KIND_ANNOUNCEMENT);
+      break;
+  }
+  shown->set_title(std::string(message.title));
+  shown->set_text(std::string(message.text));
   Push(std::move(event));
 }
 
@@ -500,6 +534,7 @@ void ControlLink::Push(control::HostEvent event) {
     events_.push_back(std::move(event));
   }
   wake_.notify_one();
+  sent_.notify_all();
 }
 
 void ControlLink::Send(std::stop_token stop) {
@@ -509,6 +544,7 @@ void ControlLink::Send(std::stop_token stop) {
     // Take the next event.
     auto event = std::move(events_.front());
     events_.pop_front();
+    sending_ = true;
     lock.unlock();
 
     // Send it, length first, outside the lock.
@@ -519,8 +555,12 @@ void ControlLink::Send(std::stop_token stop) {
     const bool sent = SendAll(socket_, header.data(), header.size()) &&
                       SendAll(socket_, data.data(), data.size());
     lock.lock();
+    sending_ = false;
     if (!sent) {
       closed_ = true;
+    }
+    if (events_.empty() || closed_) {
+      sent_.notify_all();
     }
   }
   events_.clear();
@@ -564,6 +604,7 @@ void ControlLink::Read() {
     pending_.store(true, std::memory_order_release);
   }
   wake_.notify_one();
+  sent_.notify_all();
 }
 
 }  // namespace modlock::host_app

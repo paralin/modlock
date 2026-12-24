@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <functional>
@@ -27,8 +28,25 @@ namespace modlock {
 // its engine capabilities and own subscriptions; they never own the engine loop.
 // The host outlives every plugin and subscription. Engine operations and callbacks
 // run on the engine thread; Stop and destruction follow the engine's return.
+//
+// A host opened with OpenWithoutGame runs mods with no game: it starts no
+// engine and loads no module, and RunWithoutGame fires its events in the
+// engine's place. OnFrame, OnChat, OnPing, OnCommand, OnTeamChoice,
+// OnConnection, OnWorld and OnWorldEnding subscribe there without a native
+// hook; every other capability fails as it does before a game loads.
 class MODLOCK_API EngineHost {
  public:
+  // kStandInSlot is the slot of the stand-in player, the one player of a host
+  // without a game.
+  static constexpr int32_t kStandInSlot = 0;
+
+  // GamelessTime is the clock of a host without a game: the frames begun, and
+  // the seconds from the world's start to the latest of them.
+  struct GamelessTime {
+    uint64_t tick = 0;
+    double seconds = 0;
+  };
+
   EngineHost();
   ~EngineHost();
   EngineHost(const EngineHost&) = delete;
@@ -39,10 +57,27 @@ class MODLOCK_API EngineHost {
   // Opened reports whether Open loaded the game; until it does, no game
   // runs and no game event fires.
   bool Opened() const;
+
+  // OpenWithoutGame readies the host to run mods with no game, once and in
+  // place of Open. Opened stays false.
+  std::expected<void, std::string> OpenWithoutGame();
+  // WithoutGame reports whether OpenWithoutGame opened the host.
+  bool WithoutGame() const;
   const host_app::GamePaths& Paths() const;
 
   // Run hands control to the engine until it exits, then invalidates world views.
   std::expected<int, std::string> Run(const net::LaunchConfig& launch);
+  // RunWithoutGame reports a ready world named map, seats the stand-in player
+  // and dispatches 60 frames a second until ended, which it asks before each
+  // frame, returns true. The player then leaves and the world ends. It runs on
+  // the calling thread, once.
+  std::expected<int, std::string> RunWithoutGame(const std::string& map,
+                                                 const std::function<bool()>& ended);
+  // Time is the frame clock of RunWithoutGame, zero before its first frame.
+  GamelessTime Time() const;
+  // ReleaseStandIn ends the stand-in player's stay, as when a player leaves
+  // for good, and reports whether they were still in the world.
+  bool ReleaseStandIn();
   const std::expected<int, std::string>& Result() const;
 
   // Event subscriptions dispatch in registration order. A true command,

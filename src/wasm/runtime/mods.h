@@ -131,6 +131,12 @@ struct LoadedMod {
   // so its mod hears no game and reaches none.
   bool GameOpen() const { return engine && engine->Opened(); }
 
+  // WithoutGame reports whether the host runs mods with no game.
+  bool WithoutGame() const { return engine && engine->WithoutGame(); }
+
+  // WorldOpen reports whether the engine runs a world, with or without a game.
+  bool WorldOpen() const { return GameOpen() || WithoutGame(); }
+
   // Files returns the mod's files: those it wrote over those the running
   // build ships.
   ModFiles Files() const {

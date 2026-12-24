@@ -25,6 +25,9 @@ type Session struct {
 	// Executable is the modlock-host.exe the session runs: MODLOCK_HOST, or
 	// the downloaded release.
 	Executable string
+	// WithoutGame is true when the session runs mods in modlock-host with no
+	// game.
+	WithoutGame bool
 	// control is the link to the host. It ends when the host does, and not
 	// with Start's context, so Stop can still ask the host for something.
 	control *Control
@@ -51,12 +54,19 @@ type Session struct {
 // returns an error marked ErrNoGame when this computer cannot run the game.
 // The session stops, as by Stop, when ctx ends.
 func Start(ctx context.Context, config Config) (*Session, error) {
-	// Find the game and the host.
-	steam, gameDir, err := findGame()
-	if err != nil {
-		return nil, err
+	// Find the game and the host, or only the native host without a game.
+	var steam *Steam
+	var gameDir string
+	var account uint64
+	find := FindNativeHost
+	if !config.WithoutGame {
+		var err error
+		if steam, gameDir, err = findGame(); err != nil {
+			return nil, err
+		}
+		account, find = steam.Account(), FindHost
 	}
-	executable, err := FindHost(ctx, config.Version)
+	executable, err := find(ctx, config.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -76,11 +86,16 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 
 	// Mount the mods' interfaces and content before the host starts, so the
 	// server loads the content too.
-	screens := NewScreens(steam.Account())
-	served := startInterface(config, gameDir, screens)
+	screens := NewScreens(account)
+	var served *Served
+	if !config.WithoutGame {
+		served = startInterface(config, gameDir, screens)
+	}
 	host, err := StartHost(ctx, hostConfig(config, executable, gameDir, link.Address(), steam))
 	if err != nil {
-		served.Stop()
+		if served != nil {
+			served.Stop()
+		}
 		_ = link.Close()
 		return nil, err
 	}
@@ -88,6 +103,7 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	// Pass the host's events on until it exits, and stop it when ctx ends.
 	session := newSession(link, host, served)
 	session.Executable = executable
+	session.WithoutGame = config.WithoutGame
 	handle := session.handler(ctx, config, steam, screens)
 	go func() {
 		defer close(session.controlled)
@@ -151,7 +167,7 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 		// Follow the event, launching the client at the first ready server.
 		framed := frame.Follow(event)
 		screens.Handle(event)
-		if event.GetReady() != nil && config.Launch {
+		if event.GetReady() != nil && config.Launch && !config.WithoutGame {
 			s.launch.Do(func() {
 				if err := s.launchClient(ctx, config, steam); err != nil {
 					event = failedEvent(err)
@@ -195,7 +211,9 @@ func answer(ctx context.Context, link *Control, fn func(context.Context, *contro
 // adding the mod's changed content to the mounted package, so the reloaded
 // mod finds the content its rebuilt addon names.
 func (s *Session) Reload(ctx context.Context, path string) error {
-	s.served.AddContent(path)
+	if s.served != nil {
+		s.served.AddContent(path)
+	}
 	return s.control.Reload(ctx, path)
 }
 
@@ -249,6 +267,14 @@ func (s *Session) Wait() error {
 func (s *Session) Stop() {
 	s.stop.Do(func() {
 		s.launch.Do(func() {})
+		if s.WithoutGame {
+			if s.host.Interrupt() {
+				return
+			}
+			s.release()
+			s.host.Stop()
+			return
+		}
 		if s.served != nil {
 			s.served.Stop()
 		}

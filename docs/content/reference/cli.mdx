@@ -56,6 +56,8 @@ In an interactive terminal it also offers to install the extension and open VS C
 <dd>Serve on a UDP port other than 27067.</dd>
 <dt>`--sandbox`</dt>
 <dd>Run in the sandbox even when the game is installed.</dd>
+<dt>`--sandbox-host`</dt>
+<dd>Run without the game in the `modlock-host` that `MODLOCK_HOST` names, the program that runs mods on a game server. Releases include it only for Windows, so [build it](/internals/building#run-mods-without-the-game) on Linux.</dd>
 <dt>`--vconsole`</dt>
 <dd>Launch Deadlock with its developer console open to Modlock. The game then starts with `-insecure`, so it can't join matchmaking until you restart it. Without this flag, Modlock never passes `-insecure`.</dd>
 <dt>`--vconsole-port PORT`</dt>

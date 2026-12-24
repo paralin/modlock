@@ -28,6 +28,10 @@ var sessionFlags = append([]cli.Flag{
 		Usage: "run the mods without the game, with a stand-in player, even where the game runs",
 	},
 	&cli.BoolFlag{
+		Name:  "sandbox-host",
+		Usage: "like --sandbox, but in modlock-host, the game server's own program, which MODLOCK_HOST names",
+	},
+	&cli.BoolFlag{
 		Name:  "vconsole",
 		Usage: "open the game's developer console to Modlock; the game starts insecure and cannot join matchmaking until you restart it",
 	},
@@ -215,6 +219,7 @@ func playOptions(c *cli.Context, out *printer) (play.Options, error) {
 		Port:         uint16(c.Uint("port")),
 		NoGame:       c.Bool("no-game"),
 		Sandbox:      c.Bool("sandbox"),
+		SandboxHost:  c.Bool("sandbox-host"),
 		VConsole:     c.Bool("vconsole"),
 		VConsolePort: int(c.Uint("vconsole-port")),
 		Interface:    interfaceOptions(c),

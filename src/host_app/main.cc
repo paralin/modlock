@@ -1,4 +1,6 @@
 #include <charconv>
+#include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -56,6 +58,7 @@ void Help() {
                "  --dump DIRECTORY    Start the server, write its schemas, entity classes and\n"
                "                      console to DIRECTORY as JSON, and quit\n"
                "  --check-plugin      Check library compatibility and lifecycle without a game\n"
+               "  --no-game           Run built mods without a Deadlock installation\n"
                "  --version           Print the framework source revision\n"
                "  --help              Show this help\n";
 }
@@ -130,6 +133,7 @@ struct Options {
   net::LaunchConfig launch;
   wasm::Manifest::GameMode game_mode = wasm::Manifest::GAME_MODE_NORMAL;
   bool check_only = false;
+  bool no_game = false;
   int plugin_argc = 0;
   const char* const* plugin_argv = nullptr;
 };
@@ -229,6 +233,10 @@ std::expected<Options, ExitCode> ParseOptions(int argc, char** argv) {
       options.check_only = true;
       continue;
     }
+    if (argument == "--no-game") {
+      options.no_game = true;
+      continue;
+    }
     if (argument == "--") {
       options.plugin_argc = argc - index;
       options.plugin_argv = argv + index;
@@ -291,19 +299,22 @@ Result<> Provide(const std::filesystem::path& path, WasmHost& mods, ControlLink*
   return {};
 }
 
-// Load loads each selected plugin, a built mod or a native library.
-Result<> Load(const Options& options, const PluginContext& context, host::PluginHost& plugins) {
-  for (const auto& library : options.libraries) {
-    const auto path = std::filesystem::absolute(library);
-    const bool built = path.extension() == ".wasm" || std::filesystem::is_directory(path);
-    MODLOCK_TRY(plugin,
-                built ? context.wasm->Load(path, context) : LoadPluginLibrary(path, context));
-    if (auto error = plugins.Register(std::move(*plugin))) {
-      return std::unexpected(std::move(*error));
+  // Load loads each selected plugin, a built mod or a native library.
+  Result<> Load(const Options& options, const PluginContext& context, host::PluginHost& plugins) {
+    for (const auto& library : options.libraries) {
+      const auto path = std::filesystem::absolute(library);
+      const bool built = path.extension() == ".wasm" || std::filesystem::is_directory(path);
+      if (!built && options.no_game) {
+        return std::unexpected(path.string() + " is not a built mod, and --no-game runs only those");
+      }
+      MODLOCK_TRY(plugin,
+                  built ? context.wasm->Load(path, context) : LoadPluginLibrary(path, context));
+      if (auto error = plugins.Register(std::move(*plugin))) {
+        return std::unexpected(std::move(*error));
+      }
     }
+    return {};
   }
-  return {};
-}
 
 // DumpWorld writes the game dump once the first world is ready, when every
 // module has registered its schema, entity classes and console entries, then
@@ -373,11 +384,48 @@ Result<ExitCode> Serve(const Options& options, EngineHost& engine, WasmHost& mod
   return 0;
 }
 
+// interrupted is set by SIGINT or SIGTERM to stop a host without a game.
+volatile std::sig_atomic_t interrupted = 0;
+
+void Interrupt(int) {
+  interrupted = 1;
+}
+
+// kFlushTimeout bounds how long a host about to exit waits for a slow
+// controller to take its last events.
+constexpr auto kFlushTimeout = std::chrono::seconds(1);
+
+// RunWithoutGame runs the started plugins on the engine's own frame clock until
+// a signal or, with a link, the controller's end stops it, and returns the
+// program's exit code.
+Result<ExitCode> RunWithoutGame(EngineHost& engine, const std::string& map,
+                                host::PluginHost& plugins, WasmHost& mods, ControlLink* link) {
+  MODLOCK_TRY(frames, engine.OnFrame([&plugins, &mods, link] {
+    if (link) {
+      link->RunRequests(mods);
+    }
+    plugins.TickAll();
+  }));
+  std::signal(SIGINT, Interrupt);
+  std::signal(SIGTERM, Interrupt);
+  auto result =
+      engine.RunWithoutGame(map, [link] { return interrupted != 0 || (link && link->Closed()); });
+  frames->Reset();
+  plugins.StopAll();
+  if (link) {
+    link->Flush(kFlushTimeout);
+  }
+  MODLOCK_CHECK(result);
+  return plugins.ExitCode(*result);
+}
+
 // Host loads the selected plugins into a server, or only checks them, and
 // returns the program's exit code.
 Result<ExitCode> Host(const Options& options, const std::filesystem::path& directory) {
   EngineHost engine;
-  if (!options.check_only) {
+  if (options.no_game) {
+    MODLOCK_CHECK(engine.OpenWithoutGame());
+  } else if (!options.check_only) {
     MODLOCK_CHECK(engine.Open(std::filesystem::absolute(options.game_dir)));
   }
 
@@ -388,6 +436,14 @@ Result<ExitCode> Host(const Options& options, const std::filesystem::path& direc
     mods.KeepSettings(&settings.emplace(options.settings_file));
   }
   mods.KeepFiles(options.files_directory);
+  if (options.no_game) {
+    // The stand-in player develops and tests the mods, unless the controller
+    // sends other roles.
+    wasm::players::RolesTable roles;
+    roles.add_humans(wasm::players::MOD_ROLE_DEVELOPER);
+    roles.add_humans(wasm::players::MOD_ROLE_TESTER);
+    mods.SetRoles(std::move(roles));
+  }
   FailureRecorder failures;
   mods.Observe(&failures);
 
@@ -420,7 +476,13 @@ Result<ExitCode> Host(const Options& options, const std::filesystem::path& direc
   MODLOCK_CHECK(Load(options, context, plugins));
   std::string error;
   if (!plugins.StartAll(error)) {
+    if (link) {
+      link->Flush(kFlushTimeout);
+    }
     return std::unexpected(error);
+  }
+  if (options.no_game) {
+    return RunWithoutGame(engine, options.launch.map, plugins, mods, link.get());
   }
   if (!options.check_only) {
     return Serve(options, engine, mods, link.get(), plugins);
@@ -446,8 +508,10 @@ ExitCode Main(int argc, char** argv) {
   // The game data file and the interpreter modules ship beside the executable;
   // a newer game data file may come from the launcher.
   const auto directory = std::filesystem::absolute(argv[0]).parent_path();
-  LoadSignatures({options->game_data, directory / "game_signatures.txtpb"});
-  if (!options->check_only && options->game_dir.empty()) {
+  if (!options->no_game) {
+    LoadSignatures({options->game_data, directory / "game_signatures.txtpb"});
+  }
+  if (!options->check_only && !options->no_game && options->game_dir.empty()) {
     return Fail("Set DEADLOCK_DIR or pass --game-dir with your Deadlock installation.", 2).error();
   }
   const auto code = Host(*options, directory);

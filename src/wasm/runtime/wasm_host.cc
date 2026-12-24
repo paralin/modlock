@@ -294,6 +294,16 @@ Result<std::string> WasmHost::Call(std::string_view mod, std::string_view servic
 }
 
 bool WasmHost::Command(int32_t slot, std::string_view line) {
+  // The restart command reaches every mod that offers a restart, stopped ones
+  // included.
+  bool restarts = false;
+  for (const auto& [name, plugin] : impl_->plugins) {
+    restarts = plugin->HearRestart(line) || restarts;
+  }
+  if (restarts) {
+    return true;
+  }
+
   // Offer the line to each running mod until one takes it, as the engine
   // offers a player's console command.
   for (const auto& [name, plugin] : impl_->plugins) {

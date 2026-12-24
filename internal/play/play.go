@@ -48,6 +48,9 @@ type Options struct {
 	NoGame bool
 	// Sandbox runs the mods without the game, even where the game runs.
 	Sandbox bool
+	// SandboxHost runs the mods in modlock-host with no game instead of the Go
+	// sandbox.
+	SandboxHost bool
 	// VConsole launches the client with its developer console open.
 	VConsole bool
 	// VConsolePort is the TCP port for VConsole, or zero for a free one.

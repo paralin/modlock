@@ -10,6 +10,9 @@ import (
 type HostConfig struct {
 	// Executable is modlock-host.exe, beside its libraries.
 	Executable string
+	// WithoutGame runs the mods with no game, in a host built for this system.
+	// GameDir, Port and Steam are unused then.
+	WithoutGame bool
 	// GameDir is the Deadlock installation directory.
 	GameDir string
 	// Mods lists the built mods to load, as directories with mod.json.
@@ -43,8 +46,9 @@ type HostConfig struct {
 // executable, the game's directory, the control link's address and Steam.
 func hostConfig(config Config, executable, gameDir, control string, steam *Steam) HostConfig {
 	return HostConfig{
-		Executable: executable,
-		GameDir:    gameDir,
+		Executable:  executable,
+		WithoutGame: config.WithoutGame,
+		GameDir:     gameDir,
 		Mods:       config.Mods,
 		Control:    control,
 		Port:       config.Port,
