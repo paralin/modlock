@@ -18,11 +18,14 @@ package main
 
 import (
 	_ "embed"
-	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/paralin/modlock/js"
@@ -33,10 +36,23 @@ import (
 //go:embed launcher.js
 var launcher []byte
 
+// libraryReadme is @modlock/modlock's README.md.
+//
+//go:embed modlock.md
+var libraryReadme []byte
+
 // creator is @modlock/create's bin/create.js.
 //
 //go:embed create.js
 var creator []byte
+
+// creatorReadme is @modlock/create's README.md.
+//
+//go:embed create.md
+var creatorReadme []byte
+
+// homepage is the page both named packages link to.
+const homepage = "https://github.com/paralin/modlock#readme"
 
 // system is one system the release builds the command line for.
 type system struct {
@@ -54,9 +70,6 @@ var systems = []system{
 	{"linux", "arm64", "linux", "arm64"},
 	{"windows", "amd64", "win32", "x64"},
 }
-
-// repository is the packages' source repository.
-var repository = map[string]string{"type": "git", "url": "git+https://github.com/paralin/modlock.git"}
 
 func main() {
 	// Read the release and the directories from the command line.
@@ -80,128 +93,123 @@ func main() {
 
 // assemble writes every package of the release at version to out.
 func assemble(version, dist, library, out string) error {
+	// Read what the packages hold before writing any of them.
+	license, err := os.ReadFile("LICENSE")
+	if err != nil {
+		return err
+	}
+	files, err := libraryFiles(library)
+	if err != nil {
+		return err
+	}
+
 	// Write a package per system, holding its command line.
 	dependencies := map[string]string{}
 	for _, s := range systems {
-		name := "@modlock/" + s.os + "-" + s.cpu
-		dependencies[name] = version
-		binary := "modlock"
-		if s.goos == "windows" {
-			binary += ".exe"
-		}
-		release := "modlock-" + s.goos + "-" + s.goarch + strings.TrimPrefix(binary, "modlock")
-		dir := filepath.Join(out, s.os+"-"+s.cpu)
-		err := writePackage(dir, map[string]any{
-			"name":            name,
-			"version":         version,
-			"description":     "The modlock command line for " + s.os + " " + s.cpu + ".",
-			"license":         "MIT",
-			"repository":      repository,
-			"os":              []string{s.os},
-			"cpu":             []string{s.cpu},
-			"preferUnplugged": true,
-		}, map[string]string{filepath.Join("bin", binary): filepath.Join(dist, release)})
+		p, err := s.commandLine(dist)
 		if err != nil {
 			return err
 		}
-	}
-
-	// Collect the library's modules and declarations. The game's renderer
-	// and layout library stay out, since a mod never imports them.
-	files := map[string]string{}
-	entries, err := os.ReadDir(library)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || name == js.Renderer || name == js.LayoutLibrary || !strings.HasSuffix(name, ".js") && !strings.HasSuffix(name, ".d.ts") {
-			continue
+		if err := p.write(out, version); err != nil {
+			return err
 		}
-		files[name] = filepath.Join(library, name)
+		dependencies[p.scoped()] = version
 	}
-	if _, ok := files["index.d.ts"]; !ok {
-		return fmt.Errorf("%s holds no built library; run go run ./cmd/modlock-library", library)
-	}
-	files["LICENSE"] = "LICENSE"
 
 	// Write @modlock/modlock: the library with the launcher.
-	dir := filepath.Join(out, "modlock")
-	err = writePackage(dir, map[string]any{
-		"name":                 "@modlock/modlock",
-		"version":              version,
-		"description":          "Build, test and publish mods for Deadlock.",
-		"license":              "MIT",
-		"repository":           repository,
-		"homepage":             "https://github.com/paralin/modlock#readme",
-		"type":                 "module",
-		"types":                "index.d.ts",
-		"sideEffects":          false,
-		"bin":                  map[string]string{"modlock": "bin/modlock.js"},
-		"optionalDependencies": dependencies,
-	}, files)
-	if err != nil {
-		return err
+	files["LICENSE"] = license
+	files["README.md"] = libraryReadme
+	files["bin/modlock.js"] = launcher
+	modlock := &npmPackage{
+		name:        "modlock",
+		description: "Build, test and publish mods for Deadlock.",
+		fields: map[string]any{
+			"homepage":             homepage,
+			"type":                 "module",
+			"types":                "index.d.ts",
+			"sideEffects":          false,
+			"bin":                  map[string]string{"modlock": "bin/modlock.js"},
+			"optionalDependencies": dependencies,
+		},
+		files: files,
 	}
-	readme := "# modlock\n\nBuild, test and publish mods for Deadlock. This package installs the\n`modlock` command line and the TypeScript library mods import:\n\n```sh\nnpm install --save-dev @modlock/modlock\nnpx modlock new my-mod\n```\n\nSee https://github.com/paralin/modlock for the guide.\n"
-	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(readme), 0o644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "bin", "modlock.js"), launcher, 0o755); err != nil {
+	if err := modlock.write(out, version); err != nil {
 		return err
 	}
 
 	// Write @modlock/create, which npm create @modlock runs: it depends on
 	// this release's @modlock/modlock and starts its modlock new.
-	dir = filepath.Join(out, "create")
-	err = writePackage(dir, map[string]any{
-		"name":         "@modlock/create",
-		"version":      version,
-		"description":  "Start a mod for Deadlock: npm create @modlock",
-		"license":      "MIT",
-		"repository":   repository,
-		"homepage":     "https://github.com/paralin/modlock#readme",
-		"type":         "module",
-		"bin":          map[string]string{"create-modlock": "bin/create.js"},
-		"dependencies": map[string]string{"@modlock/modlock": version},
-	}, map[string]string{"LICENSE": "LICENSE"})
-	if err != nil {
-		return err
+	create := &npmPackage{
+		name:        "create",
+		description: "Start a mod for Deadlock: npm create @modlock",
+		fields: map[string]any{
+			"homepage":     homepage,
+			"type":         "module",
+			"bin":          map[string]string{"create-modlock": "bin/create.js"},
+			"dependencies": map[string]string{modlock.scoped(): version},
+		},
+		files: map[string][]byte{
+			"LICENSE":       license,
+			"README.md":     creatorReadme,
+			"bin/create.js": creator,
+		},
 	}
-	readme = "# @modlock/create\n\nStart a mod for Deadlock:\n\n```sh\nnpm create @modlock@latest\n```\n\nIt asks for the mod's name and language, as `modlock new` does. See\nhttps://github.com/paralin/modlock for the guide.\n"
-	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(readme), 0o644); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(dir, "bin", "create.js"), creator, 0o755)
+	return create.write(out, version)
 }
 
-// writePackage writes a package to dir: its package.json from manifest, and
-// each file in files, by its path in the package, copied from the path it
-// maps to. A command line stays executable.
-func writePackage(dir string, manifest map[string]any, files map[string]string) error {
-	// Write the manifest.
-	if err := os.MkdirAll(filepath.Join(dir, "bin"), 0o755); err != nil {
-		return err
+// commandLine returns the package that holds s's command line, from the
+// release's files in dist.
+func (s system) commandLine(dist string) (*npmPackage, error) {
+	// Read the command line under its name in the release.
+	extension := ""
+	if s.goos == "windows" {
+		extension = ".exe"
 	}
-	data, err := json.MarshalIndent(manifest, "", "  ")
+	binary, err := os.ReadFile(filepath.Join(dist, "modlock-"+s.goos+"-"+s.goarch+extension))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "package.json"), append(data, '\n'), 0o644); err != nil {
-		return err
+
+	// Install it only on its own system, unpacked so it can run.
+	return &npmPackage{
+		name:        s.os + "-" + s.cpu,
+		description: "The modlock command line for " + s.os + " " + s.cpu + ".",
+		fields: map[string]any{
+			"os":              []string{s.os},
+			"cpu":             []string{s.cpu},
+			"preferUnplugged": true,
+		},
+		files: map[string][]byte{"bin/modlock" + extension: binary},
+	}, nil
+}
+
+// libraryFiles returns the files a mod imports from the built library in dir,
+// by slash path: each declaration, in any directory, and the module it
+// declares when the library bundles one. The game's renderer, the layout
+// library and the pages stay out, since they have no declarations: a mod never
+// imports them.
+func libraryFiles(dir string) (map[string][]byte, error) {
+	// Read the declarations.
+	files, err := js.Declarations(dir)
+	if err != nil {
+		return nil, err
 	}
-	for name, source := range files {
-		data, err := os.ReadFile(source)
+	if _, ok := files["index.d.ts"]; !ok {
+		return nil, fmt.Errorf("%s holds no built library; run go run ./cmd/modlock-library", dir)
+	}
+
+	// Add the module beside each one. A bundle holds the modules that have
+	// none of their own.
+	for _, name := range slices.Collect(maps.Keys(files)) {
+		module := strings.TrimSuffix(name, ".d.ts") + ".js"
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(module)))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		mode := os.FileMode(0o644)
-		if filepath.Dir(name) == "bin" {
-			mode = 0o755
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), data, mode); err != nil {
-			return err
-		}
+		files[module] = data
 	}
-	return nil
+	return files, nil
 }
