@@ -538,6 +538,8 @@ class WasmPlugin final : public Plugin {
   // the running instance last heard, or nullopt before it heard them.
   wasm::ModClient mod_;
   bool sending_ = false;
+  // halting_ is true while Halt releases the running instance.
+  bool halting_ = false;
   std::optional<std::tuple<uint64_t, uint64_t, uint64_t>> reported_;
   // attendance_ is the players the running instance heard join, and
   // deferred_leaves_ the leaves that came during one of its events, which

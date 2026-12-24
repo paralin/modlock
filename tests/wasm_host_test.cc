@@ -17,10 +17,12 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -55,8 +57,13 @@ class Events final : public WasmHostObserver {
 
   void Held(std::string_view, bool held) override { seen.push_back(held ? "held" : "released"); }
 
-  // Halted keeps how many events came before each halt.
-  void Halted(std::string_view) override { halted.push_back(seen.size()); }
+  // Halted keeps how many events came before each halt, and runs on_halted.
+  void Halted(std::string_view) override {
+    halted.push_back(seen.size());
+    if (const auto run = on_halted) {
+      run();
+    }
+  }
 
   void Called(std::string_view mod, const modlock::wasm::profile::CallProfile& reported) override {
     if (mod == "extension-go") {
@@ -78,6 +85,7 @@ class Events final : public WasmHostObserver {
   // paths keeps the build path of each start, in order.
   std::vector<std::filesystem::path> paths;
   std::vector<size_t> halted;
+  std::function<void()> on_halted;
   modlock::wasm::profile::CallProfile calls;
 };
 
@@ -649,6 +657,33 @@ TEST(WasmHost, AModInsideAHostCallIsBusyAndKeepsItsInstance) {
   EXPECT_EQ(events.seen.back(), "reloaded");
   EXPECT_FALSE(host.Busy("extension-go"));
   (*second)->Stop();
+  (*plugin)->Stop();
+  host.Unobserve(&events);
+}
+
+// A mod that stops tells the others, and one of them may reload it at once.
+// The new build waits for the next frame and is not lost with the old one.
+TEST(WasmHost, AModReloadedWhileItStopsStartsOnTheNextFrame) {
+  // Reload the mod from inside its own halt.
+  WasmHost host({});
+  host.Provide("shout", Shout);
+  Events events;
+  events.on_halted = [&] {
+    events.on_halted = nullptr;
+    EXPECT_TRUE(host.Reload(EXTENSION_GO_WASM));
+  };
+  host.Observe(&events);
+  auto plugin = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true});
+  ASSERT_TRUE(plugin) << plugin.error();
+  ASSERT_TRUE((*plugin)->Start());
+  EXPECT_FALSE(host.Call("extension-go", "crash", "now", ""));
+  EXPECT_FALSE(events.on_halted);
+
+  // The next frame starts the new build.
+  (*plugin)->Tick();
+  const auto answer = host.Call("extension-go", "echo", "say", "hi");
+  ASSERT_TRUE(answer) << answer.error();
+  EXPECT_EQ(*answer, "SAY:HI");
   (*plugin)->Stop();
   host.Unobserve(&events);
 }
