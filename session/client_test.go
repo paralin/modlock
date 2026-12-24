@@ -29,6 +29,11 @@ func TestClientOptions(t *testing.T) {
 		}
 	}
 
+	// A guest joins with the same secure options.
+	if options := JoinOptions("10.0.0.2:27067"); !slices.Equal(options, []string{"-console", "-condebug", "+connect", "10.0.0.2:27067"}) {
+		t.Errorf("a guest's options %q", options)
+	}
+
 	// The console takes the port asked for, or a free one.
 	options, port, err := clientOptions(Config{Host: server, VConsole: true, VConsolePort: 29123})
 	want := []string{"-console", "-condebug", "-insecure", "-vconport", "29123", "+connect", "127.0.0.1:27067"}

@@ -14,27 +14,32 @@ import (
 // its settings back.
 const restoreWait = 3 * time.Second
 
+// JoinOptions returns the options that launch the Deadlock client into the
+// server at address, with more before the ones that join. They keep the client
+// secure, so the player can still queue for a match.
+func JoinOptions(address string, more ...string) []string {
+	return append(append([]string{"-console", "-condebug"}, more...), "+connect", address)
+}
+
 // clientOptions returns the options that launch the Deadlock client into the
 // session's server, and the port of its console, or zero without one. Only a
 // session that asks for the console launches the client insecure, which keeps
 // the player out of matchmaking until they restart the game.
 func clientOptions(config Config) ([]string, int, error) {
-	// Open the game's console when asked.
-	options := []string{"-console", "-condebug"}
-	port := 0
-	if config.VConsole {
-		port = config.VConsolePort
-		if port == 0 {
-			var err error
-			if port, err = vconsole.FreePort(); err != nil {
-				return nil, 0, err
-			}
-		}
-		options = append(options, vconsole.Options(port)...)
+	address := "127.0.0.1:" + strconv.Itoa(int(config.Host.Port))
+	if !config.VConsole {
+		return JoinOptions(address), 0, nil
 	}
 
-	// Join the server.
-	return append(options, "+connect", "127.0.0.1:"+strconv.Itoa(int(config.Host.Port))), port, nil
+	// Open the game's console.
+	port := config.VConsolePort
+	if port == 0 {
+		var err error
+		if port, err = vconsole.FreePort(); err != nil {
+			return nil, 0, err
+		}
+	}
+	return JoinOptions(address, vconsole.Options(port)...), port, nil
 }
 
 // play launches the Deadlock client through starter, and connects to its

@@ -15,6 +15,7 @@ import (
 	"github.com/paralin/modlock/peernet"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/session"
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/pkg/errors"
 	"github.com/s4wave/spacewave/net/peer"
@@ -57,50 +58,150 @@ func JoinCommand(out *output.Printer) *cli.Command {
 				return err
 			}
 
-			// Follow the join's steps, then take the mods' content, mount it
-			// with this player's interfaces, launch the game at the endpoint,
-			// and hold until it leaves. A daemon from before the steps sends
-			// none, so its join shows only this first line until it links.
-			out.Mark(output.Working, "joining…")
-			mirror := session.NewMirror()
-			content := fstest.MapFS{}
-			for {
-				event, err := stream.Recv()
-				switch {
-				case c.Context.Err() != nil:
-					return nil
-				case errors.Is(err, io.EOF):
-					out.Mark(output.Left, "left")
-					return nil
-				case err != nil:
-					return err
-				}
-				switch body := event.GetBody().(type) {
-				case *peernet.JoinEvent_Step:
-					out.Mark(joinStepLine(body.Step))
-				case *peernet.JoinEvent_Failed:
-					return errors.New(body.Failed.GetMessage())
-				case *peernet.JoinEvent_Content:
-					file := content[body.Content.GetPath()]
-					if file == nil {
-						file = &fstest.MapFile{Mode: 0o644}
-						content[body.Content.GetPath()] = file
-					}
-					file.Data = append(file.Data, body.Content.GetData()...)
-				case *peernet.JoinEvent_Address:
-					if steamErr == nil {
-						defer mountGuest(c, out, steam, mirror, content)()
-					}
-					launchGuest(c, out, body.Address)
-				case *peernet.JoinEvent_Arrived:
-					out.Mark(output.Done, "joined")
-				case *peernet.JoinEvent_Screen:
-					mirror.Apply(body.Screen.GetChanges(), body.Screen.GetReset_(), body.Screen.GetPaused())
-				case *peernet.JoinEvent_Chat:
-					out.Host(&control.HostEvent{Body: &control.HostEvent_Chat{Chat: body.Chat}})
-				}
+			// Follow the join until it ends.
+			g := &guest{
+				out:     out,
+				noSteam: steamErr,
+				launch:  !c.Bool("no-game"),
+				uiPort:  c.Uint("ui-port"),
+				uiRelay: c.String("ui-relay"),
+				mirror:  session.NewMirror(),
+				content: fstest.MapFS{},
 			}
+			if steamErr == nil {
+				g.steam = steam
+			}
+			defer func() { g.served.Stop() }()
+			return g.follow(c.Context, stream)
 		},
+	}
+}
+
+// gameLauncher finds and launches the installed game, as Steam does.
+type gameLauncher interface {
+	vconsole.Starter
+	// Deadlock returns the game's install directory.
+	Deadlock() (string, error)
+}
+
+// guest is this PC in a session another PC hosts.
+type guest struct {
+	out *output.Printer
+	// steam launches this PC's game, or is nil with noSteam saying why there is
+	// none.
+	steam   gameLauncher
+	noSteam error
+	// launch launches the game into the session.
+	launch bool
+	// uiPort is the loopback port that serves the mods' interfaces, or zero to
+	// serve none, and uiRelay the origin of the page the game reads them
+	// through.
+	uiPort  uint
+	uiRelay string
+	// mirror holds this player's interfaces, as the host's PC sends them.
+	mirror *session.Mirror
+	// content gathers the mods' content until the join has all of it.
+	content fstest.MapFS
+	// served is what the game loads of both, or nil before the join has an
+	// address and when no game can load it.
+	served *session.Served
+}
+
+// follow shows the join's steps, gathers the mods' content, enters the session
+// at the endpoint, and holds until it ends or ctx does. A daemon from before
+// the steps sends none, so its join shows only the first line until it links.
+func (g *guest) follow(ctx context.Context, stream peernet.SRPCPeerNet_JoinClient) error {
+	g.out.Mark(output.Working, "joining…")
+	for {
+		event, err := stream.Recv()
+		switch {
+		case ctx.Err() != nil:
+			return nil
+		case errors.Is(err, io.EOF):
+			g.out.Mark(output.Left, "left")
+			return nil
+		case err != nil:
+			return err
+		}
+		if err := g.handle(ctx, event); err != nil {
+			return err
+		}
+	}
+}
+
+// handle takes one event of the join, and returns why the join failed when it
+// did.
+func (g *guest) handle(ctx context.Context, event *peernet.JoinEvent) error {
+	switch body := event.GetBody().(type) {
+	case *peernet.JoinEvent_Step:
+		g.out.Mark(joinStepLine(body.Step))
+	case *peernet.JoinEvent_Failed:
+		return errors.New(body.Failed.GetMessage())
+	case *peernet.JoinEvent_Content:
+		// A file arrives in parts.
+		file := g.content[body.Content.GetPath()]
+		if file == nil {
+			file = &fstest.MapFile{Mode: 0o644}
+			g.content[body.Content.GetPath()] = file
+		}
+		file.Data = append(file.Data, body.Content.GetData()...)
+	case *peernet.JoinEvent_Address:
+		g.mount(ctx)
+		g.enter(ctx, body.Address)
+	case *peernet.JoinEvent_Arrived:
+		g.out.Mark(output.Done, "joined")
+	case *peernet.JoinEvent_Screen:
+		g.mirror.Apply(body.Screen.GetChanges(), body.Screen.GetReset_(), body.Screen.GetPaused())
+	case *peernet.JoinEvent_Chat:
+		g.out.Host(&control.HostEvent{Body: &control.HostEvent_Chat{Chat: body.Chat}})
+	}
+	return nil
+}
+
+// mount mounts the mods' content in the player's game and serves their
+// interfaces to it. With the interfaces off it mounts only the content. A game
+// already running loads neither until it restarts.
+func (g *guest) mount(ctx context.Context) {
+	// Find the game before mounting any guest content.
+	if g.steam == nil {
+		return
+	}
+	gameDir, err := g.steam.Deadlock()
+	if err != nil {
+		g.out.Mark(output.Warning, "mod content and interfaces are off: "+err.Error())
+		return
+	}
+
+	// Mount the content, with the interfaces unless they are off.
+	iface := session.Interface{GameDir: gameDir, Content: g.content, Screen: g.mirror.Screen, Events: g.out.Host}
+	if g.uiPort != 0 {
+		renderer, err := server.ReadRenderer(ctx)
+		if err != nil {
+			g.out.Mark(output.Warning, "mod interfaces are off: "+err.Error())
+		} else {
+			iface.Address, iface.Relay, iface.Renderer = "127.0.0.1:"+strconv.Itoa(int(g.uiPort)), g.uiRelay, renderer
+		}
+	}
+	g.served = session.StartInterface(iface)
+}
+
+// enter launches Deadlock into address, or names the console line that joins
+// it when the guest joins by hand.
+func (g *guest) enter(ctx context.Context, address string) {
+	// Steam cannot connect a game that is already running, so name the line.
+	line := "in a running game's console, enter: connect " + address
+	if !g.launch {
+		g.out.Mark(output.Live, line)
+		return
+	}
+
+	// Launch the game, which connects once it starts.
+	err := g.noSteam
+	if err == nil {
+		err = g.steam.LaunchDeadlock(ctx, session.JoinOptions(address)...)
+	}
+	if err != nil {
+		g.out.Mark(output.Warning, err.Error()+"; "+line)
 	}
 }
 
@@ -149,46 +250,4 @@ func joinRequest(ctx context.Context, arg, origin string) (*peernet.JoinRequest,
 		return nil, errors.Wrap(err, "read the lobby's host")
 	}
 	return &peernet.JoinRequest{Code: peernet.JoinCode{Host: id, Session: host.GetSecret()}.String(), Lobby: true}, nil
-}
-
-// launchGuest launches Deadlock into address, or names the console line that
-// joins it when the guest joins by hand.
-func launchGuest(c *cli.Context, out *output.Printer, address string) {
-	// Steam cannot connect a game that is already running, so name the line.
-	if c.Bool("no-game") {
-		out.Mark(output.Live, "in a running game's console, enter: connect "+address)
-		return
-	}
-
-	// Launch the game, which connects once it starts.
-	steam, err := session.FindSteam()
-	if err == nil {
-		err = steam.LaunchDeadlock(c.Context, "-console", "-condebug", "+connect", address)
-	}
-	if err != nil {
-		out.Mark(output.Warning, err.Error()+"; in a running game's console, enter: connect "+address)
-	}
-}
-
-// mountGuest mounts the host's mods' content in the player's game and serves
-// mirror to it as their interfaces, and returns the call that stops both.
-// With the interfaces off it mounts only the content. A game already running
-// loads neither until it restarts.
-func mountGuest(c *cli.Context, out *output.Printer, steam *session.Steam, mirror *session.Mirror, content fstest.MapFS) func() {
-	// Find the game before mounting any guest content.
-	gameDir, err := steam.Deadlock()
-	if err != nil {
-		out.Mark(output.Warning, "mod content and interfaces are off: "+err.Error())
-		return func() {}
-	}
-	iface := session.Interface{GameDir: gameDir, Content: content, Screen: mirror.Screen, Events: out.Host}
-	if port := c.Uint("ui-port"); port != 0 {
-		renderer, err := server.ReadRenderer(c.Context)
-		if err != nil {
-			out.Mark(output.Warning, "mod interfaces are off: "+err.Error())
-		} else {
-			iface.Address, iface.Relay, iface.Renderer = "127.0.0.1:"+strconv.Itoa(int(port)), c.String("ui-relay"), renderer
-		}
-	}
-	return session.StartInterface(iface).Stop
 }
