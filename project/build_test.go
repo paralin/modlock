@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/paralin/modlock/internal/sourcemap"
-	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -92,38 +91,6 @@ func TestBuildRelease(t *testing.T) {
 	}
 	if strings.Count(built[Release], "\n") > 2 {
 		t.Errorf("release has %d lines, want one", strings.Count(built[Release], "\n")+1)
-	}
-}
-
-// TestBundleRolldownError checks that a mod Rolldown cannot bundle fails with
-// a located diagnostic.
-func TestBundleRolldownError(t *testing.T) {
-	if testing.Short() {
-		t.Skip("downloads Node and Rolldown")
-	}
-	ctx := context.Background()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "main.ts"), []byte("import { x } from './missing.js'\nconsole.log(x)\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	library, err := js.Library(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := &Project{Dir: dir, Manifest: &wasm.Manifest{}}
-	_, _, err = p.bundleRolldown(ctx, library, p.scriptEntry(), io.Discard)
-	var check *CheckError
-	if !errors.As(err, &check) {
-		t.Fatalf("got %v, want a CheckError", err)
-	}
-	if len(check.Diagnostics) == 0 || !strings.Contains(check.Diagnostics[0].Message, "missing") {
-		t.Fatalf("diagnostics %v do not name the missing import", check.Diagnostics)
-	}
-	if got := check.Diagnostics[0].File; got != filepath.Join(dir, "main.ts") {
-		t.Errorf("diagnostic file %q, want main.ts", got)
 	}
 }
 

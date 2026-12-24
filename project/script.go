@@ -20,6 +20,7 @@ import (
 	"github.com/paralin/modlock/internal/npm"
 	"github.com/paralin/modlock/js"
 	"github.com/paralin/modlock/project/internal/diagnostic"
+	"github.com/paralin/modlock/project/internal/rolldown"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -48,6 +49,10 @@ const libraryPackage = `{
   "sideEffects": false
 }
 `
+
+// RolldownVersion is the Rolldown release that bundles and minifies a script
+// mod's release build.
+const RolldownVersion = rolldown.Version
 
 // scriptMain returns the source entry of a TypeScript or JavaScript project.
 func scriptMain(language wasm.Manifest_Language) string {
@@ -129,7 +134,7 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 	// builds, so it stays playable, and the build ends on a warning that
 	// names why, below the diagnostics where it is seen.
 	if mode == Release {
-		bundled, sourceMap, err := p.bundleRolldown(ctx, library, p.scriptEntry(), output)
+		bundled, sourceMap, err := p.bundleRelease(ctx, library, p.scriptEntry(), output)
 		if err != nil {
 			return err
 		}
@@ -175,6 +180,23 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		}
 	}
 	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+}
+
+// bundleRelease bundles the script at entry and the library into one minified
+// script for QuickJS with Rolldown, and returns it with its source map. It
+// prints the problems of a script that does not bundle to output.
+func (p *Project) bundleRelease(ctx context.Context, library, entry string, output io.Writer) (script, sourceMap []byte, err error) {
+	script, sourceMap, err = rolldown.Bundle(ctx, rolldown.Source{
+		Dir:     p.Dir,
+		Entry:   entry,
+		Library: library,
+		Styles:  filepath.Join(p.Dir, ContentDir, "styles"),
+	}, output)
+	var problems rolldown.Problems
+	if errors.As(err, &problems) {
+		return nil, nil, &CheckError{Err: err, Diagnostics: problems}
+	}
+	return script, sourceMap, err
 }
 
 // bundleDev bundles a script and the library into one readable script for
@@ -245,7 +267,7 @@ func (p *Project) buildWorkers(ctx context.Context, library string, output io.Wr
 		name := strings.TrimSuffix(filepath.Base(entry), ".ts") + ".js"
 		var script []byte
 		if mode == Release {
-			if script, _, err = p.bundleRolldown(ctx, library, entry, output); err != nil {
+			if script, _, err = p.bundleRelease(ctx, library, entry, output); err != nil {
 				return errors.Wrap(err, entry)
 			}
 		} else {
