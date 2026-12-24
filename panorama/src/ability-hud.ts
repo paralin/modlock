@@ -1,21 +1,17 @@
 // A mod's root may ask for clicks on the game's ability bar and name the
 // abilities Tab and the bar show. Both write on the game's own panels, which
-// outlive the script, so whichever guard holds the stock HUD, Modlock's or
-// Hyperline's resident, holds one AbilityHud: it listens on the bar and draws
-// the display only while its owner allows, and gives the display back
-// otherwise. Its handlers stay on the panels after the script ends, so each
+// outlive the script, so whichever guard holds the stock HUD holds one
+// AbilityHud: it listens on the bar and draws the display only while its owner
+// allows, and gives the display back otherwise. Its handlers stay on the panels after the script ends, so each
 // reads the gate on the HUD and acts only while its own AbilityHud is the
 // newest.
 
 import type { AbilityRow } from '../../src/wasm/ui/ui.pb.js'
-import {
-  AbilityDisplay,
-  barIcons,
-  barPipRows,
-  type DisplayHost,
-  pipsOf,
-} from './abilities.js'
-import type { GuardPanel } from './guard.js'
+import { AbilityDisplay } from './abilities.js'
+import { barIcons, barPipRows, pipsOf } from './stock/bar.js'
+import { Kept } from './stock/kept.js'
+import type { GuardPanel } from './stock/panel.js'
+import type { DisplayHost } from './stock/tab.js'
 
 /**
  * BAR_GATE names the attribute on the game's HUD that holds the token of the
@@ -52,8 +48,8 @@ export class AbilityHud {
   private rows: readonly AbilityRow[] = []
   /** token tells this AbilityHud's handlers from an earlier script's. */
   private readonly token: string
-  /** bar holds the bar's panels from the last look, and when. */
-  private bar: { panels: GuardPanel[]; at: number } | null = null
+  /** bar keeps the bar's panels this AbilityHud listens on between looks. */
+  private readonly bar: Kept<GuardPanel[]>
   /** clickedAt holds when each slot's last click was sent. */
   private readonly clickedAt = new Map<number, number>()
   /** display draws the rows on Tab and the bar. */
@@ -69,19 +65,27 @@ export class AbilityHud {
   constructor(
     private readonly hud: GuardPanel,
     private readonly host: AbilityHost,
-    private readonly keep: number,
+    keep: number,
     private readonly allowed: () => boolean,
   ) {
     // Handlers an earlier script left on the bar and Tab act no more.
     this.token = `${host.now()}:${Math.random()}`
     hud.SetAttributeString(BAR_GATE, this.token)
 
+    // It listens on the bar's panels as it finds them.
+    this.bar = new Kept(
+      () => host.now(),
+      keep,
+      (panels) => panels.every((panel) => panel.IsValid()),
+      () => this.listen(),
+    )
+
     // What an earlier script drew on Tab and the bar goes too.
     this.display = new AbilityDisplay(
       hud,
       host,
       () => host.now(),
-      this.keep,
+      keep,
       () => this.live(),
     )
     this.display.restore()
@@ -102,7 +106,7 @@ export class AbilityHud {
     // Listen while a mod asks.
     const allowed = this.allowed()
     const listening = allowed && this.presses.length !== 0
-    if (listening) this.listen()
+    if (listening) this.bar.get()
 
     // Draw the rows, or give back what was drawn.
     const displaying = allowed && this.rows.length !== 0
@@ -120,21 +124,10 @@ export class AbilityHud {
 
   /**
    * listen puts this AbilityHud's handler on each icon and upgrade pips of
-   * the ability bar that lacks one. The bar's panels are kept between looks
-   * while they are valid and newer than the display's keep.
+   * the ability bar that lacks one, and returns them. It finds each slot's
+   * icon by its id, and its pips by where they sit.
    */
-  private listen(): void {
-    // Keep the last look while it is new and whole.
-    const now = this.host.now()
-    const last = this.bar
-    if (
-      last &&
-      now - last.at < this.keep &&
-      last.panels.every((panel) => panel.IsValid())
-    )
-      return
-
-    // Find each slot's icon by its id, and its pips by where they sit.
+  private listen(): GuardPanel[] {
     const panels: GuardPanel[] = []
     const rows = barPipRows(this.hud)
     for (const icon of barIcons(this.hud)) {
@@ -147,7 +140,7 @@ export class AbilityHud {
         this.host.listen(panel, () => this.clicked(slot))
       }
     }
-    this.bar = { panels, at: now }
+    return panels
   }
 
   /**
