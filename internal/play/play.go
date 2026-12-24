@@ -48,6 +48,10 @@ type Options struct {
 	NoGame bool
 	// Sandbox runs the mods without the game, even where the game runs.
 	Sandbox bool
+	// VConsole launches the client with its developer console open.
+	VConsole bool
+	// VConsolePort is the TCP port for VConsole, or zero for a free one.
+	VConsolePort int
 	// Interface says how the game reads the mods' interfaces.
 	Interface Interface
 	// Forward is the origin that answers the services the mods name, or empty

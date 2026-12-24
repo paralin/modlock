@@ -27,6 +27,11 @@ var sessionFlags = append([]cli.Flag{
 		Name:  "sandbox",
 		Usage: "run the mods without the game, with a stand-in player, even where the game runs",
 	},
+	&cli.BoolFlag{
+		Name:  "vconsole",
+		Usage: "open the game's developer console to Modlock; the game starts insecure and cannot join matchmaking until you restart it",
+	},
+	&cli.UintFlag{Name: "vconsole-port", Usage: "the game's developer console `PORT` with --vconsole, or 0 for a free one"},
 }, interfaceFlags...)
 
 // interfaceFlags configure how the game shows the mods' interfaces.
@@ -181,20 +186,38 @@ func runProject(c *cli.Context, out *printer, command string, opened *project.Pr
 	return play.Run(c.Context, options, out.Print)
 }
 
+// checkVConsole refuses --vconsole options that contradict each other.
+func checkVConsole(c *cli.Context) error {
+	switch {
+	case c.Uint("vconsole-port") > 65535:
+		return errors.New("--vconsole-port takes a port up to 65535")
+	case !c.Bool("vconsole") && c.Uint("vconsole-port") != 0:
+		return errors.New("--vconsole-port needs --vconsole")
+	case c.Bool("vconsole") && c.Bool("no-game"):
+		return errors.New("--vconsole opens the console of the game modlock launches, so it does not go with --no-game")
+	}
+	return nil
+}
+
 // playOptions returns the options that the flags of dev and play share. A flag
 // that only play has reads as unset in dev.
 func playOptions(c *cli.Context, out *printer) (play.Options, error) {
+	if err := checkVConsole(c); err != nil {
+		return play.Options{}, err
+	}
 	sessionFile, err := hyperlineSessionFile()
 	if err != nil {
 		return play.Options{}, err
 	}
 	return play.Options{
-		Version:     Version,
-		Args:        startArgs(c.Context),
-		Port:        uint16(c.Uint("port")),
-		NoGame:      c.Bool("no-game"),
-		Sandbox:     c.Bool("sandbox"),
-		Interface:   interfaceOptions(c),
+		Version:      Version,
+		Args:         startArgs(c.Context),
+		Port:         uint16(c.Uint("port")),
+		NoGame:       c.Bool("no-game"),
+		Sandbox:      c.Bool("sandbox"),
+		VConsole:     c.Bool("vconsole"),
+		VConsolePort: int(c.Uint("vconsole-port")),
+		Interface:    interfaceOptions(c),
 		Forward:     c.String("forward-services"),
 		ByCode:      c.Bool("host"),
 		Lobby:       c.Bool("lobby"),

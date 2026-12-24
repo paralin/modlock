@@ -3,7 +3,6 @@ package session
 import (
 	"cmp"
 	"context"
-	"strconv"
 	"sync"
 	"time"
 
@@ -44,6 +43,8 @@ type Session struct {
 	controlled chan struct{}
 	// released receives the host's answer to a release request.
 	released chan struct{}
+	// console is the connection to the launched client's console.
+	console clientConsole
 }
 
 // Start starts the host with the mods and serves its control link. It
@@ -152,9 +153,8 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 		screens.Handle(event)
 		if event.GetReady() != nil && config.Launch {
 			s.launch.Do(func() {
-				address := "127.0.0.1:" + strconv.Itoa(int(config.Port))
-				if err := steam.LaunchDeadlock(ctx, "-console", "-condebug", "+connect", address); err != nil {
-					event = failedEvent(errors.Wrap(err, "launch Deadlock"))
+				if err := s.launchClient(ctx, config, steam); err != nil {
+					event = failedEvent(err)
 				}
 			})
 		}
@@ -225,27 +225,34 @@ func (s *Session) SetService(ctx context.Context, reply *control.ServiceReply) e
 
 // Wait waits for the host to exit and its last events to arrive.
 func (s *Session) Wait() error {
-	// Wait for the host, then close the link and the interfaces it fed.
+	// Wait for the host, then close the link, the interfaces it fed and the
+	// client's console.
 	err := s.host.Wait()
 	s.stopOnDone()
 	_ = s.control.Close()
-	s.served.Stop()
+	if s.served != nil {
+		s.served.Stop()
+	}
+	s.console.stop()
 	<-s.controlled
 	return err
 }
 
-// Stop unmounts the mods from the player's game, releases the players, then
-// ends the host. The unmount comes first because the game, once it leaves
-// the server, holds gameinfo.gi while it reloads its search paths; the
-// running server and game keep the package they loaded. The release lets the
-// server restore the console variables it changed on each player, which a
-// client keeps after the server is gone. A Ready event that arrives after Stop
-// begins launches no client, which would join a server about to end. A second
-// call waits for the first.
+// Stop unmounts the mods from the player's game, gives the game back the
+// settings changed through its console, releases the players, then ends the
+// host. The unmount comes first because the game, once it leaves the server,
+// holds gameinfo.gi while it reloads its search paths; the running server and
+// game keep the package they loaded. Restoring the client's console comes
+// before the release so the server puts back the player's own values last.
+// A Ready event that arrives after Stop begins launches no client, which would
+// join a server about to end. A second call waits for the first.
 func (s *Session) Stop() {
 	s.stop.Do(func() {
 		s.launch.Do(func() {})
-		s.served.Stop()
+		if s.served != nil {
+			s.served.Stop()
+		}
+		s.console.stop()
 		s.release()
 		s.host.Stop()
 	})

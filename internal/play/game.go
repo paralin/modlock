@@ -11,6 +11,7 @@ import (
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/paralin/modlock/session"
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -111,6 +112,9 @@ func (r *run) startSandbox(ctx context.Context, mods []mod, dirs []string, reaso
 	if r.Forward != "" {
 		r.send(report.Note(report.Warn, "the sandbox answers services from fixtures; --forward-services works only in the game"))
 	}
+	if r.VConsole {
+		r.send(report.Note(report.Warn, "the sandbox has no game console; --vconsole works only in the game"))
+	}
 
 	// Start it.
 	compiled := ""
@@ -206,6 +210,15 @@ func (r *run) startSession(ctx context.Context, mods []mod, dirs []string, log *
 		Fixtures:   fixtures,
 		Answer:     answers.answer,
 		Launch:     !r.NoGame,
+		VConsole:   r.VConsole,
+		VConsolePort: r.VConsolePort,
+		VConsoleReady: func(console *vconsole.Session, err error) {
+			if err != nil {
+				r.send(report.Note(report.Warn, "the game's console is off: "+err.Error()))
+				return
+			}
+			r.send(report.Note(report.Good, "connected to the game's console at "+console.Client().Address()))
+		},
 		HostOutput: log,
 		Interface:  address,
 		Relay:      r.Interface.Relay,

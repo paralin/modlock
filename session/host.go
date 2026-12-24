@@ -140,6 +140,9 @@ func (h *Host) Wait() error {
 // Stop ends the host with every process it started and, under Proton, every
 // process in its prefix.
 func (h *Host) Stop() {
+	if h == nil || h.cmd == nil || h.cmd.Process == nil {
+		return
+	}
 	killGroup(h.cmd.Process)
 	if h.proton != nil {
 		h.proton.Kill()
