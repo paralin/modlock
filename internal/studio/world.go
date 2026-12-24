@@ -156,6 +156,95 @@ func (b *worldBuilder) aggregate(name string, aggregate map[string]any, lightmap
 	}
 }
 
+// breakables is the game's table of subclasses, which gives the model of a
+// prop that an entity names only by its subclass.
+const breakables = "scripts/misc.vdata_c"
+
+// prop places the model an entity spawns, in the skin and color it names. An
+// entity without a model, or one the game hides, adds nothing.
+func (b *worldBuilder) prop(class string, values map[string]any) {
+	// Find the model on the entity, or on the subclass it names.
+	name, _ := values["model"].(string)
+	scale := 1.0
+	if name == "" {
+		subclass, _ := values["subclass_name"].(string)
+		name, scale = b.subclassModel(class, subclass)
+	}
+	if name == "" || values["rendermode"] == "kRenderNone" || entityNumberOr(values["renderamt"], 255) == 0 {
+		return
+	}
+
+	// Place it, in its color.
+	placement := &Placement{
+		Model:     b.model(name),
+		Transform: entityTransform(values, scale),
+		Tint:      entityColor(values["rendercolor"]),
+		Entity:    class,
+	}
+	b.out.Placements = append(b.out.Placements, placement)
+
+	// Swap the materials of the skin it wears.
+	skin, _ := values["skin"].(string)
+	for call, material := range b.assets.skin(name+"_c", skin) {
+		if placement.Materials == nil {
+			placement.Materials = map[uint32]string{}
+		}
+		placement.Materials[call] = material
+		if _, ok := b.out.Materials[material]; !ok {
+			b.out.Materials[material] = b.assets.material(material)
+		}
+	}
+}
+
+// subclassModel returns the model and scale the game's data gives a breakable
+// prop's subclass, or no name for any other.
+func (b *worldBuilder) subclassModel(class, subclass string) (string, float64) {
+	// Read the table once, the first time a prop needs it.
+	if !strings.HasPrefix(class, "citadel_breakable_prop") || subclass == "" {
+		return "", 1
+	}
+	if b.subclasses == nil {
+		b.subclasses = map[string]any{}
+		if _, blocks, err := b.assets.read(breakables); err == nil {
+			if table, err := decodeTag(blocks, "DATA"); err == nil {
+				b.subclasses = table
+			}
+		}
+	}
+
+	// A compiled table repeats what each entry inherits.
+	entry, _ := b.subclasses[subclass].(map[string]any)
+	name, _ := entry["m_hModel"].(string)
+	return name, entityNumberOr(entry["m_flModelScale"], 1)
+}
+
+// lighting names a world's lightmaps, or returns nil for a world built without
+// them.
+func lighting(data map[string]any) *Lighting {
+	// Name the lightmaps by their role.
+	info, _ := data["m_worldLightingInfo"].(map[string]any)
+	if info == nil || info["m_bHasLightmaps"] != true {
+		return nil
+	}
+	out := &Lighting{UvScale: vector(info["m_vLightmapUvScale"])}
+	for _, item := range kv3.List(info["m_lightMaps"]) {
+		name, _ := item.(string)
+		switch {
+		case strings.HasSuffix(name, "/directional_irradiance_sh2_dc.vtex"):
+			out.Irradiance = name + "_c"
+		case strings.HasSuffix(name, "/directional_irradiance_sh2_lum.vtex"):
+			out.Direction = name + "_c"
+		case strings.HasSuffix(name, "/direct_light_shadows.vtex"):
+			out.Shadows = name + "_c"
+		}
+	}
+	if out.Irradiance == "" {
+		return nil
+	}
+
+	return out
+}
+
 // rows flattens a decoded 3x4 matrix of rows into twelve floats, or returns
 // nil for the identity or a malformed matrix.
 func rows(value any) []float32 {
