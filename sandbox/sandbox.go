@@ -13,6 +13,7 @@ import (
 	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/files"
 	"github.com/paralin/modlock/metrics"
+	"github.com/paralin/modlock/sandbox/world"
 	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
@@ -75,12 +76,8 @@ type Sandbox struct {
 	// roster is the session's players: the stand-in human and every bot a
 	// mod has added.
 	roster *roster
-	// entities are the session's entities: the map's, loaded from
-	// maps/<map>.vpk or data/sandbox-entities.json, then any a mod creates.
-	entities *entityIndex
-	// worlds holds what each mod placed in the world, by slug: the entities
-	// it created and its models, particles, text and fog.
-	worlds map[string]*modWorld
+	// world holds the map's entities and the ones the mods create.
+	world *world.World
 	// binder vouches for the connections the scores service binds.
 	binder boards.Binder
 	// boards ranks each mod's scores for the session, by slug.
@@ -135,11 +132,11 @@ func Start(ctx context.Context, config Config) *Sandbox {
 // entities and no mods.
 func newSandbox(config Config) *Sandbox {
 	return &Sandbox{
-		config:   config,
-		tallies:  map[string]*metrics.Tally{},
-		roster:   newRoster(),
-		entities: newEntityIndex(),
-		binder:   boards.Binder{Seat: standIn},
+		config:  config,
+		tallies: map[string]*metrics.Tally{},
+		roster:  newRoster(),
+		world:   world.New(nil),
+		binder:  boards.Binder{Seat: standIn},
 	}
 }
 
@@ -296,7 +293,7 @@ func (s *Sandbox) run(ctx context.Context) {
 
 	// Load the map's entities before the mods start, then start the world
 	// and its mods, then the player joins.
-	s.loadMapEntities()
+	s.world = world.New(mapEntities(s.config, func(text string) { s.log("", text) }))
 	s.event(&control.HostEvent{Body: &control.HostEvent_Ready{Ready: &control.ServerReady{Map: s.config.Map}}})
 	for _, path := range s.config.Mods {
 		s.load(ctx, path)
@@ -360,12 +357,12 @@ func (s *Sandbox) load(ctx context.Context, path string) {
 	// slots and finds only its own entities. Restore them if the new build
 	// fails, and keep the running instance as it is.
 	snapshot := s.roster.take(name)
-	world := s.takeWorld(name)
+	placed := s.world.Take(name)
 
 	// Load its module and start it in the world.
 	run, err := s.start(ctx, name, build)
 	if err != nil {
-		s.restoreWorld(name, world)
+		s.world.Restore(placed)
 		s.roster.restore(snapshot)
 		fail(err)
 		return
@@ -427,7 +424,7 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 	}
 	if err != nil {
 		s.roster.take(name)
-		s.takeWorld(name)
+		s.world.Take(name)
 		_ = run.mod.Close(ctx)
 		return nil, err
 	}
@@ -591,14 +588,6 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 		return s.answerPlayerCall(mod, call)
 	case "Teleport", "MovePlayer", "WatchMovement":
 		return s.answerWorldCall(call)
-	case "FindEntities", "FindEntitiesByName", "EntityPosition", "EntityName", "EntityClass", "ReadField",
-		"ReadFieldList", "WriteField", "WriteFieldList", "CreateEntity", "SpawnNpc", "CreatePickup", "PickupPresent",
-		"MoveEntity", "MoveNpc", "RemoveEntity", "RemoveNpc", "RemovePickup", "SetEntityHidden", "ShowEntityOnlyTo",
-		"ShowEntityToAll", "FireInput":
-		return s.answerEntityCall(build, call)
-	case "CreateModel", "CreateText", "CreateParticle", "CreateFog", "MoveObject", "SetText", "SetObjectHidden",
-		"ShowObjectOnlyTo", "ShowObjectToAll", "RemoveObject", "ObjectEntity":
-		return s.answerObjectCall(build, call)
 	case "PlayerSetting":
 		request := &settingspb.PlayerSettingRequest{}
 		if request.UnmarshalVT(call.GetRequest()) == nil {
@@ -629,7 +618,9 @@ func (s *Sandbox) answer(build *Build, calls *serviceCalls, call *wasm.Call) *wa
 	case "StartServiceCall":
 		return s.startServiceCall(build, calls, call)
 	}
-
+	if reply := s.world.Answer(manifest, call); reply != nil {
+		return reply
+	}
 	return &wasm.Reply{}
 }
 
