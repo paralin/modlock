@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstring>
 #include <optional>
 #include <span>
 #include <utility>
@@ -29,30 +28,6 @@ double SteadySeconds() {
 }
 
 }  // namespace
-
-void Heroes::WorldEnding() {
-  frozen_.clear();
-}
-
-void Heroes::Leave(int32_t slot) {
-  frozen_.erase(slot);
-  picks_.Forget(slot);
-}
-
-void Heroes::Clear() {
-  // Unfreeze the frozen heroes.
-  for (const auto slot : frozen_) {
-    if (players_.Observer().Observe(slot)) {
-      static_cast<void>(players_.Observer().SetPreparationFrozen(slot, false));
-    }
-  }
-  frozen_.clear();
-
-  // Return every ability's cooldown lengths and most charges to the game's
-  // own.
-  cooldown_.reset();
-  charge_limit_.reset();
-}
 
 void Heroes::ClientCommand(int32_t slot, std::string_view line) {
   // Read the hero a selecthero pick names, as the client sends it.
@@ -152,11 +127,11 @@ Result<> Heroes::Freeze(const players::FreezeRequest& request) {
   MODLOCK_CHECK(players_.LivePawn(slot));
   MODLOCK_CHECK(players_.Observer().SetPreparationFrozen(slot, frozen));
 
-  // Remember the frozen heroes, so Clear can release them.
+  // Remember the frozen heroes, so a stop can release them.
   if (frozen) {
-    frozen_.insert(slot);
+    frozen_.Hold(slot);
   } else {
-    frozen_.erase(slot);
+    frozen_.Forget(slot);
   }
   return {};
 }
@@ -343,7 +318,7 @@ Result<> Heroes::SetCooldownLength(int32_t slot, uint32_t handle, float seconds)
     MODLOCK_TRY(image, services_.image());
     MODLOCK_TRY(query, gameinterop::ResolveAbilityCooldownSlot(**image));
     MODLOCK_TRY(created, gameinterop::AbilityCooldown::Create(*query));
-    cooldown_ = std::move(*created);
+    cooldown_.Hold(std::move(*created));
   }
 
   // Give the live ability the length, or the game's own for a negative one.
@@ -351,7 +326,8 @@ Result<> Heroes::SetCooldownLength(int32_t slot, uint32_t handle, float seconds)
   if (ability == nullptr) {
     return std::unexpected("the ability is not live");
   }
-  return cooldown_->Set(ability, handle, seconds < 0 ? std::nullopt : std::optional(seconds));
+  return (*cooldown_.Find())
+      ->Set(ability, handle, seconds < 0 ? std::nullopt : std::optional(seconds));
 }
 
 Result<> Heroes::LimitCharges(int32_t slot, uint32_t handle, int32_t maximum) {
@@ -361,7 +337,7 @@ Result<> Heroes::LimitCharges(int32_t slot, uint32_t handle, int32_t maximum) {
     MODLOCK_TRY(image, services_.image());
     MODLOCK_TRY(slots, gameinterop::ResolveAbilityChargeSlots(**image));
     MODLOCK_TRY(created, gameinterop::AbilityChargeLimit::Create(slots->max_charges));
-    charge_limit_ = std::move(*created);
+    charge_limit_.Hold(std::move(*created));
   }
 
   // Limit the live ability.
@@ -369,7 +345,7 @@ Result<> Heroes::LimitCharges(int32_t slot, uint32_t handle, int32_t maximum) {
   if (ability == nullptr) {
     return std::unexpected("the ability is not live");
   }
-  return charge_limit_->Set(ability, handle, maximum);
+  return (*charge_limit_.Find())->Set(ability, handle, maximum);
 }
 
 Result<> Heroes::GiveItem(const abilities::GiveItemRequest& request) {

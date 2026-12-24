@@ -11,6 +11,7 @@
 #include "modlock/gameinterop/voice_hook.h"
 #include "src/wasm/effects/effects.pb.h"
 #include "try.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/core/services.h"
 #include "wasm/core/sources.h"
@@ -58,14 +59,10 @@ class Voice final : public Module, public VoiceCalls {
   Result<> SilenceVoice(const effects::SilenceVoiceRequest& request) override;
   Result<> SilencePlayerVoice(const effects::SilencePlayerVoiceRequest& request) override;
 
-  // Leave lets the slot's hero speak again.
-  void Leave(int32_t slot) override;
-
-  // Clear lets every hero speak again.
-  void Clear() override;
-
   // Silences reports whether the mod silences concept_value for every hero.
-  bool Silences(int32_t concept_value) const { return silenced_.contains(concept_value); }
+  bool Silences(int32_t concept_value) const {
+    return silenced_ && silenced_.Find()->contains(concept_value);
+  }
 
   // SilencesSpeaker reports whether the mod silences concept_value for the
   // hero with the pawn handle speaker.
@@ -79,9 +76,11 @@ class Voice final : public Module, public VoiceCalls {
   VoiceLines& lines_;
   Roster& players_;
   // silenced_ is the voice concepts the mod keeps every hero from speaking,
-  // and silenced_players_ those it keeps from one player's hero, by slot.
-  std::set<int32_t> silenced_;
-  std::map<int32_t, std::set<int32_t>> silenced_players_;
+  // and silenced_players_ those it keeps from one player's hero. Neither is
+  // held while empty, and both follow the mod into the next world.
+  Single<std::set<int32_t>, WorldLife{.world_ending = kKeep, .clear = kDrop}> silenced_{*this};
+  PerSlot<std::set<int32_t>, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}>
+      silenced_players_{*this};
   Registration<Voice> registered_;
 };
 

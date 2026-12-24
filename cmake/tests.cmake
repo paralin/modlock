@@ -27,13 +27,14 @@ file(GLOB sdk_tests CONFIGURE_DEPENDS tests/*_test.cc)
 list(REMOVE_ITEM sdk_tests ${mod_tests})
 set(sdk_test_sources ${modlock_quake_sources})
 foreach(source IN ITEMS combat/definition_changes core/console_lines core/files core/locales
-    core/metrics core/settings players/hero_restore runtime/module_cache ui/ui world/entity_rules
-    world/field_storage world/npc_restore world/visibility)
+    core/metrics core/settings players/hero_restore runtime/module_cache ui/ui world/bots
+    world/entity_rules world/field_storage world/npc_restore world/placed)
   list(APPEND sdk_test_sources src/wasm/${source}.cc)
 endforeach()
 modlock_add_tests(modlock_tests ${sdk_tests} ${sdk_test_sources})
 target_compile_definitions(modlock_tests PRIVATE
-  MODLOCK_GAME_SIGNATURES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/game_signatures.txtpb")
+  MODLOCK_GAME_SIGNATURES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/game_signatures.txtpb"
+  MODLOCK_WASM_SOURCES="${CMAKE_CURRENT_SOURCE_DIR}/src/wasm")
 
 # The mod tests need the language runtimes and the example mods.
 if(NOT TARGET luau_runtime OR NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-go)

@@ -58,16 +58,16 @@ class Seating final : public Module, public SeatingCalls {
   // free-for-all.
   void Frame() override;
 
-  // WorldEnding forgets the world's heroes and reapplies host seats on the
-  // next map.
-  void WorldEnding() override;
+  // AfterWorldEnding forgets the world's heroes and reapplies host seats on
+  // the next map.
+  void AfterWorldEnding() override;
 
-  // Leave forgets that the slot's player could not be seated.
-  void Leave(int32_t slot) override;
+  // AfterLeave forgets that the slot's player could not be seated.
+  void AfterLeave(int32_t slot) override;
 
-  // Clear turns free-for-all and team seating off and releases what
+  // AfterClear turns free-for-all and team seating off and releases what
   // free-for-all held; the host's assignments stay.
-  void Clear() override;
+  void AfterClear() override;
 
  private:
   // SeatAssignedPlayers retries pending host seats and records a seat only

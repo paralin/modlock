@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <iterator>
 #include <optional>
 
 #include "modlock/gameinterop/entity_abi.h"
@@ -19,6 +20,20 @@
 namespace modlock::wasm {
 
 namespace {
+
+// NamedAbility returns the owned ability that key names before its slash, or
+// null for a top-level modifier and for an ability the hero does not own.
+const gameinterop::PawnObserver::Ability* NamedAbility(
+    const std::vector<gameinterop::PawnObserver::Ability>& owned, std::string_view key) {
+  const auto slash = key.find('/');
+  if (slash == std::string_view::npos) {
+    return nullptr;
+  }
+  const auto named = gameinterop::MakeMemberName(key.substr(0, slash)).hash;
+  const auto found =
+      std::ranges::find(owned, named, &gameinterop::PawnObserver::Ability::subclass_id);
+  return found == owned.end() ? nullptr : &*found;
+}
 
 // ModifierName copies the name of the modifier at modifier: its definition,
 // at +0x10 as in Deadworks CBaseModifier, keeps its interned name at +0x10, as
@@ -64,26 +79,17 @@ void ModifierHolds::Frame() {
   Apply();
 }
 
-void ModifierHolds::WorldEnding() {
+void ModifierHolds::AfterWorldEnding() {
   // The world's entities go with it, so nothing needs releasing on them.
   states_.clear();
   ReleaseModifiers();
 }
 
-void ModifierHolds::Leave(int32_t slot) {
-  // Release the modifiers the slot held.
-  std::vector<std::string> keys;
-  for (const auto& [held, key] : held_slots_) {
-    if (held == slot) {
-      keys.push_back(key);
-    }
-  }
-  for (const auto& key : keys) {
-    ReleaseModifier(slot, key);
-  }
+void ModifierHolds::AfterLeave(int32_t slot) {
+  ReleaseIf([&](Holder holder) { return holder.IsSlot(slot); });
 }
 
-void ModifierHolds::Clear() {
+void ModifierHolds::AfterClear() {
   // Release held modifier states.
   for (const auto& [entity, state] : states_) {
     static_cast<void>(SetModifierState(services_, entity, state, false));
@@ -93,22 +99,17 @@ void ModifierHolds::Clear() {
   // Remove each held definition from its target. The native property
   // owns callbacks and deferred deletion; restore durations only afterwards.
   bool removal_logged = false;
-  auto remove = [this, &removal_logged](void* entity, const std::string& key) {
+  for (const auto& [holder, key] : held_) {
     const auto modifier = modifiers_.find(key);
+    void* entity = holder.kind == Holder::Kind::kSlot
+                       ? players_.Observer().PawnForSlot(static_cast<int32_t>(holder.id))
+                       : LiveEntity(holder.id).value_or(nullptr);
     if (!entity || modifier == modifiers_.end()) {
-      return;
+      continue;
     }
     if (auto removed = modifier->second.RemoveFromEntity(entity); !removed && !removal_logged) {
       std::fprintf(stderr, "[modlock] held modifier cleanup: %s\n", removed.error().c_str());
       removal_logged = true;
-    }
-  };
-  for (const auto& [slot, key] : held_slots_) {
-    remove(players_.Observer().PawnForSlot(slot), key);
-  }
-  for (const auto& [entity, key] : held_entities_) {
-    if (auto live = LiveEntity(entity)) {
-      remove(*live, key);
     }
   }
   ReleaseModifiers();
@@ -119,83 +120,90 @@ void ModifierHolds::Apply() {
   std::erase_if(states_, [this](const auto& hold) {
     return !SetModifierState(services_, hold.first, hold.second, true);
   });
-  for (const auto& [slot, key] : held_slots_) {
-    static_cast<void>(RenewModifier(slot, key));
-  }
 
-  // Renew each entity's modifiers and release those of an entity that is gone.
-  std::vector<std::pair<uint32_t, std::string>> gone;
-  for (const auto& [entity, key] : held_entities_) {
-    if (!LiveEntity(entity)) {
-      gone.emplace_back(entity, key);
-      continue;
-    }
-    static_cast<void>(RenewEntityModifier(entity, key, false));
-  }
-  for (const auto& [entity, key] : gone) {
-    ReleaseEntityModifier(entity, key);
+  // Release the holds of each entity that is gone, and renew the others.
+  ReleaseIf(
+      [](Holder holder) { return holder.kind == Holder::Kind::kEntity && !LiveEntity(holder.id); });
+  for (const auto& [holder, key] : held_) {
+    static_cast<void>(Renew(holder, key));
   }
 }
 
-Result<> ModifierHolds::RenewModifier(int32_t slot, const std::string& key) {
-  // Find the modifier the slot holds.
-  const auto modifier = modifiers_.find(key);
-  if (modifier == modifiers_.end()) {
-    return std::unexpected("the modifier is not held");
+Result<void*> ModifierHolds::LivingEntity(Holder holder,
+                                          const gameinterop::AbilityModifier& modifier) {
+  // An entity must exist, alive or not.
+  if (holder.kind == Holder::Kind::kEntity) {
+    MODLOCK_TRY(entity, LiveEntity(holder.id));
+    return modifier.EntityAlive(*entity) ? *entity : nullptr;
   }
 
-  // A dead hero has no modifiers to renew.
+  // A player may be without a living hero.
+  const auto slot = static_cast<int32_t>(holder.id);
   const auto sample = players_.Observer().Observe(slot);
   if (!sample || sample->health <= 0) {
-    return {};
+    return nullptr;
   }
-
-  // Attach the modifier again if the game removed it.
-  MODLOCK_TRY(attached, modifier->second.Attached(players_.Observer(), slot));
-  if (*attached) {
-    return {};
+  void* pawn = players_.Observer().PawnForSlot(slot);
+  if (pawn == nullptr) {
+    return std::unexpected("modifier pawn unavailable");
   }
-  MODLOCK_TRY(source, ModifierSource(slot, key));
-  return modifier->second.Attach(players_.Observer(), slot, *source);
+  return pawn;
 }
 
-Result<> ModifierHolds::RenewEntityModifier(uint32_t handle, const std::string& key, bool initial) {
-  // Find the held modifier and the live entity.
+Result<bool> ModifierHolds::Renew(Holder holder, const std::string& key) {
+  // Find the held modifier and the living entity that should carry it.
   const auto modifier = modifiers_.find(key);
   if (modifier == modifiers_.end()) {
     return std::unexpected("the modifier is not held");
   }
-  MODLOCK_TRY(entity, LiveEntity(handle));
-  if (!modifier->second.EntityAlive(*entity)) {
-    if (initial) {
-      return std::unexpected("the entity is not alive");
-    }
-    return {};
+  MODLOCK_TRY(entity, LivingEntity(holder, modifier->second));
+  if (*entity == nullptr) {
+    return false;
   }
 
   // Attach the modifier again if the game removed it.
   MODLOCK_TRY(attached, modifier->second.AttachedToEntity(*entity));
   if (*attached) {
-    return {};
+    return true;
   }
-  return modifier->second.AttachEntity(*entity, EntityAbilityHandle(handle, key));
+  uint32_t source = 0;
+  if (holder.kind == Holder::Kind::kSlot) {
+    MODLOCK_TRY(ability, SlotSource(static_cast<int32_t>(holder.id), key));
+    source = ability->handle;
+  } else {
+    source = EntitySource(holder.id, key);
+  }
+  MODLOCK_CHECK(modifier->second.AttachEntity(*entity, source));
+  return true;
 }
 
-void ModifierHolds::ReleaseModifier(int32_t slot, const std::string& key) {
-  if (held_slots_.erase({slot, key}) != 0) {
-    RestoreUnusedModifier(key);
+Result<> ModifierHolds::Hold(Holder holder, const std::string& key) {
+  // Check an entity before resolving or mutating the shared definition.
+  const bool entity = holder.kind == Holder::Kind::kEntity;
+  if (entity) {
+    MODLOCK_CHECK(LiveEntity(holder.id));
   }
+
+  // Resolve the modifier once for every slot or entity that holds it.
+  MODLOCK_CHECK(EnsureHeldModifier(key));
+  held_.emplace(holder, key);
+
+  // A hold that cannot start now ends, so the mod learns why.
+  auto alive = Renew(holder, key);
+  if (alive && !*alive && entity) {
+    alive = std::unexpected("the entity is not alive");
+  }
+  if (!alive) {
+    Release(holder, key);
+    return std::unexpected(alive.error());
+  }
+  return {};
 }
 
-void ModifierHolds::ReleaseEntityModifier(uint32_t handle, const std::string& key) {
-  if (held_entities_.erase({handle, key}) != 0) {
-    RestoreUnusedModifier(key);
-  }
-}
-
-void ModifierHolds::RestoreUnusedModifier(const std::string& key) {
-  if (std::ranges::any_of(held_slots_, [&](const auto& hold) { return hold.second == key; }) ||
-      std::ranges::any_of(held_entities_, [&](const auto& hold) { return hold.second == key; })) {
+void ModifierHolds::Release(Holder holder, const std::string& key) {
+  // End the hold, and restore the modifier once no other holder has it.
+  if (held_.erase({holder, key}) == 0 ||
+      std::ranges::contains(held_, key, &std::pair<Holder, std::string>::second)) {
     return;
   }
   if (auto modifier = modifiers_.find(key); modifier != modifiers_.end()) {
@@ -204,13 +212,23 @@ void ModifierHolds::RestoreUnusedModifier(const std::string& key) {
   }
 }
 
+template <typename Ends>
+void ModifierHolds::ReleaseIf(Ends ends) {
+  // Release changes the set, so collect the holds first.
+  std::vector<std::pair<Holder, std::string>> ended;
+  std::ranges::copy_if(held_, std::back_inserter(ended),
+                       [&](const auto& hold) { return ends(hold.first); });
+  for (const auto& [holder, key] : ended) {
+    Release(holder, key);
+  }
+}
+
 void ModifierHolds::ReleaseModifiers() {
   for (const auto& [key, modifier] : modifiers_) {
     modifier.Restore();
   }
   modifiers_.clear();
-  held_slots_.clear();
-  held_entities_.clear();
+  held_.clear();
 }
 
 Result<> ModifierHolds::EnsureHeldModifier(const std::string& key) {
@@ -227,77 +245,48 @@ Result<> ModifierHolds::EnsureHeldModifier(const std::string& key) {
   return {};
 }
 
-uint32_t ModifierHolds::EntityAbilityHandle(uint32_t handle, std::string_view key) {
-  // Resolve a source only for an embedded modifier on a player's hero.
-  const auto slash = key.find('/');
+uint32_t ModifierHolds::EntitySource(uint32_t handle, std::string_view key) {
+  // Only a player's hero has the abilities to read.
   const auto slot = players_.SlotOfPawn(handle);
-  if (slash == std::string_view::npos || !slot) {
+  if (!slot || !key.contains('/')) {
     return gameinterop::kInvalidEHandleIndex;
   }
   const auto owned = players_.Observer().CurrentAbilitiesForSlot(*slot);
-  if (!owned) {
-    return gameinterop::kInvalidEHandleIndex;
-  }
-  const auto named = gameinterop::MakeMemberName(key.substr(0, slash)).hash;
-  const auto found =
-      std::ranges::find(*owned, named, &gameinterop::PawnObserver::Ability::subclass_id);
-  return found == owned->end() ? gameinterop::kInvalidEHandleIndex : found->handle;
+  const auto* named = owned ? NamedAbility(*owned, key) : nullptr;
+  return named ? named->handle : gameinterop::kInvalidEHandleIndex;
 }
 
 Result<> ModifierHolds::HoldModifier(const abilities::HoldModifierRequest& request) {
-  // Releasing a hold drops the slot's claim on the modifier.
-  const auto& key = request.modifier();
+  const auto holder = Holder::Slot(request.player());
   if (request.has_active() && !request.active()) {
-    ReleaseModifier(request.player(), key);
+    Release(holder, request.modifier());
     return {};
   }
-
-  // Resolve the modifier once for every slot or entity that holds it.
-  MODLOCK_CHECK(EnsureHeldModifier(key));
-  held_slots_.emplace(request.player(), key);
-
-  // A hold that cannot start now ends, so the mod learns why.
-  auto renewed = RenewModifier(request.player(), key);
-  if (!renewed) {
-    ReleaseModifier(request.player(), key);
-  }
-  return renewed;
+  return Hold(holder, request.modifier());
 }
 
 Result<> ModifierHolds::GiveModifier(const abilities::GiveModifierRequest& request) {
   // Resolve the modifier calls and the ability that applies it.
   MODLOCK_TRY(calls, services_.modifier_calls());
   MODLOCK_CHECK(players_.LivePawn(request.player()));
-  MODLOCK_TRY(source, ModifierSource(request.player(), request.modifier()));
+  MODLOCK_TRY(source, SlotSource(request.player(), request.modifier()));
 
   // The modifier takes its duration when attached, so the shared definition
   // gets its own duration back right away.
   MODLOCK_TRY(modifier, gameinterop::AbilityModifier::Resolve(**calls, request.modifier(),
                                                               request.seconds()));
-  auto attached = modifier->Attach(players_.Observer(), request.player(), *source);
+  auto attached = modifier->Attach(players_.Observer(), request.player(), source->subclass_id);
   modifier->Restore();
   return attached;
 }
 
 Result<> ModifierHolds::HoldEntityModifier(const abilities::HoldEntityModifierRequest& request) {
-  // Releasing a hold drops the entity's claim on the modifier.
-  const auto& key = request.modifier();
+  const auto holder = Holder::Entity(request.entity());
   if (request.has_active() && !request.active()) {
-    ReleaseEntityModifier(request.entity(), key);
+    Release(holder, request.modifier());
     return {};
   }
-
-  // Check the entity before resolving or mutating the shared definition.
-  MODLOCK_CHECK(LiveEntity(request.entity()));
-  MODLOCK_CHECK(EnsureHeldModifier(key));
-  held_entities_.emplace(request.entity(), key);
-
-  // A hold that cannot start now ends, so the mod learns why.
-  auto renewed = RenewEntityModifier(request.entity(), key, true);
-  if (!renewed) {
-    ReleaseEntityModifier(request.entity(), key);
-  }
-  return renewed;
+  return Hold(holder, request.modifier());
 }
 
 Result<> ModifierHolds::GiveEntityModifier(const abilities::GiveEntityModifierRequest& request) {
@@ -310,22 +299,17 @@ Result<> ModifierHolds::GiveEntityModifier(const abilities::GiveEntityModifierRe
   MODLOCK_TRY(modifier, gameinterop::AbilityModifier::Resolve(**calls, request.modifier(),
                                                               request.seconds()));
   auto attached =
-      modifier->AttachEntity(*entity, EntityAbilityHandle(request.entity(), request.modifier()));
+      modifier->AttachEntity(*entity, EntitySource(request.entity(), request.modifier()));
   modifier->Restore();
   return attached;
 }
 
-Result<uint32_t> ModifierHolds::ModifierSource(int32_t slot, std::string_view key) {
-  // Read the hero's owned abilities for the modifier's source.
-  MODLOCK_TRY(owned, players_.Observer().CurrentAbilitiesForSlot(slot));
-
+Result<gameinterop::PawnObserver::Ability> ModifierHolds::SlotSource(int32_t slot,
+                                                                     std::string_view key) {
   // The modifier's own ability applies it when the hero owns that ability.
-  if (const auto slash = key.find('/'); slash != std::string_view::npos) {
-    const auto named = gameinterop::MakeMemberName(key.substr(0, slash)).hash;
-    if (std::ranges::find(*owned, named, &gameinterop::PawnObserver::Ability::subclass_id) !=
-        owned->end()) {
-      return named;
-    }
+  MODLOCK_TRY(owned, players_.Observer().CurrentAbilitiesForSlot(slot));
+  if (const auto* named = NamedAbility(*owned, key)) {
+    return *named;
   }
 
   // Otherwise the hero's first ability does.
@@ -333,7 +317,7 @@ Result<uint32_t> ModifierHolds::ModifierSource(int32_t slot, std::string_view ke
   if (first == owned->end()) {
     return std::unexpected("the hero has no ability to apply the modifier");
   }
-  return first->subclass_id;
+  return *first;
 }
 
 Result<std::vector<unsigned char*>> ModifierHolds::EntityModifiers(void* entity) {

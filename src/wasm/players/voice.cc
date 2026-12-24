@@ -56,34 +56,29 @@ bool VoiceLines::Speaks(void* speaker, int32_t concept_value) const {
   });
 }
 
-void Voice::Leave(int32_t slot) {
-  silenced_players_.erase(slot);
-}
-
-void Voice::Clear() {
-  silenced_.clear();
-  silenced_players_.clear();
-}
-
 Result<> Voice::SilenceVoice(const effects::SilenceVoiceRequest& request) {
   auto [concepts, unknown] = lines_.Concepts(request.concepts());
-  silenced_ = std::move(concepts);
+  if (concepts.empty()) {
+    silenced_.Forget();
+  } else {
+    silenced_.Hold(std::move(concepts));
+  }
   return Silence(unknown);
 }
 
 Result<> Voice::SilencePlayerVoice(const effects::SilencePlayerVoiceRequest& request) {
   auto [concepts, unknown] = lines_.Concepts(request.concepts());
   if (concepts.empty()) {
-    silenced_players_.erase(request.player());
+    silenced_players_.Forget(request.player());
   } else {
-    silenced_players_[request.player()] = std::move(concepts);
+    silenced_players_.Hold(request.player(), std::move(concepts));
   }
   return Silence(unknown);
 }
 
 Result<> Voice::Silence(const std::string& unknown) {
   // The hook stays once installed; an empty silence costs it one lookup.
-  if (!silenced_.empty() || !silenced_players_.empty()) {
+  if (silenced_ || !silenced_players_.Empty()) {
     MODLOCK_CHECK(lines_.Install());
   }
   if (!unknown.empty()) {
@@ -93,12 +88,9 @@ Result<> Voice::Silence(const std::string& unknown) {
 }
 
 bool Voice::SilencesSpeaker(uint32_t speaker, int32_t concept_value) const {
-  const auto slot = silenced_players_.empty() ? std::nullopt : players_.SlotOfPawn(speaker);
-  if (!slot) {
-    return false;
-  }
-  const auto found = silenced_players_.find(*slot);
-  return found != silenced_players_.end() && found->second.contains(concept_value);
+  const auto slot = silenced_players_.Empty() ? std::nullopt : players_.SlotOfPawn(speaker);
+  const auto* silenced = slot ? silenced_players_.Find(*slot) : nullptr;
+  return silenced && silenced->contains(concept_value);
 }
 
 }  // namespace modlock::wasm

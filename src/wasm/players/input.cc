@@ -11,17 +11,17 @@
 
 namespace modlock::wasm {
 
-void Input::WorldEnding() {
+void Input::AfterWorldEnding() {
   // A world that ends never delivers the pending presses.
   changes_.DropPresses();
 }
 
-void Input::Leave(int32_t slot) {
+void Input::AfterLeave(int32_t slot) {
   changes_.Leave(slot);
   controllers_.Watch(this, slot, false);
 }
 
-void Input::Clear() {
+void Input::AfterClear() {
   changes_.Clear();
   controllers_.Release(this);
 }

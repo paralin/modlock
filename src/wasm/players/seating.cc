@@ -23,17 +23,17 @@ void Seating::Frame() {
   ApplyFreeForAll();
 }
 
-void Seating::WorldEnding() {
+void Seating::AfterWorldEnding() {
   // Drop the per-world player state and reapply host seats on the next map.
   assignments_.WorldEnding();
   ffa_held_.clear();
 }
 
-void Seating::Leave(int32_t slot) {
+void Seating::AfterLeave(int32_t slot) {
   seat_failed_.erase(slot);
 }
 
-void Seating::Clear() {
+void Seating::AfterClear() {
   free_for_all_ = false;
   team_seating_ = false;
   ReleaseFreeForAll();

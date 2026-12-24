@@ -2,9 +2,9 @@
 
 #include <cstdint>
 #include <memory>
-#include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "modlock/gameinterop/ability_charge_limit.h"
@@ -13,6 +13,7 @@
 #include "src/wasm/abilities/abilities.pb.h"
 #include "src/wasm/players/players.pb.h"
 #include "try.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/players/hero_picks.h"
@@ -70,17 +71,10 @@ class Heroes final : public Module, public HeroesCalls {
   // so the game's progression keeps the level.
   Result<> HoldLevelSouls(int32_t slot, int32_t level);
 
-  // WorldEnding forgets the frozen heroes, which go with the world.
-  void WorldEnding() override;
-
-  // Leave forgets the slot's freeze and its pending Change Hero pick.
-  void Leave(int32_t slot) override;
-
-  // Clear unfreezes the frozen heroes and gives every ability back the
-  // game's own cooldown lengths and charge limits.
-  void Clear() override;
-
  private:
+  // AfterLeave forgets the slot's pending Change Hero pick.
+  void AfterLeave(int32_t slot) override { picks_.Forget(slot); }
+
   // LatchTime is the time a hero's stamina latch counts from: the simulation
   // time without the ticks the game spent paused.
   Result<float> LatchTime();
@@ -103,16 +97,25 @@ class Heroes final : public Module, public HeroesCalls {
   Roster& players_;
   // picks_ holds each player's own Change Hero pick until it lands.
   HeroPicks picks_;
-  // frozen_ is the slots whose heroes the mod froze.
-  std::set<int32_t> frozen_;
-  // cooldown_ holds the cooldown lengths the mod gave abilities, created the
-  // first time one is given; it puts the game's own lengths back when the
-  // mod stops.
-  std::unique_ptr<gameinterop::AbilityCooldown> cooldown_;
   // charge_limit_ holds the most charges the mod gave abilities, created the
-  // first time one is limited; it puts the game's own maximums back when the
-  // mod stops.
-  std::unique_ptr<gameinterop::AbilityChargeLimit> charge_limit_;
+  // first time one is limited; destroying it puts the game's own maximums
+  // back.
+  Single<std::unique_ptr<gameinterop::AbilityChargeLimit>,
+         WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      charge_limit_{*this};
+  // cooldown_ holds the cooldown lengths the mod gave abilities, created the
+  // first time one is given; destroying it puts the game's own lengths back.
+  Single<std::unique_ptr<gameinterop::AbilityCooldown>,
+         WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      cooldown_{*this};
+  // frozen_ is the slots whose heroes the mod froze. They go with the world,
+  // and a stop unfreezes them.
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kUndo}> frozen_{
+      *this, [this](int32_t slot, auto&) {
+        if (players_.Observer().Observe(slot)) {
+          static_cast<void>(players_.Observer().SetPreparationFrozen(slot, false));
+        }
+      }};
 };
 
 }  // namespace modlock::wasm

@@ -41,11 +41,11 @@ class Cues final : public Module, public CuesCalls {
   // HideCues replaces the mod's rules.
   Result<> HideCues(const effects::HideCuesRequest& request) override;
 
-  // Leave lets the slot's next player see and hear every cue.
-  void Leave(int32_t slot) override;
+  // AfterLeave lets the slot's next player see and hear every cue.
+  void AfterLeave(int32_t slot) override;
 
-  // Clear lets every player see and hear every cue.
-  void Clear() override;
+  // AfterClear lets every player see and hear every cue.
+  void AfterClear() override;
 
   // Names reports whether any of the mod's rules names a cue of kind.
   bool Names(gameinterop::NativeEffectFilter::Kind kind) const { return !Of(kind).empty(); }

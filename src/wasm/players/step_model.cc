@@ -178,17 +178,17 @@ void StepModel::Release(int32_t slot, int32_t command) {
   }
 }
 
-void StepModel::Leave(int32_t slot) {
+void StepModel::AfterLeave(int32_t slot) {
   stepping_.erase(slot);
   reports_.erase(slot);
   static_cast<void>(Hold());
 }
 
-void StepModel::WorldEnding() {
+void StepModel::AfterWorldEnding() {
   Forget();
 }
 
-void StepModel::Clear() {
+void StepModel::AfterClear() {
   Forget();
 }
 

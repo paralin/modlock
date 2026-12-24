@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -23,12 +24,30 @@ namespace modlock::wasm {
 
 class GameServices;
 
+// Holder is who holds a modifier: the player in a slot, whose hero gets it
+// back after each respawn, or one entity by its handle. Slots order first.
+struct Holder {
+  enum class Kind : uint8_t { kSlot, kEntity };
+
+  static constexpr Holder Slot(int32_t slot) { return {Kind::kSlot, static_cast<uint32_t>(slot)}; }
+
+  static constexpr Holder Entity(uint32_t handle) { return {Kind::kEntity, handle}; }
+
+  // IsSlot reports whether the player in slot is the holder.
+  constexpr bool IsSlot(int32_t slot) const { return *this == Slot(slot); }
+
+  auto operator<=>(const Holder&) const = default;
+
+  Kind kind;
+  uint32_t id;
+};
+
 // ModifierHolds answers a mod's modifier calls and keeps what it holds: the
 // modifiers each player's hero or each entity keeps until released, given back
 // each frame after the game removes them, and the modifier states set again
 // each frame after the game recomputes them. Every hold ends with the world,
-// a held player's leaving, or Clear, and Clear takes held modifiers off their
-// entities, so an endless modifier never outlives the mod.
+// when its player leaves or when the mod stops, and a stop takes the held
+// modifiers off their entities, so an endless modifier never outlives the mod.
 class ModifierHolds final : public Module, public ModifiersCalls {
  public:
   // services, players and world outlive the holds.
@@ -48,6 +67,15 @@ class ModifierHolds final : public Module, public ModifiersCalls {
   Result<abilities::ActiveResponse> ModifierState(
       const abilities::ModifierStateRequest& request) override;
   Result<> HoldModifierState(const abilities::HoldModifierStateRequest& request) override;
+
+  // Hold keeps the modifier key on holder until Release, resolved with no
+  // expiry. A hold that cannot start now does not stay, except on a player
+  // without a living hero, whose hold waits for one.
+  Result<> Hold(Holder holder, const std::string& key);
+
+  // Release ends holder's hold on key and gives the modifier its own duration
+  // back once nothing holds it. The modifier stays on the entity.
+  void Release(Holder holder, const std::string& key);
 
   // KeepState holds state on the entity with handle from the next frame on,
   // as free-for-all holds friendly fire.
@@ -69,15 +97,19 @@ class ModifierHolds final : public Module, public ModifiersCalls {
   void WorldReady() override;
   void Frame() override;
 
-  void WorldEnding() override;
-  void Leave(int32_t slot) override;
-  void Clear() override;
+  void AfterWorldEnding() override;
+  void AfterLeave(int32_t slot) override;
+  void AfterClear() override;
 
  private:
-  // ModifierSource is the ability that applies a modifier keyed key to slot's
-  // live hero: the ability before the key's slash when the hero owns it, and
+  // SlotSource returns the ability that applies the modifier key to slot's live
+  // hero: the ability before the key's slash when the hero owns it, and
   // otherwise, as for a top-level modifier, the hero's first ability.
-  Result<uint32_t> ModifierSource(int32_t slot, std::string_view key);
+  Result<gameinterop::PawnObserver::Ability> SlotSource(int32_t slot, std::string_view key);
+
+  // EntitySource returns the handle of key's parent ability when handle is a
+  // player's hero that owns it, or kInvalidEHandleIndex.
+  uint32_t EntitySource(uint32_t handle, std::string_view key);
 
   // EntityModifiers returns the address of each modifier entity holds, in
   // the game's order, or none for an entity without a modifier property.
@@ -86,29 +118,19 @@ class ModifierHolds final : public Module, public ModifiersCalls {
   // EnsureHeldModifier resolves key with no expiry once for all active holds.
   Result<> EnsureHeldModifier(const std::string& key);
 
-  // EntityAbilityHandle returns the owned ability handle when handle is a
-  // player's hero that owns key's parent ability, or kInvalidEHandleIndex.
-  uint32_t EntityAbilityHandle(uint32_t handle, std::string_view key);
+  // LivingEntity returns the entity that carries holder's modifier: the
+  // player's hero, or the entity itself. It returns null while that is dead or
+  // the player has no hero.
+  Result<void*> LivingEntity(Holder holder, const gameinterop::AbilityModifier& modifier);
 
-  // RenewModifier gives slot's living hero the held modifier when it lacks
-  // it. A dead or absent hero waits for its return.
-  Result<> RenewModifier(int32_t slot, const std::string& key);
+  // Renew gives holder the held modifier when it lacks it, and returns whether
+  // holder is alive to carry it.
+  Result<bool> Renew(Holder holder, const std::string& key);
 
-  // RenewEntityModifier gives handle's live entity the held modifier when it
-  // lacks it. When initial is true, a dead entity fails the hold.
-  Result<> RenewEntityModifier(uint32_t handle, const std::string& key, bool initial);
-
-  // ReleaseModifier ends slot's hold on key and restores the modifier's
-  // duration once nothing holds it.
-  void ReleaseModifier(int32_t slot, const std::string& key);
-
-  // ReleaseEntityModifier ends handle's hold on key and restores the modifier's
-  // duration once nothing holds it.
-  void ReleaseEntityModifier(uint32_t handle, const std::string& key);
-
-  // RestoreUnusedModifier restores and forgets key once no slot or entity holds
-  // it.
-  void RestoreUnusedModifier(const std::string& key);
+  // ReleaseIf ends each modifier hold whose holder ends(holder) returns true
+  // for.
+  template <typename Ends>
+  void ReleaseIf(Ends ends);
 
   // ReleaseModifiers ends every modifier hold.
   void ReleaseModifiers();
@@ -120,11 +142,9 @@ class ModifierHolds final : public Module, public ModifiersCalls {
   // states_ is the modifier states held, by entity handle and name; Frame
   // sets them again.
   std::set<std::pair<uint32_t, std::string>> states_;
-  // held_slots_ and held_entities_ are the modifiers held, by player slot or
-  // entity handle and modifier key; modifiers_ resolves each key once with no
-  // expiry while anything holds it.
-  std::set<std::pair<int32_t, std::string>> held_slots_;
-  std::set<std::pair<uint32_t, std::string>> held_entities_;
+  // held_ is the modifiers held, by holder and modifier key; modifiers_
+  // resolves each key once with no expiry while anything holds it.
+  std::set<std::pair<Holder, std::string>> held_;
   std::map<std::string, gameinterop::AbilityModifier, std::less<>> modifiers_;
 };
 

@@ -1,16 +1,15 @@
 #pragma once
 
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "src/wasm/npcs/npcs.pb.h"
 #include "src/wasm/players/players.pb.h"
 #include "try.h"
 #include "wasm/combat/modifier_holds.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/players/hero_restore.h"
@@ -45,24 +44,17 @@ class Restores final : public Module, public RestoresCalls {
   Result<> RestoreNpcs(const npcs::RestoreNpcsRequest& request) override;
 
   // TakeRestored returns the hero restores that ended since the last call.
-  std::vector<Restored> TakeRestored() { return std::exchange(restored_, {}); }
+  std::vector<Restored> TakeRestored() {
+    return restored_.Take().value_or(std::vector<Restored>{});
+  }
 
   // TakeNpcsRestored returns the result of the unit restore that ended since
   // the last call: an empty string when the units hold their targets.
-  std::optional<std::string> TakeNpcsRestored() { return std::exchange(npcs_restored_, {}); }
+  std::optional<std::string> TakeNpcsRestored() { return npcs_restored_.Take(); }
 
   // Frame advances every hero restore and the unit restore by one frame and
   // queues the ones that ended.
   void Frame() override;
-
-  // WorldEnding drops the running restores; the results stay for the mod.
-  void WorldEnding() override;
-
-  // Leave drops the slot's running hero restore.
-  void Leave(int32_t slot) override;
-
-  // Clear drops the running restores and their unread results.
-  void Clear() override;
 
  private:
   // Apply performs one stage of a hero restore's writes.
@@ -74,15 +66,17 @@ class Restores final : public Module, public RestoresCalls {
   World& world_;
   ModifierHolds& modifiers_;
   Heroes& heroes_;
-  // running_ are the running hero restores by player slot, ticked once per
-  // frame; restored_ queues the ones that ended for the mod.
-  std::map<int32_t, HeroRestore> running_;
+  // running_ are the running hero restores, ticked once per frame; restored_
+  // queues the ones that ended for the mod, which still hears of them after
+  // the world ends.
+  PerSlot<HeroRestore, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}> running_{
+      *this};
   uint64_t frames_ = 0;
-  std::vector<Restored> restored_;
+  Single<std::vector<Restored>, WorldLife{.world_ending = kKeep, .clear = kDrop}> restored_{*this};
   // npc_restore_ is the running unit restore; npcs_restored_ is the result
   // of the last one that ended, until the mod receives it.
-  std::optional<NpcRestore> npc_restore_;
-  std::optional<std::string> npcs_restored_;
+  Single<NpcRestore, WorldLife{.world_ending = kDrop, .clear = kDrop}> npc_restore_{*this};
+  Single<std::string, WorldLife{.world_ending = kKeep, .clear = kDrop}> npcs_restored_{*this};
 };
 
 }  // namespace modlock::wasm

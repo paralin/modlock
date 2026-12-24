@@ -72,7 +72,7 @@ Result<> Cues::HideCues(const effects::HideCuesRequest& request) {
   return {};
 }
 
-void Cues::Leave(int32_t slot) {
+void Cues::AfterLeave(int32_t slot) {
   // A rule's viewers are the players in those slots now; the next player
   // there starts clear.
   for (auto* rules : {&particles_, &sounds_}) {
@@ -84,7 +84,7 @@ void Cues::Leave(int32_t slot) {
   }
 }
 
-void Cues::Clear() {
+void Cues::AfterClear() {
   particles_.clear();
   sounds_.clear();
 }

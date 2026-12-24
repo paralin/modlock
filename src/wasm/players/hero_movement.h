@@ -2,17 +2,17 @@
 
 #include <array>
 #include <cstdint>
-#include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "modlock/gameinterop/command_hook.h"
 #include "src/wasm/movement/movement.pb.h"
 #include "try.h"
 #include "wasm/combat/modifier_holds.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/core/services.h"
 #include "wasm/host_service.gen.h"
@@ -59,39 +59,31 @@ class HeroMovement final : public Module, public MovementCalls {
   Result<> WatchMovement(const movement::WatchMovementRequest& request) override;
 
   // Moving reports whether the mod watches any player's movement.
-  bool Moving() const { return !movers_.empty(); }
+  bool Moving() const { return !movers_.Empty(); }
 
   // Samples returns a sample of each watched, live hero, with the facts that
   // name its pawn.
   std::vector<movement::MovementSample> Samples(std::span<const MovementFact> facts);
 
-  // WorldEnding forgets the steered and driven heroes, which go with the
-  // world.
-  void WorldEnding() override;
-
-  // Leave forgets the slot's watch, steering and drive.
-  void Leave(int32_t slot) override;
-
-  // Clear stops watching, steering and driving every hero, and lets the
-  // movement hook go when no other mod moves one.
-  void Clear() override;
-
   // DriveOf returns the command the mod drives the player in slot with, or
   // null.
-  gameinterop::CommandHook::Command* DriveOf(int32_t slot);
+  gameinterop::CommandHook::Command* DriveOf(int32_t slot) { return drives_.Find(slot); }
 
   // SteerOf returns the recording the mod replays on the player in slot, or
   // null.
-  movement::Steering* SteerOf(int32_t slot);
+  movement::Steering* SteerOf(int32_t slot) { return steers_.Find(slot); }
 
   // Moves reports whether the mod drives, steers or watches any player's
   // movement, so the movement hook must stay installed.
-  bool Moves() const;
+  bool Moves() const { return !movers_.Empty() || !steers_.Empty() || !drives_.Empty(); }
 
   // Aim sets pawn's eye angles, as the drive or steering the mod gave it.
   void Aim(void* pawn, const std::array<float, 3>& angles);
 
  private:
+  // AfterClear lets the movement hook go when no other mod moves a hero.
+  void AfterClear() override;
+
   // NearestZiplineNode returns where the zipline node nearest near stands
   // among those on lane that pawn's team may ride.
   Result<std::array<float, 3>> NearestZiplineNode(void* pawn, int32_t lane,
@@ -105,12 +97,17 @@ class HeroMovement final : public Module, public MovementCalls {
   World& world_;
   // modifiers_ gives a teleported hero its held modifiers back at once.
   ModifierHolds& modifiers_;
-  // movers_ is the players whose movement the mod watches.
-  std::set<int32_t> movers_;
-  // steers_ maps each steered player to the command its hero replays.
-  std::map<int32_t, movement::Steering> steers_;
-  // drives_ maps each driven bot's slot to the command its hero runs.
-  std::map<int32_t, gameinterop::CommandHook::Command> drives_;
+  // movers_ is the players whose movement the mod watches, which it goes on
+  // watching in the next world.
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}> movers_{
+      *this};
+  // steers_ holds the recording each steered player's hero replays, and
+  // drives_ the command each driven bot's hero runs.
+  PerSlot<movement::Steering, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}>
+      steers_{*this};
+  PerSlot<gameinterop::CommandHook::Command,
+          SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}>
+      drives_{*this};
 };
 
 }  // namespace modlock::wasm

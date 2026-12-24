@@ -2,18 +2,17 @@
 
 #include <google/protobuf/repeated_field.h>
 
+#include <array>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
+#include <span>
 #include <string>
-#include <variant>
 
 #include "modlock/engine_host.h"
+#include "modlock/gameinterop/keyvalues.h"
 #include "modlock/gameinterop/world_entities.h"
-#include "modlock/render/world_effect_game_factory.h"
-#include "modlock/render/world_text_game_factory.h"
+#include "modlock/render/world_effect_seam.h"
 #include "src/wasm/entities/entities.pb.h"
 #include "src/wasm/fields/fields.pb.h"
 #include "src/wasm/npcs/npcs.pb.h"
@@ -21,11 +20,13 @@
 #include "src/wasm/players/players.pb.h"
 #include "src/wasm/wasm.pb.h"
 #include "try.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/core/sources.h"
 #include "wasm/host_service.gen.h"
+#include "wasm/world/bots.h"
+#include "wasm/world/placed.h"
 #include "wasm/world/sight.h"
-#include "wasm/world/visibility.h"
 
 namespace modlock::wasm {
 
@@ -35,9 +36,9 @@ class GameServices;
 // objects (models, text, particles and fog), the entities, units and pickups
 // it created, the bots it added, and their audiences. It builds the world's
 // entity operations on first use and lends them to the other modules as their
-// WorldSource. Clear and WorldEnding remove everything the mod placed, so a
-// stopped or reloaded mod leaves nothing behind, and the transmit hook reads
-// the audiences through its TransmitSource while the world lives.
+// WorldSource. It removes everything the mod placed when the world ends or the
+// mod stops, and the transmit hook reads the audiences through its
+// TransmitSource while the world lives.
 class World final : public Module, public WorldSource, private TransmitSource, public WorldCalls {
  public:
   // services, sight and engine outlive the world; the host owns the engine.
@@ -70,9 +71,37 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   std::string WithAddon(std::string text) const;
 
   // Departing reports whether a bot the mod removed still holds its slot.
-  // The engine finishes the disconnect of a client it is processing after
-  // the call returns, so the slot can stay held for a moment.
-  bool Departing();
+  bool Departing() { return bots_.Departing(); }
+
+  // The typed calls serve the other modules and the mod's own calls below.
+  // CreateEntity creates target with key_values, runs prepare on it before it
+  // spawns, sends it to every client past the game's own rule when
+  // transmit_always is set, and returns its handle.
+  Result<uint32_t> CreateEntity(const gameinterop::WorldEntities::Target& target,
+                                std::span<const gameinterop::EntityKeyValue> key_values,
+                                const gameinterop::WorldEntities::Prepare& prepare = {},
+                                bool transmit_always = false);
+
+  // FireInput sends an entity input as a map's output would and returns
+  // whether the entity is still there.
+  Result<bool> FireInput(uint32_t entity, const std::string& input,
+                         const std::optional<gameinterop::EntityValue>& value,
+                         std::optional<uint32_t> activator = {});
+
+  // RemoveEntity removes an entity the mod created and returns whether it was
+  // still there.
+  Result<bool> RemoveEntity(uint32_t entity);
+
+  // ShowEntityOnlyTo sends an entity the mod created only to the players in
+  // the slot bits.
+  Result<> ShowEntityOnlyTo(uint32_t entity, uint64_t slots);
+
+  using Vector = std::array<float, 3>;
+
+  // MoveEntity places a live entity, leaving each absent part of its pose.
+  static Result<> MoveEntity(uint32_t entity, const std::optional<Vector>& position,
+                             const std::optional<Vector>& facing,
+                             const std::optional<Vector>& velocity = {});
 
   // The object calls.
   Result<objects::ObjectResponse> CreateModel(const objects::ModelOptions& request) override;
@@ -125,47 +154,26 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // finishes the units spawned this frame together.
   void Frame() override;
 
-  // WorldEnding removes what the mod placed and forgets the world's
-  // entities, which the engine frees with the world.
-  void WorldEnding() override;
-
-  // Leave forgets what the slot's player was shown or kept from.
-  void Leave(int32_t slot) override;
-
-  // Clear removes what the mod placed and puts back the scale of each entity
-  // it rescaled but did not create.
-  void Clear() override;
-
  private:
-  // Object is one world object the mod created.
-  using Object =
-      std::variant<std::unique_ptr<render::WorldEffect>, std::unique_ptr<render::WorldTextEntity>>;
+  // AfterWorldEnding forgets the world's entity operations, and the effects
+  // the engine frees with the world.
+  void AfterWorldEnding() override;
 
   // Withhold removes from set the objects and entities the mod keeps from
   // set's player.
   void Withhold(gameinterop::TransmitSet& set, const Sight& sight) override;
 
   // Keep stores a created object and returns its response.
-  objects::ObjectResponse Keep(Object object);
+  objects::ObjectResponse Keep(PlacedThing::Body object);
 
-  // FindObject returns the mod's object id.
-  Result<Object*> FindObject(uint32_t id);
-
-  // ObjectHandle returns the entity handle of the mod's object id now, or
-  // nothing.
-  std::optional<uint32_t> ObjectHandle(uint32_t id) const;
+  // Disconnect disconnects the client in slot, a bot the mod removed.
+  Result<> Disconnect(int32_t slot);
 
   // WriteBeforeSpawn returns the preparation that stores fields on an entity
   // the world creates, before it spawns and is networked. fields must outlive
   // the creation.
   gameinterop::WorldEntities::Prepare WriteBeforeSpawn(
       const google::protobuf::RepeatedPtrField<fields::FieldWrite>& fields);
-
-  // RemoveWorld removes the objects, units and bots.
-  void RemoveWorld();
-
-  // Depart records that the bot in slot was disconnected.
-  void Depart(int32_t slot);
 
   GameServices& services_;
   Sight& sight_;
@@ -175,26 +183,38 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.
   std::optional<gameinterop::WorldEntities> entities_;
-  std::map<uint32_t, Object> objects_;
-  uint32_t next_object_ = 1;
-  // fog_ is the world's fog controller, which the fog objects need; it is
-  // created with the first and removed after the objects.
-  std::unique_ptr<render::WorldEffect> fog_;
-  // visibility_ is who receives the mod's objects and entities.
-  Visibility visibility_;
-  // created_ are the entities, units and pickups the mod created, and
-  // spawned_ is true until the units' placement finishes.
-  std::set<uint32_t> created_;
+  // spawned_ is true until the placement of the units spawned this frame
+  // finishes.
   bool spawned_ = false;
-  // scaled_ maps each entity the mod rescaled but did not create, such as a
-  // hero, to the scale it had before the mod's first SetAbsScale; Clear puts
-  // it back, so the next mod in the game starts from the game's own sizes.
-  std::map<uint32_t, float> scaled_;
-  // bots_ is the slots of the bots the mod added.
-  std::set<int32_t> bots_;
-  // departing_ maps each removed bot's slot to its connection generation
-  // until the slot empties or another connection takes it.
-  std::map<int32_t, uint32_t> departing_;
+
+  // The members below release in reverse: the placed things, the fog
+  // controller, the bots, then the scales.
+
+  // scaled_ holds the scale each entity the mod rescaled but did not create,
+  // such as a hero, had before the mod's first SetAbsScale. A stop puts it
+  // back, so the next mod in the game starts from the game's own sizes. A
+  // handle whose entity is gone no longer resolves, so a reused index keeps
+  // its own scale.
+  PerEntity<float, WorldLife{.world_ending = kDrop, .clear = kUndo}> scaled_{
+      *this, [this](uint32_t entity, float& scale) {
+        if (entities_) {
+          static_cast<void>(entities_->FireInput(entity, "SetAbsScale", scale));
+        }
+      }};
+  // bots_ is the bots the mod added; only the engine removes their
+  // connections.
+  Bots bots_{*this, [this](int32_t slot) { return Disconnect(slot); }};
+  // fog_ is the world's fog controller, which the fog objects need; it is
+  // created with the first.
+  Single<std::unique_ptr<render::WorldEffect>, WorldLife{.world_ending = kUndo, .clear = kUndo}>
+      fog_{*this, [](auto& controller) { controller->Remove(); }};
+  // placed_ is the mod's objects, entities, units and pickups, and who
+  // receives them.
+  Placed placed_{*this, [this](uint32_t entity) {
+                   if (entities_) {
+                     static_cast<void>(entities_->RemoveEntity(entity));
+                   }
+                 }};
   Registration<TransmitSource> registered_;
 };
 

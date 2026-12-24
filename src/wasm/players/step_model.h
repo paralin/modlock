@@ -65,12 +65,13 @@ class StepModel final : public Module, public SteppingCalls {
   // lands in the same frame's dispatch.
   bool Report(int32_t slot, std::string_view line);
 
-  // Leave forgets the slot and its report.
-  void Leave(int32_t slot) override;
+  // AfterLeave forgets the slot and its report.
+  void AfterLeave(int32_t slot) override;
 
-  // WorldEnding and Clear forget every player and let the movement hook go.
-  void WorldEnding() override;
-  void Clear() override;
+  // AfterWorldEnding and AfterClear forget every player and let the movement
+  // hook go.
+  void AfterWorldEnding() override;
+  void AfterClear() override;
 
  private:
   struct Running {

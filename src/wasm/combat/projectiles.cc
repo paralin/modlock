@@ -14,15 +14,6 @@
 
 namespace modlock::wasm {
 
-namespace {
-
-// Watches reports whether options name a projectile.
-bool Watches(const combat::ProjectileOptions& options, std::string_view name) {
-  return !name.empty() && std::ranges::find(options.names(), name) != options.names().end();
-}
-
-}  // namespace
-
 void Impacts::Want() {
   // Install the hook once the world is ready for impacts.
   wanted_ = true;
@@ -85,22 +76,23 @@ void Impacts::Impact(void* entity, const gameinterop::TraceResult& contact,
 }
 
 Result<> Projectiles::WatchProjectiles(const combat::ProjectileOptions& request) {
-  watch_ = request;
-  if (!watch_.names().empty()) {
-    impacts_.Want();
+  if (request.names().empty()) {
+    watch_.Forget();
+    return {};
   }
+  watch_.Hold(request);
+  impacts_.Want();
   return {};
 }
 
-void Projectiles::Clear() {
-  watch_.Clear();
-  launches_.clear();
+bool Projectiles::Watches(std::string_view name) const {
+  return watch_ && !name.empty() && std::ranges::contains(watch_.Find()->names(), name);
 }
 
 void Projectiles::Frame() {
   // With no projectile watched, forget the ones seen.
-  if (watch_.names().empty()) {
-    seen_.clear();
+  if (!watch_) {
+    seen_.Forget();
     return;
   }
 
@@ -110,10 +102,12 @@ void Projectiles::Frame() {
     return;
   }
   std::set<uint32_t> seen;
+  auto& last = seen_.Edit();
+  auto& launches = launches_.Edit();
   for (void* entity : gameinterop::EntityInstances(*entities)) {
     // Track each watched projectile.
     const auto name = gameinterop::DesignerName(entity);
-    if (!Watches(watch_, name)) {
+    if (!Watches(name)) {
       continue;
     }
     const auto handle = gameinterop::ReferenceHandleOf(entity);
@@ -123,7 +117,7 @@ void Projectiles::Frame() {
     seen.insert(*handle);
 
     // Skip one already seen.
-    if (seen_.contains(*handle) || launches_.size() >= kMaxChanges) {
+    if (last.contains(*handle) || launches.size() >= kMaxChanges) {
       continue;
     }
 
@@ -137,16 +131,16 @@ void Projectiles::Frame() {
     if (const auto origin = Origin(services_, entity)) {
       SetVector(launch.mutable_position(), *origin);
     }
-    launches_.push_back(std::move(launch));
+    launches.push_back(std::move(launch));
   }
-  seen_ = std::move(seen);
+  last = std::move(seen);
 }
 
 std::optional<combat::ImpactEvent> Projectiles::Watching(void* entity,
                                                          const gameinterop::TraceResult& contact) {
   // Only a watched projectile reports an impact.
   const auto name = gameinterop::DesignerName(entity);
-  if (!Watches(watch_, name)) {
+  if (!Watches(name)) {
     return std::nullopt;
   }
 

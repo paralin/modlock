@@ -5,12 +5,14 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "modlock/gameinterop/projectile_impact_hook.h"
 #include "src/wasm/combat/combat.pb.h"
 #include "try.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/core/services.h"
 #include "wasm/core/sources.h"
@@ -65,14 +67,13 @@ class Projectiles final : public Module, public ProjectilesCalls {
 
   // TakeLaunches returns the watched projectiles that appeared since the last
   // call.
-  std::vector<combat::LaunchEvent> TakeLaunches() { return std::exchange(launches_, {}); }
+  std::vector<combat::LaunchEvent> TakeLaunches() {
+    return launches_.Take().value_or(std::vector<combat::LaunchEvent>{});
+  }
 
   // Frame queues a launch for each watched projectile that appeared since the
   // last frame.
   void Frame() override;
-
-  // Clear stops watching projectiles and drops the unread launches.
-  void Clear() override;
 
   // Watching returns the impact event when the mod watches entity's impacts.
   std::optional<combat::ImpactEvent> Watching(void* entity,
@@ -80,7 +81,7 @@ class Projectiles final : public Module, public ProjectilesCalls {
 
   // KeepsMomentum reports whether the mod keeps heroes' motion through the
   // game's explosions.
-  bool KeepsMomentum() const { return watch_.keep_momentum(); }
+  bool KeepsMomentum() const { return watch_ && watch_.Find()->keep_momentum(); }
 
   // Heroes returns every live hero this frame.
   std::vector<Roster::Hero> Heroes() { return players_.Heroes(); }
@@ -93,6 +94,9 @@ class Projectiles final : public Module, public ProjectilesCalls {
   // the origin of the trace that found its contact.
   std::optional<gameinterop::TraceVector> SweepOrigin(void* entity);
 
+  // Watches reports whether the mod watches projectiles named name.
+  bool Watches(std::string_view name) const;
+
   // Owner returns a projectile's owning entity and the slot of the player
   // whose hero it is, or -1.
   std::pair<uint32_t, int32_t> Owner(void* entity);
@@ -101,12 +105,15 @@ class Projectiles final : public Module, public ProjectilesCalls {
   Impacts& impacts_;
   Roster& players_;
   Deliver deliver_;
-  // watch_ is the mod's projectile watch. seen_ holds the watched projectiles
-  // of the last frame, and launches_ queues the new ones until the mod takes
-  // them.
-  combat::ProjectileOptions watch_;
-  std::set<uint32_t> seen_;
-  std::vector<combat::LaunchEvent> launches_;
+  // watch_ is the mod's projectile watch, held while it names a projectile.
+  Single<combat::ProjectileOptions, WorldLife{.world_ending = kKeep, .clear = kDrop}> watch_{*this};
+  // seen_ is the watched projectiles of the last frame. Frame forgets them
+  // once nothing is watched, so a mod that watches again before then hears of
+  // no projectile twice.
+  Single<std::set<uint32_t>, WorldLife{.world_ending = kKeep, .clear = kKeep}> seen_{*this};
+  // launches_ queues the new projectiles until the mod takes them.
+  Single<std::vector<combat::LaunchEvent>, WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      launches_{*this};
   Registration<Projectiles> registered_;
 };
 

@@ -39,22 +39,7 @@ HeroMovement::~HeroMovement() {
   }
 }
 
-void HeroMovement::WorldEnding() {
-  steers_.clear();
-  drives_.clear();
-}
-
-void HeroMovement::Leave(int32_t slot) {
-  movers_.erase(slot);
-  steers_.erase(slot);
-  drives_.erase(slot);
-}
-
-void HeroMovement::Clear() {
-  movers_.clear();
-  steers_.clear();
-  drives_.clear();
-
+void HeroMovement::AfterClear() {
   // Releasing the movement hook cannot fail.
   static_cast<void>(steps_.Hold());
 }
@@ -199,16 +184,16 @@ Result<> HeroMovement::Steer(const movement::SteerRequest& request) {
   // Without steering, the slot's bot goes back to its own commands.
   const auto slot = request.player();
   if (!request.has_steering()) {
-    steers_.erase(slot);
+    steers_.Forget(slot);
     return steps_.Hold();
   }
 
   // Steer the live hero, and drop the steering if the movement hook fails.
   MODLOCK_CHECK(players_.LivePawn(slot));
-  steers_.insert_or_assign(slot, request.steering());
+  steers_.Hold(slot, request.steering());
   auto steps = steps_.Hold();
   if (!steps) {
-    steers_.erase(slot);
+    steers_.Forget(slot);
   }
   return steps;
 }
@@ -217,7 +202,7 @@ Result<> HeroMovement::Drive(const movement::DriveRequest& request) {
   // A request without a command stops the drive.
   const auto slot = request.player();
   if (!request.has_command()) {
-    drives_.erase(slot);
+    drives_.Forget(slot);
     return steps_.Hold();
   }
 
@@ -229,8 +214,8 @@ Result<> HeroMovement::Drive(const movement::DriveRequest& request) {
 
   // Find the slot's drive.
   const auto& command = request.command();
-  const bool fresh = !drives_.contains(slot);
-  auto& drive = drives_[slot];
+  const bool fresh = !drives_.Contains(slot);
+  auto& drive = drives_.Edit(slot);
 
   // A press waits for the next command even when the mod drives again first.
   const auto pressed = drive.pressed | command.pressed();
@@ -246,7 +231,7 @@ Result<> HeroMovement::Drive(const movement::DriveRequest& request) {
   }
   auto steps = steps_.Hold();
   if (!steps) {
-    drives_.erase(slot);
+    drives_.Forget(slot);
   }
   return steps;
 }
@@ -262,9 +247,9 @@ Result<> HeroMovement::WatchMovement(const movement::WatchMovementRequest& reque
     return std::unexpected("no player has that slot");
   }
   if (request.watch()) {
-    movers_.insert(request.player());
+    movers_.Hold(request.player());
   } else {
-    movers_.erase(request.player());
+    movers_.Forget(request.player());
   }
   // A sample without its command still serves, so a missing hook is logged.
   if (auto steps = steps_.Hold(); !steps) {
@@ -275,7 +260,7 @@ Result<> HeroMovement::WatchMovement(const movement::WatchMovementRequest& reque
 
 std::vector<movement::MovementSample> HeroMovement::Samples(std::span<const MovementFact> facts) {
   std::vector<movement::MovementSample> samples;
-  for (const auto slot : movers_) {
+  for (const auto& [slot, watched] : movers_) {
     // Skip a dead or unmoving pawn.
     const auto sample = players_.Observer().Observe(slot);
     if (!sample || sample->health <= 0 || !sample->movement) {
@@ -339,20 +324,6 @@ std::vector<movement::MovementSample> HeroMovement::Samples(std::span<const Move
     }
   }
   return samples;
-}
-
-gameinterop::CommandHook::Command* HeroMovement::DriveOf(int32_t slot) {
-  const auto found = drives_.find(slot);
-  return found == drives_.end() ? nullptr : &found->second;
-}
-
-movement::Steering* HeroMovement::SteerOf(int32_t slot) {
-  const auto found = steers_.find(slot);
-  return found == steers_.end() ? nullptr : &found->second;
-}
-
-bool HeroMovement::Moves() const {
-  return !movers_.empty() || !steers_.empty() || !drives_.empty();
 }
 
 void HeroMovement::Aim(void* pawn, const std::array<float, 3>& angles) {

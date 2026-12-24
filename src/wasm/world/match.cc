@@ -16,7 +16,11 @@ Result<> Match::SetPaused(bool paused) {
   // Pause or resume the game, and remember it.
   MODLOCK_TRY(pause, services_.pause());
   MODLOCK_CHECK((*pause)->Set(paused));
-  paused_ = paused;
+  if (paused) {
+    paused_.Hold();
+  } else {
+    paused_.Forget();
+  }
   return {};
 }
 
@@ -36,13 +40,13 @@ Result<wasm::MatchClockResponse> Match::MatchClock() {
 Result<> Match::HoldMatchClock(const wasm::HoldMatchClockRequest& request) {
   // No seconds releases the hold.
   if (!request.has_seconds()) {
-    held_clock_.reset();
+    held_clock_.Forget();
     return {};
   }
 
   // Hold the clock at the requested seconds.
   MODLOCK_CHECK(services_.clock());
-  held_clock_ = request.seconds();
+  held_clock_.Hold(request.seconds());
   HoldClock();
   return {};
 }
@@ -67,13 +71,13 @@ void Match::HoldClock() {
   }
 
   // A hold the game refuses ends with a log line instead of every frame.
-  auto held = (*clock)->Restore(*held_clock_, now->current_time, now->interval);
+  auto held = (*clock)->Restore(*held_clock_.Find(), now->current_time, now->interval);
   if (held) {
     held = ReplicateClock();
   }
   if (!held) {
     std::cerr << "[modlock] match clock hold ended: " << held.error() << "\n";
-    held_clock_.reset();
+    held_clock_.Forget();
   }
 }
 
@@ -93,18 +97,6 @@ Result<> Match::ReplicateClock() {
     return std::unexpected("match clock replication is unavailable");
   }
   return {};
-}
-
-void Match::WorldEnding() {
-  held_clock_.reset();
-  paused_ = false;
-}
-
-void Match::Clear() {
-  held_clock_.reset();
-  if (paused_) {
-    static_cast<void>(SetPaused(false));
-  }
 }
 
 Result<wasm::RiftResponse> Match::Rift() {

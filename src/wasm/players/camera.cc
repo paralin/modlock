@@ -5,10 +5,13 @@
 #include <array>
 #include <iostream>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
+#include "modlock/gameinterop/keyvalues.h"
 #include "modlock/gameinterop/native_user_messages.h"
 #include "src/gameinterop/engine/camera.pb.h"
 #include "try.h"
@@ -18,63 +21,40 @@
 namespace modlock::wasm {
 
 std::optional<int32_t> Camera::WatchedSlot(int32_t slot) const {
-  const auto watched = watched_.find(slot);
-  if (watched == watched_.end()) {
-    return std::nullopt;
-  }
-  return players_.Observer().SlotOfPawn(watched->second);
+  const auto* watched = watched_.Find(slot);
+  return watched ? players_.Observer().SlotOfPawn(*watched) : std::nullopt;
 }
 
 std::optional<std::array<float, 3>> Camera::ViewOrigin(int32_t slot) const {
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
-    return std::nullopt;
-  }
-  return views_[slot]->origin;
+  const auto* view = views_.Find(slot);
+  return view ? std::optional(view->origin) : std::nullopt;
 }
 
 void Camera::Frame() {
-  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+  // Closing a camera changes views_, so collect the lost ones first.
+  std::vector<int32_t> lost;
+  for (const auto& [slot, view] : views_) {
     // A camera whose entity the mod or the world removed closes.
-    const auto& view = views_[slot];
-    if (!view) {
-      continue;
-    }
-    if (!LiveEntity(view->camera) || (view->lead && !LiveEntity(*view->lead))) {
-      Close(slot);
+    if (!LiveEntity(view.camera) || (view.lead && !LiveEntity(*view.lead))) {
+      lost.push_back(slot);
       continue;
     }
 
     // The override freezes the hero's movement each time it attaches, as
     // after a respawn, so a camera that keeps the controls clears it again.
-    if (view->keep_controls) {
+    if (view.keep_controls) {
       FreezeControls(slot, false);
     }
   }
-}
-
-void Camera::WorldEnding() {
-  // The engine frees the cameras with the world, and the holds end with it.
-  views_.fill(std::nullopt);
-}
-
-void Camera::Leave(int32_t slot) {
-  Close(slot);
-  watched_.erase(slot);
-}
-
-void Camera::Clear() {
-  // Close every entity camera.
-  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
-    Close(slot);
+  for (const auto slot : lost) {
+    views_.Release(slot);
   }
+}
 
-  // Return every watching player's camera to their hero.
+void Camera::AfterClear() {
   for (const auto slot : players_.Observer().WatchingSlots()) {
-    players::PlayerRequest request;
-    request.set_player(slot);
-    static_cast<void>(Unwatch(request));
+    static_cast<void>(ReturnToHero(slot));
   }
-  watched_.clear();
 }
 
 Result<> Camera::Spectate(const players::PlayerRequest& request) {
@@ -85,10 +65,10 @@ Result<> Camera::Spectate(const players::PlayerRequest& request) {
     return std::unexpected("no player is in that slot");
   }
 
-  watched_.erase(request.player());
+  watched_.Forget(request.player());
   MODLOCK_CHECK(players_.Observer().SelectPlayer(request.player(), state.xuid, state.generation, 1,
                                                  nullptr, **selection));
-  Close(request.player());
+  views_.Release(request.player());
   return {};
 }
 
@@ -136,8 +116,8 @@ Result<> Camera::Watch(const players::WatchRequest& request) {
   MODLOCK_CHECK(LiveEntity(request.target()));
   const auto mode = request.chase() ? kObserveChase : kObserveInEye;
   MODLOCK_CHECK(ObserveFrom(request.player(), mode, request.target()));
-  Close(request.player());
-  watched_[request.player()] = request.target();
+  views_.Release(request.player());
+  watched_.Hold(request.player(), request.target());
   return {};
 }
 
@@ -146,28 +126,24 @@ Result<> Camera::FreeCamera(const players::FreeCameraRequest& request) {
   MODLOCK_TRY(teleport, services_.teleport());
 
   // Roam with no target, then place the camera at the requested pose.
-  watched_.erase(request.player());
+  watched_.Forget(request.player());
   MODLOCK_TRY(camera,
               ObserveFrom(request.player(), kObserveRoaming, gameinterop::kInvalidEHandleIndex));
   const auto position = Floats(request.position());
   const auto facing = Floats(request.facing());
   (*teleport)(nullptr, *camera, position.data(), facing.data());
-  Close(request.player());
+  views_.Release(request.player());
   return {};
 }
 
 Result<> Camera::Unwatch(const players::PlayerRequest& request) {
-  return LeaveView(request.player());
-}
-
-Result<> Camera::LeaveView(int32_t slot) {
-  Close(slot);
-  return ReturnToHero(slot);
+  views_.Release(request.player());
+  return ReturnToHero(request.player());
 }
 
 Result<> Camera::ReturnToHero(int32_t slot) {
   // Forget a watch, and return a camera bound in place of the hero to it.
-  watched_.erase(slot);
+  watched_.Forget(slot);
   MODLOCK_TRY(selection, services_.selection());
   MODLOCK_TRY(camera, players_.Observer().ReturnToHero(slot, **selection));
   if (!*camera) {
@@ -196,68 +172,55 @@ constexpr std::string_view kLeadName = "pre_intro_camera";
 // axes.
 constexpr uint32_t kAtControls = 0x40;
 
-// AddKey adds one spawn key value, which set fills.
-template <typename Set>
-entities::KeyValue* AddKey(entities::EntityOptions& options, std::string_view key, Set set) {
-  auto* entry = options.add_key_values();
-  entry->set_key(std::string(key));
-  set(*entry->mutable_value());
-  return entry;
-}
-
 }  // namespace
 
 Result<uint32_t> Camera::CreateCamera(const players::EntityCameraRequest& request,
                                       std::string_view name) {
-  // Describe a point_camera at the pose, sent to its client whatever the
-  // game's own rule, which sends no entity without a model.
-  entities::EntityOptions options;
-  options.set_designer_name("point_camera");
-  *options.mutable_position() = request.position();
-  *options.mutable_facing() = request.facing();
-  options.set_transmit_always(true);
-  AddKey(options, "targetname", [&](auto& value) { value.set_text(std::string(name)); });
-  AddKey(options, "FOV",
-         [&](auto& value) { value.set_number(request.has_fov() ? request.fov() : 90); });
-  AddKey(options, "UseScreenAspectRatio", [](auto& value) { value.set_boolean(true); });
-  AddKey(options, "align_with_parent", [](auto& value) { value.set_boolean(false); });
+  // Describe a point_camera at the pose.
+  const gameinterop::WorldEntities::Target target{
+      .designer_name = "point_camera",
+      .subclass_id = 0,
+      .team = 0,
+      .position = Floats(request.position()),
+      .facing = Floats(request.facing()),
+      .velocity = {},
+      .health = 0,
+      .max_health = 0,
+      .lane = std::nullopt,
+  };
+  std::vector<gameinterop::EntityKeyValue> key_values{
+      {.key = "targetname", .value = name},
+      {.key = "FOV", .value = request.has_fov() ? request.fov() : 90.0f},
+      {.key = "UseScreenAspectRatio", .value = true},
+      {.key = "align_with_parent", .value = false},
+  };
   if (request.has_z_near()) {
-    AddKey(options, "zNear", [&](auto& value) { value.set_number(request.z_near()); });
+    key_values.push_back({.key = "zNear", .value = request.z_near()});
   }
   if (request.has_z_far()) {
-    AddKey(options, "zFar", [&](auto& value) { value.set_number(request.z_far()); });
+    key_values.push_back({.key = "zFar", .value = request.z_far()});
   }
 
-  // Create it, and send it to the player alone.
-  MODLOCK_TRY(created, world_.CreateEntity(options));
-  entities::ShowEntityOnlyToRequest audience;
-  audience.set_entity(created->entity());
-  audience.add_players(request.player());
-  if (auto shown = world_.ShowEntityOnlyTo(audience); !shown) {
-    entities::EntityRequest removal;
-    removal.set_entity(created->entity());
-    static_cast<void>(world_.RemoveEntity(removal));
+  // Create it, sent whatever the game's own rule, which sends no entity
+  // without a model, and then send it to the player alone.
+  MODLOCK_TRY(camera, world_.CreateEntity(target, key_values, {}, true));
+  if (auto shown = world_.ShowEntityOnlyTo(*camera, uint64_t{1} << request.player()); !shown) {
+    static_cast<void>(world_.RemoveEntity(*camera));
     return std::unexpected(shown.error());
   }
-  return created->entity();
+  return *camera;
 }
 
-Result<std::optional<uint32_t>> Camera::Hold(int32_t slot, uint32_t pawn) {
+Result<Holder> Camera::Hold(int32_t slot, uint32_t pawn) {
   // The player hold survives respawns, but takes an ability the hero owns,
-  // which a hero that just spawned may not have yet.
-  abilities::HoldModifierRequest player;
-  player.set_player(slot);
-  player.set_modifier(std::string(kOverride));
-  if (modifiers_.HoldModifier(player)) {
-    return std::nullopt;
+  // which a hero that just spawned may not have yet. The hero's own hold
+  // needs none.
+  const std::string key(kOverride);
+  if (modifiers_.Hold(Holder::Slot(slot), key)) {
+    return Holder::Slot(slot);
   }
-
-  // The hero's own hold needs none.
-  abilities::HoldEntityModifierRequest hero;
-  hero.set_entity(pawn);
-  hero.set_modifier(std::string(kOverride));
-  MODLOCK_CHECK(modifiers_.HoldEntityModifier(hero));
-  return pawn;
+  MODLOCK_CHECK(modifiers_.Hold(Holder::Entity(pawn), key));
+  return Holder::Entity(pawn);
 }
 
 Result<> Camera::Place(EntityView& view, const geometry::Vec3* position,
@@ -267,10 +230,10 @@ Result<> Camera::Place(EntityView& view, const geometry::Vec3* position,
   // so moving an open camera every tick does not reset client-side
   // interpolation.
   if (position || facing) {
+    const auto pos = position ? std::optional(Floats(*position)) : std::nullopt;
+    const auto ang = facing ? std::optional(Floats(*facing)) : std::nullopt;
     if (auto motion = services_.motion();
         motion && (*motion)->set_origin && (*motion)->set_angles) {
-      const auto pos = position ? std::optional(Floats(*position)) : std::nullopt;
-      const auto ang = facing ? std::optional(Floats(*facing)) : std::nullopt;
       auto move_smooth = [&](uint32_t handle) -> Result<> {
         MODLOCK_TRY(entity, LiveEntity(handle));
         if (ang) {
@@ -289,21 +252,12 @@ Result<> Camera::Place(EntityView& view, const geometry::Vec3* position,
         static_cast<void>(move_smooth(*view.lead));
       }
     } else {
-      entities::MoveEntityRequest move;
-      if (position) {
-        *move.mutable_position() = *position;
-      }
-      if (facing) {
-        *move.mutable_facing() = *facing;
-      }
-      move.set_entity(view.camera);
-      MODLOCK_CHECK(world_.MoveEntity(move));
-      if (position) {
-        view.origin = Floats(*position);
+      MODLOCK_CHECK(World::MoveEntity(view.camera, pos, ang));
+      if (pos) {
+        view.origin = *pos;
       }
       if (view.lead) {
-        move.set_entity(*view.lead);
-        static_cast<void>(world_.MoveEntity(move));
+        static_cast<void>(World::MoveEntity(*view.lead, pos, ang));
       }
     }
   }
@@ -347,37 +301,15 @@ void Camera::FreezeControls(int32_t slot, bool freeze) {
   }
 }
 
-void Camera::Close(int32_t slot) {
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
-    return;
-  }
-  const EntityView view = *views_[slot];
-  views_[slot].reset();
-
+void Camera::Close(int32_t slot, const EntityView& view) {
   // Release the hold that carried the override.
-  if (view.held_pawn) {
-    abilities::HoldEntityModifierRequest hero;
-    hero.set_entity(*view.held_pawn);
-    hero.set_modifier(std::string(kOverride));
-    hero.set_active(false);
-    static_cast<void>(modifiers_.HoldEntityModifier(hero));
-  } else {
-    abilities::HoldModifierRequest player;
-    player.set_player(slot);
-    player.set_modifier(std::string(kOverride));
-    player.set_active(false);
-    static_cast<void>(modifiers_.HoldModifier(player));
-  }
+  modifiers_.Release(view.holder, std::string(kOverride));
 
   // Take the override, and the exit blend its removal adds, off the hero, so
   // the view returns to the hero at once.
   if (auto sample = players_.Live(slot)) {
     for (const auto modifier : {kOverride, kOverrideExit}) {
-      entities::FireInputRequest removal;
-      removal.set_entity(sample->pawn_handle);
-      removal.set_input("RemoveModifier");
-      removal.mutable_value()->set_text(std::string(modifier));
-      static_cast<void>(world_.FireInput(removal));
+      static_cast<void>(world_.FireInput(sample->pawn_handle, "RemoveModifier", modifier));
     }
   }
 
@@ -387,9 +319,7 @@ void Camera::Close(int32_t slot) {
 void Camera::RemoveCameras(const EntityView& view) {
   for (const auto handle : {std::optional(view.camera), view.lead}) {
     if (handle) {
-      entities::EntityRequest removal;
-      removal.set_entity(*handle);
-      static_cast<void>(world_.RemoveEntity(removal));
+      static_cast<void>(world_.RemoveEntity(*handle));
     }
   }
 }
@@ -405,7 +335,7 @@ Result<entities::EntityResponse> Camera::OpenEntityCamera(
 
   // Over an open camera that still has its entities, move it.
   entities::EntityResponse response;
-  if (auto& open = views_[slot];
+  if (auto* open = views_.Find(slot);
       open && LiveEntity(open->camera) && (!open->lead || LiveEntity(*open->lead))) {
     const std::optional<float> fov =
         request.has_fov() ? std::optional(request.fov()) : std::nullopt;
@@ -422,7 +352,7 @@ Result<entities::EntityResponse> Camera::OpenEntityCamera(
 
   // Close a camera that lost an entity, then create the camera and, for a
   // cut, the lead camera.
-  Close(slot);
+  views_.Release(slot);
   EntityView view;
   view.origin = Floats(request.position());
   view.keep_controls = request.keep_controls();
@@ -444,10 +374,10 @@ Result<entities::EntityResponse> Camera::OpenEntityCamera(
     RemoveCameras(view);
     return std::unexpected(held.error());
   }
-  view.held_pawn = *held;
-  views_[slot] = view;
+  view.holder = *held;
+  views_.Hold(slot, view);
   if (auto returned = ReturnToHero(slot); !returned) {
-    Close(slot);
+    views_.Release(slot);
     return std::unexpected(returned.error());
   }
   if (view.keep_controls) {
@@ -468,12 +398,12 @@ Result<entities::EntityResponse> Camera::OpenEntityCamera(
 }
 
 Result<> Camera::MoveEntityCamera(const players::MoveEntityCameraRequest& request) {
-  const int32_t slot = request.player();
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
+  auto* view = views_.Find(request.player());
+  if (view == nullptr) {
     return std::unexpected("the player has no entity camera open");
   }
   const std::optional<float> fov = request.has_fov() ? std::optional(request.fov()) : std::nullopt;
-  return Place(*views_[slot], request.has_position() ? &request.position() : nullptr,
+  return Place(*view, request.has_position() ? &request.position() : nullptr,
                request.has_facing() ? &request.facing() : nullptr, fov);
 }
 

@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -10,6 +9,7 @@
 #include "src/wasm/players/players.pb.h"
 #include "try.h"
 #include "wasm/combat/modifier_holds.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
 #include "wasm/core/sources.h"
 #include "wasm/host_service.gen.h"
@@ -55,18 +55,6 @@ class Camera final : public Module, public CameraCalls {
   // controls of the heroes whose cameras asked to keep them.
   void Frame() override;
 
-  // WorldEnding forgets the entity cameras, which the engine frees with the
-  // world.
-  void WorldEnding() override;
-
-  // Leave forgets the hero the slot's player watched, and removes their
-  // entity camera.
-  void Leave(int32_t slot) override;
-
-  // Clear returns every watching player's camera, and every player on an
-  // entity camera, to their hero.
-  void Clear() override;
-
   // WatchedSlot returns the slot of the player whose hero the player in slot
   // watches, or none.
   std::optional<int32_t> WatchedSlot(int32_t slot) const;
@@ -89,19 +77,18 @@ class Camera final : public Module, public CameraCalls {
     // lead is pre_intro_camera, which the client renders through for the
     // override's first moments, or none when the view blends in.
     std::optional<uint32_t> lead;
-    // held_pawn is the hero that holds the override itself, when the player
-    // hold could not take it; otherwise the player hold carries it across
-    // respawns.
-    std::optional<uint32_t> held_pawn;
+    // holder holds the override: the player, whose hold carries it across
+    // respawns, or else the hero itself.
+    Holder holder = Holder::Slot(-1);
     // keep_controls clears the movement freeze the override sets on the hero.
     bool keep_controls = false;
     // origin is where the camera sits, which the view-origin hook reports.
     std::array<float, 3> origin{};
   };
 
-  // LeaveView returns the slot's player from a watch, the free camera or an
-  // entity camera to their hero, so the next camera call starts from it.
-  Result<> LeaveView(int32_t slot);
+  // AfterClear returns every watching player's camera to their hero.
+  void AfterClear() override;
+
   // ReturnToHero returns the slot's player from a watch or the free camera to
   // their hero, leaving an entity camera open.
   Result<> ReturnToHero(int32_t slot);
@@ -110,18 +97,18 @@ class Camera final : public Module, public CameraCalls {
   // which only the request's player receives.
   Result<uint32_t> CreateCamera(const players::EntityCameraRequest& request, std::string_view name);
 
-  // Hold takes the override for the request's player: the player hold, or
-  // else a hold on the hero itself, whose handle it returns.
-  Result<std::optional<uint32_t>> Hold(int32_t slot, uint32_t pawn);
+  // Hold takes the override for the player in slot, or else for their hero
+  // pawn, and returns which holds it.
+  Result<Holder> Hold(int32_t slot, uint32_t pawn);
 
   // Place changes view's cameras to each of the position, facing and field
   // of view that is present.
   Result<> Place(EntityView& view, const geometry::Vec3* position,
                  const geometry::EulerAngles* facing, std::optional<float> fov);
 
-  // Close removes the slot's entity camera, if one is open: it releases the
-  // hold, takes the override off the hero and removes the cameras.
-  void Close(int32_t slot);
+  // Close takes view, the slot's entity camera, away: it releases the hold,
+  // takes the override off the hero and removes the cameras.
+  void Close(int32_t slot, const EntityView& view);
 
   // RemoveCameras removes view's camera entities.
   void RemoveCameras(const EntityView& view);
@@ -141,13 +128,16 @@ class Camera final : public Module, public CameraCalls {
   World& world_;
   // modifiers_ holds the override modifier for each entity camera.
   ModifierHolds& modifiers_;
-  // watched_ maps each player Watch points at a hero to that hero's entity
-  // handle, until another camera call or Unwatch. A player watching a hero
-  // inside an apart game receives that game's heroes.
-  std::map<int32_t, uint32_t> watched_;
-  // views_ is each player's open entity camera, by slot, which the
-  // view-origin hook reads in the transmit pass.
-  std::array<std::optional<EntityView>, gameinterop::kMaxPlayerSlots> views_;
+  // watched_ holds the entity handle of the hero Watch points each player at,
+  // until another camera call or Unwatch. A player watching a hero inside an
+  // apart game receives that game's heroes.
+  PerSlot<uint32_t, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}> watched_{
+      *this};
+  // views_ is each player's open entity camera, which the view-origin hook
+  // reads in the transmit pass. The engine frees the cameras with the world,
+  // and the holds end with it.
+  PerSlot<EntityView, SlotLife{.leave = kUndo, .world_ending = kDrop, .clear = kUndo}> views_{
+      *this, [this](int32_t slot, EntityView& view) { Close(slot, view); }};
   Registration<Camera> registered_;
 };
 

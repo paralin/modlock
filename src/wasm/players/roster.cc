@@ -31,7 +31,7 @@ void Roster::WorldReady() {
   observer_.Prepare();
 }
 
-void Roster::WorldEnding() {
+void Roster::AfterWorldEnding() {
   observer_.Invalidate();
 }
 
