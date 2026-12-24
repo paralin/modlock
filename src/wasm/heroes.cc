@@ -396,13 +396,15 @@ std::expected<void, std::string> Heroes::SetAbility(const abilities::AbilityOpti
     }
   }
 
-  // Stop when no timer was asked for.
   if (!request.has_charges() && !request.has_cooldown_end() && !request.has_recharge_end()) {
     return {};
   }
+  return SetTimers(request);
+}
 
-  // An upgrade can change the charges, so set them on the upgraded ability.
-  ability = OwnedAbility(request.player(), request.ability());
+std::expected<void, std::string> Heroes::SetTimers(const abilities::AbilityOptions& request) {
+  // An upgrade can change the charges, so find the ability as it is now.
+  auto ability = OwnedAbility(request.player(), request.ability());
   if (!ability) {
     return std::unexpected(ability.error());
   }
@@ -604,14 +606,11 @@ std::expected<void, std::string> Heroes::ReplaceAbility(
   }
   std::optional<gameinterop::PawnObserver::Ability> old;
   if (request.keep()) {
-    auto owned = players_.Observer().CurrentAbilitiesForSlot(player);
-    if (!owned) {
-      return std::unexpected(owned.error());
+    const auto held = AbilityIn(player, slot);
+    if (!held) {
+      return std::unexpected(held.error());
     }
-    if (auto found = std::ranges::find(*owned, slot, &gameinterop::PawnObserver::Ability::slot);
-        found != owned->end()) {
-      old = *found;
-    }
+    old = *held;
   }
 
   // Replace the ability, created with the old one's upgrade bits.
@@ -625,22 +624,32 @@ std::expected<void, std::string> Heroes::ReplaceAbility(
   }
 
   // Carry the cooldown, and the charges when both abilities hold them.
-  auto owned = players_.Observer().CurrentAbilitiesForSlot(player);
+  const auto created = AbilityIn(player, slot);
+  if (!created) {
+    return std::unexpected(created.error());
+  }
+  if (!*created || (*created)->handle == old->handle) {
+    return {};
+  }
+  auto fresh = **created;
+  fresh.cooldown_start = old->cooldown_start;
+  fresh.cooldown_end = old->cooldown_end;
+  fresh.charge_recharge_start = old->charge_recharge_start;
+  fresh.charge_recharge_end = old->charge_recharge_end;
+  if (old->charges > 0 && fresh.charges > 0) {
+    fresh.charges = std::min(old->charges, fresh.charges);
+  }
+  return players_.Observer().ApplyAbilityTimers(player, std::span(&fresh, 1));
+}
+
+std::expected<std::optional<gameinterop::PawnObserver::Ability>, std::string> Heroes::AbilityIn(
+    int32_t player, uint16_t slot) {
+  const auto owned = players_.Observer().CurrentAbilitiesForSlot(player);
   if (!owned) {
     return std::unexpected(owned.error());
   }
-  auto fresh = std::ranges::find(*owned, slot, &gameinterop::PawnObserver::Ability::slot);
-  if (fresh == owned->end() || fresh->handle == old->handle) {
-    return {};
-  }
-  fresh->cooldown_start = old->cooldown_start;
-  fresh->cooldown_end = old->cooldown_end;
-  fresh->charge_recharge_start = old->charge_recharge_start;
-  fresh->charge_recharge_end = old->charge_recharge_end;
-  if (old->charges > 0 && fresh->charges > 0) {
-    fresh->charges = std::min(old->charges, fresh->charges);
-  }
-  return players_.Observer().ApplyAbilityTimers(player, std::span(&*fresh, 1));
+  const auto found = std::ranges::find(*owned, slot, &gameinterop::PawnObserver::Ability::slot);
+  return found == owned->end() ? std::nullopt : std::optional(*found);
 }
 
 std::expected<gameinterop::PawnObserver::Ability, std::string> Heroes::OwnedAbility(

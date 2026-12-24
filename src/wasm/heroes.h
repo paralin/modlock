@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -98,6 +99,13 @@ class Heroes final : public Module, public HeroesCalls {
 
   // LimitCharges makes maximum the most charges the player's ability holds.
   std::expected<void, std::string> LimitCharges(int32_t slot, uint32_t handle, int32_t maximum);
+
+  // SetTimers gives the ability the charges and timer ends request holds.
+  std::expected<void, std::string> SetTimers(const abilities::AbilityOptions& request);
+
+  // AbilityIn returns the ability in slot of player's live hero, or none.
+  std::expected<std::optional<gameinterop::PawnObserver::Ability>, std::string> AbilityIn(
+      int32_t player, uint16_t slot);
 
   // OwnedAbility returns the ability named name of slot's live hero.
   std::expected<gameinterop::PawnObserver::Ability, std::string> OwnedAbility(
