@@ -257,6 +257,7 @@ func (p *Page) current() (*cli.Preview, <-chan struct{}, <-chan struct{}) {
 // then each changed state, and passes each input the page sends to the mods,
 // answering in the state that follows.
 func (p *Page) connect(w http.ResponseWriter, request *http.Request) {
+	// Open the socket, whose context ends with either side of it.
 	conn, err := websocket.Accept(w, request, nil)
 	if err != nil {
 		return
@@ -292,6 +293,7 @@ func (p *Page) connect(w http.ResponseWriter, request *http.Request) {
 		}
 	}()
 
+	// Send each state until the page goes away.
 	for {
 		// Send the current state with the answer to the last input.
 		preview, changed, drawn := p.current()
@@ -316,6 +318,7 @@ func (p *Page) connect(w http.ResponseWriter, request *http.Request) {
 			return
 		}
 		select {
+		//gostyle:timer backoff
 		case <-time.After(frameGap):
 		case <-ctx.Done():
 			return
