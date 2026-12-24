@@ -43,25 +43,9 @@ func Encode(value any) ([]byte, error) {
 		return nil, err
 	}
 
-	// The first buffer holds the strings, then their count.
-	var first []byte
-	for _, text := range e.order {
-		first = append(append(first, text...), 0)
-	}
-	stringBytes := len(first)
-	first = pad(first, 4)
-	first = binary.LittleEndian.AppendUint32(first, uint32(len(e.order)))
-
-	// The second holds the object sizes, then each lane at its alignment,
-	// then the types and the end marker.
-	second := slices.Concat(e.lengths, e.bytes4)
-	if len(e.bytes8) != 0 {
-		second = append(pad(second, 8), e.bytes8...)
-	}
-	second = append(second, e.types...)
-	second = binary.LittleEndian.AppendUint32(second, end)
-
 	// Each buffer is one compressed block after the header.
+	first, stringBytes := e.names()
+	second := e.values()
 	packedFirst, packedSecond := lz4Literals(first), lz4Literals(second)
 	header := e.header(
 		stringBytes,
@@ -118,6 +102,30 @@ func appendFields(b []byte, fields ...int) []byte {
 		b = binary.LittleEndian.AppendUint32(b, uint32(field))
 	}
 	return b
+}
+
+// names returns the first buffer, the strings and then their count, with how
+// many bytes the strings take.
+func (e *encoder) names() ([]byte, int) {
+	// Each string ends in a zero byte.
+	var buffer []byte
+	for _, text := range e.order {
+		buffer = append(append(buffer, text...), 0)
+	}
+	size := len(buffer)
+
+	// The count follows at the next multiple of 4.
+	return binary.LittleEndian.AppendUint32(pad(buffer, 4), uint32(len(e.order))), size
+}
+
+// values returns the second buffer: the object sizes, then each lane at its
+// alignment, then the types and the end marker.
+func (e *encoder) values() []byte {
+	buffer := slices.Concat(e.lengths, e.bytes4)
+	if len(e.bytes8) != 0 {
+		buffer = append(pad(buffer, 8), e.bytes8...)
+	}
+	return binary.LittleEndian.AppendUint32(append(buffer, e.types...), end)
 }
 
 // walk appends value and everything it holds.
@@ -181,9 +189,12 @@ func (e *encoder) walk(value any, depth int) error {
 
 // array appends an array and its items.
 func (e *encoder) array(items []any, depth int) error {
+	// Its length takes the 4-byte lane.
 	e.types = append(e.types, kindArray)
 	e.arrays++
 	e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(len(items)))
+
+	// Its items follow, each with its own type.
 	for _, item := range items {
 		if err := e.walk(item, depth+1); err != nil {
 			return err
@@ -194,9 +205,12 @@ func (e *encoder) array(items []any, depth int) error {
 
 // object appends an object and its members.
 func (e *encoder) object(members Object, depth int) error {
+	// Its size takes the lane of the objects' own.
 	e.types = append(e.types, kindObject)
 	e.objects++
 	e.lengths = binary.LittleEndian.AppendUint32(e.lengths, uint32(len(members)))
+
+	// Its members follow, each name before its value.
 	for _, member := range members {
 		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(member.Key)))
 		if err := e.walk(member.Value, depth+1); err != nil {
