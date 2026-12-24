@@ -42,15 +42,18 @@ func Mount(source []byte, name string, paths ...string) ([]byte, error) {
 		newline = "\r\n"
 	}
 	begin, end := markers(name)
+	line := newline + "\t\t\t"
 	var block strings.Builder
-	block.WriteString(newline + "\t\t\t" + begin)
+	block.WriteString(line + begin)
 	for _, path := range paths {
-		block.WriteString(newline + "\t\t\tGame\t\t\t" + path)
+		block.WriteString(line + "Game\t\t\t" + path)
 	}
 	for _, role := range search.roles {
-		block.WriteString(newline + "\t\t\t" + role[0] + "\t\t\t\"" + role[1] + "\"")
+		block.WriteString(line + role[0] + "\t\t\t\"" + role[1] + "\"")
 	}
-	block.WriteString(newline + "\t\t\t" + end)
+	block.WriteString(line + end)
+
+	// Insert it, ending its last line when the file does not go on with one.
 	at := search.insertion
 	if at < len(source) && source[at] != '\r' && source[at] != '\n' {
 		block.WriteString(newline)

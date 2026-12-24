@@ -21,62 +21,104 @@ type token struct {
 // comments. Quoted values unescape only \\ and \", as the engine does.
 func tokens(source string) ([]token, error) {
 	var out []token
-	for index := 0; index < len(source); {
-		// Skip whitespace and comments.
-		if source[index] <= ' ' {
-			index++
-			continue
+	s := scanner{source: source}
+	for {
+		// Find where the next token starts.
+		if err := s.space(); err != nil {
+			return nil, err
 		}
-		if strings.HasPrefix(source[index:], "//") {
-			end := strings.IndexByte(source[index:], '\n')
-			if end < 0 {
-				break
-			}
-			index += end + 1
-			continue
-		}
-		if strings.HasPrefix(source[index:], "/*") {
-			end := strings.Index(source[index+2:], "*/")
-			if end < 0 {
-				return nil, errors.New("gameinfo.gi has an unfinished comment")
-			}
-			index += end + 4
-			continue
+		if s.at == len(source) {
+			return out, nil
 		}
 
-		// Braces are structure only outside quotes.
-		start := index
-		if source[index] == '{' || source[index] == '}' {
-			index++
-			out = append(out, token{source[start:index], start, index})
-			continue
-		}
-		if source[index] == '"' {
-			index++
-			var value strings.Builder
-			for index < len(source) && source[index] != '"' {
-				if source[index] == '\\' && index+1 < len(source) && (source[index+1] == '\\' || source[index+1] == '"') {
-					index++
-				}
-				value.WriteByte(source[index])
-				index++
+		// Read it. Braces are structure only outside quotes.
+		start := s.at
+		var value string
+		switch source[start] {
+		case '{', '}':
+			s.at++
+			value = source[start:s.at]
+		case '"':
+			var err error
+			if value, err = s.quoted(); err != nil {
+				return nil, err
 			}
-			if index == len(source) {
-				return nil, errors.New("gameinfo.gi has an unfinished quoted value")
-			}
-			index++
-			out = append(out, token{value.String(), start, index})
-			continue
+		default:
+			value = s.bare()
 		}
-
-		// An unquoted value may hold slashes, wildcards and |path| names.
-		for index < len(source) && source[index] > ' ' && !strings.ContainsRune("{}\"", rune(source[index])) {
-			if strings.HasPrefix(source[index:], "//") || strings.HasPrefix(source[index:], "/*") {
-				break
-			}
-			index++
-		}
-		out = append(out, token{source[start:index], start, index})
+		out = append(out, token{value, start, s.at})
 	}
-	return out, nil
+}
+
+// scanner reads KeyValues text from at onward.
+type scanner struct {
+	// source is the text.
+	source string
+	// at is the offset of the next byte.
+	at int
+}
+
+// next reports whether the text goes on with prefix.
+func (s *scanner) next(prefix string) bool {
+	return strings.HasPrefix(s.source[s.at:], prefix)
+}
+
+// space skips whitespace and comments.
+func (s *scanner) space() error {
+	for s.at < len(s.source) {
+		switch {
+		case s.source[s.at] <= ' ':
+			s.at++
+		case s.next("//"):
+			end := strings.IndexByte(s.source[s.at:], '\n')
+			if end < 0 {
+				s.at = len(s.source)
+				return nil
+			}
+			s.at += end + 1
+		case s.next("/*"):
+			end := strings.Index(s.source[s.at+2:], "*/")
+			if end < 0 {
+				return errors.New("gameinfo.gi has an unfinished comment")
+			}
+			s.at += end + 4
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+// quoted reads a quoted value and returns it unescaped.
+func (s *scanner) quoted() (string, error) {
+	// Read up to the closing quote.
+	s.at++
+	var value strings.Builder
+	for s.at < len(s.source) && s.source[s.at] != '"' {
+		if s.next(`\\`) || s.next(`\"`) {
+			s.at++
+		}
+		value.WriteByte(s.source[s.at])
+		s.at++
+	}
+	if s.at == len(s.source) {
+		return "", errors.New("gameinfo.gi has an unfinished quoted value")
+	}
+
+	// Skip the quote.
+	s.at++
+	return value.String(), nil
+}
+
+// bare reads an unquoted value, which may hold slashes, wildcards and |path|
+// names.
+func (s *scanner) bare() string {
+	start := s.at
+	for s.at < len(s.source) && s.source[s.at] > ' ' && strings.IndexByte(`{}"`, s.source[s.at]) < 0 {
+		if s.next("//") || s.next("/*") {
+			break
+		}
+		s.at++
+	}
+	return s.source[start:s.at]
 }
