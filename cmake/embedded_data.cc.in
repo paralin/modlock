@@ -1,0 +1,14 @@
+#include <string_view>
+
+namespace @namespace@ {
+
+namespace {
+
+constexpr char kData[] = {@bytes@};
+
+}  // namespace
+
+// @symbol@ is @file@ as of the build.
+extern const std::string_view @symbol@(kData, sizeof(kData));
+
+}  // namespace @namespace@
