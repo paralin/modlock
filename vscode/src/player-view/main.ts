@@ -107,40 +107,62 @@ run.addEventListener('click', () => vscode.postMessage({ type: 'run' }))
 let last = 0
 let linesOf = ''
 window.addEventListener('message', (message: MessageEvent<Shown>) => {
-  // Draw the screen, and say why it is empty.
   shown = message.data
-  const screen = Screen.fromJson(shown.screen)
-  drawing.draw(screen)
-  document.body.classList.toggle('playable', shown.sandbox)
-  const blank = !screen.trees?.length
-  empty.hidden = !blank
-  run.hidden = shown.running
-  hint.textContent = !shown.running
-    ? 'Run your mod to see what a player sees.'
-    : !shown.player
-      ? 'Waiting for a player to join.'
-      : shown.sandbox
-        ? 'Nothing on screen yet. Type a command below to try your mod; what it shows the player appears here.'
-        : `Nothing on screen yet. What your mod shows ${shown.player} appears here.`
-
-  // Offer the command line only to the sandbox's stand-in.
-  say.hidden = !shown.sandbox
-  away.hidden = shown.sandbox || !shown.player
-
-  // Add new lines, starting over for another player or session.
-  if (shown.lines.length === 0 || shown.player !== linesOf) {
-    lines.replaceChildren()
-    last = 0
-    linesOf = shown.player
-  }
-  for (const line of shown.lines) {
-    if (line.id > last) {
-      add(line, line.id === shown.lines.at(-1)?.id)
-      last = line.id
-    }
-  }
+  draw(shown)
+  transcribe(shown)
 })
 vscode.postMessage({ type: 'ready' })
+
+/** draw draws the player's screen, and says why it is empty. */
+function draw(view: Shown): void {
+  // Draw the screen, and the hint over an empty one.
+  const screen = Screen.fromJson(view.screen)
+  drawing.draw(screen)
+  document.body.classList.toggle('playable', view.sandbox)
+  empty.hidden = Boolean(screen.trees?.length)
+  run.hidden = view.running
+  hint.textContent = hintFor(view)
+
+  // Offer the command line only to the sandbox's stand-in.
+  say.hidden = !view.sandbox
+  away.hidden = view.sandbox || !view.player
+}
+
+/** hintFor says what fills an empty screen. */
+function hintFor(view: Shown): string {
+  if (!view.running) {
+    return 'Run your mod to see what a player sees.'
+  }
+  if (!view.player) {
+    return 'Waiting for a player to join.'
+  }
+  if (view.sandbox) {
+    return 'Nothing on screen yet. Type a command below to try your mod; what it shows the player appears here.'
+  }
+  return `Nothing on screen yet. What your mod shows ${view.player} appears here.`
+}
+
+/**
+ * transcribe adds the lines the page has not shown yet, starting over for
+ * another player or session, and shows the newest on the screen.
+ */
+function transcribe(view: Shown): void {
+  if (view.lines.length === 0 || view.player !== linesOf) {
+    lines.replaceChildren()
+    last = 0
+    linesOf = view.player
+  }
+  for (const line of view.lines) {
+    if (line.id <= last) {
+      continue
+    }
+    last = line.id
+    add(line, view.player)
+    if (line.id === view.lines.at(-1)?.id) {
+      announce(line)
+    }
+  }
+}
 
 /** where names where the player saw a line, after the mod that showed it. */
 const where: Record<Line['kind'], string> = {
@@ -150,38 +172,47 @@ const where: Record<Line['kind'], string> = {
   command: '',
 }
 
-/**
- * add appends line to the transcript and, when it is the newest, shows a
- * center text or announcement on the screen as the game does.
- */
-function add(line: Line, newest: boolean): void {
+/** add appends line, which player saw or typed, to the transcript. */
+function add(line: Line, player: string): void {
   // Build the line's item: who sent it, where it shows and its text.
   const item = document.createElement('li')
   item.className = line.kind
-  const from = document.createElement('span')
-  from.className = 'from'
-  from.textContent = line.mod || shown?.player || 'Player'
-  item.append(from)
+  item.append(span('from', line.mod || player || 'Player'))
   if (where[line.kind]) {
-    const kind = document.createElement('span')
-    kind.className = 'where'
-    kind.textContent = where[line.kind]
-    item.append(kind)
+    item.append(span('where', where[line.kind]))
   }
   item.append(line.title ? `${line.title}: ${line.text}` : line.text)
 
   // Keep the newest line in sight.
   lines.append(item)
   item.scrollIntoView({ block: 'end' })
+}
 
-  // Show it on the screen for a moment.
-  if (!newest || (line.kind !== 'center' && line.kind !== 'announcement')) {
+/** span makes a span of class name that holds text. */
+function span(name: string, text: string): HTMLSpanElement {
+  const made = document.createElement('span')
+  made.className = name
+  made.textContent = text
+  return made
+}
+
+/**
+ * announce shows a center text or an announcement on the screen for a moment,
+ * as the game does.
+ */
+function announce(line: Line): void {
+  // Chat and commands stay in the transcript.
+  if (line.kind !== 'center' && line.kind !== 'announcement') {
     return
   }
+
+  // Head the text with its title, if it has one.
   const shownOn = line.kind === 'center' ? center : announcement
   const title = document.createElement('strong')
   title.textContent = line.title
   shownOn.replaceChildren(...(line.title ? [title] : []), line.text)
+
+  // Reading the width restarts the animation of a line still fading.
   shownOn.classList.remove('shown')
   void shownOn.offsetWidth
   shownOn.classList.add('shown')
