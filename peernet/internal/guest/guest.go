@@ -1,4 +1,6 @@
-package peernet
+// Package guest bounds what one guest of a hosted session can hold of the
+// host: the streams it has open, and the time a write waits for it.
+package guest
 
 import (
 	"sync"
@@ -7,26 +9,27 @@ import (
 	"github.com/s4wave/spacewave/net/stream"
 )
 
-// maxGuestStreams is the most streams a host serves one guest at once. A guest
+// MaxStreams is the most streams a host serves one guest at once. A guest
 // holds up to four, for the game, the screen, the content and the controllers,
 // and may open each again before the host sees that a lost one ended.
-const maxGuestStreams = 16
+const MaxStreams = 16
 
-// guestStreams counts the streams a host serves each guest.
-type guestStreams struct {
+// Streams counts the streams a host serves each guest. The zero value counts
+// none.
+type Streams struct {
 	// mu guards open.
 	mu sync.Mutex
 	// open counts each guest's streams, by peer.
 	open map[string]int
 }
 
-// take counts one more stream for guest and returns the call that ends it, or
-// false when the guest holds maxGuestStreams already.
-func (g *guestStreams) take(guest string) (func(), bool) {
+// Take counts one more stream for guest and returns the call that ends it, or
+// false when the guest holds MaxStreams already.
+func (g *Streams) Take(guest string) (func(), bool) {
 	// Count the stream, within the limit.
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.open[guest] >= maxGuestStreams {
+	if g.open[guest] >= MaxStreams {
 		return nil, false
 	}
 	if g.open == nil {
@@ -44,25 +47,25 @@ func (g *guestStreams) take(guest string) (func(), bool) {
 	}, true
 }
 
-// progressPart is the most one deadline of a progressStream covers, so a large
+// progressPart is the most one deadline of a ProgressStream covers, so a large
 // message on a slow link needs only to keep moving.
 const progressPart = 64 << 10
 
-// progressStream is a stream that ends once the peer takes nothing for quiet
+// ProgressStream is a stream that ends once the peer takes nothing for Quiet
 // while a write waits. An idle stream has no write waiting and stays open.
-type progressStream struct {
+type ProgressStream struct {
 	stream.Stream
-	// quiet is the longest a write waits without progress.
-	quiet time.Duration
+	// Quiet is the longest a write waits without progress.
+	Quiet time.Duration
 }
 
-// Write writes data in parts of at most progressPart, each within quiet, and
+// Write writes data in parts of at most progressPart, each within Quiet, and
 // closes the stream when one fails.
-func (s *progressStream) Write(data []byte) (int, error) {
+func (s *ProgressStream) Write(data []byte) (int, error) {
 	written := 0
 	for written < len(data) {
 		// Give the next part its own deadline.
-		if err := s.SetWriteDeadline(time.Now().Add(s.quiet)); err != nil {
+		if err := s.SetWriteDeadline(time.Now().Add(s.Quiet)); err != nil {
 			return written, err
 		}
 		n, err := s.Stream.Write(data[written:min(len(data), written+progressPart)])
@@ -76,4 +79,4 @@ func (s *progressStream) Write(data []byte) (int, error) {
 }
 
 // _ is a type assertion.
-var _ stream.Stream = (*progressStream)(nil)
+var _ stream.Stream = (*ProgressStream)(nil)

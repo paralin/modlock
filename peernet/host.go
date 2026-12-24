@@ -16,6 +16,7 @@ import (
 	"github.com/aperturerobotics/starpc/srpc"
 	"github.com/paralin/modlock/controllers"
 	"github.com/paralin/modlock/gamelink"
+	"github.com/paralin/modlock/peernet/internal/guest"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/src/host_app/control"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
@@ -90,7 +91,7 @@ type hosting struct {
 	// controllers binds each guest's controllers to their slot.
 	controllers *controllers.Hub
 	// streams limits the streams each guest holds.
-	streams guestStreams
+	streams guest.Streams
 }
 
 // GetControllerInfo identifies the hosted session.
@@ -124,7 +125,7 @@ func (h *hosting) HandleDirective(_ context.Context, inst directive.Instance) ([
 // stream holds the guest's link while it is served.
 func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStream) error {
 	// Count the stream against its guest's limit.
-	done, ok := h.streams.take(mounted.GetPeerID().String())
+	done, ok := h.streams.Take(mounted.GetPeerID().String())
 	if !ok {
 		mounted.GetStream().Close()
 		return errors.New("the guest holds too many streams")
@@ -136,7 +137,7 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 		go func() {
 			defer done()
 			defer h.holdLink(mounted.GetPeerID())()
-			strm := &progressStream{Stream: mounted.GetStream(), quiet: contentQuiet}
+			strm := &guest.ProgressStream{Stream: mounted.GetStream(), Quiet: contentQuiet}
 			defer strm.Close()
 			h.sessions.HandleStream(withPeer(h.ctx, mounted.GetPeerID()), strm)
 		}()
@@ -150,7 +151,7 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 		mounted.GetStream().Close()
 		return errors.New("the game stream carries no messages")
 	}
-	guest := mounted.GetPeerID().String()
+	id := mounted.GetPeerID().String()
 	go func() {
 		// Hold the peer's link while this game stream runs.
 		defer done()
@@ -166,24 +167,24 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 
 		// Forward the guest, reporting when it joins and leaves, and binding
 		// its controllers to the slot its socket connects.
-		h.events(&HostEvent{Body: &HostEvent_Joined{Joined: guest}})
+		h.events(&HostEvent{Body: &HostEvent_Joined{Joined: id}})
 		release := func() {}
 		_ = gamelink.Forward(h.ctx, h.target, messages, func(local *net.UDPAddr) error {
-			release = h.controllers.Forward(mounted.GetPeerID().String(), local)
+			release = h.controllers.Forward(id, local)
 			return gamelink.AcceptGeneration(h.ctx, control)
 		})
 		release()
-		h.events(&HostEvent{Body: &HostEvent_Left{Left: guest}})
+		h.events(&HostEvent{Body: &HostEvent_Left{Left: id}})
 	}()
 	return nil
 }
 
-// holdLink keeps the link to guest open until the returned release is called.
+// holdLink keeps the link to a guest open until the returned release is called.
 // A link the guest dialed stays open only while a directive references it on
 // this side too; without one the transport closes it seconds after it opens,
 // in the middle of the guest's game.
-func (h *hosting) holdLink(guest peer.ID) func() {
-	_, ref, err := h.bus.AddDirective(h.ctx, link.NewEstablishLinkWithPeer(h.local, guest), nil)
+func (h *hosting) holdLink(id peer.ID) func() {
+	_, ref, err := h.bus.AddDirective(h.ctx, link.NewEstablishLinkWithPeer(h.local, id), nil)
 	if err != nil {
 		return func() {}
 	}

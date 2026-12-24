@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
+	"github.com/paralin/modlock/peernet/internal/adoption"
 	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/pkg/errors"
@@ -41,7 +42,7 @@ func (s *Service) holdLobby(
 	defer s.relay.Hold(nil)
 	retry := time.Second
 	var last *LobbyState
-	application := &lobbyApplication{}
+	application := &adoption.Application{}
 	for {
 		// Hold the lobby with the current sign-in, reporting only changes,
 		// since a refresh of the relay repeats the lobby's state.
@@ -62,7 +63,7 @@ func (s *Service) holdLobby(
 		err := s.holdLobbySocket(ctx, token, open, changed, results, application, func(state *publish.DevLobbyState) {
 			retry = time.Second
 			s.relay.Hold(state.GetRelay())
-			if next := state.GetSetup(); application.offer(next) {
+			if next := state.GetSetup(); application.Offer(next) {
 				setup(next)
 			}
 			if next := lobbyState(state); !next.EqualVT(last) {
@@ -114,7 +115,7 @@ func (s *Service) holdLobbySocket(
 	open *publish.DevLobbyOpen,
 	changed <-chan struct{},
 	results <-chan *control.ServiceResult,
-	application *lobbyApplication,
+	application *adoption.Application,
 	answered func(*publish.DevLobbyState),
 ) error {
 	// Open the socket.
@@ -150,7 +151,7 @@ func (s *Service) holdLobbySocket(
 	}
 
 	// Replay the last adoption result if its earlier connection dropped.
-	if err := application.replay(ctx, conn); err != nil {
+	if err := application.Replay(ctx, conn); err != nil {
 		return err
 	}
 
@@ -180,7 +181,7 @@ func (s *Service) holdLobbySocket(
 	for {
 		select {
 		case result := <-results:
-			if err := application.send(ctx, conn, result); err != nil {
+			if err := application.Send(ctx, conn, result); err != nil {
 				return err
 			}
 		case <-changed:

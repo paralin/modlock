@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
+	"github.com/paralin/modlock/peernet/internal/adoption"
 	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/s4wave/spacewave/net/crypto"
@@ -73,13 +74,13 @@ func TestLobbySetupReconnect(t *testing.T) {
 	}
 	service := &Service{origin: server.URL, key: key}
 	results := make(chan *control.ServiceResult, 1)
-	application := &lobbyApplication{}
+	application := &adoption.Application{}
 	for range 2 {
 		err := service.holdLobbySocket(ctx, "signed-in", &publish.DevLobbyOpen{ModName: "Arena", Secret: 7, ManifestJson: []byte("local manifest")}, nil, results, application, func(state *publish.DevLobbyState) {
 			if !state.GetSetup().EqualVT(reply) {
 				t.Error("the opaque setup changed", state)
 			}
-			if application.offer(state.GetSetup()) {
+			if application.Offer(state.GetSetup()) {
 				results <- &control.ServiceResult{Id: reply.GetId()}
 			}
 		})
@@ -101,7 +102,7 @@ func TestLobbySetupReconnect(t *testing.T) {
 	// A refused newer setup must not restart the previous successful game.
 	refused := reply.CloneVT()
 	refused.Id = "apply-2"
-	if !application.offer(refused) {
+	if !application.Offer(refused) {
 		t.Fatal("a new setup was skipped")
 	}
 
@@ -119,16 +120,16 @@ func TestLobbySetupReconnect(t *testing.T) {
 	}
 	socket.CloseNow()
 	failure := &control.ServiceResult{Id: refused.GetId(), Error: "reload failed"}
-	if err := application.send(ctx, socket, failure); err == nil {
+	if err := application.Send(ctx, socket, failure); err == nil {
 		t.Fatal("a closed socket accepted an adoption result")
 	}
-	if application.offer(reply) {
+	if application.Offer(reply) {
 		t.Fatal("a failed Apply restarted the earlier game")
 	}
 
 	// Reconnect must replay the refusal, while the earlier game stays confirmed.
 	err = service.holdLobbySocket(ctx, "signed-in", &publish.DevLobbyOpen{ModName: "Arena", Secret: 7, ManifestJson: []byte("local manifest")}, nil, results, application, func(state *publish.DevLobbyState) {
-		if application.offer(state.GetSetup()) {
+		if application.Offer(state.GetSetup()) {
 			t.Error("reconnecting restarted the confirmed configuration")
 		}
 	})

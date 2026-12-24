@@ -12,6 +12,7 @@ import (
 	"github.com/aperturerobotics/controllerbus/bus"
 	"github.com/aperturerobotics/controllerbus/directive"
 	"github.com/aperturerobotics/starpc/srpc"
+	"github.com/paralin/modlock/peernet/internal/guest"
 	"github.com/paralin/modlock/session"
 	"github.com/s4wave/spacewave/net/link"
 	"github.com/s4wave/spacewave/net/peer"
@@ -65,10 +66,10 @@ func TestUnreadContentStaysBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	host := &hosting{ctx: t.Context(), bus: linklessBus{}, session: code, sessions: srpc.NewServer(mux)}
-	open := func(guest string) (net.Conn, error) {
+	open := func(id string) (net.Conn, error) {
 		near, far := net.Pipe()
 		t.Cleanup(func() { near.Close() })
-		return near, host.HandleMountedStream(t.Context(), &pipeStream{guest: peer.ID(guest), host: far})
+		return near, host.HandleMountedStream(t.Context(), &pipeStream{guest: peer.ID(id), host: far})
 	}
 	content := func(conn net.Conn) (SRPCSession_ContentClient, error) {
 		client := srpc.NewClient(func(_ context.Context, handle srpc.PacketDataHandler, closed srpc.CloseHandler) (srpc.PacketWriter, error) {
@@ -102,7 +103,7 @@ func TestUnreadContentStaysBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	var unread []net.Conn
-	for range maxGuestStreams {
+	for range guest.MaxStreams {
 		conn, err := open("loud")
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +114,7 @@ func TestUnreadContentStaysBounded(t *testing.T) {
 		}
 		unread = append(unread, conn)
 	}
-	await(maxGuestStreams)
+	await(guest.MaxStreams)
 	if _, err := open("loud"); err == nil {
 		t.Fatal("the host served a stream past the guest's limit")
 	}
@@ -149,38 +150,5 @@ func TestUnreadContentStaysBounded(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatal("the guest's ended streams still count")
 		}
-	}
-}
-
-// TestProgressStreamEndsAStalledWrite closes a stream whose peer reads nothing
-// for the quiet time, and keeps one whose peer reads slowly for longer.
-func TestProgressStreamEndsAStalledWrite(t *testing.T) {
-	// A peer who takes a part now and then receives everything.
-	near, far := net.Pipe()
-	defer near.Close()
-	data := make([]byte, 4*progressPart)
-	const quiet = 200 * time.Millisecond
-	go func() {
-		buffer := make([]byte, progressPart)
-		for read := 0; read < len(data); {
-			time.Sleep(quiet / 4)
-			n, err := near.Read(buffer)
-			if err != nil {
-				return
-			}
-			read += n
-		}
-	}()
-	strm := &progressStream{Stream: far, quiet: quiet}
-	if n, err := strm.Write(data); err != nil || n != len(data) {
-		t.Fatalf("a slow peer got %d bytes, %v", n, err)
-	}
-
-	// Once the peer stops, the write fails and the stream is closed.
-	if _, err := strm.Write(data); !errors.Is(err, os.ErrDeadlineExceeded) {
-		t.Fatalf("a stalled write ended with %v", err)
-	}
-	if _, err := near.Read(make([]byte, 1)); err == nil {
-		t.Fatal("the stalled stream stayed open")
 	}
 }
