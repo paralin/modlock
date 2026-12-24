@@ -4,9 +4,9 @@
 // host9 access violation wrote through a name pointer passed in its place.
 // A second fixture pins the SchemaClassInfoData_t field-walk offsets with an
 // independently encoded layout.
+#include <algorithm>
 #include <array>
 #include <cstring>
-#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -143,18 +143,72 @@ struct LayoutBuffers {
   std::array<unsigned char, kMetadataStride> metadata{};
 };
 
-FakeTypeScope* g_persistent_scope = nullptr;
-void* g_class_info = nullptr;
+// FakeSchemaSystem is a schema system whose one type scope finds the classes
+// and enums a test gives it by name.
+class FakeSchemaSystem {
+ public:
+  // Declarations maps each name to its schema info.
+  using Declarations = std::vector<std::pair<std::string, void*>>;
 
-void ScopeFindDeclaredClassEntry(void* self, void* out_handle, const char* class_name) {
-  (void)self;
-  (void)class_name;
-  *static_cast<void**>(out_handle) = g_class_info;
-}
+  explicit FakeSchemaSystem(Declarations classes, Declarations enums = {})
+      : scope_{scope_table_.data(), std::move(classes), std::move(enums)},
+        system_{system_table_.data(), &scope_} {
+    system_table_[kFindTypeScope] = reinterpret_cast<void*>(&FindTypeScope);
+    scope_table_[kFindDeclaredClass] = reinterpret_cast<void*>(&FindClass);
+    scope_table_[kFindDeclaredEnum] = reinterpret_cast<void*>(&FindEnum);
+  }
 
-void* SystemFindTypeScopeEntry(void* /*self*/, const char* /*module*/, const char** /*binding*/) {
-  return g_persistent_scope;
-}
+  // The scope and system point into this object, so it can't be copied.
+  FakeSchemaSystem(const FakeSchemaSystem&) = delete;
+  FakeSchemaSystem& operator=(const FakeSchemaSystem&) = delete;
+
+  // get returns the system as the game's interface pointer.
+  void* get() { return &system_; }
+
+  // CloseScope makes the system find no type scope, as before server.dll's
+  // schemas open.
+  void CloseScope() { system_.scope = nullptr; }
+
+ private:
+  struct Scope {
+    void** vtable;
+    Declarations classes;
+    Declarations enums;
+  };
+
+  struct System {
+    void** vtable;
+    Scope* scope;
+  };
+
+  static void* FindTypeScope(void* self, const char* /*module*/, const char** /*binding*/) {
+    return static_cast<System*>(self)->scope;
+  }
+
+  static void FindClass(void* self, void* out_handle, const char* name) {
+    *static_cast<void**>(out_handle) = Find(static_cast<Scope*>(self)->classes, name);
+  }
+
+  static void FindEnum(void* self, void* out_handle, const char* name) {
+    *static_cast<void**>(out_handle) = Find(static_cast<Scope*>(self)->enums, name);
+  }
+
+  // Find returns the named declaration's info, or null.
+  static void* Find(const Declarations& declarations, const char* name) {
+    for (const auto& [declared, info] : declarations) {
+      if (declared == name) {
+        return info;
+      }
+    }
+    return nullptr;
+  }
+
+  std::vector<void*> scope_table_ =
+      std::vector<void*>(std::max(kFindDeclaredClass, kFindDeclaredEnum) + 1);
+  std::vector<void*> system_table_ = std::vector<void*>(kFindTypeScope + 1);
+  Scope scope_;
+  System system_;
+};
 
 TEST(SchemaLayout, FieldWalkResolvesOffsetAndNetworkedFlag) {
   // Name the class and the field.
@@ -198,20 +252,10 @@ TEST(SchemaLayout, FieldWalkResolvesOffsetAndNetworkedFlag) {
   unsigned char* fields_base = buffers.fields.data();
   std::memcpy(buffers.info.data() + kInfoFields, &fields_base, sizeof(fields_base));
 
-  // A type scope finds the class, and a schema system finds the scope.
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&ScopeFindDeclaredClassEntry);
-  FakeTypeScope type_scope{scope_table};
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-
   // Resolve the field through the walk.
-  g_persistent_scope = &type_scope;
-  g_class_info = buffers.info.data();
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", class_name, field_name);
+  FakeSchemaSystem system{{{class_name, buffers.info.data()}}};
+  auto field =
+      modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", class_name, field_name);
 
   // It reads its offset, its span to the class end and the networked flag.
   ASSERT_TRUE(field.has_value()) << field.error();
@@ -220,18 +264,14 @@ TEST(SchemaLayout, FieldWalkResolvesOffsetAndNetworkedFlag) {
   EXPECT_TRUE(field->networked);
 
   // The class size reads too.
-  auto size = modlock::gameinterop::SchemaClassSizeOf(&system, "server.dll", class_name);
+  auto size = modlock::gameinterop::SchemaClassSizeOf(system.get(), "server.dll", class_name);
   ASSERT_TRUE(size) << size.error();
   EXPECT_EQ(*size, static_cast<size_t>(class_size));
 
   // An invalid size is refused.
   const int invalid_size = -1;
   std::memcpy(buffers.info.data() + kInfoSize, &invalid_size, sizeof(invalid_size));
-  EXPECT_FALSE(modlock::gameinterop::SchemaClassSizeOf(&system, "server.dll", class_name));
-
-  // Clear the globals.
-  g_persistent_scope = nullptr;
-  g_class_info = nullptr;
+  EXPECT_FALSE(modlock::gameinterop::SchemaClassSizeOf(system.get(), "server.dll", class_name));
 }
 
 // ---- Fake-schema paths through SchemaFieldOf: exact class, exact field,
@@ -266,32 +306,13 @@ struct ClassInfoBuffers {
   }
 };
 
-// ScopeEntry returns g_class_info for every FindDeclaredClass call.
-void ScopeEntry(void* /*self*/, void* out_handle, const char* /*class_name*/) {
-  *static_cast<void**>(out_handle) = g_class_info;
-}
-
-// MissingScopeEntry returns no type scope, the live shape when server.dll's
-// schemas are not open yet.
-void* MissingScopeEntry(void* /*self*/, const char* /*module*/, const char** /*binding*/) {
-  return nullptr;
-}
-
-// MakeMissingScopeSystem builds a schema system whose FindTypeScopeForModule
-// always refuses; table must hold 16 slots.
-void MakeMissingScopeSystem(void** table) {
-  std::memset(table, 0, 16 * sizeof(void*));
-  table[kFindTypeScope] = reinterpret_cast<void*>(&MissingScopeEntry);
-}
-
 TEST(SchemaFieldOfPaths, ClosedTypeScopeNamesTheModule) {
   // A schema system whose type scope is missing.
-  alignas(16) void* system_table[16];
-  MakeMissingScopeSystem(system_table);
-  FakeTypeScope system{system_table};
+  FakeSchemaSystem system{{}};
+  system.CloseScope();
 
   // The error names the module.
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CCitadelPlayerPawn",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CCitadelPlayerPawn",
                                                    "m_nSolidType");
   ASSERT_FALSE(field.has_value());
   EXPECT_NE(field.error().find("server.dll"), std::string::npos) << field.error();
@@ -299,21 +320,11 @@ TEST(SchemaFieldOfPaths, ClosedTypeScopeNamesTheModule) {
 
 TEST(SchemaFieldOfPaths, MissingClassNamesTheClass) {
   // A schema system finds a type scope whose class lookup finds nothing.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&ScopeEntry);
-  FakeTypeScope type_scope{scope_table};
+  FakeSchemaSystem system{{}};
 
   // The error names the class.
-  g_persistent_scope = &type_scope;
-  g_class_info = nullptr;  // FindDeclaredClass finds nothing.
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CCitadelPlayerPawn",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CCitadelPlayerPawn",
                                                    "m_nSolidType");
-  g_persistent_scope = nullptr;
   ASSERT_FALSE(field.has_value());
   EXPECT_NE(field.error().find("CCitadelPlayerPawn"), std::string::npos) << field.error();
 }
@@ -329,22 +340,11 @@ TEST(SchemaFieldOfPaths, MissingFieldNamesTheField) {
   buffers.set_fields_pointer(fields_base);
 
   // A schema system finds the class's scope.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&ScopeEntry);
-  FakeTypeScope type_scope{scope_table};
+  FakeSchemaSystem system{{{"CCitadelPlayerPawn", buffers.info.data()}}};
 
   // The error names the missing field.
-  g_persistent_scope = &type_scope;
-  g_class_info = buffers.info.data();
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CCitadelPlayerPawn",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CCitadelPlayerPawn",
                                                    "m_takedamage");
-  g_persistent_scope = nullptr;
-  g_class_info = nullptr;
   ASSERT_FALSE(field.has_value());
   EXPECT_NE(field.error().find("m_takedamage"), std::string::npos) << field.error();
 }
@@ -378,22 +378,11 @@ TEST(SchemaFieldOfPaths, FieldOnTheBaseClassResolvesThroughTheWalk) {
   base.set_fields_pointer(base_fields);
 
   // A schema system finds the derived class's scope.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&ScopeEntry);
-  FakeTypeScope type_scope{scope_table};
+  FakeSchemaSystem system{{{"CCitadelPlayerPawn", derived.info.data()}}};
 
   // Resolve the field.
-  g_persistent_scope = &type_scope;
-  g_class_info = derived.info.data();
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CCitadelPlayerPawn",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CCitadelPlayerPawn",
                                                    "m_takedamage");
-  g_persistent_scope = nullptr;
-  g_class_info = nullptr;
 
   // It resolves on the base class.
   ASSERT_TRUE(field.has_value()) << field.error();
@@ -402,34 +391,6 @@ TEST(SchemaFieldOfPaths, FieldOnTheBaseClassResolvesThroughTheWalk) {
 
   // Without MNetworkDisable a field may be networked.
   EXPECT_TRUE(field->networked);
-}
-
-// g_classes maps each class name to its info for NamedScopeEntry.
-std::vector<std::pair<std::string, void*>> g_classes;
-
-// NamedScopeEntry finds a class by name in g_classes, or nothing.
-void NamedScopeEntry(void* /*self*/, void* out_handle, const char* class_name) {
-  void* found = nullptr;
-  for (const auto& [name, info] : g_classes) {
-    if (name == class_name) {
-      found = info;
-    }
-  }
-  *static_cast<void**>(out_handle) = found;
-}
-
-// g_enums maps each enum name to its info for NamedEnumEntry.
-std::vector<std::pair<std::string, void*>> g_enums;
-
-// NamedEnumEntry finds an enum by name in g_enums, or nothing.
-void NamedEnumEntry(void* /*self*/, void* out_handle, const char* enum_name) {
-  void* found = nullptr;
-  for (const auto& [name, info] : g_enums) {
-    if (name == enum_name) {
-      found = info;
-    }
-  }
-  *static_cast<void**>(out_handle) = found;
 }
 
 TEST(SchemaFieldOfPaths, DottedPathReachesInsideAnEmbeddedStructure) {
@@ -463,33 +424,21 @@ TEST(SchemaFieldOfPaths, DottedPathReachesInsideAnEmbeddedStructure) {
   collision.set_fields_pointer(collision.fields.data());
 
   // A schema system finds both classes by name.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&NamedScopeEntry);
-  FakeTypeScope type_scope{scope_table};
-  g_persistent_scope = &type_scope;
-  g_classes = {{"CBaseModelEntity", entity.info.data()},
-               {"CCollisionProperty", collision.info.data()}};
+  FakeSchemaSystem system{
+      {{"CBaseModelEntity", entity.info.data()}, {"CCollisionProperty", collision.info.data()}}};
 
   // The path's offsets add up, and the span stops at the next nested field.
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseModelEntity",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CBaseModelEntity",
                                                    "m_Collision.m_CollisionGroup");
   ASSERT_TRUE(field.has_value()) << field.error();
   EXPECT_EQ(field->offset, static_cast<size_t>(0x610 + 94));
   EXPECT_EQ(field->size, static_cast<size_t>(2));
 
   // A path through a field that holds no structure names that field.
-  auto scalar = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseModelEntity",
+  auto scalar = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CBaseModelEntity",
                                                     "m_Collision.m_CollisionGroup.m_x");
   ASSERT_FALSE(scalar.has_value());
   EXPECT_NE(scalar.error().find("m_CollisionGroup"), std::string::npos) << scalar.error();
-
-  g_persistent_scope = nullptr;
-  g_classes.clear();
 }
 
 TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
@@ -576,22 +525,10 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
 
   // A schema system finds the class, and for a list its element by name: the
   // boxed time and the embedded structure as classes, the state as an enum.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[16];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  ASSERT_LT(kFindDeclaredClass, std::size(scope_table));
-  ASSERT_LT(kFindDeclaredEnum, std::size(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&NamedScopeEntry);
-  scope_table[kFindDeclaredEnum] = reinterpret_cast<void*>(&NamedEnumEntry);
-  FakeTypeScope type_scope{scope_table};
-  g_persistent_scope = &type_scope;
-  g_classes = {{"CBaseEntity", entity.info.data()},
-               {"GameTime_t", boxed.data()},
-               {"CCollisionProperty", collision.data()}};
-  g_enums = {{"EGameState", state_enum.data()}};
+  FakeSchemaSystem system{{{"CBaseEntity", entity.info.data()},
+                           {"GameTime_t", boxed.data()},
+                           {"CCollisionProperty", collision.data()}},
+                          {{"EGameState", state_enum.data()}}};
 
   // Each field's storage and list form follow its type. A list also gives the
   // width of one element, or zero when no single value spans the element.
@@ -620,7 +557,7 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   }};
   for (size_t i = 0; i < names.size(); ++i) {
     auto field =
-        modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseEntity", names[i]);
+        modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CBaseEntity", names[i]);
     ASSERT_TRUE(field.has_value()) << names[i] << ": " << field.error();
     EXPECT_EQ(field->storage, want[i].storage) << names[i];
     EXPECT_EQ(field->list, want[i].list) << names[i];
@@ -632,14 +569,10 @@ TEST(SchemaFieldOfPaths, StorageFollowsTheFieldsSchemaType) {
   const int32_t padded_size = 8;
   std::memcpy(boxed.data() + 0x20, &padded_size, sizeof(padded_size));
   auto padded =
-      modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CBaseEntity", "m_times");
+      modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CBaseEntity", "m_times");
   ASSERT_TRUE(padded.has_value()) << padded.error();
   EXPECT_EQ(padded->storage, SchemaStorage::kNumber);
   EXPECT_EQ(padded->element_size, 0U);
-
-  g_persistent_scope = nullptr;
-  g_classes.clear();
-  g_enums.clear();
 }
 
 TEST(SchemaFieldOfPaths, ZeroSizedStorageSpanIsAnError) {
@@ -656,22 +589,11 @@ TEST(SchemaFieldOfPaths, ZeroSizedStorageSpanIsAnError) {
   buffers.set_fields_pointer(fields_base);
 
   // A schema system finds the class's scope.
-  alignas(16) void* system_table[16];
-  std::memset(system_table, 0, sizeof(system_table));
-  system_table[kFindTypeScope] = reinterpret_cast<void*>(&SystemFindTypeScopeEntry);
-  FakeTypeScope system{system_table};
-  alignas(16) void* scope_table[3];
-  std::memset(scope_table, 0, sizeof(scope_table));
-  scope_table[kFindDeclaredClass] = reinterpret_cast<void*>(&ScopeEntry);
-  FakeTypeScope type_scope{scope_table};
+  FakeSchemaSystem system{{{"CCitadelPlayerPawn", buffers.info.data()}}};
 
   // Resolution refuses the empty span.
-  g_persistent_scope = &type_scope;
-  g_class_info = buffers.info.data();
-  auto field = modlock::gameinterop::SchemaFieldOf(&system, "server.dll", "CCitadelPlayerPawn",
+  auto field = modlock::gameinterop::SchemaFieldOf(system.get(), "server.dll", "CCitadelPlayerPawn",
                                                    "m_nSolidType");
-  g_persistent_scope = nullptr;
-  g_class_info = nullptr;
   ASSERT_FALSE(field.has_value());
   EXPECT_NE(field.error().find("storage span"), std::string::npos) << field.error();
 }
