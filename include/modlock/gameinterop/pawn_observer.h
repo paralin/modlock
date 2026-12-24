@@ -9,12 +9,14 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "modlock/export.h"
 #include "modlock/gameinterop/ability_definitions.h"
 #include "modlock/gameinterop/connection_tracker.h"
-#include "modlock/gameinterop/game_symbols.h"
+#include "modlock/gameinterop/pawn_functions.h"
+#include "modlock/gameinterop/pawn_layout.h"
 #include "modlock/gameinterop/player_selection.h"
 #include "modlock/stamina_evidence.h"
 
@@ -22,313 +24,20 @@ namespace modlock::gameinterop {
 
 class NativeDamage;
 
-// AbilityChargeSlots identifies the native charge queries used by HeroRefresh.
-struct AbilityChargeSlots {
-  size_t has_charges;
-  size_t max_charges;
-};
-
-// ResolveAbilityChargeSlots decodes charge queries from the native refresh loop.
-// The module must contain exactly one matching loop with aligned virtual calls.
-[[nodiscard]] MODLOCK_API std::expected<AbilityChargeSlots, std::string> ResolveAbilityChargeSlots(
-    const ModuleImage& server);
-
-using SetMoveType = void (*)(void*, uint8_t, uint8_t);
-
-// ResolvePreparationMovement verifies the native input and damage gates and
-// resolves SetMoveType. The server module must outlive calls through the result.
-[[nodiscard]] MODLOCK_API std::expected<SetMoveType, std::string> ResolvePreparationMovement(
-    const ModuleImage& server);
-
-// TeleportClientCamera uses the engine teleport helper that also sends
-// SetClientCameraAngles to the owning client. Its velocity is zeroed.
-using TeleportClientCamera = void (*)(void*, void*, const float*, const float*);
-[[nodiscard]] MODLOCK_API std::expected<TeleportClientCamera, std::string>
-ResolveTeleportClientCamera(const ModuleImage& server);
-
-// WarpOntoZipline is the zipline ability's warp_onto_zipline: it puts the
-// ability's hero on lane's zipline at the nearest point within the ability's
-// reach of origin, or on any lane's when lane has none in reach, facing
-// forward, or the zipline when forward is zero. The intro lasts its own
-// duration plus extra_intro seconds. It reports whether the hero rides.
-using WarpOntoZipline = bool (*)(void* ability, int32_t lane, const float* origin,
-                                 const float* forward, float extra_intro);
-[[nodiscard]] MODLOCK_API std::expected<WarpOntoZipline, std::string> ResolveWarpOntoZipline(
-    const ModuleImage& server);
-
-// PawnMotion holds the absolute-state setters the inner Teleport calls.
-// Calling them directly moves an entity continuously: a Teleport every frame
-// hides an animated hero model.
-struct PawnMotion {
-  void (*set_origin)(void*, const float*);
-  void (*set_angles)(void*, const float*);
-  void (*set_velocity)(void*, const float*);
-};
-
-[[nodiscard]] MODLOCK_API std::expected<PawnMotion, std::string> ResolvePawnMotion(
-    const ModuleImage& server);
-
-// RestorePawnHealth restores the network health fields and requests replication.
-// The calculated maximum remains owned by engine progression and modifiers.
-// A zero network maximum is valid for pawns with a calculated maximum.
-[[nodiscard]] MODLOCK_API bool RestorePawnHealth(void* pawn, int32_t health,
-                                                 int32_t network_max_health);
-// RestorePawnLevel restores the schema-checked level and requests replication.
-// The game's own progression undoes it within a frame when the pawn's souls
-// are outside the level's band; PawnObserver::HoldLevelSouls moves them in.
-[[nodiscard]] MODLOCK_API bool RestorePawnLevel(void* pawn, int32_t level);
-// RestorePawnSpentSouls restores the pawn's total souls spent and requests
-// replication. The game counts spent and unspent souls together toward a
-// level, so this moves a hero's level progress without touching its wallet.
-[[nodiscard]] MODLOCK_API bool RestorePawnSpentSouls(void* pawn, int32_t spent);
-// RestorePawnUpgradeBonuses restores the weapon, armor and tech bonuses of the
-// pawn's existing upgrade bonus modifier and notifies replication. It fails
-// when the pawn has no such modifier or the running build's layout is not
-// located.
-[[nodiscard]] MODLOCK_API std::expected<void, std::string> RestorePawnUpgradeBonuses(
-    void* pawn, const std::array<float, 3>& values);
-// ReadPawnUpgradeBonuses reads the same three bonuses, or nothing when they
-// cannot be read.
-[[nodiscard]] MODLOCK_API std::optional<std::array<float, 3>> ReadPawnUpgradeBonuses(void* pawn);
-
-// ScoreLayout carries the schema-resolved offsets of the owning
-// controller's inline PlayerDataGlobal_t scoreboard counters: the struct's
-// offset inside CCitadelPlayerController and each int32 counter inside it.
-// Resolved as one capability; absent schema never disables the other fields.
-struct ScoreLayout {
-  size_t player_data_global = 0;
-  size_t hero_damage = 0;
-  size_t hero_healing = 0;
-  size_t self_healing = 0;
-  size_t kills = 0;
-  size_t deaths = 0;
-  size_t assists = 0;
-  size_t last_hits = 0;
-  size_t denies = 0;
-  size_t net_worth = 0;
-};
-
-// ScoreTotals preserves the raw native scoreboard counters, without
-// interpreting overkill, shields or effective healing.
-struct ScoreTotals {
-  int32_t hero_damage = 0;
-  int32_t hero_healing = 0;
-  int32_t self_healing = 0;
-  int32_t kills = 0;
-  int32_t deaths = 0;
-  int32_t assists = 0;
-  int32_t last_hits = 0;
-  int32_t denies = 0;
-  int32_t net_worth = 0;
-  friend bool operator==(const ScoreTotals&, const ScoreTotals&) = default;
-};
-
-// MovementLayout carries optional schema-resolved offsets for direct movement
-// fields. Missing offsets remain absent instead of using guessed layout data.
-struct MovementLayout {
-  std::optional<size_t> abs_velocity;
-  std::optional<size_t> ground_entity;
-  std::optional<size_t> modifier_property;
-  std::optional<size_t> modifier_state_mask;
-};
-
-// EntityLayout carries the schema-resolved field offsets the observer reads:
-// CBasePlayerController::m_hPawn on the controller, then
-// CBaseEntity::m_CBodyComponent, CBodyComponent::m_pSceneNode, and
-// CGameSceneNode::m_vecAbsOrigin down the pawn's origin chain. Hero ID is
-// inline in CCitadelHeroComponent::m_spawnedHero; team and health belong to
-// CBaseEntity. These are observed values, not evidence of command dispatch.
-// The stamina resource floats sit behind the pawn's inline ability component
-// (AbilityResource_t); only the latch pair carries network metadata.
-struct StaminaLayout {
-  size_t current = 0;
-  size_t max = 0;
-  size_t latch_time = 0;
-  size_t latch_value = 0;
-};
-
-struct EntityLayout {
-  size_t pawn_handle = 0;
-  // Hero selection must never pass the generic observer pawn to SelectHero.
-  std::optional<size_t> hero_pawn_handle;
-  size_t body_component = 0;
-  size_t scene_node = 0;
-  size_t abs_origin = 0;
-  std::optional<MovementLayout> movement;
-  size_t hero_id = 0;
-  size_t team = 0;
-  size_t health = 0;
-  size_t max_health = 0;
-  size_t level = 0;
-  size_t eye_angles = 0;
-  size_t camera_angles = 0;
-  // Optional CNetworkViewOffsetVector field on CBaseModelEntity.
-  std::optional<size_t> view_offset;
-  // Optional controller-relative m_ePlayState, which the stock join leaves at
-  // EPlayerChoosingHero while the player picks a hero.
-  std::optional<size_t> play_state;
-  // Optional inline EGold/EAbilityPoints/EAbilityUnlocks currency prefix.
-  std::optional<size_t> currencies;
-  // Optional EGold element of m_nSpentCurrencies, the souls the hero has spent.
-  std::optional<size_t> spent_souls;
-  // Optional controller-relative PlayerDataGlobal_t scoreboard counters.
-  std::optional<ScoreLayout> score;
-  // Optional controller-relative m_nHeroID and m_nPreGameHeroID of
-  // PlayerDataGlobal_t, which the client reads for its own hero's record.
-  std::optional<size_t> player_hero_id;
-  std::optional<size_t> pregame_hero_id;
-  // Optional pawn-relative native stamina resource floats (AbilityResource_t
-  // behind the inline ability component). Only the latch pair carries network
-  // metadata; the plain floats are schema-resolved values the engine mutates
-  // locally.
-  std::optional<StaminaLayout> stamina;
-};
-
-// AbilitySlotNumbers are the numbers the running build gives a hero's ability and
-// item slots, its EAbilitySlots_t. A game update can move them, so a host reads
-// them from the schema by name; the defaults are game build 6938's. The movement
-// abilities sit in fixed slots, active items fill a range, and every passive
-// item and triggered ability shares one unbound slot.
-struct AbilitySlotNumbers {
-  uint16_t first_active_item = 4;
-  uint16_t last_active_item = 8;
-  uint16_t zip_line = 10;
-  uint16_t mantle = 11;
-  uint16_t jump = 13;
-  uint16_t slide = 14;
-  uint16_t unbound = 24;
-
-  // IsActiveItem reports whether slot holds an active item.
-  constexpr bool IsActiveItem(uint16_t slot) const {
-    return slot >= first_active_item && slot <= last_active_item;
-  }
-};
-
-// kLastSignatureSlot is the last of the hero's four ability keys, which start
-// at slot 0.
-inline constexpr uint16_t kLastSignatureSlot = 3;
-
-struct AbilityLayout {
-  size_t component = 0;
-  size_t handles = 0;  // Inline pawn component plus m_vecAbilities.
-  size_t owner = 0;
-  size_t subclass = 0;
-  size_t slot = 0;
-  std::optional<size_t> consecutive_wall_jumps;
-  std::optional<size_t> current_wall_normal;
-  std::optional<size_t> wall_contact_position;
-  std::optional<size_t> wall_jump_normal_used;
-  std::optional<size_t> wall_jump_facing;
-  std::optional<size_t> last_time_on_zipline;
-  std::optional<size_t> channeling;
-  std::optional<size_t> sliding;
-  std::optional<size_t> mantle_start_time;
-  size_t upgrade_info = 0;
-  size_t charges = 0;
-  size_t cooldown_end = 0;
-  size_t cooldown_start = 0;
-  size_t charge_recharge_start = 0;
-  size_t charge_recharge_end = 0;
-  AbilitySlotNumbers slots;
-};
-
+// AbilityUpgrade is the upgrade state one owned ability should hold.
 struct AbilityUpgrade {
   uint32_t subclass_id;
   uint16_t slot;
   uint32_t upgrade_info;
 };
 
+// ItemTarget is one item a pawn should own, and its upgrades.
 struct ItemTarget {
   uint32_t subclass_id;
   uint32_t upgrade_info;
   // slot is absent for older facts that did not observe placement.
   std::optional<uint16_t> slot;
 };
-
-using ModifyCurrency = void (*)(void*, uint32_t, int32_t, uint32_t, uint8_t, uint8_t, uint8_t,
-                                void*, void*);
-MODLOCK_API std::expected<ModifyCurrency, std::string> ResolveModifyCurrency(
-    const ModuleImage& server);
-
-// RequiredSouls returns the souls the pawn's hero needs to reach level, from
-// the hero data's level table, clamped to the hero's last level. It returns
-// zero when the pawn has no hero.
-using RequiredSouls = int32_t (*)(void* pawn, int32_t level);
-MODLOCK_API std::expected<RequiredSouls, std::string> ResolveRequiredSouls(
-    const ModuleImage& server);
-
-using SetUpgradeBits = void (*)(void* ability, uint32_t bits);
-MODLOCK_API std::expected<SetUpgradeBits, std::string> ResolveSetUpgradeBits(
-    const ModuleImage& server);
-
-// CreateAbility retains the native slot binding while it is held. Explicit
-// main slots 0 to 3 override the allocator's category filter for this creation;
-// other game allocations retain their normal slot selection. extra is an
-// optional KeyValues3 node merged into the ability's spawn keyvalues.
-// upgrade carries the initial upgrade bits in its low word.
-// Creators borrow the server module and must be released before it unloads.
-using CreateAbility = std::function<void*(void* component, void* definition, uint16_t slot,
-                                          uint64_t upgrade, bool flag, void* extra)>;
-MODLOCK_API std::expected<CreateAbility, std::string> ResolveCreateAbility(
-    const ModuleImage& server);
-
-struct MODLOCK_API ItemFunctions {
-  using Add = void* (*)(void* pawn, const char* name, uint64_t upgrade, void* extra);
-  using Remove = void (*)(void* component, void* item, uint8_t flag);
-  using SwapSlots = void (*)(void* component, uint16_t first, uint16_t second);
-  Add add = nullptr;
-  Remove remove = nullptr;
-  SetUpgradeBits set_bits = nullptr;
-  SwapSlots swap_slots = nullptr;
-  static std::expected<ItemFunctions, std::string> Resolve(const ModuleImage& server);
-};
-
-// ImbueFunctions are the checks and calls the giveitem cheat makes to imbue
-// an ability with an item: the item definition's imbue effects, which are
-// nonzero only for an imbuing item, the ability's check that it accepts the
-// item, by both definitions, then the item's imbue. They resolve apart from
-// ItemFunctions, so a game update that breaks imbues leaves giving items
-// working.
-struct MODLOCK_API ImbueFunctions {
-  using Accepts = bool (*)(void* ability_definition, void* item_definition);
-  using Imbue = void (*)(void* item, void* ability);
-  Accepts accepts = nullptr;
-  Imbue imbue = nullptr;
-  // Effects is the offset of the uint32 m_TargetAbilityEffectsToApply in an
-  // ability definition.
-  uint32_t effects = 0;
-  static std::expected<ImbueFunctions, std::string> Resolve(const ModuleImage& server,
-                                                            void* schema);
-};
-
-// TrainFunctions is the game's own training of one ability, the call a held
-// upgrade key with an ability key makes on the server. An untrained ability
-// trains for an ability unlock, and a trained one buys its next tier for
-// ability points. When the game refuses, it changes nothing and plays the
-// player's refusal sound. It reports nothing, so callers read the ability
-// back. It takes the ability itself, so it trains whatever ability the hero
-// holds, not the hero's own ability for the slot.
-struct MODLOCK_API TrainFunctions {
-  using TrainOrUpgrade = void (*)(void* pawn, void* ability);
-  TrainOrUpgrade train_or_upgrade = nullptr;
-  static std::expected<TrainFunctions, std::string> Resolve(const ModuleImage& server);
-};
-
-// BuyFunctions is the shop's own purchase, CCitadelPlayerPawn::BuyItem, which
-// the buyitem command calls. It applies the shop's rules, charges the souls
-// and returns the item, or null when the shop refuses.
-struct MODLOCK_API BuyFunctions {
-  using Buy = void* (*)(void* pawn, const char* name, uint32_t flags, uint8_t source);
-  Buy buy = nullptr;
-  static std::expected<BuyFunctions, std::string> Resolve(const ModuleImage& server);
-};
-
-// kShopBuyFlags are the checks the buyitem command asks BuyItem for.
-inline constexpr uint32_t kShopBuyFlags = 7;
-
-// kShopSources counts the purchase sources BuyItem takes; the buyitem command
-// passes 0 for any other.
-inline constexpr uint32_t kShopSources = 22;
 
 // PawnObserver resolves the connected human player each frame through the
 // addressed engine contracts: occupancy and xuid from ConnectionTracker's
