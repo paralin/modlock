@@ -51,6 +51,10 @@ class MODLOCK_API ConsoleVariables {
   // Use only for settings controlled by the host plugin; this does not enable
   // sv_cheats or change any value. Replication and command-source flags remain.
   [[nodiscard]] std::expected<void, std::string> AllowServerChanges(const char* name) const;
+  // AllowServerRun lets the server console run one named cheat command while
+  // sv_cheats is off, and takes the command from clients, which could otherwise
+  // run it too. It leaves any other command alone and refuses a missing one.
+  [[nodiscard]] std::expected<void, std::string> AllowServerRun(const char* name) const;
   // ReadBool copies the current slot-zero value, refusing non-Boolean variables.
   [[nodiscard]] std::expected<bool, std::string> ReadBool(const char* name) const;
   // ReadFloat copies the current slot-zero value, refusing non-float variables.

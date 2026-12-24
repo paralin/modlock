@@ -24,11 +24,15 @@ namespace {
 // input and redraws a status line every frame; host_app::ListenEngineLog
 // carries the engine's messages to stdout instead. -novconsole keeps -insecure
 // from opening the unauthenticated VConsole listener on every interface.
+// -dev and -playtest start the server with cheats on, which lets a joined
+// player use noclip and god, so sv_cheats is turned off. The engine does that
+// itself only when an empty server hibernates. It resets cheat-protected
+// variables as it goes, before any mod sets one.
 constexpr std::string_view kDedicatedFlags =
     "-dedicated -nodedicatedconsole -novconsole -dev -insecure"
     " -allow_no_lobby_connect -playtest"
     " +tv_citadel_auto_record 0 +spec_replay_enable 0 +tv_enable 0"
-    " +citadel_upload_replay_enabled 0";
+    " +citadel_upload_replay_enabled 0 +sv_cheats 0";
 
 }  // namespace
 

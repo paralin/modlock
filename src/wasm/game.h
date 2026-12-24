@@ -86,9 +86,10 @@ class GameServices {
   std::expected<const gameinterop::EngineServer*, std::string> Server();
 
   // ServerCommand runs one console command line. A line that sets a variable
-  // may set a development-only or cheat-protected one. Until the engine starts
-  // its first world the console is not ready, so commands wait and run in
-  // order when WorldStarting reports it.
+  // may set a development-only or cheat-protected one. A cheat command runs
+  // with sv_cheats off, and players can then no longer run it themselves. Until
+  // the engine starts its first world the console is not ready, so commands
+  // wait and run in order when WorldStarting reports it.
   std::expected<void, std::string> ServerCommand(std::string command);
 
   // WorldStarting runs the waiting console commands before a world's map
