@@ -181,7 +181,9 @@ class MODLOCK_API WasmHost {
   // The mod keeps its place among the plugins: its old build stops and the
   // new one starts. A build that does not load leaves the old one running.
   // A mod that holds its running build keeps it, and the newest build
-  // replaces it on the first frame after the mod releases the hold.
+  // replaces it on the first frame after the mod releases the hold. A mod
+  // that is handling an event finishes it, and the build replaces it on the
+  // next frame.
   [[nodiscard]] std::expected<void, std::string> Reload(const std::filesystem::path& path);
 
   // Prepare compiles the module of the build at path on a background thread,
@@ -197,6 +199,14 @@ class MODLOCK_API WasmHost {
   // Held reports whether the running mod named mod holds its build through
   // reloads and restarts.
   [[nodiscard]] bool Held(std::string_view mod) const;
+
+  // Busy reports whether the code of the running mod named mod, or work the
+  // host does for it, is running further up the stack. One mod's call can
+  // reach another: removing a bot tells every mod that the bot left, and a
+  // mod that hears it may ask the host to end the mod that removed it. Do not
+  // stop or destroy a busy mod's plugin, which would free what the running
+  // code returns to. End it once Busy is false, such as on the next frame.
+  [[nodiscard]] bool Busy(std::string_view mod) const;
 
   // Restart starts the running mod named mod again on its next frame, in a
   // new instance of its running build: every value its code kept is gone,

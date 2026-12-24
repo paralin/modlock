@@ -184,6 +184,11 @@ bool WasmHost::Held(std::string_view mod) const {
   return found != impl_->plugins.end() && found->second->Held();
 }
 
+bool WasmHost::Busy(std::string_view mod) const {
+  const auto found = impl_->plugins.find(mod);
+  return found != impl_->plugins.end() && found->second->Busy();
+}
+
 std::expected<void, std::string> WasmHost::Restart(std::string_view mod, bool force) {
   auto found = impl_->plugins.find(mod);
   if (found == impl_->plugins.end()) {

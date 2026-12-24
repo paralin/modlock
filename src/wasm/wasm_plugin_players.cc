@@ -260,6 +260,8 @@ void WasmPlugin::SettingChanged(uint64_t steam_id, std::string_view key, std::st
 }
 
 void WasmPlugin::Leave(int32_t slot, std::optional<int32_t> reason) {
+  const Working working(*this);
+
   // The mod hears the leave while the player's slot and hero still read,
   // or after its current event, which a nested event cannot interrupt.
   if (auto left = attendance_.Leave(slot, reason)) {
