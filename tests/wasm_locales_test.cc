@@ -4,8 +4,8 @@
 #include <fstream>
 #include <map>
 
-#include "wasm/locales.h"
-#include "wasm/ui.h"
+#include "wasm/ui/locales.h"
+#include "wasm/ui/ui.h"
 
 namespace modlock::wasm {
 namespace {

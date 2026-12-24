@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "wasm/handoff_state.h"
+#include "wasm/plugin/handoff_state.h"
 
 namespace modlock::wasm {
 namespace {

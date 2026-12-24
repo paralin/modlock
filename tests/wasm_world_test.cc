@@ -16,8 +16,8 @@
 
 #include "gtest/gtest.h"
 #include "mod_source.h"
-#include "wasm/game.h"
-#include "wasm/instance.h"
+#include "wasm/game/game.h"
+#include "wasm/runtime/instance.h"
 
 namespace {
 

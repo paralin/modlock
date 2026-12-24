@@ -1,6 +1,6 @@
 // A host roster applies to a connection once, again on reconnect or seat
 // change, and never confirms a failed or superseded assignment.
-#include "wasm/team_seating.h"
+#include "wasm/seating/team_seating.h"
 
 #include "gtest/gtest.h"
 

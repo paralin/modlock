@@ -8,7 +8,7 @@
 // that leaves gives its players back.
 // Scopes that cross without nesting warn, and two steps for every player are
 // refused.
-#include "wasm/step_table.h"
+#include "wasm/movement/step_table.h"
 
 #include <cstdint>
 #include <set>

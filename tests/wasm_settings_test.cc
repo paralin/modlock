@@ -7,7 +7,7 @@
 #include <string>
 
 #include "gtest/gtest.h"
-#include "wasm/settings.h"
+#include "wasm/settings/settings.h"
 
 namespace {
 

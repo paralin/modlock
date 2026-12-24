@@ -26,10 +26,10 @@
 #include <vector>
 
 #include "gtest/gtest.h"
-#include "wasm/attendance.h"
-#include "wasm/call_profile.h"
-#include "wasm/controller_table.h"
-#include "wasm/player_scope.h"
+#include "wasm/controllers/controller_table.h"
+#include "wasm/players/attendance.h"
+#include "wasm/players/player_scope.h"
+#include "wasm/profile/call_profile.h"
 
 namespace {
 

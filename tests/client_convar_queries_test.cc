@@ -13,7 +13,7 @@
 
 #include "gtest/gtest.h"
 #include "src/gameinterop/engine/convar.pb.h"
-#include "wasm/convar_queries.h"
+#include "wasm/plugin/convar_queries.h"
 
 namespace {
 

@@ -2,7 +2,7 @@
 // it keeps only what the mod wants, names watched events and stays bounded.
 #include <gtest/gtest.h>
 
-#include "wasm/combat_queue.h"
+#include "wasm/combat/combat_queue.h"
 
 namespace modlock::wasm {
 namespace {

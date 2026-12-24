@@ -4,7 +4,7 @@
 
 #include <chrono>
 
-#include "wasm/restart_offer.h"
+#include "wasm/plugin/restart_offer.h"
 
 namespace modlock::wasm {
 namespace {

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "wasm/field_storage.h"
+#include "wasm/fields/field_storage.h"
 
 namespace modlock::wasm {
 namespace {

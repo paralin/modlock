@@ -8,7 +8,7 @@
 #include <string>
 
 #include "gtest/gtest.h"
-#include "wasm/ui.h"
+#include "wasm/ui/ui.h"
 
 namespace {
 

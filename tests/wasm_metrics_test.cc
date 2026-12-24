@@ -1,7 +1,7 @@
 // Contract tests for mod metrics: declared labels, and how each kind
 // combines the values added to it.
 #include "gtest/gtest.h"
-#include "wasm/metrics.h"
+#include "wasm/metrics/metrics.h"
 
 namespace modlock::wasm {
 namespace {

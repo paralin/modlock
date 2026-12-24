@@ -1,7 +1,7 @@
 // Contract tests for HeroPicks: a player's own Change Hero pick holds off a
 // mod's seat until it lands, runs out of time or the player reconnects.
 #include "gtest/gtest.h"
-#include "wasm/hero_picks.h"
+#include "wasm/heroes/hero_picks.h"
 
 namespace {
 

@@ -20,7 +20,7 @@
 
 #include "gtest/gtest.h"
 #include "mod_source.h"
-#include "wasm/instance.h"
+#include "wasm/runtime/instance.h"
 
 namespace {
 

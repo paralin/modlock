@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
-#include "wasm/hero_restore.h"
+#include "wasm/restores/hero_restore.h"
 
 namespace {
 

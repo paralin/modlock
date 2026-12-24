@@ -224,88 +224,88 @@ add_library(modlock_sdk SHARED
   src/render/world_text_game_factory.cc
   src/step/digest.cc
   src/step/step_module.cc
-  src/wasm/instance.cc
+  src/wasm/runtime/instance.cc
   src/wasm/module_cache.cc
-  src/wasm/stack_samples.cc
-  src/wasm/runtime.cc
-  src/wasm/definition_changes.cc
-  src/wasm/definition_entries.cc
-  src/wasm/definition_paths.cc
-  src/wasm/game.cc
-  src/wasm/game_services_voice.cc
-  src/wasm/hero_abilities.cc
-  src/wasm/hero_builds.cc
+  src/wasm/runtime/stack_samples.cc
+  src/wasm/runtime/runtime.cc
+  src/wasm/definitions/definition_changes.cc
+  src/wasm/definitions/definition_entries.cc
+  src/wasm/definitions/definition_paths.cc
+  src/wasm/game/game.cc
+  src/wasm/game/game_services_voice.cc
+  src/wasm/heroes/hero_abilities.cc
+  src/wasm/heroes/hero_builds.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc
-  src/wasm/match.cc
-  src/wasm/entity_fields.cc
-  src/wasm/field_storage.cc
-  src/wasm/modifier_masks.cc
-  src/wasm/roster.cc
-  src/wasm/world.cc
-  src/wasm/world_entity_calls.cc
-  src/wasm/world_objects.cc
-  src/wasm/world_units.cc
-  src/wasm/apart_players.cc
-  src/wasm/fields.cc
-  src/wasm/modifier_holds.cc
-  src/wasm/heroes.cc
-  src/wasm/camera.cc
-  src/wasm/camera_entity.cc
-  src/wasm/camera_operations.cc
-  src/wasm/hero_movement.cc
-  src/wasm/step_model.cc
-  src/wasm/input.cc
-  src/wasm/projectiles.cc
-  src/wasm/restores.cc
-  src/wasm/seating.cc
-  src/wasm/voice.cc
-  src/wasm/cues.cc
-  src/wasm/effects.cc
-  src/wasm/effects_combat.cc
-  src/wasm/call_profile.cc
-  src/wasm/service_calls.cc
-  src/wasm/stand_in_calls.cc
-  src/wasm/worker.cc
+  src/wasm/game/match.cc
+  src/wasm/fields/entity_fields.cc
+  src/wasm/fields/field_storage.cc
+  src/wasm/modifiers/modifier_masks.cc
+  src/wasm/players/roster.cc
+  src/wasm/world/world.cc
+  src/wasm/world/world_entity_calls.cc
+  src/wasm/world/world_objects.cc
+  src/wasm/world/world_units.cc
+  src/wasm/players/apart_players.cc
+  src/wasm/fields/fields.cc
+  src/wasm/modifiers/modifier_holds.cc
+  src/wasm/heroes/heroes.cc
+  src/wasm/camera/camera.cc
+  src/wasm/camera/camera_entity.cc
+  src/wasm/camera/camera_operations.cc
+  src/wasm/movement/hero_movement.cc
+  src/wasm/movement/step_model.cc
+  src/wasm/input/input.cc
+  src/wasm/combat/projectiles.cc
+  src/wasm/restores/restores.cc
+  src/wasm/seating/seating.cc
+  src/wasm/effects/voice.cc
+  src/wasm/effects/cues.cc
+  src/wasm/effects/effects.cc
+  src/wasm/effects/effects_combat.cc
+  src/wasm/profile/call_profile.cc
+  src/wasm/plugin/service_calls.cc
+  src/wasm/plugin/stand_in_calls.cc
+  src/wasm/plugin/worker.cc
   src/wasm/console_lines.cc
   src/wasm/entity_rules.cc
-  src/wasm/game_services.cc
-  src/wasm/game_services_input.cc
-  src/wasm/hero_restore.cc
-  src/wasm/attendance.cc
-  src/wasm/controller_table.cc
-  src/wasm/input_changes.cc
-  src/wasm/visibility.cc
-  src/wasm/npc_restore.cc
-  src/wasm/client_text.cc
-  src/wasm/ui.cc
-  src/wasm/ui_check.cc
-  src/wasm/ui_documents.cc
-  src/wasm/ui_locales.cc
-  src/wasm/ui_reports.cc
-  src/wasm/settings.cc
-  src/wasm/metrics.cc
-  src/wasm/file_settings.cc
+  src/wasm/game/game_services.cc
+  src/wasm/game/game_services_input.cc
+  src/wasm/restores/hero_restore.cc
+  src/wasm/players/attendance.cc
+  src/wasm/controllers/controller_table.cc
+  src/wasm/input/input_changes.cc
+  src/wasm/world/visibility.cc
+  src/wasm/restores/npc_restore.cc
+  src/wasm/ui/client_text.cc
+  src/wasm/ui/ui.cc
+  src/wasm/ui/ui_check.cc
+  src/wasm/ui/ui_documents.cc
+  src/wasm/ui/ui_locales.cc
+  src/wasm/ui/ui_reports.cc
+  src/wasm/settings/settings.cc
+  src/wasm/metrics/metrics.cc
+  src/wasm/settings/file_settings.cc
   src/wasm/files.cc
-  src/wasm/locales.cc
-  src/wasm/build.cc
-  src/wasm/player_scope.cc
-  src/wasm/step_table.cc
-  src/wasm/combat_queue.cc
-  src/wasm/definition_tuning.cc
-  src/wasm/handoff_state.cc
+  src/wasm/ui/locales.cc
+  src/wasm/plugin/build.cc
+  src/wasm/players/player_scope.cc
+  src/wasm/movement/step_table.cc
+  src/wasm/combat/combat_queue.cc
+  src/wasm/definitions/definition_tuning.cc
+  src/wasm/plugin/handoff_state.cc
   src/wasm/mod_log.cc
-  src/wasm/mods.cc
-  src/wasm/plugin_game.cc
-  src/wasm/restart_offer.cc
-  src/wasm/skipped_frames.cc
-  src/wasm/wasm_plugin.cc
-  src/wasm/wasm_plugin_calls.cc
-  src/wasm/wasm_plugin_combat.cc
-  src/wasm/wasm_plugin_events.cc
-  src/wasm/wasm_plugin_players.cc
-  src/wasm/wasm_plugin_restart.cc
-  src/wasm/wasm_plugin_ui.cc
-  src/wasm/wasm_host.cc
+  src/wasm/plugin/mods.cc
+  src/wasm/plugin/plugin_game.cc
+  src/wasm/plugin/restart_offer.cc
+  src/wasm/plugin/skipped_frames.cc
+  src/wasm/plugin/wasm_plugin.cc
+  src/wasm/plugin/wasm_plugin_calls.cc
+  src/wasm/plugin/wasm_plugin_combat.cc
+  src/wasm/plugin/wasm_plugin_events.cc
+  src/wasm/plugin/wasm_plugin_players.cc
+  src/wasm/plugin/wasm_plugin_restart.cc
+  src/wasm/plugin/wasm_plugin_ui.cc
+  src/wasm/plugin/wasm_host.cc
   ${MODLOCK_SDK_PROTO_SOURCES}
 )
 add_library(modlock::sdk ALIAS modlock_sdk)
@@ -720,29 +720,29 @@ if(BUILD_TESTING)
     tests/wasm_ui_test.cc
     tests/world_effect_game_factory_test.cc
     tests/world_text_game_factory_test.cc
-    src/wasm/combat_queue.cc
+    src/wasm/combat/combat_queue.cc
     src/wasm/console_lines.cc
-    src/wasm/definition_changes.cc
-    src/wasm/definition_entries.cc
-    src/wasm/definition_paths.cc
+    src/wasm/definitions/definition_changes.cc
+    src/wasm/definitions/definition_entries.cc
+    src/wasm/definitions/definition_paths.cc
     src/wasm/entity_rules.cc
-    src/wasm/field_storage.cc
+    src/wasm/fields/field_storage.cc
     src/wasm/files.cc
-    src/wasm/locales.cc
-    src/wasm/handoff_state.cc
-    src/wasm/hero_restore.cc
-    src/wasm/metrics.cc
+    src/wasm/ui/locales.cc
+    src/wasm/plugin/handoff_state.cc
+    src/wasm/restores/hero_restore.cc
+    src/wasm/metrics/metrics.cc
     src/wasm/module_cache.cc
-    src/wasm/npc_restore.cc
-    src/wasm/restart_offer.cc
-    src/wasm/settings.cc
-    src/wasm/client_text.cc
-    src/wasm/ui.cc
-    src/wasm/ui_check.cc
-    src/wasm/ui_documents.cc
-    src/wasm/ui_locales.cc
-    src/wasm/ui_reports.cc
-    src/wasm/visibility.cc
+    src/wasm/restores/npc_restore.cc
+    src/wasm/plugin/restart_offer.cc
+    src/wasm/settings/settings.cc
+    src/wasm/ui/client_text.cc
+    src/wasm/ui/ui.cc
+    src/wasm/ui/ui_check.cc
+    src/wasm/ui/ui_documents.cc
+    src/wasm/ui/ui_locales.cc
+    src/wasm/ui/ui_reports.cc
+    src/wasm/world/visibility.cc
     ${modlock_quake_sources})
   target_include_directories(modlock_tests PRIVATE src)
   target_compile_definitions(modlock_tests PRIVATE
@@ -785,14 +785,14 @@ if(BUILD_TESTING)
     src/host_app/fixtures.cc
     src/host_app/packet_socket.cc
     src/host_app/score_connections.cc
-    src/wasm/attendance.cc
-    src/wasm/controller_table.cc
-    src/wasm/instance.cc
+    src/wasm/players/attendance.cc
+    src/wasm/controllers/controller_table.cc
+    src/wasm/runtime/instance.cc
     src/wasm/mod_log.cc
     src/wasm/module_cache.cc
-    src/wasm/player_scope.cc
-    src/wasm/runtime.cc
-    src/wasm/stack_samples.cc)
+    src/wasm/players/player_scope.cc
+    src/wasm/runtime/runtime.cc
+    src/wasm/runtime/stack_samples.cc)
   # wasm_world_test runs the host's own World, which the Windows library does
   # not export.
   if(NOT WIN32)

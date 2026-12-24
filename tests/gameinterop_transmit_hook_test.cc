@@ -7,7 +7,7 @@
 #include <cstring>
 
 #include "modlock/gameinterop/transmit_hook.h"
-#include "wasm/visibility.h"
+#include "wasm/world/visibility.h"
 
 namespace {
 

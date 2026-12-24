@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
-#include "wasm/npc_restore.h"
+#include "wasm/restores/npc_restore.h"
 
 namespace {
 

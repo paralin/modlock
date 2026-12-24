@@ -5,7 +5,7 @@
 
 #include <chrono>
 
-#include "wasm/frame_pacer.h"
+#include "wasm/plugin/frame_pacer.h"
 
 namespace modlock::wasm {
 namespace {

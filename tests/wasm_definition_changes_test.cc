@@ -14,7 +14,7 @@
 #include "gameinterop/schema_layout.h"
 #include "gameinterop/utl_vector.h"
 #include "gtest/gtest.h"
-#include "wasm/definition_changes.h"
+#include "wasm/definitions/definition_changes.h"
 
 namespace {
 
