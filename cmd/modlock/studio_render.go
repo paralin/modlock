@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -76,97 +77,31 @@ func studioRenderCommand(out *printer) *cli.Command {
 			&cli.IntFlag{Name: "port", Usage: "the loopback `PORT` to serve on, or a free one when taken or zero"},
 		},
 		Action: func(c *cli.Context) error {
+			// Draw the pictures, counting failures.
 			out.header("studio render", "")
-
-			// List the shots and the file each one saves.
-			list := modelJob
-			if c.String("map") != "" {
-				list = mapJob
-			}
-			page, assets, shots, outputs, err := list(c, out)
+			options, err := readRenderOptions(c)
 			if err != nil {
 				return err
 			}
-			if err := os.MkdirAll(c.String("out"), 0o755); err != nil {
-				return err
-			}
-
-			// Save each picture as the page sends it, counting failures.
 			failed := 0
-			render := studio.NewRender(shots, func(index int, result *studio.ShotResult) error {
-				o := outputs[index]
+			shots, err := render(c.Context, out, options, func(picture renderOutput, result *studio.ShotResult) {
 				for _, missing := range result.GetMissing() {
-					out.mark("!", yellow, o.subject+": drawn without "+missing)
+					out.mark("!", yellow, picture.subject+": drawn without "+missing)
 				}
 				if result.GetError() != "" {
 					failed++
-					out.mark("✗", red, o.subject+": "+result.GetError())
-					return nil
-				}
-				if err := os.WriteFile(o.file, result.GetPng(), 0o644); err != nil {
-					return err
+					out.mark("✗", red, picture.subject+": "+result.GetError())
+					return
 				}
 				if load := result.GetLoadMs(); load != 0 {
-					out.field("loaded", fmt.Sprintf("%s in %.1f s", o.subject, float64(load)/1000))
+					out.field("loaded", fmt.Sprintf("%s in %.1f s", picture.subject, float64(load)/1000))
 				}
-				out.mark("✓", green, fmt.Sprintf("%s (%.1f s)", o.file, float64(result.GetDrawMs())/1000))
-				return nil
+				out.mark("✓", green, fmt.Sprintf("%s (%.1f s)", picture.file, float64(result.GetDrawMs())/1000))
 			})
-
-			// Serve the page and draw the job in the browser.
-			listener, err := listenLoopback(c.Int("port"))
 			if err != nil {
 				return err
 			}
-			address := "http://" + listener.Addr().String() + studio.RenderPage
-			ctx, cancel := context.WithCancel(c.Context)
-			defer cancel()
-			served := make(chan error, 1)
-			go func() { served <- serveStudio(ctx, listener, studio.Handler(page, assets, render)) }()
-			browserDone := make(chan error, 1)
-			browsing := false
-			if browser := c.String("browser"); browser == "none" {
-				out.field("open", address)
-			} else {
-				exe, err := findChromium(browser)
-				if err != nil {
-					return err
-				}
-				browsing = true
-				go func() { browserDone <- runHeadless(ctx, exe, address) }()
-			}
-
-			// On every return, stop the browser and wait until it has exited
-			// and its profile is removed, so none outlives the command.
-			defer func() {
-				cancel()
-				if browsing {
-					<-browserDone
-				}
-			}()
-
-			// Wait for every shot, the browser leaving early or an interrupt. A
-			// person opens the page in their own time.
-			drawn := make(chan error, 1)
-			go func() {
-				start, stall := pageStart, pageStall
-				if !browsing {
-					start, stall = 0, 0
-				}
-				drawn <- render.Wait(c.Context, start, stall)
-			}()
-			select {
-			case err := <-drawn:
-				if err != nil {
-					return err
-				}
-			case err := <-browserDone:
-				browsing = false
-				return errors.Wrap(orExited(err), "the browser left before every shot was drawn")
-			case err := <-served:
-				return err
-			}
-			out.field("rendered", fmt.Sprintf("%d of %d shots", len(shots)-failed, len(shots)))
+			out.field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
 			if failed != 0 {
 				return errors.Errorf("%d shots failed", failed)
 			}
@@ -175,24 +110,179 @@ func studioRenderCommand(out *printer) *cli.Command {
 	}
 }
 
+// renderOptions describe the pictures studioRenderCommand's flags ask for.
+type renderOptions struct {
+	// targets are the [NAME=]MODEL words, and list a file with more.
+	targets []string
+	list    string
+	// views are the --view flags, and turntable how many views circle each
+	// model at turntablePitch.
+	views          []string
+	turntable      int
+	turntablePitch float64
+	// fov, size, margin and tint frame and color a model.
+	fov, margin float64
+	size        int
+	tint        string
+	// world is the map to draw instead, or empty, from the --pose flags in
+	// poses and the file posesFile.
+	world     string
+	poses     []string
+	posesFile string
+	// width, height and exposure describe a map's picture.
+	width, height int
+	exposure      float64
+	// dir takes the pictures.
+	dir string
+	// browser is the Chromium to draw in, empty to find one, or none to print
+	// the page's address instead, which port serves.
+	browser string
+	port    int
+	// most refuses a job of more shots, unless zero.
+	most int
+}
+
+// defaultRenderOptions are the options of a command with no flags.
+func defaultRenderOptions() renderOptions {
+	return renderOptions{turntablePitch: 15, fov: 30, margin: 0.04, size: 1024, tint: "ffffff", width: 1920, height: 1080, dir: "."}
+}
+
+// readRenderOptions reads the command's flags, refusing those of a model for a
+// map and the other way around.
+func readRenderOptions(c *cli.Context) (renderOptions, error) {
+	// Read each flag.
+	options := renderOptions{
+		targets:        c.Args().Slice(),
+		list:           c.String("list"),
+		views:          c.StringSlice("view"),
+		turntable:      c.Int("turntable"),
+		turntablePitch: c.Float64("turntable-pitch"),
+		fov:            c.Float64("fov"),
+		margin:         c.Float64("margin"),
+		size:           c.Int("size"),
+		tint:           c.String("tint"),
+		world:          c.String("map"),
+		poses:          c.StringSlice("pose"),
+		posesFile:      c.String("poses"),
+		width:          c.Int("width"),
+		height:         c.Int("height"),
+		exposure:       c.Float64("exposure"),
+		dir:            c.String("out"),
+		browser:        c.String("browser"),
+		port:           c.Int("port"),
+	}
+
+	// Refuse the ones that do nothing.
+	if options.world == "" {
+		for _, flag := range []string{"pose", "poses", "width", "height", "exposure"} {
+			if c.IsSet(flag) {
+				return options, errors.Errorf("--%s needs --map", flag)
+			}
+		}
+		return options, nil
+	}
+	for _, flag := range []string{"list", "view", "turntable", "turntable-pitch", "fov", "size", "margin", "tint"} {
+		if c.IsSet(flag) {
+			return options, errors.Errorf("--%s draws models and does not go with --map", flag)
+		}
+	}
+	return options, nil
+}
+
+// render draws the pictures options describe and saves each as the page sends
+// it, then passes it to drawn, from one goroutine at a time. A shot that
+// failed has no file. It returns how many shots there were once each was drawn
+// or failed. After an error, drawn may still be running.
+func render(ctx context.Context, out *printer, options renderOptions, drawn func(renderOutput, *studio.ShotResult)) (int, error) {
+	// List the shots and the file each one saves.
+	list := modelJob
+	if options.world != "" {
+		list = mapJob
+	}
+	page, assets, shots, outputs, err := list(ctx, out, options)
+	if err != nil {
+		return 0, err
+	}
+	if options.most != 0 && len(shots) > options.most {
+		return 0, errors.Errorf("that is %d pictures, more than the %d that fit in one answer", len(shots), options.most)
+	}
+	if err := os.MkdirAll(options.dir, 0o755); err != nil {
+		return 0, err
+	}
+	job := studio.NewRender(shots, func(index int, result *studio.ShotResult) error {
+		if result.GetError() == "" {
+			if err := os.WriteFile(outputs[index].file, result.GetPng(), 0o644); err != nil {
+				return err
+			}
+		}
+		drawn(outputs[index], result)
+		return nil
+	})
+
+	// Serve the page and draw the job in the browser.
+	listener, err := listenLoopback(options.port)
+	if err != nil {
+		return 0, err
+	}
+	address := "http://" + listener.Addr().String() + studio.RenderPage
+	browsingCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	served := make(chan error, 1)
+	go func() { served <- serveStudio(browsingCtx, listener, studio.Handler(page, assets, job)) }()
+	browserDone := make(chan error, 1)
+	browsing := false
+	if options.browser == "none" {
+		out.field("open", address)
+	} else {
+		exe, err := findChromium(options.browser)
+		if err != nil {
+			return 0, err
+		}
+		browsing = true
+		go func() { browserDone <- runHeadless(browsingCtx, exe, address) }()
+	}
+
+	// On every return, stop the browser and wait until it has exited and its
+	// profile is removed, so none outlives the job.
+	defer func() {
+		cancel()
+		if browsing {
+			<-browserDone
+		}
+	}()
+
+	// Wait for every shot, the browser leaving early or an interrupt. A person
+	// opens the page in their own time.
+	finished := make(chan error, 1)
+	go func() {
+		start, stall := pageStart, pageStall
+		if !browsing {
+			start, stall = 0, 0
+		}
+		finished <- job.Wait(ctx, start, stall)
+	}()
+	select {
+	case err := <-finished:
+		return len(shots), err
+	case err := <-browserDone:
+		browsing = false
+		return 0, errors.Wrap(orExited(err), "the browser left before every shot was drawn")
+	case err := <-served:
+		return 0, err
+	}
+}
+
 // renderOutput is the file a shot's picture is saved to and what it shows.
 type renderOutput struct{ file, subject string }
 
 // modelJob opens the game's assets and lists a shot of each model named at
 // each view.
-func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
-	// Refuse a camera meant for a map.
+func modelJob(ctx context.Context, out *printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+	// Read the model tint before opening the archive or starting a browser.
 	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 		return "", nil, nil, nil, err
 	}
-	for _, flag := range []string{"pose", "poses", "width", "height", "exposure"} {
-		if c.IsSet(flag) {
-			return fail(errors.Errorf("--%s needs --map", flag))
-		}
-	}
-
-	// Read the model tint before opening the archive or starting a browser.
-	tintText := strings.TrimPrefix(c.String("tint"), "#")
+	tintText := strings.TrimPrefix(options.tint, "#")
 	tintColor, tintErr := strconv.ParseUint(tintText, 16, 24)
 	if tintErr != nil || len(tintText) != 6 {
 		return fail(errors.New("tint must be six hexadecimal RGB digits"))
@@ -200,12 +290,12 @@ func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.S
 	tint := []float32{float32((tintColor>>16)&255) / 255, float32((tintColor>>8)&255) / 255, float32(tintColor&255) / 255}
 
 	// Read the views and the models' names and patterns.
-	views, err := renderViews(c.StringSlice("view"), c.Int("turntable"), c.Float64("turntable-pitch"))
+	views, err := renderViews(options.views, options.turntable, options.turntablePitch)
 	if err != nil {
 		return fail(err)
 	}
-	targets := c.Args().Slice()
-	if file := c.String("list"); file != "" {
+	targets := slices.Clone(options.targets)
+	if file := options.list; file != "" {
 		listed, err := readRenderList(file)
 		if err != nil {
 			return fail(err)
@@ -217,7 +307,7 @@ func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.S
 	}
 
 	// Open the archive and find every model.
-	page, assets, err := openStudio(c.Context, out)
+	page, assets, err := openStudio(ctx, out)
 	if err != nil {
 		return fail(err)
 	}
@@ -239,11 +329,11 @@ func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.S
 				Tint:   tint,
 				Yaw:    view.yaw,
 				Pitch:  view.pitch,
-				Fov:    float32(c.Float64("fov")),
-				Size:   uint32(c.Int("size")),
-				Margin: float32(c.Float64("margin")),
+				Fov:    float32(options.fov),
+				Size:   uint32(options.size),
+				Margin: float32(options.margin),
 			}}})
-			outputs = append(outputs, renderOutput{filepath.Join(c.String("out"), model.name+"-"+view.name+".png"), model.path})
+			outputs = append(outputs, renderOutput{filepath.Join(options.dir, model.name+"-"+view.name+".png"), model.path})
 		}
 	}
 	return page, assets, shots, outputs, nil
@@ -251,43 +341,38 @@ func modelJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.S
 
 // mapJob opens the game's assets, with a loose map's archive over them, and
 // lists a shot of the map from each pose.
-func mapJob(c *cli.Context, out *printer) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
-	// Refuse what frames a model.
+func mapJob(ctx context.Context, out *printer, options renderOptions) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
+	// Refuse to draw both.
 	fail := func(err error) (string, *studio.Assets, []*studio.Shot, []renderOutput, error) {
 		return "", nil, nil, nil, err
 	}
-	for _, flag := range []string{"list", "view", "turntable", "turntable-pitch", "fov", "size", "margin", "tint"} {
-		if c.IsSet(flag) {
-			return fail(errors.Errorf("--%s draws models and does not go with --map", flag))
-		}
-	}
-	if c.Args().Present() {
+	if len(options.targets) != 0 {
 		return fail(errors.New("name either models or a --map, not both"))
 	}
 
 	// Read the poses and the pictures' size.
-	poses, err := mapPoses(c.StringSlice("pose"), c.String("poses"))
+	poses, err := mapPoses(options.poses, options.posesFile)
 	if err != nil {
 		return fail(err)
 	}
-	width, height := c.Int("width"), c.Int("height")
+	width, height := options.width, options.height
 	if min(width, height) < 1 || max(width, height) > maxPictureSide {
 		return fail(errors.Errorf("a picture's sides must be from 1 to %d pixels", maxPictureSide))
 	}
 
 	// Open the archives and find the map's world.
-	page, assets, err := openStudio(c.Context, out, mapArchives(c.String("map"))...)
+	page, assets, err := openStudio(ctx, out, mapArchives(options.world)...)
 	if err != nil {
 		return fail(err)
 	}
 	if err := assets.Err(); err != nil {
 		return fail(err)
 	}
-	name, world, err := findWorld(assets, c.String("map"))
+	name, world, err := findWorld(assets, options.world)
 	if err != nil {
 		return fail(err)
 	}
-	shots, outputs := mapShots(name, world, poses, c.String("out"), uint32(width), uint32(height), float32(c.Float64("exposure")))
+	shots, outputs := mapShots(name, world, poses, options.dir, uint32(width), uint32(height), float32(options.exposure))
 	return page, assets, shots, outputs, nil
 }
 

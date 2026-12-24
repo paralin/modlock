@@ -55,8 +55,9 @@ func startMCP(t *testing.T, args ...string) (in io.WriteCloser, out, errs *bufio
 // toolNames are the tools an assistant finds.
 var toolNames = []string{
 	"client_attach", "client_camera", "client_console", "client_cvars", "client_launch", "client_log",
-	"client_quit", "client_restore_cvars", "client_screenshot", "dev_start", "dev_stop", "mod_build",
-	"mod_eval", "mod_log", "mod_reload", "sandbox_input", "status",
+	"client_quit", "client_restore_cvars", "client_screenshot", "dev_start", "dev_stop", "kv3_read",
+	"mod_build", "mod_eval", "mod_log", "mod_reload", "panorama_decompile", "sandbox_input", "status",
+	"studio_render", "vpk_list",
 }
 
 // checkTools fails the test unless a tools/list answer lists toolNames, each

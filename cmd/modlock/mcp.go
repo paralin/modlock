@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"strconv"
 
 	"github.com/aperturerobotics/cli"
 	modcli "github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/internal/studio"
 	"github.com/paralin/modlock/mcp"
 	"github.com/paralin/modlock/mcp/devtools"
 	"github.com/paralin/modlock/sandbox"
@@ -43,6 +45,8 @@ func mcpCommand() *cli.Command {
 				Stock:   stockFiles(),
 				Start:   startTools,
 				Starter: func() (vconsole.Starter, error) { return session.FindSteam() },
+				Game:    citadelDir,
+				Render:  renderTools,
 			})
 			defer tools.Close()
 			server := mcp.NewServer("modlock", Version, devtools.Instructions)
@@ -95,6 +99,32 @@ func startTools(ctx context.Context, start devtools.Start) (*devtools.Started, e
 		started.Address = "127.0.0.1:" + strconv.Itoa(int(start.Port))
 	}
 	return started, nil
+}
+
+// renderTools draws the pictures a tool asks for, as modlock studio render
+// does, and reports its progress on standard error.
+func renderTools(ctx context.Context, job devtools.Render, most int) ([]devtools.Picture, error) {
+	// Take the command's defaults for what the job leaves out.
+	options := defaultRenderOptions()
+	options.targets, options.views, options.turntable = job.Models, job.Views, job.Turntable
+	options.world, options.poses = job.Map, job.Poses
+	options.size = cmp.Or(job.Size, options.size)
+	options.tint = cmp.Or(job.Tint, options.tint)
+	options.width = cmp.Or(job.Width, options.width)
+	options.height = cmp.Or(job.Height, options.height)
+	options.dir, options.most = job.Out, most
+
+	// Draw them.
+	var pictures []devtools.Picture
+	_, err := render(ctx, &printer{current: Version}, options, func(drawn renderOutput, result *studio.ShotResult) {
+		pictures = append(pictures, devtools.Picture{
+			File: drawn.file, Subject: drawn.subject, Missing: result.GetMissing(), Error: result.GetError(),
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return pictures, nil
 }
 
 // toolServer is a session that takes a player's input from the tools.

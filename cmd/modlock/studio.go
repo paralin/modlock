@@ -103,11 +103,11 @@ func serveStudio(ctx context.Context, listener net.Listener, handler http.Handle
 // Deadlock install is found. The archive opens once per process.
 var stockFiles = sync.OnceValue(func() func(name string) ([]byte, error) {
 	// Find the install and open its archive.
-	dir, err := deadlockDir()
+	dir, err := citadelDir()
 	if err != nil {
 		return nil
 	}
-	archive, err := vpk.OpenArchive(filepath.Join(dir, "game", "citadel", "pak01_dir.vpk"))
+	archive, err := vpk.OpenArchive(filepath.Join(dir, "pak01_dir.vpk"))
 	if err != nil {
 		return nil
 	}
@@ -125,4 +125,13 @@ func deadlockDir() (string, error) {
 		return "", err
 	}
 	return steam.Deadlock()
+}
+
+// citadelDir returns the installed game's directory of archives.
+func citadelDir() (string, error) {
+	dir, err := deadlockDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "game", "citadel"), nil
 }

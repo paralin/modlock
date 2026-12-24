@@ -215,46 +215,28 @@ func kv3Command() *cli.Command {
 			&cli.BoolFlag{Name: "blocks", Usage: "list the resource's blocks instead"},
 		},
 		Action: func(c *cli.Context) error {
-			// Read the input; bare KeyValues3 prints as it is.
+			// Read the input, and list its blocks when asked.
 			data, err := readInput(c)
 			if err != nil {
 				return err
 			}
-			value, err := kv3.Decode(data)
-			if err == nil {
-				return printJSON(value)
-			}
-
-			// List the blocks, or print the one asked for.
-			blocks, err := resource.Read(data)
-			if err != nil {
-				return err
-			}
 			if c.Bool("blocks") {
+				blocks, err := resource.Read(data)
+				if err != nil {
+					return err
+				}
 				for _, block := range blocks {
 					fmt.Printf("%s %8d\n", block.Tag, len(block.Data))
 				}
 				return nil
 			}
-			if tag := c.String("block"); tag != "" {
-				data, ok := resource.Find(blocks, tag)
-				if !ok {
-					return errors.Errorf("the resource has no %s block; list them with --blocks", tag)
-				}
-				return printKV3(data)
+
+			// Print its data, or the block asked for.
+			value, err := kv3.DecodeResource(data, c.String("block"))
+			if err != nil {
+				return errors.Wrap(err, "list the blocks with --blocks")
 			}
-			for _, block := range blocks {
-				if block.Tag == "RED2" {
-					continue
-				}
-				if value, err := kv3.Decode(block.Data); err == nil {
-					return printJSON(value)
-				}
-			}
-			if data, ok := resource.Find(blocks, "RED2"); ok {
-				return printKV3(data)
-			}
-			return errors.New("no block of the resource holds KeyValues3; list them with --blocks")
+			return printJSON(value)
 		},
 	}
 }
@@ -388,15 +370,6 @@ func writeFile(path string, data []byte) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o644)
-}
-
-// printKV3 prints binary KeyValues3 as JSON.
-func printKV3(data []byte) error {
-	value, err := kv3.Decode(data)
-	if err != nil {
-		return err
-	}
-	return printJSON(value)
 }
 
 // printJSON prints value as indented JSON.
