@@ -592,9 +592,6 @@ export class Drawing {
       case 'label':
         this.labels.draw(held)
         break
-      case 'image':
-        panel.SetImage(content.path)
-        break
       case 'layout':
         // A loaded layout binds its named panels.
         this.panels.load(held, draw.routes)

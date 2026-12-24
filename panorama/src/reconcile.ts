@@ -115,7 +115,7 @@ export class Reconciler {
     const kept = old && this.keeps(old, part, parent) ? old : undefined
     if (old && !kept) this.dispose([old], 'delete')
     const held = kept ?? this.make(mod, part, up, parent)
-    const focusable = kept?.part.takesFocus
+    const was = kept?.part
     held.part = part
     held.node = node
     this.drawn.add(held)
@@ -133,13 +133,17 @@ export class Reconciler {
     }
 
     // Write what differs from the last draw.
-    if (part.takesFocus && !focusable) held.panel.SetAcceptsFocus?.(true)
+    if (part.takesFocus && !was?.takesFocus) held.panel.SetAcceptsFocus?.(true)
     for (const name of ['hittest', 'enabled', 'visible'] as const) {
       this.flag(held, name, part[name])
     }
     const { content } = part
     if (content.case === 'text' && held.panel.text !== content.text) {
       held.panel.text = content.text
+    }
+    if (content.case === 'image') {
+      const shown = was?.content.case === 'image' && was.content.path
+      if (shown !== content.path) held.panel.SetImage(content.path)
     }
     return [held, !kept]
   }

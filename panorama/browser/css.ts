@@ -79,6 +79,22 @@ const scalings: Record<string, string> = {
   none: 'auto',
 }
 
+/**
+ * easings names the CSS property that moves as a Panorama property eases,
+ * where the two names differ.
+ */
+const easings: Partial<Record<Prop, string>> = {
+  x: 'left',
+  y: 'top',
+  washColor: 'background-color',
+  brightness: 'filter',
+  saturation: 'filter',
+  contrast: 'filter',
+  blur: 'filter',
+  preTransformRotate2d: 'rotate',
+  clip: 'clip-path',
+}
+
 /** rows holds every row. */
 const rows = [
   ...same([
@@ -126,10 +142,10 @@ const rows = [
     rotate: read('preTransformRotate2d'),
   })),
   computed(['transitionProperty'], (read) => ({
-    'transition-property': read('transitionProperty').replace(
-      /pre-transform-rotate2d/g,
-      'rotate',
-    ),
+    'transition-property': read('transitionProperty')
+      .split(/,\s*/)
+      .map((name) => easings[camel(name) as Prop] ?? name)
+      .join(', '),
   })),
   written(['brightness', 'saturation', 'contrast', 'blur'], ['filter'], filter),
 
@@ -160,33 +176,11 @@ const rows = [
     margin,
   ),
 
-  // The image a panel shows, its tint and what is behind it. src and scaling
-  // are the page's own, from SetImage and CreatePanel.
-  written(
-    ['src', 'washColor'],
-    [
-      'background-image',
-      'background-blend-mode',
-      'background-color',
-      'mask-image',
-      'mask-size',
-    ],
-    image,
-  ),
-  computed(['scaling'], (read) => ({
-    'background-size':
-      read('scaling') && (scalings[read('scaling')] ?? 'contain'),
-  })),
-  // This shorthand clears the image, and the tint above writes the color, so
-  // the two have two writers.
-  computed(['backgroundColor'], (read) => ({
-    background:
-      read('backgroundColor') === 'none'
-        ? ''
-        : gradient(read('backgroundColor')),
-  })),
-  // This clears the mask that tints an image, a second writer of it.
-  computed(['clip'], (read) => clip(read('clip'))),
+  // The image a panel shows, its tint, what is behind it and what cuts it. src
+  // and scaling are the page's own, from SetImage and CreatePanel.
+  computed(['src', 'scaling', 'washColor', 'backgroundColor'], background),
+  computed(['src', 'washColor', 'clip'], mask),
+  computed(['clip'], (read) => ({ 'clip-path': inset(read('clip')) })),
 
   // A line of text and the size it shrinks to.
   computed(['fontFamily'], (read) => ({ 'font-family': read('fontFamily') })),
@@ -324,16 +318,13 @@ function offset(
     return
   }
 
-  // Any offset, even 0px, takes the panel out of the flow too.
+  // An offset takes the panel out of the flow too. One of zero moves nothing,
+  // but stays written, so the panel can ease away from it.
   css[name === 'x' ? 'left' : 'top'] = read(name)
-  if (read(name)) css.position = 'absolute'
-  else if (
-    !element.classList.contains('ignore-parent-flow') &&
-    !css.left &&
-    !css.top
-  ) {
-    css.position = ''
-  }
+  const moved = [read('x'), read('y')].some(
+    (value) => value !== '' && parseFloat(value) !== 0,
+  )
+  css.position = moved ? 'absolute' : ''
 }
 
 // Panorama resolves a percentage in margin-top or margin-bottom against the
@@ -472,60 +463,88 @@ function verticalMarginBasis(element: HTMLElement): number | null {
   )
 }
 
-/**
- * image draws the image a panel shows, multiplied by its wash color, as
- * Panorama tints one, and keeps the image's own transparency. A panel with no
- * image, or whose color is none, draws as it is.
- */
-function image(
-  element: HTMLElement,
-  read: Read<'src' | 'washColor'>,
-  name: 'src' | 'washColor',
-): void {
-  // Show the image, then take the tint only where there is one to tint.
-  const { style } = element
-  const src = read('src')
-  if (name === 'src') {
-    style.backgroundImage = src ? `url(${JSON.stringify(src)})` : ''
-  }
-  const color = read('washColor') === 'none' ? '' : read('washColor')
-  const tinted = color ? style.backgroundImage : ''
-
-  // The color stands in for the background, so take it away with the tint.
-  if (tinted || style.backgroundBlendMode) style.backgroundColor = color
-  style.backgroundBlendMode = tinted ? 'multiply' : ''
-  style.maskImage = tinted
-  style.maskSize = tinted ? '100% 100%' : ''
+/** tint returns the color an image is tinted, or '' for none to tint. */
+function tint(read: Read<'src' | 'washColor'>): string {
+  const color = read('washColor')
+  return read('src') && color !== 'none' ? color : ''
 }
 
 /**
- * clip returns the CSS that draws an element inside the game's clip shape:
- * rect( top, right, bottom, left ), each a percent from the top or left edge,
- * as an inset, or radial( x y, start, sweep ) as a conic mask sweeping
- * clockwise from start. Any other value clears both.
+ * background returns the CSS that draws a panel's image over its color or
+ * gradient. A tint multiplies the image, as Panorama's does, and stands in for
+ * the panel's color while it does.
  */
-function clip(value: string): Record<'clip-path' | 'mask-image', string> {
-  // Read the shape's numbers in order, whatever their units.
-  const shape = /^\s*(rect|radial)\(/.exec(value)?.[1]
-  const numbers = (value.match(/-?[\d.]+/g) ?? []).map(Number)
-  if (numbers.length !== 4) return { 'clip-path': '', 'mask-image': '' }
-  if (shape === 'rect') {
-    const [top = 0, right = 100, bottom = 100, left = 0] = numbers
-    return {
-      'clip-path': `inset(${top}% ${100 - right}% ${100 - bottom}% ${left}%)`,
-      'mask-image': '',
-    }
-  }
-
-  // Show the slice from start through sweep, clockwise from the top.
-  const [x = 50, y = 50, start = 0, sweep = 0] = numbers
+function background(
+  read: Read<'src' | 'scaling' | 'washColor' | 'backgroundColor'>,
+): Record<
+  | 'background-image'
+  | 'background-size'
+  | 'background-color'
+  | 'background-blend-mode',
+  string
+> {
+  // Without a tint the panel's color or gradient lies behind the image.
+  const src = read('src')
+  const scaling = read('scaling')
+  const behind =
+    read('backgroundColor') === 'none' ? '' : gradient(read('backgroundColor'))
+  const drawn = behind.includes('-gradient(')
+  const tinted = tint(read)
   return {
-    'clip-path': '',
-    'mask-image':
-      shape === 'radial'
-        ? `conic-gradient(from ${start}deg at ${x}% ${y}%, #000 ${sweep}deg, transparent 0)`
-        : '',
+    'background-image': [
+      src && `url(${JSON.stringify(src)})`,
+      drawn && !tinted ? behind : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+    'background-size': scaling && (scalings[scaling] ?? 'contain'),
+    'background-color': tinted || (drawn ? '' : behind),
+    'background-blend-mode': tinted && 'multiply',
   }
+}
+
+/**
+ * mask returns the CSS that cuts a panel to its shape: a tinted image to the
+ * image's own transparency, a radial clip to its slice, and one with both to
+ * where they meet.
+ */
+function mask(
+  read: Read<'src' | 'washColor' | 'clip'>,
+): Record<'mask-image' | 'mask-size' | 'mask-composite', string> {
+  const shape = tint(read) && `url(${JSON.stringify(read('src'))})`
+  const cut = slice(read('clip'))
+  return {
+    'mask-image': [shape, cut].filter(Boolean).join(', '),
+    'mask-size': shape && '100% 100%',
+    'mask-composite': shape && cut && 'intersect',
+  }
+}
+
+/** clipOf reads a clip's four numbers, whatever their units, or none. */
+function clipOf(value: string, shape: 'rect' | 'radial'): number[] {
+  if (!new RegExp(`^\\s*${shape}\\(`).test(value)) return []
+  const numbers = (value.match(/-?[\d.]+/g) ?? []).map(Number)
+  return numbers.length === 4 ? numbers : []
+}
+
+/**
+ * inset returns the CSS clip-path of the game's rect( top, right, bottom,
+ * left ), each a percent from the top or left edge, or '' for another clip.
+ */
+function inset(value: string): string {
+  const [top, right = 100, bottom = 100, left] = clipOf(value, 'rect')
+  if (top === undefined) return ''
+  return `inset(${top}% ${100 - right}% ${100 - bottom}% ${left}%)`
+}
+
+/**
+ * slice returns the CSS mask of the game's radial( x y, start, sweep ), which
+ * shows the slice that sweeps clockwise from start, or '' for another clip.
+ */
+function slice(value: string): string {
+  const [x, y, start, sweep] = clipOf(value, 'radial')
+  if (x === undefined) return ''
+  return `conic-gradient(from ${start}deg at ${x}% ${y}%, #000 ${sweep}deg, transparent 0)`
 }
 
 /** TextName is a property that sets a line of text's size. */
@@ -647,7 +666,7 @@ export function shrink(element: HTMLElement): void {
     // Start from the declared size; a label that left shrink stops there.
     shrinking.delete(element)
     element.style.fontSize = authoredOn(element, 'fontSize')
-    element.style.lineHeight = ''
+    element.style.lineHeight = authoredOn(element, 'lineHeight')
     if (!element.classList.contains('shrink')) {
       fitted.delete(element)
       resized.unobserve(element)

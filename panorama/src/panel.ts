@@ -75,6 +75,11 @@ export interface Panel
     overrideExisting: boolean,
     partial: boolean,
   ): boolean
+  /**
+   * WhenLoaded runs run once the layout this panel loads has built its panels
+   * and run its scripts. A host whose BLoadLayout returns after that lacks it.
+   */
+  WhenLoaded?(run: () => void): void
   SetDialogVariable(name: string, value: string): void
   /** AddOption, SetSelected and GetSelected hold a dropdown's options. */
   AddOption(option: Panel): void

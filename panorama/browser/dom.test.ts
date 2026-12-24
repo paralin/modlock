@@ -1,6 +1,8 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, expect, test } from 'bun:test'
 
+import { Screen } from '../../src/wasm/ui/ui.pb.js'
+import { createDrawing } from '../src/draw.js'
 import { kebab } from '../src/props.js'
 import type { DomPanel } from './dom.js'
 
@@ -8,7 +10,7 @@ import type { DomPanel } from './dom.js'
 // keeps state for the page, such as its Escape listener, so this is the one
 // test file that registers a page and imports it. happy-dom has no
 // FontFaceSet; its fonts are always ready.
-GlobalRegistrator.register()
+GlobalRegistrator.register({ url: 'http://localhost/' })
 afterAll(() => GlobalRegistrator.unregister())
 Object.defineProperty(document, 'fonts', {
   value: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
@@ -16,6 +18,7 @@ Object.defineProperty(document, 'fonts', {
 
 const { DomPanel: Panel, domPanorama } = await import('./dom.js')
 const { ownedProperties } = await import('./css.js')
+const { inputOf } = await import('./inputs.js')
 
 /** Handler is a panel's oncontextmenu. */
 type Handler = (...args: unknown[]) => boolean | void
@@ -354,25 +357,9 @@ test('a child already in place is not moved', () => {
   observer.disconnect()
 })
 
-/**
- * twoWriters are the CSS properties that two rows still write, so the later
- * write undoes the earlier.
- */
-const twoWriters = [
-  'background-image',
-  'background-size',
-  'background-color',
-  'mask-image',
-]
-
 test('one row writes each CSS property', () => {
-  // The background shorthand resets the properties that spell it out.
-  const parts = ['background-image', 'background-size', 'background-color']
-  const owned = ownedProperties()
-    .flat()
-    .flatMap((name) => (name === 'background' ? parts : [name]))
-  const twice = owned.filter((name, at) => owned.indexOf(name) !== at)
-  expect(new Set(twice)).toEqual(new Set(twoWriters))
+  const owned = ownedProperties().flat()
+  expect(owned.filter((name, at) => owned.indexOf(name) !== at)).toEqual([])
 })
 
 test("no code but css.ts writes a panel's CSS that a row owns", async () => {
@@ -409,6 +396,166 @@ test('a wash color tints the image and keeps its shape', () => {
   image.style.washColor = 'none'
   expect([style.maskImage, style.backgroundColor]).toEqual(['', ''])
   expect(style.backgroundImage).toContain('star.png')
+})
+
+/** styled returns a new panel's element with each Panorama style written. */
+function styled(type: string, styles: Record<string, string>) {
+  const panel = new Panel(type, 'panel')
+  panel.applyStyle(styles)
+  return { panel, css: panel.element.style }
+}
+
+test('a radial clip and a tint both cut an image, whichever comes last', () => {
+  // A cooldown sweeps over a tinted icon.
+  const clip = 'radial( 50% 50%, 0deg, 90deg )'
+  const { panel, css } = styled('Image', { clip, washColor: '#6dffc0' })
+  panel.SetImage('/images/star.png')
+  expect(css.maskImage).toContain('star.png')
+  expect(css.maskImage).toContain('conic-gradient')
+  expect(css.getPropertyValue('mask-composite')).toBe('intersect')
+
+  // Another icon keeps the sweep, and so does an icon without its tint.
+  panel.SetImage('/images/moon.png')
+  expect(css.maskImage).toContain('moon.png')
+  expect(css.maskImage).toContain('conic-gradient')
+  panel.style.washColor = 'none'
+  expect(css.maskImage).toStartWith('conic-gradient')
+  expect(css.getPropertyValue('mask-composite')).toBe('')
+})
+
+test('a transition names the CSS property that moves', () => {
+  const { css } = styled('Panel', {
+    transitionProperty:
+      'x, y, wash-color, brightness, blur, pre-transform-rotate2d, opacity',
+  })
+  expect(css.transitionProperty).toBe(
+    'left, top, background-color, filter, filter, rotate, opacity',
+  )
+})
+
+test('an image shows over its color or gradient, whichever comes last', () => {
+  // A color set after the image leaves the image there.
+  const { panel, css } = styled('Image', {})
+  panel.SetImage('/images/star.png')
+  panel.style.backgroundColor = '#112233'
+  expect(css.backgroundImage).toContain('star.png')
+  expect(css.backgroundColor).toBe('#112233')
+
+  // A gradient lies behind it.
+  panel.style.backgroundColor =
+    'gradient( linear, 0% 0%, 0% 100%, from( #000000 ), to( #ffffff ) )'
+  expect(css.backgroundImage).toMatch(/^url\(.*star\.png.*\), linear-gradient/)
+  expect(css.backgroundColor).toBe('')
+})
+
+test('a panel at rest takes its place in the flow again', () => {
+  // The renderer gives a dropped offset its resting value, 0px.
+  const { panel, css } = styled('Panel', { x: '40px', y: '0px' })
+  expect(css.position).toBe('absolute')
+  panel.style.x = '0px'
+  expect(css.position).toBe('')
+
+  // The offset stays written, so the panel eases from one place to the other.
+  expect([css.left, css.top]).toEqual(['0px', '0px'])
+})
+
+test("a binding reaches a layout's panels once its scripts have run", async () => {
+  // Serve a layout whose script builds the panel that the binding names.
+  const files: Record<string, string> = {
+    '/layout/arena/board.xml':
+      '<root><scripts>' +
+      '<include src="s2r://panorama/scripts/arena/board.vjs" />' +
+      '</scripts><Panel /></root>',
+    '/scripts/arena/board.js':
+      "$.CreatePanel('Label', $.GetContextPanel(), 'title').text = 'Board'",
+  }
+  const { fetch } = globalThis
+  const asked: string[] = []
+  globalThis.fetch = ((path: string) => {
+    asked.push(path)
+    return Promise.resolve(new Response(files[path] ?? ''))
+  }) as unknown as typeof fetch
+  const logged: string[] = []
+  const panorama = { ...domPanorama, Msg: (line: string) => logged.push(line) }
+
+  // Draw once. The layout has no panels yet, and nothing says one is missing.
+  const root = new Panel('Panel', 'root')
+  document.body.append(root.element)
+  const layouts = { url: () => '/layout/arena/board.xml', addon: () => null }
+  const drawing = createDrawing(panorama, root, () => {}, {
+    ...layouts,
+    unloaded() {},
+  })
+  drawing.draw(
+    Screen.fromJson({
+      trees: [
+        {
+          mod: 'arena',
+          nodes: [
+            { id: '', children: ['board'] },
+            {
+              id: 'board',
+              kind: 'KIND_LAYOUT',
+              layout: 'board.xml',
+              bindings: [{ panel: 'title', text: 'Round 2' }],
+            },
+          ],
+        },
+      ],
+    }),
+  )
+  try {
+    // The page fetches the layout, then its script, and binds without a draw.
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+    await new Promise((done) => setTimeout(done, 0))
+    const title = root.FindChildTraverse('title')
+    expect(asked).toHaveLength(2)
+    expect(title?.text).toBe('Round 2')
+    expect(logged).toEqual([])
+  } finally {
+    globalThis.fetch = fetch
+  }
+})
+
+test("a bound press sends its action, and a list's window its focus", () => {
+  const press = { mod: 'arena', node: 'board', action: 'buy', payload: '' }
+  expect(inputOf({ case: 'action', value: press })).toEqual({
+    body: { case: 'press', value: press },
+  })
+  const rows = { node: 'rows', first: 3, count: 20, focus: 'ada' }
+  expect(inputOf({ case: 'window', value: { mod: 'arena', ...rows } })).toEqual(
+    {
+      body: {
+        case: 'window',
+        value: { mod: 'arena', event: { player: 0, ...rows } },
+      },
+    },
+  )
+})
+
+test('a label that shrinks to fit keeps its line height', async () => {
+  // The page fits the label a frame after it is drawn.
+  const { css } = styled('Label', {
+    fontSize: '20px',
+    lineHeight: '30px',
+    textOverflow: 'shrink',
+  })
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+  expect([css.fontSize, css.lineHeight]).toEqual(['20px', '30px'])
+})
+
+test('a panel gets its color back when its tint goes', () => {
+  // The tint stands in for the color while there is one.
+  const { panel, css } = styled('Image', { backgroundColor: '#112233' })
+  panel.SetImage('/images/star.png')
+  panel.style.washColor = '#6dffc0'
+  expect(css.backgroundColor).toBe('#6dffc0')
+
+  // Taking the tint away shows the color again.
+  panel.style.washColor = 'none'
+  expect(css.backgroundColor).toBe('#112233')
+  expect(css.backgroundBlendMode).toBe('')
 })
 
 test('a callback for the next frame waits for a paint', async () => {

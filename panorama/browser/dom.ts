@@ -168,6 +168,10 @@ export class DomPanel implements Panel {
     readonly snippets: ReadonlyMap<string, Element>
     readonly scope: LayoutScope
   }
+  /** loaded is true once that layout's scripts have run. */
+  private loaded = false
+  /** waiting holds what WhenLoaded runs then. */
+  private readonly waiting: (() => void)[] = []
 
   constructor(
     readonly paneltype: string,
@@ -811,6 +815,7 @@ export class DomPanel implements Panel {
     const path = layoutPath(url)
     if (!path) return false
     this.layoutfile = layoutFile(path)
+    this.loaded = false
     void fetchOnce(path, (text) =>
       new DOMParser().parseFromString(text, 'text/xml'),
     )
@@ -834,6 +839,12 @@ export class DomPanel implements Panel {
       })
       .catch((error: unknown) => console.debug(`layout ${url}:`, error))
     return true
+  }
+
+  /** WhenLoaded runs run once the layout's scripts have run, or now if they have. */
+  WhenLoaded(run: () => void): void {
+    if (this.loaded) run()
+    else this.waiting.push(run)
   }
 
   /**
@@ -966,20 +977,24 @@ export class DomPanel implements Panel {
       .flatMap((scripts) => [...scripts.children])
       .map((include) => scriptPath(include.getAttribute('src') ?? '', build))
     const $ = DomPanel.layoutContext?.(this)
+    const run = (sources: readonly string[]) => {
+      if (!this.valid) return
+      scope.ready(runScripts(sources, $))
+      this.loaded = true
+      for (const each of this.waiting.splice(0)) each()
+    }
     if (paths.some((path) => path === '')) {
       console.debug(`layout ${url}: a script the page cannot load`)
-      scope.ready(runScripts([], $))
+      run([])
       return
     }
 
     // Run them once all have loaded, and bind the events in their scope.
     void Promise.all(paths.map((path) => fetchOnce(path, (text) => text)))
-      .then((sources) => {
-        if (this.valid) scope.ready(runScripts(sources, $))
-      })
+      .then(run)
       .catch((error: unknown) => {
         console.debug(`layout ${url}:`, error)
-        scope.ready(runScripts([], $))
+        run([])
       })
   }
 

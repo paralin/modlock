@@ -3,9 +3,10 @@
 // and sends its presses and chat commands back as that player's input.
 
 import { type Built, Input, Preview, type Stopped } from '../../cli/cli.pb.js'
-import type { DrawingReport, Layouts } from '../src/draw.js'
+import type { Layouts } from '../src/draw.js'
 import { readAction } from '../src/gen/reports.js'
 import { onCommand } from './dom.js'
+import { inputOf } from './inputs.js'
 import { Stage } from './stage.js'
 
 /** View is what the page shows, derived from modlock dev's latest state. */
@@ -75,29 +76,6 @@ const screen = new Stage(stage, (report) => send(inputOf(report)), layouts)
 const fit = () => screen.fit(innerWidth, innerHeight - 36)
 addEventListener('resize', fit)
 fit()
-
-/** inputOf returns the player's input that report is. */
-function inputOf(report: DrawingReport): Input {
-  switch (report.case) {
-    case 'press':
-    case 'action': {
-      // The mod hears only the node, not the action a layout binds to it.
-      const { mod, node } = report.value
-      return { body: { case: 'press', value: { mod, node } } }
-    }
-    case 'input': {
-      const { mod, node, value } = report.value
-      const event = { player: 0, node, value }
-      return { body: { case: 'change', value: { mod, event } } }
-    }
-    case 'window': {
-      // The mod does not hear which row has the focus.
-      const { mod, node, first, count } = report.value
-      const event = { player: 0, node, first, count }
-      return { body: { case: 'window', value: { mod, event } } }
-    }
-  }
-}
 
 // A layout's press reaches the mods as the player's, with its action and
 // payload. Any other command a layout's script dispatches reaches them as a

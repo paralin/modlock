@@ -53,6 +53,8 @@ export class LayoutBindings {
   private readonly listened = new WeakSet<Panel>()
   /** missing holds each name already logged as not in the layout. */
   private readonly missing = new Set<string>()
+  /** loading is true until a layout that loads later has its panels. */
+  private loading: boolean
 
   /** label names the layout in a log line, such as "arena shop.xml". */
   constructor(
@@ -60,7 +62,13 @@ export class LayoutBindings {
     private readonly layout: Panel,
     private readonly label: string,
     private readonly port: BindingPort,
-  ) {}
+  ) {
+    this.loading = layout.WhenLoaded !== undefined
+    layout.WhenLoaded?.(() => {
+      this.loading = false
+      this.settle()
+    })
+  }
 
   /** draw takes the mod's bindings and applies each to the panel it found. */
   draw(bindings: readonly Binding[]): void {
@@ -88,6 +96,10 @@ export class LayoutBindings {
    * and binds them all again, since the script built its panels anew.
    */
   settle(): void {
+    // Wait for a layout that is still loading, which settles once it has.
+    if (this.loading) return
+
+    // Find what is new or was deleted, then apply each binding.
     const rebuilt = [...this.bound.values()].some(
       ({ panel }) => panel !== null && !panel.IsValid(),
     )
