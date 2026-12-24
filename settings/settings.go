@@ -89,17 +89,23 @@ func Default(setting *settingspb.Setting) string {
 
 // Validate checks the settings manifest declares.
 func Validate(manifest *wasm.Manifest) error {
+	// Bound how many there are.
 	settings := manifest.GetSettings()
 	if len(settings) > limit {
 		return errors.Errorf("mod.json declares more than %d settings", limit)
 	}
-	for i, setting := range settings {
+
+	// Check each setting, and that no key is declared twice.
+	seen := make(map[string]bool, len(settings))
+	for _, setting := range settings {
 		if err := validate(setting); err != nil {
 			return err
 		}
-		if slices.ContainsFunc(settings[:i], func(s *settingspb.Setting) bool { return s.GetKey() == setting.GetKey() }) {
-			return errors.Errorf("mod.json declares setting %q twice", setting.GetKey())
+		key := setting.GetKey()
+		if seen[key] {
+			return errors.Errorf("mod.json declares setting %q twice", key)
 		}
+		seen[key] = true
 	}
 	return nil
 }
@@ -118,17 +124,8 @@ func validate(setting *settingspb.Setting) error {
 	// Check the values its kind allows.
 	switch setting.GetKind() {
 	case settingspb.Setting_KIND_CHOICE:
-		choices := setting.GetChoices()
-		if len(choices) == 0 || len(choices) > choiceLimit {
-			return errors.Errorf("setting %q lists 1 to %d choices", key, choiceLimit)
-		}
-		for i, choice := range choices {
-			if !valuePattern.MatchString(choice.GetValue()) || len(choice.GetLabel()) > labelLimit {
-				return errors.Errorf("setting %q choice %q must be a short word with a short label", key, choice.GetValue())
-			}
-			if slices.ContainsFunc(choices[:i], func(c *settingspb.SettingChoice) bool { return c.GetValue() == choice.GetValue() }) {
-				return errors.Errorf("setting %q lists choice %q twice", key, choice.GetValue())
-			}
+		if err := validateChoices(key, setting.GetChoices()); err != nil {
+			return err
 		}
 	case settingspb.Setting_KIND_SWITCH:
 	case settingspb.Setting_KIND_NUMBER:
@@ -144,6 +141,28 @@ func validate(setting *settingspb.Setting) error {
 		if _, ok := Canonical(setting, value); !ok {
 			return errors.Errorf("setting %q default %q is not one of its values", key, value)
 		}
+	}
+	return nil
+}
+
+// validateChoices checks the choices of the setting named key.
+func validateChoices(key string, choices []*settingspb.SettingChoice) error {
+	// Bound how many there are.
+	if len(choices) == 0 || len(choices) > choiceLimit {
+		return errors.Errorf("setting %q lists 1 to %d choices", key, choiceLimit)
+	}
+
+	// Check each choice, and that no value is listed twice.
+	seen := make(map[string]bool, len(choices))
+	for _, choice := range choices {
+		value := choice.GetValue()
+		if !valuePattern.MatchString(value) || len(choice.GetLabel()) > labelLimit {
+			return errors.Errorf("setting %q choice %q must be a short word with a short label", key, value)
+		}
+		if seen[value] {
+			return errors.Errorf("setting %q lists choice %q twice", key, value)
+		}
+		seen[value] = true
 	}
 	return nil
 }
