@@ -6,28 +6,6 @@ import (
 	"github.com/pkg/errors"
 )
 
-// The section ids the fit rewrites.
-const (
-	// sectionCustom holds named data, such as debug names.
-	sectionCustom = 0
-	// sectionType lists the function types.
-	sectionType = 1
-	// sectionImport lists the imports.
-	sectionImport = 2
-	// sectionFunction lists each defined function's type.
-	sectionFunction = 3
-	// sectionGlobal lists the defined globals.
-	sectionGlobal = 6
-	// sectionExport lists the exports.
-	sectionExport = 7
-	// sectionStart names the start function.
-	sectionStart = 8
-	// sectionElement lists the table element segments.
-	sectionElement = 9
-	// sectionCode holds the function bodies.
-	sectionCode = 10
-)
-
 // module carries what the fit learns from each section to the sections after
 // it. A module's sections come in a fixed order, so every fact is known by
 // the time a later section needs it.
@@ -70,10 +48,12 @@ func (m *module) rewrite(s section) ([]byte, bool, error) {
 	case sectionCustom:
 		// Remap function debug names to the fitted indices so wasm-opt -g
 		// preserves accurate names for symbol sidecar extraction.
-		if r.name() == "name" {
-			return m.rewriteNameSection(r)
+		names, ok := s.names()
+		if !ok {
+			return s.payload, true, nil
 		}
-		return s.payload, true, nil
+		payload, keep := m.nameSection(names)
+		return payload, keep, nil
 	case sectionType:
 		out = m.typeSection(r)
 	case sectionImport:

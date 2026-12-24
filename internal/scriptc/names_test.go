@@ -16,7 +16,7 @@ func TestExtractNamesStripsNameSection(t *testing.T) {
 	payload = appendU32(payload, uint32(len(sub)))
 	payload = append(payload, sub...)
 
-	mod := append([]byte(nil), wasmMagic...)
+	mod := append([]byte(nil), header...)
 	mod = append(mod, sectionCustom)
 	mod = appendU32(mod, uint32(len(payload)))
 	mod = append(mod, payload...)
@@ -28,8 +28,8 @@ func TestExtractNamesStripsNameSection(t *testing.T) {
 	if names[0] != "host_call" || names[42] != "Game_frame" || len(names) != 2 {
 		t.Fatalf("unexpected names: %v", names)
 	}
-	if len(stripped) != len(wasmMagic) {
-		t.Fatalf("stripped len = %d, want %d", len(stripped), len(wasmMagic))
+	if len(stripped) != len(header) {
+		t.Fatalf("stripped len = %d, want %d", len(stripped), len(header))
 	}
 }
 

@@ -66,33 +66,14 @@ func Profile(entry string) []byte {
 	return fmt.Appendf(nil, profile, quoted)
 }
 
-// header opens every WebAssembly binary: the magic bytes and version 1.
-var header = []byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00}
-
-// section is one section of a module.
-type section struct {
-	// id identifies the section's kind.
-	id byte
-	// payload holds the section's contents.
-	payload []byte
-}
-
 // Fit returns wasm, a module scriptc built with the profile's InitExport and
 // EventExport, rewritten to import only from modlock and WASI and to export
 // memory, _initialize and modlock_event.
 func Fit(wasm []byte) ([]byte, error) {
 	// Split the module into its sections.
-	if !bytes.HasPrefix(wasm, header) {
-		return nil, errors.New("the module is not WebAssembly version 1")
-	}
-	r := &reader{data: wasm, pos: len(header)}
-	var sections []section
-	for !r.done() {
-		id := r.byte()
-		sections = append(sections, section{id: id, payload: r.bytes(int(r.u32()))})
-	}
-	if r.err != nil {
-		return nil, errors.Wrap(r.err, "read the module")
+	sections, err := readSections(wasm)
+	if err != nil {
+		return nil, err
 	}
 
 	// Rewrite each section in order; each one learns what later ones need.
@@ -117,10 +98,4 @@ func Fit(wasm []byte) ([]byte, error) {
 		return nil, errors.New("the module has no code")
 	}
 	return out, nil
-}
-
-// appendSection appends a section with its id and size.
-func appendSection(out []byte, id byte, payload []byte) []byte {
-	out = appendU32(append(out, id), uint32(len(payload)))
-	return append(out, payload...)
 }

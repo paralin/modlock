@@ -13,50 +13,48 @@ func rewriteExpr(r *reader, out []byte, function func(uint32) uint32) []byte {
 		start := r.pos
 		op := r.byte()
 		switch {
-		case op == 0x10 || op == 0x12 || op == 0xd2: // call, return_call, ref.func
+		case op == opCall || op == opReturnCall || op == opRefFunc:
 			// The linker may pad an index, so copy only the bytes before it.
 			at := r.pos
 			index := r.u32()
 			out = append(out, r.data[start:at]...)
 			out = appendU32(out, function(index))
 			continue
-		case op == 0x02 || op == 0x03 || op == 0x04: // block, loop, if
+		case op == opBlock || op == opLoop || op == opIf:
 			depth++
 			r.blockType()
-		case op == 0x0b: // end
+		case op == opEnd:
 			if depth == 0 {
 				return append(out, r.data[start:r.pos]...)
 			}
 			depth--
-		case op == 0x0c || op == 0x0d || op == 0x20 || op == 0x21 || op == 0x22 ||
-			op == 0x23 || op == 0x24 || op == 0x25 || op == 0x26 || op == 0x3f ||
-			op == 0x40 || op == 0xd0:
-			// br, br_if, local and global access, table.get and table.set,
-			// memory.size, memory.grow and ref.null take one index.
+		case op == opBr || op == opBrIf || op == opRefNull || op >= opLocalGet && op <= opTableSet ||
+			op == opMemorySize || op == opMemoryGrow:
+			// These take one index: a label, a type, a local, a global, a
+			// table or a memory.
 			r.u32()
-		case op == 0x0e: // br_table
+		case op == opBrTable:
 			for range r.u32() + 1 {
 				r.u32()
 			}
-		case op == 0x11 || op == 0x13: // call_indirect, return_call_indirect
+		case op == opCallIndirect || op == opReturnCallIndirect:
 			r.u32()
 			r.u32()
-		case op == 0x1c: // select with types
+		case op == opSelectTyped:
 			r.bytes(int(r.u32()))
-		case op >= 0x28 && op <= 0x3e: // loads and stores
+		case op >= opI32Load && op <= opI64Store32:
 			r.memarg()
-		case op == 0x41 || op == 0x42: // i32.const, i64.const
+		case op == opI32Const || op == opI64Const:
 			r.sleb()
-		case op == 0x43: // f32.const
+		case op == opF32Const:
 			r.bytes(4)
-		case op == 0x44: // f64.const
+		case op == opF64Const:
 			r.bytes(8)
-		case op == 0xfc:
+		case op == opPrefix:
 			r.prefixed()
-		case op <= 0x01 || op == 0x05 || op == 0x0f || op == 0x1a || op == 0x1b ||
-			(op >= 0x45 && op <= 0xc4) || op == 0xd1:
-			// unreachable, nop, else, return, drop, select, the numeric
-			// instructions and ref.is_null take no immediates.
+		case op == opUnreachable || op == opNop || op == opElse || op == opReturn || op == opDrop || op == opSelect ||
+			op == opRefIsNull || op >= opI32Eqz && op <= opI64Extend32S:
+			// These take no immediates.
 		default:
 			r.fail(errors.Errorf("the module uses instruction 0x%02x, which the fit does not decode", op))
 		}
@@ -68,7 +66,7 @@ func rewriteExpr(r *reader, out []byte, function func(uint32) uint32) []byte {
 
 // blockType skips a block's type: empty, one value type, or a type index.
 func (r *reader) blockType() {
-	if b := r.peek(); b == 0x40 || (b >= 0x6f && b <= 0x7f) {
+	if b := r.peek(); b == blockVoid || (b >= 0x6f && b <= 0x7f) {
 		r.byte()
 		return
 	}
@@ -83,7 +81,7 @@ func (r *reader) memarg() {
 	r.u32()
 }
 
-// prefixed skips the immediates of an instruction under the 0xfc prefix:
+// prefixed skips the immediates of an instruction under opPrefix:
 // saturating truncation, bulk memory and table operations.
 func (r *reader) prefixed() {
 	switch op := r.u32(); {

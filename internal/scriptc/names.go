@@ -2,118 +2,94 @@ package scriptc
 
 import (
 	"bytes"
-	"sort"
-
-	"github.com/pkg/errors"
+	"cmp"
+	"slices"
 )
 
-// nameSubFunction is the WebAssembly "name" custom section subsection id for
-// function names.
+// nameSubFunction is the id of the name section's subsection that names the
+// functions.
 const nameSubFunction = 1
 
-// wasmMagic is the 8-byte WebAssembly binary preamble and version 1 header.
-var wasmMagic = []byte{0x00, 'a', 's', 'm', 1, 0, 0, 0}
-
-// rewriteNameSection remaps the function-name subsection of a "name" custom
-// section through m.function, dropping removed imports and other subsections
-// whose indices would be stale.
-func (m *module) rewriteNameSection(r *reader) ([]byte, bool, error) {
-	// Collect remapped function names from subsection 1.
+// nameSection returns a name section that names each function r names by its
+// index after the fit, or false when r names none. It leaves out the panic
+// import, which the fit removes, and the other subsections, whose indices the
+// fit would leave stale.
+func (m *module) nameSection(r *reader) ([]byte, bool) {
+	// Map each named function to its new index.
 	type entry struct {
 		index uint32
 		name  string
 	}
 	var entries []entry
-	walkFunctionNames(r, func(oldIdx uint32, name string) {
-		if m.hasPanic && oldIdx == m.panic {
-			return
+	walkFunctionNames(r, func(index uint32, name string) {
+		if !m.hasPanic || index != m.panic {
+			entries = append(entries, entry{index: m.function(index), name: name})
 		}
-		entries = append(entries, entry{index: m.function(oldIdx), name: name})
 	})
 	if len(entries) == 0 {
-		return nil, false, nil
+		return nil, false
 	}
 
-	// Sort by remapped index and encode a valid "name" custom section.
-	sort.Slice(entries, func(i, j int) bool { return entries[i].index < entries[j].index })
-	var subBuf []byte
-	subBuf = appendU32(subBuf, uint32(len(entries)))
+	// Name them in index order, as the format requires.
+	slices.SortFunc(entries, func(a, b entry) int { return cmp.Compare(a.index, b.index) })
+	names := appendU32(nil, uint32(len(entries)))
 	for _, e := range entries {
-		subBuf = appendU32(subBuf, e.index)
-		subBuf = appendName(subBuf, e.name)
+		names = appendName(appendU32(names, e.index), e.name)
 	}
-	out := appendName(nil, "name")
-	out = append(out, nameSubFunction)
-	out = appendU32(out, uint32(len(subBuf)))
-	out = append(out, subBuf...)
-	return out, true, nil
+
+	// Hold the names in the section's only subsection.
+	out := append(appendName(nil, "name"), nameSubFunction)
+	return append(appendU32(out, uint32(len(names))), names...), true
 }
 
-// ExtractNames reads the function-name map from wasm's "name" custom section
-// and returns both the map and a copy of wasm with every "name" custom section
-// stripped so shipped modules stay small.
+// ExtractNames returns the name of each function wasm names, by its index, and
+// a copy of wasm without its name sections, so a shipped module stays small.
 func ExtractNames(wasm []byte) (map[uint32]string, []byte, error) {
-	// Verify the WebAssembly header.
-	if len(wasm) < len(wasmMagic) || !bytes.Equal(wasm[:len(wasmMagic)], wasmMagic) {
-		return nil, nil, errors.New("not a WebAssembly module")
+	// Split the module into its sections.
+	sections, err := readSections(wasm)
+	if err != nil {
+		return nil, nil, err
 	}
 
-	// Walk sections, extracting function names and copying everything else.
-	r := &reader{data: wasm[len(wasmMagic):]}
-	out := append([]byte(nil), wasmMagic...)
+	// Read each name section and copy the others.
 	names := map[uint32]string{}
-	for !r.done() && r.err == nil {
-		id := r.byte()
-		size := int(r.u32())
-		payload := r.bytes(size)
-		if r.err != nil {
-			break
+	out := bytes.Clone(header)
+	for _, s := range sections {
+		if r, ok := s.names(); ok {
+			walkFunctionNames(r, func(index uint32, name string) { names[index] = name })
+			continue
 		}
-		if id == sectionCustom {
-			cr := &reader{data: payload}
-			if cr.name() == "name" && cr.err == nil {
-				walkFunctionNames(cr, func(idx uint32, name string) {
-					names[idx] = name
-				})
-				continue
-			}
-		}
-		out = append(out, id)
-		out = appendU32(out, uint32(len(payload)))
-		out = append(out, payload...)
-	}
-	if r.err != nil {
-		return nil, nil, r.err
+		out = appendSection(out, s.id, s.payload)
 	}
 	return names, out, nil
 }
 
-// walkFunctionNames decodes every complete (index, name) entry from
-// subsection 1 (function names) of a "name" custom section. Non-function
-// subsections are skipped; a truncated subsection or entry stops the walk.
-func walkFunctionNames(r *reader, yield func(index uint32, name string)) {
-	for !r.done() && r.err == nil {
-		subID := r.byte()
-		subLen := int(r.u32())
-		data := r.bytes(subLen)
+// walkFunctionNames calls visit with the index and name of each function the
+// name section's subsections in r name, skipping the other subsections. A
+// truncated subsection or entry ends the walk.
+func walkFunctionNames(r *reader, visit func(index uint32, name string)) {
+	for !r.done() {
+		// Take one subsection.
+		id := r.byte()
+		names := &reader{data: r.bytes(int(r.u32()))}
 		if r.err != nil {
 			return
 		}
-		if subID != nameSubFunction {
+		if id != nameSubFunction {
 			continue
 		}
-		sub := &reader{data: data}
-		count := sub.u32()
-		if sub.err != nil {
-			return
-		}
+
+		// Visit its entries.
+		count := names.u32()
 		for range count {
-			idx := sub.u32()
-			name := sub.name()
-			if sub.err != nil {
+			index, name := names.u32(), names.name()
+			if names.err != nil {
 				return
 			}
-			yield(idx, name)
+			visit(index, name)
+		}
+		if names.err != nil {
+			return
 		}
 	}
 }

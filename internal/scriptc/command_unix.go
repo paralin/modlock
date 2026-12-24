@@ -9,24 +9,24 @@ import (
 	"syscall"
 )
 
-// stackSize is the target child stack limit in bytes (65520 KiB, matching
-// macOS hard limit while avoiding stack overflow on deeply nested ASTs).
+// stackSize is the stack the compiler runs with, in bytes, since it recurses
+// into deeply nested syntax: 65520 KiB, the most macOS lets a program ask for.
 const stackSize uint64 = 65520 << 10
 
-// Command builds an exec.Cmd for the scriptc compiler, raising the child
-// process soft stack limit when the host hard limit permits it.
+// Command returns the command that runs the scriptc compiler with args, on a
+// stack of stackSize when the hard limit allows one.
 func Command(ctx context.Context, compiler string, args ...string) *exec.Cmd {
+	// Run it as it is when its stack is large enough or cannot grow.
 	var limit syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_STACK, &limit); err != nil {
 		return exec.CommandContext(ctx, compiler, args...)
 	}
-	size := min(stackSize, uint64(limit.Max))
-	if size>>10 == 0 || size&^1023 <= uint64(limit.Cur) {
+	size := min(stackSize, uint64(limit.Max)) >> 10
+	if size == 0 || size<<10 <= uint64(limit.Cur) {
 		return exec.CommandContext(ctx, compiler, args...)
 	}
-	script := fmt.Sprintf("ulimit -S -s %d 2>/dev/null; exec \"$0\" \"$@\"", size>>10)
-	argv := make([]string, 0, len(args)+3)
-	argv = append(argv, "-c", script, compiler)
-	argv = append(argv, args...)
-	return exec.CommandContext(ctx, "/bin/sh", argv...)
+
+	// Raise the limit in a shell that the compiler then replaces.
+	script := fmt.Sprintf(`ulimit -S -s %d 2>/dev/null; exec "$0" "$@"`, size)
+	return exec.CommandContext(ctx, "/bin/sh", append([]string{"-c", script, compiler}, args...)...)
 }
