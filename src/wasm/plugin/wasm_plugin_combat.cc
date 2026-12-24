@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include <algorithm>
 #include <cstdint>
 #include <functional>

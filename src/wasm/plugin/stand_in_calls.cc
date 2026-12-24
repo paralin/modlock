@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/stand_in_calls.h"
 
 #include <utility>

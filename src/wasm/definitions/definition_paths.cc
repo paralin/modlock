@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/definitions/definition_paths.h"
 
 #include <algorithm>

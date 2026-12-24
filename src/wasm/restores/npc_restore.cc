@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/restores/npc_restore.h"
 
 #include <format>

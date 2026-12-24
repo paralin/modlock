@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/handoff_state.h"
 
 #include <format>

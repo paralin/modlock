@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/input/input.h"
 
 #include <algorithm>

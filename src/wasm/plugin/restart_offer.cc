@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/restart_offer.h"
 
 namespace modlock::wasm {

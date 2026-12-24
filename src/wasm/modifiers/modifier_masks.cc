@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/modifiers/modifier_masks.h"
 
 #include <cstddef>

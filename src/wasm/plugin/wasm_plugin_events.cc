@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include <chrono>
 #include <cstdint>
 #include <expected>

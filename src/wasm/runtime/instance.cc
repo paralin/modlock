@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/runtime/instance.h"
 
 #include <algorithm>

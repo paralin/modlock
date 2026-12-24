@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "modlock/wasm_host.h"
 
 #include <algorithm>

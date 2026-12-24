@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/game/match.h"
 
 #include <iostream>

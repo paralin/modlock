@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/world/visibility.h"
 
 #include "modlock/gameinterop/connection_tracker.h"

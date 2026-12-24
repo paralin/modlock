@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/build.h"
 
 #include <google/protobuf/json/json.h>

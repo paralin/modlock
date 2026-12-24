@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/runtime/stack_samples.h"
 
 #include <google/protobuf/json/json.h>

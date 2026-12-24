@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include <google/protobuf/text_format.h>
 
 #include <string_view>

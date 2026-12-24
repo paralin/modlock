@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/restores/hero_restore.h"
 
 #include <algorithm>

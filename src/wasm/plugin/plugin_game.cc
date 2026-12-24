@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/plugin_game.h"
 
 #include <algorithm>

@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/world/world.h"
 
 #include <array>

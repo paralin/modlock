@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include <array>
 #include <bit>
 #include <cstdint>

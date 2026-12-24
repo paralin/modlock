@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/plugin/service_calls.h"
 
 #include <utility>

@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include <array>
 #include <string_view>
 

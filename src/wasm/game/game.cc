@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/game/game.h"
 
 #include <ranges>

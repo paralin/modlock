@@ -1,5 +1,3 @@
-//go:build deps_only
-
 #include "wasm/restores/restores.h"
 
 #include <format>
