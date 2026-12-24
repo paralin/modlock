@@ -800,10 +800,12 @@ if(BUILD_TESTING)
     src/wasm/players/player_scope.cc
     src/wasm/runtime/runtime.cc
     src/wasm/runtime/stack_samples.cc)
-  # world_test runs the host's own World, which the Windows library does
-  # not export.
+  # These tests run the host's own World, which the Windows library does not
+  # export.
   if(NOT WIN32)
-    target_sources(modlock_mod_tests PRIVATE tests/wasm/world/world_test.cc)
+    target_sources(modlock_mod_tests PRIVATE
+      tests/wasm/world/world_mods_test.cc
+      tests/wasm/world/world_test.cc)
   endif()
   add_dependencies(modlock_mod_tests hello_go_wasm extension_go_wasm luau_runtime python_runtime
     quickjs_runtime)
