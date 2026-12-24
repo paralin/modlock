@@ -59,12 +59,18 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // null, for a release that has nothing to undo in a world never touched.
   gameinterop::WorldEntities* Loaded() { return entities_ ? &*entities_ : nullptr; }
 
-  // StartContentAddon names the content addon of the mod that starts, which
-  // CreateEntity writes in place of {addon} in a text key value, and
-  // CreateModel and CreateParticle in a resource path, so a world panel names
-  // its layout as file://{resources}/layout/{addon}/panel.xml and a model its
-  // resource as models/{addon}/pawn.vmdl.
-  void StartContentAddon(std::string addon) { addon_ = std::move(addon); }
+  // StartContentAddon names the mod that starts, by slug, and its content
+  // addon, which CreateEntity writes in place of {addon} in a text key value,
+  // and CreateModel and CreateParticle in a resource path, so a world panel
+  // names its layout as file://{resources}/layout/{addon}/panel.xml and a model
+  // its resource as models/{addon}/pawn.vmdl.
+  void StartContentAddon(std::string mod, std::string addon) {
+    mod_ = std::move(mod);
+    addon_ = std::move(addon);
+  }
+
+  // Mod returns the running mod's slug.
+  const std::string& Mod() const { return mod_; }
 
   // Addon returns the running mod's content addon.
   const std::string& Addon() const { return addon_; }
@@ -253,7 +259,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
 
   GameServices& services_;
   EngineHost* engine_;
-  // addon_ is the running mod's content addon.
+  // mod_ is the running mod's slug, and addon_ its content addon.
+  std::string mod_;
   std::string addon_;
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.

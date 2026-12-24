@@ -40,8 +40,8 @@ constexpr uint32_t kBufferStringInlineEmpty = 0xc0000008u;
 // game may replace with a heap allocation without freeing the borrowed pointer.
 constexpr uint32_t kBufferStringAllowHeap = 0x80000000u;
 
-// kBufferStringMaxLength bounds the 30-bit capacity of a CBufferString.
-constexpr size_t kBufferStringMaxLength = 0x3ffffffeu;
+// A CBufferString's capacity has 30 bits, which every interned text fits.
+static_assert(kMaxInternedText < 0x3fffffffu);
 
 // BufferString is the 16-byte CBufferString header that CSoundEventName and
 // CPanoramaImageName hold in parsed VData. Purge frees chars only when bit 31
@@ -55,15 +55,21 @@ struct BufferString {
 
 static_assert(sizeof(BufferString) == 16);
 
-// MakeBufferString returns a header that borrows text's interned characters.
-BufferString MakeBufferString(std::string text) {
+// MakeBufferString returns a header that borrows text's characters, interned
+// for mod.
+std::expected<BufferString, std::string> MakeBufferString(std::string_view text,
+                                                          std::string_view mod) {
   if (text.empty()) {
-    return {.length = 0, .allocated = kBufferStringInlineEmpty, .chars = nullptr};
+    return BufferString{.length = 0, .allocated = kBufferStringInlineEmpty, .chars = nullptr};
   }
-  const auto length = static_cast<uint32_t>(text.size());
-  return {.length = length,
-          .allocated = kBufferStringAllowHeap | (length + 1),
-          .chars = Interned(std::move(text))};
+  const auto interned = Interned(text, mod);
+  if (!interned) {
+    return std::unexpected(interned.error());
+  }
+  const auto length = static_cast<uint32_t>(interned->size());
+  return BufferString{.length = length,
+                      .allocated = kBufferStringAllowHeap | (length + 1),
+                      .chars = interned->data()};
 }
 
 // IsTextPointer reports whether a field of type is a pointer to characters,
@@ -99,7 +105,11 @@ std::expected<const char*, std::string> TextPointer(std::string_view type, std::
     std::memcpy(owned, value.c_str(), value.size() + 1);
     return owned;
   }
-  return Interned(std::move(value));
+  const auto interned = Interned(value, text.mod);
+  if (!interned) {
+    return std::unexpected(interned.error());
+  }
+  return interned->data();
 }
 
 // EntryChange writes one definition's changes into its entry, keeping what it
@@ -259,11 +269,11 @@ class EntryChange {
       return {};
     }
     if (IsBufferString(place.type) && place.size >= sizeof(BufferString)) {
-      if (expanded.size() > kBufferStringMaxLength) {
-        return std::unexpected("text is too long");
+      const auto header = MakeBufferString(expanded, text_.mod);
+      if (!header) {
+        return std::unexpected(header.error());
       }
-      const auto header = MakeBufferString(std::move(expanded));
-      Write(storage, &header, sizeof(header));
+      Write(storage, &*header, sizeof(*header));
       return {};
     }
     return std::unexpected(kNotText);

@@ -24,7 +24,7 @@ void DefinitionTuning::Apply(const Manifest& manifest, const Log& log) {
     return;
   }
   auto problems = ChangeDefinitions(*image, *schema, "server.dll", manifest.definitions(), undo_,
-                                    {.addon = ContentAddon(manifest)});
+                                    {.mod = manifest.slug(), .addon = ContentAddon(manifest)});
   if (!problems) {
     return;
   }
