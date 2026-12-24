@@ -22,6 +22,26 @@
 namespace modlock::wasm {
 namespace {
 
+// kMaxNamedService bounds the service and method a report names.
+constexpr size_t kMaxNamedService = 96;
+
+// HostCallName names a call the mod made for its budget's reports. A
+// CallService also names the service method it reached, as "CallService
+// arena.match/finish", since each service does its own work. The mod chose
+// those names, so one that is long or not plain is left out of the log.
+std::string HostCallName(const Call& call) {
+  ServiceCall asked;
+  if (call.method() != "CallService" || !asked.ParseFromString(call.request())) {
+    return call.method();
+  }
+  const auto name = std::format("{}/{}", asked.service(), asked.method());
+  const bool plain = std::ranges::all_of(name, [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
+           c == '/' || c == '-' || c == '_';
+  });
+  return plain && name.size() <= kMaxNamedService ? "CallService " + name : call.method();
+}
+
 // EventName names call for its budget's reports. A Serve event also names
 // the service method it carries, as "Serve arena.match/control", since one
 // mod may serve many methods and each may run long for its own reason.
@@ -382,7 +402,7 @@ wasmtime::Result<uint32_t, wasmtime::Trap> Instance::HostCallImport(wasmtime::Ca
       std::chrono::steady_clock::now() - entered);
   budget_.host += spent;
   if (spent > budget_.slowest_time) {
-    budget_.slowest = call.method();
+    budget_.slowest = HostCallName(call);
     budget_.slowest_time = spent;
   }
   return static_cast<uint32_t>(pending_.size());

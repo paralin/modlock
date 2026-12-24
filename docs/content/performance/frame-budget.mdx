@@ -41,7 +41,7 @@ At most once a minute while the mod is skipping, the host logs a line like this.
 | `the slowest took 258 ms`           | The wall time of the slowest frame since the last line.                                            |
 | `Frame took 230 ms`                 | The processor time of that frame. Time the server spent waiting, as on a page fault, is not in it. |
 | `59 ms of it in host calls`         | The part spent in game calls, such as `giveModifier` or `findEntities`.                            |
-| `the slowest GiveModifier at 13 ms` | The single game call that took longest.                                                            |
+| `the slowest GiveModifier at 13 ms` | The single game call that took longest. A `callService` call also names its service and method.     |
 | `hottest decode (mod.js:2)`         | The function the sampler caught most often, with its file and line.                                |
 
 A few skips per minute are fine. Here the mod misses most frames and falls behind the game.
