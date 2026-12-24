@@ -8,6 +8,8 @@ package schema
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/aperturerobotics/protobuf-go-lite/types/descriptorpb"
@@ -49,6 +51,10 @@ type Schema struct {
 	Tables map[string]*Enum
 	// Theme are the tables of the HUD kit's tokens, in schema order.
 	Theme []*Enum
+	// Interface is what a mod draws, before a library's gaps.
+	Interface *Interface
+	// Gaps are the names each library lacks.
+	Gaps Gaps
 	// Reports are the commands a player's client reports with.
 	Reports []*Report
 	// HostDoc is the Host service's comment.
@@ -61,13 +67,26 @@ type Schema struct {
 	Luau *Codec
 }
 
-// Load compiles and resolves the schema under root, the repository.
+// Load compiles and resolves the schema under root, the repository, with the gaps
+// of the libraries.
 func Load(ctx context.Context, root string) (*Schema, error) {
+	// Resolve the schema.
 	set, err := Compile(ctx, root)
 	if err != nil {
 		return nil, err
 	}
-	return Resolve(set)
+	s, err := Resolve(set)
+	if err != nil {
+		return nil, err
+	}
+
+	// Read what each library lacks.
+	gaps, err := os.ReadFile(filepath.Join(root, gapsFile))
+	if err != nil {
+		return nil, err
+	}
+	s.Gaps, err = ParseGaps(string(gaps), s.Interface)
+	return s, errors.Wrap(err, gapsFile)
 }
 
 // Resolve resolves the schema from a compiled descriptor set that holds source
@@ -95,6 +114,10 @@ func Resolve(set *descriptorpb.FileDescriptorSet) (*Schema, error) {
 	// Refuse options that contradict the schema before resolving them.
 	result := r.messages[".modlock.wasm.StartResult"]
 	if err := s.check(mod.methods, result); err != nil {
+		return nil, err
+	}
+	var err error
+	if s.Interface, err = newInterface(r.messages, r.enums); err != nil {
 		return nil, err
 	}
 	s.Parts = partsOf(host.methods)

@@ -421,7 +421,7 @@ export enum HudPart {
   /**
    * HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
    * player's whole view, such as a draft before the match. The mods' own
-   * interfaces, Hyperline's, the game's chat and the menus the player opens,
+   * interfaces, the game's chat and the menus the player opens,
    * such as the escape menu and the shop, stay.
    */
   ALL = 12,
@@ -600,26 +600,35 @@ export enum Kind {
   PANEL = 0,
 
   /**
-   * KIND_LABEL shows text.
+   * KIND_LABEL shows text: its own, or the game's text for Token in the
+   * player's language, with each {s:name} place in it filled from Variables. A
+   * Clock's time stands in for the text, or fills the token's {s:clock} place.
    */
   LABEL = 1,
 
   /**
-   * KIND_IMAGE shows an image.
+   * KIND_IMAGE shows an image from the game's content, such as
+   * "file://{images}/hud/icon.png", or from the mod's own content with {addon}
+   * in place of its addon's name, such as "file://{images}/{addon}/mark.png".
    */
   IMAGE = 2,
 
   /**
    * KIND_BUTTON holds its children and reports each press to the mod. A
-   * button takes clicks only while the player has a cursor.
+   * button takes clicks only while the player has a cursor, and a disabled one
+   * takes none.
    */
   BUTTON = 3,
 
   /**
-   * KIND_LAYOUT loads the node's layout from the mod's content addon, whose
-   * script runs in the player's game and sends presses back to the mod, as
-   * UiPressEvent's action and payload, or its own console commands. Only a host that has reviewed the mod's content loads
-   * it; Modlock's renderer draws an empty panel.
+   * KIND_LAYOUT loads a layout from the mod's content addon, such as
+   * "shop.xml". The layout keeps the fonts, art and localized strings its author
+   * drew, and Bindings set parts of its panels by their ids, at most 64, so a
+   * layout needs no script. A layout's own script runs in the player's game,
+   * reads Data with Modlock.data and sends presses with Modlock.press; a layout
+   * with bindings takes presses only from the bindings that listen for one. Only
+   * a host that has reviewed the mod's content loads it, and Modlock's renderer
+   * draws an empty panel.
    */
   LAYOUT = 4,
 
@@ -641,7 +650,7 @@ export enum Kind {
   INPUT = 7,
 
   /**
-   * KIND_AVATAR shows the Steam picture of the player its steam_id names.
+   * KIND_AVATAR shows the Steam picture of the player with SteamId.
    */
   AVATAR = 8,
 
@@ -666,8 +675,15 @@ export enum Kind {
   DOCUMENT_OUTPUT = 12,
 
   /**
-   * KIND_LIST scrolls the keyed rows of its list, drawing each from the
-   * list's row template. It lists no children.
+   * KIND_LIST scrolls rows far more numerous than an interface's nodes may be,
+   * at most 20,000, drawing each from the template Row. The mod holds the rows,
+   * and the node carries only the window of them the player's screen shows, so a
+   * list of ten thousand rows costs a draw what a list of a hundred does.
+   *
+   * The player focuses a row with the arrow keys or the controller, and chooses
+   * it with Enter, the controller's confirm or a click. The focus stays on its
+   * row as rows come and go. The mod keeps the chosen row and draws it back as
+   * Selected, which shows while its row is in the list.
    */
   LIST = 13,
 }
@@ -819,12 +835,40 @@ export enum Weight {
    * WEIGHT_DEFAULT keeps the panel's weight, or bold's.
    */
   DEFAULT = 0,
+
+  /**
+   * WEIGHT_THIN is the thinnest weight.
+   */
   THIN = 1,
+
+  /**
+   * WEIGHT_LIGHT is a light weight.
+   */
   LIGHT = 2,
+
+  /**
+   * WEIGHT_NORMAL is the regular weight.
+   */
   NORMAL = 3,
+
+  /**
+   * WEIGHT_MEDIUM is a medium weight.
+   */
   MEDIUM = 4,
+
+  /**
+   * WEIGHT_SEMI_BOLD is a semibold weight.
+   */
   SEMI_BOLD = 5,
+
+  /**
+   * WEIGHT_BOLD is a bold weight.
+   */
   BOLD = 6,
+
+  /**
+   * WEIGHT_BLACK is the heaviest weight.
+   */
   BLACK = 7,
 }
 
@@ -1107,6 +1151,11 @@ export const DocumentFailure_Enum = /* @__PURE__ */ createEnumType(
  * Node is one panel in a tree. The root's id is empty; it is a full-screen
  * panel that lets clicks through to the game.
  *
+ * Each field says who sets it. Its on option names the elements that take it as
+ * a property: "*" is every element but a layout, whose author draws its states,
+ * and "tree" is none, for what a library's tree fills itself. A field with the
+ * root option counts on the root alone, and a case of input is an element.
+ *
  * @generated from message modlock.wasm.ui.Node
  */
 export interface Node {
@@ -1208,7 +1257,8 @@ export interface Node {
    */
   hoverSound?: string
   /**
-   * Disabled keeps a button from taking presses; its style shows why.
+   * Disabled keeps a button from taking presses and an input from taking
+   * changes; its style shows why.
    */
   disabled?: boolean
   /**
@@ -1216,7 +1266,7 @@ export interface Node {
    */
   scaling?: Scaling
   /**
-   * Hero is a hero image's hero, by the game's hero id.
+   * Hero is the hero a hero image shows, by the game's hero id.
    */
   hero?: number
   /**
@@ -1235,7 +1285,7 @@ export interface Node {
    */
   variables?: { [key: string]: string }
   /**
-   * SteamId is an avatar's player, by Steam id.
+   * SteamId is the Steam id of the player an avatar shows.
    */
   steamId?: bigint
   /**
@@ -2012,13 +2062,12 @@ export interface List {
    */
   rows?: Row[]
   /**
-   * FocusStyle is laid over the focused row's own style, and SelectedStyle
-   * over the selected row's.
-   * FocusStyle is the style applied to the focused row (takes precedence over selected_style).
+   * FocusStyle is laid over the focused row's own style, and over
+   * SelectedStyle when the row is also the selected one.
    */
   focusStyle?: Style
   /**
-   * SelectedStyle is the style applied to the selected row.
+   * SelectedStyle is laid over the selected row's own style.
    */
   selectedStyle?: Style
   /**
@@ -2338,8 +2387,8 @@ export interface Binding {
    */
   press?: boolean
   /**
-   * Token is localized text, as a label's token is: '#' then letters, digits,
-   * '_', '-' and '.', shown in the player's language in place of text.
+   * Token replaces a label's words with the game's text for it in the player's
+   * language, as a label's token does.
    */
   token?: string
   /**
@@ -2472,7 +2521,8 @@ export const Binding: MessageType<Binding> =
   )
 
 /**
- * Clock is a time a label counts in the player's game.
+ * Clock counts a label's time in the player's game, so the mod draws it once
+ * and not every second.
  *
  * @generated from message modlock.wasm.ui.Clock
  */
@@ -2882,7 +2932,11 @@ export const Timeline: MessageType<Timeline> =
   )
 
 /**
- * TimelineStep is one moment of a timeline.
+ * TimelineStep is one moment of a timeline. From then on the nodes whose
+ * measure the step names take its look: Classes adds to their classes, and Style
+ * is laid over each node's own, setting, as a hover does, only what the node's
+ * style sets or what has a resting value. A step's look replaces the look an
+ * earlier step gave the same measure.
  *
  * @generated from message modlock.wasm.ui.TimelineStep
  */
@@ -2898,25 +2952,21 @@ export interface TimelineStep {
    */
   measure?: string
   /**
-   * Classes and Style are the nodes' look from this step on: classes added
-   * to their own and a style laid over their own, replacing the look an
-   * earlier step gave them. A style change eases by the node's transition. As with
-   * hover, the style sets only the properties that a node's own style sets
-   * or that have a resting value to return to when the look ends.
-   * Classes lists the CSS classes applied during this timeline step.
+   * Classes are added to the nodes' own.
    */
   classes?: string[]
   /**
-   * Style holds the style overrides applied during this timeline step.
+   * Style is laid over each node's own. The change eases by the node's
+   * transition.
    */
   style?: Style
   /**
    * Sound is a game sound event to play at the step, named as Node's sound
-   * is, cut after seconds unless seconds is zero.
+   * is.
    */
   sound?: string
   /**
-   * Seconds is the step duration in seconds (0 means indefinite).
+   * Seconds cuts the sound after that long; zero plays it out.
    */
   seconds?: number
 }
@@ -3735,8 +3785,9 @@ export const Cycle: MessageType<Cycle> =
   )
 
 /**
- * Style is the closed set of layout and paint properties a node may set. A
- * zero value leaves the panel's default.
+ * Style lays out and paints a node. An unset property leaves the panel's
+ * default. A mod writes a color as "#rrggbb" or "#rrggbbaa", which is
+ * 0xRRGGBBAA on the wire, where zero is unset.
  *
  * @generated from message modlock.wasm.ui.Style
  */
@@ -3770,15 +3821,15 @@ export interface Style {
    */
   padding?: Edges
   /**
-   * Background is the fill color as 0xRRGGBBAA; zero is transparent.
+   * Background fills the node with a color.
    */
   background?: number
   /**
-   * Color is the text color as 0xRRGGBBAA; zero keeps the default.
+   * Color colors the text.
    */
   color?: number
   /**
-   * FontSize is the text size in pixels; zero keeps the default.
+   * FontSize is the text's size in pixels.
    */
   fontSize?: number
   /**
@@ -3819,18 +3870,17 @@ export interface Style {
    */
   borderWidth?: number
   /**
-   * BorderColor is the edge line's color as 0xRRGGBBAA. The line is drawn
-   * only when both its width and its color are set.
+   * BorderColor is the edge line's color. The line is drawn only when both its
+   * width and its color are set.
    */
   borderColor?: number
   /**
-   * X and Y place the node at an offset from its parent's top left corner,
-   * in pixels or a percent of the parent, outside the parent's flow.
-   * X is the horizontal position in pixels or percent of parent.
+   * X places the node across from its parent's left edge, in pixels or a
+   * percent of the parent, outside the parent's flow.
    */
   x?: Length
   /**
-   * Y is the vertical position in pixels or percent of parent.
+   * Y places the node down from its parent's top edge, as X does across.
    */
   y?: Length
   /**
@@ -3855,13 +3905,11 @@ export interface Style {
    */
   zIndex?: number
   /**
-   * OverflowX and OverflowY decide what happens to children that do not fit
-   * across and down.
-   * OverflowX controls horizontal overflow behavior.
+   * OverflowX decides what children that do not fit across do.
    */
   overflowX?: Overflow
   /**
-   * OverflowY controls vertical overflow behavior.
+   * OverflowY decides what children that do not fit down do.
    */
   overflowY?: Overflow
   /**
@@ -3877,16 +3925,21 @@ export interface Style {
    */
   textShadow?: Shadow
   /**
-   * Tint washes the node and its children with a color as 0xRRGGBBAA, which
-   * recolors a white icon; zero leaves them.
+   * Tint washes the node and its children with a color, which recolors a white
+   * icon.
    */
   tint?: number
   /**
-   * Saturation, Brightness and Contrast scale the node's colors; 1 leaves
-   * them, unset leaves them.
+   * Saturation scales how vivid the node's colors are; 1 leaves them.
    */
   saturation?: number
+  /**
+   * Brightness scales how bright the node's colors are; 1 leaves them.
+   */
   brightness?: number
+  /**
+   * Contrast scales the contrast of the node's colors; 1 leaves it.
+   */
   contrast?: number
   /**
    * Blur blurs the node and its children by a radius in pixels.
@@ -4684,7 +4737,8 @@ export const GradientStop: MessageType<GradientStop> =
   )
 
 /**
- * Shadow is a soft shadow under text or around a box.
+ * Shadow is a soft shadow under text or around a box, offset by X and Y and
+ * softened by Blur. A mod writes its color as a style's.
  *
  * @generated from message modlock.wasm.ui.Shadow
  */
@@ -4702,11 +4756,12 @@ export interface Shadow {
    */
   blur?: number
   /**
-   * Spread grows a box's shadow, in pixels, or strengthens a text shadow.
+   * Spread grows a box's shadow, in pixels, or strengthens a text shadow, where
+   * 0 draws it at full strength.
    */
   spread?: number
   /**
-   * Color is the shadow's color as 0xRRGGBBAA.
+   * Color is the shadow's color.
    */
   color?: number
   /**

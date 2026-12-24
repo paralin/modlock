@@ -95,7 +95,6 @@
 import { itemId } from './item-id.js'
 import {
   type AbilityRow as WireAbilityRow,
-  type Binding as BindingNode,
   type Change,
   type Cue,
   type Timeline as WireTimeline,
@@ -103,9 +102,7 @@ import {
   Frame,
   HudPart as WireHudPart,
   Kind,
-  MenuMode,
   type Node,
-  type Row,
   UiRequest,
 } from '../../src/wasm/ui/ui.pb.js'
 import { chatLines, expireChat, forgetChat, hearChat } from './chat.js'
@@ -126,55 +123,34 @@ import {
 } from './host.gen.js'
 import { callKeep } from './host.js'
 import { isRouteName, isSheetPath } from './rules.gen.js'
-import { connection, players } from './players.js'
+import { players } from './players.js'
 
-export * from './ui-types.js'
-import type {
-  AbilityBarHandler,
-  AbilityRow,
-  ActionHandler,
-  Binding,
-  OverlayHandler,
-  PlacementHandler,
-  Timeline,
-  ChangeHandler,
-  Child,
-  Component,
-  HudPart,
-  Props,
-  Style,
-  UiElement,
-} from './ui-types.js'
+export * from './ui/element.js'
+export * from './ui/types.gen.js'
+export { Fragment, jsx, jsxs } from './ui/tree.js'
 import {
   diff,
   type Handlers,
   type Layer,
   layers,
-  type ListState,
   type ListWindow,
-  type NodeEntry,
   type Part,
-  type Placed,
   type Screen,
 } from './ui/diff.js'
-import { listRows } from './ui/list.js'
-import {
-  classes,
-  clock,
-  focus,
-  isElement,
-  isList,
-  text,
-  cycle,
-  denseRecords,
-  gameActions,
-  hudParts,
-  looks,
-  scaling,
-  useDenseUiRecords as setDenseUiRecords,
-  variables,
-  wireStyle,
-} from './ui/wire.js'
+import type {
+  AbilityBarHandler,
+  AbilityRow,
+  ActionHandler,
+  Child,
+  OverlayHandler,
+  PlacementHandler,
+  Timeline,
+} from './ui/element.js'
+import { gameActions, hudParts, wireTimelineStep } from './ui/encode.gen.js'
+import { defaultWindow, fillList, maxWindow } from './ui/list.js'
+import { jsx, Layout, place } from './ui/tree.js'
+import type { HudPart, Style } from './ui/types.gen.js'
+import { useDenseUiRecords as setDenseUiRecords } from './ui/value.js'
 
 /**
  * useDenseUiRecords makes the interface build each node and style record with
@@ -184,33 +160,6 @@ import {
  */
 export function useDenseUiRecords(dense: boolean): void {
   setDenseUiRecords(dense)
-}
-
-/**
- * jsx builds one element, rendering a component in place; the TypeScript
- * compiler calls it for JSX.
- */
-export function jsx(
-  type: string | Component<Props>,
-  props: Props,
-  key?: string | number,
-): UiElement {
-  const named = key === undefined ? undefined : String(key)
-  if (typeof type === 'function') {
-    return { type: fragment, props: { children: type(props) }, key: named }
-  }
-  return { type, props, key: named }
-}
-
-/** fragment is the type of a component's element. */
-const fragment = 'fragment'
-
-/** jsxs builds an element with several children, as jsx does. */
-export const jsxs = jsx
-
-/** Fragment groups children without a panel of its own. */
-export function Fragment(props: { children?: Child }): Child {
-  return props.children
 }
 
 /**
@@ -591,14 +540,7 @@ export function playTimeline(
     id,
     run: nextRun++,
     clock: timeline.clock === 'game' ? TimelineClock.GAME : TimelineClock.WALL,
-    steps: timeline.steps.map((step) => ({
-      at: step.at,
-      measure: step.measure ?? '',
-      classes: classes(step.class),
-      style: wireStyle(step.style),
-      sound: step.sound ?? '',
-      seconds: step.seconds ?? 0,
-    })),
+    steps: timeline.steps.map(wireTimelineStep),
   }
   return update(player, {
     timelines: new Map(view(player).timelines).set(id, wire),
@@ -949,10 +891,8 @@ function compose(
     const part =
       layer === 'routes'
         ? layout.finishRoutes(current.routes)
-        : layout.finishLayer(
-            player.slot,
-            place(layout, content(layer, current), '/'),
-          )
+        : layout.finishLayer(place(layout, content(layer, current), '/'))
+    fillLists(player.slot, part)
     screen.parts.set(layer, part)
   }
 
@@ -1056,17 +996,8 @@ function notices(stack: readonly Notice[]): Child {
   return jsx('panel', { style, exit: noticeMotion.exit, children: labels })
 }
 
-/** defaultWindow is what a list shows before the screen asks for a window. */
-const defaultWindow: ListWindow = { first: 0, count: 50, focus: '' }
-
-/** maxWindow is the most rows a window holds. */
-const maxWindow = 256
-
 /** windows holds each player's list windows, by slot and then list id. */
 const windows = new Map<number, Map<string, ListWindow>>()
-
-/** Mark is where a layout's logs ended: places, nodes, extras and elements. */
-type Mark = [number, number, number, number]
 
 /** screens holds each player's interface by slot. */
 const screens = new Map<number, Screen>()
@@ -1085,510 +1016,6 @@ function handlersOf(player: Player, node: string): Handlers | undefined {
 }
 
 /**
- * Layout holds one layer while place lays it out. The steps are not closures:
- * a closure that calls itself holds itself, and QuickJS frees such a cycle,
- * with the screens it reaches, only in a full collection that walks the mod's
- * whole heap in one frame. place is a function rather than a method because
- * scriptc cannot hold a method that takes a Child as a prototype value.
- */
-class Layout {
-  private readonly part: Part
-  private readonly previous: Part | undefined
-  private readonly screen: Screen
-  // The logs list, in order, what the layout gave each place, node and
-  // element, so an element's subtree is the stretch its placing added and a
-  // reused subtree is copied from its record without a lookup. placesAt and
-  // placesId run in step, as do elementsAt and elementsRecord; extrasLog
-  // holds the ids of the nodes with handlers or a list.
-  private readonly placesAt: string[]
-  private readonly placesId: string[]
-  private readonly nodesLog: NodeEntry[]
-  private readonly extrasLog: string[]
-  private readonly elementsAt: string[]
-  private readonly elementsRecord: Placed[]
-  // compared holds each element same compared, with the element it was
-  // compared to and the answer, so an element compared while its parent was
-  // is not compared again when it is placed: each pair is walked once.
-  private readonly compared: Map<
-    UiElement,
-    { readonly last: UiElement; readonly same: boolean }
-  >
-
-  /** The layout keeps previous's ids and numbers new nodes from screen's counter. */
-  constructor(previous: Part | undefined, screen: Screen) {
-    // Keep what the layout builds against.
-    this.previous = previous
-    this.screen = screen
-
-    // Start with empty logs and an empty part.
-    this.placesAt = []
-    this.placesId = []
-    this.nodesLog = []
-    this.extrasLog = []
-    this.elementsAt = []
-    this.elementsRecord = []
-    this.compared = new Map()
-    this.part = {
-      nodes: new Map(),
-      ids: new Map(),
-      handlers: new Map(),
-      placed: new Map(),
-      lists: new Map(),
-      top: [],
-      delta: { base: previous, added: [], kept: 0 },
-    }
-  }
-
-  /** finishRoutes records every route node and returns the built part. */
-  finishRoutes(routes: ReadonlyMap<string, string>): Part {
-    // A route's id holds a colon, which no element's id does.
-    for (const [name, data] of routes) {
-      this.add({ id: `route:${name}`, kind: Kind.ROUTE, route: name, data })
-    }
-    return this.part
-  }
-
-  /** finishLayer sets the top-level ids, fills list windows, and returns the built part. */
-  finishLayer(slot: number, top: string[]): Part {
-    this.part.top = top
-    fillLists(slot, this.part)
-    return this.part
-  }
-
-  /** nodes returns the nodes recorded in this layout's part. */
-  nodes(): Node[] {
-    return [...this.part.nodes.values()].map(({ node }) => node)
-  }
-
-  /** add records a node. */
-  add(node: Node): void {
-    // Steam id is Node's only bigint. Convert it once instead of calling a
-    // replacer for every property of every node and its nested styles. The
-    // value is unknown to JSON.stringify, since scriptc stringifies unknown
-    // but not Node's full record type.
-    const value: unknown =
-      node.steamId === undefined
-        ? node
-        : { ...node, steamId: String(node.steamId) }
-    const entry = { node, encoded: JSON.stringify(value) }
-    this.part.nodes.set(node.id!, entry)
-    this.part.delta!.added.push(node.id!)
-    this.nodesLog.push(entry)
-  }
-
-  /** handle returns the handlers of the node with id, adding a record. */
-  handle(id: string): Handlers {
-    let handlers = this.part.handlers.get(id)
-    if (!handlers) {
-      handlers = {}
-      this.part.handlers.set(id, handlers)
-      if (!this.part.lists.has(id)) this.extrasLog.push(id)
-    }
-    return handlers
-  }
-
-  /** list records the list the node with id holds. */
-  list(id: string, list: ListState): void {
-    if (!this.part.handlers.has(id)) this.extrasLog.push(id)
-    this.part.lists.set(id, list)
-  }
-
-  /**
-   * reuse carries over what element laid out at place last time when the
-   * previous part drew the same element there, and returns its top ids;
-   * otherwise it returns undefined. The copy reads each node, place and
-   * element from the record, so it touches each once and encodes none.
-   */
-  reuse(element: UiElement, place: string): string[] | undefined {
-    // Only an element the same as the one drawn at this place is unchanged.
-    const previous = this.previous
-    const placed = previous?.placed.get(place)
-    if (!previous || !placed || !this.same(element, placed.element)) {
-      return undefined
-    }
-
-    // Carry over its ids, nodes, handlers and lists, and the elements in it.
-    const part = this.part
-    for (let i = 0; i < placed.placesAt.length; i++) {
-      const at = placed.placesAt[i]!
-      const id = placed.placesId[i]!
-      part.ids.set(at, id)
-      this.placesAt.push(at)
-      this.placesId.push(id)
-    }
-    for (const entry of placed.nodes) {
-      part.nodes.set(entry.node.id!, entry)
-      this.nodesLog.push(entry)
-    }
-    part.delta!.kept += placed.nodes.length
-    for (const id of placed.extras) {
-      const handlers = previous.handlers.get(id)
-      if (handlers) part.handlers.set(id, handlers)
-      const list = previous.lists.get(id)
-      if (list) part.lists.set(id, list)
-      this.extrasLog.push(id)
-    }
-    for (let i = 0; i < placed.elementsAt.length; i++) {
-      const at = placed.elementsAt[i]!
-      const record = placed.elementsRecord[i]!
-      part.placed.set(at, record)
-      this.elementsAt.push(at)
-      this.elementsRecord.push(record)
-    }
-
-    // The place now holds element, the object its parent's props hold, so
-    // the next draw compares the pair its parent's comparison compares.
-    const record = placed.element === element ? placed : { ...placed, element }
-    part.placed.set(place, record)
-    this.elementsAt.push(place)
-    this.elementsRecord.push(record)
-    return placed.top
-  }
-
-  /**
-   * same reports whether next draws what last drew: one type, key and props,
-   * compared by value. Since a shown element's props do not change, a mod
-   * that builds its tree again each draw reuses every subtree whose props
-   * match, as one that keeps the subtree's object does. Handlers and objects
-   * that are not plain data match only themselves, so a new handler is always
-   * taken. A speaking element never matches another, since its node names
-   * the speaker's current connection, which its props do not hold.
-   */
-  same(next: UiElement, last: UiElement): boolean {
-    // The same object matches, and so do elements sharing one props object.
-    if (next === last) return true
-    if (next.type !== last.type || next.key !== last.key) return false
-    if (next.props.speaking !== undefined) return false
-    if (next.props === last.props) return true
-
-    // Compare any other pair by value, once.
-    const known = this.compared.get(next)
-    if (known?.last === last) return known.same
-    const same = sameValue(this, next.props, last.props)
-    this.compared.set(next, { last, same })
-    return same
-  }
-
-  /** mark notes where the logs end, before placing an element. */
-  mark(): Mark {
-    return [
-      this.placesAt.length,
-      this.nodesLog.length,
-      this.extrasLog.length,
-      this.elementsAt.length,
-    ]
-  }
-
-  /** placed records that element, laid out at place since mark, made top. */
-  placed(element: UiElement, place: string, mark: Mark, top: string[]): void {
-    const record: Placed = {
-      element,
-      top,
-      placesAt: this.placesAt.slice(mark[0]),
-      placesId: this.placesId.slice(mark[0]),
-      nodes: this.nodesLog.slice(mark[1]),
-      extras: this.extrasLog.slice(mark[2]),
-      elementsAt: this.elementsAt.slice(mark[3]),
-      elementsRecord: this.elementsRecord.slice(mark[3]),
-    }
-    this.part.placed.set(place, record)
-    this.elementsAt.push(place)
-    this.elementsRecord.push(record)
-  }
-
-  /** id returns the node id for the element at place. */
-  id(place: string): string {
-    // Keep the id the place had, or number a new node.
-    let found = this.previous?.ids.get(place)
-    if (found === undefined) {
-      found = (this.screen.next++).toString(36)
-    }
-    this.part.ids.set(place, found)
-    this.placesAt.push(place)
-    this.placesId.push(found)
-    return found
-  }
-}
-
-/** place lays out child at place in layout and returns its nodes' ids. */
-function place(layout: Layout, child: Child, at: string): string[] {
-  // Lay out empty values, lists, text, and the fragments components return.
-  if (child === null || child === undefined || typeof child === 'boolean') {
-    return []
-  }
-  if (isList(child)) {
-    return child.flatMap((item, index) => {
-      const key = isElement(item) ? item.key : undefined
-      return place(
-        layout,
-        item,
-        key === undefined ? `${at},${index}` : `${at},=${key}`,
-      )
-    })
-  }
-  if (!isElement(child)) {
-    const node: Node = {
-      id: layout.id(at),
-      kind: Kind.LABEL,
-      text: String(child),
-    }
-    layout.add(node)
-    return [node.id!]
-  }
-
-  // Reuse an element drawn there last time, or lay it out and note what it
-  // made.
-  const reused = layout.reuse(child, at)
-  if (reused) return reused
-  const mark = layout.mark()
-  const top =
-    child.type === fragment
-      ? place(layout, child.props.children, `${at}>`)
-      : intrinsic(layout, child, at)
-  layout.placed(child, at, mark, top)
-  return top
-}
-
-/**
- * sameValue reports whether two prop values are equal: primitives and
- * functions by identity, arrays and plain objects by their entries, and
- * elements through layout.same, which remembers each pair. Any other object,
- * such as a Player, equals only itself.
- */
-function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
-  // Identical values match; of the rest, only two objects can.
-  if (a === b) return true
-  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
-
-  // Arrays match entry by entry.
-  if (Array.isArray(a)) {
-    if (!Array.isArray(b) || a.length !== b.length) return false
-    for (let i = 0; i < a.length; i++) {
-      if (!sameValue(layout, a[i], b[i])) return false
-    }
-    return true
-  }
-
-  // Of other objects, only object literals can match. Elements match through
-  // the layout.
-  if (
-    Object.getPrototypeOf(a) !== Object.prototype ||
-    Object.getPrototypeOf(b) !== Object.prototype
-  ) {
-    return false
-  }
-
-  // Read the shape through a record, because scriptc checks a cast to
-  // UiElement against the type and a style literal has no props.
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
-  if (
-    typeof left.type === 'string' &&
-    typeof right.type === 'string' &&
-    typeof left.props === 'object' &&
-    typeof right.props === 'object'
-  ) {
-    return layout.same(a as UiElement, b as UiElement)
-  }
-
-  // Other object literals match by their own entries, which QuickJS lists
-  // faster with Object.keys than with for-in.
-  const names = Object.keys(left)
-  if (names.length !== Object.keys(right).length) return false
-  for (let i = 0; i < names.length; i++) {
-    const name = names[i]!
-    if (!sameValue(layout, left[name], right[name])) return false
-  }
-  return true
-}
-
-/** intrinsic lays out an intrinsic element at place in layout. */
-function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
-  // Build the node's common fields, then its kind's.
-  const props = child.props
-  const node = denseRecords
-    ? denseNode(layout, props, at)
-    : sparseNode(layout, props, at)
-  switch (child.type) {
-    case 'label':
-      node.kind = Kind.LABEL
-      node.text = text(props.children)
-      node.token = props.token
-      node.variables = variables(props.variables)
-      node.clock = clock(props.clock)
-      break
-    case 'menu':
-      node.kind = Kind.MENU
-      node.menu = {
-        mode:
-          props.mode === 'hold'
-            ? MenuMode.HOLD
-            : props.mode === 'toggle'
-              ? MenuMode.TOGGLE
-              : MenuMode.MANUAL,
-        openLabel: props.openLabel,
-        openRequest: props.openRequest,
-        priority: props.priority,
-      }
-      node.children = place(layout, props.children, `${at}/`)
-      break
-    case 'menuClose':
-      node.kind = Kind.MENU_CLOSE
-      node.children = place(layout, props.children, `${at}/`)
-      break
-    case 'documentInput':
-      node.kind = Kind.DOCUMENT_INPUT
-      node.documentInput = {
-        placeholder: props.placeholder,
-        submitLabel: props.submitLabel,
-      }
-      node.disabled = props.disabled || !props.onSubmit
-      if (props.onSubmit && !node.disabled) {
-        layout.handle(node.id!).document = {
-          submit: props.onSubmit,
-          fail: props.onFailure,
-        }
-      }
-      break
-    case 'documentOutput':
-      node.kind = Kind.DOCUMENT_OUTPUT
-      node.documentText = props.text
-      break
-    case 'avatar':
-      node.kind = Kind.AVATAR
-      node.steamId = props.steamId
-      break
-    case 'entry':
-    case 'slider':
-    case 'toggle':
-    case 'dropdown':
-    case 'range':
-      input(layout, node, child.type, props)
-      break
-    case 'list':
-      node.kind = Kind.LIST
-      node.list = {
-        rowHeight: props.rowHeight,
-        row: template(props.row),
-        focusStyle: wireStyle(props.focusStyle),
-        selectedStyle: wireStyle(props.selectedStyle),
-        selected:
-          typeof props.selected === 'string' ? props.selected : undefined,
-      }
-      layout.list(node.id!, {
-        rows: listRows(props.rows ?? []),
-        node,
-      })
-      if (props.onChange) {
-        layout.handle(node.id!).change = { handler: props.onChange }
-      }
-      break
-    case 'image':
-      node.kind = Kind.IMAGE
-      node.image = props.src ?? ''
-      node.scaling = scaling(props.scaling)
-      break
-    case 'hero':
-      node.kind = Kind.HERO_IMAGE
-      node.hero = props.hero
-      node.heroLook = props.look === undefined ? undefined : looks[props.look]
-      node.scaling = scaling(props.scaling)
-      break
-    case 'button':
-      node.kind = Kind.BUTTON
-      node.sound = props.sound
-      node.disabled = props.disabled
-      if (props.submits) node.submits = true
-      focus(node, props)
-      // A disabled button's press runs nothing, whoever sends it.
-      if (props.onPress && !props.disabled) {
-        layout.handle(node.id!).press = { handler: props.onPress }
-      }
-      node.children = place(layout, props.children, `${at}/`)
-      break
-    case 'layout':
-      node.kind = Kind.LAYOUT
-      node.layout = props.src ?? ''
-      node.data =
-        props.data === undefined ? '' : (JSON.stringify(props.data) ?? '')
-      if (props.onAction) {
-        layout.handle(node.id!).action = { handler: props.onAction }
-      }
-      node.bindings = bindings(layout, node.id!, props.bindings)
-      break
-    default:
-      node.kind = Kind.PANEL
-      node.children = place(layout, props.children, `${at}/`)
-  }
-  layout.add(node)
-  return [node.id!]
-}
-
-/**
- * template lays row out as a list's row template: its own nodes, the root
- * named "".
- */
-function template(row: Child): Node[] {
-  // Lay the row out alone, then rename its root.
-  const own = new Layout(undefined, {
-    parts: new Map(),
-    root: { node: {}, encoded: '' },
-    next: 0,
-  })
-  const top = place(own, row, '')
-  if (top.length !== 1) return []
-  const nodes = own.nodes()
-  for (const node of nodes) {
-    if (node.id === top[0]) node.id = ''
-  }
-  return nodes
-}
-
-/**
- * fillList returns the list's node with the window of its rows: the window
- * moved back to end at the last row, the list's total, the focused key with
- * its place while the list holds it, and the selected key only while the
- * list holds it. A fill with the rows and window of the last returns it.
- */
-function fillList(
-  list: ListState,
-  window: ListWindow,
-): { node: Node; encoded: string } {
-  // Reuse the last fill of these rows and this window.
-  if (list.filled && list.window === window) return list.filled
-
-  // Clamp the window to the list, ending it at the last row.
-  const { order, at } = list.rows
-  const total = order.length
-  const count = Math.min(window.count, maxWindow, total)
-  const first = Math.min(window.first, total - count)
-
-  // Take the window's rows, then the focus and the selection.
-  const rows: Row[] = []
-  for (let i = first; i < first + count; i++) {
-    const { key, fields } = order[i]!
-    rows.push({ key, fields })
-  }
-  const focusAt = window.focus === '' ? undefined : at.get(window.focus)
-  const selected = list.node.list!.selected
-  const node: Node = {
-    ...list.node,
-    list: {
-      ...list.node.list,
-      first,
-      total,
-      rows,
-      focus: window.focus === '' ? undefined : window.focus,
-      focusAt,
-      selected:
-        selected !== undefined && at.has(selected) ? selected : undefined,
-    },
-  }
-  const value: unknown = node
-  return { node, encoded: JSON.stringify(value) }
-}
-
-/**
  * fillLists fills each list of part with slot's window of it, and drops the
  * windows of lists the screen no longer holds.
  */
@@ -1604,194 +1031,9 @@ function fillLists(slot: number, part: Part): void {
   }
 }
 
-/** sparseNode builds a node's common fields, only those props sets. */
-function sparseNode(layout: Layout, props: Props, at: string): Node {
-  // Name the node and style it.
-  const node: Node = { id: layout.id(at) }
-  if (props.style !== undefined) node.style = wireStyle(props.style)
-  if (props.hover !== undefined) node.hover = wireStyle(props.hover)
-  if (props.enter !== undefined) node.enter = wireStyle(props.enter)
-  if (props.exit !== undefined) node.exit = wireStyle(props.exit)
-  if (props.cycle !== undefined) node.cycle = cycle(props.cycle)
-  if (props.class !== undefined) node.classes = classes(props.class)
-
-  // Give it what it shows on hover, the item or ability it names, and
-  // whether chat hides it.
-  if (props.tooltip !== undefined) node.tooltip = props.tooltip
-  if (props.hoverSound !== undefined) node.hoverSound = props.hoverSound
-  if (props.measure !== undefined) node.measure = props.measure
-  if (props.item) node.item = itemId(props.item)
-  if (props.ability?.name) {
-    node.ability = itemId(props.ability.name)
-    node.abilityPlayer = props.ability.player.slot
-  }
-  if (props.hideInChat) node.hideInChat = true
-  if (props.speaking) node.speaking = speakingName(props.speaking)
-  return node
-}
-
-/** denseNode builds a node's common fields, every one present (useDenseUiRecords). */
-function denseNode(layout: Layout, props: Props, at: string): Node {
-  return {
-    id: layout.id(at),
-    style: wireStyle(props.style),
-    hover: wireStyle(props.hover),
-    tooltip: props.tooltip,
-    item: props.item ? itemId(props.item) : undefined,
-    ability: props.ability?.name ? itemId(props.ability.name) : undefined,
-    abilityPlayer: props.ability?.name ? props.ability.player.slot : undefined,
-    hoverSound: props.hoverSound,
-    enter: wireStyle(props.enter),
-    exit: wireStyle(props.exit),
-    cycle: cycle(props.cycle),
-    classes: classes(props.class),
-    hideInChat: props.hideInChat || undefined,
-    speaking: props.speaking ? speakingName(props.speaking) : undefined,
-  }
-}
-
-/** input lays out an input of kind from props in node. */
-function input(
-  layout: Layout,
-  node: Node,
-  kind: 'entry' | 'slider' | 'toggle' | 'dropdown' | 'range',
-  props: Props,
-): void {
-  // A disabled input's change runs nothing, whoever sends it.
-  node.kind = Kind.INPUT
-  node.disabled = props.disabled
-  focus(node, props)
-  if (kind === 'range' && !props.disabled) {
-    if (props.onChange || props.onHold || props.onMove) {
-      layout.handle(node.id!).change = { handler: held(props) }
-    }
-  } else if (props.onChange && !props.disabled) {
-    layout.handle(node.id!).change = { handler: props.onChange }
-  }
-
-  // Each control carries its value and its bounds.
-  switch (kind) {
-    case 'entry':
-      node.input = {
-        case: 'textEntry',
-        value: {
-          text: String(props.value ?? ''),
-          placeholder: props.placeholder,
-          maxLength: props.maxLength,
-        },
-      }
-      break
-    case 'slider':
-      if (props.onWheel && !props.disabled) {
-        layout.handle(node.id!).wheel = { handler: props.onWheel }
-      }
-      node.input = {
-        case: 'slider',
-        value: {
-          value: Number(props.value ?? 0),
-          min: props.min,
-          max: props.max,
-          step: props.step,
-          wheel: !!props.onWheel && !props.disabled,
-        },
-      }
-      break
-    case 'toggle':
-      node.text = text(props.children)
-      node.input = { case: 'toggle', value: { on: props.on } }
-      break
-    case 'dropdown':
-      node.input = {
-        case: 'dropdown',
-        value: {
-          options: [...(props.options ?? [])],
-          selected:
-            typeof props.selected === 'number' ? props.selected : undefined,
-        },
-      }
-      break
-    case 'range':
-      node.input = {
-        case: 'range',
-        value: {
-          handles: (props.handles ?? []).map((handle) => ({
-            name: handle.name,
-            value: Number(handle.value),
-          })),
-          min: props.min,
-          max: props.max,
-          step: props.step,
-        },
-      }
-  }
-}
-
-/**
- * bindings encodes a layout's bindings in their panels' order, so a redraw
- * sends the same node, and keeps each bound press's handler among the node's
- * handlers.
- */
-function bindings(
-  layout: Layout,
-  node: string,
-  value: Readonly<Record<string, Binding>> | undefined,
-): BindingNode[] {
-  // Encode each binding, its press as a flag.
-  const encoded: BindingNode[] = []
-  for (const [panel, binding] of Object.entries(value ?? {}).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  )) {
-    encoded.push({
-      panel,
-      text: binding.text,
-      token: binding.token,
-      variables: variables(binding.variables),
-      visible: binding.visible,
-      classes: classes(binding.class),
-      style: wireStyle(binding.style),
-      image: binding.src,
-      press: binding.onPress !== undefined,
-    })
-
-    // Keep the press's handler under its panel.
-    if (binding.onPress) {
-      const handlers = layout.handle(node)
-      const bound = handlers.bound ?? new Map()
-      bound.set(panel, { handler: binding.onPress })
-      handlers.bound = bound
-    }
-  }
-  return encoded
-}
-
 /** send asks the host to apply change to the player in slot. */
 function send(slot: number, change: Change): boolean {
   return (
     callKeep('Ui', UiRequest.toBinary({ player: slot, change })) !== undefined
   )
-}
-
-/**
- * speakingName is the name the player's game knows a speaker by: their
- * name in its top bar, which is their connection's. A speaker with no name
- * yet gets one nobody holds, so the element stays hidden.
- */
-function speakingName(player: Player): string {
-  return connection(player)?.name || `#${player.slot}`
-}
-
-/**
- * held returns a range's change handler: a move reaches onMove with every
- * handle's value, each other phase of a hold reaches onHold, and a release
- * also reaches onChange.
- */
-function held(props: Props): ChangeHandler {
-  return (player: Player, event: RangeEvent) => {
-    if (event.phase === 'moved') {
-      props.onMove?.(player, event.values)
-      return
-    }
-    if (event.phase) props.onHold?.(player, event.handle, event.phase)
-    if (event.phase === 'released') props.onChange?.(player, event.values)
-  }
 }

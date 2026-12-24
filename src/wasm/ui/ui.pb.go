@@ -438,7 +438,7 @@ const (
 	HudPart_HUD_PART_BROKER_COUNTDOWN HudPart = 11
 	// HUD_PART_ALL is the whole of the game's HUD, for a screen that takes the
 	// player's whole view, such as a draft before the match. The mods' own
-	// interfaces, Hyperline's, the game's chat and the menus the player opens,
+	// interfaces, the game's chat and the menus the player opens,
 	// such as the escape menu and the shop, stay.
 	HudPart_HUD_PART_ALL HudPart = 12
 	// HUD_PART_MINIMAP_PLAYERS is every player's icon on the minimap, the
@@ -601,17 +601,26 @@ type Kind int32
 const (
 	// KIND_PANEL groups and lays out its children.
 	Kind_KIND_PANEL Kind = 0
-	// KIND_LABEL shows text.
+	// KIND_LABEL shows text: its own, or the game's text for Token in the
+	// player's language, with each {s:name} place in it filled from Variables. A
+	// Clock's time stands in for the text, or fills the token's {s:clock} place.
 	Kind_KIND_LABEL Kind = 1
-	// KIND_IMAGE shows an image.
+	// KIND_IMAGE shows an image from the game's content, such as
+	// "file://{images}/hud/icon.png", or from the mod's own content with {addon}
+	// in place of its addon's name, such as "file://{images}/{addon}/mark.png".
 	Kind_KIND_IMAGE Kind = 2
 	// KIND_BUTTON holds its children and reports each press to the mod. A
-	// button takes clicks only while the player has a cursor.
+	// button takes clicks only while the player has a cursor, and a disabled one
+	// takes none.
 	Kind_KIND_BUTTON Kind = 3
-	// KIND_LAYOUT loads the node's layout from the mod's content addon, whose
-	// script runs in the player's game and sends presses back to the mod, as
-	// UiPressEvent's action and payload, or its own console commands. Only a host that has reviewed the mod's content loads
-	// it; Modlock's renderer draws an empty panel.
+	// KIND_LAYOUT loads a layout from the mod's content addon, such as
+	// "shop.xml". The layout keeps the fonts, art and localized strings its author
+	// drew, and Bindings set parts of its panels by their ids, at most 64, so a
+	// layout needs no script. A layout's own script runs in the player's game,
+	// reads Data with Modlock.data and sends presses with Modlock.press; a layout
+	// with bindings takes presses only from the bindings that listen for one. Only
+	// a host that has reviewed the mod's content loads it, and Modlock's renderer
+	// draws an empty panel.
 	Kind_KIND_LAYOUT Kind = 4
 	// KIND_ROUTE draws nothing: it hands its data to every layout of the mod
 	// under its route's name. No parent lists it.
@@ -621,7 +630,7 @@ const (
 	// KIND_INPUT takes a value from the player in the control its input names.
 	// An input takes clicks only while the player has a cursor.
 	Kind_KIND_INPUT Kind = 7
-	// KIND_AVATAR shows the Steam picture of the player its steam_id names.
+	// KIND_AVATAR shows the Steam picture of the player with SteamId.
 	Kind_KIND_AVATAR Kind = 8
 	// KIND_MENU shows children only while its renderer-owned surface is open.
 	Kind_KIND_MENU Kind = 9
@@ -631,8 +640,15 @@ const (
 	Kind_KIND_DOCUMENT_INPUT Kind = 11
 	// KIND_DOCUMENT_OUTPUT shows selectable, non-editable plain text.
 	Kind_KIND_DOCUMENT_OUTPUT Kind = 12
-	// KIND_LIST scrolls the keyed rows of its list, drawing each from the
-	// list's row template. It lists no children.
+	// KIND_LIST scrolls rows far more numerous than an interface's nodes may be,
+	// at most 20,000, drawing each from the template Row. The mod holds the rows,
+	// and the node carries only the window of them the player's screen shows, so a
+	// list of ten thousand rows costs a draw what a list of a hundred does.
+	//
+	// The player focuses a row with the arrow keys or the controller, and chooses
+	// it with Enter, the controller's confirm or a click. The focus stays on its
+	// row as rows come and go. The mod keeps the chosen row and draws it back as
+	// Selected, which shows while its row is in the list.
 	Kind_KIND_LIST Kind = 13
 )
 
@@ -827,14 +843,21 @@ type Weight int32
 
 const (
 	// WEIGHT_DEFAULT keeps the panel's weight, or bold's.
-	Weight_WEIGHT_DEFAULT   Weight = 0
-	Weight_WEIGHT_THIN      Weight = 1
-	Weight_WEIGHT_LIGHT     Weight = 2
-	Weight_WEIGHT_NORMAL    Weight = 3
-	Weight_WEIGHT_MEDIUM    Weight = 4
+	Weight_WEIGHT_DEFAULT Weight = 0
+	// WEIGHT_THIN is the thinnest weight.
+	Weight_WEIGHT_THIN Weight = 1
+	// WEIGHT_LIGHT is a light weight.
+	Weight_WEIGHT_LIGHT Weight = 2
+	// WEIGHT_NORMAL is the regular weight.
+	Weight_WEIGHT_NORMAL Weight = 3
+	// WEIGHT_MEDIUM is a medium weight.
+	Weight_WEIGHT_MEDIUM Weight = 4
+	// WEIGHT_SEMI_BOLD is a semibold weight.
 	Weight_WEIGHT_SEMI_BOLD Weight = 5
-	Weight_WEIGHT_BOLD      Weight = 6
-	Weight_WEIGHT_BLACK     Weight = 7
+	// WEIGHT_BOLD is a bold weight.
+	Weight_WEIGHT_BOLD Weight = 6
+	// WEIGHT_BLACK is the heaviest weight.
+	Weight_WEIGHT_BLACK Weight = 7
 )
 
 // Enum value maps for Weight.
@@ -1189,6 +1212,11 @@ func (x DocumentFailure) String() string {
 
 // Node is one panel in a tree. The root's id is empty; it is a full-screen
 // panel that lets clicks through to the game.
+//
+// Each field says who sets it. Its on option names the elements that take it as
+// a property: "*" is every element but a layout, whose author draws its states,
+// and "tree" is none, for what a library's tree fills itself. A field with the
+// root option counts on the root alone, and a case of input is an element.
 type Node struct {
 	unknownFields []byte
 	// Id names the node within its tree.
@@ -1254,11 +1282,12 @@ type Node struct {
 	// HoverSound is the game's sound event played as the pointer enters the
 	// node, named as sound is.
 	HoverSound string `protobuf:"bytes,14,opt,name=hover_sound,json=hoverSound,proto3" json:"hoverSound,omitempty"`
-	// Disabled keeps a button from taking presses; its style shows why.
+	// Disabled keeps a button from taking presses and an input from taking
+	// changes; its style shows why.
 	Disabled bool `protobuf:"varint,15,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	// Scaling fits an image or a hero's portrait into the node's box.
 	Scaling Scaling `protobuf:"varint,16,opt,name=scaling,proto3" json:"scaling,omitempty"`
-	// Hero is a hero image's hero, by the game's hero id.
+	// Hero is the hero a hero image shows, by the game's hero id.
 	Hero int32 `protobuf:"varint,17,opt,name=hero,proto3" json:"hero,omitempty"`
 	// HeroLook picks which of the game's pictures of the hero a hero image
 	// draws.
@@ -1284,7 +1313,7 @@ type Node struct {
 	Token string `protobuf:"bytes,23,opt,name=token,proto3" json:"token,omitempty"`
 	// Variables fill the {s:name} places in a localized label's token.
 	Variables map[string]string `protobuf:"bytes,24,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	// SteamId is an avatar's player, by Steam id.
+	// SteamId is the Steam id of the player an avatar shows.
 	SteamId uint64 `protobuf:"fixed64,25,opt,name=steam_id,json=steamId,proto3" json:"steamId,omitempty"`
 	// Enter is the style a node's new panel starts from. The node's transition
 	// eases it from there to the node's style, so it fades, slides or grows
@@ -1815,27 +1844,36 @@ type isNode_Input interface {
 }
 
 type Node_TextEntry struct {
-	// TextEntry configures a text input field.
+	// TextEntry is a box the player types a line of text into.
 	TextEntry *TextEntry `protobuf:"bytes,19,opt,name=text_entry,json=textEntry,proto3,oneof"`
 }
 
 type Node_Slider struct {
-	// Slider configures a numeric slider.
+	// Slider is a bar the player drags to a number from Min to Max, 0 to 1
+	// unless set, stopping at each Step when Step is set.
 	Slider *Slider `protobuf:"bytes,20,opt,name=slider,proto3,oneof"`
 }
 
 type Node_Toggle struct {
-	// Toggle configures a boolean toggle switch.
+	// Toggle is a box the player checks or clears, labeled by its text.
 	Toggle *Toggle `protobuf:"bytes,21,opt,name=toggle,proto3,oneof"`
 }
 
 type Node_Dropdown struct {
-	// Dropdown configures a selection dropdown.
+	// Dropdown lets the player pick one of Options.
 	Dropdown *Dropdown `protobuf:"bytes,22,opt,name=dropdown,proto3,oneof"`
 }
 
 type Node_Range struct {
-	// Range configures a multi-handle range slider.
+	// Range is a track with one to eight named handles the player drags, such
+	// as a minimum, a favored value and a maximum, from Min to Max, 0 to 1
+	// unless set, stopping at each Step when Step is set. The handles keep their
+	// order: one stops at its neighbors. While the player holds a handle a
+	// redraw leaves the handles where the player has them, and letting go
+	// reports every value. Left and right step the active handle from the
+	// keyboard or a controller, confirm makes the next handle active, and each
+	// step reports every value at once, as a release. Changing the handles'
+	// names draws a new range.
 	Range *Range `protobuf:"bytes,53,opt,name=range,proto3,oneof"`
 }
 
@@ -1879,11 +1917,10 @@ type List struct {
 	// Rows holds the rows in the window the renderer asked for, in order: at
 	// most 256, each key distinct.
 	Rows []*Row `protobuf:"bytes,5,rep,name=rows,proto3" json:"rows,omitempty"`
-	// FocusStyle is laid over the focused row's own style, and SelectedStyle
-	// over the selected row's.
-	// FocusStyle is the style applied to the focused row (takes precedence over selected_style).
+	// FocusStyle is laid over the focused row's own style, and over
+	// SelectedStyle when the row is also the selected one.
 	FocusStyle *Style `protobuf:"bytes,6,opt,name=focus_style,json=focusStyle,proto3" json:"focusStyle,omitempty"`
-	// SelectedStyle is the style applied to the selected row.
+	// SelectedStyle is laid over the selected row's own style.
 	SelectedStyle *Style `protobuf:"bytes,7,opt,name=selected_style,json=selectedStyle,proto3" json:"selectedStyle,omitempty"`
 	// Selected is the key of the row the mod draws as chosen, or empty when
 	// the list holds no such row.
@@ -2081,8 +2118,8 @@ type Binding struct {
 	// any bindings, only panels with press=true can emit presses (script-sent
 	// presses and unbound panels are rejected).
 	Press bool `protobuf:"varint,4,opt,name=press,proto3" json:"press,omitempty"`
-	// Token is localized text, as a label's token is: '#' then letters, digits,
-	// '_', '-' and '.', shown in the player's language in place of text.
+	// Token replaces a label's words with the game's text for it in the player's
+	// language, as a label's token does.
 	Token *string `protobuf:"bytes,5,opt,name=token,proto3,oneof" json:"token,omitempty"`
 	// Variables fill the token's {s:name} places, as a label's do.
 	Variables map[string]string `protobuf:"bytes,6,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
@@ -2166,7 +2203,8 @@ func (x *Binding) GetImage() string {
 	return ""
 }
 
-// Clock is a time a label counts in the player's game.
+// Clock counts a label's time in the player's game, so the mod draws it once
+// and not every second.
 type Clock struct {
 	unknownFields []byte
 	// Seconds is the time the clock shows as the renderer first draws it.
@@ -2420,7 +2458,11 @@ func (x *Timeline) GetSteps() []*TimelineStep {
 	return nil
 }
 
-// TimelineStep is one moment of a timeline.
+// TimelineStep is one moment of a timeline. From then on the nodes whose
+// measure the step names take its look: Classes adds to their classes, and Style
+// is laid over each node's own, setting, as a hover does, only what the node's
+// style sets or what has a resting value. A step's look replaces the look an
+// earlier step gave the same measure.
 type TimelineStep struct {
 	unknownFields []byte
 	// At is the step's time from the timeline's start, in seconds, 0 to 60.
@@ -2429,19 +2471,15 @@ type TimelineStep struct {
 	// node of that name taking it, or nothing for a step that only plays a
 	// sound.
 	Measure string `protobuf:"bytes,2,opt,name=measure,proto3" json:"measure,omitempty"`
-	// Classes and Style are the nodes' look from this step on: classes added
-	// to their own and a style laid over their own, replacing the look an
-	// earlier step gave them. A style change eases by the node's transition. As with
-	// hover, the style sets only the properties that a node's own style sets
-	// or that have a resting value to return to when the look ends.
-	// Classes lists the CSS classes applied during this timeline step.
+	// Classes are added to the nodes' own.
 	Classes []string `protobuf:"bytes,3,rep,name=classes,proto3" json:"classes,omitempty"`
-	// Style holds the style overrides applied during this timeline step.
+	// Style is laid over each node's own. The change eases by the node's
+	// transition.
 	Style *Style `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
 	// Sound is a game sound event to play at the step, named as Node's sound
-	// is, cut after seconds unless seconds is zero.
+	// is.
 	Sound string `protobuf:"bytes,5,opt,name=sound,proto3" json:"sound,omitempty"`
-	// Seconds is the step duration in seconds (0 means indefinite).
+	// Seconds cuts the sound after that long; zero plays it out.
 	Seconds float32 `protobuf:"fixed32,6,opt,name=seconds,proto3" json:"seconds,omitempty"`
 }
 
@@ -2925,8 +2963,9 @@ func (x *Cycle) GetCount() uint32 {
 	return 0
 }
 
-// Style is the closed set of layout and paint properties a node may set. A
-// zero value leaves the panel's default.
+// Style lays out and paints a node. An unset property leaves the panel's
+// default. A mod writes a color as "#rrggbb" or "#rrggbbaa", which is
+// 0xRRGGBBAA on the wire, where zero is unset.
 type Style struct {
 	unknownFields []byte
 	// Width is the node's width.
@@ -2943,11 +2982,11 @@ type Style struct {
 	Margin *Edges `protobuf:"bytes,6,opt,name=margin,proto3" json:"margin,omitempty"`
 	// Padding is the space between the node's edge and its children, in pixels.
 	Padding *Edges `protobuf:"bytes,7,opt,name=padding,proto3" json:"padding,omitempty"`
-	// Background is the fill color as 0xRRGGBBAA; zero is transparent.
+	// Background fills the node with a color.
 	Background uint32 `protobuf:"fixed32,8,opt,name=background,proto3" json:"background,omitempty"`
-	// Color is the text color as 0xRRGGBBAA; zero keeps the default.
+	// Color colors the text.
 	Color uint32 `protobuf:"fixed32,9,opt,name=color,proto3" json:"color,omitempty"`
-	// FontSize is the text size in pixels; zero keeps the default.
+	// FontSize is the text's size in pixels.
 	FontSize float32 `protobuf:"fixed32,10,opt,name=font_size,json=fontSize,proto3" json:"fontSize,omitempty"`
 	// Bold sets bold text.
 	Bold bool `protobuf:"varint,11,opt,name=bold,proto3" json:"bold,omitempty"`
@@ -2968,14 +3007,13 @@ type Style struct {
 	Shadow bool `protobuf:"varint,18,opt,name=shadow,proto3" json:"shadow,omitempty"`
 	// BorderWidth is the width of a line around the node's edge, in pixels.
 	BorderWidth float32 `protobuf:"fixed32,19,opt,name=border_width,json=borderWidth,proto3" json:"borderWidth,omitempty"`
-	// BorderColor is the edge line's color as 0xRRGGBBAA. The line is drawn
-	// only when both its width and its color are set.
+	// BorderColor is the edge line's color. The line is drawn only when both its
+	// width and its color are set.
 	BorderColor uint32 `protobuf:"fixed32,20,opt,name=border_color,json=borderColor,proto3" json:"borderColor,omitempty"`
-	// X and Y place the node at an offset from its parent's top left corner,
-	// in pixels or a percent of the parent, outside the parent's flow.
-	// X is the horizontal position in pixels or percent of parent.
+	// X places the node across from its parent's left edge, in pixels or a
+	// percent of the parent, outside the parent's flow.
 	X *Length `protobuf:"bytes,21,opt,name=x,proto3" json:"x,omitempty"`
-	// Y is the vertical position in pixels or percent of parent.
+	// Y places the node down from its parent's top edge, as X does across.
 	Y *Length `protobuf:"bytes,22,opt,name=y,proto3" json:"y,omitempty"`
 	// MinWidth is the minimum width of the node.
 	MinWidth *Length `protobuf:"bytes,23,opt,name=min_width,json=minWidth,proto3" json:"minWidth,omitempty"`
@@ -2988,11 +3026,9 @@ type Style struct {
 	// ZIndex draws the node above its siblings with a lower index; zero keeps
 	// the drawing order.
 	ZIndex int32 `protobuf:"varint,27,opt,name=z_index,json=zIndex,proto3" json:"zIndex,omitempty"`
-	// OverflowX and OverflowY decide what happens to children that do not fit
-	// across and down.
-	// OverflowX controls horizontal overflow behavior.
+	// OverflowX decides what children that do not fit across do.
 	OverflowX Overflow `protobuf:"varint,28,opt,name=overflow_x,json=overflowX,proto3" json:"overflowX,omitempty"`
-	// OverflowY controls vertical overflow behavior.
+	// OverflowY decides what children that do not fit down do.
 	OverflowY Overflow `protobuf:"varint,29,opt,name=overflow_y,json=overflowY,proto3" json:"overflowY,omitempty"`
 	// Gradient fills the node with a gradient in place of its background.
 	Gradient *Gradient `protobuf:"bytes,30,opt,name=gradient,proto3" json:"gradient,omitempty"`
@@ -3000,14 +3036,15 @@ type Style struct {
 	BoxShadow *Shadow `protobuf:"bytes,31,opt,name=box_shadow,json=boxShadow,proto3" json:"boxShadow,omitempty"`
 	// TextShadow draws this shadow under the text in place of shadow's.
 	TextShadow *Shadow `protobuf:"bytes,32,opt,name=text_shadow,json=textShadow,proto3" json:"textShadow,omitempty"`
-	// Tint washes the node and its children with a color as 0xRRGGBBAA, which
-	// recolors a white icon; zero leaves them.
+	// Tint washes the node and its children with a color, which recolors a white
+	// icon.
 	Tint uint32 `protobuf:"fixed32,33,opt,name=tint,proto3" json:"tint,omitempty"`
-	// Saturation, Brightness and Contrast scale the node's colors; 1 leaves
-	// them, unset leaves them.
+	// Saturation scales how vivid the node's colors are; 1 leaves them.
 	Saturation *float32 `protobuf:"fixed32,34,opt,name=saturation,proto3,oneof" json:"saturation,omitempty"`
+	// Brightness scales how bright the node's colors are; 1 leaves them.
 	Brightness *float32 `protobuf:"fixed32,35,opt,name=brightness,proto3,oneof" json:"brightness,omitempty"`
-	Contrast   *float32 `protobuf:"fixed32,36,opt,name=contrast,proto3,oneof" json:"contrast,omitempty"`
+	// Contrast scales the contrast of the node's colors; 1 leaves it.
+	Contrast *float32 `protobuf:"fixed32,36,opt,name=contrast,proto3,oneof" json:"contrast,omitempty"`
 	// Blur blurs the node and its children by a radius in pixels.
 	Blur float32 `protobuf:"fixed32,37,opt,name=blur,proto3" json:"blur,omitempty"`
 	// Italic slants the text.
@@ -3586,7 +3623,8 @@ func (x *GradientStop) GetColor() uint32 {
 	return 0
 }
 
-// Shadow is a soft shadow under text or around a box.
+// Shadow is a soft shadow under text or around a box, offset by X and Y and
+// softened by Blur. A mod writes its color as a style's.
 type Shadow struct {
 	unknownFields []byte
 	// X is the horizontal shadow offset in pixels.
@@ -3595,9 +3633,10 @@ type Shadow struct {
 	Y float32 `protobuf:"fixed32,2,opt,name=y,proto3" json:"y,omitempty"`
 	// Blur softens the shadow's edge, in pixels.
 	Blur float32 `protobuf:"fixed32,3,opt,name=blur,proto3" json:"blur,omitempty"`
-	// Spread grows a box's shadow, in pixels, or strengthens a text shadow.
+	// Spread grows a box's shadow, in pixels, or strengthens a text shadow, where
+	// 0 draws it at full strength.
 	Spread float32 `protobuf:"fixed32,4,opt,name=spread,proto3" json:"spread,omitempty"`
-	// Color is the shadow's color as 0xRRGGBBAA.
+	// Color is the shadow's color.
 	Color uint32 `protobuf:"fixed32,5,opt,name=color,proto3" json:"color,omitempty"`
 	// Inset draws a box's shadow inside its edge.
 	Inset bool `protobuf:"varint,6,opt,name=inset,proto3" json:"inset,omitempty"`

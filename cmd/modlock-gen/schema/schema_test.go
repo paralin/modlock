@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,6 +84,10 @@ func TestCheckRefuses(t *testing.T) {
 			func(set *descriptorpb.FileDescriptorSet) { method(set, "Mod", "Killed").Options = nil },
 			"event Killed: needs the event option",
 		},
+		"a node's field nobody takes": {
+			func(set *descriptorpb.FileDescriptorSet) { field(set, "Node", "tooltip").Options = nil },
+			"field Node.tooltip: names no element that takes it",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			set := compiled.CloneVT()
@@ -91,6 +96,39 @@ func TestCheckRefuses(t *testing.T) {
 				t.Errorf("got %v, want %s", err, c.want)
 			}
 		})
+	}
+}
+
+// TestGaps checks that a gap leaves a name out of the library it is for, wherever
+// the name is reached from, and that a line which does nothing is refused.
+func TestGaps(t *testing.T) {
+	// Leave a property of a record a style holds out of one library.
+	s, err := Load(t.Context(), "../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps, err := ParseGaps("# why\n\npython Transition.curve\n", s.Interface)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for language, want := range map[string]bool{"python": false, "luau": true} {
+		style := s.Interface.In(language, gaps).Style
+		i := slices.IndexFunc(style.Properties, func(p *Property) bool { return p.Name == "transition" })
+		curve := slices.ContainsFunc(style.Properties[i].Record.Properties, func(p *Property) bool { return p.Name == "curve" })
+		if curve != want {
+			t.Errorf("%s has a transition's curve: %t, want %t", language, curve, want)
+		}
+	}
+
+	// Refuse the lines that name nothing, or name it twice.
+	for text, want := range map[string]string{
+		"ruby Style.turn":                  "names no library",
+		"python Style.spin":                "matches nothing",
+		"luau Style.turn\nluau Style.turn": "is listed twice",
+	} {
+		if _, err := ParseGaps(text, s.Interface); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %s", text, err, want)
+		}
 	}
 }
 
@@ -106,6 +144,20 @@ func method(set *descriptorpb.FileDescriptorSet, of, name string) *descriptorpb.
 		}
 	}
 	panic("no method " + of + "." + name)
+}
+
+// field returns the field called name of the message called of in set.
+func field(set *descriptorpb.FileDescriptorSet, of, name string) *descriptorpb.FieldDescriptorProto {
+	for _, file := range set.GetFile() {
+		for _, m := range file.GetMessageType() {
+			for _, f := range m.GetField() {
+				if m.GetName() == of && f.GetName() == name {
+					return f
+				}
+			}
+		}
+	}
+	panic("no field " + of + "." + name)
 }
 
 // setCall gives m the call option call in place of its own.

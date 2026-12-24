@@ -119,6 +119,42 @@ func TestOutputConstructorsAbsorbNewFields(t *testing.T) {
 	}
 }
 
+// TestInterfaceAbsorbsNewProperties adds a property to the style, and checks that
+// each library takes it, encodes it and gets a case that checks the encoding,
+// with only the schema changed.
+func TestInterfaceAbsorbsNewProperties(t *testing.T) {
+	// Generate every file with the new property.
+	s := load(t, func(set *descriptorpb.FileDescriptorSet) { addField(t, set, "Style", "added_note") })
+	gaps, err := os.ReadFile("cmd/modlock-gen/gaps.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Gaps, err = schema.ParseGaps(string(gaps), s.Interface); err != nil {
+		t.Fatal(err)
+	}
+	files, err := generate(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Find the property in each.
+	for name, want := range map[string]string{
+		"js/src/ui/types.gen.ts":           "addedNote?: string",
+		"js/src/ui/encode.gen.ts":          "addedNote: style.addedNote",
+		"js/test/conformance.gen.ts":       `style: { addedNote: "a" }`,
+		"mod/ui/elements.gen.go":           ".AddedNote",
+		"mod/ui/conformance.gen_test.go":   `Style{AddedNote: "a"}`,
+		"luau/modlock/ui.luau":             "addedNote = value.addedNote",
+		"luau/test/conformance.luau":       `style = { addedNote = "a" }`,
+		"python/modlock/ui.py":             `"added_note": value.get("added_note")`,
+		"python/test/conformance_cases.py": `style={"added_note": "a"}`,
+	} {
+		if !bytes.Contains(files[name], []byte(want)) {
+			t.Errorf("%s lacks %s", name, want)
+		}
+	}
+}
+
 // addField appends a string field named name to the message called message in
 // set, numbered past its other fields.
 func addField(t *testing.T, set *descriptorpb.FileDescriptorSet, message, name string) {

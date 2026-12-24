@@ -36,18 +36,24 @@ var analyzers = map[string]struct{ asset, sum string }{
 // Analyzer returns luau-analyze for this system, downloading it into the
 // user cache the first time.
 func Analyzer(ctx context.Context) (string, error) {
+	return tool(ctx, "luau", "luau-analyze")
+}
+
+// tool returns the program called name of the Luau release for this system,
+// downloading it into cache, a directory of the user cache, the first time.
+func tool(ctx context.Context, cache, name string) (string, error) {
 	// Find the release for this system.
 	release, ok := analyzers[runtime.GOOS]
 	if !ok {
-		return "", errors.Errorf("Luau publishes no analyzer for %s", runtime.GOOS)
+		return "", errors.Errorf("Luau publishes no programs for %s", runtime.GOOS)
 	}
-	executable := "luau-analyze"
+	executable := name
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
 	}
 
 	// Download it into the user cache unless the cache holds it.
-	dir, err := dist.Cache("luau", Version)
+	dir, err := dist.Cache(cache, Version)
 	if err != nil {
 		return "", err
 	}
@@ -64,7 +70,7 @@ func Analyzer(ctx context.Context) (string, error) {
 		return dist.Unzip(archive, executable, filepath.Join(staging, executable))
 	})
 	if err != nil {
-		return "", errors.Wrap(err, "install luau-analyze")
+		return "", errors.Wrap(err, "install "+name)
 	}
 	return filepath.Join(dir, executable), nil
 }

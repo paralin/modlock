@@ -1,10 +1,6 @@
 import type { Change, Node } from '../../../src/wasm/ui/ui.pb.js'
 import type { DocumentFailure, Player, Wheel } from '../host.gen.js'
-import type {
-  ChangeHandler,
-  LayoutPressHandler,
-  UiElement,
-} from '../ui-types.js'
+import type { ChangeHandler, LayoutPressHandler, UiElement } from './element.js'
 import type { Rows } from './list.js'
 
 /** Layer is one independently laid out slice of a player's screen. */

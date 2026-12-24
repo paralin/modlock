@@ -1,0 +1,89 @@
+# Public names a mod library lacks, one "<library> <name>" a line. The generator
+# leaves each out of that library and refuses a line that matches nothing.
+#
+# Delete a line to give the library the name. A difference that is there on
+# purpose does not belong here.
+
+# The Go library.
+go Element.hide_in_chat
+go Element.speaking
+go Button.focus_order
+go Button.initial_focus
+go Button.submits
+go Entry.focus_order
+go Entry.initial_focus
+go Slider.focus_order
+go Slider.initial_focus
+go Toggle.focus_order
+go Toggle.initial_focus
+go Dropdown.focus_order
+go Dropdown.initial_focus
+go Range.focus_order
+go Range.initial_focus
+go Menu
+go MenuClose
+go DocumentInput
+go DocumentOutput
+go Layout.on_action
+go List.hover
+go List.tooltip
+go List.item
+go List.ability
+go List.hover_sound
+go List.enter
+go List.exit
+go List.cycle
+
+# The Luau library.
+luau Element.hide_in_chat
+luau Element.speaking
+luau Button.focus_order
+luau Button.initial_focus
+luau Button.submits
+luau Entry.focus_order
+luau Entry.initial_focus
+luau Slider.focus_order
+luau Slider.initial_focus
+luau Toggle.focus_order
+luau Toggle.initial_focus
+luau Dropdown.focus_order
+luau Dropdown.initial_focus
+luau Range.focus_order
+luau Range.initial_focus
+luau Menu
+luau MenuClose
+luau DocumentInput
+luau DocumentOutput
+luau Layout.on_action
+luau Label.clock
+luau Clock
+luau Style.clip
+luau Style.turn
+luau Transition.curve
+
+# The Python library.
+python Element.hide_in_chat
+python Element.speaking
+python Button.focus_order
+python Button.initial_focus
+python Button.submits
+python Entry.focus_order
+python Entry.initial_focus
+python Slider.focus_order
+python Slider.initial_focus
+python Toggle.focus_order
+python Toggle.initial_focus
+python Dropdown.focus_order
+python Dropdown.initial_focus
+python Range.focus_order
+python Range.initial_focus
+python Menu
+python MenuClose
+python DocumentInput
+python DocumentOutput
+python Layout.on_action
+python Label.clock
+python Clock
+python Style.clip
+python Style.turn
+python Transition.curve

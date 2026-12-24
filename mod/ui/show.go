@@ -27,7 +27,7 @@ func HideHud(p mod.Player, parts ...HudPart) bool {
 	return lib.update(p, func(v *view) {
 		v.hud = v.hud[:0]
 		for _, part := range parts {
-			v.hud = append(v.hud, lookup(hudParts, part, uipb.HudPart_HUD_PART_UNKNOWN))
+			v.hud = append(v.hud, hudParts[part])
 		}
 	})
 }
@@ -229,20 +229,10 @@ func Sound(p mod.Player, sound string, seconds float32) bool {
 // its sounds.
 func PlayTimeline(p mod.Player, id string, t Timeline) bool {
 	// Encode the run, numbered after every earlier one.
-	wire := &uipb.Timeline{Id: id, Run: lib.nextRun}
+	wire := &uipb.Timeline{Id: id, Run: lib.nextRun, Steps: each(t.Steps, wireTimelineStep)}
 	lib.nextRun++
 	if t.Game {
 		wire.Clock = uipb.TimelineClock_TIMELINE_CLOCK_GAME
-	}
-	for _, step := range t.Steps {
-		wire.Steps = append(wire.Steps, &uipb.TimelineStep{
-			At:      step.At,
-			Measure: step.Measure,
-			Classes: classes(step.Class),
-			Style:   wireStyle(step.Style),
-			Sound:   step.Sound,
-			Seconds: step.Seconds,
-		})
 	}
 
 	// Replace the timeline of that id, or add it.
