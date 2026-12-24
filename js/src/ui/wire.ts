@@ -65,7 +65,7 @@ const clockFormats = {
 }
 
 /** clip encodes a clip: a box when rect is set, otherwise a slice. */
-export function clip(value: Clip | undefined): WireClip | undefined {
+function clip(value: Clip | undefined): WireClip | undefined {
   if (!value) {
     return undefined
   }
@@ -122,9 +122,7 @@ const aligns = {
 } as const
 
 /** align encodes an alignment. */
-export function align(
-  value: keyof typeof aligns | undefined,
-): Align | undefined {
+function align(value: keyof typeof aligns | undefined): Align | undefined {
   return value === undefined ? undefined : aligns[value]
 }
 
@@ -218,9 +216,7 @@ const overflows = {
 } as const
 
 /** overflow encodes an overflow. */
-export function overflow(
-  value: Overflow | undefined,
-): WireOverflow | undefined {
+function overflow(value: Overflow | undefined): WireOverflow | undefined {
   return value === undefined ? undefined : overflows[value]
 }
 
@@ -554,7 +550,7 @@ const colors = new Map<string, number>()
 const maxColors = 1024
 
 /** color encodes '#rrggbb' or '#rrggbbaa' as 0xRRGGBBAA. */
-export function color(value: string | undefined): number | undefined {
+function color(value: string | undefined): number | undefined {
   // No color, or the dense form, skips the cache.
   if (value === undefined) return undefined
   if (denseRecords) return parseColor(value)

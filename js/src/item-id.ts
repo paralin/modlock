@@ -1,7 +1,32 @@
-// itemId names an item the way the game does: the string token of its class
-// name, MurmurHash2 of the name as written with the token seed 0x31415926.
+// What an item of the shop is, and the id the game gives it. scripts/gen-items.ts
+// writes the table of items in items.gen.ts from both.
 
-/** itemId returns the game's id of the item with class name, such as 'upgrade_ability_power_shard'. */
+/** Slot is the shop tab an item sits on. */
+export type Slot = 'weapon' | 'vitality' | 'spirit'
+
+/** Item is one of the shop's items. */
+export interface Item {
+  /** name is the item's class name, which giveItem takes. */
+  readonly name: string
+  /** id is the game's id of the item. */
+  readonly id: number
+  /** slot is the shop tab the item sits on. */
+  readonly slot: Slot
+  /** tier is the item's tier, 1 to 4. */
+  readonly tier: number
+  /** active is true for an item the player casts. */
+  readonly active: boolean
+  /** imbue is true for an item that strengthens an ability it is put on. */
+  readonly imbue: boolean
+  /** icon is the item's shop icon, as an image's src. */
+  readonly icon: string
+}
+
+/**
+ * itemId returns the game's id of the item with class name, such as
+ * 'upgrade_ability_power_shard': the string token of the name, which is its
+ * MurmurHash2 as written with the token seed 0x31415926.
+ */
 export function itemId(name: string): number {
   // Seed the hash with the name's length.
   const m = 0x5bd1e995

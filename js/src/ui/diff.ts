@@ -30,14 +30,14 @@ export interface NodeEntry {
  * added, encoded anew, and the count of nodes it kept from base unchanged,
  * which tells diff whether base had nodes the part dropped.
  */
-export interface Delta {
+interface Delta {
   readonly base: Part | undefined
   readonly added: string[]
   kept: number
 }
 
 /** DocumentHandlers are a document input's handlers for its two outcomes. */
-export interface DocumentHandlers {
+interface DocumentHandlers {
   readonly submit: (player: Player, text: string) => void
   readonly fail?: (player: Player, failure?: DocumentFailure) => void
 }
