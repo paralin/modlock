@@ -1,6 +1,5 @@
 #include "modlock/gameinterop/native_ping_filter.h"
 
-#include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 
 #include <algorithm>
@@ -95,18 +94,8 @@ namespace {
 // names a player slot as its sender.
 std::optional<engine::PingMessage> ParsePing(int32_t message_id,
                                              std::span<const uint8_t> serialized) {
-  if (!KindOf(message_id) || serialized.empty() || serialized.size() > kMaxUserMessageSize) {
-    return std::nullopt;
-  }
-  google::protobuf::io::CodedInputStream input(serialized.data(),
-                                               static_cast<int>(serialized.size()));
-  uint32_t size = 0;
-  if (!input.ReadVarint32(&size) || size != serialized.size() - input.CurrentPosition()) {
-    return std::nullopt;
-  }
   engine::PingMessage message;
-  if (!message.ParseFromArray(serialized.data() + input.CurrentPosition(),
-                              static_cast<int>(size)) ||
+  if (!KindOf(message_id) || !ParseFramed(serialized, message) ||
       !IsPlayerSlot(message.ping_data().sender_player_slot())) {
     return std::nullopt;
   }

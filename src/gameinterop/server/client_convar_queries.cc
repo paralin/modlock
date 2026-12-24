@@ -1,7 +1,5 @@
 #include "modlock/gameinterop/client_convar_queries.h"
 
-#include <google/protobuf/io/coded_stream.h>
-
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -307,24 +305,11 @@ std::expected<VtableSlotHook, std::string> HookReplies(const MappedModuleImage& 
 }  // namespace
 
 std::optional<ConvarReply> ClientConvarQueries::Decode(std::span<const uint8_t> serialized) {
-  // Read the length prefix; it must cover exactly the rest.
-  if (serialized.empty() || serialized.size() > kMaxUserMessageSize) {
-    return std::nullopt;
-  }
-  google::protobuf::io::CodedInputStream input(serialized.data(),
-                                               static_cast<int>(serialized.size()));
-  uint32_t size = 0;
-  if (!input.ReadVarint32(&size) || size != serialized.size() - input.CurrentPosition()) {
-    return std::nullopt;
-  }
-
   // A reply names its query and one of the four statuses, and its text is
   // UTF-8, since every mod library reads the value as a string.
   engine::RespondCvarValue message;
-  if (!message.ParseFromArray(serialized.data() + input.CurrentPosition(),
-                              static_cast<int>(size)) ||
-      !message.has_cookie() || message.status_code() < 0 || message.status_code() > 3 ||
-      !utf8_range::IsStructurallyValid(message.name()) ||
+  if (!ParseFramed(serialized, message) || !message.has_cookie() || message.status_code() < 0 ||
+      message.status_code() > 3 || !utf8_range::IsStructurallyValid(message.name()) ||
       !utf8_range::IsStructurallyValid(message.value())) {
     return std::nullopt;
   }

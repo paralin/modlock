@@ -1,5 +1,7 @@
 #pragma once
 
+#include <google/protobuf/message_lite.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -82,6 +84,12 @@ struct EventSystem {
 // ResolveNetworkMessages and ResolveEventSystem find them in the running game.
 std::expected<void*, std::string> ResolveNetworkMessages();
 std::expected<EventSystem, std::string> ResolveEventSystem();
+
+// ParseFramed reads one message as the engine serializes it, a varint byte
+// count and then the protobuf, into message. It returns false when the count
+// is not exactly what follows it, or when serialized is empty or longer than
+// kMaxUserMessageSize.
+bool ParseFramed(std::span<const uint8_t> serialized, google::protobuf::MessageLite& message);
 
 // NetworkMessageIdOf reads the 32-bit message ID from a native serializer.
 inline int32_t NetworkMessageIdOf(const void* serializer) {

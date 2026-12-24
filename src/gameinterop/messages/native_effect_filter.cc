@@ -1,7 +1,5 @@
 #include "modlock/gameinterop/native_effect_filter.h"
 
-#include <google/protobuf/io/coded_stream.h>
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -30,21 +28,6 @@ constexpr uint32_t kNetworkedIndexBits = 0x3FFF;
 
 // kCueIds are the messages the filter registers for.
 constexpr std::array<int32_t, 2> kCueIds = {kParticleManagerMessageId, kSoundStartMessageId};
-
-// ParseFramed reads one length-prefixed message into message.
-bool ParseFramed(std::span<const uint8_t> serialized, google::protobuf::MessageLite& message) {
-  if (serialized.empty() || serialized.size() > kMaxUserMessageSize) {
-    return false;
-  }
-  google::protobuf::io::CodedInputStream input(serialized.data(),
-                                               static_cast<int>(serialized.size()));
-  uint32_t size = 0;
-  if (!input.ReadVarint32(&size) || size != serialized.size() - input.CurrentPosition()) {
-    return false;
-  }
-  return message.ParseFromArray(serialized.data() + input.CurrentPosition(),
-                                static_cast<int>(size));
-}
 
 // ParticleCue names the particle a create makes, or nothing for any other
 // particle message.

@@ -1,7 +1,5 @@
 #include "modlock/gameinterop/native_chat_hook.h"
 
-#include <google/protobuf/io/coded_stream.h>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -94,24 +92,10 @@ void PostThunk(void* self, int32_t split_screen, bool local_only, int32_t client
 
 std::optional<NativeChatHook::Message> NativeChatHook::Decode(int16_t message_id,
                                                               std::span<const uint8_t> serialized) {
-  // Read the length prefix of one chat message.
-  if ((message_id != kPlayerChatMessageId && message_id != kChatMessageId) || serialized.empty() ||
-      serialized.size() > kMaxUserMessageSize) {
-    return std::nullopt;
-  }
-  google::protobuf::io::CodedInputStream input(serialized.data(),
-                                               static_cast<int>(serialized.size()));
-  uint32_t size = 0;
-  if (!input.ReadVarint32(&size) || size > serialized.size() ||
-      size != serialized.size() - input.CurrentPosition()) {
-    return std::nullopt;
-  }
-  const auto* payload = serialized.data() + input.CurrentPosition();
-
   // A server chat message names its sender's slot.
   if (message_id == kChatMessageId) {
     engine::ChatMessage message;
-    if (!message.ParseFromArray(payload, static_cast<int>(size)) || !message.has_text() ||
+    if (!ParseFramed(serialized, message) || !message.has_text() ||
         !IsPlayerSlot(message.player_slot())) {
       return std::nullopt;
     }
@@ -120,7 +104,7 @@ std::optional<NativeChatHook::Message> NativeChatHook::Decode(int16_t message_id
 
   // A player chat message must be chat to a known audience.
   engine::PlayerChatMessage message;
-  if (!message.ParseFromArray(payload, static_cast<int>(size))) {
+  if (message_id != kPlayerChatMessageId || !ParseFramed(serialized, message)) {
     return std::nullopt;
   }
   if (!message.chat() || message.entity_index() < 1 || message.entity_index() > 64) {

@@ -1,5 +1,7 @@
 #include "gameinterop/native_network_messages.h"
 
+#include <google/protobuf/io/coded_stream.h>
+
 #include "modlock/gameinterop/mapped_module_image.h"
 
 namespace modlock::gameinterop {
@@ -18,6 +20,20 @@ std::expected<EventSystem, std::string> ResolveEventSystem() {
     return std::unexpected(messages.error());
   }
   return EventSystem{*events, *messages};
+}
+
+bool ParseFramed(std::span<const uint8_t> serialized, google::protobuf::MessageLite& message) {
+  if (serialized.empty() || serialized.size() > kMaxUserMessageSize) {
+    return false;
+  }
+  google::protobuf::io::CodedInputStream input(serialized.data(),
+                                               static_cast<int>(serialized.size()));
+  uint32_t size = 0;
+  if (!input.ReadVarint32(&size) || size != serialized.size() - input.CurrentPosition()) {
+    return false;
+  }
+  return message.ParseFromArray(serialized.data() + input.CurrentPosition(),
+                                static_cast<int>(size));
 }
 
 }  // namespace modlock::gameinterop

@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "gameinterop/native_network_messages.h"
-#include "google/protobuf/io/coded_stream.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/thunk_owner.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -31,20 +30,9 @@ constexpr int32_t kHeadHitgroup = 1;
 constexpr size_t kMaximumSerializedEventBytes = 1024;
 constexpr size_t kHeadshotDedupLimit = 64;
 
-template <typename Message>
-bool ParseFramed(std::span<const uint8_t> serialized, Message& message) {
-  // Accept one length prefixed message that fills the buffer exactly.
-  if (serialized.empty() || serialized.size() > kMaximumSerializedEventBytes) {
-    return false;
-  }
-  google::protobuf::io::CodedInputStream input(serialized.data(),
-                                               static_cast<int>(serialized.size()));
-  uint32_t length = 0;
-  if (!input.ReadVarint32(&length) || length == 0 ||
-      length != serialized.size() - static_cast<size_t>(input.CurrentPosition())) {
-    return false;
-  }
-  return message.ParseFromCodedStream(&input) && input.ConsumedEntireMessage();
+// ParseEvent reads one serialized event that fits the observer's buffer.
+bool ParseEvent(std::span<const uint8_t> serialized, google::protobuf::MessageLite& message) {
+  return serialized.size() <= kMaximumSerializedEventBytes && ParseFramed(serialized, message);
 }
 
 }  // namespace
@@ -99,7 +87,7 @@ void StaminaEvidenceTracker::Record(std::span<const uint8_t> serialized) {
     return;
   }
   modlock::gameinterop::engine::StaminaConsumed message;
-  if (!ParseFramed(serialized, message) || !message.has_entindex_target() ||
+  if (!ParseEvent(serialized, message) || !message.has_entindex_target() ||
       message.entindex_target() < 0) {
     Invalidate();
     return;
@@ -153,7 +141,7 @@ void StaminaEvidenceTracker::RecordDamage(std::span<const uint8_t> serialized) {
     return;
   }
   modlock::gameinterop::engine::Damage message;
-  if (!ParseFramed(serialized, message) || !message.has_damage() || message.damage() <= 0 ||
+  if (!ParseEvent(serialized, message) || !message.has_damage() || message.damage() <= 0 ||
       !message.has_entindex_attacker() || message.entindex_attacker() < 0 ||
       !message.has_entindex_victim() || message.entindex_victim() < 0 ||
       message.entindex_attacker() == message.entindex_victim() || !message.has_hitgroup_id() ||
@@ -252,7 +240,7 @@ struct StaminaObserver::Impl {
     }
 
     // Serialize the message back to its wire bytes.
-    alignas(8) std::array<uint8_t, 1024> bytes{};
+    alignas(8) std::array<uint8_t, kMaximumSerializedEventBytes> bytes{};
     const auto size = SerializeNetworkMessage(messages, serialize_slot, message, bytes);
     if (!size) {
       Trace("native event serialization failed");
