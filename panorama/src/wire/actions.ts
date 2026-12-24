@@ -4,17 +4,21 @@
 
 import { ActionPhase, GameAction } from '../../../src/wasm/ui/ui.pb.js'
 import type { MenuHost } from '../draw/menu.js'
+import { isCommandWord } from './text.js'
 
 /** Send runs the console command that reports one phase to mod. */
 export type Send = (mod: string, action: GameAction, phase: ActionPhase) => void
 
-/** gameActionCommand is the console command that reports phase of action to mod. */
+/**
+ * gameActionCommand is the console command that reports phase of action to
+ * mod, or empty for a name that cannot join a command.
+ */
 export function gameActionCommand(
   mod: string,
   action: GameAction,
   phase: ActionPhase,
 ): string {
-  return `modlockgame ${mod} ${action} ${phase}`
+  return isCommandWord(mod) ? `modlockgame ${mod} ${action} ${phase}` : ''
 }
 
 /**

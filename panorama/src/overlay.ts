@@ -5,10 +5,14 @@
 import { Overlay } from '../../src/wasm/ui/ui.pb.js'
 import { CHAT_OPEN } from './draw.js'
 import type { MenuHost } from './draw/menu.js'
+import { isCommandWord } from './wire/text.js'
 
-/** overlayCommand is the console command that reports overlay to mod. */
+/**
+ * overlayCommand is the console command that reports overlay to mod, or empty
+ * for a name that cannot join a command.
+ */
 export function overlayCommand(mod: string, overlay: Overlay): string {
-  return `modlockoverlay ${mod} ${overlay}`
+  return isCommandWord(mod) ? `modlockoverlay ${mod} ${overlay}` : ''
 }
 
 /** stockOf is the overlay as the menus see it: the escape menu, another, or none. */

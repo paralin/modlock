@@ -48,9 +48,14 @@ const menuHost: MenuHost = {
     $.DispatchEvent('CitadelResumePlaying', game)
   },
 }
+
+/** run sends one console command; a refused name leaves an empty one unsent. */
+function run(line: string): void {
+  if (line) $.DispatchEvent('CitadelConCommand', line)
+}
+
 const actions = new GameActions(
-  (mod, action, phase) =>
-    $.DispatchEvent('CitadelConCommand', gameActionCommand(mod, action, phase)),
+  (mod, action, phase) => run(gameActionCommand(mod, action, phase)),
   menuHost,
   (seconds, callback) => {
     $.Schedule(seconds, callback)
@@ -92,7 +97,7 @@ const interfaces = new Interfaces({
     Language: () => (typeof $.Language === 'function' ? $.Language() : ''),
   },
   layer: root,
-  command: (line) => $.DispatchEvent('CitadelConCommand', line),
+  command: run,
   overlay: () => overlays.read(),
   layouts,
   menuHost,
@@ -109,8 +114,7 @@ const stock = new StockGuard(
         handler()
       })
     },
-    press: (mod, node) =>
-      $.DispatchEvent('CitadelConCommand', pressCommand(mod, node)),
+    press: (mod, node) => run(pressCommand(mod, node)),
     create: (type, parent, id, properties = {}) =>
       $.CreatePanel(type, parent as Panel, id, properties),
     localize: (token, panel) => $.Localize(token, panel),
@@ -126,9 +130,7 @@ const stock = new StockGuard(
 const leave = new LeaveButton(game, {
   create: (type, parent, id, properties) =>
     $.CreatePanel(type, parent as unknown as Panel, id, properties),
-  command: (line) => {
-    $.DispatchEvent('CitadelConCommand', line)
-  },
+  command: run,
   disconnect: () => {
     $.DispatchEvent('CitadelDisconnectFromGame')
   },
