@@ -2,8 +2,6 @@ package check
 
 import (
 	"encoding/hex"
-	"encoding/xml"
-	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -11,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/files"
+	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/panorama"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -332,13 +331,20 @@ func Content(dist fs.FS, addon string) error {
 	return nil
 }
 
+// layoutLimit is the memory Scripted may take to read a mod's layouts, more
+// than all of the game's own need together.
+const layoutLimit kv3.Limit = 64 << 20
+
 // Scripted returns the first file of dist's client content that runs code in
 // a player's game, or "" when none does. A script runs code, and so does a
 // layout that loads a script, holds one inline or handles an event. A layout
 // this package cannot read counts as running code, so a publishing service
-// can hold scripted content for creators it trusts.
+// can hold scripted content for creators it trusts. All the layouts together
+// may take layoutLimit of memory to read, and one past it counts as running
+// code too.
 func Scripted(dist fs.FS) (string, error) {
 	var found string
+	limit := layoutLimit
 	err := fs.WalkDir(dist, ContentDir, func(name string, entry fs.DirEntry, err error) error {
 		// A mod without client content has no directory.
 		if name == ContentDir && errors.Is(err, fs.ErrNotExist) {
@@ -357,7 +363,7 @@ func Scripted(dist fs.FS) (string, error) {
 			if err != nil {
 				return err
 			}
-			if layoutScripted(compiled) {
+			if panorama.Scripted(compiled, &limit) {
 				found = name
 			}
 		}
@@ -367,46 +373,4 @@ func Scripted(dist fs.FS) (string, error) {
 		return nil
 	})
 	return found, err
-}
-
-// layoutScripted reports whether a compiled layout loads a script, holds one
-// inline or handles an event, or cannot be read.
-func layoutScripted(compiled []byte) bool {
-	source, err := panorama.Decompile(compiled)
-	if err != nil {
-		return true
-	}
-	decoder := xml.NewDecoder(strings.NewReader(source))
-	decoder.Strict = false
-	depth, scripts := 0, 0
-	for {
-		token, err := decoder.Token()
-		if err == io.EOF {
-			return false
-		}
-		if err != nil {
-			return true
-		}
-		switch token := token.(type) {
-		case xml.StartElement:
-			// Anything inside <scripts> loads a script.
-			depth++
-			switch {
-			case scripts != 0, strings.EqualFold(token.Name.Local, "script"):
-				return true
-			case strings.EqualFold(token.Name.Local, "scripts"):
-				scripts = depth
-			}
-			for _, attr := range token.Attr {
-				if len(attr.Name.Local) > 2 && strings.EqualFold(attr.Name.Local[:2], "on") {
-					return true
-				}
-			}
-		case xml.EndElement:
-			if depth == scripts {
-				scripts = 0
-			}
-			depth--
-		}
-	}
 }
