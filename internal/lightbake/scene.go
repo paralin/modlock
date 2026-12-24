@@ -125,6 +125,10 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 	return s, nil
 }
 
+// meshLimit is the memory a scene's mesh file may take. The map compiler
+// writes every mesh of a map into one file.
+const meshLimit kv3.Limit = 4 << 30
+
 // readSurfaces returns every triangle of every instance that blocks light, in
 // the world.
 func readSurfaces(dir string, info map[string]any, materials Materials) ([]surface, error) {
@@ -134,7 +138,8 @@ func readSurfaces(dir string, info map[string]any, materials Materials) ([]surfa
 	if err != nil {
 		return nil, err
 	}
-	decoded, err := kv3.Decode(data)
+	limit := meshLimit
+	decoded, err := limit.Decode(data)
 	if err != nil {
 		return nil, errors.Wrap(err, name)
 	}
