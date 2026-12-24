@@ -1,55 +1,48 @@
 // A layout's bindings set the text, visibility, classes, style and image of
 // panels the layout's author named, and take their presses, while the layout
-// keeps its own fonts, art and localization. The mod names each panel by id; the drawing
-// looks it up only inside the layout's panel.
+// keeps its own fonts, art and localization.
 //
 // LayoutBinding.tla gives the states. Once the layout loads, every binding
-// applies; each later draw applies what it brings. A layout's script may
-// build its panels anew when it reads new data, so after the script has
-// read a draw's data, a deleted bound panel makes the drawing look up every
-// panel again and apply every binding. A binding writes a property
-// only while it sets one, keeping the author's value to put back when the
-// mod stops setting it: the panel's text, visibility and inline style, and
-// its lack of each class the binding added. An image cannot be read back, so
-// it stays until the layout loads again. A press reaches the mod only from a
-// panel the current draw binds to press.
+// applies; each later draw applies what it brings. A layout's script may build
+// its panels anew when it reads new data, so once it has, a deleted bound panel
+// makes the drawing look up every panel again. A binding writes a property only
+// while it sets one, and puts the author's value back after. An image cannot be
+// read back, so it stays until the layout loads again.
 
-import type { Binding, Style } from '../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from './draw.js'
+import type { Binding } from '../../src/wasm/ui/ui.pb.js'
+import { attempt, type Panel, type Panorama } from './panel.js'
+import { styleOf } from './props.js'
 
-/**
- * Looks turns what a binding sets into what a panel takes, as the drawing
- * turns a typed node's, so a property means the same in either.
- */
-export interface Looks {
-  /** text returns token localized for panel with variables filled, or null. */
-  text(
+/** BindingPort is what a layout's bindings reach the drawing through. */
+export interface BindingPort {
+  /** localize returns token's text for panel, or null when it has none. */
+  localize(
     panel: Panel,
     token: string,
     variables: Record<string, string>,
   ): string | null
-  /** style returns the style properties to write for style. */
-  style(style: Style): Record<string, string>
   /** image returns path as the panel loads it, or '' for none. */
   image(path: string): string
-  /** attempt runs fn, logging once and going on when the game refuses it. */
-  attempt(what: string, fn: () => void): void
+  /** press sends the press of the bound panel named panel. */
+  press(panel: string): void
 }
+
+/** Value is a panel property's value; a null style clears the inline one. */
+type Value = string | boolean | null
 
 /** Bound is one named panel of a layout as the drawing last bound it. */
 interface Bound {
   /** panel is the found panel, or null while the layout has none by name. */
   panel: Panel | null
-  /** binding is what the mod's current draw sets on the panel. */
   binding: Binding
-  /** text and visible keep the author's values while a binding sets them. */
-  text: string | null
-  visible: boolean | null
-  /** style keeps the author's inline value of each property a binding sets. */
-  style: Record<string, string | null>
+  /**
+   * kept holds the author's value of each property a binding sets: text,
+   * visible, or a style property as style.<name>.
+   */
+  readonly kept: Map<string, Value>
   /** classes holds each class a binding added that the panel lacked. */
-  classes: Set<string>
-  /** image is the path a binding last set, which stays when it stops. */
+  readonly classes: Set<string>
+  /** image is the path a binding last set, or null. */
   image: string | null
 }
 
@@ -61,200 +54,159 @@ export class LayoutBindings {
   /** missing holds each name already logged as not in the layout. */
   private readonly missing = new Set<string>()
 
+  /** label names the layout in a log line, such as "arena shop.xml". */
   constructor(
     private readonly panorama: Panorama,
     private readonly layout: Panel,
-    /** label names the layout in a log line, such as "arena shop.xml". */
     private readonly label: string,
-    private readonly looks: Looks,
-    /** press sends the press of the bound panel named panel. */
-    private readonly press: (panel: string) => void,
+    private readonly port: BindingPort,
   ) {}
 
-  /**
-   * draw takes the mod's bindings, given in any order, and applies each to
-   * the panel it has found.
-   */
+  /** draw takes the mod's bindings and applies each to the panel it found. */
   draw(bindings: readonly Binding[]): void {
     // Put back what a dropped binding set.
     const names = new Set(bindings.map((binding) => binding.panel ?? ''))
-    for (const [name, each] of this.bound) {
-      if (!names.has(name)) {
-        this.apply(each, {})
-        this.bound.delete(name)
-      }
+    for (const [name, bound] of this.bound) {
+      if (names.has(name)) continue
+      this.apply(name, bound, {})
+      this.bound.delete(name)
     }
 
     // Keep and apply each binding that stays or arrives.
     for (const binding of bindings) {
       const name = binding.panel ?? ''
-      const each = this.bound.get(name) ?? {
-        panel: null,
-        binding: {},
-        text: null,
-        visible: null,
-        style: {},
-        classes: new Set<string>(),
-        image: null,
-      }
-      each.binding = binding
-      this.bound.set(name, each)
-      this.show(name, each)
+      const bound = this.bound.get(name) ?? unbound(null)
+      bound.binding = binding
+      this.bound.set(name, bound)
+      this.apply(name, bound, binding)
     }
   }
 
   /**
-   * settle runs once the layout's script has read the draw's data: it finds
+   * settle runs once the layout's script has read the draw's data. It finds
    * each panel it has not found, and when a found one was deleted it finds
    * and binds them all again, since the script built its panels anew.
    */
   settle(): void {
     const rebuilt = [...this.bound.values()].some(
-      (each) => each.panel !== null && !each.panel.IsValid(),
+      ({ panel }) => panel !== null && !panel.IsValid(),
     )
-    for (const [name, each] of this.bound) {
-      if (rebuilt || each.panel === null) this.find(name, each)
-      this.show(name, each)
-    }
-  }
-
-  /** show applies the entry's binding and hears its panel's presses. */
-  private show(name: string, each: Bound): void {
-    this.apply(each, each.binding)
-    if (each.binding.press && each.panel) this.listen(name, each.panel)
-  }
-
-  /** find looks up name in the layout, logging once when it is not there. */
-  private find(name: string, each: Bound): void {
-    // A newly found panel has the author's values, which none was kept from.
-    each.panel = this.layout.FindChildTraverse(name)
-    each.text = null
-    each.visible = null
-    each.style = {}
-    each.classes = new Set()
-    each.image = null
-    if (each.panel === null && !this.missing.has(name)) {
-      this.missing.add(name)
-      this.panorama.Msg(`[Modlock] ${this.label} has no panel ${name}`)
+    for (const [name, { panel, binding }] of this.bound) {
+      if (rebuilt || panel === null) {
+        // A newly found panel has the author's values, none of them kept.
+        const found = this.layout.FindChildTraverse(name)
+        this.bound.set(name, { ...unbound(found), binding })
+        if (!found && !this.missing.has(name)) {
+          this.missing.add(name)
+          this.panorama.Msg(`[Modlock] ${this.label} has no panel ${name}`)
+        }
+      }
+      this.apply(name, this.bound.get(name)!, binding)
     }
   }
 
   /**
-   * apply writes what binding sets on the entry's panel and puts back the
+   * apply writes what binding sets on the entry's panel, and puts back the
    * author's value of each property it no longer sets.
    */
-  private apply(each: Bound, binding: Binding): void {
-    // Keep the author's text before the first write, and put it back after
-    // the last.
-    const panel = each.panel
-    if (panel === null || !panel.IsValid()) return
-    const text = this.text(panel, binding)
-    if (text !== undefined) {
-      each.text ??= panel.text
-      if (panel.text !== text) panel.text = text
-    } else if (each.text !== null) {
-      panel.text = each.text
-      each.text = null
+  private apply(name: string, bound: Bound, binding: Binding): void {
+    // A layout's own script may have deleted the panel.
+    const { panel, kept, classes } = bound
+    if (!panel?.IsValid()) return
+
+    // Put back each value the binding dropped, then keep and write each it
+    // sets.
+    const wanted = this.values(panel, binding)
+    for (const [key, value] of kept) {
+      if (wanted.has(key)) continue
+      kept.delete(key)
+      this.write(panel, key, value)
+    }
+    for (const [key, value] of wanted) {
+      const now = read(panel, key)
+      if (!kept.has(key)) kept.set(key, now)
+      if (now !== value) this.write(panel, key, value)
     }
 
-    // Keep and put back its visibility the same way.
-    if (binding.visible !== undefined) {
-      each.visible ??= panel.visible
-      if (panel.visible !== binding.visible) panel.visible = binding.visible
-    } else if (each.visible !== null) {
-      panel.visible = each.visible
-      each.visible = null
+    // Take off only the classes a binding added, so the author's own stay.
+    const names = new Set(binding.classes)
+    for (const each of classes) {
+      if (names.has(each)) continue
+      classes.delete(each)
+      this.attempt('remove a class', () => panel.RemoveClass(each))
     }
-    this.applyClasses(panel, each, binding.classes ?? [])
-    this.applyStyle(panel, each, binding.style)
+    for (const each of names) {
+      if (classes.has(each) || panel.BHasClass?.(each)) continue
+      classes.add(each)
+      this.attempt('add a class', () => panel.AddClass(each))
+    }
 
     // Load the image when its path changes.
-    const image =
-      binding.image === undefined ? '' : this.looks.image(binding.image)
-    if (image && image !== each.image) {
-      each.image = image
-      this.looks.attempt('set an image', () => panel.SetImage(image))
-    }
-  }
-
-  /**
-   * text returns the text binding sets: its token's in the player's language,
-   * or its own when the game cannot look the token up. It is undefined when
-   * the binding sets neither.
-   */
-  private text(panel: Panel, binding: Binding): string | undefined {
-    const token = binding.token ?? ''
-    if (!token) return binding.text
-    const localized = this.looks.text(panel, token, binding.variables ?? {})
-    return localized ?? (binding.text || token)
-  }
-
-  /** applyClasses adds the classes wanted and takes off those dropped. */
-  private applyClasses(
-    panel: Panel,
-    each: Bound,
-    wanted: readonly string[],
-  ): void {
-    // Take off only what a binding added, so the author's own class stays.
-    const names = new Set(wanted)
-    for (const name of each.classes) {
-      if (names.has(name)) continue
-      each.classes.delete(name)
-      this.looks.attempt('remove a class', () => panel.RemoveClass(name))
+    const image = this.port.image(binding.image ?? '')
+    if (image && image !== bound.image) {
+      bound.image = image
+      this.attempt('set an image', () => panel.SetImage(image))
     }
 
-    // Add each the panel lacks, noting it as the binding's own.
-    for (const name of names) {
-      if (each.classes.has(name) || panel.BHasClass?.(name)) continue
-      each.classes.add(name)
-      this.looks.attempt('add a class', () => panel.AddClass(name))
-    }
-  }
-
-  /**
-   * applyStyle writes each property style sets, keeping the author's inline
-   * value first, and puts that value back for each property it dropped; a
-   * null value clears the inline style, so the layout's own sheet applies.
-   */
-  private applyStyle(
-    panel: Panel,
-    each: Bound,
-    style: Style | undefined,
-  ): void {
-    // Put back the author's value of each dropped property.
-    const wanted = style ? this.looks.style(style) : {}
-    for (const [name, value] of Object.entries(each.style)) {
-      if (name in wanted) continue
-      delete each.style[name]
-      this.write(panel, name, value)
-    }
-
-    // Keep and write each property set.
-    for (const [name, value] of Object.entries(wanted)) {
-      if (!(name in each.style)) each.style[name] = panel.style[name] ?? null
-      if (panel.style[name] !== value) this.write(panel, name, value)
-    }
-  }
-
-  /** write sets one style property, or clears it with null. */
-  private write(panel: Panel, name: string, value: string | null): void {
-    this.looks.attempt(`set the style ${name}`, () => {
-      panel.style[name] = value
-    })
-  }
-
-  /**
-   * listen hears panel's presses once, alongside any handler its author
-   * gave it, and sends each while the current draw binds it to press.
-   */
-  private listen(name: string, panel: Panel): void {
-    if (this.listened.has(panel)) return
+    // Hear the panel's presses once, beside any handler its author gave it.
+    // Each reaches the mod only while the current draw binds it to press.
+    if (!binding.press || this.listened.has(panel)) return
     this.listened.add(panel)
     this.panorama.RegisterEventHandler?.('Activated', panel, () => {
-      const each = this.bound.get(name)
-      if (each?.panel === panel && each.binding.press && panel.IsValid()) {
-        this.press(name)
+      const now = this.bound.get(name)
+      if (now?.panel === panel && now.binding.press && panel.IsValid()) {
+        this.port.press(name)
       }
     })
   }
+
+  /** values returns each property binding sets on panel, by its key. */
+  private values(panel: Panel, binding: Binding): Map<string, Value> {
+    // A token shows in the player's language, or as the binding's own text.
+    const values = new Map<string, Value>()
+    const { token, text, visible, style, variables = {} } = binding
+    const localized = token
+      ? (this.port.localize(panel, token, variables) ?? (text || token))
+      : text
+    if (localized !== undefined) values.set('text', localized)
+    if (visible !== undefined) values.set('visible', visible)
+
+    // A style means the same here as on one of the mod's own nodes.
+    if (!style) return values
+    for (const [name, value] of Object.entries(styleOf(style))) {
+      values.set(`style.${name}`, value)
+    }
+    return values
+  }
+
+  private write(panel: Panel, key: string, value: Value): void {
+    const name = key.replace('style.', '')
+    this.attempt(`set ${key.replace('.', ' ')}`, () => {
+      if (key === 'text') panel.text = String(value)
+      else if (key === 'visible') panel.visible = value === true
+      else panel.style[name] = value === null ? null : String(value)
+    })
+  }
+
+  private attempt(what: string, fn: () => void): void {
+    attempt(this.panorama, what, fn)
+  }
+}
+
+/** unbound returns an entry for panel that nothing is set on yet. */
+function unbound(panel: Panel | null): Bound {
+  return {
+    panel,
+    binding: {},
+    kept: new Map(),
+    classes: new Set(),
+    image: null,
+  }
+}
+
+/** read returns the value of panel's property named key. */
+function read(panel: Panel, key: string): Value {
+  if (key === 'text') return panel.text
+  if (key === 'visible') return panel.visible
+  return panel.style[key.replace('style.', '')] ?? null
 }

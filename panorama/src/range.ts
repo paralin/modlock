@@ -1,453 +1,313 @@
-// A range is a track with several handles the player drags, such as a
-// minimum, a favored value and a maximum. The game's slider has one thumb, so
-// the drawing builds a range from stock panels: the input's panel is the
-// track, holding a rail and one knob per handle, each placed at its value's
-// share of the track.
+// A range is a track with several handles the player drags, such as a minimum,
+// a favored value and a maximum. The game's slider has one thumb, so a range is
+// drawn as a rail and one knob for each handle. RangeControl.tla gives the
+// states. A RangeHold never touches a panel: the drawing shows its view and
+// tells it where the pointer is.
 //
-// RangeControl.tla gives the states. While the player holds a handle the
-// control moves it, and a redraw leaves the handles alone; otherwise the
-// mod's tree places them. Dragging a knob starts Panorama's drag, and the
-// control reads the pointer each frame until the drag ends, so a handle
-// follows the pointer past the track's ends. A handle stops at its
-// neighbors. Where knobs overlap, the drag takes the lowest of them when it
-// starts down the track and the highest when it starts up, so the player can
-// always pull the stack apart. While the handle moves, the control reports
-// every value at most once each moveTick, so the mod can show where the hold
-// would land; letting go reports every value.
+// While the player drags a handle it follows the pointer past the track's ends
+// and stops at its neighbors, and a redraw leaves it alone. The mod hears every
+// value at most once each moveTick, and all of them as the handle is let go. A
+// stock overlay or the menu's closing cancels the drag and puts the handles
+// back. A control that goes mid-drag reports nothing.
 //
-// The track is one stop in the game's keyboard and controller navigation, so
-// up and down still move between controls. While it has the focus, left and
-// right step the active handle by the track's step, or a twentieth of the
-// track without one, stopping at its neighbors, and each step reports every
-// value at once. Enter or the controller's confirm makes the next handle
-// active, and the active knob is outlined while the track has the focus. A stock
-// overlay or the menu's closing cancels the hold and puts the handles back,
-// and a control that goes mid-drag reports nothing, so a control drawn again
-// shows the mod's values.
+// The track is one stop in the keyboard's and the controller's navigation, so
+// up and down still move between controls. Left and right step the active
+// handle, and confirm makes the next one active.
 
 import {
   ActionPhase,
   type Range,
   type RangeEvent,
 } from '../../src/wasm/ui/ui.pb.js'
-import type { Panel, Panorama } from './draw.js'
-import {
-  clamp,
-  finite,
-  trackFraction,
-  trackRange,
-  trackValue,
-} from './number.js'
+import type { Agenda } from './agenda.js'
+import type { RangeView } from './parts.js'
+import { clamp, finite } from './props.js'
 
-/** RangeHost is what a range needs from the drawing around it. */
-export interface RangeHost {
+/** Track is the bounds a slider or a range shares, and its step. */
+export interface Track {
+  min?: number
+  max?: number
+  step?: number
+}
+
+/** trackRange returns the mod's finite bounds, or the default 0 to 1. */
+export function trackRange(track: Track): [number, number] {
+  const min = finite(track.min)
+  const max = finite(track.max)
+  return max > min ? [min, max] : [0, 1]
+}
+
+/** trackFraction maps a value to its share of the track, from 0 to 1. */
+export function trackFraction(track: Track, value: number): number {
+  const [min, max] = trackRange(track)
+  return clamp((finite(value) - min) / (max - min), 0, 1)
+}
+
+/** trackValue maps a share of the track to a value, snapped to its step. */
+export function trackValue(track: Track, fraction: number): number {
+  const [min, max] = trackRange(track)
+  const value = min + clamp(fraction, 0, 1) * (max - min)
+  const step = finite(track.step)
+  return step > 0
+    ? clamp(min + Math.round((value - min) / step) * step, min, max)
+    : value
+}
+
+/** sameTrack reports whether two tracks place every value alike. */
+export function sameTrack(a: Track, b: Track): boolean {
+  return (['min', 'max', 'step'] as const).every(
+    (name) => finite(a[name]) === finite(b[name]),
+  )
+}
+
+/** RangePort is how a range reaches its panel and its mod. */
+export interface RangePort {
+  /** live reports whether the range is still drawn. */
+  live(): boolean
+  /** open reports whether the player's input is the range's. */
+  open(): boolean
+  /** pointer returns the pointer's share of the track, or null unknown. */
+  pointer(): number | null
+  /** changed says that the view has something new to show. */
+  changed(): void
   /** send reports a hold to the mod. */
   send(event: RangeEvent): void
-  /** live reports whether the drawing still shows this control. */
-  live(): boolean
-  /**
-   * open reports whether the player's input is the control's: no stock
-   * overlay holds it and the control's menu, if any, is open.
-   */
-  open(): boolean
 }
 
-/**
- * Hold is the player's hold on the control: none, or one handle dragged,
- * with the values the mod last heard of it and whether a move report waits
- * for the next moveTick.
- */
-type Hold =
-  | { readonly state: 'idle' }
-  | {
-      readonly state: 'dragging'
-      readonly handle: number
-      readonly ghost: Panel
-      heard: number[]
-      waiting: boolean
-    }
+/** Drag is the player's hold on one handle, with the values the mod heard. */
+interface Drag {
+  readonly handle: number
+  heard: readonly number[]
+}
 
-/** moveTick is the least time in seconds between a hold's move reports. */
+/** moveTick is the least time in seconds between a drag's move reports. */
 const moveTick = 0.1
 
-/** rangeLook is a range's size when its mod sets none. */
-export const rangeLook: Record<string, string> = {
-  width: '320px',
-  height: '32px',
-  overflow: 'noclip',
-}
-
-/** knobWidth is a knob's width in layout units; a knob centers on its value. */
-const knobWidth = 16
-
-/** knobOutline marks the knob the keyboard and controller step. */
-const knobOutline = '2px solid #ffffff'
-
-/** RangeControl draws one range and drives the player's hold on it. */
-export class RangeControl {
-  private readonly knobs: Panel[] = []
-  private track: Range
-  /** drawn holds the values the mod last drew; shown the ones on screen. */
+/** RangeHold drives the player's hold on one range. */
+export class RangeHold {
+  /** drawn holds the values the mod last drew, and shown the ones on screen. */
   private drawn: number[]
   private shown: number[]
-  private hold: Hold = { state: 'idle' }
-  private disabled: boolean
-  /** top is the knob drawn above the others, once one has moved. */
-  private top: Panel | null = null
+  private drag: Drag | null = null
+  /** order lists the handles from the lowest to the last one moved. */
+  private order: number[]
   /** active is the handle the keyboard and controller step. */
   private active = 0
-  /** focused reports whether the track has the keyboard focus. */
   private focused = false
 
   constructor(
-    private readonly panorama: Panorama,
-    private readonly panel: Panel,
-    range: Range,
-    disabled: boolean,
-    private readonly host: RangeHost,
+    private readonly agenda: Agenda<unknown>,
+    private range: Range,
+    private disabled: boolean,
+    private readonly port: RangePort,
   ) {
-    // Show the mod's values as drawn.
-    this.track = range
-    this.disabled = disabled
     this.drawn = values(range)
     this.shown = [...this.drawn]
+    this.order = this.drawn.map((_, handle) => handle)
+  }
 
-    // Build the rail, then a knob for each handle above it.
-    this.rail()
-    for (let index = 0; index < this.drawn.length; index++) {
-      this.knobs.push(this.knob(index))
+  /** view returns where the handles are now. */
+  view(): RangeView {
+    return {
+      shares: this.shown.map((value) => trackFraction(this.range, value)),
+      order: this.order,
+      outlined: this.focused ? this.active : -1,
+      dragging: this.drag !== null,
     }
-    this.place()
-
-    // Take the focus, step on left and right, and pass the step on with
-    // confirm.
-    panel.SetAcceptsFocus?.(true)
-    panel.SetPanelEvent('onmoveleft', () => this.step(-1))
-    panel.SetPanelEvent('onmoveright', () => this.step(1))
-    panel.SetPanelEvent('onactivate', () => this.next())
-    panel.SetPanelEvent('onfocus', () => this.outline(true))
-    panel.SetPanelEvent('onblur', () => this.outline(false))
   }
 
   /**
-   * step moves the active handle one step toward delta's sign, stopping at
-   * its neighbors and the track's ends, and reports every value. It returns
-   * whether the handle moved.
+   * draw takes the mod's new range. New values or bounds show at once, or,
+   * during a drag, only if it is cancelled.
    */
-  step(delta: number): boolean {
-    // Find the room the active handle has between its neighbors.
+  draw(range: Range, disabled: boolean): void {
+    // A drag keeps its own values until it ends.
+    const next = values(range)
+    const moved = !same(next, this.drawn) || !sameTrack(range, this.range)
+    this.range = range
+    this.drawn = next
+    this.disabled = disabled
+    if (disabled) this.cancel()
+    if (moved && !this.drag) this.shown = [...next]
+  }
+
+  /**
+   * step moves the active handle by steps of the track, or a twentieth of it
+   * without one, and reports it as a hold let go at once. It returns whether
+   * the handle moved.
+   */
+  step(steps: number): boolean {
+    // Snap the step, then stop at the neighbors and the track's ends.
     if (!this.free()) return false
+    const [min, max] = trackRange(this.range)
+    const size = finite(this.range.step)
     const handle = this.active
-    const [min, max] = trackRange(this.track)
-    const value = this.shown[handle]!
-    const low = Math.max(min, this.shown[handle - 1] ?? -Infinity)
-    const high = Math.min(max, this.shown[handle + 1] ?? Infinity)
+    const before = this.shown[handle]!
+    const wanted = before + steps * (size > 0 ? size : (max - min) / 20)
+    this.move(handle, trackFraction(this.range, wanted), min, max)
+    if (this.shown[handle] === before) return false
 
-    // Move by the track's step, snapped to it, within that room.
-    const step = finite(this.track.step)
-    const moved =
-      value + Math.sign(delta) * (step > 0 ? step : (max - min) / 20)
-    const next = clamp(
-      trackValue(this.track, trackFraction(this.track, moved)),
-      low,
-      high,
-    )
-    if (next === value) return false
-
-    // Show the step and report it as a hold let go at once.
-    this.shown[handle] = next
+    // Show it over the others, and tell the mod.
     this.raise(handle)
-    this.place()
+    this.port.changed()
     this.report(ActionPhase.RELEASED, handle, this.shown)
     return true
   }
 
-  /**
-   * free reports whether the player can take the control: no hold runs, it is
-   * drawn and enabled, and the player's input is its.
-   */
-  private free(): boolean {
-    return (
-      this.hold.state === 'idle' &&
-      !this.disabled &&
-      this.host.live() &&
-      this.host.open()
-    )
-  }
-
-  /** report sends the mod a phase of the hold on handle, with a copy of values. */
-  private report(
-    phase: ActionPhase,
-    handle: number,
-    values: readonly number[] = [],
-  ): void {
-    const name = this.track.handles?.[handle]?.name ?? ''
-    this.host.send({ phase, handle: name, values: [...values] })
-  }
-
   /** next makes the next handle active, after the last the first. */
   next(): void {
-    this.active = (this.active + 1) % this.knobs.length
-    this.outline(this.focused)
+    this.active = (this.active + 1) % this.shown.length
+    this.port.changed()
   }
 
-  /** outline marks the active knob while the track has the focus. */
-  private outline(focused: boolean): void {
+  /** focus marks the active handle while the track has the keyboard. */
+  focus(focused: boolean): void {
     this.focused = focused
-    for (const [handle, knob] of this.knobs.entries()) {
-      knob.style.border = focused && handle === this.active ? knobOutline : null
-    }
+    this.port.changed()
   }
 
   /**
-   * draw takes the mod's new range. Outside a hold, new values or bounds
-   * show at once; during one, the dragged handles stay where the player has
-   * them, and the mod's values show if the hold is cancelled.
+   * grab starts a drag from handle's knob, and reports whether it could. Where
+   * knobs overlap it takes the one that can move the way the pointer went.
    */
-  draw(range: Range, disabled: boolean): void {
-    // Keep the mod's range, noting whether anything it shows changed.
-    const next = values(range)
-    const moved =
-      next.some((value, index) => value !== this.drawn[index]) ||
-      finite(range.min) !== finite(this.track.min) ||
-      finite(range.max) !== finite(this.track.max) ||
-      finite(range.step) !== finite(this.track.step)
-    this.track = range
-    this.drawn = next
-    this.disabled = disabled
-
-    // A disabled control lets go; an idle one shows what changed.
-    if (disabled) this.cancel()
-    if (moved && this.hold.state === 'idle') {
-      this.shown = [...next]
-      this.place()
-    }
-  }
-
-  /**
-   * cancel ends a hold before the player let go, puts the handles where the
-   * mod drew them and tells the mod.
-   */
-  cancel(): void {
-    // Put the handles where the mod drew them, then tell the mod.
-    if (this.hold.state !== 'dragging') return
-    const { handle } = this.hold
-    this.end()
-    this.shown = [...this.drawn]
-    this.place()
-    this.report(ActionPhase.CANCELLED, handle)
-  }
-
-  /** start takes the knob the drag picks and follows the pointer. */
-  private start(index: number, drag: DragCallbacks): boolean {
-    // Refuse the drag unless the control is free. It then carries a panel the
-    // player cannot see, since the knob itself stays on the track.
+  grab(handle: number): boolean {
+    // The mod hears the press before the first move.
     if (!this.free()) return false
-    const ghost = this.panorama.CreatePanel('Panel', this.panel, 'RangeGhost')
-    Object.assign(ghost.style, { width: '1px', height: '1px', opacity: '0' })
-    drag.displayPanel = ghost
-    drag.offsetX = 0
-    drag.offsetY = 0
-
-    // Of knobs stacked on one value, take the one that can move the way the
-    // pointer went.
-    const handle = this.pick(index)
-    this.hold = {
-      state: 'dragging',
-      handle,
-      ghost,
-      heard: [...this.shown],
-      waiting: false,
-    }
-    this.raise(handle)
-    this.report(ActionPhase.PRESSED, handle)
+    const taken = this.pick(handle)
+    this.drag = { handle: taken, heard: [...this.shown] }
+    this.raise(taken)
+    this.report(ActionPhase.PRESSED, taken)
     this.follow()
+    this.port.changed()
     return true
   }
 
-  /**
-   * follow moves the held handle to the pointer each frame, between its
-   * neighbors, and cancels the hold when the player's input leaves it.
-   */
+  /** drop ends the drag where the player let go, and reports every value. */
+  drop(): boolean {
+    // The last report carries every handle.
+    const { drag } = this
+    if (!drag) return false
+    this.end()
+    this.report(ActionPhase.RELEASED, drag.handle, this.shown)
+    return true
+  }
+
+  /** cancel puts the handles where the mod drew them, and tells the mod. */
+  private cancel(): void {
+    // Show the mod's values again.
+    const { drag } = this
+    if (!drag) return
+    this.shown = [...this.drawn]
+    this.end()
+    this.report(ActionPhase.CANCELLED, drag.handle)
+  }
+
+  private end(): void {
+    this.drag = null
+    this.port.changed()
+  }
+
+  /** free reports whether the player can take a handle. */
+  private free(): boolean {
+    return !this.drag && !this.disabled && this.port.open()
+  }
+
+  /** report sends the mod a phase of the hold on handle. */
+  private report(
+    phase: ActionPhase,
+    handle: number,
+    held: readonly number[] = [],
+  ): void {
+    const name = this.range.handles?.[handle]?.name ?? ''
+    this.port.send({ phase, handle: name, values: [...held] })
+  }
+
+  /** follow moves the dragged handle to the pointer, then again each frame. */
   private follow(): void {
-    // A control that went mid-drag says nothing; a drawn one starts afresh.
-    const hold = this.hold
-    if (hold.state !== 'dragging') return
-    if (!this.host.live()) {
-      this.end()
+    // A range that went mid-drag says nothing.
+    const { drag } = this
+    if (!drag) return
+    if (!this.port.live()) {
+      this.drag = null
       return
     }
-    if (!this.host.open()) {
+    if (!this.port.open()) {
       this.cancel()
       return
     }
 
-    // Place the handle under the pointer, stopping at its neighbors.
-    const fraction = this.pointer()
-    if (fraction !== null) {
-      const low = this.shown[hold.handle - 1] ?? -Infinity
-      const high = this.shown[hold.handle + 1] ?? Infinity
-      this.shown[hold.handle] = clamp(
-        trackValue(this.track, fraction),
-        low,
-        high,
-      )
-      this.place()
-      this.moved(hold)
+    // Place the handle, show it and report it, and look again next frame.
+    const share = this.port.pointer()
+    if (share !== null) {
+      const before = this.shown[drag.handle]
+      this.move(drag.handle, share)
+      if (this.shown[drag.handle] !== before) this.port.changed()
+      this.tell(drag)
     }
-    this.panorama.Schedule?.(0, () => {
-      if (this.hold === hold) this.follow()
-    })
+    this.agenda.set(this, 0, () => this.follow())
   }
 
   /**
-   * moved reports the values hold has moved the handles to, unless the mod
-   * has heard them, at most once each moveTick: a move within the tick
-   * waits for its end, and a hold that ends first reports only how it ended.
+   * tell reports the values the mod has not heard. A move within moveTick of
+   * the last report waits for it to pass.
    */
-  private moved(hold: Hold & { state: 'dragging' }): void {
-    // Report nothing the mod has heard, or while a report waits.
-    if (hold.waiting || sameValues(hold.heard, this.shown)) return
-
-    // Report now, then hold back the next report until the tick ends.
-    hold.heard = [...this.shown]
-    this.report(ActionPhase.MOVED, hold.handle, this.shown)
-    if (!this.panorama.Schedule) return
-    hold.waiting = true
-    this.panorama.Schedule(moveTick, () => {
-      hold.waiting = false
-      if (this.hold === hold && this.host.live() && this.host.open()) {
-        this.moved(hold)
+  private tell(drag: Drag): void {
+    // Report once now, then look again after the tick.
+    if (same(drag.heard, this.shown)) return
+    if (this.agenda.waits(drag)) return
+    drag.heard = [...this.shown]
+    this.report(ActionPhase.MOVED, drag.handle, this.shown)
+    this.agenda.once(drag, moveTick, () => {
+      if (this.drag === drag && this.port.live() && this.port.open()) {
+        this.tell(drag)
       }
     })
   }
 
-  /** release ends the hold where the player let go and reports every value. */
-  private release(): boolean {
-    // End the hold, and report it while the drawing still shows the control.
-    const hold = this.hold
-    if (hold.state !== 'dragging') return false
-    this.end()
-    if (!this.host.live()) return true
-    this.report(ActionPhase.RELEASED, hold.handle, this.shown)
-    return true
-  }
-
-  /** end forgets the hold and the panel its drag carried. */
-  private end(): void {
-    if (this.hold.state === 'dragging' && this.hold.ghost.IsValid()) {
-      this.hold.ghost.DeleteAsync(0)
-    }
-    this.hold = { state: 'idle' }
+  /** move sets handle to a share of the track, between its neighbors. */
+  private move(
+    handle: number,
+    share: number,
+    low = -Infinity,
+    high = Infinity,
+  ): void {
+    this.shown[handle] = clamp(
+      trackValue(this.range, share),
+      Math.max(low, this.shown[handle - 1] ?? -Infinity),
+      Math.min(high, this.shown[handle + 1] ?? Infinity),
+    )
   }
 
   /**
-   * pick returns which knob of the stack at index's value a drag takes: the
-   * lowest when the pointer is below that value, else the highest.
+   * pick returns the end of the stack of knobs at handle's value that lies on
+   * the pointer's side, so the player can always pull a stack apart.
    */
-  private pick(index: number): number {
-    // Find the stack of knobs at index's value.
-    const value = this.shown[index]!
-    let low = index
-    let high = index
-    while (low > 0 && this.shown[low - 1] === value) low--
-    while (high + 1 < this.shown.length && this.shown[high + 1] === value)
-      high++
+  private pick(handle: number): number {
+    // Find the knobs that lie on this one.
+    const { shown } = this
+    const value = shown[handle]!
+    let [low, high] = [handle, handle]
+    while (shown[low - 1] === value) low--
+    while (shown[high + 1] === value) high++
 
-    // Take its end on the side the pointer is.
-    if (low === high) return index
-    const fraction = this.pointer()
-    if (fraction === null) return index
-    return fraction < trackFraction(this.track, value) ? low : high
+    // A knob that stands alone needs no pointer.
+    const share = low === high ? null : this.port.pointer()
+    if (share === null) return handle
+    return share < trackFraction(this.range, value) ? low : high
   }
 
-  /** raise draws handle's knob above the others, as the last one moved. */
+  /** raise draws handle above the others. */
   private raise(handle: number): void {
-    const knob = this.knobs[handle]!
-    const top = this.top ?? this.knobs[this.knobs.length - 1]!
-    if (knob !== top) this.panel.MoveChildAfter(knob, top)
-    this.top = knob
-  }
-
-  /** place puts each knob at its shown value's share of the track. */
-  private place(): void {
-    for (const [handle, knob] of this.knobs.entries()) {
-      const share = trackFraction(this.track, this.shown[handle] ?? 0)
-      knob.style.x = `${(share * 100).toFixed(3)}%`
-    }
-  }
-
-  /** pointer returns the pointer's share of the track, or null unknown. */
-  private pointer(): number | null {
-    // Read the pointer and the track's box in window pixels.
-    const mouse = this.panorama.MousePosition?.()
-    const origin = this.panel.GetPositionWithinWindow?.()
-    const width = this.panel.actuallayoutwidth ?? 0
-    if (!mouse || !origin || !(width > 0) || !Number.isFinite(mouse.x)) {
-      return null
-    }
-    return clamp((mouse.x - origin.x) / width, 0, 1)
-  }
-
-  /** rail builds the line the knobs ride on, which takes no pointer. */
-  private rail(): void {
-    const rail = this.panorama.CreatePanel('Panel', this.panel, 'RangeRail')
-    Object.assign(rail.style, {
-      width: '100%',
-      height: '4px',
-      verticalAlign: 'center',
-      backgroundColor: 'rgba(198, 198, 198, 0.350)',
-      borderRadius: '2px',
-    })
-    rail.hittest = false
-  }
-
-  /** knob builds the draggable knob of the handle at index. */
-  private knob(index: number): Panel {
-    // Build the knob, centered on its value.
-    const knob = this.panorama.CreatePanel('Panel', this.panel, 'RangeKnob', {
-      draggable: 'true',
-    })
-    Object.assign(knob.style, {
-      width: `${knobWidth}px`,
-      height: '100%',
-      marginLeft: `${-knobWidth / 2}px`,
-      backgroundColor: 'rgba(255, 239, 215, 0.900)',
-      borderRadius: '3px',
-    })
-
-    // Dragging it starts a hold; letting go ends it.
-    this.panorama.RegisterEventHandler?.(
-      'DragStart',
-      knob,
-      (_id: string, drag: DragCallbacks) => this.start(index, drag),
-    )
-    this.panorama.RegisterEventHandler?.('DragEnd', knob, () => this.release())
-    return knob
+    this.order = [...this.order.filter((each) => each !== handle), handle]
   }
 }
 
-/**
- * DragCallbacks is what Panorama's DragStart hands its handler: the panel
- * the drag carries under the pointer, and where it sits from the pointer.
- */
-interface DragCallbacks {
-  displayPanel: Panel | null
-  offsetX: number
-  offsetY: number
-}
-
-/** sameValues reports whether a and b hold the same values in order. */
-function sameValues(a: readonly number[], b: readonly number[]): boolean {
+/** same reports whether a and b hold the same values in order. */
+function same(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
 }
 
 /** values returns a range's handle values in order, each finite. */
 function values(range: Range): number[] {
   return (range.handles ?? []).map((handle) => finite(handle.value))
-}
-
-/** rangeHandles returns a range's handle names, which shape its panel. */
-export function rangeHandles(range: Range): string[] {
-  return (range.handles ?? []).map((handle) => handle.name ?? '')
 }

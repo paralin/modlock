@@ -11,9 +11,11 @@
 // sheet and layout.
 
 import type { AbilityRow } from '../../src/wasm/ui/ui.pb.js'
-import type { GuardPanel } from './guard.js'
-import { Look } from './look.js'
+import { Kept } from './agenda.js'
+import { childrenOf, type GuardPanel } from './panel.js'
 import { clearVisibility } from './visibility.js'
+
+export { childrenOf as children } from './panel.js'
 
 /** BAR_DEPTH bounds how deep under hud_signature the bar's icons and pips are looked for. */
 export const BAR_DEPTH = 8
@@ -21,8 +23,8 @@ export const BAR_DEPTH = 8
 /** ROW_DEPTH bounds how deep under a top bar team its player rows are looked for. */
 const ROW_DEPTH = 6
 
-/** TIERS is the number of upgrades an ability takes after its unlock. */
-const TIERS = 3
+/** TIERS are the upgrades an ability takes after its unlock. */
+const TIERS = [1, 2, 3]
 
 /** ICONS names a Tab row's four ability icons, in slot order. */
 const ICONS = [
@@ -87,6 +89,9 @@ export interface DisplayHost {
   dispatch(event: string, ...values: unknown[]): void
 }
 
+/** Shown is one ability a row of the display names. */
+type Shown = NonNullable<AbilityRow['abilities']>[number]
+
 /** TabIcon is one icon of a Tab row with the parts the display writes on. */
 interface TabIcon {
   readonly icon: GuardPanel
@@ -117,12 +122,12 @@ interface BarSlot {
 /** AbilityDisplay draws the rows of the live screen's ability_display. */
 export class AbilityDisplay {
   /** tab finds Tab's rows. */
-  private readonly tab: Look<TabRow[]>
+  private readonly tab: Kept<TabRow[]>
   /**
    * bar finds the bar's slots. The game makes the pips some time after the
    * icons, so a slot without them is looked for again.
    */
-  private readonly bar: Look<BarSlot[]>
+  private readonly bar: Kept<BarSlot[]>
 
   /**
    * The display writes on hud's panels through host; now is the clock in
@@ -136,7 +141,7 @@ export class AbilityDisplay {
     keep: number,
     private readonly gate: () => boolean,
   ) {
-    this.tab = new Look(
+    this.tab = new Kept(
       now,
       keep,
       (rows) =>
@@ -147,7 +152,7 @@ export class AbilityDisplay {
         ),
       () => this.findTabRows(),
     )
-    this.bar = new Look(
+    this.bar = new Kept(
       now,
       keep,
       (slots) =>
@@ -158,57 +163,60 @@ export class AbilityDisplay {
 
   /** draw makes Tab and the bar show rows. */
   draw(rows: readonly AbilityRow[]): void {
-    // Match each Tab row by the player's name, then the rows left by the
-    // hero's, which a bot's row shows in place of a name; each row of the
-    // display serves one Tab row, so two players of a hero take one each.
-    const tabs = this.tab.read()
-    const heroes = rows.map((row) =>
-      (row.hero ?? '') !== ''
-        ? this.host.localize(`#${row.hero}`, this.hud)
-        : '',
-    )
-    const used = new Set<number>()
-    const matched = tabs.map((tab) => {
-      const index = rows.findIndex(
-        (row, at) =>
-          !used.has(at) && (row.name ?? '') !== '' && row.name === tab.name,
-      )
-      if (index >= 0) used.add(index)
-      return index
-    })
-    tabs.forEach((tab, at) => {
-      if (matched[at]! >= 0 || tab.hero === '') return
-      const index = heroes.findIndex(
-        (hero, row) => !used.has(row) && hero === tab.hero,
-      )
-      if (index >= 0) used.add(index)
-      matched[at] = index
-    })
-
     // Dress each matched row's icons, and give back the rest.
+    const tabs = this.tab.read()
+    const matched = this.match(tabs, rows)
     tabs.forEach((tab, at) => {
-      const shown = rows[matched[at]!]
+      const shown = matched[at]
       tab.icons.forEach((icon, slot) => {
         if (!icon) return
         const ability = shown?.abilities?.[slot]
-        if (shown && ability && (ability.ability ?? 0) !== 0) {
-          this.dress(icon, shown.player ?? 0, ability.ability!, ability)
-        } else {
-          undress(icon)
-        }
+        if (ability?.ability) this.dress(icon, shown?.player ?? 0, ability)
+        else undress(icon)
       })
     })
 
     // Draw the viewer's own row on the bar.
     const own = rows.find((row) => row.own)
-    this.bar.read().forEach((slot, index) => {
-      const ability = own?.abilities?.[index]
-      if (ability && (ability.ability ?? 0) !== 0) {
-        drawBar(slot, ability.upgrades ?? 0)
-      } else {
-        clearBar(slot)
+    this.bar.read().forEach((slot, at) => {
+      const ability = own?.abilities?.[at]
+      for (const outfit of barOutfits(slot, ability?.upgrades ?? 0)) {
+        if (ability?.ability) wear(outfit)
+        else strip(outfit)
       }
     })
+  }
+
+  /**
+   * match finds the display's row for each of Tab's: by the player's name,
+   * then, for the rows left, by the hero's, which a bot's row shows in place
+   * of a name. Each row of the display serves one Tab row, so two players of
+   * a hero take one each.
+   */
+  private match(
+    tabs: readonly TabRow[],
+    rows: readonly AbilityRow[],
+  ): (AbilityRow | undefined)[] {
+    // Match by name first, then by hero, each row once.
+    const left = new Set(rows)
+    const take = (fits: (row: AbilityRow) => boolean) => {
+      const row = [...left].find(fits)
+      if (row) left.delete(row)
+      return row
+    }
+    const named = tabs.map(({ name }) =>
+      take((row) => !!row.name && row.name === name),
+    )
+    const heroes = new Map(
+      rows.map((row) => [
+        row,
+        row.hero ? this.host.localize(`#${row.hero}`, this.hud) : '',
+      ]),
+    )
+    return tabs.map(
+      ({ hero }, at) =>
+        named[at] ?? take((row) => hero !== '' && heroes.get(row) === hero),
+    )
   }
 
   /** restore gives Tab's icons and the bar back to the game, whichever guard drew them. */
@@ -218,7 +226,7 @@ export class AbilityDisplay {
     this.bar.forget()
     for (const tab of this.tab.read())
       for (const icon of tab.icons) if (icon) undress(icon)
-    for (const slot of this.bar.read()) clearBar(slot)
+    for (const slot of this.bar.read()) barOutfits(slot, 0).forEach(strip)
   }
 
   /**
@@ -229,14 +237,11 @@ export class AbilityDisplay {
   private dress(
     icon: TabIcon,
     player: number,
-    id: number,
-    ability: NonNullable<AbilityRow['abilities']>[number],
+    { ability = 0, image = '', upgrades = 0 }: Shown,
   ): void {
     // Mark what the icon wears, then lay the picture beside the game's,
     // hiding the game's while one is named.
-    const image = ability.image ?? ''
-    const upgrades = ability.upgrades ?? 0
-    mark(icon.icon, `${id} ${player} ${upgrades} ${image}`)
+    mark(icon.icon, `${ability} ${player} ${upgrades} ${image}`)
     const parent = icon.own?.GetParent()
     let picture = icon.icon.FindChildTraverse(DISPLAY_IMAGE)
     if (!picture && parent) {
@@ -247,45 +252,49 @@ export class AbilityDisplay {
       picture.hittest = false
       picture.visible = false
     }
-    if (picture && picture.GetAttributeString(DRAWN_MARK, '') !== image) {
-      picture.SetAttributeString(DRAWN_MARK, image)
+    if (picture && mark(picture, image)) {
       picture.SetImage(image)
       picture.visible = image !== ''
       if (icon.own) icon.own.style.opacity = image !== '' ? '0' : null
     }
 
     // Cover the icon, so the hover is the display's wherever it rests.
-    let cover = icon.icon.FindChildTraverse(DISPLAY_COVER)
-    if (!cover) {
-      cover = this.host.create('Panel', icon.icon, DISPLAY_COVER, {})
-      cover.style.width = '100%'
-      cover.style.height = '100%'
-      cover.style.ignoreParentFlow = 'true'
-      const covering = cover
-      cover.SetPanelEvent('onmouseover', () => {
-        if (!this.gate()) return
-        this.host.dispatch(
-          'CitadelShowAbilityDetailsTooltip',
-          icon.icon,
-          Number(covering.GetAttributeString(ABILITY, '0')),
-          Number(covering.GetAttributeString(PLAYER, '0')),
-        )
-      })
-      cover.SetPanelEvent('onmouseout', () => {
-        this.host.dispatch('CitadelHideAbilityDetailsTooltip', icon.icon)
-      })
-      // Silence the icon's own hover, which would open the game's window for
-      // the hero's own ability over the cover's.
-      icon.icon.SetPanelEvent('onmouseover', () => {})
-    }
-    cover.SetAttributeString(ABILITY, String(id))
+    const cover =
+      icon.icon.FindChildTraverse(DISPLAY_COVER) ?? this.cover(icon.icon)
+    cover.SetAttributeString(ABILITY, String(ability))
     cover.SetAttributeString(PLAYER, String(player))
 
     // Draw the ring and the read-only pips by the upgrades.
-    if (icon.ring && mark(icon.ring, String(upgrades))) {
-      icon.ring.style.visibility = tierOf(upgrades) > 0 ? 'visible' : 'collapse'
-    }
-    drawReadOnlyPips(icon.pips, upgrades)
+    tabOutfits(icon, upgrades).forEach(wear)
+  }
+
+  /**
+   * cover makes the panel that takes the hover of icon, and silences the
+   * icon's own, which would open the game's window for the hero's own ability.
+   */
+  private cover(icon: GuardPanel): GuardPanel {
+    // Fill the icon outside its layout.
+    const cover = this.host.create('Panel', icon, DISPLAY_COVER, {})
+    cover.style.width = '100%'
+    cover.style.height = '100%'
+    cover.style.ignoreParentFlow = 'true'
+
+    // Open the window for the ability the cover names when the hover comes.
+    const value = (name: string) => Number(cover.GetAttributeString(name, '0'))
+    cover.SetPanelEvent('onmouseover', () => {
+      if (!this.gate()) return
+      this.host.dispatch(
+        'CitadelShowAbilityDetailsTooltip',
+        icon,
+        value(ABILITY),
+        value(PLAYER),
+      )
+    })
+    cover.SetPanelEvent('onmouseout', () => {
+      this.host.dispatch('CitadelHideAbilityDetailsTooltip', icon)
+    })
+    icon.SetPanelEvent('onmouseover', () => {})
+    return cover
   }
 
   /** findTabRows returns Tab's rows. */
@@ -344,104 +353,170 @@ export class AbilityDisplay {
         icon,
         readOnly: icon.FindChildTraverse('ReadOnlyPipsContainer'),
         pips,
-        unlocks: [1, 2, 3]
-          .map((tier) => pips?.FindChildTraverse(`AbilityUnlock${tier}`))
-          .filter((unlock) => unlock != null),
+        unlocks: TIERS.flatMap(
+          (tier) => pips?.FindChildTraverse(`AbilityUnlock${tier}`) ?? [],
+        ),
       }
     })
   }
 }
 
-/** undress gives a Tab icon back to the game. */
+/** Write is one style the display sets, on a panel the game may lack. */
+type Write = readonly [GuardPanel | null, name: string, value: string]
+
+/**
+ * Outfit is what the display writes together: the writes, the panel that
+ * carries their mark and the value the mark holds. Drawing sets each write and
+ * a restore clears the same ones, so neither can miss a style of the other's.
+ */
+interface Outfit {
+  readonly on: GuardPanel | null
+  readonly value: string
+  /** writes searches the game's panels, so it runs only on a change. */
+  readonly writes: () => readonly Write[]
+}
+
+/** wear draws outfit unless its panel's mark holds its value. */
+function wear({ on, value, writes }: Outfit): void {
+  if (!on || !mark(on, value)) return
+  for (const [panel, name, style] of writes()) {
+    if (panel) panel.style[name] = style
+  }
+}
+
+/** strip gives each style of a marked outfit back to the game. */
+function strip({ on, writes }: Outfit): void {
+  if (!on || !unmark(on)) return
+  for (const [panel, name] of writes()) {
+    if (!panel) continue
+    if (name === 'visibility') clearVisibility(panel)
+    else panel.style[name] = null
+  }
+}
+
+/** undress gives a dressed Tab icon back to the game. */
 function undress(icon: TabIcon): void {
-  // Undress only a dressed icon: delete the display's own panels, give the
-  // icon its hover back, then clear the styles it marked.
+  // Delete the display's own panels and give the icon its hover back.
   if (!unmark(icon.icon)) return
   for (const id of [DISPLAY_IMAGE, DISPLAY_COVER]) {
-    const panel = icon.icon.FindChildTraverse(id)
-    if (panel) panel.DeleteAsync(0)
+    icon.icon.FindChildTraverse(id)?.DeleteAsync(0)
   }
   icon.icon.ClearPanelEvent('onmouseover')
+
+  // Give back the game's picture and every style.
   if (icon.own) icon.own.style.opacity = null
-  if (icon.ring && unmark(icon.ring)) clearVisibility(icon.ring)
-  clearReadOnlyPips(icon.pips)
+  tabOutfits(icon, 0).forEach(strip)
+}
+
+/** tabOutfits is what upgrades draw on a Tab icon beside its picture. */
+function tabOutfits({ ring, pips }: TabIcon, upgrades: number): Outfit[] {
+  return [
+    {
+      on: ring,
+      value: String(upgrades),
+      writes: () => [[ring, 'visibility', shownIf(tierOf(upgrades) > 0)]],
+    },
+    readOnlyPips(pips, upgrades),
+  ]
+}
+
+/** readOnlyPips colors an icon's read-only pips; Pip1 is the first upgrade. */
+function readOnlyPips(box: GuardPanel | null, upgrades: number): Outfit {
+  return {
+    on: box,
+    value: String(upgrades),
+    writes: () =>
+      TIERS.map((tier) => [
+        box!.FindChildTraverse(`Pip${tier}`),
+        'backgroundColor',
+        pipColor(upgrades, tier),
+      ]),
+  }
 }
 
 /**
- * drawBar draws upgrades on a bar slot: the frame, ring and cooldown shade
- * of the tier, the read-only pips, and the upgrade pips drawn flat, without
- * the game's cost, flash and train button, which follow its own idea of the
- * upgrades.
+ * barOutfits is what upgrades draw on a bar slot: the frame, ring and cooldown
+ * shade of the tier, the read-only pips, and the upgrade pips drawn flat,
+ * without the game's cost, flash and train button, which follow its own idea
+ * of the upgrades.
  */
-function drawBar(
+function barOutfits(
   { icon, readOnly, pips, unlocks }: BarSlot,
   upgrades: number,
-): void {
-  // Draw the frame of the tier, which an ability with a sub-ability makes
-  // room in. Each panel's mark holds what it shows, so only a change, or a
-  // panel the game rebuilt, is drawn.
+): Outfit[] {
+  // An ability with a sub-ability makes room for it in its frame.
   const tier = tierOf(upgrades)
   const withSub = icon.BHasClass('hasSubAbility')
-  if (mark(icon, `${tier}${withSub ? ' sub' : ''}`)) {
-    const frame =
-      tier >= 2
-        ? `ability_frame_passive_${tier}`
-        : withSub
-          ? 'ability_frame_passive_withsub_0'
-          : 'ability_frame_passive_0'
-    const background = firstWithClass(icon, 'ability_bg')
-    if (background)
-      background.style.backgroundImage = `url("${FRAMES}${frame}_psd.vtex")`
-    const ring = firstWithClass(icon, 'ability_ring')
-    if (ring) ring.style.visibility = tier > 0 ? 'visible' : 'collapse'
-    const shade = icon.FindChildTraverse('cooldown_mask')
-    if (shade)
-      shade.style.opacityMask = `url("${FRAMES}ability_frame_${tier}.vsvg")`
+  const frame =
+    tier >= 2
+      ? `ability_frame_passive_${tier}`
+      : `ability_frame_passive_${withSub ? 'withsub_' : ''}0`
+  const slot: Outfit = {
+    on: icon,
+    value: `${tier}${withSub ? ' sub' : ''}`,
+    writes: () => [
+      [
+        firstWithClass(icon, 'ability_bg'),
+        'backgroundImage',
+        `url("${FRAMES}${frame}_psd.vtex")`,
+      ],
+      [firstWithClass(icon, 'ability_ring'), 'visibility', shownIf(tier > 0)],
+      [
+        icon.FindChildTraverse('cooldown_mask'),
+        'opacityMask',
+        `url("${FRAMES}ability_frame_${tier}.vsvg")`,
+      ],
+    ],
   }
-  drawReadOnlyPips(readOnly, upgrades)
-  if (!pips) return
 
   // Show the pips in place of the train button, whatever the game takes.
-  if (mark(pips, 'drawn')) {
-    for (const id of ['TrainButton', 'LockedMsg']) {
-      const part = pips.FindChildTraverse(id)
-      if (part) part.style.visibility = 'collapse'
-    }
-    const row = pips.FindChildTraverse('AbilityUpgradePips')
-    if (row) {
-      row.style.visibility = 'visible'
-      row.style.opacity = '1'
-    }
+  const row = () => pips!.FindChildTraverse('AbilityUpgradePips')
+  const train: Outfit = {
+    on: pips,
+    value: 'drawn',
+    writes: () => [
+      [pips!.FindChildTraverse('TrainButton'), 'visibility', 'collapse'],
+      [pips!.FindChildTraverse('LockedMsg'), 'visibility', 'collapse'],
+      [row(), 'visibility', 'visible'],
+      [row(), 'opacity', '1'],
+    ],
   }
-
-  // Draw each upgrade's pip flat, lit once bought.
-  unlocks.forEach((unlock, index) => {
-    if (mark(unlock, String(upgrades)))
-      drawUnlock(unlock, bought(upgrades, index + 1))
-  })
+  return [
+    slot,
+    readOnlyPips(readOnly, upgrades),
+    train,
+    ...unlocks.map((unlock, at) => flatPip(unlock, upgrades, at + 1)),
+  ]
 }
 
 /**
- * drawUnlock draws one upgrade of the bar's pips: its pip flat in the
- * read-only pips' colors, without the game's wash, flash and cost.
+ * flatPip draws one upgrade of the bar's pips flat in the read-only pips'
+ * colors, lit once bought, without the game's wash, flash and cost.
  */
-function drawUnlock(unlock: GuardPanel, on: boolean): void {
-  // Clear the game's wash and flash.
-  unlock.style.backgroundColor = NO_WASH
-  unlock.style.opacity = '1'
-  const flash = firstWithClass(unlock, 'upgradeReadyFlash')
-  if (flash) flash.style.opacity = '0'
-
-  // Draw the pip as a flat bar.
-  const pip = firstWithClass(unlock, 'abilityLevelPip')
-  if (pip) {
-    Object.assign(pip.style, PIP_LOOK)
-    pip.style.backgroundColor = on ? PIP_ON : PIP_OFF
+function flatPip(unlock: GuardPanel, upgrades: number, tier: number): Outfit {
+  return {
+    on: unlock,
+    value: String(upgrades),
+    writes: () => {
+      const pip = firstWithClass(unlock, 'abilityLevelPip')
+      return [
+        [unlock, 'backgroundColor', NO_WASH],
+        [unlock, 'opacity', '1'],
+        [firstWithClass(unlock, 'upgradeReadyFlash'), 'opacity', '0'],
+        ...Object.entries(PIP_LOOK).map(([name, value]): Write => [
+          pip,
+          name,
+          value,
+        ]),
+        [pip, 'backgroundColor', pipColor(upgrades, tier)],
+        [
+          firstWithClass(unlock, 'abilityUpgradeCostLabel'),
+          'visibility',
+          'collapse',
+        ],
+      ]
+    },
   }
-
-  // Hide the cost.
-  const cost = firstWithClass(unlock, 'abilityUpgradeCostLabel')
-  if (cost) cost.style.visibility = 'collapse'
 }
 
 /** PIP_LOOK draws a bar pip as a flat outlined bar, before its color. */
@@ -455,65 +530,14 @@ const PIP_LOOK = {
   border: '1px solid #00000099',
 }
 
-/** clearBar gives a bar slot back to the game: every style drawBar marked goes. */
-function clearBar({ icon, readOnly, pips, unlocks }: BarSlot): void {
-  // Clear the frame, ring and shade, and the read-only pips.
-  if (unmark(icon)) {
-    const background = firstWithClass(icon, 'ability_bg')
-    if (background) background.style.backgroundImage = null
-    const ring = firstWithClass(icon, 'ability_ring')
-    if (ring) clearVisibility(ring)
-    const shade = icon.FindChildTraverse('cooldown_mask')
-    if (shade) shade.style.opacityMask = null
-  }
-  clearReadOnlyPips(readOnly)
-  if (!pips) return
-
-  // Clear the pips' row, then each upgrade's pip.
-  if (unmark(pips)) {
-    for (const id of ['TrainButton', 'LockedMsg']) {
-      const part = pips.FindChildTraverse(id)
-      if (part) clearVisibility(part)
-    }
-    const row = pips.FindChildTraverse('AbilityUpgradePips')
-    if (row) {
-      clearVisibility(row)
-      row.style.opacity = null
-    }
-  }
-  for (const unlock of unlocks) {
-    if (!unmark(unlock)) continue
-    unlock.style.backgroundColor = null
-    unlock.style.opacity = null
-    const flash = firstWithClass(unlock, 'upgradeReadyFlash')
-    if (flash) flash.style.opacity = null
-    const pip = firstWithClass(unlock, 'abilityLevelPip')
-    if (pip) {
-      for (const name of Object.keys(PIP_LOOK)) pip.style[name] = null
-      pip.style.backgroundColor = null
-    }
-    const cost = firstWithClass(unlock, 'abilityUpgradeCostLabel')
-    if (cost) clearVisibility(cost)
-  }
+/** shownIf is the visibility of a panel that shows only when shown. */
+function shownIf(shown: boolean): string {
+  return shown ? 'visible' : 'collapse'
 }
 
-/** drawReadOnlyPips colors an icon's read-only pips by upgrades; Pip1 is the first upgrade. */
-function drawReadOnlyPips(box: GuardPanel | null, upgrades: number): void {
-  if (!box || !mark(box, String(upgrades))) return
-  for (let tier = 1; tier <= TIERS; tier++) {
-    const pip = box.FindChildTraverse(`Pip${tier}`)
-    if (pip)
-      pip.style.backgroundColor = bought(upgrades, tier) ? PIP_ON : PIP_OFF
-  }
-}
-
-/** clearReadOnlyPips gives an icon's read-only pips back to the game. */
-function clearReadOnlyPips(box: GuardPanel | null): void {
-  if (!box || !unmark(box)) return
-  for (let tier = 1; tier <= TIERS; tier++) {
-    const pip = box.FindChildTraverse(`Pip${tier}`)
-    if (pip) pip.style.backgroundColor = null
-  }
+/** pipColor is tier's pip color: lit once upgrades holds it. */
+function pipColor(upgrades: number, tier: number): string {
+  return bought(upgrades, tier) ? PIP_ON : PIP_OFF
 }
 
 /** mark records value as drawn on panel, reporting whether it changed. */
@@ -537,9 +561,7 @@ function bought(upgrades: number, tier: number): boolean {
 
 /** tierOf counts the upgrades bought after the unlock. */
 function tierOf(upgrades: number): number {
-  let tier = 0
-  for (let n = 1; n <= TIERS; n++) if (bought(upgrades, n)) tier++
-  return tier
+  return TIERS.filter((tier) => bought(upgrades, tier)).length
 }
 
 /** firstWithClass returns the first panel under root with class name. */
@@ -557,16 +579,6 @@ export function barIcons(hud: GuardPanel): GuardPanel[] {
     : []
 }
 
-/** children returns panel's children. */
-export function children(panel: GuardPanel): GuardPanel[] {
-  const list: GuardPanel[] = []
-  for (let index = 0; index < panel.GetChildCount(); index++) {
-    const child = panel.GetChild(index)
-    if (child) list.push(child)
-  }
-  return list
-}
-
 /**
  * inOrder returns the panels under root, at most depth levels down, that
  * wanted takes, in the order they sit, without looking inside them.
@@ -578,7 +590,7 @@ export function inOrder(
 ): GuardPanel[] {
   const found: GuardPanel[] = []
   const walk = (panel: GuardPanel, levels: number) => {
-    for (const child of children(panel)) {
+    for (const child of childrenOf(panel)) {
       if (wanted(child)) found.push(child)
       else if (levels > 0) walk(child, levels - 1)
     }

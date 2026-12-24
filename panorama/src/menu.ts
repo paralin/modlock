@@ -1,10 +1,11 @@
 // A menu's open state belongs to the renderer, not to the tree that describes
 // its content. In particular, an ordinary redraw cannot undo a dismissal.
-// MenuQueue.tla models the one request that waits while something blocks it.
+// MenuQueue.tla models the one request that waits while something blocks it,
+// and MenuSurface.tla the surface that holds the cursor. Menus never touches a
+// panel: the drawing shows its views and moves the keyboard for it.
 
 import { type Menu, MenuMode } from '../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from './button.js'
-import type { Panel, Panorama } from './draw.js'
+import type { Agenda } from './agenda.js'
 
 /** MenuHost reads the stock HUD and grants the menu its share of the cursor. */
 export interface MenuHost {
@@ -14,145 +15,132 @@ export interface MenuHost {
   resume(): void
 }
 
-/** Surface is one mounted menu with its content and optional opener. */
+/** Surface is one mounted menu. */
 export interface Surface {
   readonly mod: string
-  readonly panel: Panel
-  readonly content: Panel
-  readonly opener: Panel
-  readonly label: Panel
+  readonly id: string
   mode: MenuMode
   priority: number
+  /** request is the newest open request the menu has taken. */
   request: number
-  /** initial is the control the latest drawing gives the keyboard on open. */
-  initial?: Panel
+  /** epoch counts the times the menu closed, which retires its callbacks. */
   epoch: number
-  dismiss?: () => void
+  /** initial is the node that takes the keyboard as the menu opens. */
+  initial: string | null
 }
+
+/** MenuPort is how the menus reach their panels. */
+export interface MenuPort {
+  /** live reports whether surface's panel is still there. */
+  live(surface: Surface): boolean
+  /** show draws whether surface is open. */
+  show(surface: Surface): void
+  /** focus gives surface the keyboard, and blur takes back what it holds. */
+  focus(surface: Surface): void
+  blur(surface: Surface): void
+}
+
+/** followTick is how often a menu that holds or waits reads the stock HUD. */
+const followTick = 0.05
+
+/** maxRequests is how many menus' open requests outlive their panels. */
+const maxRequests = 512
 
 /** Menus gives at most one live surface the local cursor and keyboard. */
 export class Menus {
-  private surfaces = new Map<string, Surface>()
-  private next = new Map<string, Surface>()
-  private active?: Surface
+  /** surfaces holds the menus of the last draw, and next those of this one. */
+  private surfaces = new Set<Surface>()
+  private next = new Set<Surface>()
+  private active: Surface | undefined
   private held = false
-  private ticking = false
-  private requested?: Surface
-  private pending?: Surface
+  /** requested is this draw's open request, and pending the one that waits. */
+  private requested: Surface | undefined
+  private pending: Surface | undefined
 
-  // Keep recent open requests after their panel or screen disappears. A
-  // repeated snapshot cannot bring one back, even after a bridge interruption.
+  /**
+   * requests keeps recent open requests after their panel or screen is gone,
+   * so a repeated snapshot cannot bring one back, even after the relay drops.
+   */
   private readonly requests = new Map<string, number>()
 
   constructor(
-    private readonly api: Panorama,
+    private readonly agenda: Agenda<unknown>,
+    private readonly port: MenuPort,
     private readonly host?: MenuHost,
   ) {}
 
-  /** mount keeps a surface through redraws while its panel and mode stay. */
+  /** mount draws a menu. It keeps old, the surface its panel had, if any. */
   mount(
     mod: string,
     id: string,
-    panel: Panel,
     menu: Menu,
-    flow: string,
+    old: Surface | undefined,
   ): Surface {
-    // Keep the panel and its local state until the drawing replaces it.
+    // Keep the local state until the panel is replaced.
     const key = `${mod}/${id}`
     const mode = menu.mode ?? MenuMode.MANUAL
-    const old = this.surfaces.get(key)
-    let surface = old
-    if (old?.panel !== panel) {
-      const content = this.api.CreatePanel(
-        'Panel',
-        panel,
-        'ModlockMenuContent',
-        {
-          acceptsfocus: 'true',
-        },
-      )
-      content.hittest = false
-      content.style.width = '100%'
-      content.style.height = 'fit-children'
-      const opener = this.api.CreatePanel('Button', panel, 'ModlockMenuOpen')
-      const label = this.api.CreatePanel(
-        'Label',
-        opener,
-        'ModlockMenuOpenLabel',
-      )
-      label.hittest = false
-      Object.assign(opener.style, {
-        ...buttonRest,
-        padding: '8px 16px',
-        backgroundColor: '#39342d',
-      })
-      Object.assign(label.style, { color: '#ffefd7', fontSize: '18px' })
-      surface = {
-        mod,
-        panel,
-        content,
-        opener,
-        label,
-        mode,
-        priority: 0,
-        request: this.requests.get(key) ?? 0,
-        epoch: 0,
-      }
-      const mounted = surface
-      opener.SetPanelEvent('onactivate', () => {
-        if (this.surfaces.get(key) === mounted && opener.visible) {
-          this.open(mounted)
-        }
-      })
-      content.SetPanelEvent('oncancel', () => this.cancel(mounted))
+    const request = this.requests.get(key) ?? 0
+    const surface = old ?? {
+      mod,
+      id,
+      mode,
+      priority: 0,
+      request,
+      epoch: 0,
+      initial: null,
     }
 
     // A mode change ends capture without treating a held key as a new press.
-    const current = surface!
-    if (current.mode !== mode) {
-      this.cancel(current)
-      current.mode = mode
+    if (surface.mode !== mode) {
+      this.cancel(surface)
+      surface.mode = mode
     }
-    current.priority = menu.priority ?? 0
-    current.content.style.flowChildren = flow
-    current.initial = undefined
-    current.label.text = menu.openLabel ?? ''
-    this.next.set(key, current)
+    surface.priority = menu.priority ?? 0
+    surface.initial = null
+    this.next.add(surface)
 
     // Consume each open request once; finish decides whether it waits.
-    if ((menu.openRequest ?? 0) > current.request) {
-      current.request = menu.openRequest!
-      this.requests.delete(key)
-      this.requests.set(key, current.request)
-      if (this.requests.size > 512)
-        this.requests.delete(this.requests.keys().next().value!)
-      // Replacing a panel is a close, even if a redraw delivered a request.
-      if (!old || old === current)
-        this.requested = this.requested
-          ? keep(current, this.requested)
-          : current
+    if ((menu.openRequest ?? 0) <= surface.request) return surface
+    surface.request = menu.openRequest!
+    this.requests.delete(key)
+    this.requests.set(key, surface.request)
+    if (this.requests.size > maxRequests) {
+      this.requests.delete(this.requests.keys().next().value!)
     }
-    this.visibility(current)
-    return current
+
+    // Replacing a panel is a close, even if a redraw delivered a request.
+    const last = [...this.surfaces].find((s) => s.mod === mod && s.id === id)
+    if (!last || last === surface) {
+      this.requested = this.requested ? keep(surface, this.requested) : surface
+    }
+    return surface
   }
 
-  /** finish drops surfaces not reached by the current drawing. */
+  /** finish drops the surfaces that the draw left out. */
   finish(): void {
-    // Reconcile ownership before acting on an explicit open request. A menu
-    // the drawing left out is withdrawn, so its waiting request goes too.
-    const drawn = new Set(this.next.values())
-    if (this.active && !drawn.has(this.active)) this.hide()
-    if (this.pending && !drawn.has(this.pending)) this.pending = undefined
+    // A menu the drawing left out is withdrawn, so its waiting request goes too.
+    if (this.active && !this.next.has(this.active)) this.hide()
+    if (this.pending && !this.next.has(this.pending)) this.pending = undefined
     this.surfaces = this.next
-    this.next = new Map()
+    this.next = new Set()
 
     // This drawing's request joins the slot, and opens unless outranked.
-    const requested = this.requested
+    const { requested } = this
     this.requested = undefined
-    if (requested)
+    if (requested) {
       this.pending = this.pending ? keep(requested, this.pending) : requested
+    }
     this.flush()
-    this.follow()
+  }
+
+  /** isOpen reports whether surface holds the cursor. */
+  isOpen(surface: Surface): boolean {
+    return this.active === surface
+  }
+
+  /** accepts reports whether a descendant can send input now. */
+  accepts(surface: Surface): boolean {
+    return this.isOpen(surface) && this.available()
   }
 
   /** scoreboard takes the game's bound action, not a physical key. */
@@ -160,32 +148,40 @@ export class Menus {
     // A key still held after dismissal cannot reopen the surface.
     if (pressed === this.held) return
     this.held = pressed
+    const { active } = this
     if (!pressed) {
-      if (this.active?.mode === MenuMode.HOLD) this.dismiss()
+      if (active?.mode === MenuMode.HOLD) this.dismiss()
       return
     }
+
+    // The key closes a menu it toggles, and opens the first that takes it.
     if (!this.available()) return
-    if (this.active?.mode === MenuMode.TOGGLE) {
-      this.dismiss()
+    if (active) {
+      if (active.mode === MenuMode.TOGGLE) this.dismiss()
       return
     }
-    if (this.active) return
-    for (const surface of this.surfaces.values()) {
-      if (surface.mode !== MenuMode.MANUAL) {
-        this.open(surface)
-        break
-      }
+    const first = [...this.surfaces].find((s) => s.mode !== MenuMode.MANUAL)
+    if (first) this.open(first)
+  }
+
+  /** open gives surface the cursor, if it lives and no stock overlay has it. */
+  open(surface: Surface): void {
+    // Close the open menu first, so its focus goes back before this one takes
+    // it.
+    if (!this.port.live(surface) || !this.available() || this.isOpen(surface)) {
+      return
     }
+    this.hide()
+    this.active = surface
+    this.port.show(surface)
+    this.host?.capture(true)
+    this.port.focus(surface)
+    this.follow()
   }
 
-  /** accepts reports whether a descendant can send input now. */
-  accepts(surface: Surface): boolean {
-    return this.active === surface && this.available()
-  }
-
-  /** cancel dismisses only the surface whose handler fired. */
+  /** cancel dismisses surface if it is open, and reports whether it did. */
   cancel(surface: Surface): boolean {
-    if (this.active !== surface) return false
+    if (!this.isOpen(surface)) return false
     const handled = this.available()
     this.dismiss()
     return handled
@@ -201,25 +197,17 @@ export class Menus {
     // A dismissal frees the cursor for the request that waited behind it.
     this.hide()
     this.flush()
-    this.follow()
   }
 
   private hide(): void {
     // Retire all callbacks from this open, then return only the focus the
     // menu owned.
-    const active = this.active
+    const { active } = this
     if (!active) return
     this.active = undefined
     active.epoch++
-    active.dismiss?.()
-    if (
-      active.content.IsValid() &&
-      (active.content.BHasKeyFocus?.() ||
-        active.content.BHasDescendantKeyFocus?.())
-    ) {
-      this.api.DispatchEvent('DropInputFocus', active.content)
-    }
-    this.visibility(active)
+    this.port.blur(active)
+    this.port.show(active)
     this.host?.capture(false)
   }
 
@@ -229,59 +217,33 @@ export class Menus {
 
   private flush(): void {
     // Open the waiting request once nothing outranks it.
-    const pending = this.pending
-    if (!pending || !this.available()) return
-    if (this.active && outranks(this.active, pending)) return
-    this.pending = undefined
-    this.open(pending)
-  }
-
-  private open(surface: Surface): void {
-    // Only a live surface with no stock overlay can take capture.
-    if (
-      !surface.panel.IsValid() ||
-      !this.available() ||
-      this.active === surface
-    )
-      return
-    this.hide()
-    this.active = surface
-    this.visibility(surface)
-    this.host?.capture(true)
-    const initial = surface.initial
-    ;(initial?.IsValid() ? initial : surface.content).SetFocus?.()
+    const { active, pending } = this
+    if (pending && this.available() && !(active && outranks(active, pending))) {
+      this.pending = undefined
+      this.open(pending)
+    }
     this.follow()
   }
 
-  private visibility(surface: Surface): void {
-    // The opener stays available while the contents are hidden.
-    if (!surface.panel.IsValid()) return
-    const open = this.active === surface
-    surface.content.visible = open
-    surface.opener.visible = !open && surface.label.text !== ''
-    surface.panel.visible = open || surface.opener.visible
-  }
-
+  /**
+   * follow reads the stock HUD again while a menu holds the cursor or a
+   * request waits for the HUD to let go of it.
+   */
   private follow(): void {
-    if (!(this.active || this.pending) || this.ticking) return
-    if (!this.api.Schedule || !this.host) return
-    this.ticking = true
-    this.api.Schedule(0.05, () => {
-      // Inspect the live stock panels only while a menu holds capture or a
-      // request waits for them to close.
-      this.ticking = false
-      const active = this.active
-      if (active) {
-        const stock = this.host!.stock()
-        const live = this.host!.allowed() && active.panel.IsValid()
-        if (!live || stock) {
-          this.hide()
-          // Escape may go straight to the HUD when no descendant has focus.
-          if (live && stock === 'escape') this.host!.resume()
-        }
+    const { host } = this
+    if (!host || !(this.active || this.pending)) return
+    this.agenda.repeat(this, followTick, () => {
+      // Read the overlay on each tick, since the game sends no event for it.
+      const { active } = this
+      const stock = active ? host.stock() : null
+      const live = active && host.allowed() && this.port.live(active)
+      if (active && (!live || stock)) {
+        this.hide()
+        // Escape may go straight to the HUD when no descendant has focus.
+        if (live && stock === 'escape') host.resume()
       }
       this.flush()
-      this.follow()
+      return !!(this.active || this.pending)
     })
   }
 }

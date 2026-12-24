@@ -1,4 +1,5 @@
-import type { Panel, Panorama } from '../src/draw.js'
+import type { Panel, Panorama } from '../src/panel.js'
+import { kebab } from '../src/props.js'
 import {
   contextContents,
   contextMenusOpen,
@@ -7,6 +8,7 @@ import {
 } from './context-script.js'
 import { bubble, type BubbleHost } from './bubble.js'
 import { control } from './controls.js'
+import { camel, shrink, writeStyle } from './css.js'
 import { Drags } from './drag.js'
 import {
   type Compile,
@@ -17,14 +19,6 @@ import {
   scriptPath,
 } from './layouts.js'
 import { cascade, parseSheet, type Rule, type Scope } from './sheets.js'
-import {
-  applyStyle,
-  backgroundSize,
-  camel,
-  kebab,
-  shrink,
-  wash,
-} from './styles.js'
 import { tooltipEvents, Tooltips } from './tooltips.js'
 
 /** mouse is the last pointer position in window pixels, as Panorama reports it. */
@@ -196,16 +190,16 @@ export class DomPanel implements Panel {
       set(target, name: string, value: string | null) {
         if (value === null) {
           delete target[name]
-          applyStyle(element, name, sheeted(name))
+          writeStyle(element, name, sheeted(name))
           return true
         }
         target[name] = value
-        applyStyle(element, name, value)
+        writeStyle(element, name, value)
         return true
       },
       deleteProperty(target, name: string) {
         delete target[name]
-        applyStyle(element, name, sheeted(name))
+        writeStyle(element, name, sheeted(name))
         return true
       },
     })
@@ -690,7 +684,7 @@ export class DomPanel implements Panel {
   // stands. The game's panels keep theirs, so a child in place stays put.
   MoveChildBefore(child: DomPanel, before: DomPanel) {
     if (child.element.nextSibling === before.element) return
-    this.element.insertBefore(child.element, before.element)
+    before.element.before(child.element)
   }
 
   MoveChildAfter(child: DomPanel, after: DomPanel) {
@@ -800,10 +794,7 @@ export class DomPanel implements Panel {
   SetURL(_url: string) {}
 
   SetImage(path: string) {
-    this.element.style.backgroundImage = path
-      ? `url(${JSON.stringify(path)})`
-      : ''
-    wash(this.element)
+    writeStyle(this.element, 'src', path)
   }
 
   /**
@@ -1039,12 +1030,12 @@ export class DomPanel implements Panel {
     for (const [name, value] of values) {
       if (this.sheeted.get(name) === value) continue
       this.sheeted.set(name, value)
-      if (!(camel(name) in this.inline)) applyStyle(this.element, name, value)
+      if (!(camel(name) in this.inline)) writeStyle(this.element, name, value)
     }
     for (const name of this.sheeted.keys()) {
       if (values.has(name)) continue
       this.sheeted.delete(name)
-      if (!(camel(name) in this.inline)) applyStyle(this.element, name, '')
+      if (!(camel(name) in this.inline)) writeStyle(this.element, name, '')
     }
   }
 }
@@ -1275,7 +1266,7 @@ export const domPanorama = {
       panel.element.style.userSelect = 'text'
     }
     if (properties?.scaling) {
-      panel.element.style.backgroundSize = backgroundSize(properties.scaling)
+      writeStyle(panel.element, 'scaling', properties.scaling)
     }
     if (properties?.heroid) {
       panel.SetHeroID(Number(properties.heroid))

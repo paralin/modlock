@@ -6,20 +6,25 @@
 // interfaces cannot forget one kind of report while the others keep working.
 
 import type { Overlay, Screen } from '../../src/wasm/ui/ui.pb.js'
-import { actionCommand } from './data.js'
 import {
-  Drawing,
-  inputCommand,
+  createDrawing,
+  type Drawing,
+  type DrawingReport,
   type Layouts,
   type Panel,
   type Panorama,
-  pressCommand,
-  windowCommand,
 } from './draw.js'
+import {
+  writeAction,
+  writeInput,
+  writeOverlay,
+  writePress,
+  writeWindow,
+} from './gen/reports.js'
 import { readScreenHud } from './hud.js'
 import { languageCommand, normalizeLanguage } from './language.js'
 import type { MenuHost } from './menu.js'
-import { overlayCommand, OverlayFollow } from './overlay.js'
+import { OverlayFollow } from './overlay.js'
 import { PlacementFollow } from './placement.js'
 
 /**
@@ -78,26 +83,21 @@ export class Interfaces {
     const schedule = (seconds: number, callback: () => void) => {
       host.panorama.Schedule(seconds, callback)
     }
-    this.drawing = new Drawing(
+    this.drawing = createDrawing(
       host.panorama,
       host.layer,
-      (mod, node, action) => {
-        host.pressed?.()
-        send(
-          action === undefined
-            ? pressCommand(mod, node)
-            : actionCommand(mod, node, action, ''),
-        )
+      (report) => {
+        if (report.case === 'press' || report.case === 'action') {
+          host.pressed?.()
+        }
+        send(lineOf(report))
       },
       host.layouts,
-      (mod, node, value) => send(inputCommand(mod, node, value)),
       host.menuHost,
-      (mod, node, first, count, focus) =>
-        send(windowCommand(mod, node, first, count, focus)),
     )
     this.overlays = new OverlayFollow(
       host.overlay,
-      (mod, overlay) => send(overlayCommand(mod, overlay)),
+      (mod, overlay) => send(writeOverlay(mod, overlay)),
       schedule,
     )
     this.placing = new PlacementFollow(
@@ -153,5 +153,25 @@ export class Interfaces {
     this.overlays.follow(new Set())
     this.placing.follow(new Map())
     this.drawing.release()
+  }
+}
+
+/** lineOf returns the console command that carries report to the server. */
+function lineOf(report: DrawingReport): string {
+  switch (report.case) {
+    case 'press':
+      return writePress(report.value.mod, report.value.node)
+    case 'action': {
+      const { mod, node, action, payload } = report.value
+      return writeAction(mod, node, action, payload)
+    }
+    case 'input': {
+      const { mod, node, value } = report.value
+      return writeInput(mod, node, value)
+    }
+    case 'window': {
+      const { mod, node, first, count, focus } = report.value
+      return writeWindow(mod, node, first, count, focus)
+    }
   }
 }

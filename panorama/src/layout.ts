@@ -31,16 +31,16 @@
 // Each handler runs once when the renderer starts removing or replacing the
 // layout or releases the screen, and no data or route handler runs after it.
 
+import { isRouteName } from './gen/names.js'
+import { writeAction } from './gen/reports.js'
 import {
-  actionCommand,
-  isRouteName,
   layoutDataAttribute,
   layoutDataChanged,
   layoutModAttribute,
   layoutNodeAttribute,
   layoutUnloadingAttribute,
   routeAttribute,
-} from './data.js'
+} from './wire.js'
 
 /**
  * $ is the part of Panorama's script API this library calls. Declaring it here
@@ -98,9 +98,7 @@ export function data(handler: Handler): void {
  * each change. A name the renderer cannot carry never receives a value.
  */
 export function route(name: string, handler: Handler): void {
-  if (!isRouteName(name)) {
-    $.Msg(`[Modlock] ${name} cannot name a route`)
-  }
+  if (!isRouteName(name)) $.Msg(`[Modlock] ${name} cannot name a route`)
   watch(routeAttribute(name), handler)
 }
 
@@ -111,11 +109,8 @@ export function route(name: string, handler: Handler): void {
  */
 export function onUnload(handler: () => void): void {
   cleanups.push(handler)
-  if (leaving()) {
-    unload()
-    return
-  }
-  listen()
+  if (leaving()) unload()
+  else listen()
 }
 
 /**
@@ -127,7 +122,7 @@ export function onUnload(handler: () => void): void {
 export function press(action: string, payload?: unknown): boolean {
   // Build the command from the node the renderer named on this panel.
   const json = payload === undefined ? '' : (JSON.stringify(payload) ?? '')
-  const command = actionCommand(
+  const command = writeAction(
     panel.GetAttributeString(layoutModAttribute, ''),
     panel.GetAttributeString(layoutNodeAttribute, ''),
     action,
@@ -143,12 +138,8 @@ export function press(action: string, payload?: unknown): boolean {
 
 /** watch registers handler for attribute and hands it the current value. */
 function watch(attribute: string, handler: Handler): void {
-  // Ignore new watches once this panel is leaving.
-  if (leaving()) {
-    return
-  }
-
-  // Listen for changes, record the current value and hand it over now.
+  // A handler hears the value there is now, then each change.
+  if (leaving()) return
   listen()
   const last = panel.GetAttributeString(attribute, '')
   watches.push({ attribute, handler, last })
@@ -157,43 +148,35 @@ function watch(attribute: string, handler: Handler): void {
 
 /** listen registers once for the renderer's change and unload event. */
 function listen(): void {
-  if (listening) {
-    return
-  }
+  if (listening) return
   listening = true
   $.RegisterForUnhandledEvent('PlaySoundEffect', (sound: string) => {
-    if (sound === layoutDataChanged) {
-      reread()
-    }
+    if (sound === layoutDataChanged) reread()
   })
 }
 
 /** reread runs unload handlers when leaving, or hands changes to watches. */
 function reread(): void {
-  if (unloaded) {
-    return
-  }
+  if (unloaded) return
   if (leaving()) {
     unload()
     return
   }
   for (const each of watches) {
     const text = panel.GetAttributeString(each.attribute, '')
-    if (text !== each.last) {
-      each.last = text
-      each.handler(parse(text))
-    }
+    if (text === each.last) continue
+    each.last = text
+    each.handler(parse(text))
   }
 }
 
-/** leaving reports whether this layout is already unloading or gone. */
+/** leaving reports whether this layout is unloading, or its panel is gone. */
 function leaving(): boolean {
-  return unloaded || panel.IsValid?.() === false || unloading()
-}
-
-/** unloading reports whether the renderer marked this panel as leaving. */
-function unloading(): boolean {
-  return panel.GetAttributeString(layoutUnloadingAttribute, '') === '1'
+  return (
+    unloaded ||
+    panel.IsValid?.() === false ||
+    panel.GetAttributeString(layoutUnloadingAttribute, '') === '1'
+  )
 }
 
 /** unload stops data callbacks and runs each cleanup handler once. */
@@ -209,13 +192,10 @@ function unload(): void {
   }
 }
 
-/** parse reads a value's JSON, or undefined for none or for text JSON cannot read. */
+/** parse reads a value's JSON, or undefined for none or text JSON cannot read. */
 function parse(text: string): unknown {
-  if (text === '') {
-    return undefined
-  }
   try {
-    return JSON.parse(text) as unknown
+    return text === '' ? undefined : (JSON.parse(text) as unknown)
   } catch {
     return undefined
   }

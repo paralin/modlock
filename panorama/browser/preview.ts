@@ -3,9 +3,10 @@
 // and sends its presses and chat commands back as that player's input.
 
 import { type Built, Input, Preview, type Stopped } from '../../cli/cli.pb.js'
-import { Drawing, type Layouts } from '../src/draw.js'
-import { DomPanel, domPanorama, onCommand } from './dom.js'
-import { layoutPress } from './layouts.js'
+import type { DrawingReport, Layouts } from '../src/draw.js'
+import { readAction } from '../src/gen/reports.js'
+import { onCommand } from './dom.js'
+import { Stage } from './stage.js'
 
 /** View is what the page shows, derived from modlock dev's latest state. */
 type View =
@@ -57,14 +58,6 @@ const backdropFile = element<HTMLInputElement>('backdrop-file')
 const stage = element('stage')
 const notice = element('notice')
 
-// The stage is one 1920 by 1080 screen, scaled to the window.
-const fit = () => {
-  const scale = Math.min(innerWidth / 1920, (innerHeight - 36) / 1080)
-  stage.style.transform = `scale(${scale})`
-}
-addEventListener('resize', fit)
-fit()
-
 // A mod's layouts load from its latest build, so each build names them anew
 // and the drawing loads them again. A browser reads none of the game's
 // content, so an image from the mod's addon draws empty.
@@ -76,37 +69,35 @@ const layouts: Layouts = {
   unloaded() {},
 }
 
-// The drawing fills the screen, as the game's interface layer does, and a
-// press or an edit reaches the mods as the player's.
-const root = new DomPanel('Panel', 'ModlockUi')
-root.hittest = false
-root.applyStyle({ width: '100%', height: '100%' })
-stage.append(root.element)
-const drawing = new Drawing(
-  domPanorama,
-  root,
-  (mod, node) => {
-    send({ body: { case: 'press', value: { mod, node } } })
-  },
-  layouts,
-  (mod, node, value) => {
-    send({
-      body: {
-        case: 'change',
-        value: { mod, event: { player: 0, node, value } },
-      },
-    })
-  },
-  undefined,
-  (mod, node, first, count) => {
-    send({
-      body: {
-        case: 'window',
-        value: { mod, event: { player: 0, node, first, count } },
-      },
-    })
-  },
-)
+// The mods' interfaces fill the window under the bar, and what the person does
+// with them reaches the mods as the player's.
+const screen = new Stage(stage, (report) => send(inputOf(report)), layouts)
+const fit = () => screen.fit(innerWidth, innerHeight - 36)
+addEventListener('resize', fit)
+fit()
+
+/** inputOf returns the player's input that report is. */
+function inputOf(report: DrawingReport): Input {
+  switch (report.case) {
+    case 'press':
+    case 'action': {
+      // The mod hears only the node, not the action a layout binds to it.
+      const { mod, node } = report.value
+      return { body: { case: 'press', value: { mod, node } } }
+    }
+    case 'input': {
+      const { mod, node, value } = report.value
+      const event = { player: 0, node, value }
+      return { body: { case: 'change', value: { mod, event } } }
+    }
+    case 'window': {
+      // The mod does not hear which row has the focus.
+      const { mod, node, first, count } = report.value
+      const event = { player: 0, node, first, count }
+      return { body: { case: 'window', value: { mod, event } } }
+    }
+  }
+}
 
 // A layout's press reaches the mods as the player's, with its action and
 // payload. Any other command a layout's script dispatches reaches them as a
@@ -114,7 +105,7 @@ const drawing = new Drawing(
 // does not run itself goes on to the server's mods.
 onCommand((line) => {
   // Send a layout's press with its action and payload.
-  const press = layoutPress(line)
+  const press = readAction(line)
   if (press) {
     send({ body: { case: 'press', value: press } })
     return
@@ -256,7 +247,7 @@ function connect() {
     const preview = Preview.fromJsonString(String(message.data))
     if (preview.state?.case === 'building' && !building) build++
     building = preview.state?.case === 'building'
-    drawing.draw(preview.screen ?? {})
+    screen.draw(preview.screen ?? {})
     note.textContent = preview.note ?? ''
     render(viewOf(preview))
   }

@@ -1,229 +1,189 @@
-// The renderer sends a draft only after Submit. Small paced console lines
-// take the same player-authenticated route as the short entry. The host
-// calls the mod only after the final line completes the whole document.
+// A document is text too long for one report. The player's draft stays local
+// until they submit it. The renderer then sends it in small paced reports, which
+// take the same route as a short entry, and the host calls the mod only once
+// the last one completes the whole document. A Form never touches a panel.
 
 import type { DocumentInput } from '../../src/wasm/ui/ui.pb.js'
-import { buttonRest } from './button.js'
-import { base64Url, isNodeId, isSlug, utf8 } from './data.js'
-import type { Panel, Panorama } from './draw.js'
-import type { MenuHost } from './menu.js'
+import type { Agenda } from './agenda.js'
+import {
+  type DocumentPiece,
+  maxDocumentChunk,
+  writeDocument,
+} from './gen/reports.js'
+import type { FormView } from './parts.js'
+import { utf8 } from './wire.js'
 
-/** maxDocument is the byte limit for input and output, including newlines. */
-export const maxDocument = 262144
+/** maxDocument is the byte limit for a document, including newlines. */
+const maxDocument = 262144
 
-/** documentProperties gives stock multiline entries one sentinel character
- * beyond the byte limit, so a pasted value cannot look valid after clipping. */
-export const documentProperties = { multiline: 'true', maxchars: '262145' }
+/** sendTick is the time in seconds between batches, and sendBatch their size. */
+const sendTick = 0.05
+const sendBatch = 4
 
-/** Form is one local draft and the host control lifetime that can accept it. */
-export interface Form {
-  panel: Panel
-  entry: Panel
-  submit: Panel
-  label: Panel
-  status: Panel
-  prefix: string
-  live: (form: Form) => boolean
+/** FormPort is how a form reaches its panels. */
+export interface FormPort {
+  /** open reports whether the form is drawn and the player's input is its. */
+  open(): boolean
+  /** text returns the player's draft, and clear empties it. */
+  text(): string
+  clear(): void
+  /** changed says that the view has something new to show. */
+  changed(): void
 }
 
-/** Transfer keeps a fixed snapshot of the draft submitted by the player. */
-interface Transfer {
-  form: Form
-  prefix: string
-  bytes: number[]
+/** Form is one document input's local state. */
+export interface Form {
+  readonly mod: string
+  readonly node: string
+  readonly port: FormPort
+  config: DocumentInput
+  /** control is the host's stamp, which alone may start a document, or 0. */
+  control: bigint
+  disabled: boolean
+  status: string
+}
+
+/** Sending is a fixed copy of a submitted draft, and how much of it went. */
+interface Sending {
+  readonly form: Form
+  readonly control: bigint
+  readonly serial: number
+  readonly bytes: readonly number[]
   sent: number
 }
 
-/** Documents manages the renderer's one outgoing document. */
+/** Documents sends at most one document at a time. */
 export class Documents {
-  private active?: Transfer
+  private active: Sending | undefined
   private serial = 0
 
   constructor(
-    private readonly api: Panorama,
-    private readonly host?: MenuHost,
+    private readonly agenda: Agenda<unknown>,
+    private readonly command: (line: string) => void,
   ) {}
 
-  /** form updates the controls without touching a draft during ordinary redraws. */
-  form(
-    panel: Panel,
-    mod: string,
-    node: string,
-    config: DocumentInput,
-    disabled: boolean,
-    old: Form | undefined,
-    live: Form['live'],
-  ): Form {
-    // Only the host-stamped control can start a transfer.
-    const prefix =
-      config.control && isSlug(mod) && isNodeId(node)
-        ? `modlockinput ${mod} ${node} d:${config.control}:`
-        : ''
-    const form = old ?? this.create(panel, config.placeholder ?? '', live)
-    if (form.prefix !== prefix) {
+  /** view returns what form shows now. */
+  view(form: Form): FormView {
+    const editable = form.control !== 0n && !form.disabled
+    return {
+      placeholder: form.config.placeholder ?? '',
+      label: form.config.submitLabel || 'Submit',
+      status: form.status,
+      editable,
+      ready: editable && this.active?.form !== form,
+    }
+  }
+
+  /**
+   * draw gives form the mod's new settings. A new stamp, or a mod whose name
+   * the host refuses, starts the draft over; any other redraw leaves it be.
+   */
+  draw(form: Form, config: DocumentInput, disabled: boolean): void {
+    // Only a line the host would take shows that the stamp can start one.
+    const stamp = config.control ?? 0n
+    const usable = writeDocument(form.mod, form.node, stamp, 0, { case: 'end' })
+    const control = usable === '' ? 0n : stamp
+    if (form.control !== control) {
       if (this.active?.form === form) this.cancel()
-      form.entry.text = ''
-      form.status.text = ''
-      form.prefix = prefix
+      form.port.clear()
+      form.status = ''
+      form.control = control
     }
-    form.live = live
-    form.entry.enabled = !!prefix && !disabled
-    form.submit.enabled = form.entry.enabled && this.active?.form !== form
-    form.label.text = config.submitLabel || 'Submit'
-    return form
+    form.config = config
+    form.disabled = disabled
   }
 
-  private create(panel: Panel, placeholder: string, live: Form['live']): Form {
-    // Use the same multiline control as the game uses for importing settings.
-    const entry = this.api.CreatePanel(
-      'TextEntry',
-      panel,
-      'ModlockDocumentDraft',
-      { ...documentProperties, placeholder },
-    )
-    const submit = this.api.CreatePanel(
-      'Button',
-      panel,
-      'ModlockDocumentSubmit',
-    )
-    const label = this.api.CreatePanel(
-      'Label',
-      submit,
-      'ModlockDocumentSubmitLabel',
-    )
-    const status = this.api.CreatePanel('Label', panel, 'ModlockDocumentStatus')
-
-    // Give the entry room to show multiple lines and the button its own row.
-    Object.assign(entry.style, {
-      width: '100%',
-      height: '130px',
-      padding: '8px',
-      fontSize: '18px',
-      color: '#ffefd7',
-      backgroundColor: '#1a1a1a',
-      border: '1px solid #847c6d',
-    })
-    Object.assign(submit.style, {
-      ...buttonRest,
-      padding: '8px 16px',
-      backgroundColor: '#39342d',
-    })
-    for (const each of [label, status]) {
-      each.hittest = false
-      each.style.color = '#ffefd7'
-      each.style.fontSize = '18px'
+  /** submit sends form's draft, unless another one is still on its way. */
+  submit(form: Form): void {
+    // Refuse text that UTF-8 cannot carry.
+    if (!this.agenda.runs || this.active || !this.allowed(form)) return
+    const text = form.port.text()
+    const bytes = utf8(text, maxDocument + 4)
+    const invalid = text.includes('\0') || /[\uD800-\uDFFF]/u.test(text)
+    if (invalid) {
+      this.say(form, 'Use valid text up to 256 KiB.')
+      return
     }
 
-    // Only activating this button sends the draft, not native edit events.
-    const form = { panel, entry, submit, label, status, prefix: '', live }
-    submit.SetPanelEvent('onactivate', () => this.send(form))
-    return form
+    // Take a copy, so later edits cannot change the bytes on their way.
+    this.serial = Math.max(Date.now(), this.serial + 1)
+    const { serial } = this
+    const sending = { form, control: form.control, serial, bytes, sent: 0 }
+    this.write(sending, { case: 'begin', value: { length: bytes.length } })
+
+    // A draft past the limit goes no further than its length, so the host
+    // refuses it and the mod hears why.
+    if (bytes.length > maxDocument) {
+      this.say(form, 'Use valid text up to 256 KiB.')
+      return
+    }
+    this.active = sending
+    this.say(form, 'Sending…')
+    this.agenda.set(this, sendTick, () => this.advance(sending))
   }
 
-  /** check drops a submission whose form or session stopped accepting it. */
+  /** check drops a document whose form stopped accepting it. */
   check(): void {
-    const form = this.active?.form
-    if (form && !this.allowed(form)) this.cancel()
+    if (this.active && !this.allowed(this.active.form)) this.cancel()
   }
 
-  /** dismiss cancels a pending draft under the menu being closed. */
-  dismiss(content: Panel): void {
-    for (
-      let panel = this.active?.form.panel;
-      panel;
-      panel = panel.GetParent?.() ?? undefined
-    ) {
-      if (panel === content) {
-        this.cancel()
-        return
-      }
-    }
+  /** dismiss cancels the document of a form that inside reports it holds. */
+  dismiss(inside: (form: Form) => boolean): void {
+    if (this.active && inside(this.active.form)) this.cancel()
   }
 
-  /** cancel tells the host to discard the parts it has and stops local sends. */
+  /** cancel tells the host to discard the parts it has, and sends no more. */
   cancel(): void {
-    // Stop scheduled sends before dispatching the cancel frame.
+    // Forget the document first, so its last answer finds nothing to send.
     const sending = this.active
     if (!sending) return
     this.active = undefined
-    this.command(`${sending.prefix}x`)
-    if (sending.form.panel.IsValid()) {
-      sending.form.submit.enabled = sending.form.entry.enabled
-      sending.form.status.text = 'Not sent. Submit again to retry.'
-    }
+    this.write(sending, { case: 'cancel' })
+    this.say(sending.form, 'Not sent. Submit again to retry.')
   }
 
   private allowed(form: Form): boolean {
-    return (
-      form.panel.IsValid() &&
-      form.entry.enabled &&
-      form.live(form) &&
-      (this.host?.allowed() ?? true) &&
-      !this.host?.stock()
-    )
+    return form.control !== 0n && !form.disabled && form.port.open()
   }
 
-  private send(form: Form): void {
-    // Validate the whole draft before sending its declared length.
-    if (
-      !this.api.Schedule ||
-      this.active ||
-      !form.submit.enabled ||
-      !this.allowed(form)
-    )
-      return
-    const text = form.entry.text
-    const bytes = utf8(text, maxDocument + 4)
-    if (text.includes('\0') || /[\uD800-\uDFFF]/u.test(text)) {
-      form.status.text = 'Use valid text up to 256 KiB.'
-      return
-    }
-
-    // Take a snapshot so later edits cannot change the in-flight bytes.
-    this.serial = Math.max(Date.now(), this.serial + 1)
-    const prefix = `${form.prefix}${this.serial}:`
-
-    // Declare a draft past the limit without its bytes, so the host refuses
-    // it and the mod hears why.
-    if (bytes.length > maxDocument) {
-      this.command(`${prefix}b:${bytes.length}`)
-      form.status.text = 'Use valid text up to 256 KiB.'
-      return
-    }
-    const sending: Transfer = { form, prefix, bytes, sent: 0 }
-    this.active = sending
-    form.submit.enabled = false
-    form.status.text = 'Sending…'
-    this.command(`${prefix}b:${bytes.length}`)
-    this.api.Schedule(0.05, () => this.advance(sending))
-  }
-
-  private advance(sending: Transfer): void {
-    // Stop if the draft closed while this batch was scheduled.
+  /** advance sends the next batch of parts, then the end. */
+  private advance(sending: Sending): void {
+    // Stop if the draft closed while this batch waited.
     if (this.active !== sending) return
     if (!this.allowed(sending.form)) {
       this.cancel()
       return
     }
-    const { prefix, bytes, form } = sending
 
-    // Leave room for the command, ids and framing below the console limit.
-    for (let i = 0; i < 4 && sending.sent < bytes.length; i++) {
-      const chunk = bytes.slice(sending.sent, sending.sent + 180)
-      this.command(`${prefix}p:${sending.sent}:${base64Url(chunk)}`)
+    // Send a few parts at a time, each short enough for a console line.
+    const { bytes, form } = sending
+    for (
+      let part = 0;
+      part < sendBatch && sending.sent < bytes.length;
+      part++
+    ) {
+      const offset = sending.sent
+      const chunk = bytes.slice(offset, offset + maxDocumentChunk)
+      this.write(sending, { case: 'part', value: { offset, bytes: chunk } })
       sending.sent += chunk.length
     }
-    if (sending.sent === bytes.length) {
-      this.active = undefined
-      this.command(`${prefix}e`)
-      form.submit.enabled = form.entry.enabled
-      form.status.text = 'Sent. If nothing changes, submit again.'
-    } else {
-      this.api.Schedule?.(0.05, () => this.advance(sending))
+    if (sending.sent < bytes.length) {
+      this.agenda.set(this, sendTick, () => this.advance(sending))
+      return
     }
+
+    // The whole draft went.
+    this.active = undefined
+    this.write(sending, { case: 'end' })
+    this.say(form, 'Sent. If nothing changes, submit again.')
   }
 
-  private command(line: string): void {
-    this.api.DispatchEvent('CitadelConCommand', line)
+  private write({ form, control, serial }: Sending, piece: DocumentPiece) {
+    this.command(writeDocument(form.mod, form.node, control, serial, piece))
+  }
+
+  private say(form: Form, status: string): void {
+    form.status = status
+    form.port.changed()
   }
 }

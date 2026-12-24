@@ -15,8 +15,8 @@ import {
   type DisplayHost,
   pipsOf,
 } from './abilities.js'
-import type { GuardPanel } from './guard.js'
-import { Look } from './look.js'
+import { Kept } from './agenda.js'
+import type { GuardPanel } from './panel.js'
 
 /**
  * BAR_GATE names the attribute on the game's HUD that holds the token of the
@@ -54,7 +54,7 @@ export class AbilityHud {
   /** token tells this AbilityHud's handlers from an earlier script's. */
   private readonly token: string
   /** bar finds the bar's panels and listens on each new one. */
-  private readonly bar: Look<GuardPanel[]>
+  private readonly bar: Kept<GuardPanel[]>
   /** clickedAt holds when each slot's last click was sent. */
   private readonly clickedAt = new Map<number, number>()
   /** display draws the rows on Tab and the bar. */
@@ -86,7 +86,7 @@ export class AbilityHud {
       () => this.live(),
     )
     this.display.restore()
-    this.bar = new Look(
+    this.bar = new Kept(
       () => host.now(),
       keep,
       (panels) => panels.every((panel) => panel.IsValid()),

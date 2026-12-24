@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test'
-import { actionCommand } from '../src/data.js'
+import {
+  readAction as layoutPress,
+  writeAction as actionCommand,
+} from '../src/gen/reports.js'
 import {
   type Compile,
   fillPlaces,
   LayoutScope,
-  layoutPress,
   localize,
   panelEvents,
   scriptPath,

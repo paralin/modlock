@@ -2,7 +2,7 @@
 // data, and running unload handlers once when the renderer marks the panel.
 import { expect, test } from 'bun:test'
 
-import { layoutDataChanged, layoutUnloadingAttribute } from './data.js'
+import { layoutDataChanged, layoutUnloadingAttribute } from './wire.js'
 
 /** attributes are the attributes the renderer set on the layout's panel. */
 const attributes = new Map<string, string>([

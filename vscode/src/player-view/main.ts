@@ -4,8 +4,7 @@
 // it sends the person's presses, edits and commands back as the stand-in
 // player's.
 
-import { DomPanel, domPanorama } from '../../../panorama/browser/dom.js'
-import { Drawing } from '../../../panorama/src/draw.js'
+import { Stage } from '../../../panorama/browser/stage.js'
 import { Screen } from '../../../src/wasm/ui/ui.pb.js'
 
 import type { Asked, Shown } from '../player-view.js'
@@ -36,40 +35,26 @@ const away = element('away')
 // Draw mod trees as panels under the stage, below the messages, and send
 // presses and edits while the player is the sandbox's stand-in.
 let shown: Shown | undefined
-const root = new DomPanel('Panel', 'ModInterfaces')
-root.applyStyle({ width: '100%', height: '100%' })
-stage.prepend(root.element)
-const drawing = new Drawing(
-  domPanorama,
-  root,
-  (mod, node) => {
-    if (shown?.sandbox) {
+const screen = new Stage(stage, (report) => {
+  if (!shown?.sandbox) return
+  switch (report.case) {
+    case 'press':
+    case 'action': {
+      const { mod, node } = report.value
       vscode.postMessage({ type: 'press', mod, node })
+      return
     }
-  },
-  undefined,
-  (mod, node, value) => {
-    if (shown?.sandbox) {
-      vscode.postMessage({ type: 'change', mod, node, value })
-    }
-  },
-  undefined,
-  (mod, node, first, count, focus) => {
-    if (shown?.sandbox) {
-      vscode.postMessage({ type: 'window', mod, node, first, count, focus })
-    }
-  },
-)
+    case 'input':
+      vscode.postMessage({ type: 'change', ...report.value })
+      return
+    case 'window':
+      vscode.postMessage({ type: 'window', ...report.value })
+  }
+})
 
 // Scale the stage to fit the page, centered.
 new ResizeObserver(() => {
-  const scale = Math.min(
-    viewport.clientWidth / 1920,
-    viewport.clientHeight / 1080,
-  )
-  const left = (viewport.clientWidth - 1920 * scale) / 2
-  const top = (viewport.clientHeight - 1080 * scale) / 2
-  stage.style.transform = `translate(${left}px, ${top}px) scale(${scale})`
+  screen.fit(viewport.clientWidth, viewport.clientHeight, true)
 }).observe(viewport)
 
 // Send typed commands, keeping them for Up and Down.
@@ -109,10 +94,10 @@ let linesOf = ''
 window.addEventListener('message', (message: MessageEvent<Shown>) => {
   // Draw the screen, and say why it is empty.
   shown = message.data
-  const screen = Screen.fromJson(shown.screen)
-  drawing.draw(screen)
+  const drawn = Screen.fromJson(shown.screen)
+  screen.draw(drawn)
   document.body.classList.toggle('playable', shown.sandbox)
-  const blank = !screen.trees?.length
+  const blank = !drawn.trees?.length
   empty.hidden = !blank
   run.hidden = shown.running
   hint.textContent = !shown.running

@@ -8,20 +8,17 @@ import {
   Overlay,
   Screen,
 } from '../../src/wasm/ui/ui.pb.js'
-import { ClassAction, gameActionCommand, GameActions } from './actions.js'
+import { ClassAction, GameActions } from './actions.js'
 import { Bridge } from './bridge.js'
+import { AddonLayouts, Drawing, type InputValue, pressCommand } from './draw.js'
 import {
-  actionCommand,
-  AddonLayouts,
-  CHAT_OPEN,
-  Drawing,
-  type InputValue,
-  inputCommand,
-  layoutDataChanged,
-  layoutUnloadingAttribute,
   maxActionPayload,
-  pressCommand,
-} from './draw.js'
+  maxPlacementLine,
+  writeAction as actionCommand,
+  writeGameAction as gameActionCommand,
+  writeInput as inputCommand,
+  writeOverlay as overlayCommand,
+} from './gen/reports.js'
 import {
   ALL_MARK,
   CONNECTED_TO_HIDEOUT,
@@ -38,19 +35,11 @@ import { DISPLAY_COVER, DISPLAY_IMAGE, DRAWN_MARK } from './abilities.js'
 import { Interfaces } from './interfaces.js'
 import { mountInterfaceLayer } from './mount.js'
 import { Cursor, readScreenHud } from './hud.js'
-import {
-  overlayCommand,
-  OverlayFollow,
-  OverlayReader,
-  stockOf,
-} from './overlay.js'
-import {
-  maxPlacementLine,
-  PlacementFollow,
-  placementCommands,
-} from './placement.js'
+import { CHAT_OPEN, OverlayFollow, OverlayReader, stockOf } from './overlay.js'
+import { PlacementFollow, placementCommands } from './placement.js'
 import { decodeUtf8 } from './packed.js'
 import { Timelines } from './timeline.js'
+import { layoutDataChanged, layoutUnloadingAttribute } from './wire.js'
 
 /** FakePanel records what the renderer does to one panel. */
 class FakePanel {
@@ -211,10 +200,15 @@ class FakePanel {
   descendants(): FakePanel[] {
     return this.children.flatMap((child) => [child, ...child.descendants()])
   }
+  /** DeleteAsync keeps the panel in its parent until its delay ends. */
   DeleteAsync(seconds: number) {
-    this.valid = false
     this.deleteSeconds = seconds
-    this.parent?.children.splice(this.parent.children.indexOf(this), 1)
+    const remove = () => {
+      this.valid = false
+      this.parent?.children.splice(this.parent.children.indexOf(this), 1)
+    }
+    if (seconds > 0) deleting.push(remove)
+    else remove()
   }
   SetDialogVariable(name: string, value: string) {
     this.dialog[name] = value
@@ -255,6 +249,7 @@ beforeEach(() => {
   // Forget the last test's calls and install a fake $.
   handlers.clear()
   scheduled.clear()
+  deleting = []
   dispatched.length = 0
   messages.length = 0
   mouseX = 200
@@ -322,10 +317,17 @@ beforeEach(() => {
   })
 })
 
-/** runScheduled runs each callback $.Schedule holds now, once. */
+/** deleting removes each panel whose delay runs. */
+let deleting: (() => void)[] = []
+
+/**
+ * runScheduled ends each running delay: it runs the callbacks $.Schedule holds
+ * now, once, and removes the panels that were waiting to go.
+ */
 function runScheduled() {
-  const callbacks = [...scheduled.values()]
+  const callbacks = [...scheduled.values(), ...deleting]
   scheduled.clear()
+  deleting = []
   for (const callback of callbacks) {
     callback()
   }
@@ -1499,7 +1501,7 @@ test('ranges follow a dragged handle and report it by name', () => {
   // Confirm makes the next handle active, which stops at the track's end.
   press('onactivate')
   press('onactivate')
-  expect(built[0]!.style.border).toBe(null)
+  expect(built[0]!.style.border).toBe('0px none')
   expect(built[2]!.style.border).toBe('2px solid #ffffff')
   press('onmoveright')
   press('onmoveright')
@@ -1528,7 +1530,7 @@ test('ranges follow a dragged handle and report it by name', () => {
 
   // Losing the focus takes the outline off.
   press('onblur')
-  expect(built[2]!.style.border).toBe(null)
+  expect(built[2]!.style.border).toBe('0px none')
 })
 
 test('sliders map native fractions to ranges and send scoped wheel anchors', () => {
@@ -1657,6 +1659,70 @@ test('eases panels in, cycles them and eases them out', () => {
   expect(panel.hittest).toBe(false)
   expect(panel.deleteSeconds).toBeCloseTo(0.2)
   expect(label.deleteSeconds).toBe(-1)
+})
+
+test('a leaving panel stands after the ones that stay until it is gone', () => {
+  // B eases out of A, B, C, so C closes up to A while B still shows.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const drawing = new Drawing($, root, () => {})
+  const row = (id: string): JsonObject => ({
+    id,
+    kind: 'KIND_LABEL',
+    text: id,
+    style: { transition: { seconds: 0.2 } },
+    exit: { opacity: 0 },
+  })
+  const show = (...ids: string[]) =>
+    drawing.draw(screen({ id: '', children: ids }, ...ids.map(row)))
+  const order = () => root.children[0]!.children.map(({ text }) => text)
+  show('a', 'b', 'c')
+  show('a', 'c')
+  expect(order()).toEqual(['a', 'c', 'b'])
+
+  // A node that arrives meanwhile takes its place before B, which then goes.
+  show('a', 'd', 'c')
+  expect(order()).toEqual(['a', 'd', 'c', 'b'])
+  runScheduled()
+  expect(order()).toEqual(['a', 'd', 'c'])
+})
+
+test('a tooltip goes with its node, however the node leaves', () => {
+  // Point at a button inside a box, so its tooltip shows.
+  const show = (generation: bigint, ...nodes: JsonObject[]) => {
+    const next = screen({ id: '', children: ['box'] }, ...nodes)
+    next.trees![0]!.generation = generation
+    return next
+  }
+  const box = { id: 'box', children: ['button'] }
+  const button = { id: 'button', kind: 'KIND_BUTTON', tooltip: 'Start' }
+  const hovered = (): [Drawing, FakePanel] => {
+    // Draw both and move the pointer over the button.
+    const root = new FakePanel('Panel', 'ModlockUi')
+    const drawing = new Drawing($, root, () => {})
+    drawing.draw(show(1n, box, button))
+    const panel = root.children[0]!.children[0]!.children[0]!
+    panel.events.get('onmouseover')!()
+    dispatched.length = 0
+    return [drawing, panel]
+  }
+
+  // Take the node away in each of the ways that a node can go.
+  const cases: Record<string, (drawing: Drawing) => void> = {
+    release: (drawing) => drawing.release(),
+    'the mod leaves': (drawing) => drawing.draw(null),
+    'a new generation': (drawing) => drawing.draw(show(2n, box, button)),
+    'its parent leaves': (drawing) => drawing.draw(show(1n)),
+    'a new panel': (drawing) =>
+      drawing.draw(show(1n, box, { ...button, kind: 'KIND_LABEL' })),
+  }
+  for (const [name, leave] of Object.entries(cases)) {
+    const [drawing, panel] = hovered()
+    leave(drawing)
+    expect([name, ...dispatched]).toEqual([
+      name,
+      ['UIHideTextTooltip', panel as unknown as string],
+    ])
+  }
 })
 
 test('frees the cursor a root asks for and hands the keyboard back when it captures it', () => {
@@ -4183,9 +4249,18 @@ test('a blocked open request waits, by priority within its mod, until nothing bl
   runScheduled()
   expect(shownMenus(root)).toEqual([])
 
+  // It also stops outranking what the mod asks for next.
+  stock = 'other'
+  drawing.draw(queueScreen(2, 3))
+  drawing.draw(queueScreen(3, 3, 0, false))
+  stock = null
+  runScheduled()
+  expect(shownMenus(root)).toEqual(['warn'])
+  menuContents(root, 'warn')!.events.get('oncancel')!()
+
   // Another mod's request never takes an open menu; it waits for dismissal.
-  drawing.draw(queueScreen(3, 2))
-  drawing.draw(queueScreen(3, 2, 1))
+  drawing.draw(queueScreen(4, 3))
+  drawing.draw(queueScreen(4, 3, 1))
   expect(shownMenus(root)).toEqual(['warn'])
   menuContents(root, 'warn')!.events.get('oncancel')!()
   expect(shownMenus(root)).toEqual(['other'])

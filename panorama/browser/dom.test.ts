@@ -1,6 +1,7 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, expect, test } from 'bun:test'
 
+import { kebab } from '../src/props.js'
 import type { DomPanel } from './dom.js'
 
 // DomPanel builds on the page's document, so the test gives it one. dom.ts
@@ -14,6 +15,7 @@ Object.defineProperty(document, 'fonts', {
 })
 
 const { DomPanel: Panel, domPanorama } = await import('./dom.js')
+const { ownedProperties } = await import('./css.js')
 
 /** Handler is a panel's oncontextmenu. */
 type Handler = (...args: unknown[]) => boolean | void
@@ -350,6 +352,45 @@ test('a child already in place is not moved', () => {
   parent.MoveChildAfter(first, second)
   expect(parent.Children().map(({ id }) => id)).toEqual(['b', 'a'])
   observer.disconnect()
+})
+
+/**
+ * twoWriters are the CSS properties that two rows still write, so the later
+ * write undoes the earlier.
+ */
+const twoWriters = [
+  'background-image',
+  'background-size',
+  'background-color',
+  'mask-image',
+]
+
+test('one row writes each CSS property', () => {
+  // The background shorthand resets the properties that spell it out.
+  const parts = ['background-image', 'background-size', 'background-color']
+  const owned = ownedProperties()
+    .flat()
+    .flatMap((name) => (name === 'background' ? parts : [name]))
+  const twice = owned.filter((name, at) => owned.indexOf(name) !== at)
+  expect(new Set(twice)).toEqual(new Set(twoWriters))
+})
+
+test("no code but css.ts writes a panel's CSS that a row owns", async () => {
+  // A panel's element is the only one named element here. stage.ts scales the
+  // page's own, which is not a panel.
+  const owned = new Set(ownedProperties().flat())
+  const writes =
+    /\belement\.style\.(?:setProperty\(\s*'([^']+)'|(\w+)\s*=[^=])/g
+  const found: string[] = []
+  for (const file of new Bun.Glob('*.ts').scanSync(import.meta.dir)) {
+    if (/^(css|stage)\.ts$|\.test\.ts$/.test(file)) continue
+    const source = await Bun.file(`${import.meta.dir}/${file}`).text()
+    for (const [, property, name] of source.matchAll(writes)) {
+      const css = property ?? kebab(name!)
+      if (owned.has(css)) found.push(`${file}: ${css}`)
+    }
+  }
+  expect(found).toEqual([])
 })
 
 test('a wash color tints the image and keeps its shape', () => {

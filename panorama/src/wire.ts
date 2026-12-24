@@ -1,7 +1,114 @@
-// Wire writes and reads text as a console command carries it: the unpadded
-// base64url of its UTF-8. Panorama has neither TextEncoder nor btoa.
+// The names and encodings the renderer shares with a mod's layout scripts and
+// with the game server. The renderer writes the attributes and the layout
+// library reads them. Panorama lacks TextEncoder, so utf8 stands in for it.
+
+import { base64Url, utf8 } from './wire.js'
+
+export { base64Url, utf8 }
+
+/** layoutDataAttribute names the attribute holding a layout node's data. */
+export const layoutDataAttribute = 'modlock_data'
 
 /**
+ * layoutUnloadingAttribute names the attribute set on a layout's panel right
+ * before the renderer deletes it or releases the screen.
+ */
+export const layoutUnloadingAttribute = 'modlock_unloading'
+
+/**
+ * layoutModAttribute names the attribute holding the name of the running mod
+ * instance whose tree shows the layout. That name is the mod's slug unless
+ * the host loaded the mod under another name.
+ */
+export const layoutModAttribute = 'modlock_mod'
+
+/** layoutNodeAttribute names the attribute holding a layout node's id. */
+export const layoutNodeAttribute = 'modlock_node'
+
+/**
+ * routeAttribute names the attribute of each layout's panel that holds the
+ * route name's value, empty when the mod sends none.
+ */
+export function routeAttribute(name: string): string {
+  return `modlock_route_${name}`
+}
+
+/**
+ * layoutDataChanged is the sound event the drawing plays after a draw that
+ * changes a layout's data or a route, or before a layout leaves. The game
+ * refuses custom events and delivers the stock PlaySoundEffect to every
+ * script; no sound has this name, so none plays.
+ */
+export const layoutDataChanged = 'modlock_data_changed'
+
+/**
+<<<<<<<< HEAD:panorama/src/data.ts
+ * isRouteName reports whether name names a route: one or more letters,
+ * digits, '_', '-' and '.', so it fits in an attribute's name.
+ */
+export function isRouteName(name: string): boolean {
+  return /^[\w.-]+$/.test(name)
+}
+
+/**
+ * isSlug reports whether name can be a mod's slug: lowercase letters and
+ * digits joined by single hyphens.
+ */
+export function isSlug(name: string): boolean {
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
+}
+
+/**
+ * isNodeId reports whether id can be a node's: up to 64 letters, digits, '_',
+ * '-', '.' and ':'.
+ */
+export function isNodeId(id: string): boolean {
+  return /^[\w.:-]{1,64}$/.test(id)
+}
+
+/**
+ * layoutModAttribute names the attribute holding the name of the running mod
+ * instance whose tree shows the layout. That name is the mod's slug unless
+ * the host loaded the mod under another name.
+ */
+export const layoutModAttribute = 'modlock_mod'
+
+/** layoutNodeAttribute names the attribute holding a layout node's id. */
+export const layoutNodeAttribute = 'modlock_node'
+
+/**
+ * maxActionPayload is the most bytes of UTF-8 a layout's press carries, so
+ * its console command stays inside the engine's line.
+ */
+export const maxActionPayload = 180
+
+/**
+ * actionCommand is the console command that sends a layout's press to its
+ * mod: the action's name and payload's text, as unpadded base64url of its
+ * UTF-8, which an empty payload leaves off. The game server hears it with the sending player, as it hears a
+ * button's press, and the host refuses it unless that player's tree shows the
+ * layout. It is empty for a name, a node or a mod the host would refuse, and
+ * for a payload over maxActionPayload bytes.
+ */
+export function actionCommand(
+  mod: string,
+  node: string,
+  action: string,
+  payload: string,
+): string {
+  // Encoding past the limit by a character's most bytes shows an overflow.
+  const bytes = utf8(payload, maxActionPayload + 4)
+  if (
+    !isSlug(mod) ||
+    !isNodeId(node) ||
+    !/^[\w.-]{1,64}$/.test(action) ||
+    bytes.length > maxActionPayload
+  ) {
+    return ''
+  }
+  const command = `modlockaction ${mod} ${node} ${action}`
+  return bytes.length === 0 ? command : `${command} ${base64Url(bytes)}`
+========
  * utf8 returns text's UTF-8 bytes, cut at a character to at most limit bytes.
  * A lone surrogate becomes the replacement character.
  */
@@ -10,9 +117,7 @@ export function utf8(text: string, limit: number): number[] {
   for (const character of text) {
     // Encode one character in one to four bytes.
     let point = character.codePointAt(0) ?? 0xfffd
-    if (point >= 0xd800 && point <= 0xdfff) {
-      point = 0xfffd
-    }
+    if (point >= 0xd800 && point <= 0xdfff) point = 0xfffd
     const tail = (shift: number) => 0x80 | ((point >> shift) & 63)
     const encoded =
       point < 0x80
@@ -24,9 +129,7 @@ export function utf8(text: string, limit: number): number[] {
             : [0xf0 | (point >> 18), tail(12), tail(6), tail(0)]
 
     // Stop before the character that would pass the limit.
-    if (bytes.length + encoded.length > limit) {
-      break
-    }
+    if (bytes.length + encoded.length > limit) break
     bytes.push(...encoded)
   }
   return bytes
@@ -49,38 +152,5 @@ export function base64Url(bytes: readonly number[]): string {
     }
   }
   return written
-}
-
-/** fromBase64Url reads unpadded base64url, or returns undefined for other text. */
-export function fromBase64Url(text: string): number[] | undefined {
-  // Four digits hold three bytes, so one digit alone holds none.
-  if (!/^[\w-]*$/.test(text) || text.length % 4 === 1) return undefined
-  const bytes: number[] = []
-  for (let at = 0; at < text.length; at += 4) {
-    // Read up to four digits, taking a missing one as zero.
-    let chunk = 0
-    for (let digit = 0; digit < 4; digit++) {
-      const value = base64Digits.indexOf(text.charAt(at + digit) || 'A')
-      chunk = (chunk << 6) | value
-    }
-
-    // Keep the bytes the digits fill.
-    const held = Math.min(4, text.length - at) - 1
-    for (let byte = 0; byte < held; byte++) {
-      bytes.push((chunk >> (16 - 8 * byte)) & 255)
-    }
-  }
-  return bytes
-}
-
-/** fromUtf8 reads UTF-8, or returns undefined for bytes that are not. */
-export function fromUtf8(bytes: readonly number[]): string | undefined {
-  // The engine's own decoder takes percent escapes and refuses bad UTF-8.
-  try {
-    return decodeURIComponent(
-      bytes.map((byte) => `%${byte.toString(16).padStart(2, '0')}`).join(''),
-    )
-  } catch {
-    return undefined
-  }
+>>>>>>>> 0d8cabad (panorama: redesign renderer into read, describe, hold, reconcile and css table):panorama/src/wire.ts
 }

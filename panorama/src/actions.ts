@@ -2,83 +2,78 @@
 // each phase of it to the mods whose roots follow it, and ends the press
 // itself when the player's input moves to a stock overlay.
 
-import { ActionPhase, GameAction } from '../../src/wasm/ui/ui.pb.js'
+import { ActionPhase, type GameAction } from '../../src/wasm/ui/ui.pb.js'
+import { Agenda, type Schedule } from './agenda.js'
 import type { MenuHost } from './menu.js'
 
-/** Send runs the console command that reports one phase to mod. */
+/** Send reports one phase of action to mod. */
 export type Send = (mod: string, action: GameAction, phase: ActionPhase) => void
 
-/** gameActionCommand is the console command that reports phase of action to mod. */
-export function gameActionCommand(
-  mod: string,
-  action: GameAction,
-  phase: ActionPhase,
-): string {
-  return `modlockgame ${mod} ${action} ${phase}`
-}
+/** Following lists the mods that follow each action. */
+type Following = ReadonlyMap<GameAction, ReadonlySet<string>>
 
-/**
- * Press is the state of one game action: up, held by the mods it was
- * reported to, or down after a cancellation, when the release reports
- * nothing.
- */
-type Press =
-  | { state: 'up' }
-  | { state: 'held'; mods: Set<string> }
-  | { state: 'cancelled' }
+/** pressTick is how often a held press is checked, in seconds. */
+const pressTick = 0.05
 
 /** GameActions reports the phases of the game's bound actions. */
 export class GameActions {
-  private following = new Map<GameAction, Set<string>>()
-  private readonly presses = new Map<GameAction, Press>()
-  private watching = false
+  private following: Following = new Map()
+  /**
+   * presses holds, for each action that is down, the mods that heard it go
+   * down and will hear it end. None are left once the press was cancelled.
+   */
+  private readonly presses = new Map<GameAction, Set<string>>()
+  private readonly agenda: Agenda
 
   constructor(
     private readonly send: Send,
     private readonly host: Pick<MenuHost, 'allowed' | 'stock'>,
-    private readonly schedule?: (seconds: number, callback: () => void) => void,
-  ) {}
+    schedule?: Schedule,
+  ) {
+    this.agenda = new Agenda(schedule)
+  }
 
   /** follow sets which mods follow each action, as the screen's roots ask. */
-  follow(following: Map<GameAction, Set<string>>): void {
+  follow(following: Following): void {
     // A mod that stops following during a press hears nothing more of it.
     this.following = following
-    for (const [action, press] of this.presses) {
-      if (press.state !== 'held') continue
-      const mods = following.get(action)
-      for (const mod of press.mods) if (!mods?.has(mod)) press.mods.delete(mod)
+    for (const [action, mods] of this.presses) {
+      for (const mod of mods) {
+        if (!following.get(action)?.has(mod)) mods.delete(mod)
+      }
     }
   }
 
   /** change takes the game's report that action went down or up. */
   change(action: GameAction, down: boolean): void {
-    const press = this.presses.get(action) ?? { state: 'up' }
-    if (down) {
-      // A repeat while down, or a press a stock overlay holds, reports nothing.
-      if (press.state !== 'up') return
-      const mods = this.following.get(action)
-      if (!mods?.size || !this.available()) {
-        this.presses.set(action, { state: 'cancelled' })
-        return
-      }
-      this.presses.set(action, { state: 'held', mods: new Set(mods) })
-      for (const mod of mods) this.send(mod, action, ActionPhase.PRESSED)
-      this.watch()
+    // The mods that heard the press hear its release.
+    const held = this.presses.get(action)
+    if (!down) {
+      this.presses.delete(action)
+      this.tell(action, held, ActionPhase.RELEASED)
       return
     }
-    this.presses.set(action, { state: 'up' })
-    if (press.state === 'held') {
-      for (const mod of press.mods) this.send(mod, action, ActionPhase.RELEASED)
-    }
+
+    // A repeat while down, or a press a stock overlay takes, reports nothing.
+    if (held) return
+    const mods = new Set(this.available() ? this.following.get(action) : [])
+    this.presses.set(action, mods)
+    this.tell(action, mods, ActionPhase.PRESSED)
+    if (mods.size === 0) return
+
+    // Read the stock overlays only while a press is held.
+    this.agenda.repeat('press', pressTick, () => {
+      const heard = [...this.presses.values()].some(({ size }) => size !== 0)
+      if (heard && !this.available()) this.cancel()
+      return heard && this.available()
+    })
   }
 
   /** cancel ends every held press, as the player's input leaves the HUD. */
   cancel(): void {
-    for (const [action, press] of this.presses) {
-      if (press.state !== 'held') continue
-      this.presses.set(action, { state: 'cancelled' })
-      for (const mod of press.mods)
-        this.send(mod, action, ActionPhase.CANCELLED)
+    for (const [action, mods] of this.presses) {
+      this.presses.set(action, new Set())
+      this.tell(action, mods, ActionPhase.CANCELLED)
     }
   }
 
@@ -86,17 +81,12 @@ export class GameActions {
     return this.host.allowed() && !this.host.stock()
   }
 
-  private watch(): void {
-    // Read the stock overlays only while a press is held.
-    if (this.watching || !this.schedule) return
-    this.watching = true
-    this.schedule(0.05, () => {
-      this.watching = false
-      const held = [...this.presses.values()].some((p) => p.state === 'held')
-      if (!held) return
-      if (this.available()) this.watch()
-      else this.cancel()
-    })
+  private tell(
+    action: GameAction,
+    mods: ReadonlySet<string> | undefined,
+    phase: ActionPhase,
+  ): void {
+    for (const mod of mods ?? []) this.send(mod, action, phase)
   }
 }
 
@@ -109,45 +99,32 @@ export class GameActions {
 export class ClassAction {
   private following = false
   private down = false
-  private scheduled = false
+  private readonly agenda: Agenda
 
   constructor(
     private readonly action: GameAction,
     private readonly read: () => boolean,
     private readonly actions: Pick<GameActions, 'change'>,
-    private readonly schedule: (seconds: number, callback: () => void) => void,
-  ) {}
-
-  /** follow starts or stops reading as the screen's roots follow the action. */
-  follow(following: Map<GameAction, Set<string>>): void {
-    // Read at once when a mod starts to follow, then on each tick.
-    this.following = (following.get(this.action)?.size ?? 0) > 0
-    if (this.following) {
-      this.sample()
-      this.tick()
-      return
-    }
-
-    // With no mod following, a held press ends unreported.
-    if (this.down) {
-      this.down = false
-      this.actions.change(this.action, false)
-    }
+    schedule: Schedule,
+  ) {
+    this.agenda = new Agenda(schedule)
   }
 
-  private tick(): void {
-    if (this.scheduled) return
-    this.scheduled = true
-    this.schedule(0.05, () => {
-      this.scheduled = false
-      if (!this.following) return
-      this.sample()
-      this.tick()
+  /** follow starts or stops reading as the screen's roots follow the action. */
+  follow(following: Following): void {
+    // Read at once when a mod starts to follow, then on each tick. With no mod
+    // following, a held press ends unreported.
+    this.following = (following.get(this.action)?.size ?? 0) > 0
+    this.sample()
+    if (!this.following) return
+    this.agenda.repeat('class', pressTick, () => {
+      if (this.following) this.sample()
+      return this.following
     })
   }
 
   private sample(): void {
-    const down = this.read()
+    const down = this.following && this.read()
     if (down === this.down) return
     this.down = down
     this.actions.change(this.action, down)

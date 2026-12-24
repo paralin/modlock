@@ -8,10 +8,12 @@
 // which restores the variables and then disconnects them. When no answer
 // comes, the stock disconnect runs after LEAVE_FALLBACK_SECONDS.
 
+import { writeLeave } from './gen/reports.js'
+import type { PanelTree } from './panel.js'
 import { clearVisibility } from './visibility.js'
 
 /** LEAVE_COMMAND is the console command that asks the server to release us. */
-export const LEAVE_COMMAND = 'modlockleave'
+export const LEAVE_COMMAND = writeLeave()
 
 /** LEAVE_FALLBACK_SECONDS is how long a press waits for the server. */
 export const LEAVE_FALLBACK_SECONDS = 2
@@ -23,16 +25,17 @@ export const STOCK_LEAVE_ID = 'disconnect'
 export const LEAVE_ID = 'ModlockLeave'
 
 /** LeavePanel is the part of a game panel the Leave button uses. */
-export interface LeavePanel {
-  readonly style: Record<string, string | null>
-  IsValid(): boolean
-  GetParent(): LeavePanel | null
-  FindChild(id: string): LeavePanel | null
-  FindChildTraverse(id: string): LeavePanel | null
-  MoveChildBefore(child: LeavePanel, before: LeavePanel): void
-  SetPanelEvent(event: string, handler: () => void): void
-  DeleteAsync(seconds: number): void
-}
+export type LeavePanel = Pick<
+  PanelTree<LeavePanel>,
+  | 'style'
+  | 'IsValid'
+  | 'GetParent'
+  | 'FindChild'
+  | 'FindChildTraverse'
+  | 'MoveChildBefore'
+  | 'SetPanelEvent'
+  | 'DeleteAsync'
+>
 
 /** LeaveHost is what the Leave button reaches in the game. */
 export interface LeaveHost {

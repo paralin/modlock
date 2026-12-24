@@ -5,6 +5,8 @@
 // HUD's stock parts and under the game's tooltips, so a tooltip a mod's panel
 // opens shows over it, as do the comms wheel and the load-in fade.
 
+import type { PanelTree } from './panel.js'
+
 /** TreePanel is the part of a game panel that finds the HUD above it. */
 export interface TreePanel {
   readonly paneltype?: string
@@ -12,11 +14,11 @@ export interface TreePanel {
 }
 
 /** MountPanel is the part of a game panel mounting reads and sets. */
-export interface MountPanel extends TreePanel {
+export interface MountPanel
+  extends
+    TreePanel,
+    Pick<PanelTree<MountPanel>, 'style' | 'FindChild' | 'MoveChildBefore'> {
   hittest: boolean
-  readonly style: Record<string, string | null>
-  FindChild(id: string): MountPanel | null
-  MoveChildBefore(child: MountPanel, before: MountPanel): void
 }
 
 /** gameHud returns the game's HUD panel above panel, or the tree's top. */

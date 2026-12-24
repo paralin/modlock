@@ -2,16 +2,16 @@
 \* A layout's script registers cleanup with Modlock.onUnload and must hear
 \* about its panel leaving before the panel, and with it the script, is gone.
 \* This spec follows one loaded layout panel through the renderer's
-\* notifyUnloading, DeleteAsync and the frame that destroys the panel, and the
+\* notice, DeleteAsync and the frame that destroys the panel, and the
 \* layout library's reread, onUnload and unload, and checks that each cleanup
 \* runs once, before the script dies, and that no data reaches a layout after
 \* its notice.
 \*
-\* Callers, from source: panorama/src/draw.ts calls notifyUnloading before
-\* every DeleteAsync of a loaded layout (a dropped mod, a new generation, a
-\* node that left the tree, a replaced panel and its subtree) and in release,
-\* which marks without deleting; the next draw then replaces each marked panel
-\* because kept requires !old.unloading. notifyUnloading sets the
+\* Callers, from source: dispose in panorama/src/reconcile.ts calls notify
+\* before every DeleteAsync of a loaded layout (a dropped mod, a new
+\* generation, a node that left the tree, a replaced panel and its subtree) and
+\* for release, which marks without deleting; the next draw then replaces each
+\* marked panel because keeps requires !held.unloading. notify sets the
 \* modlock_unloading attribute and dispatches the PlaySoundEffect wake once.
 \* panorama/src/layout.ts rereads on each wake: an unloaded script ignores it,
 \* a leaving panel (marked, or no longer valid) runs every cleanup once and
@@ -112,7 +112,7 @@ Wake ==
   /\ UNCHANGED <<panel, marked, script, listening, registered, handler, ran,
                  fresh, stale, lost>>
 
-\* notifyUnloading: mark the live panel and wake the library.
+\* notify: mark the live panel and wake the library.
 Mark ==
   /\ panel = "live" /\ ~marked
   /\ marked' = TRUE

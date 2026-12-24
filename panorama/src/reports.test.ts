@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 
-import * as names from './gen/names.js'
+import { ActionPhase, GameAction, Overlay } from '../../src/wasm/ui/ui.pb.js'
 import {
+  type InputValue,
   maxActionPayload,
   readAction,
   writeAction,
@@ -16,138 +17,136 @@ import {
   writeWindow,
 } from './gen/reports.js'
 
-// Each line is what released hosts read, so a change to one breaks the players
-// whose host is a release behind.
-test('writers write the lines the host reads', () => {
-  const box = { x: 1, y: 2, width: 3, height: 4 }
-  const lines = [
-    [writePress('duel', 'root.go:1'), 'modlockpress duel root.go:1'],
-    [writeAction('duel', 'pad', 'buy', ''), 'modlockaction duel pad buy'],
+// The host parses these lines, so each is pinned character for character.
+
+test('every input value has its own word', () => {
+  const words: [InputValue, string][] = [
+    [{ case: 'text', value: 'héllo' }, 'aMOpbGxv'],
+    [{ case: 'text', value: '' }, ''],
+    [{ case: 'number', value: 1.5 }, '1.5'],
+    [{ case: 'number', value: NaN }, '0'],
+    [{ case: 'on', value: true }, '1'],
+    [{ case: 'on', value: false }, '0'],
+    [{ case: 'choice', value: 2.9 }, '2'],
+    [{ case: 'wheel', value: { delta: -1, fraction: 2 } }, 'wheel:-1:1'],
+    [{ case: 'row', value: 'ada' }, 'row:YWRh'],
     [
-      writeAction('duel', 'pad', 'buy', '{"é":1}'),
-      'modlockaction duel pad buy eyLDqSI6MX0',
-    ],
-    [
-      writeInput('duel', 'name', { case: 'text', value: 'hi' }),
-      'modlockinput duel name aGk',
-    ],
-    [
-      writeInput('duel', 'size', { case: 'number', value: 0.5 }),
-      'modlockinput duel size 0.5',
-    ],
-    [
-      writeInput('duel', 'size', { case: 'number', value: NaN }),
-      'modlockinput duel size 0',
-    ],
-    [
-      writeInput('duel', 'on', { case: 'on', value: true }),
-      'modlockinput duel on 1',
-    ],
-    [
-      writeInput('duel', 'pick', { case: 'choice', value: 2.9 }),
-      'modlockinput duel pick 2',
-    ],
-    [
-      writeInput('duel', 'size', {
-        case: 'wheel',
-        value: { delta: -1, fraction: 7 },
-      }),
-      'modlockinput duel size wheel:-1:1',
-    ],
-    [
-      writeInput('duel', 'span', {
+      {
         case: 'range',
-        value: { phase: 4, handle: 'low', values: [1, 2.5] },
-      }),
-      'modlockinput duel span range:4:low:1,2.5',
+        value: { phase: ActionPhase.PRESSED, handle: 'low', values: [1, 2] },
+      },
+      `range:${ActionPhase.PRESSED}:low`,
     ],
     [
-      writeInput('duel', 'span', {
+      {
         case: 'range',
-        value: { phase: 1, handle: 'low', values: [1, 2.5] },
-      }),
-      'modlockinput duel span range:1:low',
+        value: { phase: ActionPhase.MOVED, handle: 'low', values: [1, 2.5] },
+      },
+      `range:${ActionPhase.MOVED}:low:1,2.5`,
     ],
-    [
-      writeInput('duel', 'rows', { case: 'row', value: 'a b' }),
-      'modlockinput duel rows row:YSBi',
-    ],
-    [
-      writeDocument('duel', 'doc', 'c1', 3, { case: 'begin', value: 9 }),
-      'modlockinput duel doc d:c1:3:b:9',
-    ],
-    [
-      writeDocument('duel', 'doc', 'c1', 3, {
-        case: 'part',
-        value: { offset: 180, chunk: [104, 105] },
-      }),
-      'modlockinput duel doc d:c1:3:p:180:aGk',
-    ],
-    [
-      writeDocument('duel', 'doc', 'c1', 3, { case: 'end', value: undefined }),
-      'modlockinput duel doc d:c1:3:e',
-    ],
-    [
-      writeDocument('duel', 'doc', 'c1', 3, {
-        case: 'cancel',
-        value: undefined,
-      }),
-      'modlockinput duel doc d:c1:3:x',
-    ],
-    [writeWindow('duel', 'rows', 20, 12, ''), 'modlockwindow duel rows 20 12'],
-    [
-      writeWindow('duel', 'rows', 20, 12, 'k1'),
-      'modlockwindow duel rows 20 12 azE',
-    ],
-    [writeGameAction('My Mod', 3, 1), 'modlockgame My Mod 3 1'],
-    [writeOverlay('duel', 2), 'modlockoverlay duel 2'],
-    [
-      writePlacement('duel', { width: 1920, height: 1080 }, box, [
-        { name: 'a', box },
-        { name: 'b', box },
-      ]),
-      'modlockplacement duel 1920 1080 1 2 3 4 a 1 2 3 4 b 1 2 3 4',
-    ],
-    [writeLanguage('pt-BR'), 'modlocklang pt-BR'],
-    [writeLeave(), 'modlockleave'],
   ]
-  for (const [got, want] of lines) expect(got).toBe(want)
+  for (const [value, word] of words) {
+    expect(writeInput('arena', 'box', value)).toBe(
+      `modlockinput arena box ${word}`,
+    )
+  }
+
+  // A long text ends at a whole character, not inside one.
+  const long = writeInput('arena', 'box', {
+    case: 'text',
+    value: 'é'.repeat(200),
+  })
+  expect(atob(long.split(' ')[3]!)).toHaveLength(240)
 })
 
-test('writers refuse what the host refuses', () => {
-  expect(writePress('My Mod', 'go')).toBe('')
-  expect(writePress('duel', 'go now')).toBe('')
-  expect(writePress('duel', 'n'.repeat(65))).toBe('')
-  expect(writeAction('duel', 'pad', 'buy:1', '')).toBe('')
-  expect(writeAction('duel', 'pad', 'buy', 'x'.repeat(181))).toBe('')
-  expect(writeWindow('duel', '', 0, 1, '')).toBe('')
+test('every other report has its own line', () => {
+  // Reports about a node name its mod and the node.
+  expect(writePress('arena', 'go')).toBe('modlockpress arena go')
+  expect(writeWindow('arena', 'rows', 3, 20, '')).toBe(
+    'modlockwindow arena rows 3 20',
+  )
+  expect(writeWindow('arena', 'rows', 3, 20, 'ada')).toBe(
+    'modlockwindow arena rows 3 20 YWRh',
+  )
+
+  // A document goes in pieces.
+  const pieces = [
+    { case: 'begin', value: { length: 3 } },
+    { case: 'part', value: { offset: 0, bytes: [97, 100, 97] } },
+    { case: 'end' },
+    { case: 'cancel' },
+  ] as const
+  expect(
+    pieces.map((each) => writeDocument('arena', 'doc', 7n, 2, each)),
+  ).toEqual([
+    'modlockinput arena doc d:7:2:b:3',
+    'modlockinput arena doc d:7:2:p:0:YWRh',
+    'modlockinput arena doc d:7:2:e',
+    'modlockinput arena doc d:7:2:x',
+  ])
+
+  // The rest describe the player's whole game. A mod can run under a name that
+  // is not a slug, so these take any.
+  expect(
+    writeGameAction('My_Mod', GameAction.EXTRA_INFO, ActionPhase.PRESSED),
+  ).toBe(`modlockgame My_Mod ${GameAction.EXTRA_INFO} ${ActionPhase.PRESSED}`)
+  expect(writeOverlay('My_Mod', Overlay.CHAT)).toBe(
+    `modlockoverlay My_Mod ${Overlay.CHAT}`,
+  )
+  expect(
+    writePlacement(
+      'My_Mod',
+      [1920, 1080],
+      [0, 0, 1920, 1080],
+      [['card', [1, 2, 3, 4]]],
+    ),
+  ).toBe('modlockplacement My_Mod 1920 1080 0 0 1920 1080 card 1 2 3 4')
+  expect(writeLanguage('pt-BR')).toBe('modlocklang pt-BR')
+  expect(writeLeave()).toBe('modlockleave')
 })
 
-test('readAction reads what writeAction writes', () => {
+test('a report about a node refuses a bad name', () => {
+  // The host would reject each of these lines.
+  for (const [mod, node] of [
+    ['My_Mod', 'go'],
+    ['arena', 'two words'],
+    ['arena', ''],
+    ['arena', 'x'.repeat(65)],
+  ] as const) {
+    const lines = [
+      writePress(mod, node),
+      writeAction(mod, node, 'buy', ''),
+      writeInput(mod, node, { case: 'on', value: true }),
+      writeWindow(mod, node, 0, 1, ''),
+      writeDocument(mod, node, 1n, 1, { case: 'end' }),
+    ]
+    expect(lines).toEqual(['', '', '', '', ''])
+  }
+
+  // A document also needs the control the host stamped.
+  expect(writeDocument('arena', 'doc', 0n, 1, { case: 'end' })).toBe('')
+})
+
+test('an action reads back, and one too long is not sent', () => {
+  // Fill the payload to its last byte.
   const payload = 'é'.repeat(maxActionPayload / 2)
-  expect(readAction(writeAction('duel', 'pad', 'buy', payload))).toEqual({
-    case: 'action',
-    mod: 'duel',
-    node: 'pad',
+  const line = writeAction('arena', 'go', 'buy', payload)
+  expect(readAction(line)).toEqual({
+    mod: 'arena',
+    node: 'go',
     action: 'buy',
     payload,
   })
-  expect(readAction('modlockaction duel pad buy')?.payload).toBe('')
-  expect(readAction('modlockaction duel pad buy =')).toBeUndefined()
-  expect(readAction('modlockaction duel pad buy _w')).toBeUndefined()
-  expect(readAction('modlockaction duel pad buy aGk aGk')).toBeUndefined()
-  expect(readAction('modlockpress duel pad')).toBeUndefined()
-})
+  expect(writeAction('arena', 'go', 'buy', `${payload}!`)).toBe('')
 
-test('names follow their rules', () => {
-  expect(names.isModSlug('gun-game')).toBe(true)
-  expect(names.isModSlug('gun--game')).toBe(false)
-  expect(names.isSheetPath('styles/hud.css')).toBe(true)
-  expect(names.isSheetPath('../hud.css')).toBe(false)
-  expect(names.isLayoutPath('hud.css')).toBe(false)
-  expect(names.isTextToken('#duel.title')).toBe(true)
-  expect(names.isTextToken('duel.title')).toBe(false)
-  expect(names.isImagePlaceholder('{portrait}')).toBe(true)
-  expect(names.isLanguageTag('zh-Hant')).toBe(true)
-  expect(names.isLanguageTag('ZH')).toBe(false)
+  // Any other line is not an action.
+  for (const other of [
+    'modlockpress arena go',
+    'modlockaction arena go',
+    'modlockaction arena go buy !',
+    'modlockaction arena go buy _w',
+    'modlockaction arena go buy YQ more',
+  ]) {
+    expect(readAction(other)).toBeUndefined()
+  }
 })

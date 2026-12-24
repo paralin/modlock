@@ -1,22 +1,19 @@
 // Timelines run one mod's timed presentations. Each timeline is in one of the
 // states of Timeline.tla: idle, running, held while a game-clock timeline
 // waits out the game's pause, or done, which keeps its last looks. Every step
-// whose time has come applies at once, in time order, so a late callback
-// catches up rather than drifting, and a callback from an earlier run, a
-// drop or a pause finds its token stale and does nothing.
+// whose time has come applies at once, in time order, so a late wake-up
+// catches up rather than drifting.
 
 import {
-  TimelineClock,
   type Style,
   type Timeline,
+  TimelineClock,
   type TimelineStep,
 } from '../../src/wasm/ui/ui.pb.js'
+import { Agenda, type Schedule } from './agenda.js'
 
-/**
- * Look is what a timeline gives the nodes of one measure: classes and a style
- * over their own.
- */
-export interface Look {
+/** TimedLook is what timelines give the nodes of one measure. */
+export interface TimedLook {
   readonly classes: readonly string[]
   readonly style: Style | undefined
 }
@@ -24,7 +21,7 @@ export interface Look {
 /** TimelineHost is what the timelines reach the game through. */
 export interface TimelineHost {
   /** schedule runs callback after seconds of the player's time. */
-  schedule(seconds: number, callback: () => void): void
+  schedule: Schedule
   /** now is the player's time in seconds. */
   now(): number
   /** look tells the drawing that the looks of the nodes measure names changed. */
@@ -38,28 +35,22 @@ const maxAt = 60
 
 /** Run is one timeline's current run. */
 interface Run {
-  run: number
-  clock: TimelineClock
-  /** steps are the run's steps in time order. */
-  steps: TimelineStep[]
-  /** next is the first step not yet applied. */
-  next: number
+  readonly number: number
+  readonly clock: TimelineClock
+  /** steps are the steps still to come, in time order. */
+  steps: readonly TimelineStep[]
   /** elapsed is the clock's seconds before since. */
   elapsed: number
-  /** since is when the clock last started running, or null while held. */
+  /** since is when the clock last started, or null while it is held. */
   since: number | null
-  /**
-   * token outdates callbacks scheduled before the last change: a later
-   * schedule, a pause or a drop.
-   */
-  token: number
   /** looks holds the look each measure has from this run. */
-  looks: Map<string, Look>
+  readonly looks: Map<string, TimedLook>
 }
 
 /** Timelines holds one mod's timelines. */
 export class Timelines {
   private readonly runs = new Map<string, Run>()
+  private readonly agenda: Agenda<Run>
   private paused = false
 
   /**
@@ -69,7 +60,9 @@ export class Timelines {
   constructor(
     private readonly host: TimelineHost,
     private joining: boolean,
-  ) {}
+  ) {
+    this.agenda = new Agenda((seconds, run) => host.schedule(seconds, run))
+  }
 
   /**
    * draw takes the root's timelines. A joining first call shows every run's
@@ -77,182 +70,128 @@ export class Timelines {
    * and clear one dropped, which is how a mod cancels it.
    */
   draw(timelines: readonly Timeline[]): void {
-    // Start each timeline new to this draw or whose run rose, skipping a
-    // repeated id.
-    const joining = this.joining
+    // Start each timeline that is new or runs again; a repeated id is skipped.
+    const { joining } = this
     this.joining = false
     const ids = new Set<string>()
-    for (const each of timelines) {
-      const id = each.id ?? ''
-      if (ids.has(id)) {
-        continue
-      }
+    for (const timeline of timelines) {
+      const id = timeline.id ?? ''
+      if (ids.has(id)) continue
       ids.add(id)
       const old = this.runs.get(id)
-      const run = each.run ?? 0
-      if (old?.run === run) {
-        continue
-      }
-      if (old) {
-        this.clear(old)
-      }
-      const fresh = this.start(each)
-      this.runs.set(id, fresh)
-      if (joining) {
-        this.apply(fresh, Infinity, false)
-      } else {
-        this.advance(fresh)
-      }
+      if (old?.number === (timeline.run ?? 0)) continue
+      if (old) this.clear(old)
+      const run = this.start(timeline)
+      this.runs.set(id, run)
+      if (joining) this.apply(run, Infinity, false)
+      else this.advance(run)
     }
 
     // Clear the timelines the root dropped.
     for (const [id, old] of this.runs) {
-      if (!ids.has(id)) {
-        this.clear(old)
-        this.runs.delete(id)
-      }
+      if (ids.has(id)) continue
+      this.clear(old)
+      this.runs.delete(id)
     }
   }
 
   /** pause holds every game-clock run while paused, and runs them after. */
   pause(paused: boolean): void {
-    if (paused === this.paused) {
-      return
-    }
+    if (paused === this.paused) return
     this.paused = paused
-    const now = this.host.now()
     for (const run of this.runs.values()) {
-      if (run.clock !== TimelineClock.GAME || this.done(run)) {
-        continue
-      }
-      run.token++
-      if (paused && run.since !== null) {
-        run.elapsed += now - run.since
-        run.since = null
-      } else if (!paused && run.since === null) {
-        run.since = now
-        this.schedule(run)
-      }
+      if (run.clock !== TimelineClock.GAME || run.steps.length === 0) continue
+      this.agenda.drop(run)
+      run.elapsed = this.time(run)
+      run.since = paused ? null : this.host.now()
+      this.wait(run)
     }
   }
 
   /** state names a timeline's state in Timeline.tla's terms. */
   state(id: string): 'idle' | 'running' | 'held' | 'done' {
     const run = this.runs.get(id)
-    if (!run) {
-      return 'idle'
-    }
-    if (this.done(run)) {
-      return 'done'
-    }
+    if (!run) return 'idle'
+    if (run.steps.length === 0) return 'done'
     return run.since === null ? 'held' : 'running'
   }
 
-  /**
-   * look returns measure's look from every timeline, a later id's style on
-   * top.
-   */
-  look(measure: string): Look | null {
-    const looks = [...this.runs.values()]
-      .map((run) => run.looks.get(measure))
-      .filter((each): each is Look => each !== undefined)
-    if (looks.length === 0) {
-      return null
-    }
+  /** look returns measure's look, a later timeline's style on top. */
+  look(measure: string): TimedLook | null {
+    const looks = [...this.runs.values()].flatMap(
+      (run) => run.looks.get(measure) ?? [],
+    )
+    if (looks.length === 0) return null
     return {
-      classes: [...new Set(looks.flatMap((each) => each.classes))],
-      style: looks.reduce<Style>(
-        (style, each) => ({ ...style, ...each.style }),
-        {},
-      ),
+      classes: [...new Set(looks.flatMap(({ classes }) => classes))],
+      style: Object.assign({}, ...looks.map(({ style }) => style)) as Style,
     }
   }
 
   /** release clears every timeline, as the mod's interface goes. */
   release(): void {
-    for (const run of this.runs.values()) {
-      this.clear(run)
-    }
+    for (const run of this.runs.values()) this.clear(run)
     this.runs.clear()
   }
 
-  /** start makes a run of timeline at its start, held if it must be. */
+  /** start makes a run of timeline at its start, held if the game is paused. */
   private start(timeline: Timeline): Run {
     const clock = timeline.clock ?? TimelineClock.WALL
     const held = clock === TimelineClock.GAME && this.paused
     return {
-      run: timeline.run ?? 0,
+      number: timeline.run ?? 0,
       clock,
       steps: [...(timeline.steps ?? [])].sort((a, b) => at(a) - at(b)),
-      next: 0,
       elapsed: 0,
       since: held ? null : this.host.now(),
-      token: 0,
       looks: new Map(),
     }
   }
 
-  /** advance applies the steps whose time has come, then waits for the next. */
-  private advance(run: Run): void {
-    if (run.since === null) {
-      return
-    }
-    this.apply(run, run.elapsed + this.host.now() - run.since, true)
-    this.schedule(run)
+  /** time returns the seconds run's clock has counted. */
+  private time(run: Run): number {
+    return run.elapsed + (run.since === null ? 0 : this.host.now() - run.since)
   }
 
-  /** schedule wakes the run at its next step, if it has one. */
-  private schedule(run: Run): void {
-    // Wait for the next step, outdating any earlier wait.
-    const step = run.steps[run.next]
-    if (step === undefined || run.since === null) {
-      return
-    }
-    const token = ++run.token
-    const wait = at(step) - run.elapsed - (this.host.now() - run.since)
-    this.host.schedule(Math.max(0, wait), () => {
-      if (run.token === token) {
-        this.advance(run)
-      }
-    })
+  /** advance applies the steps whose time has come, then waits for the next. */
+  private advance(run: Run): void {
+    if (run.since === null) return
+    this.apply(run, this.time(run), true)
+    this.wait(run)
+  }
+
+  /** wait wakes the run at its next step, unless it is held or done. */
+  private wait(run: Run): void {
+    const [step] = run.steps
+    if (!step || run.since === null) return
+    const seconds = Math.max(0, at(step) - this.time(run))
+    this.agenda.set(run, seconds, () => this.advance(run))
   }
 
   /** apply applies run's steps up to time, playing their sounds if sounding. */
   private apply(run: Run, time: number, sounding: boolean): void {
+    // Take the steps that are due; the last look of each measure stands.
+    const due = run.steps.filter((step) => at(step) <= time)
+    run.steps = run.steps.slice(due.length)
     const changed = new Set<string>()
-    while (run.next < run.steps.length && at(run.steps[run.next]!) <= time) {
-      const step = run.steps[run.next++]!
-      const measure = step.measure ?? ''
-      if (measure !== '') {
-        run.looks.set(measure, {
-          classes: step.classes ?? [],
-          style: step.style,
-        })
+    for (const { measure, classes = [], style, sound, seconds } of due) {
+      if (measure) {
+        run.looks.set(measure, { classes, style })
         changed.add(measure)
       }
-      if (sounding && step.sound) {
-        this.host.play(step.sound, step.seconds ?? 0)
-      }
+      if (sounding && sound) this.host.play(sound, seconds ?? 0)
     }
-    for (const measure of changed) {
-      this.host.look(measure)
-    }
+    for (const measure of changed) this.host.look(measure)
   }
 
-  /** clear outdates run's callbacks and takes back its looks. */
+  /** clear ends run and takes back its looks. */
   private clear(run: Run): void {
-    // Outdate the run's waits, then tell the drawing which looks went.
-    run.token++
+    // Drop the looks before telling the host, which reads them again.
+    this.agenda.drop(run)
+    run.steps = []
     const measures = [...run.looks.keys()]
     run.looks.clear()
-    run.next = run.steps.length
-    for (const measure of measures) {
-      this.host.look(measure)
-    }
-  }
-
-  private done(run: Run): boolean {
-    return run.next >= run.steps.length
+    for (const measure of measures) this.host.look(measure)
   }
 }
 

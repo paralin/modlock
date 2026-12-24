@@ -1,9 +1,9 @@
 // Panorama keeps the visibility a panel last drew when nothing names one.
 
+import type { PanelTree } from './panel.js'
+
 /** StyledPanel is the part of a game panel clearVisibility writes. */
-export interface StyledPanel {
-  readonly style: Record<string, string | null>
-}
+export type StyledPanel = Pick<PanelTree<never>, 'style'>
 
 /**
  * clearVisibility hands a panel's visibility back to its style sheets.

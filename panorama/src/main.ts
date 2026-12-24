@@ -6,9 +6,10 @@
 // command that sends it to the server.
 
 import { GameAction } from '../../src/wasm/ui/ui.pb.js'
-import { ClassAction, gameActionCommand, GameActions } from './actions.js'
+import { ClassAction, GameActions } from './actions.js'
 import { Bridge } from './bridge.js'
-import { AddonLayouts, pressCommand } from './draw.js'
+import { AddonLayouts } from './draw.js'
+import { writeGameAction, writePress } from './gen/reports.js'
 import { StockGuard } from './guard.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
 import { Cursor, readScreenHud } from './hud.js'
@@ -60,7 +61,7 @@ const menuHost: MenuHost = {
   },
 }
 const actions = new GameActions(
-  (mod, action, phase) => command(gameActionCommand(mod, action, phase)),
+  (mod, action, phase) => command(writeGameAction(mod, action, phase)),
   menuHost,
   schedule,
 )
@@ -111,7 +112,7 @@ const stock = new StockGuard(
         handler()
       })
     },
-    press: (mod, node) => command(pressCommand(mod, node)),
+    press: (mod, node) => command(writePress(mod, node)),
     create: (type, parent, id, properties = {}) =>
       $.CreatePanel(type, parent as Panel, id, properties),
     localize: (token, panel) => $.Localize(token, panel),
