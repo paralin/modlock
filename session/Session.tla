@@ -18,9 +18,9 @@ VARIABLES
   event,     \* a Ready event is on the link and not yet handled
   ready,     \* the host sent Ready
   mounted,   \* the mods' package is mounted in the player's game
-  once,      \* stopInterface has run; sync.OnceFunc runs it once
+  once,      \* Served.Stop has run; its sync.Once runs it once
   unmounts,  \* how many times the package was unmounted
-  launched,  \* set when the client launched or may no longer launch
+  launched,  \* the phase left starting: the client launched or never will
   client,    \* the Deadlock client was launched
   ctx,       \* Start's context ended
   pending,   \* ctx's AfterFunc fired and its Stop has not begun
@@ -40,7 +40,7 @@ Init ==
   /\ stopPc = "idle" /\ waitPc = "host"
   /\ killedMounted = FALSE /\ launchedAfterStop = FALSE
 
-\* stopInterface: Served.Stop behind sync.OnceFunc.
+\* end calls Served.Stop, which does its work once.
 Unmount ==
   IF once THEN UNCHANGED <<mounted, once, unmounts>>
   ELSE mounted' = FALSE /\ once' = TRUE /\ unmounts' = unmounts + 1
@@ -58,8 +58,8 @@ HostReady ==
   /\ UNCHANGED <<host, link, mounted, once, unmounts, launched, client, ctx,
                  pending, stopPc, waitPc, killedMounted, launchedAfterStop>>
 
-\* handle: the first Ready swaps launched and launches the client, which
-\* fails to start once ctx has ended.
+\* play: the first Ready moves the phase to playing and launches the client,
+\* which fails to start once ctx has ended.
 Handle ==
   /\ event /\ link = "connected"
   /\ event' = FALSE
@@ -98,9 +98,9 @@ LinkCanceled ==
   /\ UNCHANGED <<host, ready, mounted, once, unmounts, launched, client, ctx,
                  pending, stopPc, waitPc, killedMounted, launchedAfterStop>>
 
-\* Stop begins, called directly, as waitSession does when the player ends the
-\* session, or by ctx's AfterFunc. It first sets launched, so no later Ready
-\* launches the client.
+\* Stop begins, called directly, as modlock play does when the player ends the
+\* session, or by ctx's AfterFunc. It first moves the phase to ending, so no
+\* later Ready launches the client.
 StopBegin ==
   /\ ~Stopped
   /\ stopPc' = "unmount" /\ pending' = FALSE /\ launched' = TRUE

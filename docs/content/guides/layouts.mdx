@@ -182,8 +182,9 @@ limits as an element's.
 
 Modlock loads layouts from the addons mounted for the current session.
 If your host uses a custom interface script, pass `Layouts` to `Drawing`
-in `panorama/src/draw.ts`. For example, `AddonLayouts` loads each layout
-from the `addon` specified in the screen's element tree.
+in `panorama/src/draw.ts`. For example, `AddonLayouts` in
+`panorama/src/draw/layout/addon.ts` loads each layout from the `addon` specified
+in the screen's element tree.
 
 For other elements, the game renders the tree defined in
 [`src/wasm/ui/ui.proto`](https://github.com/paralin/modlock/blob/master/src/wasm/ui/ui.proto).
@@ -217,7 +218,7 @@ The game draws interfaces with the renderer in
   package at startup, so a game that was already running shows the interfaces
   only after a restart.
 - A press runs the console command `modlockpress <mod> <node>` in the player's
-  game. `pressCommand` in `panorama/src/draw.ts` builds that command, and a host
-  with its own renderer calls it to press the same way. The server presses the
-  node for the player who sent the command, and only when that player's
-  interface shows the node as a button.
+  game. `pressCommand` in `panorama/src/wire/commands.ts` builds that command,
+  and a host with its own renderer calls it to press the same way. The server
+  presses the node for the player who sent the command, and only when that
+  player's interface shows the node as a button.

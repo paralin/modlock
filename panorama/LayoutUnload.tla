@@ -7,12 +7,14 @@
 \* runs once, before the script dies, and that no data reaches a layout after
 \* its notice.
 \*
-\* Callers, from source: panorama/src/draw.ts calls notifyUnloading before
-\* every DeleteAsync of a loaded layout (a dropped mod, a new generation, a
-\* node that left the tree, a replaced panel and its subtree) and in release,
-\* which marks without deleting; the next draw then replaces each marked panel
-\* because kept requires !old.unloading. notifyUnloading sets the
-\* modlock_unloading attribute and dispatches the PlaySoundEffect wake once.
+\* Callers, from source: panorama/src/draw/tree.ts calls notifyUnloading, in
+\* panorama/src/draw/layout/loader.ts, before every DeleteAsync of a loaded
+\* layout (a dropped mod, a new generation, a node that left the tree, a
+\* replaced panel and its subtree). release, in panorama/src/draw.ts, calls it
+\* to mark without deleting; the next draw then replaces each marked panel
+\* because keeps, in panorama/src/draw/plan.ts, requires !old.unloading.
+\* notifyUnloading sets the modlock_unloading attribute and dispatches the
+\* PlaySoundEffect wake once.
 \* panorama/src/layout.ts rereads on each wake: an unloaded script ignores it,
 \* a leaving panel (marked, or no longer valid) runs every cleanup once and
 \* stops the data watches, and otherwise each changed attribute reaches its

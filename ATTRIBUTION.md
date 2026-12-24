@@ -16,7 +16,8 @@ for these parts of the engine interface:
 - **Virtual table slots.** The `GameFrame` slot hooked in
   `src/gameinterop/frame_hook.cc`, the `ClientPutInServer` slot in
   `src/gameinterop/connection_tracker.cc`, and the `CBaseEntity::GetMaxHealth`
-  slot in `src/gameinterop/pawn_observer.cc` match the slots Deadworks uses.
+  slot in `src/gameinterop/pawn_observer_seams.cc` match the slots Deadworks
+  uses.
 - **Entity creation.** The `CreateEntityByName`, `CEntityKeyValues` and
   `QueueSpawnEntity` calling sequence in `src/gameinterop/keyvalues.cc` and
   `src/render/world_text_game_factory.cc` follows Deadworks'
