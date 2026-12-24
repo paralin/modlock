@@ -596,17 +596,10 @@ func luauType(f *field) string {
 
 // luauBase returns the Luau type of one value of a field.
 func luauBase(f *field) string {
-	if c := f.holds(); c != nil {
-		return c.name
+	if name := f.declared(); name != "" {
+		return name
 	}
 	switch {
-	case f.message != nil:
-		if name := mapped(f.message); name != "" {
-			return name
-		}
-		return f.message.name
-	case f.enum != nil:
-		return f.enum.name
 	case f.kind == descriptorpb.FieldDescriptorProto_TYPE_BOOL:
 		return "boolean"
 	case f.kind == descriptorpb.FieldDescriptorProto_TYPE_STRING, f.kind == descriptorpb.FieldDescriptorProto_TYPE_BYTES, isID(f):

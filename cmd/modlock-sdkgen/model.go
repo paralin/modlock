@@ -213,3 +213,20 @@ func mapped(m *message) string {
 	}
 	return ""
 }
+
+// declared returns the name a library declares for the type of f's value: its
+// class, its message or its enum. It returns "" for a scalar.
+func (f *field) declared() string {
+	switch c := f.holds(); {
+	case c != nil:
+		return c.name
+	case f.message != nil:
+		if name := mapped(f.message); name != "" {
+			return name
+		}
+		return f.message.name
+	case f.enum != nil:
+		return f.enum.name
+	}
+	return ""
+}

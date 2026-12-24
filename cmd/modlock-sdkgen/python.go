@@ -546,17 +546,8 @@ func pythonType(f *field) string {
 
 // pythonBase returns the Python type of one value of a field.
 func pythonBase(f *field) string {
-	if c := f.holds(); c != nil {
-		return c.name
-	}
-	switch {
-	case f.message != nil:
-		if name := mapped(f.message); name != "" {
-			return name
-		}
-		return f.message.name
-	case f.enum != nil:
-		return f.enum.name
+	if name := f.declared(); name != "" {
+		return name
 	}
 	switch f.kind {
 	case descriptorpb.FieldDescriptorProto_TYPE_BOOL:
