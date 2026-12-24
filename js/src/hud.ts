@@ -32,7 +32,7 @@ import {
   types,
 } from './theme.js'
 import type { Player } from './host.gen.js'
-import type { Child, Clock, Style, UiElement } from './ui.js'
+import type { Child, Clock, Style, UiElement } from './ui-types.js'
 
 /**
  * element builds a panel or label for the kit's components; a later style
