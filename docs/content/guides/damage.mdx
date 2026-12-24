@@ -5,7 +5,9 @@ description: Change or block a hit before the game applies its damage, and react
 
 Use `onDamage` to change or block a hit before the game applies it. To find
 out how much health the victim actually lost, use `onDamaged`. That handler
-receives the victim's health before the hit and the amount lost.
+receives the victim's health before the hit and the amount lost. When your
+`onDamage` handler changes a hit, `onDamaged` reports the changed hit. A blocked
+hit reaches neither `onDamaged` nor `onKill`.
 
 Match the attacker's or victim's entity handle to `pawn.entity` to identify a hero in either event.
 

@@ -157,9 +157,8 @@ void WasmPlugin::DeliverDamaged() {
       static_cast<void>(mod_.Damaged(event));
     }
 
-    // A hit that removed all the health its victim had left killed it.
-    if (!instance_ || !wants_.kills() || hit.health_before <= 0 ||
-        hit.health_lost < hit.health_before) {
+    // A hit that killed is a kill as well.
+    if (!instance_ || !wants_.kills() || !hit.Killed()) {
       continue;
     }
     wasm::combat::KillEvent kill;

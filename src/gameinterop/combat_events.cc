@@ -193,8 +193,12 @@ void ReportPayload(uint32_t id, void* target, const void* event_data) {
   using Kind = CombatEvent::Kind;
   const auto& ids = g_installed.ids;
   if (id == ids.damage) {
-    Report(Decoded(Kind::kDamageTaken, &CombatEvent::damage,
-                   DecodeDamageTaken(event_data, g_installed.result, ReadNative)));
+    // A blocked hit took nothing, so nobody hears of it.
+    const auto event = Decoded(Kind::kDamageTaken, &CombatEvent::damage,
+                               DecodeDamageTaken(event_data, g_installed.result, ReadNative));
+    if (!event.damage || !event.damage->blocked) {
+      Report(event);
+    }
   } else if (id == ids.healed) {
     // A hero at full health is healed by nothing about ten times a second.
     const auto event =
@@ -412,6 +416,7 @@ std::expected<Installed, std::string> Resolve(const ModuleImage& server, void* s
     return std::unexpected(contact.error());
   }
   installed.contact = *contact;
+  installed.result.flags = contact->flags;
   if (adjusts) {
     installed.result.ability = contact->ability;
   }

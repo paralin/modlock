@@ -21,6 +21,9 @@ namespace modlock::gameinterop {
 // reported. health_lost is post-mitigation health damage; accounting clamps it
 // to health_before for overkill. Shield absorption is reported separately.
 // Handles are the game's packed entity handles as the event carried them.
+//
+// The game sends the event for a blocked hit too, and its result holds the
+// health the hit would have cost. blocked marks that hit, which cost nothing.
 struct DamageTakenEvent {
   uint32_t victim_handle = 0;
   uint32_t attacker_handle = 0;
@@ -28,6 +31,12 @@ struct DamageTakenEvent {
   int32_t health_before = 0;
   int32_t damage_dealt = 0;
   uint32_t ability_handle = 0;
+  bool blocked = false;
+
+  // Killed reports whether the hit took all the health its victim had left.
+  [[nodiscard]] bool Killed() const {
+    return !blocked && health_before > 0 && health_lost >= health_before;
+  }
 };
 
 // DamageContactEvent identifies the native contact before damage is applied.
@@ -260,6 +269,9 @@ struct DamageResultOffsets {
   size_t damage_dealt = 0;
   // ability reads CTakeDamageInfo, not CTakeDamageResult, when configured.
   std::optional<size_t> ability;
+  // flags reads CTakeDamageInfo too. Without it no hit reads as blocked, which
+  // holds while no handler can block one.
+  std::optional<size_t> flags;
   // Game build 6711 replaced the int32 m_nDamageDealt with the float
   // m_flTotalledDamageDealt; the decoder rounds it into damage_dealt.
   bool damage_dealt_float = false;

@@ -97,6 +97,32 @@ std::expected<void, std::string> ReadContact(const void* info, const DamageConta
   return {};
 }
 
+// ReadDamageSource reads the ability that dealt a hit into event, and whether
+// ProcessDamageContact suppressed it, from the descriptor payload points at.
+std::expected<void, std::string> ReadDamageSource(const void* payload,
+                                                  const DamageResultOffsets& offsets,
+                                                  const BoundedReader& read,
+                                                  DamageTakenEvent& event) {
+  if (!offsets.ability && !offsets.flags) {
+    return {};
+  }
+  const void* info = nullptr;
+  if (!Read(read, payload, kDamageInfoOffset, info) || !info) {
+    return std::unexpected("combat event: unreadable damage descriptor");
+  }
+  if (offsets.ability && !Read(read, info, *offsets.ability, event.ability_handle)) {
+    return std::unexpected("combat event: unreadable damage ability");
+  }
+
+  // Only a suppressed hit carries every suppressing bit.
+  uint64_t flags = 0;
+  if (offsets.flags && !Read(read, info, *offsets.flags, flags)) {
+    return std::unexpected("combat event: unreadable damage flags");
+  }
+  event.blocked = (flags & kSuppressedDamage) == kSuppressedDamage;
+  return {};
+}
+
 // ReadDamageResult reads the fields of result, the outcome of one damage
 // application, into event, rounding a float damage.
 std::expected<void, std::string> ReadDamageResult(const void* result,
@@ -185,7 +211,7 @@ std::expected<DamageTakenEvent, std::string> DecodeDamageTaken(const void* event
     return std::unexpected("combat event: no bounded reader is configured");
   }
 
-  // Read the victim, attacker and ability.
+  // Read the victim, the attacker and the source.
   DamageTakenEvent event{};
   const auto* bytes = static_cast<const unsigned char*>(event_data);
   if (!Read(read, bytes, kDamageVictimOffset, event.victim_handle)) {
@@ -194,12 +220,8 @@ std::expected<DamageTakenEvent, std::string> DecodeDamageTaken(const void* event
   if (!Read(read, bytes, kDamageAttackerOffset, event.attacker_handle)) {
     return std::unexpected(Unreadable(bytes + kDamageAttackerOffset, "the attacker handle"));
   }
-  if (offsets.ability) {
-    const void* info = nullptr;
-    if (!Read(read, bytes, kDamageInfoOffset, info) || !info ||
-        !Read(read, info, *offsets.ability, event.ability_handle)) {
-      return std::unexpected("combat event: unreadable damage ability");
-    }
+  if (auto source = ReadDamageSource(bytes, offsets, read, event); !source) {
+    return std::unexpected(source.error());
   }
 
   // Read what the damage did.
