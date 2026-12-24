@@ -164,6 +164,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/game_rules.cc
   src/gameinterop/game_signatures.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/gameinterop/game_signatures_data.cc
+  src/gameinterop/enumerators.cc
   src/gameinterop/game_symbols.cc
   src/gameinterop/hero_definitions.cc
   src/gameinterop/hero_initialization.cc
