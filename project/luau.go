@@ -15,16 +15,6 @@ import (
 	"github.com/pkg/errors"
 )
 
-// luauConfig is a Luau project's .luaurc, which the analyzer and editors
-// read: strict checking, and the @modlock alias for the installed library.
-const luauConfig = `{
-  "languageMode": "strict",
-  "aliases": {
-    "modlock": "./.modlock/modlock"
-  }
-}
-`
-
 // luauOptional maps each generated library module, the entity classes and
 // the console, to its file in the library. Only the mods that require a
 // module carry it.

@@ -22,6 +22,7 @@ import (
 	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/project/internal/rolldown"
 	"github.com/paralin/modlock/project/internal/scriptcbuild"
+	"github.com/paralin/modlock/project/internal/starter"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )
@@ -55,18 +56,10 @@ const libraryPackage = `{
 // mod's release build.
 const RolldownVersion = rolldown.Version
 
-// scriptMain returns the source entry of a TypeScript or JavaScript project.
-func scriptMain(language wasm.Manifest_Language) string {
-	if language == wasm.Manifest_LANGUAGE_JAVASCRIPT {
-		return "main.js"
-	}
-	return "main.ts"
-}
-
-// scriptEntry returns the project's source entry: scriptMain, or its JSX
+// scriptEntry returns the project's source entry, main.ts or main.js, or its JSX
 // form, such as main.tsx, when the project has that instead.
 func (p *Project) scriptEntry() string {
-	main := scriptMain(p.Manifest.GetLanguage())
+	main := starter.ScriptMain(p.Manifest.GetLanguage())
 	if _, err := os.Stat(filepath.Join(p.Dir, main+"x")); err == nil {
 		return main + "x"
 	}
@@ -87,7 +80,7 @@ func (p *Project) buildScript(ctx context.Context, output io.Writer, mode Mode) 
 	if err != nil {
 		return err
 	}
-	if err := installLibrary(library, p.Dir); err != nil {
+	if err := installDeclarations(library, p.Dir); err != nil {
 		return err
 	}
 	if err := p.writeMissingScriptConfig(output); err != nil {
@@ -109,7 +102,7 @@ func (p *Project) writeMissingScriptConfig(output io.Writer) error {
 	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := os.WriteFile(file, []byte(scriptConfigFor(p.Manifest.GetLanguage())), 0o644); err != nil {
+	if err := os.WriteFile(file, []byte(starter.ScriptConfig(p.Manifest.GetLanguage())), 0o644); err != nil {
 		return errors.Wrap(err, "write the default tsconfig.json")
 	}
 	_, _ = fmt.Fprintln(output, "wrote tsconfig.json, the default TypeScript configuration, since the mod had none")
@@ -397,9 +390,9 @@ func writeOrRemove(path string, data []byte, label string) error {
 	return nil
 }
 
-// installLibrary installs the declarations of the built library in library
+// installDeclarations installs the declarations of the built library in library
 // into the script project in dir, removing any other file there.
-func installLibrary(library, dir string) error {
+func installDeclarations(library, dir string) error {
 	// Gather the declarations and the package that names them, by slash path.
 	files, err := js.Declarations(library)
 	if err != nil {

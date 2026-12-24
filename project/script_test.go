@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paralin/modlock/project/internal/starter"
 	"github.com/paralin/modlock/src/wasm"
 )
 
@@ -39,7 +40,7 @@ func TestBuildWithoutScriptConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(written) != scriptConfigFor(wasm.Manifest_LANGUAGE_TYPESCRIPT) {
+	if string(written) != starter.ScriptConfig(wasm.Manifest_LANGUAGE_TYPESCRIPT) {
 		t.Fatalf("wrote tsconfig.json:\n%s", written)
 	}
 	if !strings.Contains(output.String(), "wrote tsconfig.json") {
@@ -84,10 +85,10 @@ func TestWriteMissingScriptConfig(t *testing.T) {
 	}
 }
 
-// TestInstallLibrary checks that a project gets the declarations of every
+// TestInstallDeclarations checks that a project gets the declarations of every
 // directory of the library and nothing else, and that an install over an older
 // library removes the files and directories the new one lacks.
-func TestInstallLibrary(t *testing.T) {
+func TestInstallDeclarations(t *testing.T) {
 	// A built library holds more than declarations, scriptc's source included,
 	// and the project holds what an older library installed.
 	library, dir := t.TempDir(), t.TempDir()
@@ -106,7 +107,7 @@ func TestInstallLibrary(t *testing.T) {
 			}
 		}
 	}
-	if err := installLibrary(library, dir); err != nil {
+	if err := installDeclarations(library, dir); err != nil {
 		t.Fatal(err)
 	}
 
