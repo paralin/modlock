@@ -39,7 +39,8 @@ message Ability {
   uint32 entity = 3;
 
   // Upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-  // its upgrades.
+  // its upgrades. An item's quality is stored here too; read it from
+  // enhanced and corrupted, since a game update can move its bits.
   uint32 upgrades = 4;
 
   // Charges is the charges the ability holds.
@@ -66,6 +67,14 @@ message Ability {
 
   // Imbues names the abilities an imbuing item strengthens.
   repeated string imbues = 12;
+
+  // Enhanced is true for an enhanced item, as Street Brawl gives. It is false
+  // for an ability that is not an item.
+  bool enhanced = 13;
+
+  // Corrupted is true for a corrupted item, as the Broker sells. An item can
+  // be enhanced and corrupted at once, and a standard item is neither.
+  bool corrupted = 14;
 }
 
 // AbilityOptions changes one ability of a player's hero.
@@ -102,6 +111,17 @@ message AbilityOptions {
   // keeps its end time (adjust with cooldown_end). Persists on this hero's
   // ability until the mod stops, the hero changes, or the ability is replaced.
   optional float cooldown = 8;
+
+  // Enhanced makes an item enhanced, or takes that away when false. The item
+  // keeps its other upgrades. The call fails for an ability that is not an
+  // item, and for an item the game has no enhanced version of.
+  optional bool enhanced = 9;
+
+  // Corrupted makes an item corrupted, with the bonuses and the penalty the
+  // game gives it this match, or takes that away when false. The call fails
+  // for an ability that is not an item, and for an item the game has no
+  // corrupted version of, such as most items of the first two tiers.
+  optional bool corrupted = 10;
 }
 
 // GiveItemRequest gives one player's hero an item.
@@ -131,6 +151,16 @@ message BuyItemRequest {
   // Source is the shop purchase source index (0 to 21, matching buyitem and
   // buydependentitem); defaults to 0.
   optional uint32 source = 4;
+}
+
+// KeepItemQualityRequest keeps or stops keeping the quality of a player's items
+// through the bigger items built from them.
+message KeepItemQualityRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Active keeps quality when true or omitted; false stops keeping it.
+  optional bool active = 2;
 }
 
 // TrainAbilityRequest trains or upgrades one of a player's abilities.

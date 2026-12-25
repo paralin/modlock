@@ -85,7 +85,17 @@ Shows the viewer each row's abilities on the Tab screen and the ability bar, in 
 <span data-only="python">`player.set_ability(options: AbilityOptions) -> bool`</span>
 <span data-only="go">`p.SetAbility(options *AbilityOptions) error`</span>
 
-Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length).
+Changes the first ability with a matching name, updating its upgrades, charges, timers and [cooldown length](#cooldown-length), or an item's [quality](#item-quality).
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`player.keepItemQuality(active?: boolean): boolean`</span>
+<span data-only="luau">`player:keepItemQuality(active: boolean?): boolean`</span>
+<span data-only="python">`player.keep_item_quality(active: bool | None = None) -> bool`</span>
+<span data-only="go">`p.KeepItemQuality(active *bool) error`</span>
+
+Keeps the [quality](#item-quality) of the player's items when the shop builds them into bigger ones. Pass `false` to stop.
 
 </div>
 
@@ -137,6 +147,92 @@ reloads. Reapply it if the player changes heroes or you call
 
 Go's `Cooldown` is a `*float32`, so an option you do not set stays nil.
 `proto.Float32` comes from `google.golang.org/protobuf/proto`.
+
+## Item quality
+
+An item can be enhanced, corrupted, both at once, or standard, which is
+neither. `abilities()` lists a hero's items with its abilities, and each one's
+`enhanced` and `corrupted` fields tell you its quality.
+
+Set `enhanced` or `corrupted` on `setAbility` to change an item the player
+holds. The hero keeps the same item, and its other upgrades stay as they are.
+An option you leave out keeps its value, so to make an item standard again, set
+both to `false`.
+
+| Language   | Enhance an item                                                           |
+| ---------- | ------------------------------------------------------------------------- |
+| TypeScript | `player.setAbility({ ability: item, enhanced: true })`                    |
+| Luau       | `player:setAbility({ ability = item, enhanced = true })`                  |
+| Python     | `player.set_ability(modlock.AbilityOptions(ability=item, enhanced=True))` |
+| Go         | `p.SetAbility(&mod.AbilityOptions{Ability: item, Enhanced: new(true)})`   |
+
+The call fails when the game has no such version of the item. Most items in the
+first two shop tiers have no corrupted version, and the Christmas items have no
+enhanced one. A corrupted item has the bonuses and the penalty that the game
+gives it in this match, though the game lists no bonuses for a corrupted
+Christmas item. An item that is both has the bonuses of both.
+
+When a player builds an item into a bigger one, the shop sells the bigger item
+standard. Call `keepItemQuality` once for a player to have it take the quality
+of the components it was built from, where the game has that version of it. This
+lasts until you pass `false`, the player leaves or the mod stops.
+
+<Samples>
+
+```ts
+import { command, onPlayerJoin } from 'modlock'
+
+onPlayerJoin(({ connection }) => {
+  connection.player.keepItemQuality()
+})
+
+command('enhance', (player, item) => {
+  if (!player.setAbility({ ability: item, enhanced: true })) {
+    player.chat(`You can't enhance ${item}.`)
+  }
+})
+```
+
+```luau
+modlock.onPlayerJoin(function(joined)
+	joined.connection.player:keepItemQuality()
+end)
+
+modlock.command("enhance", function(player, item)
+	if not player:setAbility({ ability = item, enhanced = true }) then
+		player:chat(`You can't enhance {item}.`)
+	end
+end)
+```
+
+```python
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    event.connection.player.keep_item_quality()
+
+
+@modlock.command("enhance")
+def enhance(player: modlock.Player, item: str) -> None:
+    if not player.set_ability(modlock.AbilityOptions(ability=item, enhanced=True)):
+        player.chat(f"You can't enhance {item}.")
+```
+
+```go
+mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
+	_ = mod.PlayerOf(joined.GetConnection().GetPlayer()).KeepItemQuality(nil)
+})
+
+mod.Command("enhance", func(p mod.Player, item string) {
+	if err := p.SetAbility(&mod.AbilityOptions{Ability: item, Enhanced: new(true)}); err != nil {
+		_ = p.Chat("You can't enhance " + item + ".")
+	}
+})
+```
+
+</Samples>
+
+The [`item-quality`](https://github.com/paralin/modlock/tree/master/examples/item-quality)
+example sets each quality on a bot's items and builds them into bigger ones.
 
 ## Commands for swapped abilities
 

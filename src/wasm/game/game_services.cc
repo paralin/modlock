@@ -243,6 +243,51 @@ std::expected<const gameinterop::BuyFunctions*, std::string> GameServices::Shop(
   return &*shop_;
 }
 
+std::expected<const gameinterop::ItemQualities*, std::string> GameServices::Qualities() {
+  // Without a schema yet, a later call tries again.
+  if (!qualities_) {
+    auto schema = Schema();
+    if (!schema) {
+      return std::unexpected(schema.error());
+    }
+    qualities_.emplace(gameinterop::ItemQualities::Resolve(*schema));
+    if (!*qualities_) {
+      Report("item quality is unavailable", qualities_->error());
+    }
+  }
+  if (!*qualities_) {
+    return std::unexpected("item quality is unavailable: " + qualities_->error());
+  }
+  return &**qualities_;
+}
+
+std::expected<void, std::string> GameServices::Purchases() {
+  // Install the purchase hook once, on the function the shop's calls use.
+  if (purchases_) {
+    return {};
+  }
+  auto shop = Shop();
+  if (!shop) {
+    return std::unexpected(shop.error());
+  }
+  auto hook = gameinterop::PurchaseHook::Install(
+      **shop, [this](void* pawn, const gameinterop::PurchaseHook::Purchase& buy) {
+        for (auto* source : purchase_sources_) {
+          source->Buying(pawn);
+        }
+        void* item = buy();
+        for (auto* source : purchase_sources_) {
+          source->Bought(pawn, item);
+        }
+        return item;
+      });
+  if (!hook) {
+    return std::unexpected(hook.error());
+  }
+  purchases_ = std::move(*hook);
+  return {};
+}
+
 std::expected<const gameinterop::AbilitySlots*, std::string> GameServices::Slots() {
   if (auto cached = Cache(slots_, &gameinterop::AbilitySlots::Resolve); !cached) {
     return std::unexpected(cached.error());
