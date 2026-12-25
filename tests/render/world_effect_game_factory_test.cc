@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tests/entity_list_fixture.h"
@@ -138,10 +141,11 @@ TEST_F(EffectTest, CreatesMovesAndRemovesOneNativeEffect) {
   auto effect = factory->Create(modlock::render::ParticleSettings{
       .resource = "particles/environment/powerup_spawner_ambient.vpcf", .origin = at});
   ASSERT_TRUE(effect) << effect.error();
-  ASSERT_EQ(steps, (std::vector<std::string>{
-                       "create:info_particle_system", "keyvalues",
-                       "kv:effect_name=particles/environment/powerup_spawner_ambient.vpcf",
-                       "kv:start_active=1", "teleport:4", "queue", "execute", "input:Start"}));
+  ASSERT_EQ(steps,
+            (std::vector<std::string>{
+                "keyvalues", "kv:effect_name=particles/environment/powerup_spawner_ambient.vpcf",
+                "kv:start_active=1", "create:info_particle_system", "teleport:4", "queue",
+                "execute", "input:Start"}));
 
   // Move it, then remove it: the end cap plays and the entity stays until
   // the end cap has had time to run.
@@ -199,6 +203,34 @@ TEST_F(EffectTest, RejectsUnshippedEffectWithoutSpawning) {
   EXPECT_NE(effect.error().find("not one of the shipped"), std::string::npos);
   EXPECT_TRUE(steps.empty());
   EXPECT_EQ(removes, 0);
+}
+
+TEST_F(EffectTest, RefusedSettingsCreateNoEntity) {
+  // Each setting is one that a spawned particle would refuse.
+  using Settings = modlock::render::ParticleSettings;
+  static constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+  static constexpr std::uint32_t dead = modlock::test_support::FakeEntityList::kHandle + 0x8000;
+  const std::pair<const char*, void (*)(Settings&)> cases[] = {
+      {"control point entity is no longer live",
+       [](Settings& settings) { settings.control_points.push_back({1, dead}); }},
+      {"parent is no longer live", [](Settings& settings) { settings.parent = dead; }},
+      {"transform is not finite", [](Settings& settings) { settings.angles = {0, nan, 0}; }},
+      {"tint control point",
+       [](Settings& settings) { settings.tint.emplace().control_point = 64; }},
+      {"data control point",
+       [](Settings& settings) { settings.data.emplace().value = {nan, 0, 0}; }},
+  };
+
+  // None reaches the engine, so none leaves an entity that never spawned.
+  for (const auto& [want, spoil] : cases) {
+    Settings settings{.resource = "particles/generic/generic_ping_ground_arrow.vpcf"};
+    spoil(settings);
+    auto particle = factory->CreateParticle(settings);
+    ASSERT_FALSE(particle) << want;
+    EXPECT_NE(particle.error().find(want), std::string::npos) << particle.error();
+    EXPECT_TRUE(steps.empty()) << want;
+    EXPECT_EQ(removes, 0) << want;
+  }
 }
 
 TEST_F(EffectTest, FailedStartRemovesCreatedEntity) {

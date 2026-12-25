@@ -49,6 +49,32 @@ void Teleport(void* entity, const modlock::geometry::Vec3& origin,
                               angles, {});
 }
 
+// CheckPose refuses a pose that is not finite.
+std::expected<void, std::string> CheckPose(const modlock::geometry::Vec3& origin,
+                                           const std::array<float, 3>& angles) {
+  if (!std::isfinite(origin.x()) || !std::isfinite(origin.y()) || !std::isfinite(origin.z()) ||
+      !gameinterop::AllFinite(angles)) {
+    return std::unexpected("particle transform is not finite");
+  }
+  return {};
+}
+
+// CheckTint refuses a tint at a control point no effect has.
+std::expected<void, std::string> CheckTint(const ParticleTint& tint) {
+  if (tint.control_point < 0 || tint.control_point >= 64) {
+    return std::unexpected("particle tint control point must be between 0 and 63");
+  }
+  return {};
+}
+
+// CheckData refuses data that is not finite or at a control point no effect has.
+std::expected<void, std::string> CheckData(const ParticleData& data) {
+  if (data.control_point < 0 || data.control_point >= 64 || !gameinterop::AllFinite(data.value)) {
+    return std::unexpected("particle data control point or value is invalid");
+  }
+  return {};
+}
+
 }  // namespace
 
 std::expected<std::unique_ptr<WorldEffectGameFactory>, std::string>
@@ -145,9 +171,8 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity) {
       return std::unexpected("particle is no longer live");
     }
-    if (!std::isfinite(origin.x()) || !std::isfinite(origin.y()) || !std::isfinite(origin.z()) ||
-        !gameinterop::AllFinite(angles)) {
-      return std::unexpected("particle transform is not finite");
+    if (auto checked = CheckPose(origin, angles); !checked) {
+      return checked;
     }
     Teleport(entity, origin, angles);
     settings_.origin = origin;
@@ -160,8 +185,8 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    if (tint.control_point < 0 || tint.control_point >= 64) {
-      return std::unexpected("particle tint control point must be between 0 and 63");
+    if (auto checked = CheckTint(tint); !checked) {
+      return checked;
     }
     auto fields = factory_.ResolveParticleFields();
     if (!fields) {
@@ -178,8 +203,8 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    if (data.control_point < 0 || data.control_point >= 64 || !gameinterop::AllFinite(data.value)) {
-      return std::unexpected("particle data control point or value is invalid");
+    if (auto checked = CheckData(data); !checked) {
+      return checked;
     }
     auto fields = factory_.ResolveParticleFields();
     if (!fields) {
@@ -196,36 +221,22 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    auto fields = factory_.ResolveParticleFields();
-    if (!fields) {
-      return std::unexpected(fields.error());
+    auto field = CheckControlPoint(index, handle);
+    if (!field) {
+      return std::unexpected(field.error());
     }
-
-    // The index must fall inside the native array, and the entity must be live.
-    auto field = (*fields)->control_points;
-    if (index < 0 || static_cast<size_t>(index) >= field.size / sizeof(handle)) {
-      return std::unexpected("particle control point index is outside the native array");
-    }
-    if (handle != UINT32_MAX &&
-        !gameinterop::EntityInstance(factory_.calls_.entity_system, handle)) {
-      return std::unexpected("particle control point entity is no longer live");
-    }
-
-    // Write the one handle.
-    field.offset += static_cast<size_t>(index) * sizeof(handle);
-    field.size = sizeof(handle);
-    return Write(field, handle);
+    return Write(*field, handle);
   }
 
   std::expected<void, std::string> Attach(std::uint32_t parent_handle) override {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    void* parent = gameinterop::EntityInstance(factory_.calls_.entity_system, parent_handle);
+    auto parent = LiveParent(parent_handle);
     if (!parent) {
-      return std::unexpected("particle parent is no longer live");
+      return std::unexpected(parent.error());
     }
-    return Input("SetParent", parent, "!activator");
+    return Input("SetParent", *parent, "!activator");
   }
 
   std::expected<void, std::string> Detach() override { return Input("ClearParent"); }
@@ -267,15 +278,11 @@ class GameWorldEffect final : public WorldParticle {
           "accept-input, or remove)");
     }
 
-    // Create the entity, hold it by handle, and build its keyvalues.
-    void* entity = factory_.calls_.create_entity_by_name(nullptr, "info_particle_system", -1);
-    if (entity == nullptr) {
-      return std::unexpected("create info_particle_system returned null");
-    }
-    entity_ = gameinterop::EntityRef(factory_.calls_.entity_system, entity);
-    if (!entity_.Get()) {
-      factory_.calls_.util_remove(entity);
-      return std::unexpected("info_particle_system has no live handle");
+    // Check every setting and build the keyvalues before creating the entity, so
+    // a refusal leaves no entity that never spawned. The engine can fail to send
+    // such an entity to a client, which ends the server.
+    if (auto checked = Check(); !checked) {
+      return checked;
     }
     const modlock::gameinterop::EntityKeyValue pairs[] = {
         {.key = "effect_name", .value = std::string_view(settings_.resource)},
@@ -284,6 +291,17 @@ class GameWorldEffect final : public WorldParticle {
     auto built = modlock::gameinterop::BuildEntityKeyValues(factory_.calls_.key_values, pairs);
     if (!built) {
       return std::unexpected("effect: " + built.error());
+    }
+
+    // Create the entity and hold it by handle.
+    void* entity = factory_.calls_.create_entity_by_name(nullptr, "info_particle_system", -1);
+    if (entity == nullptr) {
+      return std::unexpected("create info_particle_system returned null");
+    }
+    entity_ = gameinterop::EntityRef(factory_.calls_.entity_system, entity);
+    if (!entity_.Get()) {
+      factory_.calls_.util_remove(entity);
+      return std::unexpected("info_particle_system has no live handle");
     }
 
     // Apply the tint, data and control points.
@@ -326,6 +344,76 @@ class GameWorldEffect final : public WorldParticle {
   }
 
  private:
+  // Check refuses settings that a spawned particle would refuse.
+  std::expected<void, std::string> Check() {
+    // Check the values that need no engine state.
+    if (auto checked = CheckPose(settings_.origin, settings_.angles); !checked) {
+      return checked;
+    }
+    if (settings_.tint) {
+      if (auto checked = CheckTint(*settings_.tint); !checked) {
+        return checked;
+      }
+    }
+    if (settings_.data) {
+      if (auto checked = CheckData(*settings_.data); !checked) {
+        return checked;
+      }
+    }
+
+    // The entities it follows must be live, and its schema fields known.
+    if (settings_.parent) {
+      if (auto parent = LiveParent(*settings_.parent); !parent) {
+        return std::unexpected(parent.error());
+      }
+    }
+    for (const auto& [index, handle] : settings_.control_points) {
+      if (auto field = CheckControlPoint(index, handle); !field) {
+        return std::unexpected(field.error());
+      }
+    }
+    if (settings_.tint || settings_.data) {
+      if (auto fields = factory_.ResolveParticleFields(); !fields) {
+        return std::unexpected(fields.error());
+      }
+    }
+    return {};
+  }
+
+  // CheckControlPoint returns the field that holds the entity of control point
+  // index. It refuses an entity that is not live and an index outside the
+  // native array. The handle UINT32_MAX names no entity and clears the point.
+  std::expected<gameinterop::SchemaField, std::string> CheckControlPoint(int index,
+                                                                         std::uint32_t handle) {
+    // The entity must be live.
+    if (handle != UINT32_MAX &&
+        !gameinterop::EntityInstance(factory_.calls_.entity_system, handle)) {
+      return std::unexpected("particle control point entity is no longer live");
+    }
+
+    // The index must fall inside the native array.
+    auto fields = factory_.ResolveParticleFields();
+    if (!fields) {
+      return std::unexpected(fields.error());
+    }
+    auto field = (*fields)->control_points;
+    if (index < 0 || static_cast<size_t>(index) >= field.size / sizeof(handle)) {
+      return std::unexpected("particle control point index is outside the native array");
+    }
+    field.offset += static_cast<size_t>(index) * sizeof(handle);
+    field.size = sizeof(handle);
+    return field;
+  }
+
+  // LiveParent returns the entity a particle follows, or why it cannot.
+  std::expected<void*, std::string> LiveParent(std::uint32_t handle) {
+    void* parent = gameinterop::EntityInstance(factory_.calls_.entity_system, handle);
+    if (!parent) {
+      return std::unexpected("particle parent is no longer live");
+    }
+    return parent;
+  }
+
   std::expected<void, std::string> Input(const char* name, void* activator = nullptr,
                                          const char* value = "") {
     void* entity = entity_.Get();
