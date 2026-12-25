@@ -2,16 +2,16 @@
 // abilities Tab and the bar show. Both write on the game's own panels, which
 // outlive the script, so whichever guard holds the stock HUD holds one
 // AbilityHud: it listens on the bar and draws the display only while its owner
-// allows, and gives the display back otherwise. Its handlers stay on the panels after the script ends, so each
-// reads the gate on the HUD and acts only while its own AbilityHud is the
-// newest.
+// allows, and gives the display back otherwise. Its handlers stay on the panels
+// after the script ends, so each reads the gate on the HUD and acts only while
+// its own AbilityHud is the newest.
 
-import type { AbilityRow } from '../../src/wasm/ui/ui.pb.js'
-import { AbilityDisplay } from './abilities.js'
-import { barIcons, barPipRows, pipsOf } from './stock/bar.js'
-import { Kept } from './stock/kept.js'
-import type { GuardPanel } from './stock/panel.js'
-import type { DisplayHost } from './stock/tab.js'
+import type { AbilityRow } from '../../../src/wasm/ui/ui.pb.js'
+import { AbilityDisplay } from '../abilities.js'
+import { barIcons, barPipRows, pipsOf } from './bar.js'
+import { Kept } from './kept.js'
+import type { GuardPanel } from './panel.js'
+import type { DisplayHost } from './tab.js'
 
 /**
  * BAR_GATE names the attribute on the game's HUD that holds the token of the

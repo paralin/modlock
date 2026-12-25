@@ -15,7 +15,7 @@ export interface StyledPanel {
  * collapsed inline and then cleared with null alone stays collapsed in every
  * later game. Writing visible first makes that kept value the default, and
  * changes nothing where the sheets decide, so the panel draws as a fresh one
- * would under the same classes. The rules are in ../StockPanel.tla.
+ * would under the same classes. The rules are in ../../StockPanel.tla.
  */
 export function clearVisibility(panel: StyledPanel): void {
   panel.style.visibility = 'visible'

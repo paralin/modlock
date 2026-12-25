@@ -2,7 +2,6 @@
 // abilities the display lays over them.
 
 import type { AbilityRow } from '../../../src/wasm/ui/ui.pb.js'
-import { clearVisibility } from '../visibility.js'
 import { Kept } from './kept.js'
 import { firstWithClass, type GuardPanel, inOrder } from './panel.js'
 import {
@@ -13,6 +12,7 @@ import {
   tierOf,
   unmark,
 } from './pips.js'
+import { clearVisibility } from './visibility.js'
 
 /** ROW_DEPTH bounds how deep under a top bar team its player rows are looked for. */
 const ROW_DEPTH = 6

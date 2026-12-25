@@ -8,12 +8,12 @@
 // keep are in ../StockGuard.tla.
 
 import type { AbilityRow, HudPart } from '../../src/wasm/ui/ui.pb.js'
-import { type AbilityHost, AbilityHud } from './ability-hud.js'
+import { type AbilityHost, AbilityHud } from './stock/ability-hud.js'
 import { HudParts, WALK_SECONDS } from './stock/hud-parts.js'
 import type { GuardPanel } from './stock/panel.js'
 import { finders } from './stock/parts.js'
 
-export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './ability-hud.js'
+export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './stock/ability-hud.js'
 export { HIDDEN_MARK, hidePanel, restorePanel } from './stock/hide.js'
 export { ALL_MARK, HudParts, WALK_SECONDS } from './stock/hud-parts.js'
 export type { GuardPanel } from './stock/panel.js'

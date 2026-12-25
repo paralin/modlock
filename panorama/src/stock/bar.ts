@@ -2,7 +2,7 @@
 // on them.
 
 import type { AbilityRow } from '../../../src/wasm/ui/ui.pb.js'
-import { clearVisibility } from '../visibility.js'
+import { clearVisibility } from './visibility.js'
 import { Kept } from './kept.js'
 import { firstWithClass, type GuardPanel, inOrder } from './panel.js'
 import {

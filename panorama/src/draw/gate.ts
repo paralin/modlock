@@ -4,7 +4,7 @@
 // both with classes and says nothing as they change, so Gates reads them each
 // tenth of a second while such a node is drawn.
 
-import { Voices } from '../voice.js'
+import { Voices } from '../stock/voice.js'
 import { now } from './clock.js'
 import type { Drawn } from './drawn.js'
 import type { Panel, Panorama } from './panel.js'
