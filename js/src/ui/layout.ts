@@ -12,25 +12,8 @@ import type {
   Placed,
   Screen,
 } from './diff.js'
+import { engine, entryOf } from './equal.js'
 import { fillLists } from './window.js'
-
-/**
- * Equal compares two values as sameValue does: arrays and object literals by
- * their entries, and everything else by identity. An object literal that sets
- * the property named never equals only itself.
- */
-export type Equal = (a: unknown, b: unknown, never: string) => boolean
-
-/**
- * engine holds the comparison the runtime provides, if it has one. QuickJS's
- * takes about a tenth of the time sameValue does.
- */
-const engine: { equal?: Equal } = {}
-
-/** compareWith has every layout compare elements with equal. */
-export function compareWith(equal: Equal): void {
-  engine.equal = equal
-}
 
 /** Mark is where a layout's logs ended: places, nodes, extras and elements. */
 type Mark = [number, number, number, number]
@@ -118,15 +101,7 @@ export class Layout {
 
   /** add records a node. */
   add(node: Node): void {
-    // Steam id is Node's only bigint. Convert it once instead of calling a
-    // replacer for every property of every node and its nested styles. The
-    // value is unknown to JSON.stringify, since scriptc stringifies unknown
-    // but not Node's full record type.
-    const value: unknown =
-      node.steamId === undefined
-        ? node
-        : { ...node, steamId: String(node.steamId) }
-    const entry = { node, encoded: JSON.stringify(value) }
+    const entry = entryOf(node)
     this.part.nodes.set(node.id!, entry)
     this.part.delta!.added.push(node.id!)
     this.nodesLog.push(entry)

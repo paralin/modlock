@@ -31,6 +31,8 @@ const rows = {
   'equal numbers': [1, 1, true],
   'an integer and the same float': [2, 1.5 + 0.5, true],
   'numbers': [1, 2, false],
+  'not a number twice': [{ x: NaN }, { x: NaN }, true],
+  'zero and minus zero': [0, -0, true],
   'a number and its text': [1, '1', false],
   'equal text': ['ab', 'a' + 'b', true],
   'big integers': [5n, 5n, true],

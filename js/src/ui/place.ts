@@ -241,7 +241,7 @@ function template(row: Child): Node[] {
   // Lay the row out alone, then rename its root.
   const own = new Layout(undefined, {
     parts: new Map(),
-    root: { node: {}, encoded: '' },
+    root: { node: {} },
     next: 0,
   })
   const top = place(own, row, '')
