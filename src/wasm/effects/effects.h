@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -25,8 +26,10 @@ class GameServices;
 // no hooks and is not one of the game's modules.
 class Effects final : public EffectsCalls {
  public:
-  // services, engine and players outlive the effects.
-  Effects(GameServices& services, EngineHost* engine, Roster& players);
+  // services, engine and players outlive the effects, and mod names the mod
+  // whose calls they answer.
+  Effects(GameServices& services, EngineHost* engine, Roster& players,
+          std::function<std::string()> mod);
 
   Effects(const Effects&) = delete;
   Effects& operator=(const Effects&) = delete;
@@ -117,6 +120,7 @@ class Effects final : public EffectsCalls {
   // engine_ outlives the effects; the host owns it.
   EngineHost* engine_;
   Roster& players_;
+  std::function<std::string()> mod_;
   // unavailable_ is the reason the last trace was unavailable, empty once a
   // trace runs again, so each new reason logs once.
   std::string unavailable_;

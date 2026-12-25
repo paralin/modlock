@@ -1621,7 +1621,13 @@ func (p Player) StartingSouls(souls int32) error {
 }
 
 // ResetHero rebuilds the player's hero as it first spawned, without items,
-// ability upgrades, levels or ability points, holding souls.
+// ability upgrades, levels or ability points, holding souls. The game does
+// not count its starting gold, citadel_player_starting_gold, toward a level.
+// When souls is at least the starting gold, the hero gets the level of a
+// stock hero with that net worth. When it is less, souls count in full, and
+// the hero's net worth reads souls plus the starting gold. The game pays a
+// new hero its starting gold after the hero's first frame, on top of a reset
+// made in that frame, so reset a new hero only once it holds the gold.
 func (p Player) ResetHero(souls int32) error {
 	return invoke("ResetHero", &playerspb.ResetHeroRequest{Player: p.Slot(), Souls: souls}, nil)
 }

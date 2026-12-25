@@ -271,6 +271,7 @@ add_library(modlock_sdk SHARED
   src/wasm/plugin/stand_in_calls.cc
   src/wasm/plugin/worker.cc
   src/wasm/console_lines.cc
+  src/wasm/console_queue.cc
   src/wasm/entity_rules.cc
   src/wasm/game/game_services.cc
   src/wasm/game/game_services_input.cc
@@ -658,6 +659,7 @@ if(BUILD_TESTING)
     tests/camera/camera_path_test.cc
     tests/gameinterop/combat/combat_events_test.cc
     tests/wasm/console_lines_test.cc
+    tests/wasm/console_queue_test.cc
     tests/gameinterop/server/console_variables_test.cc
     tests/gameinterop/server/engine_server_test.cc
     tests/wasm/entity_rules_test.cc
@@ -734,6 +736,7 @@ if(BUILD_TESTING)
     tests/render/world_text_game_factory_test.cc
     src/wasm/combat/combat_queue.cc
     src/wasm/console_lines.cc
+    src/wasm/console_queue.cc
     src/wasm/definitions/definition_changes.cc
     src/wasm/definitions/definition_entries.cc
     src/wasm/definitions/definition_paths.cc

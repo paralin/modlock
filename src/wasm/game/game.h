@@ -47,6 +47,7 @@
 #include "modlock/render/world_text_game_factory.h"
 #include "wasm/camera/camera.h"
 #include "wasm/combat/projectiles.h"
+#include "wasm/console_queue.h"
 #include "wasm/controllers/controller_table.h"
 #include "wasm/effects/cues.h"
 #include "wasm/effects/effects.h"
@@ -89,12 +90,15 @@ class GameServices {
   // Server returns the engine server, for console commands and the clock.
   std::expected<const gameinterop::EngineServer*, std::string> Server();
 
-  // ServerCommand runs one console command line. A line that sets a variable
-  // may set a development-only or cheat-protected one. A cheat command runs
-  // with sv_cheats off, and players can then no longer run it themselves. Until
-  // the engine starts its first world the console is not ready, so commands
-  // wait and run in order when WorldStarting reports it.
-  std::expected<void, std::string> ServerCommand(std::string command);
+  // ServerCommand runs one console command line for the mod named mod. A line
+  // that sets a variable may set a development-only or cheat-protected one. A
+  // cheat command runs with sv_cheats off, and players can then no longer run
+  // it themselves. Until the engine starts its first world the console is not
+  // ready, so commands wait and run in order when WorldStarting reports it.
+  std::expected<void, std::string> ServerCommand(std::string mod, std::string command);
+
+  // OnCommanded has report hear each line of a mod just before it runs.
+  void OnCommanded(ConsoleQueue::Report report) { console_.Listen(std::move(report)); }
 
   // Report logs why the host could not do part of what a mod asked, such as a
   // hook the game lacks, under source. The mods share one budget for these
@@ -298,6 +302,9 @@ class GameServices {
   std::optional<movement::MovementCommand> Command(const void* pawn);
 
  private:
+  // OpenConsole returns how to run a mod's line on the server console.
+  std::expected<ConsoleQueue::Run, std::string> OpenConsole();
+
   friend class Game;
 
   // reports_ bounds what Report logs.
@@ -478,9 +485,8 @@ class GameServices {
   std::map<const void*, Folded> commands_;
   uint32_t ground_ = gameinterop::MovementHook::kNoGround;
   bool world_ready_ = false;
-  // pending_commands_ wait for the engine's first world; started_ marks it.
-  std::vector<std::string> pending_commands_;
-  bool started_ = false;
+  // console_ keeps the mods' lines until the engine starts its first world.
+  ConsoleQueue console_{[this] { return OpenConsole(); }};
   ControllerTable controllers_;
 };
 
@@ -674,7 +680,7 @@ class Game {
   wasm::Voice voice_{services_, players_};
   wasm::Cues cues_{services_, engine_};
   // effects_ keeps no state, so it is not one of the modules.
-  Effects effects_{services_, engine_, players_};
+  Effects effects_{services_, engine_, players_, [this] { return Mod(); }};
   std::array<Module*, 16> modules_{
       &players_,  &world_,    &match_, &apart_,       &fields_,   &modifiers_, &heroes_, &camera_,
       &movement_, &stepping_, &input_, &projectiles_, &restores_, &seating_,   &voice_,  &cues_};

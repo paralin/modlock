@@ -101,17 +101,8 @@ func (w *World) Answer(manifest *wasm.Manifest, call *wasm.Call) *wasm.Reply {
 	slug := manifest.GetSlug()
 	mod := w.mods[slug]
 	if mod == nil {
-		mod = &modWorld{index: w.index, addon: contentAddon(manifest), placed: map[uint32]placedKind{}}
+		mod = &modWorld{index: w.index, addon: manifest.AddonName(), placed: map[uint32]placedKind{}}
 		w.mods[slug] = mod
 	}
 	return handle(mod, call)
-}
-
-// contentAddon is the mod's content addon, which {addon} expands to: the
-// manifest's own name, or slug-version when it names none.
-func contentAddon(manifest *wasm.Manifest) string {
-	if addon := manifest.GetContentAddon(); addon != "" {
-		return addon
-	}
-	return manifest.GetSlug() + "-" + manifest.GetVersion()
 }

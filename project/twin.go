@@ -10,7 +10,6 @@ import (
 	"github.com/paralin/modlock/internal/runtimes"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/pkg/errors"
-	"github.com/tetratelabs/wazero"
 )
 
 // twinFrames is how many frames, five seconds of the frame clock, the twin
@@ -37,12 +36,12 @@ func (p *Project) checkTwin(ctx context.Context, output io.Writer, module, bundl
 	if err != nil {
 		return errors.Wrap(err, "the check against QuickJS cannot run")
 	}
-	var cache wazero.CompilationCache
+	compiled := ""
 	if dir, err := os.UserCacheDir(); err == nil {
-		if cache, err = wazero.NewCompilationCacheWithDir(filepath.Join(dir, "modlock", "compiled")); err == nil {
-			defer cache.Close(ctx)
-		}
+		compiled = filepath.Join(dir, "modlock", "compiled")
 	}
+	cache := sandbox.CompilationCache(compiled)
+	defer cache.Close(ctx)
 
 	// Play both builds the same session.
 	twin, err := sandbox.NewTwin(ctx, reference, module, nil, cache)
