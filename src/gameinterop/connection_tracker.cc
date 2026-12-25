@@ -447,10 +447,9 @@ std::expected<ConnectionTracker, std::string> ConnectionTracker::Install(
   // it does not resolve tracks connections without them.
   std::optional<VtableSlotHook> connected;
   if (const auto slot = ResolveVirtualSlot("game-clients.on-connected"); slot) {
-    if (auto hook =
-            VtableSlotHook::Install(clients, *slot, reinterpret_cast<void*>(&ConnectedThunk));
+    if (auto hook = VtableSlotHook::Install(clients, *slot, reinterpret_cast<void*>(&ConnectedThunk),
+                                            &g_connected_original);
         hook) {
-      g_connected_original.store(hook->Original(), std::memory_order_release);
       connected = std::move(*hook);
     } else {
       std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", hook.error().c_str());
@@ -459,16 +458,16 @@ std::expected<ConnectionTracker, std::string> ConnectionTracker::Install(
     std::fprintf(stderr, "[modlock] client addresses unavailable: %s\n", slot.error().c_str());
   }
   MODLOCK_TRY(put_in_server, VtableSlotHook::Install(clients, *put_in_server_slot,
-                                                     reinterpret_cast<void*>(&PutInServerThunk)));
+                                                     reinterpret_cast<void*>(&PutInServerThunk),
+                                                     &g_put_in_server_original));
   MODLOCK_TRY(fully_connect, VtableSlotHook::Install(clients, *fully_connect_slot,
-                                                     reinterpret_cast<void*>(&FullyConnectThunk)));
+                                                     reinterpret_cast<void*>(&FullyConnectThunk),
+                                                     &g_fully_connect_original));
   MODLOCK_TRY(disconnect, VtableSlotHook::Install(clients, *disconnect_slot,
-                                                  reinterpret_cast<void*>(&DisconnectThunk)));
+                                                  reinterpret_cast<void*>(&DisconnectThunk),
+                                                  &g_disconnect_original));
 
-  // Publish the originals and the sink to the thunks.
-  g_put_in_server_original.store(put_in_server->Original(), std::memory_order_release);
-  g_fully_connect_original.store(fully_connect->Original(), std::memory_order_release);
-  g_disconnect_original.store(disconnect->Original(), std::memory_order_release);
+  // Publish the sink to the thunks.
   std::atomic_store_explicit(&g_event_sink, sink, std::memory_order_release);
   return ConnectionTracker(std::move(connected), std::move(*put_in_server),
                            std::move(*fully_connect), std::move(*disconnect), std::move(sink));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <optional>
@@ -29,7 +30,7 @@ constexpr std::array<std::string_view, 10> kPlayerChatAudiences{
     "Cstrike_Chat_T_Loc",   "Cstrike_Chat_Spec"};
 
 #if defined(_WIN32)
-PostEventFn g_original = nullptr;
+std::atomic<void*> g_original = nullptr;
 void* g_messages = nullptr;
 // g_serialize_slot is INetworkMessages::SerializeAbstract's resolved index.
 size_t g_serialize_slot = 0;
@@ -74,8 +75,8 @@ void PostThunk(void* self, int32_t split_screen, bool local_only, int32_t client
   // consume temporary storage; command handling happens after forwarding chat.
   const auto chat =
       g_handler && GetCurrentThreadId() == g_thread ? ReadChat(serializer, message) : std::nullopt;
-  g_original(self, split_screen, local_only, clients, recipients, serializer, message, size,
-             buffer);
+  reinterpret_cast<PostEventFn>(g_original.load(std::memory_order_acquire))(
+      self, split_screen, local_only, clients, recipients, serializer, message, size, buffer);
   if (!chat) {
     return;
   }
@@ -146,11 +147,10 @@ std::expected<NativeChatHook, std::string> NativeChatHook::Install(Handler handl
   // Hook the post slot.
   auto impl = std::make_unique<Impl>();
   impl->handler = std::move(handler);
-  MODLOCK_TRY(hook,
-              VtableSlotHook::Install(events, *post_slot, reinterpret_cast<void*>(&PostThunk)));
+  MODLOCK_TRY(hook, VtableSlotHook::Install(events, *post_slot,
+                                            reinterpret_cast<void*>(&PostThunk), &g_original));
 
   // Keep what the thunk needs.
-  g_original = reinterpret_cast<PostEventFn>(hook->Original());
   g_messages = *messages;
   g_serialize_slot = *serialize_slot;
   impl->owner.emplace(std::move(*hook), &ClearThunkState);

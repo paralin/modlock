@@ -10,12 +10,14 @@
 
 namespace modlock::gameinterop {
 
-// OwnShotGuard keeps a hero that holds friendly fire from shooting itself. The
-// game keeps a bullet off its shooter by skipping the shooter's whole team, and
-// friendly fire lifts that skip, so a bullet can stop at the shooter's own
-// head. The guard names the shooter as the entity such a bullet ignores. Every
-// other bullet stays as the game made it. Install on the engine thread and
-// retain until the engine stops; only one guard may be installed.
+// OwnShotGuard decides which layers a hero's shot skips. The game keeps a
+// bullet off its shooter by skipping the shooter's whole team. Friendly fire
+// lifts that skip, but the state can be gone at the moment a hero fires, so the
+// guard also lifts it for every hero in free-for-all. A bullet without the skip
+// can stop at the shooter's own head, so the guard names the shooter as the
+// entity it ignores. Every other bullet stays as the game made it. Install on
+// the engine thread and retain until the engine stops; only one guard may be
+// installed.
 class OwnShotGuard {
  public:
   static std::expected<OwnShotGuard, std::string> Install(const ModuleImage& server);
@@ -29,10 +31,12 @@ class OwnShotGuard {
   std::unique_ptr<Impl> impl_;
 };
 
-// IgnoreShooter makes bullet ignore the shooter that shot names, when the game
-// lifted the team skip for friendly fire. excluded is the layers the game is
-// about to have the bullet skip. A bullet that already ignores an entity, one
-// that seeks allies and one that skips no team by design are left alone.
-MODLOCK_API void IgnoreShooter(void* bullet, const void* shot, uint64_t excluded);
+// SkippedLayers returns the layers bullet skips, given the ones the game is
+// about to store. It lifts the team skip when free_for_all says the shooter is
+// a hero in free-for-all. With no team skipped, it makes bullet ignore the
+// shooter that shot names. A bullet that already ignores an entity keeps it,
+// and one that seeks allies or skips no team by design is left alone.
+MODLOCK_API uint64_t SkippedLayers(void* bullet, const void* shot, uint64_t excluded,
+                                   bool free_for_all);
 
 }  // namespace modlock::gameinterop

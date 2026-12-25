@@ -147,6 +147,15 @@ signatures {
   shape: "solo bot match test before the human hero comparison in the bot hero think"
 }
 
+# The TEST AL,AL after the solo bot match check at the end of the call that
+# gives a player a hero, which then clears each bot on that hero.
+signatures {
+  id: "bot.selected-hero-check"
+  modules: GAME_MODULE_SERVER
+  pattern: "84 C0 0F 84 ?? ?? ?? ?? 49 8B 04 24 49 8B CC FF 90 ?? ?? ?? ?? 84 C0 0F 85 ?? ?? ?? ?? 48 8D 8D"
+  shape: "solo bot match test before the walk over the bots in SelectHeroInternal"
+}
+
 # The store of the team layers a new bullet skips, which holds none when its
 # shooter has friendly fire. RDI is the bullet, R14 the shot and RCX the layers.
 signatures {
@@ -664,6 +673,49 @@ signatures {
   shape: "void BuildAbilityQueryFilter(int team, CBaseEntity* caster, uint32 target_types, void*, CTraceFilter* filter); filter+8 includes and +0x10 excludes collision layers"
 }
 
+# An ability's area query, from the store of its arguments to the query it
+# builds. At +0xf4 RBX is the ability, EBP the team and EAX the target types,
+# and [RSP+0x100] is the entity to ignore. The pattern covers each place those
+# are set and read, so a build that moves one of them does not match.
+signatures {
+  id: "team.ability-query-ignored"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B D9 0F 29 70 E8 48 8D 0D ?? ?? ?? ?? 0F 28 F3 49 8B F0 8B EA E8 ?? ?? ?? ?? 0F 57 C9 0F 2F C1 0F 86 B3 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8D 3D ?? ?? ?? ?? 48 8B D7 48 8D 8C 24 E0 00 00 00 4C 8B 40 58 4D 85 C0 48 C7 84 24 E0 00 00 00 00 00 00 00 49 0F 45 D0 FF 15 ?? ?? ?? ?? 48 8B 94 24 E0 00 00 00 48 85 D2 74 24 80 3A 00 74 1F 48 8B 83 20 03 00 00 4C 8B 40 10 4D 85 C0 49 0F 45 F8 48 8B CF E8 ?? ?? ?? ?? 48 85 C0 74 33 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? F3 0F 11 44 24 30 45 33 C9 C6 44 24 28 00 41 B8 FF 00 00 00 0F 28 CE C7 44 24 20 00 00 00 00 48 8B CE E8 ?? ?? ?? ?? 48 83 BC 24 E0 00 00 00 00 74 0E 48 8D 8C 24 E0 00 00 00 FF 15 ?? ?? ?? ?? 48 8B 03 48 8B CB FF 90 60 0A 00 00 48 8B 13 48 8B CB 8B F8 FF 92 58 0A 00 00 48 8B 0D ?? ?? ?? ?? 8B D0 80 79 58 00 0F 84 CF 00 00 00 80 3D ?? ?? ?? ?? 00 75 0D 48 8B 0D ?? ?? ?? ?? 80 79 58 00 74 0E C6 05 ?? ?? ?? ?? 01 C6 05 ?? ?? ?? ?? 00 8B 84 24 10 01 00 00 4C 8D 8C 24 88 00 00 00 48 8B 0D ?? ?? ?? ?? 0F 57 C0 89 44 24 5C 0F 28 D6 48 8B 84 24 00 01 00 00 F3 0F 7F 44 24 68 48 89 44 24 60 0F 10 4C 24 60 8B 84 24 18 01 00 00 89 54 24 54 48 8B D6 89 44 24 28 48 8B 84 24 08 01 00 00 0F 11 8C 24 98 00 00 00 89 6C 24 50 89 7C 24 58"
+  shape: "body of void QueryTargets(CBaseEntity* ability, int team, const Vector* origin, float radius, CBaseEntity* ignored, out, flags, max)"
+}
+
+# An aura's search for targets, from the store of its arguments to the query.
+# At +0xb3 RBX is the aura, RAX its carrier and EDI the target types, and R9 is
+# the entity to ignore, zeroed by the xor at +0xb0. The call at +0x47 returns
+# the aura's ability.
+signatures {
+  id: "team.aura-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B EA 48 8B D9 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 4C 8B 03 48 8B CB 4C 8B F0 41 FF 90 90 03 00 00 4C 8B 03 48 8B CB 0F 28 F0 41 FF 90 E0 03 00 00 48 8B 4B 10 44 8B F8 8B B1 DC 07 00 00 85 F6 75 27 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 74 18 48 8B CB E8 ?? ?? ?? ?? 48 8B C8 48 8B 10 FF 92 60 0A 00 00 8B F0 EB 02 33 F6 48 8B 43 10 8B B8 D8 07 00 00 85 FF 75 27 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 74 18 48 8B CB E8 ?? ?? ?? ?? 48 8B C8 48 8B 10 FF 92 58 0A 00 00 8B F8 EB 02 33 FF 48 8B CB E8 ?? ?? ?? ?? C7 44 24 48 FF FF FF 7F 45 33 C9 48 C7 44 24 40 00 00 00 00 0F 28 D6 44 89 7C 24 38 49 8B D6 0F B6 88 48 03 00 00 89 74 24 30 89 7C 24 28 48 89 6C 24 20 E8 ?? ?? ?? ??"
+  shape: "body of void CModifierAura::FindTargets(out); queries around the carrier for the carrier's team"
+}
+
+signatures {
+  id: "team.aura-targets"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 30 48 85 F6 74 ?? 48 39 BE ?? ?? ?? ?? 74 ?? 48 8B 03 48 8B D6 48 8B CB FF 90 98 03 00 00 84 C0 75 ?? 41 B1 01"
+  shape: "inside the update every aura shares; asks aura RBX whether to leave out RSI, a target its search found"
+}
+
+signatures {
+  id: "team.aura-types"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 20 48 8B 41 10 48 8B D9 8B 80 D8 07 00 00 85 C0 75 ?? E8 ?? ?? ?? ?? 48 85 C0"
+  shape: "uint32 AuraSearchTypes(CCitadelModifierAura* aura); m_iAuraSearchType, else the target types of its ability, which the call returns"
+}
+
+signatures {
+  id: "team.check-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 45 8B F1 41 8B F0 48 8B DA 48 8B F9 48 85 C9 0F 84 ?? ?? ?? ?? 48 85 D2 0F 84"
+  shape: "uint32 CheckTarget(CBaseEntity* caster, CBaseEntity* target, uint32 target_types, uint32 flags); 0 valid, else the reason; classifies target for the caster's team"
+}
+
 signatures {
   id: "team.classify-target"
   modules: GAME_MODULE_SERVER
@@ -676,6 +728,166 @@ signatures {
   modules: GAME_MODULE_SERVER
   pattern: "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B F9 44 0F B6 F2 33 C9 E8 ?? ?? ?? ?? 48 BD 00 00 00 00 0C 00 00 00"
   shape: "void SetTeamCollision(CBaseEntity*, bool keep_own_team); false skips the entity's own team layer"
+}
+
+# Where a hook asks whether the entity it touched is its thrower's friend. It
+# passes through a friend that is a trooper or a hero nearby.
+signatures {
+  id: "team.hook-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B 06 49 8B D7 49 8B CE FF 90 ?? ?? ?? ?? 49 8B 16 49 8B CE 44 0F B6 E0 FF 92 ?? ?? ?? ?? 83 F8 04 0F 85 ?? ?? ?? ?? 45 84 E4 0F 85"
+  shape: "asks touched R14 whether ability R15 is its friend; the answer in AL at +0xf goes to R12B"
+}
+
+# Where a hooked hero's modifier decides whether its caster is a friend. A friend
+# takes no damage from the pull.
+signatures {
+  id: "team.hook-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "8B 4E 38 83 F9 FF 74 ?? 4C 8B 05 ?? ?? ?? ?? 4D 85 C0 74 ?? 83 F9 FE 74 ?? 8B C1 25 FF 7F 00 00 8B D0 48 C1 E8 09 4D 8B 0C C0 4D 85 C9 74 ?? 81 E2 FF 01 00 00 48 6B C2 70 49 03 C1 74 ?? 39 48 10 48 0F 45 C7 EB ?? 48 8B C7 48 85 C0 74 ?? 48 8B 00 48 8B D8 48 85 C0 74 ?? 48 8B 40 10 8B 48 30 C1 E9 04 F6 C1 01 74 ?? 48 8B DF 0F B6 9B 48 03 00 00 48 8B CE E8 ?? ?? ?? ?? 48 8B CE 3A 98 48 03 00 00 0F 94 C0 88 86 85 01 00 00"
+  shape: "loads caster RBX from modifier RSI; at +0x7e cmp bl, [RAX+m_iTeamNum], where BL is the caster's team and RAX the hero it is on; modifier+0x185 keeps whether they match"
+}
+
+# Where a hooked hero's modifier sets the states of the pull, which differ for a
+# friend.
+signatures {
+  id: "team.hook-states"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 06 48 8B CD 48 8B 98 50 03 00 00 E8 ?? ?? ?? ?? 48 8B D0 48 8B CE FF D3 48 8B 5C 24 ?? 84 C0 75 ?? 81 0F 00 00 00 80"
+  shape: "at +0x12 RAX is the hooked hero and RSI the caster; the call asks the caster whether that hero is a friend and picks the hero's states from the answer"
+}
+
+# Where a lunge names the collision layers its trace visits and skips.
+signatures {
+  id: "team.lunge-layers"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 88 48 03 00 00 E8 ?? ?? ?? ?? 0F 10 45 78 48 BA 00 00 00 00 04 00 00 00 4D 8B CD 4D 8B C4 48 8B 48 18 48 B8 00 00 00 00 00 01 00 00 48 09 45 F8 48 0B CA 48 09 4D 08"
+  shape: "RBX = the collision layers of every team hostile to the caster's, already in the filter; RCX = the layer of the caster's team. At +0x2e or [filter visits], rax; or rcx, rdx; or [filter skips], rcx. RSI is the ability"
+}
+
+# Where a ground strike names the collision layers its trace visits.
+signatures {
+  id: "team.strike-layers"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B CE 48 89 45 68 E8 ?? ?? ?? ?? 0F B6 88 48 03 00 00 E8 ?? ?? ?? ?? 48 8B D8 49 8B CE 48 83 CB 02 E8 ?? ?? ?? ?? 0F B6 4D C9 48 8B F8 33 C0 48 C7 45 B0 FF FF FF FF 80 E1 C9 48 89 45 A0 80 C9 49"
+  shape: "RBX = the collision layers of every team hostile to the caster's; at +0x1b mov rcx, r14, the ability; the layers go to the trace's filter"
+}
+
+# The comparison that ends a melee hit on a teammate without damage. AL is the
+# attacker's team, RDI the attacking hero and RSI the target.
+signatures {
+  id: "team.melee-compare"
+  modules: GAME_MODULE_SERVER
+  pattern: "38 86 48 03 00 00 0F 84 ?? ?? ?? ?? F2 0F 10 05"
+  shape: "cmp [target+m_iTeamNum], al; je to the return of no damage"
+}
+
+# The comparison that keeps a sticky bomb's blast off its caster's team. The
+# bomb's modifier is R14 and names its caster at +0x38.
+signatures {
+  id: "team.sticky-bomb-compare"
+  modules: GAME_MODULE_SERVER
+  pattern: "41 8B 4E 38 83 F9 FF 74 ?? 4D 85 C0 74 ?? 83 F9 FE 74 ?? 8B C1 25 FF 7F 00 00 8B D0 48 C1 E8 09 4D 8B 0C C0 4D 85 C9 74 ?? 81 E2 FF 01 00 00 48 6B C2 70 49 03 C1 74 ?? 39 48 10 48 0F 45 C6 EB ?? 48 8B C6 48 85 C0 74 ?? 48 8B 00 48 8B D0 48 85 C0 74 ?? 48 8B 40 10 8B 48 30 C1 E9 04 F6 C1 01 74 ?? 48 8B D6 0F B6 82 48 03 00 00 38 87 48 03 00 00 0F 84"
+  shape: "loads caster RDX from the modifier; at +0x6d cmp [target RDI+m_iTeamNum], al, the caster's team; je skips the target"
+}
+
+# An uppercut compares teams in four places. This one leaves the caster's team
+# out while an enemy is in reach.
+signatures {
+  id: "team.uppercut-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 4D 67 0F B6 9F 48 03 00 00 E8 ?? ?? ?? ?? 3A 98 48 03 00 00 75 ?? 45 84 FF 0F 85"
+  shape: "loads the caster of ability RCX in RAX; at +0x10 cmp bl, [RAX+m_iTeamNum], where BL is target RDI's team"
+}
+
+# This one skips the damage.
+signatures {
+  id: "team.uppercut-damage"
+  modules: GAME_MODULE_SERVER
+  pattern: "4D 8B F0 48 8B F2 48 8B F9 E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 00 48 8B CB FF 90 38 05 00 00 84 C0 0F 84 ?? ?? ?? ?? 48 8B 03 48 8B CB FF 90 D8 0C 00 00 84 C0 0F 85 ?? ?? ?? ?? 0F B6 83 48 03 00 00 4C 89 A4 24 ?? ?? ?? ?? 4C 89 BC 24 ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? 0F 29 BC 24 ?? ?? ?? ?? 44 0F 29 84 24 ?? ?? ?? ?? 44 0F 29 8C 24 ?? ?? ?? ?? 45 0F 57 C9 44 0F 29 94 24 ?? ?? ?? ?? 45 0F 57 D2 44 0F 29 9C 24 ?? ?? ?? ?? 44 0F 29 A4 24 ?? ?? ?? ?? 44 0F 29 AC 24 ?? ?? ?? ?? 44 0F 29 B4 24 ?? ?? ?? ?? 38 86 48 03 00 00 74 ??"
+  shape: "caster RBX, target RSI; at +0xb0 cmp [RSI+m_iTeamNum], al, the caster's team; je skips the damage"
+}
+
+# This one picks the toss.
+signatures {
+  id: "team.uppercut-toss"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9E 48 03 00 00 48 8B CF E8 ?? ?? ?? ?? 3A 98 48 03 00 00 74 ?? 48 8D 8F 60 1A 00 00 E8 ?? ?? ?? ?? 48 8D 8F 00 19 00 00 44 0F 28 D8"
+  shape: "loads the caster of ability RDI in RAX; at +0xf cmp bl, [RAX+m_iTeamNum], where BL is target RSI's team; je keeps the toss a friend gets"
+}
+
+# This one picks who is slowed on landing.
+signatures {
+  id: "team.uppercut-landing"
+  modules: GAME_MODULE_SERVER
+  pattern: "E8 ?? ?? ?? ?? 8B 56 38 4C 8B D0 48 8B 08 4C 8B 99 50 03 00 00 83 FA FF 74 ?? 4C 8B 05 ?? ?? ?? ?? 4D 85 C0 74 ?? 83 FA FE 74 ?? 8B CA 81 E1 FF 7F 00 00 8B C1 48 C1 E8 09 4D 8B 0C C0 4D 85 C9 74 ?? 81 E1 FF 01 00 00 48 6B C1 70 49 03 C1 74 ?? 39 50 10 48 0F 45 C7 EB ?? 48 8B C7 48 85 C0 74 ?? 48 8B 00 48 8B D0 48 85 C0 74 ?? 48 8B 40 10 8B 48 30 C1 E9 04 F6 C1 01 74 ?? 48 8B D7 49 8B CA 41 FF D3 84 C0 0F 85 ?? ?? ?? ?? 41 B0 08"
+  shape: "R10 = the hero modifier RSI is on, RDX = its caster; at +0x7f mov rcx, r10; call r11, which asks the hero whether its caster is a friend; a friend gets no debuff"
+}
+
+# This one leaves out a hero the blast of the landing has hurt already.
+signatures {
+  id: "team.uppercut-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 4E 10 48 8D 95 40 02 00 00 48 81 C1 98 08 00 00 E8 ?? ?? ?? ?? 45 33 C0 49 8B CE 8B 10 E8 ?? ?? ?? ?? 48 85 C0 0F 85 ?? ?? ?? ?? 48 8D 4D 70 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 8B 4C 24 ?? 4C 8D 4D 80 F2 0F 10 44 24 ?? 48 8D 55 70 F3 0F 10 96 5C 01 00 00 89 4D 88 48 8B C8 F2 0F 11 45 80 48 89 7C 24 ?? E8 ?? ?? ?? ?? 48 8D 4D 00 E8 ?? ?? ?? ?? 4C 8D 45 00 49 8B CE 48 8D 55 70 E8 ?? ?? ?? ?? 48 8D 4D 00 E8 ?? ?? ?? ?? F3 0F 2C C0 49 8B CE 03 D8 89 9D 38 02 00 00 E8 ?? ?? ?? ?? 8B 56 38"
+  shape: "asks whether target R14 carries the modifier that keeps it from the blast; at +0x24 test rax, rax; jne skips the target; RSI is the modifier of the uppercut"
+}
+
+# Where a beam drops its caster's team from the list of what its trace hit. R15
+# is the hit's offset in the list, and a hit has its entity at +8.
+signatures {
+  id: "team.ice-beam-hits"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B B5 50 07 00 00 4A 8B 4C 3E 08 48 8B 01 FF 90 08 02 00 00 83 F8 19 74 ?? 4A 8B 44 3E 08 49 8B CD 0F B6 B0 48 03 00 00 E8 ?? ?? ?? ?? 40 3A B0 48 03 00 00 75 ??"
+  shape: "loads hit entity [[RBP+0x750]+R15+8]; at +0x2e cmp sil, [RAX+m_iTeamNum], where SIL is that entity's team and RAX the caster; a match drops the hit"
+}
+
+# The same comparison for a flamethrower's trace.
+signatures {
+  id: "team.flame-hits"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 47 08 48 8B 8D 18 01 00 00 0F B6 98 48 03 00 00 48 8B 09 E8 ?? ?? ?? ?? 3A 98 48 03 00 00 48 8B 9D 18 01 00 00 0F 84 ?? ?? ?? ??"
+  shape: "loads hit entity [RDI+8]; at +0x1a cmp bl, [RAX+m_iTeamNum], where BL is that entity's team and RAX the caster; a match drops the hit"
+}
+
+# Where a bouncing bomb has touched somebody. RDI is the touch, which has the
+# entity at +0x20.
+signatures {
+  id: "team.bomb-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 47 20 48 8D 8E ?? ?? ?? ?? 0F B6 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84"
+  shape: "at +0x17 cmp bl, [RAX+m_iTeamNum], where BL is the team of the entity the bomb touched and RAX the caster; a match takes no damage"
+}
+
+# Where the same bomb's explosion goes through whom its search found.
+signatures {
+  id: "team.bomb-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9F ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 74 ?? 49 3B FD 74"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
+}
+
+# Where a luggage cart has run into a hero.
+signatures {
+  id: "team.cart-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9B ?? ?? ?? ?? 4D 8D A6 ?? ?? ?? ?? 49 8B CC 0F 29 B4 24 ?? ?? ?? ?? E8 ?? ?? ?? ?? 4D 8B 6F 20 3A 98 ?? ?? ?? ?? 0F 84"
+  shape: "at +0x22 cmp bl, [RAX+m_iTeamNum], where BL is the team of the hero R13 and RAX the caster; a match takes no damage"
+}
+
+# Whom a time wall leaves out of its effect.
+signatures {
+  id: "team.time-wall-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 00 48 8B D0 48 85 C0 74 ?? 48 8B 40 10 8B 48 30 C1 E9 04 F6 C1 01 74 ?? EB ?? 49 8B D0 4C 8B C2 48 85 DB 74 ?? 4D 85 C0 74 ?? 41 0F B6 80 48 03 00 00 38 83 48 03 00 00 74"
+  shape: "loads caster R8 from the modifier; at +0x34 cmp [target RBX+m_iTeamNum], al, the caster's team; a match leaves the target out"
+}
+
+# Where a dash names the collision layers its trace visits.
+signatures {
+  id: "team.dash-layers"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 88 48 03 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 49 8B CF 48 8B D8 E8 ?? ?? ?? ?? 0F B6 4C 24 79 48 8B F8 80 E1 C9 C7 44 24 72 00 00 FF FF 80 C9 49 66 C7 44 24 76 00 0F 48 8D 05 ?? ?? ?? ?? 88 4C 24 79 48 89 44 24 40 0F 57 C0 48 B8 00 00 00 00 00 20 00 00 66 0F 7F 44 24 50 48 0B D8 C6 44 24 78 03"
+  shape: "RBX = the collision layers of every team hostile to the caster's. At +0x5f or rbx, rax adds one more layer. R15 is the ability"
 }
 
 signatures {

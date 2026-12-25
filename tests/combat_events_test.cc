@@ -7,9 +7,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <span>
 #include <string>
@@ -417,6 +420,139 @@ TEST(ProcessDamageContact, ReadsTheWholeHitAndPreservesSuppressionPriority) {
   EXPECT_EQ(calls, 1);
   EXPECT_EQ(info.amount, 200);
   EXPECT_NE(info.flags & 1, 0);
+}
+
+// Fight stands in for the game's damage pass: it sends a hit through the
+// contact, takes the health the descriptor then allows, and decodes the result
+// a handler would hear. Like the game, it fills the result of a suppressed hit
+// with the health the hit would have cost.
+class Fight {
+ public:
+  using Suppress = std::function<bool(const modlock::gameinterop::DamageContactEvent&)>;
+
+  // Hit deals amount and returns what the hook reads of it.
+  modlock::gameinterop::DamageTakenEvent Hit(
+      float amount, const Suppress& suppress = {},
+      const modlock::gameinterop::AdjustDamage& adjust = {}) {
+    // Describe the hit, and let the handlers rule it.
+    info_ = {.amount = amount};
+    if (suppress || adjust) {
+      EXPECT_TRUE(ProcessDamageContact(&payload_, kContact, Reader(), Writer(), suppress, adjust));
+    }
+
+    // Report the cost, and take it only when the descriptor lets health change.
+    result_ = {.lost = std::min(health, static_cast<int32_t>(info_.amount)),
+               .before = health,
+               .dealt = static_cast<int32_t>(info_.amount)};
+    if ((info_.flags & 1) == 0) {
+      health -= result_.lost;
+    }
+    const auto event = DecodeDamageTaken(&payload_, kResult, Reader());
+    EXPECT_TRUE(event) << event.error();
+    return event.value_or(modlock::gameinterop::DamageTakenEvent{});
+  }
+
+  // health is what the victim has left.
+  int32_t health = 100;
+
+ private:
+  struct Info {
+    uint32_t attacker = 11;
+    uint32_t ability = 23;
+    uint64_t flags = 0;
+    float amount = 0;
+  };
+
+  struct Result {
+    int32_t lost = 0, before = 0, dealt = 0;
+  };
+
+  struct Payload {
+    uint32_t victim = 12, attacker = 11;
+    Info* info;
+    Result* result;
+  };
+
+  static constexpr modlock::gameinterop::DamageContactOffsets kContact{
+      .attacker = offsetof(Info, attacker),
+      .flags = offsetof(Info, flags),
+      .amount = offsetof(Info, amount),
+      .ability = offsetof(Info, ability)};
+  static constexpr DamageResultOffsets kResult{.health_lost = offsetof(Result, lost),
+                                               .health_before = offsetof(Result, before),
+                                               .damage_dealt = offsetof(Result, dealt),
+                                               .ability = offsetof(Info, ability),
+                                               .flags = offsetof(Info, flags)};
+
+  BoundedReader Reader() const {
+    return [this](const void* source, void* out, size_t size) {
+      const RegionReader regions(
+          {{&payload_, sizeof(payload_)}, {&info_, sizeof(info_)}, {&result_, sizeof(result_)}});
+      return regions.Read(source, out, size);
+    };
+  }
+
+  static modlock::gameinterop::BoundedWriter Writer() {
+    return [](void* target, const void* source, size_t size) {
+      std::memcpy(target, source, size);
+      return true;
+    };
+  }
+
+  Info info_;
+  Result result_;
+  Payload payload_{.info = &info_, .result = &result_};
+};
+
+TEST(DamageOutcome, ABlockedHitThatWouldHaveKilledIsNoKill) {
+  Fight fight;
+  const auto hit = fight.Hit(250, [](const auto&) { return true; });
+  EXPECT_EQ(fight.health, 100);
+  EXPECT_TRUE(hit.blocked);
+  EXPECT_FALSE(hit.Killed());
+
+  // A new hit starts with its own flags.
+  const auto next = fight.Hit(30, [](const auto&) { return false; });
+  EXPECT_FALSE(next.blocked);
+  EXPECT_EQ(next.health_lost, 30);
+}
+
+TEST(DamageOutcome, AReducedHitThatNoLongerKillsReportsWhatItTook) {
+  Fight fight;
+  const auto hit = fight.Hit(250, {}, [](const auto&, float& amount) { amount = 40; });
+  EXPECT_EQ(fight.health, 60);
+  EXPECT_FALSE(hit.blocked);
+  EXPECT_EQ(hit.health_lost, 40);
+  EXPECT_EQ(hit.health_before, 100);
+  EXPECT_FALSE(hit.Killed());
+}
+
+TEST(DamageOutcome, ARaisedHitThatNowKillsIsAKill) {
+  Fight fight;
+  const auto hit = fight.Hit(40, {}, [](const auto&, float& amount) { amount = 250; });
+  EXPECT_EQ(fight.health, 0);
+  EXPECT_FALSE(hit.blocked);
+  EXPECT_EQ(hit.health_lost, 100);
+  EXPECT_EQ(hit.damage_dealt, 250);
+  EXPECT_TRUE(hit.Killed());
+}
+
+TEST(DamageOutcome, AnOrdinaryLethalHitIsOneKill) {
+  Fight fight;
+  EXPECT_FALSE(fight.Hit(60, [](const auto&) { return false; }).Killed());
+  EXPECT_TRUE(fight.Hit(60, [](const auto&) { return false; }).Killed());
+
+  // A hit on a victim with no health left kills nobody again.
+  EXPECT_FALSE(fight.Hit(60, [](const auto&) { return false; }).Killed());
+}
+
+TEST(DamageOutcome, AHitNoHandlerJudgedStillReportsAndKills) {
+  // A mod's own damage reaches no handler, so nothing marks its descriptor.
+  Fight fight;
+  const auto hit = fight.Hit(250);
+  EXPECT_FALSE(hit.blocked);
+  EXPECT_EQ(hit.health_lost, 100);
+  EXPECT_TRUE(hit.Killed());
 }
 
 TEST(DecodeDamageTaken, RetainsSourceAbilityFromTheNativeDescriptor) {

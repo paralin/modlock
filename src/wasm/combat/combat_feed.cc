@@ -304,8 +304,7 @@ void CombatFeed::DeliverDamaged(const gameinterop::DamageTakenEvent& hit) {
   }
 
   // A hit that removed all the health its victim had left killed it.
-  if (!mod_.instance || !mod_.wants.kills() || hit.health_before <= 0 ||
-      hit.health_lost < hit.health_before) {
+  if (!mod_.instance || !mod_.wants.kills() || !hit.Killed()) {
     return;
   }
   combat::KillEvent kill;
