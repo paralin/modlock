@@ -43,7 +43,7 @@ func showLogs(c *cli.Context) error {
 	//gostyle:timer external
 	again := time.NewTicker(followEvery)
 	defer again.Stop()
-	var last int64
+	var printer logPrinter
 	for {
 		resp, err := svc.Logs(c.Context, slug, c.String("lobby"), c.String("grep"))
 		if err != nil {
@@ -52,7 +52,7 @@ func showLogs(c *cli.Context) error {
 		if c.Bool("json") && !c.Bool("follow") {
 			return writeJSON(os.Stdout, resp)
 		}
-		last = printLogs(os.Stdout, resp.GetEntries(), last, c.Bool("json"))
+		printer.print(os.Stdout, resp.GetEntries(), c.Bool("json"))
 		if !c.Bool("follow") {
 			return nil
 		}
@@ -64,23 +64,50 @@ func showLogs(c *cli.Context) error {
 	}
 }
 
-// printLogs prints the entries later than last, in Unix milliseconds, as text
-// or as JSON, and returns the time of the latest.
-func printLogs(w io.Writer, entries []*modpublish.LogEntry, last int64, asJSON bool) int64 {
+// logKey tells apart the log entries of one millisecond.
+type logKey struct{ lobby, version, line string }
+
+// logPrinter prints each log entry once, though the service repeats the recent
+// ones in every answer.
+type logPrinter struct {
+	// last is the time of the latest entry printed, in Unix milliseconds.
+	last int64
+	// shown counts the entries printed for that millisecond. A later answer
+	// can add to them, in any order.
+	shown map[logKey]int
+}
+
+// print prints the entries, oldest first, that it has not printed before, as
+// text or as JSON.
+func (p *logPrinter) print(w io.Writer, entries []*modpublish.LogEntry, asJSON bool) {
+	// Count this answer's entries of the last millisecond, since a mod can log
+	// the same line twice in one.
+	found := map[logKey]int{}
 	for _, e := range entries {
-		// Skip a line printed before.
-		if e.GetAtUnixMillis() <= last {
+		// Skip an entry older than the latest, and start over at a later one.
+		at := e.GetAtUnixMillis()
+		if at < p.last {
 			continue
 		}
-		last = e.GetAtUnixMillis()
+		if at > p.last || p.shown == nil {
+			p.last, p.shown = at, map[logKey]int{}
+			clear(found)
+		}
+
+		// Skip an entry printed before.
+		key := logKey{e.GetLobbyId(), e.GetVersion(), e.GetLine()}
+		found[key]++
+		if found[key] <= p.shown[key] {
+			continue
+		}
+		p.shown[key]++
 
 		// Print the line with where it is from.
 		if asJSON {
 			_ = writeJSON(w, e)
 			continue
 		}
-		at := time.UnixMilli(last).UTC().Format("15:04:05Z")
-		fmt.Fprintf(w, "%s [%s %s] %s\n", at, e.GetLobbyId(), e.GetVersion(), e.GetLine())
+		clock := time.UnixMilli(at).UTC().Format("15:04:05Z")
+		fmt.Fprintf(w, "%s [%s %s] %s\n", clock, e.GetLobbyId(), e.GetVersion(), e.GetLine())
 	}
-	return last
 }
