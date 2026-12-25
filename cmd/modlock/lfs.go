@@ -11,7 +11,7 @@ import (
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/internal/lfs"
+	"github.com/paralin/modlock/internal/space/lfs"
 	"github.com/pkg/errors"
 )
 

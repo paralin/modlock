@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/paralin/modlock/internal/vulkan"
+	"github.com/paralin/modlock/internal/lightbake/vulkan"
 	"github.com/paralin/modlock/source2/texture"
 	"github.com/pkg/errors"
 )

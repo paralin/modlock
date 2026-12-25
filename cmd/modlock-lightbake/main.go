@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/paralin/modlock/internal/lightbake"
-	"github.com/paralin/modlock/internal/vulkan"
+	"github.com/paralin/modlock/internal/lightbake/vulkan"
 	"github.com/pkg/errors"
 )
 

@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/paralin/modlock/internal/lightbake/exr"
-	"github.com/paralin/modlock/internal/vulkan"
+	"github.com/paralin/modlock/internal/lightbake/vulkan"
 )
 
 // Volume is a box of light probes.

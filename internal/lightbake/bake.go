@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/paralin/modlock/internal/vulkan"
+	"github.com/paralin/modlock/internal/lightbake/vulkan"
 	"github.com/pkg/errors"
 )
 

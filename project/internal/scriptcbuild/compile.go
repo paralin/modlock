@@ -20,8 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/paralin/modlock/internal/binaryen"
 	"github.com/paralin/modlock/internal/scriptc"
+	"github.com/paralin/modlock/internal/scriptc/binaryen"
 	"github.com/pkg/errors"
 )
 
