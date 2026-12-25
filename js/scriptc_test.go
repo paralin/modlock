@@ -23,13 +23,14 @@ import (
 // configuration and the manifest each test file's project copies.
 var suiteDir = filepath.Join("test", "scriptc")
 
-// pending names the test files that scriptc cannot compile yet, with the
-// reason. scriptc widens a type parameter such as entities.create's designer
-// name or Standings' Extra, so a type built from it does not compile, and
-// its library mode compiles no promise, so a mod that starts a task runs on
-// QuickJS.
+// pending names the test files that the suite skips, with the reason. scriptc
+// generates code for every entity class once a mod calls a method on one, as the
+// host file does: building and running that file took 39 minutes. scriptc also
+// widens a type parameter such as Standings' Extra, so a type built from it does
+// not compile, and its library mode compiles no promise, so a mod that starts a
+// task runs on QuickJS.
 var pending = map[string]string{
-	"host":     "entities.create, keyed by designer name, does not compile under scriptc",
+	"host":     "it calls methods on entity classes, which makes scriptc compile all of them for more than half an hour, and scriptc does not list a module's exports",
 	"rotation": "Standings, generic over Extra, keeps Standing & Extra values that scriptc does not compile",
 	"tasks":    "tasks are async, and scriptc's library mode links no event loop",
 }
