@@ -54,7 +54,7 @@ func TestHostWithoutGameRunsTheExamples(t *testing.T) {
 			if test.example == "hello-ts" {
 				events.command("menu")
 				events.until("menu", func(e *control.HostEvent) bool {
-					return e.GetUi().GetMod() == "hello-ts" && e.GetUi().GetChange() != nil
+					return e.GetUi().GetMod() == "hello-ts" && len(e.GetUi().GetChange().GetSet()) != 0
 				})
 			}
 		})

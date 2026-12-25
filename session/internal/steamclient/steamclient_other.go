@@ -1,6 +1,6 @@
 //go:build !windows
 
-package session
+package steamclient
 
 import (
 	"os"
@@ -9,9 +9,9 @@ import (
 	"strings"
 )
 
-// steamRoots lists where Steam may be installed: the native locations, then
+// roots lists where Steam may be installed: the native locations, then
 // the private homes of the Flatpak and Snap packages, then macOS's.
-func steamRoots() []string {
+func roots() []string {
 	home, _ := os.UserHomeDir()
 	return []string{
 		filepath.Join(home, ".local", "share", "Steam"),
@@ -36,20 +36,20 @@ var packagedSteams = []packagedSteam{
 	{"/snap/steam/", []string{"snap", "run", "steam"}},
 }
 
-// steamCommand returns the command that hands a request to the Steam client
+// Command returns the command that hands a request to the Steam client
 // installed in root.
-func steamCommand(root string) []string {
-	return steamCommandFor(root, exec.LookPath)
+func Command(root string) []string {
+	return commandFor(root, exec.LookPath)
 }
 
-// steamCommandFor returns steamCommand's result, finding programs with
+// commandFor returns Command's result, finding programs with
 // lookPath. An installation inside a package, even through a link such as
 // ~/.local/share/Steam, is reached through the package: its steam.sh run
 // outside the sandbox starts a second client, which signs the account in
 // again and so ends the packaged client's session, and which lacks the
 // libraries the sandbox provides. Otherwise steam on the PATH is the client,
 // and the installation's own steam.sh is the last resort.
-func steamCommandFor(root string, lookPath func(string) (string, error)) []string {
+func commandFor(root string, lookPath func(string) (string, error)) []string {
 	// Resolve symlinks and launch through the package wrapper when Steam is packaged.
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {

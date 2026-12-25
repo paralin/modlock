@@ -1,12 +1,14 @@
 package session
 
 import (
+	"cmp"
 	"context"
-	"runtime"
 	"sync"
 	"time"
 
 	"github.com/paralin/modlock/session/host"
+	"github.com/paralin/modlock/session/internal/console"
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/paralin/modlock/src/wasm/players"
@@ -61,7 +63,7 @@ type Session struct {
 	phase phase
 	// console is the connection to the launched client's console, or nil
 	// without one.
-	console *clientConsole
+	console *console.Console
 }
 
 // phase is how far a session has come. It only moves forward, so a session
@@ -92,41 +94,23 @@ type process interface {
 // Start starts the host with the mods and serves its control link. It
 // returns an error marked ErrNoGame when this computer cannot run the game.
 func Start(ctx context.Context, config Config) (*Session, error) {
-	// Find the game and the host, or only the host that needs no game.
-	var steam *Steam
-	var game *host.Game
-	var account uint64
-	find := host.FindNative
-	if !config.WithoutGame {
-		var err error
-		if steam, game, err = findGame(); err != nil {
-			return nil, err
-		}
-		account, find = steam.Account(), host.Find
-	}
-	executable, err := find(ctx, config.Version)
+	// Find what the session runs, and listen for the host before it starts, so
+	// it can dial at once.
+	executable, steam, game, err := findHost(ctx, config)
 	if err != nil {
 		return nil, err
 	}
-
-	// Listen for the host before it starts, so it can dial at once. The
-	// local players are the mod's own developers, so give every human both
-	// roles.
-	link, err := NewControl()
+	link, err := listen(ctx)
 	if err != nil {
-		return nil, err
-	}
-	local := &players.RolesTable{Humans: []players.ModRole{players.ModRole_MOD_ROLE_DEVELOPER, players.ModRole_MOD_ROLE_TESTER}}
-	if err := link.SetRoles(ctx, local); err != nil {
-		_ = link.Close()
 		return nil, err
 	}
 
 	// Mount the mods' interfaces and content before the host starts, so the
 	// server loads the content too.
-	screens := NewScreens(account)
+	screens := NewScreens(0)
 	var served *Served
 	if game != nil {
+		screens = NewScreens(steam.Account())
 		served = startInterface(config, game.Dir, screens)
 	}
 
@@ -151,39 +135,55 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 		released:    make(chan struct{}, 1),
 	}
 	session.stopOnDone = context.AfterFunc(ctx, session.Stop)
-	handle := session.handler(ctx, config, steam, screens)
-
-	// A host without a game reports its mods' ends as it exits, so its link
-	// outlives ctx until then.
-	linked := ctx
-	if config.WithoutGame {
-		linked = context.WithoutCancel(ctx)
-	}
-	go func() {
-		defer close(session.controlled)
-		_ = link.Run(linked, handle)
-	}()
+	go session.follow(ctx, session.handler(ctx, config, steam, screens))
 	return session, nil
 }
 
-// findGame finds a system that runs the host, Steam and the game, or returns
-// an error marked ErrNoGame.
-func findGame() (*Steam, *host.Game, error) {
-	// Only Windows, or Linux through Proton, runs the host.
-	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
-		return nil, nil, noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
+// findHost finds the modlock-host that runs config, and Steam and the game,
+// which are nil for a session without a game.
+func findHost(ctx context.Context, config Config) (string, *Steam, *host.Game, error) {
+	// Without a game, only the host is needed, built for this system.
+	if config.WithoutGame {
+		executable, err := host.FindNative(ctx, config.Version)
+		return executable, nil, nil, err
 	}
 
-	// Find Steam and the game it installed.
-	steam, err := FindSteam()
+	// Find the game first, since a computer without one needs no host.
+	steam, game, err := findGame()
 	if err != nil {
-		return nil, nil, noGame(err)
+		return "", nil, nil, err
 	}
-	dir, err := steam.Deadlock()
+	executable, err := host.Find(ctx, config.Version)
+	return executable, steam, game, err
+}
+
+// listen opens the control link the host dials. The local players are the
+// mods' own developers, so the link gives every human both roles.
+func listen(ctx context.Context) (*Control, error) {
+	// Open the link.
+	link, err := NewControl()
 	if err != nil {
-		return nil, nil, noGame(err)
+		return nil, err
 	}
-	return steam, &host.Game{Dir: dir, Steam: steam.Root, Libraries: steam.Libraries}, nil
+
+	// Queue the roles, which the host takes once it dials.
+	local := &players.RolesTable{Humans: []players.ModRole{players.ModRole_MOD_ROLE_DEVELOPER, players.ModRole_MOD_ROLE_TESTER}}
+	if err := link.SetRoles(ctx, local); err != nil {
+		_ = link.Close()
+		return nil, err
+	}
+	return link, nil
+}
+
+// follow passes the host's events to handle until the control link ends. A host
+// without a game reports its mods' ends as it exits, so its link outlives ctx
+// until then.
+func (s *Session) follow(ctx context.Context, handle func(*control.HostEvent)) {
+	defer close(s.controlled)
+	if s.WithoutGame {
+		ctx = context.WithoutCancel(ctx)
+	}
+	_ = s.control.Run(ctx, handle)
 }
 
 // startInterface serves the mods' content, and their interfaces when config
@@ -241,6 +241,61 @@ func (s *Session) handler(ctx context.Context, config Config, steam *Steam, scre
 			config.Events(update)
 		}
 	}
+}
+
+// maxAnswers bounds the forwarded calls answered at once; later ones wait.
+const maxAnswers = 8
+
+// answer ends one forwarded call with what fn answers, or with why it could
+// not, waiting for a turn among the answers in progress.
+func answer(ctx context.Context, link *Control, fn func(context.Context, *control.ServiceCall) ([]byte, error), turns chan struct{}, call *control.ServiceCall) {
+	// Take a turn, then ask.
+	ended := &control.ServiceAnswer{Id: call.GetId()}
+	select {
+	case turns <- struct{}{}:
+		defer func() { <-turns }()
+		if fn == nil {
+			ended.Error = "this session forwards no services"
+		} else if payload, err := fn(ctx, call); err != nil {
+			ended.Error = cmp.Or(err.Error(), "the service failed")
+		} else {
+			ended.Payload = payload
+		}
+	case <-ctx.Done():
+		ended.Error = "the session ended"
+	}
+
+	// Send the answer; a session that ended sends nothing.
+	_ = link.Answer(ctx, ended)
+}
+
+// play launches the Deadlock client through starter, and connects to its
+// console when config asks for it, at the session's first ready server. Later
+// ones, a session that is ending and one that launches no client do nothing.
+func (s *Session) play(ctx context.Context, config Config, starter vconsole.Starter) error {
+	// Take the session's one launch.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.phase != starting {
+		return nil
+	}
+	s.phase = playing
+	if !config.Launch || config.WithoutGame {
+		return nil
+	}
+
+	// Launch the client into the server.
+	options, port, err := clientOptions(config)
+	if err != nil {
+		return err
+	}
+	if err := starter.LaunchDeadlock(ctx, options...); err != nil {
+		return errors.Wrap(err, "launch Deadlock")
+	}
+	if port != 0 {
+		s.console = console.Connect(vconsole.LocalAddress(port), config.VConsoleReady)
+	}
+	return nil
 }
 
 // Reload asks the host to replace the running mod built at path, first
@@ -315,12 +370,12 @@ func (s *Session) end() {
 	// Launch nothing from here on.
 	s.mu.Lock()
 	s.phase = ending
-	console := s.console
+	client := s.console
 	s.mu.Unlock()
 
 	// Give the game back.
 	s.served.Stop()
-	console.stop()
+	client.Stop()
 }
 
 // releaseWait bounds how long Stop waits for the host to release its players.

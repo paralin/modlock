@@ -1,7 +1,9 @@
 package session
 
 import (
+	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/paralin/modlock/internal/localpeer"
 	"github.com/paralin/modlock/src/host_app/control"
+	"github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/paralin/modlock/src/wasm/players"
 	"github.com/paralin/modlock/src/wasm/ui"
 )
@@ -120,4 +123,100 @@ func TestControlServesItsOwnUser(t *testing.T) {
 	if n, _ := other.Read(header[:]); n != 0 {
 		t.Fatal("the other user's program received a request")
 	}
+}
+
+// TestControlSendsRequests sends the host each request made before it dialed
+// and after, in order, until its context ends.
+func TestControlSendsRequests(t *testing.T) {
+	// Queue a request, then dial as the host.
+	link, err := NewControl()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	if err := link.Command(t.Context(), "hello"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- link.Run(ctx, func(*control.HostEvent) {}) }()
+	conn, err := net.Dial("tcp", link.Address())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	// Make the rest while it is connected.
+	for _, err := range []error{
+		link.Reload(ctx, "mod"),
+		link.Call(ctx, &control.ModCall{Mod: "arena"}),
+		link.SetService(ctx, &control.ServiceReply{Mod: "arena"}),
+		link.Controllers(ctx, &controllers.ControllerFrames{}),
+		link.Release(ctx),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, arrived := range []func(*control.ControlRequest) bool{
+		func(r *control.ControlRequest) bool { return r.GetCommand() == "hello" },
+		func(r *control.ControlRequest) bool { return r.GetReload().GetPath() == "mod" },
+		func(r *control.ControlRequest) bool { return r.GetCall().GetMod() == "arena" },
+		func(r *control.ControlRequest) bool { return r.GetService().GetMod() == "arena" },
+		func(r *control.ControlRequest) bool {
+			_, ok := r.GetBody().(*control.ControlRequest_Controllers)
+			return ok
+		},
+		func(r *control.ControlRequest) bool {
+			_, ok := r.GetBody().(*control.ControlRequest_Release)
+			return ok
+		},
+	} {
+		if request := readRequest(t, conn); !arrived(request) {
+			t.Fatalf("request %d arrived as %v", i, request)
+		}
+	}
+
+	// End the link.
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the link ended with %v", err)
+	}
+}
+
+// TestControlGivesUpOnARequest fills the queue of a link no host dialed. The
+// next request waits for room only as long as its context.
+func TestControlGivesUpOnARequest(t *testing.T) {
+	link, err := NewControl()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var full error
+	for full == nil {
+		full = link.Command(ctx, "late")
+	}
+	if !errors.Is(full, context.Canceled) {
+		t.Fatalf("a request after the end failed with %v", full)
+	}
+}
+
+// readRequest reads one framed request as the host does.
+func readRequest(t *testing.T, conn net.Conn) *control.ControlRequest {
+	t.Helper()
+	var header [frameHeader]byte
+	if _, err := io.ReadFull(conn, header[:]); err != nil {
+		t.Fatal(err)
+	}
+	data := make([]byte, binary.LittleEndian.Uint32(header[:]))
+	if _, err := io.ReadFull(conn, data); err != nil {
+		t.Fatal(err)
+	}
+	request := &control.ControlRequest{}
+	if err := request.UnmarshalVT(data); err != nil {
+		t.Fatal(err)
+	}
+	return request
 }

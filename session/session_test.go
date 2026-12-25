@@ -2,46 +2,158 @@ package session
 
 import (
 	"context"
+	"errors"
 	"net"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/paralin/modlock/session/host"
+	"github.com/paralin/modlock/session/host/hosttest"
+	"github.com/paralin/modlock/session/internal/console"
 	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/paralin/modlock/source2/vconsole/vconsoletest"
+	"github.com/paralin/modlock/src/host_app/control"
 )
 
-// TestClientOptions launches the game insecure only for a session that asks
-// for its console, since an insecure game cannot join matchmaking.
-func TestClientOptions(t *testing.T) {
-	// A session launches a secure game unless told otherwise, even with a
-	// console port set.
-	server := host.Config{Port: DefaultPort}
-	for _, config := range []Config{
-		{Host: server, Launch: true},
-		{Host: server, Launch: true, VConsolePort: 29123},
-	} {
-		options, port, err := clientOptions(config)
-		if err != nil || port != 0 || !slices.Equal(options, []string{"-console", "-condebug", "+connect", "127.0.0.1:27067"}) {
-			t.Errorf("default options %q, port %d, %v", options, port, err)
+// TestMain runs the tests, or the stand-in host a session started.
+func TestMain(m *testing.M) { hosttest.Main(m) }
+
+// TestStartWithoutGame runs a session with no game installed: its host starts
+// directly and without one, takes commands and reloads, and when the session's
+// context ends it stops its mods, whose last events still arrive.
+func TestStartWithoutGame(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows interrupts no host")
+	}
+
+	// Start the session with this test binary as its host.
+	hosttest.Use(t)
+	events := make(chan *control.HostEvent, 64)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	running, err := Start(ctx, Config{
+		WithoutGame: true,
+		Host:        host.Config{Mods: []string{"mod"}, Output: t.Output()},
+		Launch:      true,
+		Events:      func(event *control.HostEvent) { events <- event },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer running.Stop()
+	until := func(name string, matches func(*control.HostEvent) bool) {
+		t.Helper()
+		limit := time.After(30 * time.Second)
+		for {
+			select {
+			case event := <-events:
+				if matches(event) {
+					return
+				}
+			case <-limit:
+				t.Fatalf("no %s event", name)
+			}
 		}
 	}
 
-	// A guest joins with the same secure options.
-	if options := JoinOptions("10.0.0.2:27067"); !slices.Equal(options, []string{"-console", "-condebug", "+connect", "10.0.0.2:27067"}) {
-		t.Errorf("a guest's options %q", options)
+	// The mod runs, and takes a command and a rebuilt mod.
+	until("ready", func(e *control.HostEvent) bool { return e.GetReady().GetMap() == "mod" })
+	if err := running.Command(ctx, "hello"); err != nil {
+		t.Fatal(err)
+	}
+	until("message", func(e *control.HostEvent) bool { return e.GetMessage().GetText() == "hello" })
+	if err := running.Reload(ctx, "rebuilt"); err != nil {
+		t.Fatal(err)
+	}
+	until("started", func(e *control.HostEvent) bool { return e.GetStarted().GetMod() == "rebuilt" })
+
+	// Ending the context stops the host in its own time.
+	cancel()
+	if err := running.Wait(); err != nil {
+		t.Errorf("the host did not end cleanly: %v", err)
+	}
+	until("last", func(e *control.HostEvent) bool { return e.GetLog().GetText() == "stopped" })
+}
+
+// TestStartRefusals starts no session where the game cannot run, and says what
+// is missing. Only a missing game is ErrNoGame, on which a caller may run the
+// mods without one.
+func TestStartRefusals(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux finds Steam in the home directory and runs the host through Proton")
 	}
 
-	// The console takes the port asked for, or a free one.
-	options, port, err := clientOptions(Config{Host: server, VConsole: true, VConsolePort: 29123})
-	want := []string{"-console", "-condebug", "-insecure", "-vconport", "29123", "+connect", "127.0.0.1:27067"}
-	if err != nil || port != 29123 || !slices.Equal(options, want) {
-		t.Errorf("console options %q, port %d, %v", options, port, err)
+	// Find a host, but neither Steam nor the game.
+	hosttest.Use(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("DEADLOCK_DIR", "")
+	t.Setenv("MODLOCK_PROTON", "")
+	refused := func(want string, noGame bool) {
+		t.Helper()
+		_, err := Start(t.Context(), Config{Events: func(event *control.HostEvent) { t.Errorf("reported %v", event) }})
+		if err == nil || !strings.Contains(err.Error(), want) || errors.Is(err, ErrNoGame) != noGame {
+			t.Fatalf("refused with %v, want %q (ErrNoGame: %v)", err, want, noGame)
+		}
 	}
-	if _, port, err := clientOptions(Config{VConsole: true}); err != nil || port == 0 {
-		t.Errorf("free port %d, %v", port, err)
+	refused("cannot find Steam", true)
+
+	// Install Steam, then the game, which still has no Proton to run in.
+	if err := os.MkdirAll(filepath.Join(home, ".local", "share", "Steam", "steamapps"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	refused("cannot find Deadlock", true)
+	t.Setenv("DEADLOCK_DIR", emptyGame(t))
+	refused("cannot find Proton", false)
+}
+
+// TestAnswerEndsEachForwardedCall answers the host's forwarded calls with the
+// service's reply, its error, or the refusal of a session that forwards none.
+func TestAnswerEndsEachForwardedCall(t *testing.T) {
+	link, err := NewControl()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	turns := make(chan struct{}, maxAnswers)
+
+	// The service sees the call as the host sent it.
+	call := &control.ServiceCall{Id: 7, Mod: "arena", Service: "Drills", Method: "list", Payload: []byte("{}")}
+	reply := func(_ context.Context, got *control.ServiceCall) ([]byte, error) {
+		if got.GetMod() != "arena" || got.GetMethod() != "list" || string(got.GetPayload()) != "{}" {
+			t.Errorf("the service got %v", got)
+		}
+		return []byte("[]"), nil
+	}
+	failed := func(context.Context, *control.ServiceCall) ([]byte, error) { return nil, errors.New("refused") }
+	silent := func(context.Context, *control.ServiceCall) ([]byte, error) { return nil, errors.New("") }
+
+	// Each answer carries the call's id and the outcome.
+	for _, check := range []struct {
+		name           string
+		fn             func(context.Context, *control.ServiceCall) ([]byte, error)
+		payload, error string
+	}{
+		{"reply", reply, "[]", ""},
+		{"error", failed, "", "refused"},
+		{"empty error", silent, "", "the service failed"},
+		{"no forwarder", nil, "", "this session forwards no services"},
+	} {
+		answer(t.Context(), link, check.fn, turns, call)
+		ended := (<-link.requests).GetAnswer()
+		if ended.GetId() != 7 || string(ended.GetPayload()) != check.payload || ended.GetError() != check.error {
+			t.Errorf("%s: answered %v, want payload %q error %q", check.name, ended, check.payload, check.error)
+		}
+	}
+	if len(turns) != 0 {
+		t.Errorf("%d turns still held", len(turns))
 	}
 }
 
@@ -86,6 +198,7 @@ func (p *standInProcess) Stop() {
 // newClientSession returns a session with a stand-in host and no link to it,
 // whose client launches.
 func newClientSession(t *testing.T) (*Session, *standInProcess) {
+	t.Helper()
 	link, err := NewControl()
 	if err != nil {
 		t.Fatal(err)
@@ -143,11 +256,8 @@ func TestStopRestoresTheClient(t *testing.T) {
 // console, without waiting for it.
 func TestStopEndsAWaitForTheClient(t *testing.T) {
 	session, _ := newClientSession(t)
-	session.console = connectConsole(vconsole.LocalAddress(1), func(*vconsole.Session, error) { t.Error("a stopped session reported a console") })
+	session.console = console.Connect(vconsole.LocalAddress(1), func(*vconsole.Session, error) { t.Error("a stopped session reported a console") })
 	session.Stop()
-	if session.console.session != nil {
-		t.Error("a stopped session connected")
-	}
 }
 
 // launchCounter counts the launches of the client, and calls during while one

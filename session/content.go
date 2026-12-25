@@ -58,11 +58,14 @@ func ContentStamp(mods []string) (string, error) {
 
 // addContent adds the content addon of the mod built at dir to files.
 func addContent(files fstest.MapFS, dir string) error {
+	// List the addon's files.
 	built := os.DirFS(dir)
 	names, err := contentNames(built)
 	if err != nil {
 		return err
 	}
+
+	// Read each one.
 	for _, name := range names {
 		data, err := fs.ReadFile(built, name)
 		if err != nil {

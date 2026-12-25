@@ -1,6 +1,6 @@
 //go:build !windows
 
-package session
+package steamclient
 
 import (
 	"os"
@@ -10,11 +10,11 @@ import (
 	"testing"
 )
 
-// TestSteamCommandReachesAPackagedClient launches a Flatpak installation
+// TestCommandReachesAPackagedClient launches a Flatpak installation
 // through flatpak even when the root is the ~/.local/share/Steam link to it,
 // because the installation's steam.sh would start a second client that ends
 // the packaged client's session.
-func TestSteamCommandReachesAPackagedClient(t *testing.T) {
+func TestCommandReachesAPackagedClient(t *testing.T) {
 	home := t.TempDir()
 	flatpak := filepath.Join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")
 	native := filepath.Join(home, ".steam", "steam")
@@ -49,8 +49,8 @@ func TestSteamCommandReachesAPackagedClient(t *testing.T) {
 		{"native", native, found("flatpak", "steam"), []string{"/usr/bin/steam"}},
 		{"native without steam", native, found(), []string{filepath.Join(native, "steam.sh")}},
 	} {
-		if got := steamCommandFor(c.root, c.lookup); !slices.Equal(got, c.want) {
-			t.Errorf("%s: steamCommandFor = %q, want %q", c.name, got, c.want)
+		if got := commandFor(c.root, c.lookup); !slices.Equal(got, c.want) {
+			t.Errorf("%s: commandFor = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
