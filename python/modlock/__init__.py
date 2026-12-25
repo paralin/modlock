@@ -7708,19 +7708,26 @@ class Buttons(enum.IntFlag):
 class Layers(enum.IntFlag):
     """Layers names collision layers for trace, as bits."""
 
-    # SOLID is the world and solid objects.
+    # SOLID is the world and solid objects, without clips, the sky or foliage.
     SOLID = 1
     # HITBOX is the hit boxes of heroes and units.
     HITBOX = 1 << 1
     # TRIGGER is invisible volumes that react to touch.
     TRIGGER = 1 << 2
+    # SKY is the map's sky.
+    SKY = 1 << 3
     # PLAYER_CLIP is walls that only stop heroes.
     PLAYER_CLIP = 1 << 4
+    # NPC_CLIP is walls for units that are not players, and invisible walls.
+    NPC_CLIP = 1 << 5
     # PLAYER is player-controlled heroes.
     PLAYER = 1 << 18
     # NPC is units that are not players.
     NPC = 1 << 19
-    # STATIC_LEVEL is the map's built geometry, foliage included.
+    # STATIC_LEVEL is every fixed shape of the map. Besides what SOLID finds it
+    # has foliage and windows, and also the clips and the sky, which stop a
+    # line in empty air. Exclude SKY, PLAYER_CLIP and NPC_CLIP to leave those
+    # out.
     STATIC_LEVEL = 1 << 30
     # HERO, TROOPER and BUILDING are those units' bodies.
     HERO = 1 << 37

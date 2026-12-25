@@ -7621,19 +7621,25 @@ modlock.Buttons = {
 
 -- Layers names collision layers for trace, as bits.
 modlock.Layers = {
-	-- solid is the world and solid objects.
+	-- solid is the world and solid objects, without clips, the sky or foliage.
 	solid = 1,
 	-- hitbox is the hit boxes of heroes and units.
 	hitbox = 2 ^ 1,
 	-- trigger is invisible volumes that react to touch.
 	trigger = 2 ^ 2,
+	-- sky is the map's sky.
+	sky = 2 ^ 3,
 	-- playerClip is walls that only stop heroes.
 	playerClip = 2 ^ 4,
+	-- npcClip is walls for units that are not players, and invisible walls.
+	npcClip = 2 ^ 5,
 	-- player is player-controlled heroes.
 	player = 2 ^ 18,
 	-- npc is units that are not players.
 	npc = 2 ^ 19,
-	-- staticLevel is the map's built geometry, foliage included.
+	-- staticLevel is every fixed shape of the map. Besides what solid finds it
+	-- has foliage and windows, and also the clips and the sky, which stop a
+	-- line in empty air. Exclude sky, playerClip and npcClip to leave those out.
 	staticLevel = 2 ^ 30,
 	-- hero, trooper and building are those units' bodies.
 	hero = 2 ^ 37,
