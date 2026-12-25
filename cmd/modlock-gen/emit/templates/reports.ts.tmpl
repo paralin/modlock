@@ -6,7 +6,7 @@
 // layout's script bundles only the one it calls.
 
 import { ActionPhase, type GameAction, type Overlay, type UiInputEvent } from '../../../src/wasm/ui/ui.pb.js'
-import { base64Url, utf8 } from '../wire.js'
+import { base64Url, isCommandWord, utf8 } from '../wire.js'
 import { isActionName, isModSlug, isNodeId } from './names.js'
 
 /** maxActionPayload bounds the text a layout's press carries, in bytes. */

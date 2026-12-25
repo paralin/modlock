@@ -6,6 +6,7 @@
 #include <variant>
 #include <vector>
 
+#include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/world_entities.h"
 #include "world_entities_internal.h"
@@ -193,7 +194,7 @@ std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
   if (!entity_class) {
     return std::unexpected("the server has no entity " + target.designer_name);
   }
-  auto schema = SchemaClassOfEntityClass(entity_class, ReadNative);
+  auto schema = SchemaClassOfEntityClass(entity_class, ReadMapped);
   if (!schema) {
     return std::unexpected(schema.error());
   }

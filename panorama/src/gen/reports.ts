@@ -229,7 +229,9 @@ export function writeGameAction(
   action: GameAction,
   phase: ActionPhase,
 ): string {
-  if (!isCommandWord(mod)) {
+  if (
+    !isCommandWord(mod)
+  ) {
     return ''
   }
   return `modlockgame ${mod} ${action} ${phase}`
@@ -243,7 +245,9 @@ export function writeOverlay(
   mod: string,
   overlay: Overlay,
 ): string {
-  if (!isCommandWord(mod)) {
+  if (
+    !isCommandWord(mod)
+  ) {
     return ''
   }
   return `modlockoverlay ${mod} ${overlay}`
@@ -259,11 +263,12 @@ export function writePlacement(
   hud: readonly [number, number, number, number],
   boxes: readonly (readonly [string, readonly [number, number, number, number]])[],
 ): string {
-  if (!isCommandWord(mod)) {
+  if (
+    !isCommandWord(mod)
+  ) {
     return ''
   }
-  const safe = boxes.filter((each) => isCommandWord(each[0]))
-  return `modlockplacement ${mod} ${Math.trunc(finite(screen[0]))} ${Math.trunc(finite(screen[1]))} ${Math.trunc(finite(hud[0]))} ${Math.trunc(finite(hud[1]))} ${Math.trunc(finite(hud[2]))} ${Math.trunc(finite(hud[3]))}${safe.map((each) => ` ${each[0]} ${Math.trunc(finite(each[1][0]))} ${Math.trunc(finite(each[1][1]))} ${Math.trunc(finite(each[1][2]))} ${Math.trunc(finite(each[1][3]))}`).join('')}`
+  return `modlockplacement ${mod} ${Math.trunc(finite(screen[0]))} ${Math.trunc(finite(screen[1]))} ${Math.trunc(finite(hud[0]))} ${Math.trunc(finite(hud[1]))} ${Math.trunc(finite(hud[2]))} ${Math.trunc(finite(hud[3]))}${boxes.filter((each) => isCommandWord(each[0])).map((each) => ` ${each[0]} ${Math.trunc(finite(each[1][0]))} ${Math.trunc(finite(each[1][1]))} ${Math.trunc(finite(each[1][2]))} ${Math.trunc(finite(each[1][3]))}`).join('')}`
 }
 
 /**

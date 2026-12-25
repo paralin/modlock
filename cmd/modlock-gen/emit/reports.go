@@ -237,8 +237,9 @@ func tsWords(m *schema.Message, value string) []string {
 		}
 		switch {
 		case f.Repeated:
-			// Each entry of a list ends the line with words of its own.
-			words = append(words, at+".map((each) => "+strings.Replace(tsJoin(tsWords(f.Message, "each"), " "), "`", "` ", 1)+").join('')")
+			// Each entry of a list ends the line with words of its own; skip a
+			// box whose name cannot join a console command.
+			words = append(words, at+".filter((each) => isCommandWord(each[0])).map((each) => "+strings.Replace(tsJoin(tsWords(f.Message, "each"), " "), "`", "` ", 1)+").join('')")
 		case f.Message != nil && !f.Message.IsUnion():
 			words = append(words, tsWords(f.Message, at)...)
 		default:
@@ -391,6 +392,9 @@ func tsJoin(parts []string, separator string) string {
 func tsGuard(s *schema.Schema) func(*schema.Report) []string {
 	return func(r *schema.Report) []string {
 		if !r.GetRefuses() {
+			if !r.GetEveryMod() {
+				return []string{"!isCommandWord(mod)"}
+			}
 			return nil
 		}
 		refused := []string{"!isModSlug(mod)"}

@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "memory_access.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "world_entities_internal.h"
@@ -163,7 +164,7 @@ std::expected<WorldEntities::Sample, std::string> WorldEntities::ReadEntity(
 
 std::optional<size_t> WorldEntities::LaneOffset(void* entity) const {
   // Read the entity's class; each class's lane field resolves once.
-  auto schema = SchemaClassOfEntity(entity, ReadNative);
+  auto schema = SchemaClassOfEntity(entity, ReadMapped);
   if (!schema) {
     return std::nullopt;
   }
