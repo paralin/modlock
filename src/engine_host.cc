@@ -18,6 +18,7 @@
 #include "modlock/gameinterop/game_data.h"
 #include "modlock/gameinterop/game_rules.h"
 #include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/modifier_slots.h"
 #include "modlock/gameinterop/respawn_guard.h"
 #include "modlock/gameinterop/server_addons.h"
 #include "modlock/gameinterop/setpawn_observe.h"
@@ -138,6 +139,7 @@ struct EngineHost::Impl {
   std::optional<gameinterop::SetPawnObservation> pawn_assignment;
   std::optional<gameinterop::ServerAddonsHook> addons;
   std::optional<gameinterop::AbilityOwnerGuard> ability_owner_guard;
+  std::optional<gameinterop::ModifierSlotHook> modifier_slots;
   // post_hooks orders the hooks on the engine's event post, which are
   // post_filter, chat_hook and stamina, and ping_filter, which registers with
   // post_filter.
@@ -246,6 +248,19 @@ std::expected<void, std::string> EngineHost::Open(const std::filesystem::path& g
     impl_->ability_owner_guard.emplace(std::move(*guard));
   } else {
     std::cerr << "[modlock] ability owner guard unavailable: " << guard.error() << '\n';
+  }
+
+  // Give out modifier slots so that a client keeps an effect its hero loses and
+  // gets back at once. It starts before the first world, to know who held each
+  // slot. A server without it still runs.
+  auto image = gameinterop::MappedModuleImage::ForModule(L"server.dll");
+  auto slots =
+      image ? gameinterop::ModifierSlotHook::Install(*image) : std::unexpected(image.error());
+  if (slots) {
+    impl_->modifier_slots.emplace(std::move(*slots));
+  } else {
+    std::cerr << "[modlock] modifier slots: " << slots.error()
+              << "; a client may lose an effect that a hero gets back at once\n";
   }
   impl_->opened = true;
   return {};

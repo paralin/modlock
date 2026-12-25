@@ -477,6 +477,24 @@ signatures {
   shape: "CModifierProperty::AddModifier"
 }
 
+# Gives a modifier its slot in the ActiveModifiers string table: the last of
+# the free slots, or a new one. The pattern holds the offsets of the modifier's
+# slot and of the free slots, which the hook reads.
+signatures {
+  id: "modifier.assign-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 57 48 83 EC ?? 83 BA 9C 00 00 00 00 48 8B DA 48 8B F9 0F 8D ?? ?? ?? ?? 48 63 91 60 05 00 00 48 89 74 24 ?? 85 D2 74 ?? 48 8B 81 68 05 00 00 8B 74 90 FC 8D 42 FF 89 81 60 05 00 00"
+  shape: "void CModifierGameSystem::AssignSlot(CBaseModifier* modifier)"
+}
+
+# Marks a modifier's entry removed and appends its slot to the free ones.
+signatures {
+  id: "modifier.free-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "55 41 56 41 57 48 81 EC ?? ?? 00 00 48 8D 6C 24 ?? 48 8B 02 4C 8B F2 48 89 9D ?? ?? 00 00 48 89 B5 ?? ?? 00 00 48 89 BD ?? ?? 00 00 48 8B F9 48 8B CA 4C 89 A5 ?? ?? 00 00 FF 90 ?? ?? 00 00 84 C0"
+  shape: "void CModifierGameSystem::FreeSlot(CBaseModifier* modifier)"
+}
+
 # modifier_remove uses this property call with a subclass hash, no caster
 # filter, and removal reason 6. The property runs callbacks and replication.
 signatures {
@@ -684,6 +702,16 @@ signatures {
   shape: "body of void QueryTargets(CBaseEntity* ability, int team, const Vector* origin, float radius, CBaseEntity* ignored, out, flags, max)"
 }
 
+# The end of the same query, where both of its searches meet. At +0x1d RBX is
+# the ability, EBP the team, and [RSP+0x100] and [RSP+0x108] are the ignored
+# entity and the list of results, 12 bytes an entry.
+signatures {
+  id: "team.ability-query-results"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 84 24 08 01 00 00 89 7C 24 30 89 54 24 28 48 8B D6 48 89 44 24 20 E8 ?? ?? ?? ?? 4C 8D 9C 24 D0 00 00 00 49 8B 5B 18 49 8B 6B 20"
+  shape: "tail of void QueryTargets(CBaseEntity* ability, int team, const Vector* origin, float radius, CBaseEntity* ignored, out, flags, max)"
+}
+
 # An aura's search for targets, from the store of its arguments to the query.
 # At +0xb3 RBX is the aura, RAX its carrier and EDI the target types, and R9 is
 # the entity to ignore, zeroed by the xor at +0xb0. The call at +0x47 returns
@@ -866,6 +894,14 @@ signatures {
   shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
 }
 
+# Where a flashbang has found somebody in its blast.
+signatures {
+  id: "team.flashbang-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9F ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 48 8D 4D 40 E8 ?? ?? ?? ?? 4C 8B C7"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
+}
+
 # Where a luggage cart has run into a hero.
 signatures {
   id: "team.cart-hit"
@@ -888,6 +924,38 @@ signatures {
   modules: GAME_MODULE_SERVER
   pattern: "0F B6 88 48 03 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 49 8B CF 48 8B D8 E8 ?? ?? ?? ?? 0F B6 4C 24 79 48 8B F8 80 E1 C9 C7 44 24 72 00 00 FF FF 80 C9 49 66 C7 44 24 76 00 0F 48 8D 05 ?? ?? ?? ?? 88 4C 24 79 48 89 44 24 40 0F 57 C0 48 B8 00 00 00 00 00 20 00 00 66 0F 7F 44 24 50 48 0B D8 C6 44 24 78 03"
   shape: "RBX = the collision layers of every team hostile to the caster's. At +0x5f or rbx, rax adds one more layer. R15 is the ability"
+}
+
+# Where a static charge goes off. The search leaves out the carrier, and the game
+# then adds an enemy carrier to the list by hand.
+signatures {
+  id: "team.static-charge-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 74 24 20 8B D3 E8 ?? ?? ?? ?? 33 D2 49 8B CF E8 ?? ?? ?? ?? 49 8B CF 0F B6 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 38 98 ?? ?? ?? ?? 74 ?? 49 8B CF"
+  shape: "at +0x20 BL is the team of caster RAX, and the call returns carrier RSI, whose m_iTeamNum the game compares with it; a match takes no damage"
+}
+
+# Three areas that an item or an ability searches by itself. Each search names
+# enemy types and no user. The list it fills is a count, and at +8 the entries.
+signatures {
+  id: "team.pulse-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8D 45 F0 89 74 24 30 89 7C 24 28 48 89 44 24 20 E8 ?? ?? ?? ?? 48 8D 4D F0 E8 ?? ?? ?? ?? 44 39 7D F0 0F 84"
+  shape: "inside the pulse of CCitadel_Item_TechDamagePulse; at +0x1f its search has filled the list at [RBP-0x10], 12 bytes an entry; R14 is the item and EDI the target types"
+}
+
+signatures {
+  id: "team.pulse-grenade-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "45 33 C9 89 7C 24 38 48 8D 45 A0 89 7C 24 30 0F 28 D7 C7 44 24 28 00 3F 01 00 48 89 44 24 20 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 8B 56 38"
+  shape: "inside a pulse of CCitadel_Modifier_Chrono_PulseGrenade_PulseArea; at +0x24 its search has filled the list at [RBP-0x60] with handles; RSI is the modifier"
+}
+
+signatures {
+  id: "team.scrap-grenade-search"
+  modules: GAME_MODULE_SERVER
+  pattern: "4C 8B CB C7 44 24 38 07 00 00 00 0F 28 D6 0F B6 88 ?? ?? ?? ?? 48 8D 45 90 44 89 64 24 30 C7 44 24 28 00 3F 01 00 48 89 44 24 20 E8 ?? ?? ?? ?? F2 0F 10 83"
+  shape: "inside the steering of CScrapGrenadeProjectile; the search ignores the grenade RBX; at +0x30 it has filled the list at [RBP-0x70] with handles"
 }
 
 signatures {
