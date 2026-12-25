@@ -26,11 +26,14 @@ export function backgroundSize(scaling: string): string {
  */
 const filters = new WeakMap<HTMLElement, Map<string, string>>()
 
-/** filter sets one of an element's color filters and writes them all. */
+/**
+ * filter sets the color filter CSS calls name on an element, and writes them
+ * all.
+ */
 export function filter(
   element: HTMLElement,
-  name: string,
   value: string,
+  name: string,
 ): void {
   // Write the filter as CSS, dropping one at its identity value.
   const each = filters.get(element) ?? new Map<string, string>()
