@@ -116,7 +116,7 @@ func TestCondition(t *testing.T) {
 
 	// Put a condition after each entry in turn.
 	entries := []string{paths[0], paths[1], "Mod\t\t\t\"citadel\"", "Write\t\t\t\"citadel\""}
-	for _, condition := range []string{"[$WIN64]", "[$WIN64 || $LINUX]"} {
+	for _, condition := range []string{"[$WIN64]", "[! $LINUX]", "[$WIN64 || $LINUX]"} {
 		for _, entry := range entries {
 			rewritten := strings.Replace(string(mounted), entry, entry+" "+condition, 1)
 			if restored, err := Unmount([]byte(rewritten), "MODLOCK DEV"); err != nil || !bytes.Equal(restored, source) {

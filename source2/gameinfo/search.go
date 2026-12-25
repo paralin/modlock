@@ -66,7 +66,12 @@ func readSearch(source []byte) (search, error) {
 func entryAfter(found []token, index int) int {
 	index += 2
 	if index < len(found) && strings.HasPrefix(found[index].value, "[") {
-		index++
+		for index < len(found) && !strings.HasSuffix(found[index].value, "]") {
+			index++
+		}
+		if index < len(found) {
+			index++
+		}
 	}
 	return index
 }
