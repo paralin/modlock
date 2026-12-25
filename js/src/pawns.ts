@@ -4,9 +4,9 @@
 // one event unless the mod itself changed it. This module answers those reads
 // from what the event already read:
 //
-//   - The host's revision (host.ts) moves with each event and with each call
-//     the schema does not mark NO_SIDE_EFFECTS. A pawn read at the current
-//     revision is answered again without a call.
+//   - The host's pawn revision (host.ts) moves with each event and with each
+//     call that may have changed a pawn. A pawn read at the current revision
+//     is answered again without a call.
 //   - The first slot read at a revision takes its own Pawn call. A second
 //     slot read at the same revision reads every slot with one Pawns call,
 //     which answers the rest of the revision's reads.
