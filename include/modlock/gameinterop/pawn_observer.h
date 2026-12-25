@@ -156,6 +156,9 @@ struct EntityLayout {
   size_t abs_origin = 0;
   std::optional<MovementLayout> movement;
   size_t hero_id = 0;
+  // Optional m_loadingHero of the same component: the hero the game has
+  // accepted for the pawn and still spawns. It moves to hero_id once spawned.
+  std::optional<size_t> loading_hero_id;
   size_t team = 0;
   size_t health = 0;
   size_t max_health = 0;
@@ -530,9 +533,14 @@ class MODLOCK_API PawnObserver {
     std::optional<float> mantle_start_time;
   };
 
-  // SelectPlayer reborrows the connected controller after every native callback.
+  // SelectPlayer puts a player on team, as hero on a playing team or as a
+  // spectator. The game can refuse a hero, such as one another player holds
+  // while duplicates are off. Then it fails, and a player who had a hero keeps
+  // it and their team. On success the pawn holds hero, spawned or loading. It
+  // reborrows the connected controller after every native callback.
   std::expected<void, std::string> SelectPlayer(int32_t slot, uint64_t steam_id,
-                                                uint32_t generation, int32_t team, void* definition,
+                                                uint32_t generation, int32_t team,
+                                                const HeroChoice& hero,
                                                 const PlayerSelectionCalls& calls);
 
   // ControllerOfSlot returns the slot's controller and the entity list that
@@ -557,10 +565,13 @@ class MODLOCK_API PawnObserver {
                                                  bool assigned = false);
 
   // RespawnPlayer requests native respawn only for this connection's dead hero pawn.
-  // A pawn without a hero, the game's placeholder before a hero is selected, is refused.
+  // A pawn without a hero, the game's placeholder before a hero is selected, is refused,
+  // and so is one whose hero still loads. A pawn left on another team than its
+  // controller first joins the controller's, keeping its hero.
   // Subsequent observation establishes readiness; the native call may replace the pawn.
   std::expected<void, std::string> RespawnPlayer(int32_t slot, uint32_t generation,
-                                                 RespawnPawn respawn);
+                                                 RespawnPawn respawn,
+                                                 const ChangeTeamKeepingHero& change_team);
 
   // MovePlayer moves this connection's hero, living or dead, to team 2 or 3
   // in place. The hero keeps its hero, abilities, items, health and place; a

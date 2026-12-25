@@ -26,6 +26,11 @@ std::expected<PlayerSelectionCalls, std::string> PlayerSelectionCalls::Resolve(
   if (auto remove = ResolveSignature(server, "entity.remove")) {
     calls.remove = reinterpret_cast<void (*)(void*)>(*remove);
   }
+
+  // Without the pawn's own team change a pawn on the wrong team stays there.
+  if (auto change = ResolveSignature(server, "pawn.change-team")) {
+    calls.change_pawn_team = reinterpret_cast<void (*)(void*, int)>(*change);
+  }
   return calls;
 }
 
@@ -65,8 +70,13 @@ void ChangeTeamKeepingHero::Move(void* controller_entity, void* pawn_entity, int
   // The controller path updates its team lists and ordinarily moves its pawn.
   controller(controller_entity, team);
 
-  // A controller already on this team skips the pawn. Run its own native team
-  // transition under the same teardown flag as the game's keep-hero wrapper.
+  // A controller already on this team skips the pawn.
+  MovePawn(controller_entity, pawn_entity, team);
+}
+
+void ChangeTeamKeepingHero::MovePawn(void* controller_entity, void* pawn_entity, int team) const {
+  // Run the pawn's own native team transition under the same teardown flag as
+  // the game's keep-hero wrapper.
   auto* flag = static_cast<unsigned char*>(controller_entity) + keep_hero;
   const unsigned char previous = *flag;
   *flag = 0;

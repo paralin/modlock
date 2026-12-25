@@ -84,9 +84,12 @@ Result<players::HeroResponse> Heroes::SelectHero(const players::SelectHeroReques
     response.set_hero(*arriving);
     return response;
   }
-  MODLOCK_TRY(selected, players_.Observer().SelectPlayer(
-                            request.player(), state.xuid, state.generation, request.team(),
-                            hero->native_definition_pointer, **selection));
+  MODLOCK_TRY(selected,
+              players_.Observer().SelectPlayer(
+                  request.player(), state.xuid, state.generation, request.team(),
+                  {.definition = hero->native_definition_pointer,
+                   .id = static_cast<uint32_t>(hero->id)},
+                  **selection));
 
   // Answer the hero selected.
   players::HeroResponse response;
@@ -98,7 +101,11 @@ Result<> Heroes::Respawn(const players::PlayerRequest& request) {
   // Resolve the respawn call and the player's live pawn.
   MODLOCK_TRY(respawn, services_.respawn());
   MODLOCK_TRY(sample, players_.Live(request.player()));
-  return players_.Observer().RespawnPlayer(request.player(), sample->session_generation, *respawn);
+  // Without the team change a hero on its player's team still respawns.
+  const auto change_team = services_.change_team();
+  return players_.Observer().RespawnPlayer(
+      request.player(), sample->session_generation, *respawn,
+      change_team ? **change_team : gameinterop::ChangeTeamKeepingHero{});
 }
 
 Result<> Heroes::ChangeTeam(const players::ChangeTeamRequest& request) {

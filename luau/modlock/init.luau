@@ -3749,7 +3749,10 @@ export type Player = {
 	-- selectHero assigns a hero to the player on team 2 or 3 and returns its
 	-- Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
 	-- via the game's Change Hero UI, calls during the ~5-second transition fail
-	-- so the player's pick takes precedence.
+	-- so the player's pick takes precedence. It also fails when the game refuses
+	-- the hero, such as one another player has while
+	-- citadel_allow_duplicate_heroes is off, and the player keeps their hero and
+	-- team.
 	selectHero: (self: Player, hero: (string | number), team: number) -> number?,
 	-- spectate moves the player to the spectators, without a hero. The player
 	-- watches until a hero selection seats them again.
@@ -3791,7 +3794,7 @@ export type Player = {
 	-- hero back to it. Stopping the mod returns every such player.
 	unwatch: (self: Player) -> boolean,
 	-- respawn revives the player's dead hero. A pawn with hero 0 has no hero to
-	-- revive; the call fails until SelectHero gives it one.
+	-- revive; the call fails until SelectHero gives it one and that hero loads.
 	respawn: (self: Player) -> boolean,
 	-- changeTeam moves the player's hero, living or dead, to team 2 or 3 where
 	-- it stands, for a human or a bot alike. The hero keeps its hero,
@@ -4098,7 +4101,10 @@ end
 -- selectHero assigns a hero to the player on team 2 or 3 and returns its
 -- Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
 -- via the game's Change Hero UI, calls during the ~5-second transition fail
--- so the player's pick takes precedence.
+-- so the player's pick takes precedence. It also fails when the game refuses
+-- the hero, such as one another player has while
+-- citadel_allow_duplicate_heroes is off, and the player keeps their hero and
+-- team.
 function Player.selectHero(self: Player, hero: (string | number), team: number): number?
 	local response = call("SelectHero", "SelectHeroRequest", { player = self, hero = hero, team = team }, "HeroResponse")
 	if response == nil then
@@ -4175,7 +4181,7 @@ function Player.unwatch(self: Player): boolean
 end
 
 -- respawn revives the player's dead hero. A pawn with hero 0 has no hero to
--- revive; the call fails until SelectHero gives it one.
+-- revive; the call fails until SelectHero gives it one and that hero loads.
 function Player.respawn(self: Player): boolean
 	return call("Respawn", "PlayerRequest", { player = self }) ~= nil
 end

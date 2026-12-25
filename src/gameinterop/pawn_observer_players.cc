@@ -191,11 +191,11 @@ std::vector<int32_t> PawnObserver::WatchingSlots() const {
 
 std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64_t steam_id,
                                                             uint32_t generation, int32_t team,
-                                                            void* definition,
+                                                            const HeroChoice& hero_choice,
                                                             const PlayerSelectionCalls& calls) {
   // Check the request and the layout.
   if (!IsPlayerSlot(slot) || !steam_id || team < 1 || team > 3 ||
-      (team != 1 && (!definition || !calls.create_pawn || !calls.select_hero)) ||
+      (team != 1 && (!hero_choice.definition || !calls.create_pawn || !calls.select_hero)) ||
       (team == 1 && (!calls.spawn_observer || !calls.set_pawn)) || !seams_.slot_state ||
       !seams_.entity_system) {
     return std::unexpected("player selection unavailable");
@@ -237,9 +237,38 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
     return std::unexpected("native team selection unavailable");
   }
 
+  auto held_hero = [&](void* p) -> uint32_t {
+    const auto spawned = ReadAt<uint32_t>(p, layout_.hero_id);
+    if (spawned || !layout_.loading_hero_id) {
+      return spawned;
+    }
+    return ReadAt<uint32_t>(p, *layout_.loading_hero_id);
+  };
+  const size_t pawn_field = team == 1 ? layout_.pawn_handle : *layout_.hero_pawn_handle;
+  auto current_pawn = [&]() -> void* {
+    const auto h = ReadAt<uint32_t>(current->first, pawn_field);
+    return EntityInstance(current->second, h);
+  };
+  auto select_hero_checked = [&](void* target_pawn) -> std::expected<void, std::string> {
+    calls.select_hero(target_pawn, hero_choice.definition);
+    MODLOCK_CHECK(current = borrow());
+    if (layout_.loading_hero_id &&
+        (current_pawn() != target_pawn || held_hero(target_pawn) != hero_choice.id)) {
+      return std::unexpected("the game refused that hero; another player may have it");
+    }
+    return {};
+  };
+
   // Move to the spectators, or to the new team.
   uint8_t current_team = 0;
   std::memcpy(&current_team, static_cast<const char*>(current->first) + layout_.team, 1);
+  if (current_team != team && team != 1) {
+    if (void* standing = current_pawn(); standing && held_hero(standing)) {
+      // The team change strips the hero, so ask for the new one while a
+      // refusal still costs the player nothing.
+      MODLOCK_CHECK(select_hero_checked(standing));
+    }
+  }
   if (current_team != team && team == 1) {
     // Strip the hero while it is still bound: the pawn's own reaction to a
     // team change removes its abilities and items and clears its hero, and it
@@ -285,7 +314,6 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
   }
 
   // Find the pawn, creating it when the player has none.
-  const size_t pawn_field = team == 1 ? layout_.pawn_handle : *layout_.hero_pawn_handle;
   auto handle = ReadAt<uint32_t>(current->first, pawn_field);
   void* pawn = EntityInstance(current->second, handle);
   if (!pawn) {
@@ -317,10 +345,20 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
     }
   }
 
-  // Select the hero, then confirm the player is unchanged.
+  // A spectator has finished joining without selecting a hero.
   pending_selections_.erase(slot);
   if (team != 1) {
-    calls.select_hero(pawn, definition);
+    // Bring a pawn the controller's change missed to the team, or the hero would
+    // spawn on none. The move can strip a hero, so the selection follows it.
+    if (static_cast<unsigned char*>(pawn)[layout_.team] != team && calls.change_pawn_team) {
+      calls.change_pawn_team(pawn, team);
+      MODLOCK_CHECK(current = borrow());
+      if (current_pawn() != pawn) {
+        return std::unexpected("player pawn changed during selection");
+      }
+    }
+    MODLOCK_CHECK(select_hero_checked(pawn));
+    return {};
   }
   MODLOCK_CHECK(current = borrow());
 
@@ -455,8 +493,9 @@ std::expected<bool, std::string> PawnObserver::SeatForChoice(int32_t slot, uint6
   return true;
 }
 
-std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint32_t generation,
-                                                             RespawnPawn respawn) {
+std::expected<void, std::string> PawnObserver::RespawnPlayer(
+    int32_t slot, uint32_t generation, RespawnPawn respawn,
+    const ChangeTeamKeepingHero& change_team) {
   // Check the request and the connection.
   if (!IsPlayerSlot(slot) || !respawn || !seams_.slot_state || !seams_.entity_system) {
     return std::unexpected("native player respawn unavailable");
@@ -489,12 +528,26 @@ std::expected<void, std::string> PawnObserver::RespawnPlayer(int32_t slot, uint3
   // it without a hero.
   const auto hero_id = ReadAt<uint32_t>(pawn, layout_.hero_id);
   if (hero_id == 0) {
-    return std::unexpected("player has no hero to respawn; select one first");
+    const bool loading =
+        layout_.loading_hero_id && ReadAt<uint32_t>(pawn, *layout_.loading_hero_id) != 0;
+    return std::unexpected(loading ? "player's hero is still loading"
+                                   : "player has no hero to respawn; select one first");
   }
 
-  // Respawn a dead hero.
+  // Respawn a dead hero on its player's team. A controller's team change
+  // reaches only the active pawn, so the hero can still be on another one.
   const auto health = ReadAt<int32_t>(pawn, layout_.health);
   if (health <= 0) {
+    const uint8_t team = static_cast<const unsigned char*>(controller)[layout_.team];
+    if (team < 2 || team > 3) {
+      return std::unexpected("player is on no team to respawn on");
+    }
+    if (ReadAt<uint8_t>(pawn, layout_.team) != team) {
+      if (!change_team) {
+        return std::unexpected("player's hero is on another team, and moving it is unavailable");
+      }
+      change_team.MovePawn(controller, pawn, team);
+    }
     std::fprintf(stderr,
                  "[modlock] player respawn requested: slot=%d generation=%u hero_handle=%u\n", slot,
                  generation, handle);

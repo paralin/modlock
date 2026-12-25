@@ -67,7 +67,7 @@ Result<> Camera::Spectate(const players::PlayerRequest& request) {
 
   watched_.Forget(request.player());
   MODLOCK_CHECK(players_.Observer().SelectPlayer(request.player(), state.xuid, state.generation, 1,
-                                                 nullptr, **selection));
+                                                 {}, **selection));
   views_.Release(request.player());
   return {};
 }

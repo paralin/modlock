@@ -211,7 +211,7 @@ Result<> Seating::SeatAssignedPlayer(int32_t slot, uint32_t generation, uint64_t
   // An observer needs a camera; a new player joins with the hero picker.
   MODLOCK_TRY(selection, services_.selection());
   if (team == 1) {
-    return players_.Observer().SelectPlayer(slot, steam_id, generation, team, nullptr, **selection);
+    return players_.Observer().SelectPlayer(slot, steam_id, generation, team, {}, **selection);
   }
   MODLOCK_CHECK(
       players_.Observer().SeatForChoice(slot, steam_id, generation, team, **selection, true));

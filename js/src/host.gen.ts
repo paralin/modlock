@@ -5009,7 +5009,10 @@ export class Player {
    * selectHero assigns a hero to the player on team 2 or 3 and returns its
    * Pawn.hero ID (the hero spawns on a later frame). If the player is mid-swap
    * via the game's Change Hero UI, calls during the ~5-second transition fail
-   * so the player's pick takes precedence.
+   * so the player's pick takes precedence. It also fails when the game refuses
+   * the hero, such as one another player has while
+   * citadel_allow_duplicate_heroes is off, and the player keeps their hero and
+   * team.
    */
   selectHero(hero: string | number, team: number): number | undefined {
     const reply = call('SelectHero', playersPb.SelectHeroRequest.toBinary({ player: this.slot, hero: typeof hero === 'string' ? { case: 'heroName' as const, value: heroName((hero as string)) } : typeof hero === 'number' ? { case: 'heroId' as const, value: (hero as number) } : undefined, team: int32(team) }))
@@ -5102,7 +5105,7 @@ export class Player {
 
   /**
    * respawn revives the player's dead hero. A pawn with hero 0 has no hero to
-   * revive; the call fails until SelectHero gives it one.
+   * revive; the call fails until SelectHero gives it one and that hero loads.
    */
   respawn(): boolean {
     return call('Respawn', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined
