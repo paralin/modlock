@@ -104,7 +104,33 @@ func (d *Device) build(s *Scene, level uint32, shape *geometry, primitives int) 
 	}
 	defer scratch.Free()
 
-	// Create it in its storage.
+	// Build it on the GPU.
+	if info.target, err = d.structure(level, storage, sizes.structure); err != nil {
+		return 0, err
+	}
+	info.scratch = (scratch.Address + alignment - 1) &^ (alignment - 1)
+	span := &[4]uint32{uint32(primitives)}
+	spans := &[1]*[4]uint32{span}
+	if err := d.run(func(command uintptr) {
+		call(d.vk.buildStructures, command, 1, info, spans)
+	}); err != nil {
+		return 0, err
+	}
+
+	// Ask for the address shaders reach it by.
+	type addressInfo struct {
+		kind      uint32
+		next      unsafe.Pointer
+		structure uint64
+	}
+	address := &addressInfo{kind: typeStructureDeviceAddress, structure: info.target}
+	return uint64(call(d.vk.structureAddress, d.device, address)), nil
+}
+
+// structure creates an empty acceleration structure in its storage and
+// returns its handle.
+func (d *Device) structure(level uint32, storage *Buffer, size uint64) (uint64, error) {
+	// Describe where it goes and how large it is.
 	type createInfo struct {
 		kind    uint32
 		next    unsafe.Pointer
@@ -115,29 +141,12 @@ func (d *Device) build(s *Scene, level uint32, shape *geometry, primitives int) 
 		level   uint32
 		address uint64
 	}
-	create := &createInfo{kind: typeStructureCreate, buffer: storage.buffer, size: sizes.structure, level: level}
-	handle := new(uint64)
-	if err := check("vkCreateAccelerationStructureKHR", d.vk.createStructure, d.device, create, 0, handle); err != nil {
-		return 0, err
-	}
+	create := &createInfo{kind: typeStructureCreate, buffer: storage.buffer, size: size, level: level}
 
-	// Build it on the GPU.
-	info.target = *handle
-	info.scratch = (scratch.Address + alignment - 1) &^ (alignment - 1)
-	span := &[4]uint32{uint32(primitives)}
-	spans := &[1]*[4]uint32{span}
-	if err := d.run(func(command uintptr) {
-		call(d.vk.buildStructures, command, 1, info, spans)
-	}); err != nil {
-		return 0, err
-	}
-	type addressInfo struct {
-		kind      uint32
-		next      unsafe.Pointer
-		structure uint64
-	}
-	address := &addressInfo{kind: typeStructureDeviceAddress, structure: *handle}
-	return uint64(call(d.vk.structureAddress, d.device, address)), nil
+	// Create it.
+	handle := new(uint64)
+	err := check("vkCreateAccelerationStructureKHR", d.vk.createStructure, d.device, create, 0, handle)
+	return *handle, err
 }
 
 // Free releases the scene's memory.

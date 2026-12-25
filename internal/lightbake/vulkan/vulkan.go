@@ -8,6 +8,7 @@
 package vulkan
 
 import (
+	"strings"
 	"unsafe"
 
 	"github.com/pkg/errors"
@@ -36,18 +37,34 @@ type memoryType struct{ flags uint32 }
 // whose name contains match when it is not empty. A software device is chosen
 // only when it is named or nothing else can trace rays.
 func Open(match string) (*Device, error) {
-	// Load the entry points that need no instance.
+	// Create an instance through the system's loader.
 	proc, err := loader()
 	if err != nil {
 		return nil, err
 	}
 	d := &Device{}
-	resolve := func(owner uintptr, get uintptr, name string) uintptr {
-		return call(get, owner, cstring(name))
+	instance, err := d.instance(proc)
+	if err != nil {
+		return nil, err
 	}
-	d.vk.createInstance = resolve(0, proc, "vkCreateInstance")
+
+	// Pick the best device, then open it.
+	if err := d.pick(instance, match); err != nil {
+		return nil, err
+	}
+	if err := d.open(); err != nil {
+		return nil, errors.Wrap(err, d.Name)
+	}
+	return d, nil
+}
+
+// instance creates a Vulkan instance and finds its entry points through the
+// loader's proc.
+func (d *Device) instance(proc uintptr) (uintptr, error) {
+	// Find the one entry point that needs no instance.
+	d.vk.createInstance = call(proc, 0, cstring("vkCreateInstance"))
 	if d.vk.createInstance == 0 {
-		return nil, errors.New("the Vulkan loader has no vkCreateInstance")
+		return 0, errors.New("the Vulkan loader has no vkCreateInstance")
 	}
 
 	// Create an instance.
@@ -72,10 +89,10 @@ func Open(match string) (*Device, error) {
 	info := &instanceCreateInfo{kind: typeInstanceCreateInfo, application: &applicationInfo{kind: typeApplicationInfo, apiVers: apiVersion12}}
 	instance := new(uintptr)
 	if err := check("vkCreateInstance", d.vk.createInstance, info, 0, instance); err != nil {
-		return nil, err
+		return 0, err
 	}
 
-	// Resolve the instance's entry points.
+	// Find the instance's entry points.
 	for name, fn := range map[string]*uintptr{
 		"vkEnumeratePhysicalDevices":               &d.vk.enumeratePhysicalDevices,
 		"vkGetPhysicalDeviceProperties":            &d.vk.physicalDeviceProperties,
@@ -86,19 +103,11 @@ func Open(match string) (*Device, error) {
 		"vkCreateDevice":                           &d.vk.createDevice,
 		"vkGetDeviceProcAddr":                      &d.vk.deviceProc,
 	} {
-		if *fn = resolve(*instance, proc, name); *fn == 0 {
-			return nil, errors.Errorf("the Vulkan loader has no %s", name)
+		if *fn = call(proc, *instance, cstring(name)); *fn == 0 {
+			return 0, errors.Errorf("the Vulkan loader has no %s", name)
 		}
 	}
-
-	// Pick the best device, then open it.
-	if err := d.pick(*instance, match); err != nil {
-		return nil, err
-	}
-	if err := d.open(); err != nil {
-		return nil, errors.Wrap(err, d.Name)
-	}
-	return d, nil
+	return *instance, nil
 }
 
 // pick chooses the physical device that can trace rays and ranks highest.
@@ -167,6 +176,11 @@ func (d *Device) traces(device uintptr) bool {
 		}
 	}
 	return found == 2
+}
+
+// contains reports whether name holds match, ignoring case.
+func contains(name, match string) bool {
+	return strings.Contains(strings.ToLower(name), strings.ToLower(match))
 }
 
 // Close waits for the GPU and releases the device with everything made on it.
