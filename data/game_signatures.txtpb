@@ -1017,6 +1017,15 @@ signatures {
   shape: "where the ability hears of its hit; at +0x1a AL is the friend's yes, R15 whom it hit and RSI the ability; a yes ends the ability there"
 }
 
+# Where Drifter's Hunger decides whether his damage to a hero goes up. It gives
+# nothing against a friend.
+signatures {
+  id: "team.hunger-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "FF D3 48 8B 5C 24 30 84 C0 75 ?? 48 8B D6 48 8B CD E8 ?? ?? ?? ?? 84 C0 74"
+  shape: "at +0x7 AL is the friend's yes, RSI the target of the damage and RBP the ability; a yes gives no bonus"
+}
+
 # Four places in Celeste's Dazzling Orb: where the orb asks whether what it touched
 # is her friend, where it hurts whom it hit, where it draws the hit, and where it
 # chooses whom to bounce to.
@@ -1077,6 +1086,15 @@ signatures {
   modules: GAME_MODULE_SERVER
   pattern: "4C 8B CB C7 44 24 38 07 00 00 00 0F 28 D6 0F B6 88 ?? ?? ?? ?? 48 8D 45 90 44 89 64 24 30 C7 44 24 28 00 3F 01 00 48 89 44 24 20 E8 ?? ?? ?? ?? F2 0F 10 83"
   shape: "inside the steering of CScrapGrenadeProjectile; the search ignores the grenade RBX; at +0x30 it has filled the list at [RBP-0x70] with handles"
+}
+
+# Where Drifter's Hunger has looked for company around a hero. A hero with nobody
+# of its own side near it is alone.
+signatures {
+  id: "team.hunger-company"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 44 24 20 E8 ?? ?? ?? ?? 39 6C 24 50 8B 44 24 64 48 8B 54 24 58 0F 94 C3"
+  shape: "at +0xa its search has filled the list at [RSP+0x50], 12 bytes an entry, with the enemy heroes around RSI except RSI; RDI is the ability, and an empty list means alone"
 }
 
 signatures {
