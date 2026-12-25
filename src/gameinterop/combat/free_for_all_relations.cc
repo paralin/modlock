@@ -1,10 +1,13 @@
 #include "modlock/gameinterop/free_for_all_relations.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <iterator>
+#include <span>
+#include <string_view>
 #include <utility>
 
 #if defined(_WIN32)
@@ -17,8 +20,12 @@
 #include "gameinterop/combat/free_for_all_hero.h"
 #include "gameinterop/hero_pair.h"
 #include "gameinterop/list_entry.h"
+#include "gameinterop/live_memory.h"
 #include "gameinterop/result_list.h"
+#include "modlock/gameinterop/ability_modifier.h"
+#include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
+#include "modlock/gameinterop/player_squads.h"
 
 namespace modlock::gameinterop {
 namespace {
@@ -89,7 +96,20 @@ void* OwnerOf(void* entity) {
   return EntityAt(entity, g_owner_offset);
 }
 
-constexpr HeroLookup kGameLookup{&IsHero, &OwnerOf, &TeamOf};
+// SlotOf returns the slot of the player whose hero this is. The hero's owner is
+// its controller, also while the hero is dead, and a controller's entity index
+// is one past its slot.
+int32_t SlotOf(void* hero) {
+  uint32_t owner = kInvalidEHandleIndex;
+  std::memcpy(&owner, static_cast<const uint8_t*>(hero) + g_owner_offset, sizeof(owner));
+  return owner == kInvalidEHandleIndex ? -1 : static_cast<int32_t>(EntityIndexOf(owner)) - 1;
+}
+
+bool Allied(void* hero, void* other) {
+  return HasSquads() && SameSquad(SlotOf(hero), SlotOf(other));
+}
+
+constexpr HeroLookup kGameLookup{&IsHero, &OwnerOf, &TeamOf, &Allied};
 
 uint32_t ClassifyThunk(void* target, uint32_t team) {
   const auto kind = g_classify->call<uint32_t>(target, team);
@@ -97,9 +117,11 @@ uint32_t ClassifyThunk(void* target, uint32_t team) {
     return kind;
   }
 
-  // Of the caster's own team, only the caster and its summons are its friends.
+  // Of the caster's own team, only the caster, its squad and their summons are
+  // its friends.
   switch (PairOf(g_caster, target, static_cast<int>(team), kGameLookup)) {
     case HeroPair::kSelf:
+    case HeroPair::kAllies:
       return kFriendlyHero;
     case HeroPair::kRivals:
       return kEnemyHero;
@@ -121,11 +143,26 @@ uint32_t CheckThunk(void* caster, void* target, uint32_t types, uint32_t flags) 
   return result;
 }
 
-// IsRival returns whether free-for-all makes target, a hero on attacker's team,
-// its rival. Either may be null.
+// PairNow returns how free-for-all pairs attacker with target on its own team.
+// Either may be null.
+HeroPair PairNow(void* attacker, void* target) {
+  return g_enabled && target != nullptr ? PairOf(attacker, target, TeamOf(target), kGameLookup)
+                                        : HeroPair::kNone;
+}
+
 bool IsRival(void* attacker, void* target) {
-  return g_enabled && target != nullptr &&
-         PairOf(attacker, target, TeamOf(target), kGameLookup) == HeroPair::kRivals;
+  return PairNow(attacker, target) == HeroPair::kRivals;
+}
+
+bool IsSelfOrAlly(void* attacker, void* target) {
+  const auto pair = PairNow(attacker, target);
+  return pair == HeroPair::kSelf || pair == HeroPair::kAllies;
+}
+
+// IsAlly returns whether entity, or the hero behind it, is an ally of attacker.
+// Either may be null.
+bool IsAlly(void* attacker, void* entity) {
+  return PairNow(attacker, HeroBehind(entity, kGameLookup)) == HeroPair::kAllies;
 }
 
 // LiftsTeamSkip returns whether free-for-all makes a query visit its own team:
@@ -134,6 +171,22 @@ bool IsRival(void* attacker, void* target) {
 bool LiftsTeamSkip(int team, uint32_t types) {
   return g_enabled && TeamLayer(team) != 0 && (types & kFriendlyTypes) == 0 &&
          (types & kEnemyTypes) != 0;
+}
+
+// HelpsOnly returns whether a query names friendly types only, as a heal does.
+bool HelpsOnly(uint32_t types) {
+  return (types & kFriendlyTypes) != 0 && (types & kEnemyTypes) == 0;
+}
+
+// Wrongly returns whether a query by user for types must not find target. A
+// query knows a team number and not who asks, so in free-for-all it finds
+// everybody on the team: an attack also the user and its squad, and a heal also
+// rivals.
+bool Wrongly(void* user, void* target, uint32_t types) {
+  if (LiftsTeamSkip(TeamOf(target), types)) {
+    return IsSelfOrAlly(user, target);
+  }
+  return HelpsOnly(types) && IsRival(user, target);
 }
 
 // QueryHero returns hero when the stock team skip protected it from a query
@@ -208,8 +261,9 @@ void AuraQueryThunk(safetyhook::Context& context) {
 // AuraTargetThunk runs for each target an aura is about to affect, once the
 // aura has said whether to leave it out: RBX is the aura, RSI the target and AL
 // the answer. Whichever search found the target, an aura that names enemy types
-// only leaves out the hero that owns its ability. It still affects a rival that
-// carries it, because the game hurts the enemy an aura was put on.
+// only leaves out the hero that owns its ability and that hero's squad, and one
+// that names friendly types only leaves out rivals. A harmful aura still affects
+// a rival that carries it, because the game hurts the enemy an aura was put on.
 //
 // An aura that deals damage from its own search does not come through here.
 void AuraTargetThunk(safetyhook::Context& context) {
@@ -219,14 +273,8 @@ void AuraTargetThunk(safetyhook::Context& context) {
 
   auto* aura = reinterpret_cast<void*>(context.rbx);
   auto* target = reinterpret_cast<void*>(context.rsi);
-  if (!LiftsTeamSkip(TeamOf(target), g_aura_types(aura))) {
-    return;
-  }
-
-  // IsHero takes the classifier's lock, so it is asked last, and only about a
-  // target the ability belongs to.
   auto* ability = g_aura_ability(aura);
-  if (ability != nullptr && Belongs(OwnerOf(ability), target, kGameLookup) && IsHero(target)) {
+  if (ability != nullptr && Wrongly(OwnerOf(ability), target, g_aura_types(aura))) {
     context.rax = 1;
   }
 }
@@ -240,8 +288,139 @@ void FilterThunk(int team, void* caster, uint32_t types, void* arg, QueryFilter*
   }
 }
 
+// g_lifted holds, at its entity index, the handle of each entity that would fly
+// through its own team if free-for-all had not lifted that.
+std::array<uint32_t, size_t{1} << 15> g_lifted{};
+
 void CollisionThunk(void* entity, bool keep_own_team) {
   g_collision->call<void>(entity, keep_own_team || g_enabled);
+  if (g_enabled && !keep_own_team) {
+    if (const auto handle = ReferenceHandleOf(entity)) {
+      g_lifted[EntityIndexOf(*handle)] = *handle;
+    }
+  }
+}
+
+// A projectile that touched something asks here whether to ignore it: RSI is the
+// projectile, R14 what it touched and AL the answer.
+constexpr CodeSite kContactSite{"projectile.contact", 0x75,
+                                // test al, al; jne rel32
+                                "84 C0 0F 85"};
+
+// ContactThunk lets a projectile fly on through its user's squad, where the
+// game would not have let it touch the team at all.
+void ContactThunk(safetyhook::Context& context) {
+  if (!g_enabled || !HasSquads()) {
+    return;
+  }
+  auto* const projectile = reinterpret_cast<void*>(context.rsi);
+  const auto handle = ReferenceHandleOf(projectile);
+  if (handle && g_lifted[EntityIndexOf(*handle)] == *handle &&
+      IsAlly(projectile, reinterpret_cast<void*>(context.r14))) {
+    context.rax |= 1;
+  }
+}
+
+// The game decides who an attack finds in dozens of places, and in some of them
+// it knows no more than a team. The two hooks below are where every hit and
+// every effect passes, so they keep a squad unhurt whatever found it.
+
+// A hit asks here whether its victim takes damage: RSI is the victim and RDI the
+// description of the hit.
+constexpr CodeSite kDamageGateSite{"preparation.damage-gate", 7,
+                                   // je rel32
+                                   "0F 84"};
+
+constexpr uint64_t kZeroFlag = 1u << 6;
+
+// g_attacker_offset is where the description of a hit names its attacker.
+size_t g_attacker_offset = 0;
+
+// DamageGateThunk gives an ally's hit the answer of a victim that takes no
+// damage.
+void DamageGateThunk(safetyhook::Context& context) {
+  if (!g_enabled || !HasSquads()) {
+    return;
+  }
+  auto* const attacker = EntityAt(reinterpret_cast<void*>(context.rdi), g_attacker_offset);
+  if (IsAlly(attacker, reinterpret_cast<void*>(context.rsi))) {
+    context.rflags |= kZeroFlag;
+  }
+}
+
+safetyhook::InlineHook* g_add_modifier = nullptr;
+
+// Where a modifier property names the entity it belongs to, and a modifier's
+// definition says when the game counts it as a debuff.
+size_t g_property_owner_offset = 0;
+size_t g_debuff_type_offset = 0;
+
+// The ModifierDebuffType_t value for a debuff in any case.
+constexpr uint32_t kDebuffAlways = 1;
+
+// IsAbility returns whether entity is an ability or an item, which AbilityTypes
+// can ask.
+bool IsAbility(void* entity) {
+  const auto schema = SchemaClassOfEntity(entity, ReadLive);
+  return schema && SchemaClassDerivesFrom(*schema, "CCitadelBaseAbility");
+}
+
+// kHelpfulEffects are for the user's side, although their abilities also name
+// enemies as targets, and most name nobody else. Nothing in the game's data
+// tells these effects from the ability's harm.
+constexpr std::string_view kHelpfulEffects[] = {
+    "ability_artist_bamboogrove/groveally/buff",
+    "ability_baba_hexing_brew/modifier_baba_brew_barrier",
+    "ability_bookworm_knightcharge/buff",
+    "ability_nurse_leech_therapy/modifier_nurse_leech_therapy_ally",
+    "ability_ratking_standard_bearer/modifier_ratking_flag_ally_aura/"
+    "ratking_flag_aura_planted_buff",
+    "ability_ratking_standard_bearer/modifier_ratking_flag_aura_carry/ratking_flag_aura_buff",
+    "drifter_darkness/modifier_drifter_darkness_target/"
+    "modifier_drifter_darkness_target_boundary_unit",
+};
+
+// EffectReaches returns whether an effect with this definition may reach a hero
+// of pair. ability may be null.
+//
+// The ability's target types decide: one for enemies only does harm, and one
+// that names friends is meant to reach them. The definition says whether the
+// game counts the effect as a debuff, but it says no for harm too, as for the
+// slow of a gaze, so it counts only for an effect without target types.
+bool EffectReaches(HeroPair pair, const void* definition, void* ability) {
+  if (pair != HeroPair::kAllies && pair != HeroPair::kRivals) {
+    return true;
+  }
+  if (const char* name = ReadAt<const char*>(definition, kDefinitionNameOffset);
+      name != nullptr &&
+      std::ranges::find(kHelpfulEffects, std::string_view(name)) != std::end(kHelpfulEffects)) {
+    return pair == HeroPair::kAllies;
+  }
+  if (pair == HeroPair::kRivals) {
+    return true;
+  }
+
+  const auto types = ability != nullptr && IsAbility(ability) ? AbilityTypes(ability) : 0;
+  if ((types & (kFriendlyTypes | kEnemyTypes)) != 0) {
+    return (types & kFriendlyTypes) != 0;
+  }
+  return ReadAt<uint32_t>(definition, g_debuff_type_offset) != kDebuffAlways;
+}
+
+// AddModifierThunk refuses an effect that must not reach its target, as the
+// game refuses one on an entity that is going away.
+void* AddModifierThunk(void* property, void* caster, uint32_t ability, uint32_t subclass,
+                       void* definition, void* values, void* source) {
+  if (g_enabled && definition != nullptr) {
+    auto* const target = HeroBehind(EntityAt(property, g_property_owner_offset), kGameLookup);
+    const auto entities = ResolveLiveEntitySystem();
+    if (!EffectReaches(PairNow(caster, target), definition,
+                       entities ? EntityInstance(*entities, ability) : nullptr)) {
+      return nullptr;
+    }
+  }
+  return g_add_modifier->call<void*>(property, caster, ability, subclass, definition, values,
+                                     source);
 }
 
 // The hooks below run at the places attack_sites.h lists.
@@ -278,7 +457,7 @@ void PairThunk(Context& context) {
   auto* target = HeroIn(context, row.target);
   auto& decides = context.*row.decides;
   if constexpr (row.answer == attack_sites::Answer::kSpare) {
-    if (attacker != nullptr && attacker == target) {
+    if (IsSelfOrAlly(attacker, target)) {
       decides = 1;
     }
   } else if (IsRival(attacker, target)) {
@@ -329,17 +508,16 @@ void SearchThunk(Context& context) {
   }
 
   count = DropResults(*reinterpret_cast<void**>(list + 8), count, row.stride,
-                      [user](void* entry) { return EntityAt(entry, 0) == user; });
+                      [user](void* entry) { return IsSelfOrAlly(user, EntityAt(entry, 0)); });
 }
 
 // kQueryStride is the size of an entry in a query's results, which starts with
 // a handle.
 constexpr size_t kQueryStride = 12;
 
-// QueryThunk takes the hero that owns the ability out of the results of a query
-// that names enemy types only. The stock team skip kept that hero out. An ability
-// that shares its shots or its ticks among its targets would spend some on its
-// own caster, whom they never hurt.
+// QueryThunk takes everybody a query must not find out of its results. An
+// ability that shares its shots or its ticks among its targets would spend some
+// on its own caster or on an ally, whom they never hurt.
 template <size_t Row>
 void QueryThunk(Context& context) {
   constexpr const attack_sites::QuerySite& row = attack_sites::kQuerySites[Row];
@@ -355,11 +533,15 @@ void QueryThunk(Context& context) {
 
   auto* const ability = reinterpret_cast<void*>(context.*row.ability);
   auto* const user = HeroBehind(OwnerOf(ability), kGameLookup);
-  if (user == nullptr || !LiftsTeamSkip(TeamOf(user), AbilityTypes(ability))) {
+  if (user == nullptr) {
     return;
   }
+  const auto types = AbilityTypes(ability);
   count = DropResults(*reinterpret_cast<void**>(list + 8), count, kQueryStride,
-                      [user](void* entry) { return EntityAt(entry, 0) == user; });
+                      [user, types](void* entry) {
+                        auto* const found = EntityAt(entry, 0);
+                        return found != nullptr && Wrongly(user, found, types);
+                      });
 }
 
 // Each of these has the thunk of each row.
@@ -412,6 +594,21 @@ bool IsFreeForAllHero(void* entity) {
 #endif
 }
 
+bool IsSquadOwn(void* shooter, void* entity) {
+#if defined(_WIN32)
+  if (!g_enabled || g_team_offset == 0 || shooter == nullptr || entity == nullptr ||
+      TeamOf(shooter) != TeamOf(entity)) {
+    return false;
+  }
+  auto* const hero = HeroBehind(entity, kGameLookup);
+  return hero != nullptr && IsSelfOrAlly(shooter, hero);
+#else
+  (void)shooter;
+  (void)entity;
+  return false;
+#endif
+}
+
 struct FreeForAllRelations::Impl {
 #if defined(_WIN32)
   safetyhook::InlineHook classify;
@@ -427,12 +624,18 @@ struct FreeForAllRelations::Impl {
   std::array<safetyhook::MidHook, std::size(attack_sites::kQuerySites)> queries;
   safetyhook::MidHook aura_query;
   safetyhook::MidHook aura_target;
+  safetyhook::MidHook contact;
+  safetyhook::MidHook damage_gate;
+  safetyhook::InlineHook add_modifier;
 
   ~Impl() {
     if (g_classify != &classify) {
       return;
     }
     g_enabled = false;
+    add_modifier.reset();
+    damage_gate.reset();
+    contact.reset();
     aura_target.reset();
     aura_query.reset();
     for (auto& query : queries) {
@@ -456,6 +659,7 @@ struct FreeForAllRelations::Impl {
     g_filter = nullptr;
     g_collision = nullptr;
     g_check = nullptr;
+    g_add_modifier = nullptr;
     g_aura_types = nullptr;
     g_aura_ability = nullptr;
   }
@@ -463,6 +667,8 @@ struct FreeForAllRelations::Impl {
   // InstallCheck adds its hook after the classifier is hooked, or returns why
   // the game stays without it.
   std::expected<void, std::string> InstallCheck(const ModuleImage& server);
+  // InstallAddModifier does the same for the hook on every new effect.
+  std::expected<void, std::string> InstallAddModifier(const ModuleImage& server);
 #endif
 };
 
@@ -482,6 +688,25 @@ std::expected<void, std::string> FreeForAllRelations::Impl::InstallCheck(
   g_check = &check;
   if (auto enabled = check.enable(); !enabled) {
     return std::unexpected("team.check-target hook activation failed");
+  }
+  return {};
+}
+
+std::expected<void, std::string> FreeForAllRelations::Impl::InstallAddModifier(
+    const ModuleImage& server) {
+  auto address = ResolveSignature(server, "modifier.add");
+  if (!address) {
+    return std::unexpected(address.error());
+  }
+  auto hook = safetyhook::create_inline(*address, reinterpret_cast<void*>(&AddModifierThunk),
+                                        safetyhook::InlineHook::StartDisabled);
+  if (!hook) {
+    return std::unexpected("modifier.add hook creation failed");
+  }
+  add_modifier = std::move(hook);
+  g_add_modifier = &add_modifier;
+  if (auto enabled = add_modifier.enable(); !enabled) {
+    return std::unexpected("modifier.add hook activation failed");
   }
   return {};
 }
@@ -527,16 +752,12 @@ std::expected<void, std::string> ResolveAuraReads(const ModuleImage& server) {
   return {};
 }
 
-// ResolvePairFields finds the entity fields a pair is decided from.
-std::expected<void, std::string> ResolvePairFields() {
+// ResolveFields finds where the server keeps each of fields.
+std::expected<void, std::string> ResolveFields(std::span<const SchemaOffset> fields) {
   auto schema = ResolveSchemaSystem();
   if (!schema) {
     return std::unexpected(schema.error());
   }
-  const SchemaOffset fields[] = {
-      {"CBaseEntity", "m_iTeamNum", 1, &g_team_offset},
-      {"CBaseEntity", "m_hOwnerEntity", 4, &g_owner_offset},
-  };
   return ResolveSchemaOffsets(*schema, "server.dll", fields);
 }
 
@@ -604,7 +825,11 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
 
   // Telling teammates apart is an addition: without it free-for-all still
   // runs, and the log says what the match loses.
-  const auto fields = ResolvePairFields();
+  const SchemaOffset pair[] = {
+      {"CBaseEntity", "m_iTeamNum", 1, &g_team_offset},
+      {"CBaseEntity", "m_hOwnerEntity", 4, &g_owner_offset},
+  };
+  const auto fields = ResolveFields(pair);
   const auto report = [&](const std::expected<void, std::string>& installed, const char* loss) {
     ReportLoss(std::cerr, installed, loss);
   };
@@ -630,6 +855,20 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
          "an aura may hit its own carrier");
   report(auras ? InstallAt(server, kAuraTargetSite, &AuraTargetThunk, impl->aura_target) : auras,
          "an aura may hit its own caster");
+
+  report(fields ? InstallAt(server, kContactSite, &ContactThunk, impl->contact) : fields,
+         "a squad's projectiles stop at the squad");
+  const SchemaOffset hit[] = {{"CTakeDamageInfo", "m_hAttacker", 4, &g_attacker_offset}};
+  const auto hits = fields ? ResolveFields(hit) : fields;
+  report(hits ? InstallAt(server, kDamageGateSite, &DamageGateThunk, impl->damage_gate) : hits,
+         "an area attack may hurt a squad");
+  const SchemaOffset effect[] = {
+      {"CModifierProperty", "m_hOwner", 4, &g_property_owner_offset},
+      {"CModifierVData", "m_eDebuffType", 4, &g_debuff_type_offset},
+  };
+  const auto effects = fields ? ResolveFields(effect) : fields;
+  report(effects ? impl->InstallAddModifier(server) : effects,
+         "an area attack may stun or slow a squad, and some help reaches rivals");
   return FreeForAllRelations(std::move(impl));
 
 #else

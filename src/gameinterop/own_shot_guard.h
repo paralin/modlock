@@ -15,7 +15,14 @@ namespace modlock::gameinterop {
 // lifts that skip, but the state can be gone at the moment a hero fires, so the
 // guard also lifts it for every hero in free-for-all. A bullet without the skip
 // can stop at the shooter's own head, so the guard names the shooter as the
-// entity it ignores. Every other bullet stays as the game made it. Install on
+// entity it ignores.
+//
+// A bullet of a player in a squad then flies through the squad, as a stock
+// bullet flies through a team. The layers cannot say that, so the guard answers
+// for each entity on the bullet's way. Without that hook a squad stops and takes
+// its own bullets, and the log says so.
+//
+// Every other bullet stays as the game made it. Install on
 // the engine thread and retain until the engine stops; only one guard may be
 // installed.
 class OwnShotGuard {
