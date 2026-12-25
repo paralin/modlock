@@ -67,7 +67,8 @@ func (s *seats) start() {
 			if held := s.held(member); held != nil {
 				return held.want
 			}
-			return Want{Respawn: s.respawn}
+			// The hero is the player's own, or another Cast's, to pick.
+			return Want{Hero: FreeHero, Respawn: s.respawn}
 		},
 		Bots: BotsJoin,
 	})

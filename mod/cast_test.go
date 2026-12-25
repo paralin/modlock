@@ -225,6 +225,38 @@ func TestCastSeatsTheStranded(t *testing.T) {
 	}
 }
 
+// TestCastLeavesAFreeHero leaves a human without a hero alone when the want is
+// a free hero, and so does the respawn delay, which only brings heroes back.
+func TestCastLeavesAFreeHero(t *testing.T) {
+	// Leave Ada on a team without a hero.
+	h := useHost(t)
+	heroes, respawns := recordAsks(h)
+	cast, _ := names(CastOptions[string]{Want: Want{Hero: FreeHero}})
+	delays := &seats{wishes: map[int32]*wish{}}
+	delays.delay(3 * time.Second)
+	report(&Connection{Player: 0, Name: "Ada", Generation: 1, Ready: true})
+	h.pawns[0] = &Pawn{Team: 2}
+	for _, seconds := range []float64{0, 3, 60} {
+		cast.Frame(seconds)
+		delays.frame(seconds)
+	}
+	if len(*heroes) != 0 {
+		t.Fatalf("asked for %v, want no hero", *heroes)
+	}
+
+	// Let the hero she picks fall, and wait for the delay.
+	for _, step := range []struct {
+		seconds float64
+		health  int32
+	}{{61, 100}, {62, 0}, {65, 0}} {
+		h.pawns[0] = &Pawn{Hero: 6, Team: 2, Health: step.health}
+		delays.frame(step.seconds)
+	}
+	if !slices.Equal(*respawns, []int32{0}) || len(*heroes) != 0 {
+		t.Fatalf("asked for the respawns %v and heroes %v", *respawns, *heroes)
+	}
+}
+
 // TestHeroOf takes a hero by name or by any integer id, and nothing else.
 func TestHeroOf(t *testing.T) {
 	for _, test := range []struct{ hero, want any }{
