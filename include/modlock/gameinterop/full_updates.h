@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <expected>
 #include <string>
 
@@ -23,7 +24,11 @@ class MODLOCK_API FullUpdates {
 
   // RequestAll asks the server to send each connected client a full update
   // with its next snapshot. It runs on the engine thread, between frames.
-  void RequestAll() const;
+  void RequestAll() const { Request(~uint64_t{0}); }
+
+  // Request asks the same for the clients whose player slot has its bit set in
+  // slots.
+  void Request(uint64_t slots) const;
 
  private:
   // server_ is engine2's global that holds the network game server, or null

@@ -678,6 +678,15 @@ signatures {
   shape: "CNetworkGameServer* g_pNetworkGameServer, read by the sv_fullupdate callback"
 }
 
+# The snapshot writer calls it for an entity the client is about to create, and
+# info holds the entity index at +0x34.
+signatures {
+  id: "network-game-server.write-enter"
+  modules: GAME_MODULE_ENGINE
+  pattern: "48 89 4C 24 08 55 56 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC A0 00 00 00 8B 42 34"
+  shape: "void CNetworkGameServerBase::WriteEnterPVS(CEntityWriteInfo& info)"
+}
+
 signatures {
   id: "server.reply-connection"
   modules: GAME_MODULE_ENGINE
@@ -1126,6 +1135,28 @@ slots {
   index: 13
   pattern: "48 89 5C 24 10 48 89 6C 24 18 56 48 83 EC 30"
   shape: "void ISource2GameClients::ClientPutInServer(CPlayerSlot, const char*, int, uint64)"
+}
+
+# The class behind the interface FlattenedSerializersVersion001. Slot 2 turns a
+# packed path into steps and calls slot 3, which names the last step.
+slots {
+  id: "flattened-serializers.name-field"
+  module: "networksystem.dll"
+  class_name: "CFlattenedSerializers"
+  index: 2
+  pattern: "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 50 48 8B 01 49 8B F9 48 8B"
+  shape: "void NameField(const Handle&, uint32_t path, const void* context, int entity, CUtlString* name)"
+}
+
+# Several slots open with the same code and differ in the number they store,
+# which is 2 for the writer.
+slots {
+  id: "flattened-serializers.write-fields"
+  module: "networksystem.dll"
+  class_name: "CFlattenedSerializers"
+  index: 10
+  pattern: "4C 89 4C 24 20 4C 89 44 24 18 55 53 48 8D 6C 24 D1 48 81 EC ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? C7 45 97 02 00 00 00"
+  shape: "bool WriteFields(const Handle&, bf_write&, const CSerializedEntity*, int entity, int, const CUtlLeanVector<uint32_t>* paths, int recipient)"
 }
 
 # ISource2GameEntities::CheckTransmit follows the eleven IAppSystem entries

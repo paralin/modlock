@@ -19,6 +19,7 @@ Seating::Seating(GameServices& services, Roster& players, ModifierHolds& modifie
 void Seating::Frame() {
   SeatPlayers();
   ApplyFreeForAll();
+  services_.RivalsFrame();
 }
 
 void Seating::WorldEnding() {
@@ -70,6 +71,7 @@ void Seating::EnableRelations() {
   } else {
     std::cerr << "free-for-all relations: " << relations.error() << '\n';
   }
+  services_.ShowRivals(true);
 }
 
 std::expected<void, std::string> Seating::SetFreeForAll(const wasm::SetFreeForAllRequest& request) {
@@ -186,6 +188,7 @@ void Seating::ApplyFreeForAll() {
 void Seating::ReleaseFreeForAll() {
   // Release native relations before clearing the per-entity overrides.
   services_.DisableRelations();
+  services_.ShowRivals(false);
   relations_ = false;
   static constexpr const char* kFriendlyFire = "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED";
   for (const auto handle : ffa_held_) {
