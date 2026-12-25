@@ -29,10 +29,10 @@ constexpr std::string_view kLeadName = "pre_intro_camera";
 // axes.
 constexpr uint32_t kAtControls = 0x40;
 
-// kGlideModel is the model that rides each camera, one of the game's own and
-// among its smallest, and kGlideScale makes it smaller than a pixel.
-constexpr std::string_view kGlideModel = "models/dev/zipline_cylinder.vmdl";
-constexpr float kGlideScale = 0.001F;
+// kMountModel is the model that a player's cameras ride, one of the game's own
+// and among its smallest, and kMountScale makes it smaller than a pixel.
+constexpr std::string_view kMountModel = "models/dev/zipline_cylinder.vmdl";
+constexpr float kMountScale = 0.001F;
 
 // kDefaultFov is the field of view of a camera whose request gives none.
 constexpr float kDefaultFov = 90;
@@ -92,46 +92,55 @@ std::expected<uint32_t, std::string> Camera::CreateCamera(
   return created->entity();
 }
 
-std::expected<uint32_t, std::string> Camera::CreateGlide(
-    const players::EntityCameraRequest& request, uint32_t camera) {
-  // Place the model at the camera.
+std::expected<uint32_t, std::string> Camera::CreateMount(
+    const players::EntityCameraRequest& request, const EntityView& view) {
+  // Place the model where the cameras are.
   objects::ModelOptions options;
-  options.set_resource(std::string(kGlideModel));
+  options.set_resource(std::string(kMountModel));
   *options.mutable_position() = request.position();
   *options.mutable_facing() = request.facing();
-  options.set_scale(kGlideScale);
+  options.set_scale(kMountScale);
   const auto model = world_.CreateModel(options);
   if (!model) {
     return std::unexpected(model.error());
   }
+  const uint32_t mount = model->object();
 
-  // Send it to the camera's player alone, and let the camera carry it.
+  // Send it to the cameras' player alone, and put the cameras on it.
   entities::ShowEntityOnlyToRequest audience;
-  audience.set_entity(model->object());
+  audience.set_entity(mount);
   audience.add_players(request.player());
-  entities::FireInputRequest parent;
-  parent.set_entity(model->object());
-  parent.set_input("SetParent");
-  parent.mutable_value()->set_text("!activator");
-  parent.set_activator(camera);
-  const auto carried = [&]() -> std::expected<void, std::string> {
-    if (auto shown = world_.ShowEntityOnlyTo(audience); !shown) {
-      return shown;
+  auto mounted = world_.ShowEntityOnlyTo(audience);
+  for (const auto camera : {std::optional(view.camera), view.lead}) {
+    if (!mounted || !camera) {
+      continue;
     }
-    if (auto parented = world_.FireInput(parent); !parented) {
-      return std::unexpected(parented.error());
+    entities::FireInputRequest ride;
+    ride.set_entity(*camera);
+    ride.set_input("SetParent");
+    ride.mutable_value()->set_text("!activator");
+    ride.set_activator(mount);
+    if (auto parented = world_.FireInput(ride); !parented) {
+      mounted = std::unexpected(parented.error());
     }
-    return {};
-  }();
-
-  // One that does not ride the camera is of no use.
-  if (!carried) {
-    entities::EntityRequest removal;
-    removal.set_entity(model->object());
-    static_cast<void>(world_.RemoveEntity(removal));
-    return std::unexpected(carried.error());
   }
-  return model->object();
+  if (mounted) {
+    return mount;
+  }
+
+  // Take back a mount that some camera does not ride, and free the others.
+  for (const auto camera : {std::optional(view.camera), view.lead}) {
+    if (camera) {
+      entities::FireInputRequest leave;
+      leave.set_entity(*camera);
+      leave.set_input("ClearParent");
+      static_cast<void>(world_.FireInput(leave));
+    }
+  }
+  entities::EntityRequest removal;
+  removal.set_entity(mount);
+  static_cast<void>(world_.RemoveEntity(removal));
+  return std::unexpected(mounted.error());
 }
 
 std::expected<std::optional<uint32_t>, std::string> Camera::Hold(int32_t slot, uint32_t pawn) {
@@ -154,13 +163,13 @@ std::expected<std::optional<uint32_t>, std::string> Camera::Hold(int32_t slot, u
   return pawn;
 }
 
-std::expected<void, std::string> Camera::MoveOne(uint32_t camera, const geometry::Vec3* position,
+std::expected<void, std::string> Camera::MoveOne(uint32_t handle, const geometry::Vec3* position,
                                                  const geometry::EulerAngles* facing) {
-  // The absolute-state setters keep the client interpolating a camera that
+  // The absolute-state setters keep the client interpolating a mount that
   // moves every tick, which a teleport restarts.
   if (const auto motion = services_.Motion();
       motion && (*motion)->set_origin && (*motion)->set_angles) {
-    const auto entity = LiveEntity(camera);
+    const auto entity = LiveEntity(handle);
     if (!entity) {
       return std::unexpected(entity.error());
     }
@@ -175,7 +184,7 @@ std::expected<void, std::string> Camera::MoveOne(uint32_t camera, const geometry
 
   // Without them, move it as a mod would.
   entities::MoveEntityRequest move;
-  move.set_entity(camera);
+  move.set_entity(handle);
   if (position) {
     *move.mutable_position() = *position;
   }
@@ -207,15 +216,17 @@ std::expected<void, std::string> Camera::SetFov(const EntityView& view, float fo
 std::expected<void, std::string> Camera::Place(EntityView& view, const geometry::Vec3* position,
                                                const geometry::EulerAngles* facing,
                                                std::optional<float> fov) {
-  // Move the camera, and the lead camera with it through the opening.
+  // Move the mount, which carries both cameras. Cameras without one move by
+  // themselves, the lead camera too through the opening.
   if (position || facing) {
-    if (auto moved = MoveOne(view.camera, position, facing); !moved) {
+    const bool mounted = view.mount && LiveEntity(*view.mount);
+    if (auto moved = MoveOne(mounted ? *view.mount : view.camera, position, facing); !moved) {
       return moved;
     }
     if (position) {
       view.origin = Floats(*position);
     }
-    if (view.lead) {
+    if (view.lead && !mounted) {
       static_cast<void>(MoveOne(*view.lead, position, facing));
     }
   }
@@ -282,7 +293,7 @@ void Camera::Close(int32_t slot) {
 }
 
 void Camera::RemoveCameras(const EntityView& view) {
-  for (const auto handle : {view.glide, std::optional(view.camera), view.lead}) {
+  for (const auto handle : {std::optional(view.camera), view.lead, view.mount}) {
     if (handle) {
       entities::EntityRequest removal;
       removal.set_entity(*handle);
@@ -317,21 +328,21 @@ std::expected<Camera::EntityView, std::string> Camera::CreateCameras(
   }
   view.camera = *camera;
 
-  // A camera without the model still renders, in steps.
-  if (const auto glide = CreateGlide(request, *camera)) {
-    view.glide = *glide;
+  if (!request.blend()) {
+    const auto lead = CreateCamera(request, kLeadName);
+    if (!lead) {
+      RemoveCameras(view);
+      return std::unexpected(lead.error());
+    }
+    view.lead = *lead;
+  }
+
+  // Cameras without a mount still render, in steps.
+  if (const auto mount = CreateMount(request, view)) {
+    view.mount = *mount;
   } else {
-    services_.Report("entity camera smoothness", glide.error());
+    services_.Report("entity camera smoothness", mount.error());
   }
-  if (request.blend()) {
-    return view;
-  }
-  const auto lead = CreateCamera(request, kLeadName);
-  if (!lead) {
-    RemoveCameras(view);
-    return std::unexpected(lead.error());
-  }
-  view.lead = *lead;
   return view;
 }
 

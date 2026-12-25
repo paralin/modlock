@@ -77,11 +77,11 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
     // lead is pre_intro_camera, which the client renders through for the
     // override's first moments, or none when the view blends in.
     std::optional<uint32_t> lead;
-    // glide is the model parented to the camera. The client draws an entity
-    // between the server's ticks only when the entity, or something parented
-    // to it, has a model, and a point_camera has none: alone, it would hold
-    // still for a tick and then jump, while what it films moves evenly.
-    std::optional<uint32_t> glide;
+    // mount is the model that both cameras ride. The client draws a model that
+    // moves every tick in each frame between the ticks, and what is parented
+    // to it with it, but a camera by itself moves only on the ticks, so it
+    // shakes against what it films. Without a mount the cameras still render.
+    std::optional<uint32_t> mount;
     // held_pawn is the hero that holds the override itself, when the player
     // hold could not take it; otherwise the player hold carries it across
     // respawns.
@@ -107,10 +107,11 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   std::expected<uint32_t, std::string> CreateCamera(const players::EntityCameraRequest& request,
                                                     std::string_view name);
 
-  // CreateGlide creates the model that keeps camera moving between ticks, at
-  // the request's pose, and parents it to camera.
-  std::expected<uint32_t, std::string> CreateGlide(const players::EntityCameraRequest& request,
-                                                   uint32_t camera);
+  // CreateMount creates the model that view's cameras ride, at the request's
+  // pose, and parents them to it. A view it fails keeps cameras that stand by
+  // themselves.
+  std::expected<uint32_t, std::string> CreateMount(const players::EntityCameraRequest& request,
+                                                   const EntityView& view);
 
   // Hold takes the override for the request's player: the player hold, or
   // else a hold on the hero itself, whose handle it returns.
@@ -125,9 +126,9 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   std::expected<void, std::string> Adjust(int32_t slot, EntityView& view,
                                           const players::EntityCameraRequest& request);
 
-  // MoveOne moves and turns one camera entity to each of the position and
-  // facing that is present.
-  std::expected<void, std::string> MoveOne(uint32_t camera, const geometry::Vec3* position,
+  // MoveOne moves and turns one entity, a mount or a camera, to each of the
+  // position and facing that is present.
+  std::expected<void, std::string> MoveOne(uint32_t handle, const geometry::Vec3* position,
                                            const geometry::EulerAngles* facing);
 
   // SetFov writes the field of view of view's cameras and replicates it.
@@ -143,7 +144,7 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // hold, takes the override off the hero and removes the cameras.
   void Close(int32_t slot);
 
-  // RemoveCameras removes view's camera entities.
+  // RemoveCameras removes view's camera entities and their mount.
   void RemoveCameras(const EntityView& view);
 
   // FreezeControls sets the movement freeze on the slot's hero when freeze
