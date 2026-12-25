@@ -1,0 +1,505 @@
+#include "modlock/gameinterop/team_views.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <cstring>
+#include <iostream>
+#include <mutex>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#if defined(_WIN32)
+#include <safetyhook.hpp>
+#endif
+
+#include "gameinterop/live_memory.h"
+#include "gameinterop/team_fields.h"
+#include "modlock/gameinterop/entity_abi.h"
+#include "modlock/gameinterop/full_updates.h"
+#include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/player_teams.h"
+#include "modlock/gameinterop/transmit_hook.h"
+#include "modlock/gameinterop/virtual_slots.h"
+#include "modlock/gameinterop/vtable_slot_hook.h"
+
+namespace modlock::gameinterop {
+
+#if defined(_WIN32)
+namespace {
+
+constexpr char kFlattenedSerializersVersion[] = "FlattenedSerializersVersion001";
+
+// Whose an entity is, as the engine thread last saw it. The snapshot threads
+// read it while they write, which the engine starts after the transmit pass
+// that fills it.
+constexpr uint8_t kNobodys = 0;
+constexpr uint8_t kTeamList = 0xff;
+
+constexpr uint8_t OwnerOf(int32_t slot) {
+  return static_cast<uint8_t>(slot + 1);
+}
+
+std::array<std::atomic<uint8_t>, TransmitSet::kEntityCount> g_owners;
+
+// The team and side of each player slot.
+std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_teams;
+std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_sides;
+std::atomic<bool> g_enabled{false};
+
+std::atomic<void*> g_write_fields{nullptr};
+safetyhook::InlineHook* g_write_enter = nullptr;
+
+// g_entering is true while this thread writes an entity that a client is about
+// to create.
+thread_local bool g_entering = false;
+
+bool IsRival(int32_t viewer, uint8_t owner) {
+  if (owner == kNobodys || owner == kTeamList) {
+    return false;
+  }
+  const int32_t slot = owner - 1;
+  if (slot == viewer) {
+    return false;
+  }
+  const auto side = g_sides[viewer].load(std::memory_order_relaxed);
+  return side == 0 || side != g_sides[slot].load(std::memory_order_relaxed);
+}
+
+uint8_t OwnerAt(uint32_t index) {
+  return index < g_owners.size() ? g_owners[index].load(std::memory_order_relaxed) : kNobodys;
+}
+
+// CFlattenedSerializer starts with its class's name. The engine passes a
+// handle that holds it.
+constexpr size_t kHandleSerializerOffset = 8;
+
+// NameFieldFn names the last step of a packed path: slot 2 of
+// CFlattenedSerializers. The name is a CUtlString, one pointer the engine
+// allocates and reuses.
+using NameFieldFn = void (*)(void* self, const void* handle, uint32_t path, const void* context,
+                             int32_t entity, char** name);
+
+// Layouts finds each class's TeamLayout from the names of the fields it sends,
+// and keeps it, since the engine makes a class's serializer once.
+class Layouts {
+ public:
+  void SetNameSlot(size_t slot) { name_slot_ = slot; }
+
+  // Of returns the layout of the class handle names. fields is one of its
+  // entities.
+  TeamLayout Of(void* serializers, const void* handle, const SerializedFields& fields) {
+    const auto* serializer = ReadAt<const void*>(handle, kHandleSerializerOffset);
+    const auto* name = ReadAt<const void*>(serializer);
+    std::scoped_lock lock(mutex_);
+    auto& kept = layouts_[serializer];
+    if (kept.name == name && kept.whole) {
+      return kept.layout;
+    }
+    kept.name = name;
+    kept.layout = Read(serializers, handle, fields);
+    // An empty minimap list does not say yet what its entries hold.
+    kept.whole = kept.layout.minimap < 0 || kept.layout.entity >= 0;
+    return kept.layout;
+  }
+
+ private:
+  struct Kept {
+    const void* name = nullptr;
+    bool whole = false;
+    TeamLayout layout;
+  };
+
+  std::string_view Name(void* serializers, const void* handle, uint32_t path) {
+    const auto name = (*static_cast<NameFieldFn**>(serializers))[name_slot_];
+    name(serializers, handle, path, nullptr, -1, &name_);
+    return name_ ? std::string_view(name_) : std::string_view();
+  }
+
+  TeamLayout Read(void* serializers, const void* handle, const SerializedFields& fields) {
+    TeamLayout layout;
+    int32_t root = -1;
+    for (const auto packed : fields.Paths()) {
+      const auto path = UnpackPath(packed);
+      if (path.root < 0) {
+        continue;
+      }
+      if (path.root != root) {
+        root = path.root;
+        const auto name = Name(serializers, handle, PackPath({root}));
+        if (name == "m_iTeamNum") {
+          layout.team = root;
+        } else if (name == "m_vecFOWEntities") {
+          layout.minimap = root;
+        }
+      }
+      if (root != layout.minimap || path.entry != 0 || path.field < 0) {
+        continue;
+      }
+      const auto name = Name(serializers, handle, packed);
+      const std::pair<std::string_view, int32_t*> entry[] = {
+          {"m_nEntIndex", &layout.entity},      {"m_nTeam", &layout.entity_team},
+          {"m_bVisibleOnMap", &layout.visible}, {"m_nHealthPercent", &layout.health},
+          {"m_nPositionX", &layout.x},          {"m_nPositionY", &layout.y},
+      };
+      for (const auto& [field, step] : entry) {
+        if (name == field) {
+          *step = path.field;
+        }
+      }
+    }
+    return layout;
+  }
+
+  std::mutex mutex_;
+  std::unordered_map<const void*, Kept> layouts_;
+  size_t name_slot_ = 0;
+  char* name_ = nullptr;
+};
+
+Layouts g_layouts;
+
+// ChosenFields is the engine's CUtlLeanVector of the packed paths to write. Up
+// to four stand in the vector itself.
+struct ChosenFields {
+  static constexpr uint32_t kInline = 4;
+  static constexpr uint32_t kCapacityBits = 0x7fffffff;
+  int32_t count;
+  uint32_t capacity;
+
+  union {
+    uint32_t inside[kInline];
+    const uint32_t* list;
+  };
+
+  std::span<const uint32_t> Paths() const {
+    const auto* paths = (capacity & kCapacityBits) > kInline ? list : inside;
+    return {paths, static_cast<size_t>(count)};
+  }
+};
+
+// kEntitySize covers every member of CSerializedEntity that the writer reads.
+constexpr size_t kEntitySize = 0x40;
+
+using WriteFieldsFn = bool (*)(void* self, const void* handle, void* out, const void* entity,
+                               int32_t index, int32_t flags, const ChosenFields* chosen,
+                               int32_t recipient);
+
+// WriteFieldsThunk runs where the engine writes one client the fields it chose
+// for one entity.
+bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* entity, int32_t index,
+                      int32_t flags, const ChosenFields* chosen, int32_t recipient) {
+  const auto write = reinterpret_cast<WriteFieldsFn>(g_write_fields.load());
+  const auto stock = [&] {
+    return write(self, handle, out, entity, index, flags, chosen, recipient);
+  };
+  if (!g_enabled.load(std::memory_order_relaxed) || !IsPlayerSlot(recipient) || !chosen ||
+      chosen->count < 0) {
+    return stock();
+  }
+  const auto owner = OwnerAt(static_cast<uint32_t>(index));
+  const bool rivals = IsRival(recipient, owner);
+  const int team = g_teams[recipient].load(std::memory_order_relaxed);
+  const bool viewed = rivals || owner == kTeamList || (g_entering && owner != kNobodys);
+  if (!viewed || !IsPlayingTeam(team)) {
+    return stock();
+  }
+
+  const SerializedFields fields(entity);
+  if (fields.Paths().empty()) {
+    return stock();
+  }
+  thread_local ViewedFields view;
+  const auto layout = g_layouts.Of(self, handle, fields);
+  const auto is_rival = [&](uint32_t at) {
+    return IsRival(recipient, OwnerAt(at));
+  };
+  if (!ViewTeams(fields, chosen->Paths(), layout, team, rivals, g_entering, is_rival, view)) {
+    return stock();
+  }
+
+  // Give the writer a copy of the entity and of its list with the changes.
+  alignas(void*) std::array<uint8_t, kEntitySize> changed;
+  std::memcpy(changed.data(), entity, changed.size());
+  if (!view.data.empty()) {
+    WriteAt(changed.data(), SerializedFields::kDataOffset, view.data.data());
+  }
+  ChosenFields listed = *chosen;
+  if (!view.paths.empty()) {
+    listed.count = static_cast<int32_t>(view.paths.size());
+    // The writer reads the list from its pointer past four entries.
+    view.paths.resize(std::max<size_t>(view.paths.size(), ChosenFields::kInline + 1));
+    listed.capacity = static_cast<uint32_t>(view.paths.size());
+    listed.list = view.paths.data();
+  }
+  return write(self, handle, out, changed.data(), index, flags, &listed, recipient);
+}
+
+void WriteEnterThunk(void* server, void* info) {
+  const bool outer = std::exchange(g_entering, true);
+  g_write_enter->call<void>(server, info);
+  g_entering = outer;
+}
+
+}  // namespace
+
+struct TeamViews::Impl {
+  struct Offsets {
+    size_t team = 0;
+    size_t owner = 0;
+    size_t pawn = 0;
+    size_t hero = 0;
+  } offsets;
+
+  std::optional<FullUpdates> updates;
+  std::optional<VtableSlotHook> write_fields;
+  safetyhook::InlineHook write_enter;
+  std::optional<TransmitHook> transmit;
+
+  // The pawns of the last pass and the player each belonged to.
+  std::unordered_map<uint32_t, uint8_t> pawns;
+  // The classes seen without an owner, and whether each is a team entity's.
+  std::unordered_map<const void*, bool> team_classes;
+  // The clients that are due a full update.
+  uint64_t due = 0;
+
+  ~Impl() {
+    if (g_write_enter != &write_enter) {
+      return;
+    }
+    g_enabled = false;
+    transmit.reset();
+    write_fields.reset();
+    write_enter.reset();
+    g_write_enter = nullptr;
+  }
+
+  std::expected<void, std::string> Install(const ModuleImage& engine);
+  void Pass(std::span<TransmitSet> sets);
+  uint8_t FindOwner(void* entities, void* entity) const;
+  bool IsTeamList(void* entity);
+};
+
+std::expected<void, std::string> TeamViews::Impl::Install(const ModuleImage& engine) {
+  // Resolve everything before the first change, so a failure leaves the game
+  // stock.
+  auto schema = ResolveSchemaSystem();
+  if (!schema) {
+    return std::unexpected(schema.error());
+  }
+  const SchemaOffset fields[] = {
+      {"CBaseEntity", "m_iTeamNum", 1, &offsets.team},
+      {"CBaseEntity", "m_hOwnerEntity", 4, &offsets.owner},
+      {"CBasePlayerController", "m_hPawn", 4, &offsets.pawn},
+      {"CCitadelPlayerController", "m_hHeroPawn", 4, &offsets.hero},
+  };
+  if (auto found = ResolveSchemaOffsets(*schema, "server.dll", fields); !found) {
+    return found;
+  }
+  auto full = FullUpdates::Resolve();
+  if (!full) {
+    return std::unexpected(full.error());
+  }
+  updates = *full;
+  auto serializers = ResolveEngineInterface(L"networksystem.dll", kFlattenedSerializersVersion);
+  if (!serializers) {
+    return std::unexpected(serializers.error());
+  }
+  size_t name_slot = 0;
+  size_t write_slot = 0;
+  const VirtualSlotIndex slots[] = {{"flattened-serializers.name-field", &name_slot},
+                                    {"flattened-serializers.write-fields", &write_slot}};
+  if (auto found = ResolveVirtualSlots(slots); !found) {
+    return found;
+  }
+  g_layouts.SetNameSlot(name_slot);
+  auto address = ResolveSignature(engine, "network-game-server.write-enter");
+  if (!address) {
+    return std::unexpected(address.error());
+  }
+
+  write_enter = safetyhook::create_inline(*address, reinterpret_cast<void*>(&WriteEnterThunk),
+                                          safetyhook::InlineHook::StartDisabled);
+  if (!write_enter) {
+    return std::unexpected("network-game-server.write-enter hook creation failed");
+  }
+  g_write_enter = &write_enter;
+  if (auto enabled = write_enter.enable(); !enabled) {
+    return std::unexpected("network-game-server.write-enter hook activation failed");
+  }
+  auto hook = VtableSlotHook::Install(*serializers, write_slot,
+                                      reinterpret_cast<void*>(&WriteFieldsThunk), &g_write_fields);
+  if (!hook) {
+    return std::unexpected(hook.error());
+  }
+  write_fields.emplace(std::move(*hook));
+  auto pass = TransmitHook::InstallFinal([this](std::span<TransmitSet> sets) { Pass(sets); });
+  if (!pass) {
+    return std::unexpected(pass.error());
+  }
+  transmit.emplace(std::move(*pass));
+  return {};
+}
+
+uint8_t TeamViews::Impl::FindOwner(void* entities, void* entity) const {
+  // An ability's projectile is three owners from its player, and a summon's is
+  // four. The bound also ends a loop of owners.
+  constexpr int kMostOwners = 6;
+  for (int owners = 0; entity != nullptr && owners < kMostOwners; ++owners) {
+    const auto handle = ReadAt<uint32_t>(entity, offsets.owner);
+    if (handle == kInvalidEHandleIndex) {
+      return kNobodys;
+    }
+    const auto index = static_cast<int32_t>(EntityIndexOf(handle));
+    if (IsPlayerSlot(index - 1)) {
+      return OwnerOf(index - 1);
+    }
+    if (const auto pawn = pawns.find(handle); pawn != pawns.end()) {
+      return pawn->second;
+    }
+    entity = EntityInstance(entities, handle);
+  }
+  return kNobodys;
+}
+
+bool TeamViews::Impl::IsTeamList(void* entity) {
+  const auto [known, added] = team_classes.try_emplace(ReadAt<const void*>(entity), false);
+  if (added) {
+    const auto info = SchemaClassOfEntity(entity, ReadLive);
+    known->second = info && SchemaClassNameOf(*info) == "CCitadelTeam";
+  }
+  return known->second;
+}
+
+// Pass runs after the engine chose what each client receives and before it
+// encodes any of it, so an entity made in this frame is covered in its first
+// snapshot.
+void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
+  if (!g_enabled.load(std::memory_order_relaxed)) {
+    return;
+  }
+  const auto entities = ResolveLiveEntitySystem();
+  if (!entities) {
+    return;
+  }
+  const auto chunk_at = [&](uint32_t chunk) {
+    return ReadAt<const uint8_t*>(*entities, kEntityListOffset + chunk * sizeof(void*));
+  };
+
+  // Read each player's team and pawns from the controllers, which hold the
+  // first entity indexes.
+  std::unordered_map<uint32_t, uint8_t> found;
+  const auto* players = chunk_at(0);
+  for (int32_t slot = 0; players && slot < kMaxPlayerSlots; ++slot) {
+    const auto* controller = ReadAt<const void*>(
+        players, static_cast<size_t>(slot + 1) * kIdentitySize + kIdentityInstanceOffset);
+    const auto team = controller ? ReadAt<uint8_t>(controller, offsets.team) : uint8_t{0};
+    const auto before = g_teams[slot].exchange(team, std::memory_order_relaxed);
+    if (!controller) {
+      continue;
+    }
+    for (const auto offset : {offsets.pawn, offsets.hero}) {
+      if (const auto pawn = ReadAt<uint32_t>(controller, offset); pawn != kInvalidEHandleIndex) {
+        found.insert_or_assign(pawn, OwnerOf(slot));
+      }
+    }
+    // A client keeps the teams it was sent for the player's old team.
+    if (before != team) {
+      due |= uint64_t{1} << slot;
+    }
+  }
+
+  // Everyone holds a pawn as its last player's.
+  for (const auto& [pawn, owner] : found) {
+    if (const auto last = pawns.find(pawn); last != pawns.end() && last->second != owner) {
+      due = ~uint64_t{0};
+    }
+  }
+  pawns = std::move(found);
+
+  for (uint32_t index = 0; index < g_owners.size(); index += kMaxEntitiesInList) {
+    const auto* identities = chunk_at(index / kMaxEntitiesInList);
+    for (uint32_t at = 0; at < kMaxEntitiesInList; ++at) {
+      uint8_t owner = kNobodys;
+      auto* const entity =
+          identities ? ReadAt<void*>(identities, at * kIdentitySize + kIdentityInstanceOffset)
+                     : nullptr;
+      if (entity && IsPlayingTeam(ReadAt<uint8_t>(entity, offsets.team))) {
+        const auto handle = ReferenceHandleOf(entity);
+        const auto pawn = handle ? pawns.find(*handle) : pawns.end();
+        if (const auto slot = static_cast<int32_t>(index + at) - 1; IsPlayerSlot(slot)) {
+          owner = OwnerOf(slot);
+        } else if (pawn != pawns.end()) {
+          owner = pawn->second;
+        } else {
+          owner = FindOwner(*entities, entity);
+          if (owner == kNobodys && IsTeamList(entity)) {
+            owner = kTeamList;
+          }
+        }
+      }
+      g_owners[index + at].store(owner, std::memory_order_relaxed);
+    }
+  }
+}
+#else
+struct TeamViews::Impl {};
+#endif
+
+TeamViews::TeamViews(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+TeamViews::TeamViews(TeamViews&&) noexcept = default;
+TeamViews& TeamViews::operator=(TeamViews&&) noexcept = default;
+TeamViews::~TeamViews() = default;
+
+std::expected<TeamViews, std::string> TeamViews::Install(const ModuleImage& engine) {
+#if defined(_WIN32)
+  if (g_write_enter) {
+    return std::unexpected("team views are already installed");
+  }
+  auto impl = std::make_unique<Impl>();
+  if (auto installed = impl->Install(engine); !installed) {
+    return std::unexpected(installed.error());
+  }
+  return TeamViews(std::move(impl));
+#else
+  (void)engine;
+  return std::unexpected("team views require the Windows host");
+#endif
+}
+
+void TeamViews::SetEnabled(bool enabled) {
+#if defined(_WIN32)
+  if (g_enabled.exchange(enabled) != enabled) {
+    impl_->due = ~uint64_t{0};
+  }
+#else
+  (void)enabled;
+#endif
+}
+
+void TeamViews::SetSides(const Sides& sides) {
+#if defined(_WIN32)
+  for (size_t slot = 0; slot < sides.size(); ++slot) {
+    if (g_sides[slot].exchange(sides[slot]) != sides[slot]) {
+      impl_->due = ~uint64_t{0};
+    }
+  }
+#else
+  (void)sides;
+#endif
+}
+
+void TeamViews::Frame() {
+#if defined(_WIN32)
+  if (const auto due = std::exchange(impl_->due, 0)) {
+    impl_->updates->Request(due);
+  }
+#endif
+}
+
+}  // namespace modlock::gameinterop
