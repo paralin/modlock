@@ -8,8 +8,8 @@
 \* rather than complete. It reports the copy's path. Existing public releases
 \* are never hidden to make replacement appear atomic.
 \* Callers: modlock publish archive/github. Hyperline.Publish sends one packed
-\* request; the service's World transaction is in Hyperline, outside this
-\* client model. This models command/network failure and cancellation as an
+\* request, and how the service stores the release is outside this client
+\* model. This models command/network failure and cancellation as an
 \* upload failure. Local filesystem crashes and simultaneous publishers of
 \* the same tag are outside it; GitHub offers no atomic asset replacement.
 CONSTANTS ArchiveReady, DraftFirst, KeepBackup

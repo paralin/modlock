@@ -41,8 +41,8 @@ command('hello', (player) => {
 > **Modlock is in early development.** APIs may change without notice between
 > releases.
 
-| Language               | Guide                                                                | Example                                           |
-| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------- |
+| Language               | Guide                                                        | Example                                           |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
 | TypeScript, JavaScript | [TypeScript](https://docs.hyperline.gg/languages/typescript) | [`arena`](examples/arena)                         |
 | Luau                   | [Luau](https://docs.hyperline.gg/languages/luau)             | [`bounty`](examples/bounty)                       |
 | Python                 | [Python](https://docs.hyperline.gg/languages/python)         | [`hero-build-python`](examples/hero-build-python) |
@@ -104,8 +104,8 @@ Choose a language in the [documentation](https://docs.hyperline.gg/).
 The site remembers your choice as you move between pages and shows samples in
 that language where available.
 
-| Section                                                             | What you'll find                                                  |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Section                                                     | What you'll find                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
 | [Start](https://docs.hyperline.gg/start/install)            | Install Modlock and build your first game mode.                   |
 | [Languages](https://docs.hyperline.gg/languages/typescript) | Set up your editor and use each language's library.               |
 | [Guides](https://docs.hyperline.gg/guides/events)           | Handle events, manage players, schedule timers and place objects. |

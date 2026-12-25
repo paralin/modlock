@@ -3,8 +3,12 @@
 // uses, and prints where the expected entry first appears among the dialog's
 // results. The dialog lists each page's title row and then that page's hits;
 // the rank counts the hits only, so rank 1 is the first link under the first
-// title, and '-' means not listed. With --write <label> it also stores the ranks in ranks-<label>.json.
-// --stock queries with the stock options, as the dialog did before
+// title, and '-' means not listed.
+//
+// To compare a change, run it with --write before, make the change, build the
+// site and run it again: it prints the stored ranks beside the new ones.
+// --write <label> stores the ranks in ranks-<label>.json, which Git ignores.
+// --stock queries with the search library's own options instead of
 // searchParams.
 //
 //   bun search/rank.ts [--index <file>] [--stock] [--write <label>]

@@ -66,7 +66,7 @@ These scripts run the same tools across the repository.
 | `bun run lint`               | Lints with oxlint. Lint the example mods after `go run ./cmd/modlock build examples/<mod>` installs their typings                                          |
 | `bun run typecheck`          | Type checks the TypeScript                                                                                                                                 |
 | `bun run test`               | Runs the tests                                                                                                                                             |
-| `bun run lint:cc [--fix]`    | Reports or removes unused `#include` directives in C++ sources. Reads compile databases from `build/` and `scripts/proton-build.sh`, so build both first   |
+| `bun run lint:cc [--fix]`    | Reports or removes unused `#include` directives in C++ sources. Reads the compile databases in `build/` and `build-proton/`, so run both builds first      |
 
 ## Run the command from a clone
 
