@@ -42,7 +42,7 @@ type Cast[M any] struct {
 
 // seat is one member with what Cast last saw of their hero.
 type seat[M any] struct {
-	// connection is the member's connection as it joined.
+	// connection is the member's connection as the host last reported it.
 	connection *Connection
 	// player addresses the member's slot.
 	player Player
@@ -58,7 +58,7 @@ type seat[M any] struct {
 	hero uint32
 	// heroLostAt is when the member last went from a hero to none.
 	heroLostAt float64
-	// joinedAt is when the member joined.
+	// joinedAt is when the member joined, or was last away.
 	joinedAt float64
 	// askedAt is when Cast last asked the game for the want.
 	askedAt float64
@@ -133,15 +133,16 @@ func (c *Cast[M]) find(p Player) *seat[M] {
 // at now.
 func (c *Cast[M]) settle(players []*Connection, now float64) {
 	// A member leaves when their slot empties or a new connection takes it.
-	present := make(map[int32]uint32, len(players))
+	present := make(map[int32]*Connection, len(players))
 	for _, connection := range players {
-		present[connection.GetPlayer()] = connection.GetGeneration()
+		present[connection.GetPlayer()] = connection
 	}
 	kept := c.seats[:0]
 	var left []*seat[M]
 	for _, seat := range c.seats {
-		generation, ok := present[seat.player.Slot()]
-		if ok && generation == seat.connection.GetGeneration() {
+		connection, ok := present[seat.player.Slot()]
+		if ok && connection.GetGeneration() == seat.connection.GetGeneration() {
+			seat.connection = connection
 			kept = append(kept, seat)
 			continue
 		}
@@ -210,6 +211,13 @@ func (c *Cast[M]) reconcile(seat *seat[M], now float64) {
 	}
 	seat.pawn = pawn
 	seat.alive = alive
+
+	// The game refuses to seat a player who is away, so leave their hero until
+	// they return.
+	if seat.connection.GetAway() {
+		seat.joinedAt = now
+		return
+	}
 
 	// Note when a member who had a hero is left without one, so a hero change
 	// the game is making finishes before Cast seats them again.

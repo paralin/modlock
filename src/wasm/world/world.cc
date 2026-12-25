@@ -4,12 +4,14 @@
 #include <array>
 #include <cctype>
 #include <chrono>
+#include <cstring>
 #include <deque>
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/keyvalues.h"
 #include "try.h"
@@ -263,13 +265,50 @@ Result<players::BotResponse> World::AddBot(const players::BotOptions& request) {
   MODLOCK_TRY(bots, services_.bots());
 
   // Create the bot and keep it, so it goes with the mod.
-  MODLOCK_TRY(
-      slot, (*bots)->creation.Create(request.name().c_str(), request.team(),
-                                     static_cast<uint32_t>(hero->id), Floats(request.position())));
+  auto slot = (*bots)->creation.Create(request.name().c_str(), request.team(),
+                                       static_cast<uint32_t>(hero->id), Floats(request.position()));
+  if (!slot) {
+    return std::unexpected(TeamFull(request.team()).value_or(slot.error()));
+  }
   bots_.Add(*slot);
   players::BotResponse response;
   response.set_player(*slot);
   return response;
+}
+
+std::optional<std::string> World::TeamFull(int32_t team) {
+  // Read what the game compares; without any of it, the reason stays unknown.
+  auto variables = gameinterop::ConsoleVariables::Resolve();
+  if (!variables) {
+    return std::nullopt;
+  }
+  auto size = variables->ReadInt32("citadel_team_size");
+  auto field = services_.Field("CBaseEntity", "m_iTeamNum");
+  auto world = Entities();
+  if (!size || !field || !world) {
+    return std::nullopt;
+  }
+  auto controllers = (*world)->Find("citadel_player_controller");
+  if (!controllers) {
+    return std::nullopt;
+  }
+
+  // Count the team's players and bots, with a hero or without one.
+  int32_t members = 0;
+  for (const auto handle : *controllers) {
+    auto controller = LiveEntity(handle);
+    if (!controller) {
+      continue;
+    }
+    uint8_t on = 0;
+    std::memcpy(&on, static_cast<unsigned char*>(*controller) + field->offset, sizeof(on));
+    members += on == team ? 1 : 0;
+  }
+  if (members < *size) {
+    return std::nullopt;
+  }
+  return "team " + std::to_string(team) + " is full: it has " + std::to_string(members) +
+         " players and bots, and citadel_team_size is " + std::to_string(*size);
 }
 
 Result<> World::RemoveBot(const players::PlayerRequest& request) {

@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 
+#include "modlock/wasm_console_lines.h"
 #include "wasm/rules.gen.h"
 
 namespace modlock::wasm {

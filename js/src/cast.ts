@@ -73,7 +73,8 @@ export interface CastOptions<M> {
 
 /** Seat is one member with what Cast last saw of their hero. */
 interface Seat<M> {
-  readonly connection: Connection
+  /** connection is the member's connection as the host last reported it. */
+  connection: Connection
   readonly member: M
   /** pawn is the member's hero this frame. */
   pawn: Pawn | undefined
@@ -84,7 +85,7 @@ interface Seat<M> {
   hero: number
   /** heroLostAt is when the member last went from a hero to none. */
   heroLostAt: number
-  /** joinedAt is when the member joined. */
+  /** joinedAt is when the member joined, or was last away. */
   joinedAt: number
   /** askedAt is when Cast last asked the game for the want. */
   askedAt: number
@@ -147,10 +148,13 @@ export class Cast<M> {
     // A member leaves when their slot empties or a new connection takes it.
     const present = new Map(players.map((c) => [c.player.slot, c]))
     for (const [slot, seat] of this.seats) {
-      if (present.get(slot)?.generation !== seat.connection.generation) {
-        this.seats.delete(slot)
-        this.options.leave?.(seat.member, seat.connection)
+      const connection = present.get(slot)
+      if (connection?.generation === seat.connection.generation) {
+        seat.connection = connection
+        continue
       }
+      this.seats.delete(slot)
+      this.options.leave?.(seat.member, seat.connection)
     }
 
     // A human who finished joining becomes a member, and a bot as the
@@ -193,6 +197,13 @@ export class Cast<M> {
     if (seat.alive && !alive) seat.fellAt = now
     seat.pawn = pawn
     seat.alive = alive
+
+    // The game refuses to seat a player who is away, so leave their hero until
+    // they return.
+    if (seat.connection.away) {
+      seat.joinedAt = now
+      return
+    }
 
     // Note when a member who had a hero is left without one, so a hero change
     // the game is making finishes before Cast seats them again.

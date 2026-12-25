@@ -167,6 +167,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // Keep stores a created object and returns its response.
   Result<objects::ObjectResponse> Keep(PlacedThing::Body object);
 
+  // TeamFull says that team has no room for a bot, or nothing when it has or
+  // the count is unknown. The game refuses such a bot without giving a reason.
+  std::optional<std::string> TeamFull(int32_t team);
+
   // Disconnect disconnects the client in slot, a bot the mod removed.
   Result<> Disconnect(int32_t slot);
 

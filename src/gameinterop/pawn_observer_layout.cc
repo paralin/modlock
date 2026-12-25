@@ -183,7 +183,7 @@ std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabl
   return layout;
 }
 
-std::expected<AbilitySlotNumbers, std::string> ResolveAbilitySlotNumbers(void* schema_system) {
+static std::expected<AbilitySlotNumbers, std::string> ResolveAbilitySlotNumbers(void* schema_system) {
   // Fill every slot by its enumerator's name, or fail at the first missing one.
   AbilitySlotNumbers slots;
 

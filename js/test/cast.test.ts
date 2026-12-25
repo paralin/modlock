@@ -203,9 +203,21 @@ test('a cast keeps one member per human and gets them the hero they want', () =>
   expect(frame(33)).toEqual(['SelectHero 1 6 2'])
   expect(frame(34)).toEqual([])
 
+  // Her client drops. The game refuses to seat a player who is away, so Cast
+  // asks for nothing until she returns, and then waits out the change window.
+  heroes.set(1, { hero: 0, team: 3, health: 0 })
+  report([{ ...ada, ready: false, away: true, generation: 2 }])
+  expect(frame(40)).toEqual([])
+  expect(frame(50)).toEqual([])
+  report([{ ...ada, ready: true, generation: 2 }])
+  expect(frame(51)).toEqual([])
+  expect(events).toEqual(['leave Ada', 'join Ada'])
+  expect(frame(53.9)).toEqual([])
+  expect(frame(54)).toEqual(['SelectHero 1 6 2'])
+
   // A leave ends the member.
   report([])
-  frame(35)
+  frame(55)
   expect(events).toEqual(['leave Ada', 'join Ada', 'leave Ada'])
   expect(cast.size).toBe(0)
 })
