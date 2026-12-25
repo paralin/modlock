@@ -14,18 +14,19 @@ for these parts of the engine interface:
   started from the Deadworks signature database (`deadworks_mem.jsonc`) and
   were then checked against the live game binaries.
 - **Virtual table slots.** The `GameFrame` slot hooked in
-  `src/gameinterop/frame_hook.cc`, the `ClientPutInServer` slot in
-  `src/gameinterop/connection_tracker.cc`, and the `CBaseEntity::GetMaxHealth`
-  slot in `src/gameinterop/pawn_observer_seams.cc` match the slots Deadworks
-  uses.
+  `src/gameinterop/server/frame_hook.cc`, the `ClientPutInServer` slot in
+  `src/gameinterop/players/connection_tracker.cc`, and the
+  `CBaseEntity::GetMaxHealth` slot in
+  `src/gameinterop/pawn/pawn_observer_seams.cc` match the slots Deadworks uses.
 - **Entity creation.** The `CreateEntityByName`, `CEntityKeyValues` and
-  `QueueSpawnEntity` calling sequence in `src/gameinterop/keyvalues.cc` and
+  `QueueSpawnEntity` calling sequence in
+  `src/gameinterop/entities/keyvalues.cc` and
   `src/render/world_text_game_factory.cc` follows Deadworks'
   `EntitySystemHelper` and its `point_worldtext` creation.
 - **Server startup.** The listen-server handoff in `src/net/listen_boot.cc`
   follows the startup order in Deadworks' `deadworks/src/startup.cpp`.
 - **Session manifest.** The manifest builder and hero precache offsets in
-  `src/gameinterop/game_rules.cc` follow Deadworks' hero precache hook.
+  `src/gameinterop/server/game_rules.cc` follow Deadworks' hero precache hook.
 - **Plugin lifecycle.** The plugin host in `src/host.cc` follows Deadworks'
   plugin lifecycle, without its hot reload.
 - **Vendored hooking library.** `third_party/safetyhook` is the amalgamated
