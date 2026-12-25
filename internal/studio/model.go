@@ -138,6 +138,7 @@ func (a *Assets) modelMeshes(name string) ([]mesh, error) {
 // remember keeps a model's meshes as the newest of those read last,
 // forgetting the oldest beyond recentModels.
 func (a *Assets) remember(name string, found []mesh) {
+	// Another request may have read the model meanwhile, so drop its copy.
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.recent = slices.DeleteFunc(a.recent, func(m recentModel) bool { return m.name == name })
@@ -163,6 +164,7 @@ type storedBuffer struct {
 // group, with the masks that select them. A mesh it cannot read is left out,
 // and a model with only collision has none.
 func meshes(blocks []resource.Block) ([]mesh, error) {
+	// Read the list of meshes.
 	ctrl, err := decodeTag(blocks, "CTRL")
 	if err != nil {
 		if !slices.ContainsFunc(blocks, func(b resource.Block) bool { return b.Tag == "CTRL" }) {
@@ -170,12 +172,14 @@ func meshes(blocks []resource.Block) ([]mesh, error) {
 		}
 		return nil, err
 	}
-	// DATA holds each mesh's level of detail and mesh group masks, by mesh
-	// index. A mesh without them draws at the finest level in every group.
+
+	// Read each mesh. DATA holds their level of detail and mesh group masks,
+	// by mesh index.
 	data, _ := decodeTag(blocks, "DATA")
 	lods, groups := kv3.List(data["m_refLODGroupMasks"]), kv3.List(data["m_refMeshGroupMasks"])
 	var out []mesh
 	for _, item := range kv3.List(ctrl["embedded_meshes"]) {
+		// Read its buffers.
 		desc, _ := item.(map[string]any)
 		if desc == nil {
 			continue
@@ -184,6 +188,8 @@ func meshes(blocks []resource.Block) ([]mesh, error) {
 		if !ok {
 			continue
 		}
+
+		// Without masks, it draws at the finest level in every group.
 		m.desc.LodMask, m.desc.GroupMask = 1, ^uint64(0)
 		if meshIndex < len(lods) {
 			m.desc.LodMask = uint64(kv3.Number(lods[meshIndex]))
@@ -191,6 +197,8 @@ func meshes(blocks []resource.Block) ([]mesh, error) {
 		if meshIndex < len(groups) {
 			m.desc.GroupMask = uint64(kv3.Number(groups[meshIndex]))
 		}
+
+		// Read its draw calls.
 		mdat, err := decodeBlock(blocks, dataBlock)
 		if err != nil {
 			continue
@@ -263,6 +271,7 @@ func drawCalls(mdat map[string]any) []*DrawCall {
 // callTint reads a draw call's linear tint and opacity, or nil for white and
 // opaque.
 func callTint(call map[string]any) []float32 {
+	// Start from white and opaque, which a call without either is.
 	tint := []float32{1, 1, 1, 1}
 	if color := kv3.List(call["m_vTintColor"]); len(color) >= 3 {
 		for i := range 3 {
@@ -315,6 +324,7 @@ func kv3Buffers(blocks []resource.Block, value any) ([]*Buffer, []storedBuffer) 
 // tables, one of vertex and one of index buffers, each entry 24 bytes with
 // offsets relative to the field that holds them.
 func readVBIB(b []byte, m *mesh) error {
+	// Read numbers and tables, neither of which may pass the end.
 	u32 := func(at int) (int, error) {
 		if at < 0 || at+4 > len(b) {
 			return 0, errors.New("the buffer block is truncated")
@@ -350,6 +360,8 @@ func readVBIB(b []byte, m *mesh) error {
 		}
 		return descs, stored, nil
 	}
+
+	// Read the header's two tables.
 	var err error
 	if m.desc.VertexBuffers, m.vertex, err = table(0); err != nil {
 		return err
@@ -412,10 +424,13 @@ func unzstd(data []byte) ([]byte, error) {
 // collision draws every collision shape of a model's PHYS block, compounds
 // included, as one triangle mesh, or returns nil for a model without one.
 func collision(blocks []resource.Block) *Collision {
+	// Read the block.
 	phys, err := physics.Read(blocks)
 	if err != nil {
 		return nil
 	}
+
+	// Lay the shapes' triangles end to end.
 	out := &Collision{}
 	var vertices uint32
 	out.Shapes = uint32(phys.Shapes(func(shape physics.Shape) {

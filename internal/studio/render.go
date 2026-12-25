@@ -111,11 +111,14 @@ const maxReasonBytes = 4 << 10
 
 // failed ends the render with the page's reason it cannot draw any more.
 func (r *Render) failed(w http.ResponseWriter, req *http.Request) {
+	// Read the page's reason.
 	reason, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxReasonBytes))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
+	// End the render, unless it is over.
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.left == 0 {

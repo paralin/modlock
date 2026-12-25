@@ -52,8 +52,11 @@ func (b *worldBuilder) entities(data map[string]any) {
 				b.out.VolumetricFog = b.assets.volumetricFog(values, all)
 			}
 		case "post_processing_volume":
-			// The master volume covers what no other does.
-			if b.out.PostProcess == nil || values["master"] == true {
+			// The master volume covers what no other does, so it wins.
+			if values["master"] == true {
+				b.out.PostProcess = b.assets.postProcess(values)
+			}
+			if b.out.PostProcess == nil {
 				b.out.PostProcess = b.assets.postProcess(values)
 			}
 		default:
@@ -223,6 +226,7 @@ func (p *probeSet) texture(name string) string {
 // level, and then the smaller box, which sits inside the larger. It returns
 // nil for a map without volumes.
 func (p *probeSet) sorted() *Probes {
+	// Sort them.
 	size := func(v *ProbeVolume) float64 {
 		out := 1.0
 		for i := range v.Mins {
@@ -233,6 +237,8 @@ func (p *probeSet) sorted() *Probes {
 	slices.SortStableFunc(p.boxes, func(a, b probeBox) int {
 		return cmp.Or(cmp.Compare(b.level, a.level), cmp.Compare(size(a.volume), size(b.volume)))
 	})
+
+	// List them in that order.
 	for _, box := range p.boxes {
 		p.out.Volumes = append(p.out.Volumes, box.volume)
 	}
@@ -375,9 +381,8 @@ func fogVolume(values entity.Values) *FogVolume {
 // postProcess returns what a post processing volume sets: its exposure, and
 // the curve, bloom and color lookup of the resource it names.
 func (a *Assets) postProcess(values entity.Values) *PostProcess {
-	out := &PostProcess{Exposure: exposure(values)}
-
 	// Read the resource it names; without one the engine's own curve stands.
+	out := &PostProcess{Exposure: exposure(values)}
 	data, err := a.readData(values.Text("postprocessing") + "_c")
 	if err != nil {
 		return out

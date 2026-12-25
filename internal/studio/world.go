@@ -135,10 +135,12 @@ func (b *worldBuilder) override(placement *Placement, call uint32, material stri
 // at the finest level of detail, taking the fragment transforms in order by
 // the meshes that have one.
 func (b *worldBuilder) aggregate(name string, aggregate map[string]any, lightmapped bool) {
+	// Place each mesh.
 	placement := &Placement{Model: b.model(name), Lightmapped: lightmapped}
 	transforms := kv3.List(aggregate["m_fragmentTransforms"])
 	next := 0
 	for _, item := range kv3.List(aggregate["m_aggregateMeshes"]) {
+		// Take the mesh's draw call, color and place.
 		m, _ := item.(map[string]any)
 		fragment := &Fragment{
 			DrawCall: uint32(kv3.Number(m["m_nDrawCallIndex"])),
@@ -148,11 +150,14 @@ func (b *worldBuilder) aggregate(name string, aggregate map[string]any, lightmap
 			fragment.Transform = floats(transforms[next], 1)
 			next++
 		}
+
 		// A zero mask draws at every level of detail.
 		if lods := uint64(kv3.Number(m["m_nLODGroupMask"])); lods == 0 || lods&1 != 0 {
 			placement.Fragments = append(placement.Fragments, fragment)
 		}
 	}
+
+	// Leave out an object that draws nothing.
 	if len(placement.Fragments) != 0 {
 		b.out.Placements = append(b.out.Placements, placement)
 	}
@@ -233,17 +238,19 @@ func lighting(data map[string]any) *Lighting {
 	if out.Irradiance == "" {
 		return nil
 	}
-
 	return out
 }
 
 // rows flattens a decoded 3x4 matrix of rows into twelve floats, or returns
 // nil for the identity or a malformed matrix.
 func rows(value any) []float32 {
+	// Flatten the rows.
 	var out []float32
 	for _, row := range kv3.List(value) {
 		out = append(out, floats(row, 1)...)
 	}
+
+	// The identity moves nothing.
 	identity := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}
 	if len(out) != 12 || slices.Equal(out, identity) {
 		return nil
@@ -254,6 +261,7 @@ func rows(value any) []float32 {
 // floats returns a decoded list of numbers divided by scale, or nil for an
 // empty list or one of nothing but scale, which tints white.
 func floats(value any, scale float64) []float32 {
+	// Watch for a number that is not white while dividing.
 	items := kv3.List(value)
 	out := make([]float32, len(items))
 	white := true

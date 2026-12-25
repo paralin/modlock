@@ -179,6 +179,7 @@ func (a *Assets) buildListing() ([]byte, error) {
 // Match returns the archive's files that match pattern, in path.Match's
 // syntax where * stops at a slash, sorted and without repeats.
 func (a *Assets) Match(pattern string) ([]string, error) {
+	// Refuse a malformed pattern, which might not reach its mistake below.
 	if a.err != nil {
 		return nil, a.err
 	}
@@ -186,6 +187,8 @@ func (a *Assets) Match(pattern string) ([]string, error) {
 	if _, err := path.Match(pattern, ""); err != nil {
 		return nil, err
 	}
+
+	// Match every archive's files.
 	var names []string
 	for _, archive := range a.archives {
 		for _, name := range archive.Names() {
@@ -236,9 +239,12 @@ func (a *Assets) readData(name string) (map[string]any, error) {
 
 // decodeBlock decodes the KeyValues3 block at index.
 func decodeBlock(blocks []resource.Block, index int) (map[string]any, error) {
+	// Refuse an index past the blocks, which a damaged file may hold.
 	if index < 0 || index >= len(blocks) {
 		return nil, errors.Errorf("no block %d", index)
 	}
+
+	// Decode it, taking anything but an object as an empty one.
 	value, err := kv3.Decode(blocks[index].Data)
 	if err != nil {
 		return nil, err
@@ -260,6 +266,7 @@ func decodeTag(blocks []resource.Block, tag string) (map[string]any, error) {
 // material returns a material's shader and parameters, or an empty material
 // when it cannot be read.
 func (a *Assets) material(name string) *Material {
+	// Read its shader.
 	out := &Material{
 		Textures: map[string]string{},
 		Ints:     map[string]int64{},
@@ -271,15 +278,8 @@ func (a *Assets) material(name string) *Material {
 		return out
 	}
 	out.Shader, _ = data["m_shaderName"].(string)
-	for _, item := range kv3.List(data["m_textureParams"]) {
-		param, _ := item.(map[string]any)
-		key, _ := param["m_name"].(string)
-		if value, _ := param["m_pValue"].(string); key != "" && value != "" {
-			out.Textures[key] = value + "_c"
-		}
-	}
 
-	// Read its features and numbers.
+	// Read its textures, features and numbers, leaving out any without a name.
 	params := func(field string, set func(key string, param map[string]any)) {
 		for _, item := range kv3.List(data[field]) {
 			param, _ := item.(map[string]any)
@@ -288,6 +288,11 @@ func (a *Assets) material(name string) *Material {
 			}
 		}
 	}
+	params("m_textureParams", func(key string, p map[string]any) {
+		if value, _ := p["m_pValue"].(string); value != "" {
+			out.Textures[key] = value + "_c"
+		}
+	})
 	params("m_intParams", func(key string, p map[string]any) { out.Ints[key] = int64(kv3.Number(p["m_nValue"])) })
 	params("m_floatParams", func(key string, p map[string]any) { out.Floats[key] = float32(kv3.Number(p["m_flValue"])) })
 	params("m_vectorParams", func(key string, p map[string]any) {

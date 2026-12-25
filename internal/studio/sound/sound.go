@@ -14,8 +14,11 @@ import (
 // The encodings of a sound a browser plays, by the names compiled sounds give
 // them.
 const (
-	MP3   = "MP3"
-	PCM8  = "PCM8"
+	// MP3 is compressed audio, which a browser plays as it is.
+	MP3 = "MP3"
+	// PCM8 is samples of eight bits.
+	PCM8 = "PCM8"
+	// PCM16 is samples of sixteen bits.
 	PCM16 = "PCM16"
 )
 
@@ -53,6 +56,8 @@ func Read(data []byte) (*Sound, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
+	// Stop at a sound with nothing to play.
 	if out.Unavailable != "" {
 		return out, nil, nil
 	}
@@ -107,11 +112,14 @@ func containerHeader(blocks []resource.Block, _ uint16) (*Sound, uint32, error) 
 // packedHeader reads the header of an older sound, packed in DATA before its
 // loop and stream fields, and the size of its audio.
 func packedHeader(blocks []resource.Block, version uint16) (*Sound, uint32, error) {
+	// Read the fields every version has.
 	header, ok := resource.Find(blocks, "DATA")
 	if !ok || len(header) < 32 {
 		return nil, 0, errors.New("The sound header is truncated")
 	}
 	out := &Sound{Duration: math.Float32frombits(binary.LittleEndian.Uint32(header[12:]))}
+
+	// Read the encoding, the sample rate and the channels.
 	if version == 4 {
 		// Version 4 gives each its own field.
 		out.SampleRate = uint32(binary.LittleEndian.Uint16(header))
@@ -141,12 +149,14 @@ func packedHeader(blocks []resource.Block, version uint16) (*Sound, uint32, erro
 // wave returns PCM samples behind a standard WAVE header, in their stored
 // encoding.
 func wave(sound *Sound, samples []byte) []byte {
-	// Write the RIFF container and the fixed-size PCM format chunk.
+	// Measure a sample frame.
 	bits := uint16(16)
 	if sound.Format == PCM8 {
 		bits = 8
 	}
 	align := uint16(sound.Channels) * bits / 8
+
+	// Write the RIFF container and open the fixed-size PCM format chunk.
 	size := uint32(len(samples))
 	out := make([]byte, 0, 44+len(samples)+len(samples)%2)
 	out = append(out, "RIFF"...)

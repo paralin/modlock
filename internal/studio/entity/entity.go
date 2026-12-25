@@ -47,6 +47,7 @@ func (v Values) Counts(keys ...string) []uint32 {
 // Vector returns the numbers of a value: a decoded list, or text of numbers
 // with spaces between.
 func (v Values) Vector(key string) []float32 {
+	// Read text.
 	if text, ok := v[key].(string); ok {
 		fields := strings.Fields(text)
 		out := make([]float32, len(fields))
@@ -55,6 +56,8 @@ func (v Values) Vector(key string) []float32 {
 		}
 		return out
 	}
+
+	// Read a decoded list.
 	items := kv3.List(v[key])
 	out := make([]float32, len(items))
 	for i, item := range items {
@@ -100,10 +103,13 @@ func (v Values) StartsDisabled() bool {
 // Forward returns the unit forward axis of the entity's pitch and yaw, in
 // Source degrees.
 func (v Values) Forward() []float32 {
+	// An entity without both angles faces along x.
 	angles := v.Vector("angles")
 	if len(angles) < 2 {
 		return []float32{1, 0, 0}
 	}
+
+	// Turn by them.
 	pitch := float64(angles[0]) * math.Pi / 180
 	yaw := float64(angles[1]) * math.Pi / 180
 	return []float32{
