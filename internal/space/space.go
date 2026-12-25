@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/aperturerobotics/controllerbus/bus"
 	"github.com/aperturerobotics/controllerbus/controller/loader"
 	"github.com/aperturerobotics/controllerbus/controller/resolver"
 	"github.com/pkg/errors"
@@ -62,61 +63,79 @@ func Open(ctx context.Context, le *logrus.Entry, path string) (_ *Space, rerr er
 		}
 	}()
 
-	// Open the database as a volume. The volume keeps its own key, which
-	// names the writer of each change.
+	// Open the database and the World in it.
 	b, sr, err := db_core.NewCoreBus(ctx, le)
 	if err != nil {
 		return nil, err
 	}
 	sr.AddFactory(world_block_engine.NewFactory(b))
+	if err := s.openVolume(ctx, b, path); err != nil {
+		return nil, err
+	}
+	if err := s.openWorld(ctx, b); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// openVolume opens the database at path as a volume, with the bucket that
+// keeps the World's blocks. The volume keeps its own key, which names the
+// writer of each change.
+func (s *Space) openVolume(ctx context.Context, b bus.Bus, path string) error {
+	// Open the database.
 	ctrl, _, volumeRef, err := loader.WaitExecControllerRunningTyped[volume.Controller](ctx, b,
 		resolver.NewLoadControllerWithConfig(&volume_s4db.Config{
 			Path:         path,
 			VolumeConfig: &volume_controller.Config{VolumeIdAlias: []string{volumeID}},
 		}), nil)
 	if err != nil {
-		return nil, errors.Wrap(err, "open the Space's database")
+		return errors.Wrap(err, "open the Space's database")
 	}
 	s.release = append(s.release, volumeRef.Release)
 
 	// Expose the volume's stores to the World through a node.
 	_, _, nodeRef, err := loader.WaitExecControllerRunning(ctx, b, resolver.NewLoadControllerWithConfig(&node_controller.Config{}), nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.release = append(s.release, nodeRef.Release)
 
-	// Find the volume's peer and keep the World's blocks in one bucket.
+	// Find the volume's peer.
 	vol, err := ctrl.GetVolume(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.sender = vol.GetPeerID()
+
+	// Keep the World's blocks in one bucket.
 	conf, err := bucket.NewConfig(bucketID, 1, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := bucket.ExApplyBucketConfig(ctx, b, bucket.NewApplyBucketConfigToVolume(conf, volumeID)); err != nil {
-		return nil, err
-	}
+	_, err = bucket.ExApplyBucketConfig(ctx, b, bucket.NewApplyBucketConfigToVolume(conf, volumeID))
+	return err
+}
 
+// openWorld runs the World on the volume's bucket and lets it apply UnixFS
+// operations.
+func (s *Space) openWorld(ctx context.Context, b bus.Bus) error {
 	// Run the World.
 	engConf := world_block_engine.NewConfig(engineID, volumeID, bucketID, bucketID, nil, nil, false)
 	eng, engRef, err := world.StartEngine(ctx, b, engConf, nil)
 	if err != nil {
-		return nil, errors.Wrap(err, "start the Space's World")
+		return errors.Wrap(err, "start the Space's World")
 	}
 	s.release = append(s.release, engRef.Release)
 
-	// Apply UnixFS operations to the World.
+	// Apply UnixFS operations to it.
 	ops := world.NewLookupOpController("modlock/space/ops", engineID, world.NewSchema(unixfs_world.UnixfsTypes).LookupOp)
 	opsRel, err := b.AddController(ctx, ops, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.release = append(s.release, opsRel)
 	s.ws = world.NewEngineWorldState(eng, true)
-	return s, nil
+	return nil
 }
 
 // Release stops the World and closes the database.
