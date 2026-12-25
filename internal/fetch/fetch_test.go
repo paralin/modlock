@@ -1,11 +1,57 @@
 package fetch
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 )
+
+// TestDownloadStall downloads from a server that goes silent, before its answer
+// or partway through the file, and checks that each download fails and says why.
+// A server that keeps sending slowly is left to finish.
+func TestDownloadStall(t *testing.T) {
+	// Serve one file in three ways.
+	const stall = 500 * time.Millisecond
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/silent" {
+			<-r.Context().Done()
+			return
+		}
+		for range 4 {
+			_, _ = io.WriteString(w, "part")
+			_ = http.NewResponseController(w).Flush()
+			if r.URL.Path == "/partial" {
+				<-r.Context().Done()
+				return
+			}
+			time.Sleep(stall / 3)
+		}
+	}))
+	defer server.Close()
+
+	// The silent ones fail with the reason.
+	for _, name := range []string{"/silent", "/partial"} {
+		err := download(t.Context(), server.URL+name, filepath.Join(t.TempDir(), "file"), stall)
+		if err == nil || !strings.Contains(err.Error(), "sent nothing") {
+			t.Errorf("download of %s: %v, want the stall", name, err)
+		}
+	}
+
+	// The slow one takes longer than the limit in all, and arrives whole.
+	path := filepath.Join(t.TempDir(), "file")
+	if err := download(t.Context(), server.URL+"/slow", path, stall); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != strings.Repeat("part", 4) {
+		t.Fatalf("downloaded %q, %v", data, err)
+	}
+}
 
 // TestInstallConcurrent installs one directory from several goroutines at
 // once, each filling it slowly, and checks that every install succeeds and

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -23,36 +24,74 @@ func Cache(name ...string) (string, error) {
 	return filepath.Join(append([]string{cache, "modlock"}, name...)...), nil
 }
 
-// File writes the body at url to path, creating its directory.
+// stallTimeout is how long a download may go without receiving anything
+// before it fails. A connection that a computer lost while asleep or while it
+// changed networks can otherwise stay silent for good.
+const stallTimeout = 30 * time.Second
+
+// File writes the body at url to path, creating its directory. It fails when
+// the server sends nothing for stallTimeout.
 func File(ctx context.Context, url, path string) error {
+	return errors.Wrapf(download(ctx, url, path, stallTimeout), "download %s", url)
+}
+
+// download writes the body at url to path as File does, and fails once the
+// server has sent nothing for stall.
+func download(ctx context.Context, url, path string, stall time.Duration) error {
+	// End the request when nothing arrives in time.
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	silence := time.AfterFunc(stall, func() {
+		cancel(errors.Errorf("the server sent nothing for %s", stall))
+	})
+	defer silence.Stop()
+
 	// Request the file.
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
+		return err
 	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
+		return cause(ctx, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return errors.Errorf("download %s: %s", url, response.Status)
+		return errors.New(response.Status)
 	}
 
-	// Write it to path.
+	// Write it to path. Each write follows something that arrived.
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return errors.Wrapf(err, "download %s", url)
+		return err
 	}
 	file, err := os.Create(path)
 	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
+		return err
 	}
 	defer file.Close()
-	if _, err := io.Copy(file, response.Body); err != nil {
-		return errors.Wrapf(err, "download %s", url)
+	arrived := writerFunc(func(data []byte) (int, error) {
+		silence.Reset(stall)
+		return len(data), nil
+	})
+	if _, err := io.Copy(io.MultiWriter(file, arrived), response.Body); err != nil {
+		return cause(ctx, err)
 	}
 	return file.Close()
 }
+
+// cause returns why ctx ended, or err while it has not.
+func cause(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return err
+}
+
+// writerFunc is a function that serves as an io.Writer.
+type writerFunc func(data []byte) (int, error)
+
+// Write calls f.
+func (f writerFunc) Write(data []byte) (int, error) { return f(data) }
 
 // filesName names the list of an install's files that Install writes inside
 // it last, one slash-separated path per line.

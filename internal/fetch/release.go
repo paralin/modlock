@@ -59,7 +59,10 @@ func Release(version, asset string) string {
 
 // LatestMaster returns the version of the build the master prerelease holds.
 func LatestMaster(ctx context.Context) (string, error) {
-	// Read the file that names the build.
+	// Read the file that names the build. A few bytes arrive at once or not at
+	// all.
+	ctx, cancel := context.WithTimeout(ctx, stallTimeout)
+	defer cancel()
 	url := releases + MasterTag + "/" + masterVersion
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
