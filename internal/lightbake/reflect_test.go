@@ -9,7 +9,7 @@ import (
 // its place in the array stands.
 func TestReflectionEyes(t *testing.T) {
 	// A turned volume, a cube map without probes, and a volume.
-	s := &Script{Volumes: []ScriptVolume{
+	s := &Script{Volumes: []scriptVolume{
 		{Number: cubeNumber("lpv_103_ambientcube.exr"), Volume: Volume{Place: []float32{1, 0, 0, 7, 0, 1, 0, 8, 0, 0, 1, 9}}},
 		{Number: cubeNumber("lpv_101_ambientcube.exr"), Volume: Volume{Place: []float32{0, -1, 0, 1, 1, 0, 0, 2, 0, 0, 1, 3}}},
 		{},

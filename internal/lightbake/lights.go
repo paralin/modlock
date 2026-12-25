@@ -13,7 +13,7 @@ import (
 // these lights, so a map can have thousands of them at no cost to a frame.
 type Rig struct {
 	// Lights are the added lights.
-	Lights []RigLight `json:"lights"`
+	Lights []rigLight `json:"lights"`
 	// Sky replaces the even light of the sky, when given.
 	Sky *vec3 `json:"sky,omitempty"`
 	// Reflections are the places the map's cube maps are drawn from, in the
@@ -22,8 +22,8 @@ type Rig struct {
 	Reflections []vec3 `json:"reflections,omitempty"`
 }
 
-// RigLight is one added light.
-type RigLight struct {
+// rigLight is one added light.
+type rigLight struct {
 	// Kind is "sphere", "panel" or "sun". A sphere shines all around it, or
 	// within Cone; a panel shines from its front; a sun shines from far away.
 	Kind string `json:"kind"`
@@ -31,10 +31,10 @@ type RigLight struct {
 	At vec3 `json:"at"`
 	// Toward is the direction the light shines, for a panel, a cone or a sun.
 	Toward vec3 `json:"toward"`
-	// Color is the light's linear color, and Power how bright a white
-	// surface facing the light looks: at any distance for a sun, and at 100
-	// units for the others.
-	Color vec3    `json:"color"`
+	// Color is the light's linear color.
+	Color vec3 `json:"color"`
+	// Power is how bright a white surface facing the light looks: at any
+	// distance for a sun, and at 100 units for the others.
 	Power float32 `json:"power"`
 	// Radius is a sphere's radius, or half a sun's width in degrees. A wider
 	// light casts softer shadows.
@@ -53,6 +53,7 @@ type RigLight struct {
 
 // ReadRig reads a rig from a JSON file.
 func ReadRig(path string) (*Rig, error) {
+	// Decode the file, and name it in an error, which JSON's own does not.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -80,7 +81,7 @@ func (s *Scene) Add(rig *Rig) error {
 }
 
 // light is the light as the shaders read it.
-func (r *RigLight) light() (light, error) {
+func (r *rigLight) light() (light, error) {
 	// Turn the power at the measured distance into the light one unit away.
 	const measured = 100
 	strength := r.Power * math.Pi
@@ -188,7 +189,7 @@ func (s *Scene) glowing() {
 		if t.Emission == 0 {
 			continue
 		}
-		c := scale(add(add(t.Position[0], t.Position[1]), t.Position[2]), 1.0/3)
+		c := center(t.Position)
 		k := key{emission: t.Emission}
 		for a := range c {
 			k.cell[a] = int32(math.Floor(float64(c[a] / patch)))
@@ -226,11 +227,16 @@ func (s *Scene) glowing() {
 
 // grid is the lights that reach each cell of the space.
 type grid struct {
+	// origin is the low corner of the space.
 	origin vec3
-	cell   float32
-	size   [3]uint32
-	first  []uint32
-	items  []uint32
+	// cell is the width of a cell.
+	cell float32
+	// size is how many cells there are along each axis.
+	size [3]uint32
+	// first holds each cell's first item, then one past the last.
+	first []uint32
+	// items holds the lights of each cell, by their place in the scene.
+	items []uint32
 }
 
 // lightGrid sorts the lights into cells. A light reaches as far as its range,

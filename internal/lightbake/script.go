@@ -15,23 +15,36 @@ import (
 
 // Script is what the map compiler asks its lighting tool for.
 type Script struct {
-	// Size and Tile are the lightmap's size and its texel file's tiles.
-	Size, Tile int
-	// Seams, Light, Toward and Shadows are the files to read and write.
-	Seams, Light, Toward, Shadows string
+	// Size is the lightmap's width and height in texels.
+	Size int
+	// Tile is the size of the tiles its texel file is stored in.
+	Tile int
+	// Seams is the file of the seams to weld.
+	Seams string
+	// Light is the file to write the lightmap's light to.
+	Light string
+	// Toward is the file to write the light's direction to.
+	Toward string
+	// Shadows is the file to write the direct light's shadows to.
+	Shadows string
 	// Charts is the debugging image of the charts.
 	Charts string
 	// Map is the map's name, as its folder under maps has it.
 	Map string
 	// Volumes are the light probe volumes, in the order the script has them.
-	Volumes []ScriptVolume
+	Volumes []scriptVolume
 }
 
-// ScriptVolume is a light probe volume and the files it is written to. Fog is
-// set instead of the others on the volume that lights the map's haze.
-type ScriptVolume struct {
+// scriptVolume is a light probe volume and the files it is written to.
+type scriptVolume struct {
 	Volume
-	Light, Shadows, Fog string
+	// Light is the file to write the probes to.
+	Light string
+	// Shadows is the file to write the direct light's shadows to.
+	Shadows string
+	// Fog is set instead of the others on the volume that lights the map's
+	// haze.
+	Fog string
 	// Number is what the compiler numbers the volume's cube map with, or zero
 	// for none.
 	Number int
@@ -39,6 +52,7 @@ type ScriptVolume struct {
 
 // ReadScript reads the commands of a lighting script.
 func ReadScript(path string) (*Script, error) {
+	// Run each line, naming the one that fails.
 	text, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -64,7 +78,9 @@ func ReadScript(path string) (*Script, error) {
 
 // command is one line of a lighting script.
 type command struct {
-	name      string
+	// name is the line's first word.
+	name string
+	// arguments are the words after it.
 	arguments []string
 }
 
@@ -117,7 +133,7 @@ func (s *Script) run(c command) error {
 		if err != nil {
 			return err
 		}
-		s.Volumes = append(s.Volumes, ScriptVolume{Volume: Volume{Cells: [3]int{int(numbers[0]), int(numbers[1]), int(numbers[2])}}})
+		s.Volumes = append(s.Volumes, scriptVolume{Volume: Volume{Cells: [3]int{int(numbers[0]), int(numbers[1]), int(numbers[2])}}})
 	case "lpv_box", "lpv_local_to_world", "lpv_image_write_ambientcube", "lpv_image_write_direct_light_shadows", "lpv_image_write_fog":
 		if len(s.Volumes) == 0 {
 			return errors.New("comes before lpv_cells")
@@ -128,7 +144,7 @@ func (s *Script) run(c command) error {
 }
 
 // run keeps what a command says about the volume.
-func (v *ScriptVolume) run(c command) error {
+func (v *scriptVolume) run(c command) error {
 	switch c.name {
 	case "lpv_box":
 		numbers, err := c.numbers(6)
@@ -165,6 +181,7 @@ func cubeNumber(name string) int {
 
 // Open loads the scene beside a script, adds a rig's lights and lights it.
 func Open(device *vulkan.Device, dir string, script *Script, materials Materials, rig *Rig, q Quality, log io.Writer) (*Baker, error) {
+	// Read the scene and the lights to add.
 	began := time.Now()
 	scene, err := Load(dir, script.Size, script.Tile, materials)
 	if err != nil {
@@ -174,6 +191,8 @@ func Open(device *vulkan.Device, dir string, script *Script, materials Materials
 		return nil, err
 	}
 	fmt.Fprintf(log, "%-10s %6.2fs\n", "read", time.Since(began).Seconds())
+
+	// Light it.
 	b, err := NewBaker(device, scene, log)
 	if err != nil {
 		return nil, err
@@ -236,7 +255,8 @@ func (b *Baker) writeLightmap(in func(name string) string, script *Script) error
 
 // writeVolumes lights the light probe volumes and writes their files, each
 // where in places it.
-func (b *Baker) writeVolumes(in func(name string) string, volumes []ScriptVolume, q Quality) error {
+func (b *Baker) writeVolumes(in func(name string) string, volumes []scriptVolume, q Quality) error {
+	// Light and write each volume, counting the probes.
 	began := time.Now()
 	total := 0
 	for _, v := range volumes {

@@ -9,7 +9,7 @@ import (
 // distance it is measured at, whatever its kind.
 func TestRigPower(t *testing.T) {
 	down := vec3{0, 0, -1}
-	for _, r := range []RigLight{
+	for _, r := range []rigLight{
 		{Kind: "sphere", Color: vec3{1, 1, 1}, Power: 2},
 		{Kind: "panel", Toward: down, Size: vec2{10, 20}, Color: vec3{1, 1, 1}, Power: 2},
 	} {
@@ -25,7 +25,7 @@ func TestRigPower(t *testing.T) {
 
 // TestRigPanel checks a panel lies square to its aim with its width level.
 func TestRigPanel(t *testing.T) {
-	r := RigLight{Kind: "panel", Toward: vec3{1, 0, -1}, Size: vec2{40, 10}}
+	r := rigLight{Kind: "panel", Toward: vec3{1, 0, -1}, Size: vec2{40, 10}}
 	l, err := r.light()
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestRigPanel(t *testing.T) {
 
 // TestRigAim checks that a light that needs an aim refuses to go without.
 func TestRigAim(t *testing.T) {
-	for _, r := range []RigLight{{Kind: "panel"}, {Kind: "sun"}, {Kind: "sphere", Cone: vec2{10, 20}}, {Kind: "lamp", Toward: vec3{1, 0, 0}}} {
+	for _, r := range []rigLight{{Kind: "panel"}, {Kind: "sun"}, {Kind: "sphere", Cone: vec2{10, 20}}, {Kind: "lamp", Toward: vec3{1, 0, 0}}} {
 		if _, err := r.light(); err == nil {
 			t.Errorf("%+v was accepted", r)
 		}

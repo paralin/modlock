@@ -13,7 +13,12 @@ import (
 
 // texel is one light sample as the shaders read it: a lightmap texel, or a
 // whole triangle when pixel is none.
-type texel struct{ Pixel, Triangle uint32 }
+type texel struct {
+	// Pixel is the texel's x, and its y in the upper half, or none.
+	Pixel uint32
+	// Triangle is the triangle it lies on.
+	Triangle uint32
+}
 
 // texels returns every light sample and the atlas that finds them: each used
 // lightmap texel, matched to the nearest triangle of its chart, then one for
@@ -121,11 +126,13 @@ func apart(t [3]vec2, p vec2) float32 {
 // Lightmap is a finished lightmap: each texel's light and the direction it
 // comes from, as the first two bands of spherical harmonics.
 type Lightmap struct {
+	// size is the width and height in texels.
 	size int
 	// light is the constant band, and toward the mean direction of the
 	// light by luminance, one long when all of it comes one way.
 	light, toward []vec3
-	filled        []bool
+	// filled marks the texels that hold light.
+	filled []bool
 }
 
 // evenBand is the constant spherical harmonic, which scales the light the
@@ -226,11 +233,14 @@ type meeting struct {
 
 // meet adds the light of texel j to what texel i meets.
 func (m *Lightmap) meet(meetings map[int]*meeting, i, j int) {
+	// Start the texel's sum at its first meeting.
 	at := meetings[i]
 	if at == nil {
 		at = &meeting{}
 		meetings[i] = at
 	}
+
+	// Add the other side.
 	at.light = add(at.light, m.light[j])
 	at.toward = add(at.toward, m.toward[j])
 	at.weight++

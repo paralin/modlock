@@ -28,12 +28,18 @@ type vec2 = [2]float32
 
 // triangle is one surface triangle as the shaders read it.
 type triangle struct {
+	// Position is the three corners.
 	Position [3]vec3
-	Normal   [3]vec3
-	UV       [3]vec2
-	Albedo   uint32
+	// Normal is the normal at each corner.
+	Normal [3]vec3
+	// UV is each corner's place in the lightmap.
+	UV [3]vec2
+	// Albedo is the light the surface sends back, packed by packUnorm.
+	Albedo uint32
+	// Emission is the light it gives off, packed by packShared.
 	Emission uint32
-	Texel    uint32
+	// Texel is its own light sample, or none when it is lightmapped.
+	Texel uint32
 }
 
 // light kinds, as the shaders number them.
@@ -44,36 +50,49 @@ const (
 	lightPatch
 )
 
-// light is one light source as the shaders read it. Color is the light that
-// arrives face on: at any distance from a distant light, and at a distance
-// of one unit from any other.
+// light is one light source as the shaders read it.
 type light struct {
-	Position  vec3
-	Kind      uint32
+	// Position is the light's middle, or the direction toward a distant one.
+	Position vec3
+	// Kind is one of the light kinds.
+	Kind uint32
+	// Direction is where a rectangle or a cone shines.
 	Direction vec3
-	Radius    float32
-	Color     vec3
-	Range     float32
-	AxisU     vec3
-	CosInner  float32
-	AxisV     vec3
-	CosOuter  float32
+	// Radius is a sphere's radius, or a distant light's angular radius.
+	Radius float32
+	// Color is the light that arrives face on: at any distance from a distant
+	// light, and at a distance of one unit from any other.
+	Color vec3
+	// Range is where the light fades to nothing; zero never does.
+	Range float32
+	// AxisU is half of a rectangle's width.
+	AxisU vec3
+	// CosInner is the cosine of the angle where a cone starts to fade.
+	CosInner float32
+	// AxisV is half of a rectangle's height.
+	AxisV vec3
+	// CosOuter is the cosine of the angle where a cone ends.
+	CosOuter float32
 	// BounceOnly is one for a light the game draws live, whose own light the
 	// lightmap leaves out while keeping what it bounces.
 	BounceOnly uint32
-	// FirstGlow and GlowCount are a glowing patch's run of triangles.
-	FirstGlow, GlowCount uint32
+	// FirstGlow is the first of a glowing patch's triangles.
+	FirstGlow uint32
+	// GlowCount is how many triangles the patch has.
+	GlowCount uint32
 }
 
-// glow is one glowing triangle, with its patch's area up to its end.
+// glow is one glowing triangle.
 type glow struct {
+	// Triangle is the triangle's place in the scene.
 	Triangle uint32
-	Area     float32
+	// Area is its patch's area up to its end.
+	Area float32
 }
 
 // Scene is a map ready to light.
 type Scene struct {
-	// Triangles are every surface that blocks or returns light; the first
+	// triangles are every surface that blocks or returns light; the first
 	// lightmapped ones are the lightmap's own.
 	triangles   []triangle
 	lightmapped int
@@ -81,26 +100,32 @@ type Scene struct {
 	charts []uint32
 	// chartOf holds each atlas texel's chart, or none.
 	chartOf []uint32
-	size    int
-	lights  []light
-	glows   []glow
-	sky     vec3
+	// size is the lightmap's width and height in texels.
+	size int
+	// lights are the lights, and glows the triangles of the patches among them.
+	lights []light
+	glows  []glow
+	// sky is the even light of the sky.
+	sky vec3
 }
 
 // surface is one scene instance's triangle before it is matched to the
 // lightmap's.
 type surface struct {
+	// position is the three corners in the world.
 	position [3]vec3
-	normal   [3]vec3
+	// normal is the normal at each corner.
+	normal [3]vec3
+	// material is what the surface does to light.
 	material *Material
-	tint     vec3
+	// tint colors the material.
+	tint vec3
 }
 
 // Load reads the scene files in dir. size and tile are the lightmap's size
 // and the size of the tiles its texel file is stored in.
 func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
-	// Read the lights and what stands where.
-	s := &Scene{size: size}
+	// Read the scene's description.
 	text, err := os.ReadFile(filepath.Join(dir, "scene_info.kv3"))
 	if err != nil {
 		return nil, err
@@ -110,6 +135,9 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 		return nil, err
 	}
 	info, _ := decoded.(map[string]any)
+
+	// Read the lights and what stands where.
+	s := &Scene{size: size}
 	s.readLights(info)
 	surfaces, err := readSurfaces(dir, info, materials)
 	if err != nil {
@@ -117,7 +145,10 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 	}
 
 	// Read the lightmap's own triangles and give each its surface.
-	if err := s.readAtlas(dir, tile); err != nil {
+	if err := s.readAtlas(dir); err != nil {
+		return nil, err
+	}
+	if err := s.readCharts(dir, tile); err != nil {
 		return nil, err
 	}
 	s.match(surfaces)
@@ -230,9 +261,9 @@ func place(mesh map[string]any, transform []float32, material *Material) ([]surf
 	return out, nil
 }
 
-// readAtlas reads the lightmap's triangles and which chart owns each texel.
-func (s *Scene) readAtlas(dir string, tile int) error {
-	// Read the geometry's header.
+// readAtlas reads the lightmap's triangles and each one's chart.
+func (s *Scene) readAtlas(dir string) error {
+	// Read the file, whose numbers are 32 bits wide.
 	data, err := os.ReadFile(filepath.Join(dir, "lightmap_packing_geometry.dat"))
 	if err != nil {
 		return err
@@ -244,11 +275,16 @@ func (s *Scene) readAtlas(dir string, tile int) error {
 		return binary.LittleEndian.Uint32(data[at:])
 	}
 	number := func(at int) float32 { return math.Float32frombits(word(at)) }
+
+	// Find the lists of vertices, of their places in the lightmap and of
+	// indices, which follow one another after a header.
 	const vertexSize = 40
 	vertices := int(word(8))
 	uvs := 12 + vertices*vertexSize
 	indexCount := uvs + vertices*8
 	indices := indexCount + 4
+
+	// Find each triangle's chart, past the charts themselves.
 	charts := indices + int(word(indexCount))*4
 	chartOf := charts + 4 + int(word(charts))*28
 	s.lightmapped = int(word(indexCount)) / 3
@@ -272,15 +308,22 @@ func (s *Scene) readAtlas(dir string, tile int) error {
 			t.UV[k] = vec2{number(uvs+vertex*8) * float32(s.size), number(uvs+vertex*8+4) * float32(s.size)}
 		}
 	}
+	return nil
+}
 
-	// Read the texels' charts, stored tile by tile.
-	data, err = os.ReadFile(filepath.Join(dir, "lightmap_info.dat"))
+// readCharts reads which chart owns each lightmap texel, from a file that
+// stores them tile by tile.
+func (s *Scene) readCharts(dir string, tile int) error {
+	// Read the file.
+	data, err := os.ReadFile(filepath.Join(dir, "lightmap_info.dat"))
 	if err != nil {
 		return err
 	}
 	if len(data) != s.size*s.size*4 || tile <= 0 || s.size%tile != 0 {
 		return errors.Errorf("lightmap_info.dat holds %d bytes for a lightmap %d wide", len(data), s.size)
 	}
+
+	// Put each texel in its row.
 	s.chartOf = make([]uint32, s.size*s.size)
 	across := s.size / tile
 	for i := range s.chartOf {
@@ -295,52 +338,13 @@ func (s *Scene) readAtlas(dir string, tile int) error {
 // match gives each lightmapped triangle the color of the surface at its
 // place, then adds every surface the lightmap leaves out.
 func (s *Scene) match(surfaces []surface) {
-	// Index the surfaces by their centers.
-	const cell = 1
-	type key [3]int32
-	center := func(p [3]vec3) vec3 { return scale(add(add(p[0], p[1]), p[2]), 1.0/3) }
-	at := func(p vec3, nudge vec3) key {
-		var k key
-		for i := range k {
-			k[i] = int32(math.Floor(float64((p[i] + nudge[i]) / cell)))
-		}
-		return k
-	}
-	index := make(map[key][]int32, len(surfaces))
-	for i := range surfaces {
-		k := at(center(surfaces[i].position), vec3{})
-		index[k] = append(index[k], int32(i))
-	}
-
-	// Find each lightmapped triangle's surface, looking past a cell's edge.
-	const near = 0.1
+	// Paint each lightmapped triangle as its surface, or gray without one.
+	index := indexSurfaces(surfaces)
 	used := make([]bool, len(surfaces))
 	for i := range s.triangles {
 		t := &s.triangles[i]
-		c, n := center(t.Position), face(t.Position)
-		best, distance := int32(-1), float32(near)
-		seen := map[key]bool{}
-		for corner := range 8 {
-			nudge := vec3{near, near, near}
-			for axis := range 3 {
-				if corner>>axis&1 != 0 {
-					nudge[axis] = -near
-				}
-			}
-			k := at(c, nudge)
-			if seen[k] {
-				continue
-			}
-			seen[k] = true
-			for _, j := range index[k] {
-				d := length(sub(center(surfaces[j].position), c))
-				if d < distance && abs(dot(face(surfaces[j].position), n)) > 0.9 {
-					best, distance = j, d
-				}
-			}
-		}
 		t.Albedo = packUnorm(vec3{0.4, 0.4, 0.4})
-		if best >= 0 {
+		if best := index.nearest(t.Position); best >= 0 {
 			used[best] = true
 			t.paint(&surfaces[best])
 		}
@@ -357,6 +361,70 @@ func (s *Scene) match(surfaces []surface) {
 		t.orient()
 		s.triangles = append(s.triangles, t)
 	}
+}
+
+// surfaceCell is a cube of space one unit wide.
+type surfaceCell [3]int32
+
+// cellOf returns the cell a point is in.
+func cellOf(p vec3) surfaceCell {
+	var c surfaceCell
+	for i := range c {
+		c[i] = int32(math.Floor(float64(p[i])))
+	}
+	return c
+}
+
+// surfaceIndex finds surfaces by their centers.
+type surfaceIndex struct {
+	// surfaces are the surfaces indexed.
+	surfaces []surface
+	// cells holds the surfaces whose centers are in each cell.
+	cells map[surfaceCell][]int32
+}
+
+// indexSurfaces indexes surfaces by their centers.
+func indexSurfaces(surfaces []surface) *surfaceIndex {
+	x := &surfaceIndex{surfaces: surfaces, cells: make(map[surfaceCell][]int32, len(surfaces))}
+	for i := range surfaces {
+		c := cellOf(center(surfaces[i].position))
+		x.cells[c] = append(x.cells[c], int32(i))
+	}
+	return x
+}
+
+// nearest returns the surface whose center is nearest a triangle's and that
+// faces along the same line, or -1 when none is within a tenth of a unit.
+func (x *surfaceIndex) nearest(p [3]vec3) int32 {
+	// Start with no surface, and none allowed past near.
+	const near = 0.1
+	c, n := center(p), face(p)
+	best, distance := int32(-1), float32(near)
+	seen := map[surfaceCell]bool{}
+	for corner := range 8 {
+		// Look in the cells that near reaches, each once.
+		nudge := vec3{near, near, near}
+		for axis := range 3 {
+			if corner>>axis&1 != 0 {
+				nudge[axis] = -near
+			}
+		}
+		cell := cellOf(add(c, nudge))
+		if seen[cell] {
+			continue
+		}
+		seen[cell] = true
+
+		// Keep the nearest surface.
+		for _, i := range x.cells[cell] {
+			position := x.surfaces[i].position
+			d := length(sub(center(position), c))
+			if d < distance && abs(dot(face(position), n)) > 0.9 {
+				best, distance = i, d
+			}
+		}
+	}
+	return best
 }
 
 // positions returns every triangle's corners.
@@ -381,10 +449,13 @@ func (t *triangle) paint(s *surface) {
 // orient winds a triangle so its face agrees with its normals, which say
 // which side the player sees.
 func (t *triangle) orient() {
+	// Leave a triangle that already does.
 	n := add(add(t.Normal[0], t.Normal[1]), t.Normal[2])
 	if dot(face(t.Position), n) >= 0 {
 		return
 	}
+
+	// Swap two of its corners.
 	t.Position[1], t.Position[2] = t.Position[2], t.Position[1]
 	t.Normal[1], t.Normal[2] = t.Normal[2], t.Normal[1]
 	t.UV[1], t.UV[2] = t.UV[2], t.UV[1]

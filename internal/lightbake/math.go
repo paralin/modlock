@@ -2,13 +2,25 @@ package lightbake
 
 import "math"
 
-func add(a, b vec3) vec3           { return vec3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
-func sub(a, b vec3) vec3           { return vec3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
-func scale(a vec3, k float32) vec3 { return vec3{a[0] * k, a[1] * k, a[2] * k} }
-func dot(a, b vec3) float32        { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
-func length(a vec3) float32        { return float32(math.Sqrt(float64(dot(a, a)))) }
-func abs(a float32) float32        { return max(a, -a) }
+// add returns a plus b.
+func add(a, b vec3) vec3 { return vec3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
 
+// sub returns a minus b.
+func sub(a, b vec3) vec3 { return vec3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+
+// scale returns a times k.
+func scale(a vec3, k float32) vec3 { return vec3{a[0] * k, a[1] * k, a[2] * k} }
+
+// dot returns the dot product of a and b.
+func dot(a, b vec3) float32 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+
+// length returns how long a is.
+func length(a vec3) float32 { return float32(math.Sqrt(float64(dot(a, a)))) }
+
+// abs returns a without its sign.
+func abs(a float32) float32 { return max(a, -a) }
+
+// cross returns the cross product of a and b.
 func cross(a, b vec3) vec3 {
 	return vec3{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
 }
@@ -20,6 +32,9 @@ func unit(a vec3) vec3 {
 	}
 	return a
 }
+
+// center returns the middle of a triangle.
+func center(p [3]vec3) vec3 { return scale(add(add(p[0], p[1]), p[2]), 1.0/3) }
 
 // face returns a triangle's unit normal by its winding.
 func face(p [3]vec3) vec3 { return unit(cross(sub(p[1], p[0]), sub(p[2], p[0]))) }
@@ -53,6 +68,7 @@ func packUnorm(c vec3) uint32 {
 
 // packShared packs a color into nine bits a channel and a shared exponent.
 func packShared(c vec3) uint32 {
+	// Pick the exponent that gives the brightest channel all nine bits.
 	top := max(c[0], c[1], c[2])
 	if top < 1.0/(1<<16) {
 		return 0
@@ -63,6 +79,8 @@ func packShared(c vec3) uint32 {
 		exponent++
 		unit /= 2
 	}
+
+	// Pack each channel in units of it.
 	var out uint32
 	for i := range c {
 		out |= min(uint32(float64(max(c[i], 0))*unit+0.5), 511) << (9 * i)

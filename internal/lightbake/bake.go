@@ -28,62 +28,79 @@ var (
 	viewCode []byte
 )
 
-// Quality is how much work a bake does.
-type Quality struct {
-	// Shadow is the rays each quarter of a texel sends to each light.
-	Shadow int
-	// Bounces is how many times light bounces before the last gathering.
-	Bounces int
-	// Bounce is the rays a texel gathers with for each of those.
-	Bounce int
-	// Gather is the rays of the last gathering, whose light is kept.
-	Gather int
-	// Smooth is how far the last gathering is averaged, in texels.
-	Smooth int
-	// Probe is the rays each light probe gathers with.
-	Probe int
-	// Reflect is the rays each texel of a reflection averages.
-	Reflect int
-}
-
-// The bakes offered: a look at a change, and one to publish.
-var (
-	Draft = Quality{Shadow: 3, Bounces: 3, Bounce: 12, Gather: 96, Smooth: 3, Probe: 128, Reflect: 1}
-	Final = Quality{Shadow: 6, Bounces: 5, Bounce: 32, Gather: 256, Smooth: 2, Probe: 1024, Reflect: 8}
-)
-
-// job is the shaders' Job.
+// job is the shaders' Job, whose layout it shares: the addresses of the
+// buffers every pass reads or writes, and what it needs to know of the scene.
 type job struct {
-	Scene, Triangles, Texels, Atlas, Lights, Glows, Cells, CellLights uint64
-	Direct, Indirect, Scratch, Radiosity, Probes                      uint64
+	// Scene is the structure rays are traced against.
+	Scene uint64
+	// Triangles holds every surface triangle.
+	Triangles uint64
+	// Texels holds every light sample.
+	Texels uint64
+	// Atlas holds each lightmap texel's light sample, or none.
+	Atlas uint64
+	// Lights holds every light.
+	Lights uint64
+	// Glows holds every glowing triangle, patch by patch.
+	Glows uint64
+	// Cells holds each grid cell's first item, then one past the last.
+	Cells uint64
+	// CellLights holds the light of each item.
+	CellLights uint64
+	// Direct holds the light each sample receives straight from the lights.
+	Direct uint64
+	// Indirect holds the light it receives after bouncing.
+	Indirect uint64
+	// Scratch holds a gathering before it is averaged.
+	Scratch uint64
+	// Radiosity holds the light each sample sends out.
+	Radiosity uint64
+	// Probes receives what the pass draws or lights besides the lightmap.
+	Probes uint64
 
+	// GridOrigin is the light grid's low corner.
 	GridOrigin vec3
-	GridCell   float32
-	GridSize   [3]uint32
+	// GridCell is the width of its cells.
+	GridCell float32
+	// GridSize is how many cells it has along each axis.
+	GridSize [3]uint32
+	// LightCount is how many lights there are.
 	LightCount uint32
-	Sky        vec3
-	Width      uint32
-	Ground     vec3
-	Bias       float32
+	// Sky is the even light of the sky.
+	Sky vec3
+	// Width is the lightmap's width in texels.
+	Width uint32
+	// Ground is the light from below the horizon.
+	Ground vec3
+	// Bias is how far a ray starts from its surface.
+	Bias float32
 }
 
 // Baker holds a scene on the GPU and lights it.
 type Baker struct {
-	scene  *Scene
+	// scene is the scene being lit.
+	scene *Scene
+	// device is the GPU.
 	device *vulkan.Device
-	log    io.Writer
+	// log receives each step's time.
+	log io.Writer
 
-	texels  []texel
-	atlas   []uint32
+	// texels are the light samples, and atlas finds each lightmap texel's.
+	texels []texel
+	atlas  []uint32
+	// job is what the shaders read, and address where the device has it.
 	job     job
 	address uint64
 
+	// direct and indirect hold the two kinds of light, for reading back.
 	direct, indirect *vulkan.Buffer
-	shaders          map[string]*vulkan.Shader
+	// shaders are the passes by name.
+	shaders map[string]*vulkan.Shader
 }
 
 // NewBaker sends a scene to the GPU, writing each step's time to log.
 func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error) {
+	// Build the shaders.
 	b := &Baker{scene: scene, device: device, log: log, shaders: map[string]*vulkan.Shader{}}
 	for name, code := range map[string][]byte{"direct": directCode, "gather": gatherCode, "settle": settleCode, "probe": probeCode, "view": viewCode} {
 		shader, err := device.Shader(code)
@@ -116,6 +133,7 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 
 // sendSurfaces builds the structure rays are traced against.
 func (b *Baker) sendSurfaces() error {
+	// Send every triangle's corners, which only the build reads.
 	positions := b.scene.positions()
 	soup, err := vulkan.Send(b.device, positions)
 	if err != nil {
@@ -126,16 +144,21 @@ func (b *Baker) sendSurfaces() error {
 		return err
 	}
 	soup.Free()
+
+	// Note where the structure is.
 	b.job.Scene = traced.Address
 	return nil
 }
 
 // sendScene sends the rest of the scene, its lights sorted into cells.
 func (b *Baker) sendScene(lights *grid) error {
+	// Describe the light grid and the light around the scene.
 	j, scene := &b.job, b.scene
 	j.GridOrigin, j.GridCell, j.GridSize = lights.origin, lights.cell, lights.size
 	j.LightCount, j.Width, j.Sky = uint32(len(scene.lights)), uint32(scene.size), scene.sky
 	j.Ground, j.Bias = scale(scene.sky, 0.2), 0.25
+
+	// Send each list.
 	return stderrors.Join(
 		send(b.device, &j.Triangles, scene.triangles),
 		send(b.device, &j.Texels, b.texels),
@@ -150,6 +173,7 @@ func (b *Baker) sendScene(lights *grid) error {
 // makeRoom allocates the light itself: a sum of directions and colors for each
 // sample, and the light it sends back.
 func (b *Baker) makeRoom() (err error) {
+	// Make room for three sums, each of twelve half floats a sample.
 	const sumSize = 24
 	if b.direct, err = room(b.device, &b.job.Direct, len(b.texels)*sumSize); err != nil {
 		return err
@@ -160,6 +184,8 @@ func (b *Baker) makeRoom() (err error) {
 	if _, err = room(b.device, &b.job.Scratch, len(b.texels)*sumSize); err != nil {
 		return err
 	}
+
+	// The light a sample sends back is one packed color.
 	_, err = room(b.device, &b.job.Radiosity, len(b.texels)*4)
 	return err
 }
@@ -198,8 +224,12 @@ func (b *Baker) note(format string, args ...any) {
 // span is the run of items one dispatch works on, which every shader's push
 // constants start with.
 type span struct {
-	Job          uint64
-	First, Count uint32
+	// Job is the job's address.
+	Job uint64
+	// First is the first item.
+	First uint32
+	// Count is how many items the run has.
+	Count uint32
 }
 
 // over dispatches a shader across count items in runs short enough that the

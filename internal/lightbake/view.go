@@ -16,18 +16,26 @@ import (
 // Pose is a named camera: where it stands and its pitch and yaw in degrees,
 // as the game's setpos and setang take them.
 type Pose struct {
-	Name       string
-	Eye        vec3
-	Pitch, Yaw float64
+	// Name is the camera's name.
+	Name string
+	// Eye is where it stands.
+	Eye vec3
+	// Pitch is how far it looks down.
+	Pitch float64
+	// Yaw is how far it is turned.
+	Yaw float64
 }
 
 // ReadPoses reads cameras from a file, one NAME X Y Z PITCH YAW a line.
 func ReadPoses(path string) ([]Pose, error) {
+	// Open the file.
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
+
+	// Read each line, without its comment.
 	var out []Pose
 	lines := bufio.NewScanner(file)
 	for lines.Scan() {
@@ -53,12 +61,22 @@ func ReadPoses(path string) ([]Pose, error) {
 // camera is the view shader's constants: a picture of what is seen from Eye.
 type camera struct {
 	span
-	Samples, Width uint32
-	Eye            vec3
-	Height         uint32
-	Forward        vec3
-	Slope          float32
-	Right, Up      vec3
+	// Samples is the rays each pixel averages.
+	Samples uint32
+	// Width is the picture's width in pixels.
+	Width uint32
+	// Eye is where the camera stands.
+	Eye vec3
+	// Height is the picture's height in pixels.
+	Height uint32
+	// Forward is the direction it looks.
+	Forward vec3
+	// Slope is the tangent of half the vertical field of view.
+	Slope float32
+	// Right is the direction to its right.
+	Right vec3
+	// Up is the direction above it.
+	Up vec3
 }
 
 // View draws the lit scene from a camera, after Light, each surface in its
@@ -105,6 +123,7 @@ func (b *Baker) View(pose Pose, width, height int, fov, exposure float64) (image
 
 // SavePNG writes a picture.
 func SavePNG(path string, picture image.Image) error {
+	// Report a failed close, which can lose what was written.
 	file, err := os.Create(path)
 	if err != nil {
 		return err

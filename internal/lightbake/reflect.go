@@ -33,7 +33,9 @@ const (
 
 // Eye is where a cube map is drawn from and how its axes lie in the world.
 type Eye struct {
-	At   vec3
+	// At is the point it is drawn from.
+	At vec3
+	// Axes are the cube map's axes in the world.
 	Axes [3]vec3
 }
 
@@ -67,13 +69,13 @@ func (s *Script) eyes(given []vec3) (out []Eye, borrowed int, err error) {
 	}
 
 	// Put the volumes in the order of their numbers.
-	var volumes []ScriptVolume
+	var volumes []scriptVolume
 	for _, v := range s.Volumes {
 		if v.Number > 0 {
 			volumes = append(volumes, v)
 		}
 	}
-	slices.SortStableFunc(volumes, func(a, b ScriptVolume) int { return a.Number - b.Number })
+	slices.SortStableFunc(volumes, func(a, b scriptVolume) int { return a.Number - b.Number })
 	for i, v := range volumes {
 		// Fill the places the map's other cube maps have.
 		if i > 0 {
@@ -100,53 +102,28 @@ func (s *Script) eyes(given []vec3) (out []Eye, borrowed int, err error) {
 // Reflections draws the lit scene all around each eye, after Light, and blurs
 // it for rougher and rougher surfaces.
 func (b *Baker) Reflections(eyes []Eye, samples int) (*texture.CubeArray, error) {
-	// Draw each face.
+	// Draw each cube map.
 	began := time.Now()
 	const across = reflectionSize
-	const face = across * across
-	a := &texture.CubeArray{Size: across, Mips: make([][][3]float32, reflectionMips), Light: make([]texture.Harmonics, len(eyes))}
-	a.Mips[0] = make([][3]float32, 0, len(eyes)*6*face)
-	buffer, err := room(b.device, &b.job.Probes, face*12)
+	drawn, err := b.drawCubes(eyes, samples)
 	if err != nil {
 		return nil, err
 	}
-	defer buffer.Free()
-	if err := b.sendJob(); err != nil {
-		return nil, err
-	}
-	for _, eye := range eyes {
-		for _, toward := range cubeFaces {
-			// Turn the face into the world.
-			var turned [3]vec3
-			for k, d := range toward {
-				for axis, part := range d {
-					turned[k] = add(turned[k], scale(eye.Axes[axis], part))
-				}
-			}
-			view := camera{
-				Samples: uint32(samples), Width: across, Height: across, Eye: eye.At,
-				Forward: turned[0], Slope: 1, Right: turned[1], Up: turned[2],
-			}
-			if err := over(b, "view", face, &view, &view.span); err != nil {
-				return nil, err
-			}
-			pixels, err := vulkan.Receive[vec3](b.device, buffer)
-			if err != nil {
-				return nil, err
-			}
-			a.Mips[0] = append(a.Mips[0], pixels[:face]...)
-		}
-	}
+	a := &texture.CubeArray{Size: across, Mips: make([][][3]float32, reflectionMips), Light: make([]texture.Harmonics, len(eyes))}
+	a.Mips[0] = drawn
 	b.step("reflected", began, "%d cube maps, %d rays a texel", len(eyes), samples)
 
-	// Blur each mip from the first, and sum up the light.
+	// Make room for the smaller mips.
 	began = time.Now()
 	for mip := 1; mip < reflectionMips; mip++ {
 		size := across >> mip
 		a.Mips[mip] = make([][3]float32, len(eyes)*6*size*size)
 	}
+
+	// Blur each mip from the first, and sum up the light.
+	const texels = 6 * across * across
 	for cube := range eyes {
-		chain := newCubeChain(a.Mips[0][cube*6*face:][:6*face], across)
+		chain := newCubeChain(drawn[cube*texels:][:texels], across)
 		a.Light[cube] = chain.harmonics()
 		for mip := 1; mip < reflectionMips; mip++ {
 			size := across >> mip
@@ -158,12 +135,61 @@ func (b *Baker) Reflections(eyes []Eye, samples int) (*texture.CubeArray, error)
 	return a, nil
 }
 
+// drawCubes draws the lit scene all around each eye and returns the six faces
+// of each in a row.
+func (b *Baker) drawCubes(eyes []Eye, samples int) ([]vec3, error) {
+	// Make room for one face on the device.
+	const across = reflectionSize
+	const face = across * across
+	buffer, err := room(b.device, &b.job.Probes, face*12)
+	if err != nil {
+		return nil, err
+	}
+	defer buffer.Free()
+	if err := b.sendJob(); err != nil {
+		return nil, err
+	}
+
+	// Draw each face.
+	out := make([]vec3, 0, len(eyes)*6*face)
+	for _, eye := range eyes {
+		for _, toward := range cubeFaces {
+			// Turn the face into the world.
+			var turned [3]vec3
+			for k, d := range toward {
+				for axis, part := range d {
+					turned[k] = add(turned[k], scale(eye.Axes[axis], part))
+				}
+			}
+
+			// Draw it and keep its pixels.
+			view := camera{
+				Samples: uint32(samples), Width: across, Height: across, Eye: eye.At,
+				Forward: turned[0], Slope: 1, Right: turned[1], Up: turned[2],
+			}
+			if err := over(b, "view", face, &view, &view.span); err != nil {
+				return nil, err
+			}
+			pixels, err := vulkan.Receive[vec3](b.device, buffer)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, pixels[:face]...)
+		}
+	}
+	return out, nil
+}
+
 // cubeChain is a cube map and its halved copies, each texel the mean of four.
 type cubeChain struct {
+	// size is the width of the first copy's faces.
 	size int
+	// mips are the cube map and its copies, each the six faces in a row.
 	mips [][]vec3
 }
 
+// newCubeChain halves a cube map with faces of the given size down to one
+// texel a face.
 func newCubeChain(top []vec3, size int) *cubeChain {
 	c := &cubeChain{size: size, mips: [][]vec3{top}}
 	for s := size / 2; s > 0; s /= 2 {
@@ -214,16 +240,21 @@ func (c *cubeChain) at(x, y, z float32, mip int) (red, green, blue float32) {
 		}
 	}
 
-	// Blend the four texels, keeping to the face at its edges.
+	// Place the point among the face's texels, keeping to the face at its
+	// edges.
 	size := c.size >> mip
 	half := float32(size) / 2
 	u = min(max((u/long+1)*half-0.5, 0), float32(size-1))
 	v = min(max((v/long+1)*half-0.5, 0), float32(size-1))
 	column, row := min(int(u), size-2), min(int(v), size-2)
 	right, down := u-float32(column), v-float32(row)
+
+	// Find the four texels around it.
 	first := (face*size+row)*size + column
 	above := c.mips[mip][first : first+2 : first+2]
 	below := c.mips[mip][first+size : first+size+2 : first+size+2]
+
+	// Blend them.
 	w00, w01, w10, w11 := (1-right)*(1-down), right*(1-down), (1-right)*down, right*down
 	red = above[0][0]*w00 + above[1][0]*w01 + below[0][0]*w10 + below[1][0]*w11
 	green = above[0][1]*w00 + above[1][1]*w01 + below[0][1]*w10 + below[1][1]*w11
@@ -338,7 +369,7 @@ func (b *Baker) WriteReflections(dir string, script *Script, given []vec3, q Qua
 		b.note("%d cube maps have no light probes, so each reflects the one before it; list every place in the lights file to draw them", borrowed)
 	}
 
-	// Draw and write them.
+	// Draw them and pack them into a texture.
 	cubes, err := b.Reflections(eyes, q.Reflect)
 	if err != nil {
 		return err
@@ -354,6 +385,8 @@ func (b *Baker) WriteReflections(dir string, script *Script, given []vec3, q Qua
 	if err != nil {
 		return err
 	}
+
+	// Write it where the entities look for it.
 	path := filepath.Join(dir, "..", "maps", script.Map, "cubemaps", "env_cubemap_array.vtex_c")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

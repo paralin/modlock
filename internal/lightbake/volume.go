@@ -13,10 +13,12 @@ import (
 type Volume struct {
 	// Cells is how many probes stand along each axis.
 	Cells [3]int
-	// Low and High are the box's corners in its own space, and Place moves
-	// it into the world.
-	Low, High vec3
-	Place     []float32
+	// Low is the box's low corner in its own space.
+	Low vec3
+	// High is its high corner.
+	High vec3
+	// Place is the 3x4 row major transform that moves it into the world.
+	Place []float32
 }
 
 // probeColors is the numbers in a probe's six colors, one for each side.
@@ -92,6 +94,7 @@ func WriteVolume(path string, v Volume, probes []float32) error {
 	// Write them.
 	const sides, mark = 6, 0.3
 	return exr.Write(path, "ABGR", nx*nz, ny*(sides+1), func(x, y int, out []uint16) {
+		// Mark each probe in the last block.
 		i := (x/nx*ny+y%ny)*nx + x%nx
 		out[0] = exr.Half(1)
 		if y/ny == sides {
@@ -102,6 +105,8 @@ func WriteVolume(path string, v Volume, probes []float32) error {
 			out[1], out[2], out[3] = c, c, c
 			return
 		}
+
+		// Write the color of the block's side.
 		if valid[i] {
 			out[0] = 0
 		}
@@ -116,43 +121,16 @@ func WriteVolume(path string, v Volume, probes []float32) error {
 // same box. A probe inside a solid is left out of its neighbors' average, and
 // a cell with only such probes around it stays dark.
 func WriteFog(path string, v, coarse Volume, probes []float32) error {
-	// Average each probe's six sides, and count those in open air.
-	n := coarse.Cells
-	air := make([][4]float32, n[0]*n[1]*n[2])
-	for i := range air {
-		probe := probes[i*probeFloats:]
-		if probe[probeFloats-1] >= buried {
-			continue
-		}
-		air[i][3] = 1
-		for side := range 6 {
-			for c := range 3 {
-				air[i][c] += probe[side*3+c] / 6
-			}
-		}
-	}
-
 	// Find each cell's place between the probes along each axis.
-	type between struct {
-		low, high int
-		share     float32
-	}
+	air, n := airLight(coarse, probes), coarse.Cells
 	var along [3][]between
 	for a := range along {
-		along[a] = make([]between, v.Cells[a])
-		for i := range along[a] {
-			at := (float64(i)+0.5)*float64(n[a])/float64(v.Cells[a]) - 0.5
-			low := math.Floor(at)
-			along[a][i] = between{
-				low:   min(max(int(low), 0), n[a]-1),
-				high:  min(max(int(low)+1, 0), n[a]-1),
-				share: float32(at - low),
-			}
-		}
+		along[a] = placeBetween(v.Cells[a], n[a])
 	}
 
 	// Blend the eight around each cell.
 	return exr.Write(path, "BGR", v.Cells[0]*v.Cells[2], v.Cells[1], func(x, y int, out []uint16) {
+		// Weigh each probe by how near it is, and one in a solid by nothing.
 		px, py, pz := along[0][x%v.Cells[0]], along[1][y], along[2][x/v.Cells[0]]
 		var sum [4]float32
 		for corner := range 8 {
@@ -172,10 +150,55 @@ func WriteFog(path string, v, coarse Volume, probes []float32) error {
 				sum[c] += cell[c] * wx * wy * wz
 			}
 		}
+
+		// Average over the weight that counted.
 		for c := range 3 {
 			out[c] = exr.Half(sum[2-c] / max(sum[3], 1e-6))
 		}
 	})
+}
+
+// airLight returns the mean of each probe's six sides, followed by one for a
+// probe in open air. A buried probe is all zeros.
+func airLight(v Volume, probes []float32) [][4]float32 {
+	air := make([][4]float32, v.Cells[0]*v.Cells[1]*v.Cells[2])
+	for i := range air {
+		probe := probes[i*probeFloats:]
+		if probe[probeFloats-1] >= buried {
+			continue
+		}
+		air[i][3] = 1
+		for side := range 6 {
+			for c := range 3 {
+				air[i][c] += probe[side*3+c] / 6
+			}
+		}
+	}
+	return air
+}
+
+// between is a place between two probes along one axis.
+type between struct {
+	// low and high are the probes on either side, the same one past an end.
+	low, high int
+	// share is how far it is from low to high.
+	share float32
+}
+
+// placeBetween returns the place of each of an axis's cells between the
+// probes that share the axis.
+func placeBetween(cells, probes int) []between {
+	out := make([]between, cells)
+	for i := range out {
+		at := (float64(i)+0.5)*float64(probes)/float64(cells) - 0.5
+		low := math.Floor(at)
+		out[i] = between{
+			low:   min(max(int(low), 0), probes-1),
+			high:  min(max(int(low)+1, 0), probes-1),
+			share: float32(at - low),
+		}
+	}
+	return out
 }
 
 // fillBuried gives each probe inside a solid the light of its nearest
