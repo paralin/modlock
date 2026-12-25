@@ -100,7 +100,7 @@ func (w *PlaytestWatch) Run(ctx context.Context, follow bool) error {
 		if len(inbox.GetBatch()) == 0 {
 			return ended
 		}
-		if slices.ContainsFunc(inbox.GetBatch(), func(event *PlaytestEvent) bool { return event.GetBody() != nil }) {
+		if carriesNews(inbox.GetBatch()) {
 			if err := w.deliver(inbox); err != nil || !follow {
 				return err
 			}
@@ -109,6 +109,12 @@ func (w *PlaytestWatch) Run(ctx context.Context, follow bool) error {
 			return err
 		}
 	}
+}
+
+// carriesNews reports whether batch holds an event to print, rather than only
+// new positions.
+func carriesNews(batch []*PlaytestEvent) bool {
+	return slices.ContainsFunc(batch, func(event *PlaytestEvent) bool { return event.GetBody() != nil })
 }
 
 // Again prints the saved batch again and leaves it as it was, so the next Run
@@ -253,66 +259,26 @@ func (w *PlaytestWatch) read(ctx context.Context, position string, events chan<-
 // it dropped when connecting again can help, and err why it cannot.
 func (w *PlaytestWatch) stream(ctx context.Context, position *string, events chan<- *PlaytestEvent) (healthy bool, lost, err error) {
 	// End a connection that goes silent.
-	link := w.linked.Link
-	if err := CheckOrigin(link.GetOrigin()); err != nil {
-		return false, nil, err
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	silence := time.AfterFunc(w.idle, cancel)
 	defer silence.Stop()
-
-	// Ask for the events after the position, uncompressed so that no proxy
-	// holds one back to compress it with the next.
-	address := link.GetOrigin() + linkEventsPath + "?" + url.Values{"after": {*position}}.Encode()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return false, nil, err
+	body, lost, err := w.connect(ctx, *position)
+	if body == nil {
+		return false, lost, err
 	}
-	request.Header.Set("Authorization", "Bearer "+link.GetKey())
-	request.Header.Set("Accept-Encoding", "identity")
-	response, err := (&http.Client{CheckRedirect: refuseRedirect}).Do(request)
-	if err != nil {
-		return false, errors.Wrap(err, "reach "+link.GetOrigin()), nil
-	}
-	defer response.Body.Close()
+	defer body.Close()
 
-	// Tell an ended link and a refusal from a service that is restarting.
-	switch status := response.StatusCode; {
-	case status == http.StatusOK:
-	case status == http.StatusUnauthorized:
-		return false, nil, errors.Wrap(ErrLinkEnded, link.GetSlug())
-	case status >= 500 || status == http.StatusTooManyRequests || status == http.StatusRequestTimeout:
-		return false, errors.Errorf("%s answered %s", link.GetOrigin(), response.Status), nil
-	default:
-		data, _ := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
-		return false, nil, refusal(link.GetOrigin(), response.Status, data)
-	}
-
-	// Read each event after its length. A zero length keeps the connection.
+	// Hand each event on, then resume after it if the connection drops.
 	for {
-		var size [4]byte
-		if _, err := io.ReadFull(response.Body, size[:]); err != nil {
-			return healthy, errors.Wrap(err, "read the events"), nil
-		}
-		length := binary.LittleEndian.Uint32(size[:])
-		if length > maxResponseBytes {
-			return healthy, nil, errors.New("the service sent an event larger than 1 MiB")
-		}
-		data := make([]byte, length)
-		if _, err := io.ReadFull(response.Body, data); err != nil {
-			return healthy, errors.Wrap(err, "read the events"), nil
+		event, lost, err := readEvent(body)
+		if lost != nil || err != nil {
+			return healthy, lost, err
 		}
 		silence.Reset(w.idle)
 		healthy = true
-		if length == 0 {
+		if event == nil {
 			continue
-		}
-
-		// Hand the event on, then resume after it if the connection drops.
-		event := &PlaytestEvent{}
-		if err := event.UnmarshalVT(data); err != nil {
-			return healthy, nil, errors.Wrap(err, "decode an event")
 		}
 		event.clean()
 		select {
@@ -324,4 +290,73 @@ func (w *PlaytestWatch) stream(ctx context.Context, position *string, events cha
 			*position = event.GetPosition()
 		}
 	}
+}
+
+// connect asks the service for the events after position and returns the body
+// that carries them. Without a body, lost is why when connecting again can
+// help, and err why it cannot.
+func (w *PlaytestWatch) connect(ctx context.Context, position string) (body io.ReadCloser, lost, err error) {
+	// Send the key only to the service that issued it.
+	link := w.linked.Link
+	if err := CheckOrigin(link.GetOrigin()); err != nil {
+		return nil, nil, err
+	}
+
+	// Ask for the events after the position, uncompressed so that no proxy
+	// holds one back to compress it with the next.
+	address := link.GetOrigin() + linkEventsPath + "?" + url.Values{"after": {position}}.Encode()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	request.Header.Set("Authorization", "Bearer "+link.GetKey())
+	request.Header.Set("Accept-Encoding", "identity")
+	response, err := (&http.Client{CheckRedirect: refuseRedirect}).Do(request)
+	if err != nil {
+		return nil, errors.Wrap(err, "reach "+link.GetOrigin()), nil
+	}
+	if response.StatusCode == http.StatusOK {
+		return response.Body, nil, nil
+	}
+
+	// Tell an ended link and a refusal from a service that is restarting.
+	defer response.Body.Close()
+	switch status := response.StatusCode; {
+	case status == http.StatusUnauthorized:
+		return nil, nil, errors.Wrap(ErrLinkEnded, link.GetSlug())
+	case status >= 500 || status == http.StatusTooManyRequests || status == http.StatusRequestTimeout:
+		return nil, errors.Errorf("%s answered %s", link.GetOrigin(), response.Status), nil
+	default:
+		data, _ := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
+		return nil, nil, refusal(link.GetOrigin(), response.Status, data)
+	}
+}
+
+// readEvent reads the next event of a stream after its length, or nil for a
+// zero length, which only keeps the connection. lost is why the stream dropped
+// when connecting again can help, and err why it cannot.
+func readEvent(body io.Reader) (event *PlaytestEvent, lost, err error) {
+	// Read the length, within the bound on one event.
+	var size [4]byte
+	if _, err := io.ReadFull(body, size[:]); err != nil {
+		return nil, errors.Wrap(err, "read the events"), nil
+	}
+	length := binary.LittleEndian.Uint32(size[:])
+	if length > maxResponseBytes {
+		return nil, nil, errors.New("the service sent an event larger than 1 MiB")
+	}
+	if length == 0 {
+		return nil, nil, nil
+	}
+
+	// Read and decode the event.
+	data := make([]byte, length)
+	if _, err := io.ReadFull(body, data); err != nil {
+		return nil, errors.Wrap(err, "read the events"), nil
+	}
+	event = &PlaytestEvent{}
+	if err := event.UnmarshalVT(data); err != nil {
+		return nil, nil, errors.Wrap(err, "decode an event")
+	}
+	return event, nil, nil
 }

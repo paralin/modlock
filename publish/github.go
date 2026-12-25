@@ -15,6 +15,10 @@ import (
 	"github.com/pkg/errors"
 )
 
+// ghCommand prepares one call of the gh command line, run in the project's
+// directory.
+type ghCommand func(ctx context.Context, arguments ...string) *exec.Cmd
+
 // GitHub attaches archive to the release tagged tag in the GitHub repository
 // of the project in dir. A new release stays a draft until its asset uploads.
 // Replacing a public asset keeps a local recovery copy until the replacement
@@ -51,7 +55,7 @@ func GitHub(ctx context.Context, dir, tag, archive, notes string, output io.Writ
 
 // replaceGitHubAsset replaces a public asset, restoring its previous bytes
 // after an upload failure. A failed restoration retains the recovery copy.
-func replaceGitHubAsset(ctx context.Context, tag, archive string, gh func(context.Context, ...string) *exec.Cmd) error {
+func replaceGitHubAsset(ctx context.Context, tag, archive string, gh ghCommand) error {
 	// Resolve this exact asset, without interpreting its name as a glob.
 	var asset bytes.Buffer
 	endpoint := "repos/{owner}/{repo}/releases/tags/" + url.PathEscape(tag)
@@ -71,7 +75,7 @@ func replaceGitHubAsset(ctx context.Context, tag, archive string, gh func(contex
 		return errors.Wrap(err, "read the previous GitHub asset identity")
 	}
 
-	// Download the recovery copy before clobber can delete the public asset.
+	// Make a directory for the recovery copy, kept only if restoring fails.
 	recoveryDir, err := os.MkdirTemp("", "modlock-release-")
 	if err != nil {
 		return err
@@ -83,23 +87,10 @@ func replaceGitHubAsset(ctx context.Context, tag, archive string, gh func(contex
 		}
 	}()
 
-	// Capture the previous asset without buffering the archive in memory.
+	// Download the copy before clobber can delete the public asset.
 	backup := filepath.Join(recoveryDir, filepath.Base(archive))
-	file, err := os.OpenFile(backup, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
+	if err := saveGitHubAsset(ctx, id, backup, gh); err != nil {
 		return err
-	}
-	download := gh(ctx, "api", "repos/{owner}/{repo}/releases/assets/"+id, "-H", "Accept: application/octet-stream")
-	download.Stdout = file
-	downloadErr := download.Run()
-
-	// Complete the local copy before allowing clobber to delete its source.
-	closeErr := file.Close()
-	if downloadErr != nil {
-		return errors.Wrap(downloadErr, "save the previous GitHub asset before replacing it")
-	}
-	if closeErr != nil {
-		return errors.Wrap(closeErr, "close the previous GitHub asset copy")
 	}
 
 	// A cancelled publish still gets a bounded attempt to restore the old asset.
@@ -113,4 +104,24 @@ func replaceGitHubAsset(ctx context.Context, tag, archive string, gh func(contex
 		return errors.Wrap(err, "replace GitHub asset; its previous version was restored")
 	}
 	return nil
+}
+
+// saveGitHubAsset downloads the release asset id to a new file at path. It
+// returns once the copy is complete, so its source may then be deleted.
+func saveGitHubAsset(ctx context.Context, id, path string, gh ghCommand) error {
+	// Download it without buffering the archive in memory.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	download := gh(ctx, "api", "repos/{owner}/{repo}/releases/assets/"+id, "-H", "Accept: application/octet-stream")
+	download.Stdout = file
+	downloadErr := download.Run()
+
+	// Finish the file, reporting the download's failure first.
+	closeErr := file.Close()
+	if downloadErr != nil {
+		return errors.Wrap(downloadErr, "save the previous GitHub asset before replacing it")
+	}
+	return errors.Wrap(closeErr, "close the previous GitHub asset copy")
 }

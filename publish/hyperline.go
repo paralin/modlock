@@ -44,8 +44,8 @@ type Hyperline struct {
 	Origin string
 	// SessionFile holds the saved sign-in, readable only by the creator.
 	SessionFile string
-	// Session, when set, is the only sign-in used: the service neither reads
-	// SessionFile nor signs in through the browser.
+	// Session is the only sign-in used when it is set: the service then
+	// neither reads SessionFile nor signs in through the browser.
 	Session *Session
 	// Output receives the sign-in instructions.
 	Output io.Writer
@@ -97,7 +97,7 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 		return nil, errors.Errorf("no saved sign-in for %s; run modlock login first", h.Origin)
 	}
 
-	// Send the call; a refused session needs a new sign-in.
+	// Send the call.
 	body, err := call.MarshalVT()
 	if err != nil {
 		return nil, err
@@ -106,6 +106,8 @@ func (h *Hyperline) CallService(ctx context.Context, call *ServiceCall) ([]byte,
 	request := post(serviceCallPath, body)
 	request.token = saved.GetToken()
 	err = h.call(ctx, request, answer)
+
+	// A refused session needs a new sign-in.
 	if errors.Is(err, errSignIn) {
 		return nil, errors.Errorf("you need to sign in to %s again; sign in with modlock login", h.Origin)
 	}

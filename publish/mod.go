@@ -26,8 +26,7 @@ type Mod struct {
 
 // Files lists the files a release holds: the manifest, the entry, and the map
 // files, client content, data and native client modules the mod ships, if
-// any. Other files in the
-// directory, such as a session's log, stay out.
+// any. Other files in the directory, such as a session's log, stay out.
 func (m *Mod) Files() ([]string, error) {
 	// Every release holds the manifest and its entry.
 	files := []string{check.ManifestFile, m.Manifest.GetEntry()}
