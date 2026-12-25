@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/aperturerobotics/go-websocket"
 	"github.com/paralin/modlock/check"
@@ -28,11 +27,6 @@ import (
 
 // logLines is how many of a mod's last log lines a stop carries.
 const logLines = 20
-
-// frameGap is the least time between two messages on one socket, so a mod
-// that changes its interface every frame sends the page its newest screen
-// instead of a queue of them.
-const frameGap = 50 * time.Millisecond
 
 // Input passes one of the page's inputs to the mods and returns a line for
 // the creator when no mod received it, or empty.
@@ -266,64 +260,13 @@ func (p *Page) connect(w http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithCancel(request.Context())
 	defer cancel()
 
-	// Pass the page's input to the mods, keeping the answer for its next
-	// state, until the page goes away.
-	var mu sync.Mutex
-	var note string
-	noted := make(chan struct{}, 1)
+	// Speak both ways at once.
+	s := &socket{conn: conn, input: p.input, noted: make(chan struct{}, 1)}
 	go func() {
 		defer cancel()
-		for {
-			_, data, err := conn.Read(ctx)
-			if err != nil {
-				return
-			}
-			in := &cli.Input{}
-			if in.UnmarshalJSON(data) != nil {
-				continue
-			}
-			answer := p.input(ctx, in)
-			mu.Lock()
-			note = answer
-			mu.Unlock()
-			select {
-			case noted <- struct{}{}:
-			default:
-			}
-		}
+		s.receive(ctx)
 	}()
-
-	// Send each state until the page goes away.
-	for {
-		// Send the current state with the answer to the last input.
-		preview, changed, drawn := p.current()
-		mu.Lock()
-		preview.Note = note
-		mu.Unlock()
-		data, err := preview.MarshalJSON()
-		if err != nil || conn.Write(ctx, websocket.MessageText, data) != nil {
-			return
-		}
-
-		// Wait for a change, then let the page draw before the next message. An
-		// answer belongs to the state it was given in.
-		select {
-		case <-changed:
-			mu.Lock()
-			note = ""
-			mu.Unlock()
-		case <-drawn:
-		case <-noted:
-		case <-ctx.Done():
-			return
-		}
-		select {
-		//gostyle:timer backoff
-		case <-time.After(frameGap):
-		case <-ctx.Done():
-			return
-		}
-	}
+	s.send(ctx, p.current)
 }
 
 var _ http.Handler = (*Page)(nil)
