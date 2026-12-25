@@ -3,7 +3,6 @@ package sandbox
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -20,14 +19,28 @@ import (
 )
 
 // TestCallService refuses a service the sandbox lacks, so a mod takes its
-// no-service path instead of decoding an empty reply, and serves scores:
-// it binds the stand-in player, ranks what its boards accept, refuses the
-// rest, and reads the kept score back.
+// no-service path instead of decoding an empty reply.
 func TestCallService(t *testing.T) {
-	// Declare one partitioned board and record what the session logs.
-	var logged []string
-	g := mustGuest(t, Config{Events: func(event *control.HostEvent) {
-		logged = append(logged, event.GetLog().GetText())
+	c := newScoreCaller(t)
+	if reply, want := c.serve("lobby", "setup", &wasm.Empty{}), "this host provides no service lobby"; reply.GetError() != want {
+		t.Fatalf("error %q, want %q", reply.GetError(), want)
+	}
+}
+
+// scoreCaller makes the score calls of a mod that declares two boards: one
+// ranked for each course, and one for pairs.
+type scoreCaller struct {
+	*guest
+	// logged is what the session logged, in order.
+	logged []string
+}
+
+// newScoreCaller admits the mod to a new session.
+func newScoreCaller(t *testing.T) *scoreCaller {
+	t.Helper()
+	c := &scoreCaller{}
+	c.guest = mustGuest(t, Config{Events: func(event *control.HostEvent) {
+		c.logged = append(c.logged, event.GetLog().GetText())
 	}}, &Build{Manifest: &wasm.Manifest{Slug: "trial", Boards: []*scorespb.Board{{
 		Name: "trial.time", Unit: scorespb.Board_UNIT_MILLISECONDS, Order: scorespb.Board_ORDER_ASCENDING,
 		Keep: scorespb.Board_KEEP_BEST, Partitions: []*scorespb.Partition{{Name: "course", Values: []string{"canyon"}}},
@@ -35,78 +48,113 @@ func TestCallService(t *testing.T) {
 		Name: "trial.pairs", Unit: scorespb.Board_UNIT_NUMBER, Order: scorespb.Board_ORDER_DESCENDING,
 		Keep: scorespb.Board_KEEP_BEST, TeamSize: 2,
 	}}}})
-	serve := func(service, method string, payload hostcall.Message) *wasm.Reply {
-		data, _ := payload.MarshalVT()
-		request, _ := (&wasm.ServiceCall{Service: service, Method: method, Payload: data}).MarshalVT()
-		return g.answer(&wasm.Call{Method: "CallService", Request: request})
-	}
+	return c
+}
 
-	// Refuse a service the sandbox lacks.
-	if reply, want := serve("lobby", "setup", &wasm.Empty{}), "this host provides no service lobby"; reply.GetError() != want {
-		t.Fatalf("error %q, want %q", reply.GetError(), want)
-	}
+// serve calls a service's method.
+func (c *scoreCaller) serve(service, method string, payload hostcall.Message) *wasm.Reply {
+	data, _ := payload.MarshalVT()
+	request, _ := (&wasm.ServiceCall{Service: service, Method: method, Payload: data}).MarshalVT()
+	return c.answer(&wasm.Call{Method: "CallService", Request: request})
+}
 
-	// Bind the stand-in player; a bot's slot or a stale generation binds
-	// nobody.
-	bind := func(conn *scorespb.ScoreConnection) *scorespb.ScoreConnection {
-		reply := serve("scores", "Bind", conn)
-		answer, bound := &wasm.ServiceReply{}, &scorespb.ScoreConnection{}
-		if reply.GetError() != "" || answer.UnmarshalVT(reply.GetResponse()) != nil || bound.UnmarshalVT(answer.GetPayload()) != nil {
-			return nil
-		}
-		return bound
+// bind returns conn as the scores service binds it, or nil if it refuses.
+func (c *scoreCaller) bind(conn *scorespb.ScoreConnection) *scorespb.ScoreConnection {
+	reply := c.serve("scores", "Bind", conn)
+	answer, bound := &wasm.ServiceReply{}, &scorespb.ScoreConnection{}
+	if reply.GetError() != "" || answer.UnmarshalVT(reply.GetResponse()) != nil || bound.UnmarshalVT(answer.GetPayload()) != nil {
+		return nil
 	}
-	me := bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: player.GetGeneration()})
+	return bound
+}
+
+// mustBindPlayer binds the stand-in player.
+func (c *scoreCaller) mustBindPlayer(t *testing.T) *scorespb.ScoreConnection {
+	t.Helper()
+	me := c.bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: player.GetGeneration()})
 	if me == nil || len(me.GetProof()) != 64 {
 		t.Fatalf("bound %v, want a 64-character proof", me)
 	}
-	if bind(&scorespb.ScoreConnection{Slot: 3}) != nil || bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: 2}) != nil {
-		t.Fatal("a bot's slot or a stale generation was bound")
-	}
+	return me
+}
 
-	// Rank a score its board accepts, keep the better of two, and refuse an
-	// undeclared board, an undeclared course and a forged proof.
-	canyon := map[string]string{"course": "canyon"}
+// canyon is the one course of the first board.
+var canyon = map[string]string{"course": "canyon"}
+
+// mustReportRuns reports three runs of the course, the second the fastest.
+func (c *scoreCaller) mustReportRuns(t *testing.T, me *scorespb.ScoreConnection) {
+	t.Helper()
 	for _, value := range []int64{41250, 39800, 40100} {
 		report := &scorespb.ScoreReport{Board: "trial.time", Player: 0, Value: value, Partition: canyon, Key: "run" + strconv.FormatInt(value, 10), Connection: me}
-		if reply := serve("scores", "Report", report); reply.GetError() != "" {
+		if reply := c.serve("scores", "Report", report); reply.GetError() != "" {
 			t.Fatalf("report refused: %s", reply.GetError())
 		}
 	}
-	if want := "score trial.time [course=canyon]: player 0 41250"; !slices.Contains(logged, want) {
-		t.Fatalf("logged %q, want %q", logged, want)
+}
+
+// TestScoreBind binds the stand-in player, and nobody for a bot's slot or a
+// stale generation.
+func TestScoreBind(t *testing.T) {
+	c := newScoreCaller(t)
+	c.mustBindPlayer(t)
+	if c.bind(&scorespb.ScoreConnection{Slot: 3}) != nil || c.bind(&scorespb.ScoreConnection{Slot: 0, SteamId: player.GetSteamId(), Generation: 2}) != nil {
+		t.Fatal("a bot's slot or a stale generation was bound")
 	}
-	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.laps", Partition: canyon, Connection: me}); reply.GetError() == "" {
-		t.Fatal("an undeclared board was accepted")
+}
+
+// TestScoreReport logs a score its board accepts, and refuses an undeclared
+// board, an undeclared course and a forged proof.
+func TestScoreReport(t *testing.T) {
+	// Report the runs.
+	c := newScoreCaller(t)
+	me := c.mustBindPlayer(t)
+	c.mustReportRuns(t, me)
+	if want := "score trial.time [course=canyon]: player 0 41250"; !slices.Contains(c.logged, want) {
+		t.Fatalf("logged %q, want %q", c.logged, want)
 	}
-	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.time", Partition: map[string]string{"course": "mesa"}, Connection: me}); reply.GetError() == "" {
-		t.Fatal("an undeclared course was accepted")
-	}
+
+	// Report what the board refuses.
 	forged := me.CloneVT()
 	forged.Proof = strings.Repeat("0", 64)
-	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.time", Partition: canyon, Connection: forged}); reply.GetError() == "" {
-		t.Fatal("a forged proof was accepted")
+	for name, report := range map[string]*scorespb.ScoreReport{
+		"an undeclared board":  {Board: "trial.laps", Partition: canyon, Connection: me},
+		"an undeclared course": {Board: "trial.time", Partition: map[string]string{"course": "mesa"}, Connection: me},
+		"a forged proof":       {Board: "trial.time", Partition: canyon, Connection: forged},
+	} {
+		if reply := c.serve("scores", "Report", report); reply.GetError() == "" {
+			t.Errorf("%s was accepted", name)
+		}
 	}
+}
 
-	// A team board refuses a score without its teammate, and a bot, which
-	// binds no connection, cannot be one.
+// TestTeamScore refuses a team board's score without its teammate, and a bot,
+// which binds no connection, as one.
+func TestTeamScore(t *testing.T) {
+	c := newScoreCaller(t)
+	me := c.mustBindPlayer(t)
 	pair := []*scorespb.Teammate{{Player: 3}}
-	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me}); reply.GetError() == "" {
+	if reply := c.serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me}); reply.GetError() == "" {
 		t.Fatal("a team score without its teammate was accepted")
 	}
-	if reply := serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me, Teammates: pair}); reply.GetError() == "" {
+	if reply := c.serve("scores", "Report", &scorespb.ScoreReport{Board: "trial.pairs", Player: 0, Value: 12, Connection: me, Teammates: pair}); reply.GetError() == "" {
 		t.Fatal("a team score with an unbound teammate was accepted")
 	}
-	if reply := serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.pairs", Teammates: pair}); reply.GetError() == "" {
+	if reply := c.serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.pairs", Teammates: pair}); reply.GetError() == "" {
 		t.Fatal("a read with a teammate but no player was accepted")
 	}
+}
 
-	// Read back the kept score, with the player's own row, naming the live
-	// connection as a read does, without its proof.
+// TestScoreRead reads back the best of three runs, with the player's own row.
+func TestScoreRead(t *testing.T) {
+	// Report the runs.
+	c := newScoreCaller(t)
+	me := c.mustBindPlayer(t)
+	c.mustReportRuns(t, me)
+
+	// Name the live connection as a read does, without its proof.
 	live := &scorespb.ScoreConnection{Slot: me.GetSlot(), SteamId: me.GetSteamId(), Generation: me.GetGeneration()}
-	reply := serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.time", Partition: canyon, Player: new(int32(0)), Connection: live})
-	answer := &wasm.ServiceReply{}
-	page := &scorespb.BoardPage{}
+	reply := c.serve("scores", "Read", &scorespb.BoardQuery{Board: "trial.time", Partition: canyon, Player: new(int32(0)), Connection: live})
+	answer, page := &wasm.ServiceReply{}, &scorespb.BoardPage{}
 	if reply.GetError() != "" || answer.UnmarshalVT(reply.GetResponse()) != nil || page.UnmarshalVT(answer.GetPayload()) != nil {
 		t.Fatalf("read %v", reply)
 	}
@@ -313,19 +361,8 @@ func TestStartedServiceCall(t *testing.T) {
 // mod whose optional service nobody provides, and refuses to start one whose
 // needed service nobody provides, naming it.
 func TestServiceProviders(t *testing.T) {
-	// Build the mod once.
-	module := filepath.Join(t.TempDir(), "mod.wasm")
-	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", module, "../check/testdata/hello")
-	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build the mod: %v\n%s", err, out)
-	}
-	wasmBytes, err := os.ReadFile(module)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// Each case's mod names services, one of which has a fixture.
+	build := buildHello(t)
 	cases := []struct {
 		name     string
 		services string
@@ -353,57 +390,19 @@ func TestServiceProviders(t *testing.T) {
 	}}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			// Lay out a project with its build and one fixture.
-			project := t.TempDir()
-			build := filepath.Join(project, "build")
-			fixtures := filepath.Join(project, FixtureDir)
-			for _, dir := range []string{build, fixtures} {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
+			// Lay out the project's one fixture.
+			fixtures := filepath.Join(t.TempDir(), FixtureDir)
+			if err := os.Mkdir(fixtures, 0o755); err != nil {
+				t.Fatal(err)
 			}
-			manifest := `{"slug": "hello", "version": "0.1.0", "runtime": "RUNTIME_WASM", "entry": "mod.wasm", "services": ` + c.services + `}`
 			fixture := filepath.Join(fixtures, "example.drills.v1.json")
-			for path, data := range map[string]string{
-				filepath.Join(build, "mod.json"): manifest,
-				filepath.Join(build, "mod.wasm"): string(wasmBytes),
-				fixture:                          `{"read": null}`,
-			} {
-				if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			// Run the session to its end, keeping the mod's events.
-			var mu sync.Mutex
-			var events []string
-			joined := make(chan struct{})
-			box := Start(compileOnAllCPUs(), Config{
-				Mods: []string{build},
-				Fixtures: func(path string) string {
-					if path != build {
-						t.Errorf("fixtures asked for %s, want %s", path, build)
-					}
-					return fixtures
-				},
-				Events: func(event *control.HostEvent) {
-					mu.Lock()
-					defer mu.Unlock()
-					switch {
-					case event.GetJoined() != nil:
-						close(joined)
-					case event.GetReady() == nil:
-						events = append(events, event.String())
-					}
-				},
-			})
-			<-joined
-			box.Stop()
-			if err := box.Wait(); err != nil {
+			if err := os.WriteFile(fixture, []byte(`{"read": null}`), 0o644); err != nil {
 				t.Fatal(err)
 			}
 
 			// The providers come first, then the start or the refusal.
+			writeHelloManifest(t, build, `, "services": `+c.services)
+			events := playToJoin(t, build, fixtures)
 			want := slices.Clone(c.want)
 			for i := range want {
 				want[i] = strings.ReplaceAll(want[i], "%s", fixture)
@@ -413,6 +412,43 @@ func TestServiceProviders(t *testing.T) {
 			}
 		})
 	}
+}
+
+// playToJoin plays the mod in build until the player joins, with its service
+// fixtures in the directory fixtures, and returns what it reported besides.
+func playToJoin(t *testing.T, build, fixtures string) []string {
+	// Start the session, keeping the mod's events.
+	t.Helper()
+	var mu sync.Mutex
+	var events []string
+	joined := make(chan struct{})
+	box := Start(compileOnAllCPUs(), Config{
+		Mods: []string{build},
+		Fixtures: func(path string) string {
+			if path != build {
+				t.Errorf("fixtures asked for %s, want %s", path, build)
+			}
+			return fixtures
+		},
+		Events: func(event *control.HostEvent) {
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case event.GetJoined() != nil:
+				close(joined)
+			case event.GetReady() == nil:
+				events = append(events, event.String())
+			}
+		},
+	})
+
+	// Run it to its end.
+	<-joined
+	box.Stop()
+	if err := box.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	return events
 }
 
 // modLog is the host event of one sandbox line about the hello mod.

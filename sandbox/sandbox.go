@@ -477,9 +477,12 @@ func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, requ
 // the player leaves, then stops every mod, removes the records that last only
 // the session and frees the compiled modules.
 func (s *Sandbox) close() {
+	// Report the metrics while every mod is still loaded.
 	for _, mod := range s.mods {
 		s.host.reportMetrics(mod.guest.slug())
 	}
+
+	// Stop the mods, then free what the session kept for them.
 	ctx := context.Background()
 	for _, mod := range s.mods {
 		if mod.mod != nil {

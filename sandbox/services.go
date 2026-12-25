@@ -92,10 +92,13 @@ func newServices(h *host, path string, manifest *wasm.Manifest) (*services, erro
 // call answers a CallService. A service nobody provides fails, so a mod takes
 // its path for a host without the service.
 func (s *services) call(request *wasm.ServiceCall) (hostcall.Message, error) {
+	// Find the provider.
 	provide := s.providers[request.GetService()]
 	if provide == nil {
 		return nil, errNoService(request.GetService())
 	}
+
+	// Ask it.
 	payload, err := provide(request.GetMethod(), request.GetPayload())
 	if err != nil {
 		return nil, err

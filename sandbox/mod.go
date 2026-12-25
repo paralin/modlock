@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,33 +46,6 @@ type Mod struct {
 	pending []byte
 	// budget overrides the host's start and event budgets when nonzero.
 	budget time.Duration
-}
-
-// Options configure a loaded Mod.
-type Options struct {
-	// Calls answers the mod's host calls, or is nil to answer each with an
-	// empty reply, as a host with no game would.
-	Calls func(call *wasm.Call) *wasm.Reply
-	// Output receives the mod's standard output and error, or is nil to drop
-	// them.
-	Output io.Writer
-	// Cache keeps compiled modules for later loads, or is nil for none.
-	Cache wazero.CompilationCache
-	// Interpret runs the module in wazero's interpreter, which starts at once,
-	// rather than compiling it, which can take a minute for a large module.
-	// It suits a mod loaded to run a few calls, such as a check.
-	Interpret bool
-	// Clock is the time the mod reads from both WASI clocks, or nil for the
-	// system clocks. A check that compares two runs gives each the same
-	// clock, so the time a mod reads cannot tell the runs apart.
-	Clock func() time.Time
-	// Random is the source of the mod's WASI random bytes, or nil for the
-	// system's.
-	Random io.Reader
-	// Budget bounds initialization and each event, or is zero for the host's
-	// own limits. A check that compares builds rather than timing them sets a
-	// larger one, so a slow machine cannot stop a build the host would run.
-	Budget time.Duration
 }
 
 // Load checks that module imports only from modlock and WASI preview 1 and
@@ -285,23 +259,10 @@ func boundary(compiled wazero.CompiledModule) error {
 		return errors.New("the mod must export memory")
 	}
 	event, ok := compiled.ExportedFunctions()["modlock_event"]
-	if !ok || !types(event.ParamTypes(), api.ValueTypeI32) || !types(event.ResultTypes(), api.ValueTypeI64) {
+	if !ok || !slices.Equal(event.ParamTypes(), []api.ValueType{api.ValueTypeI32}) || !slices.Equal(event.ResultTypes(), []api.ValueType{api.ValueTypeI64}) {
 		return errors.New("the mod must export modlock_event taking i32 and returning i64")
 	}
 	return nil
-}
-
-// types reports whether got is exactly want.
-func types(got []api.ValueType, want ...api.ValueType) bool {
-	if len(got) != len(want) {
-		return false
-	}
-	for i := range got {
-		if got[i] != want[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // failure explains an error from the mod's step, which ran under the budget's

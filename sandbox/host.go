@@ -70,6 +70,7 @@ type handoffKey struct {
 // newHost returns a host with the player seated and the map's entities placed.
 // It logs settings that do not read and starts without them.
 func newHost(config Config) *host {
+	// Seat the player with nothing kept yet.
 	h := &host{
 		config:   config,
 		tallies:  map[string]*metrics.Tally{},
@@ -78,6 +79,8 @@ func newHost(config Config) *host {
 		records:  &records{config: config.Persist, temporary: map[string]string{}},
 		roster:   roster.New(player),
 	}
+
+	// Read the player's settings and the map.
 	var err error
 	if h.settings, err = settings.Open(config.Settings); err != nil {
 		h.log("", "settings: "+err.Error()+"; starting without them")
@@ -145,10 +148,13 @@ type guest struct {
 // newGuest admits an instance of the build at path. It fails when a service
 // the mod needs has no provider.
 func newGuest(h *host, path string, build *Build) (*guest, error) {
+	// Give it the build's files, and its own directory for the ones it writes.
 	g := &guest{host: h, manifest: build.Manifest, files: &files.Mod{Data: build.Data}}
 	if h.config.Files != "" {
 		g.files.Written = filepath.Join(h.config.Files, g.slug())
 	}
+
+	// Find who provides its services.
 	var err error
 	if g.services, err = newServices(h, path, build.Manifest); err != nil {
 		return nil, err

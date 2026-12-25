@@ -8,9 +8,11 @@ import (
 	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
+	"github.com/paralin/modlock/src/wasm/effects"
 	metricspb "github.com/paralin/modlock/src/wasm/metrics"
 	"github.com/paralin/modlock/src/wasm/players"
 	settingspb "github.com/paralin/modlock/src/wasm/settings"
+	"github.com/paralin/modlock/src/wasm/ui"
 )
 
 // mustGuest admits build to a new session's host.
@@ -52,6 +54,48 @@ func TestMetrics(t *testing.T) {
 	}
 }
 
+// TestShown reports what a mod shows a player and the console commands it
+// sends, each as one event that names the mod.
+func TestShown(t *testing.T) {
+	// Record the events.
+	var events []*control.HostEvent
+	g := mustGuest(t, Config{Events: func(event *control.HostEvent) { events = append(events, event) }},
+		&Build{Manifest: &wasm.Manifest{Slug: "hud"}})
+	message := func(message *control.PlayerMessage) *control.HostEvent {
+		return &control.HostEvent{Body: &control.HostEvent_Message{Message: message}}
+	}
+	for _, c := range []struct {
+		method  string
+		request hostcall.Message
+		want    *control.HostEvent
+	}{{
+		"Chat", &effects.ChatRequest{Text: "hi"},
+		message(&control.PlayerMessage{Mod: "hud", Kind: control.MessageKind_MESSAGE_KIND_CHAT, Text: "hi"}),
+	}, {
+		"CenterText", &effects.CenterTextRequest{Player: 2, Text: "Go!"},
+		message(&control.PlayerMessage{Mod: "hud", Slot: 2, Kind: control.MessageKind_MESSAGE_KIND_CENTER, Text: "Go!"}),
+	}, {
+		"Announce", &effects.AnnounceRequest{Title: "Round 1", Text: "Hide"},
+		message(&control.PlayerMessage{Mod: "hud", Kind: control.MessageKind_MESSAGE_KIND_ANNOUNCEMENT, Title: "Round 1", Text: "Hide"}),
+	}, {
+		"ServerCommand", &wasm.ServerCommandRequest{Command: "sv_cheats 1"},
+		&control.HostEvent{Body: &control.HostEvent_Log{Log: &control.ModLog{Mod: "hud", Text: "server command: sv_cheats 1"}}},
+	}, {
+		"Ui", &ui.UiRequest{Player: 3},
+		&control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: "hud", Slot: 3}}},
+	}} {
+		// Make the call, which reports one event.
+		events = nil
+		request, _ := c.request.MarshalVT()
+		if reply := g.answer(&wasm.Call{Method: c.method, Request: request}); reply.GetError() != "" {
+			t.Fatalf("%s: %s", c.method, reply.GetError())
+		}
+		if len(events) != 1 || !events[0].EqualVT(c.want) {
+			t.Fatalf("%s reported %v, want %v", c.method, events, c.want)
+		}
+	}
+}
+
 // TestHandoff hands the game's and the player's state to the next build, hands
 // off none for a bot, and forgets state handed off empty.
 func TestHandoff(t *testing.T) {
@@ -84,80 +128,85 @@ func TestHandoff(t *testing.T) {
 	}
 }
 
-// TestKept answers the calls of a mod that keeps state across sessions. The
-// player starts at a setting's default, keeps an accepted value, and a
-// refused value leaves the kept one. A file reads as the build ships it until
-// the mod writes its own, and a name that leaves the mod's files is refused.
-func TestKept(t *testing.T) {
-	// Declare one choice and ship one file, keeping both across sessions.
-	manifest := &wasm.Manifest{Slug: "hud", Settings: []*settingspb.Setting{{
+// answerAs makes a mod's call and decodes its response into response. It
+// returns what the host refused the call for, if it did.
+func answerAs(t *testing.T, g *guest, method string, request, response hostcall.Message) string {
+	t.Helper()
+	data, _ := request.MarshalVT()
+	reply := g.answer(&wasm.Call{Method: method, Request: data})
+	if err := response.UnmarshalVT(reply.GetResponse()); err != nil {
+		t.Fatal(err)
+	}
+	return reply.GetError()
+}
+
+// TestKeptSettings starts the player at a setting's default and keeps an
+// accepted value across sessions. A refused value leaves the kept one.
+func TestKeptSettings(t *testing.T) {
+	// Declare one choice, kept across sessions.
+	build := &Build{Manifest: &wasm.Manifest{Slug: "hud", Settings: []*settingspb.Setting{{
 		Key:     "layout",
 		Label:   "Layout",
 		Kind:    settingspb.Setting_KIND_CHOICE,
 		Choices: []*settingspb.SettingChoice{{Value: "corner"}, {Value: "center"}},
-	}}}
-	build := &Build{Manifest: manifest, Data: fstest.MapFS{"maps/areas.yaml": {Data: []byte("shipped")}}}
-	dir := t.TempDir()
-	session := func() *guest {
-		return mustGuest(t, Config{
-			Settings: filepath.Join(dir, "settings.json"),
-			Files:    filepath.Join(dir, "files"),
-			Events:   func(*control.HostEvent) {},
-		}, build)
-	}
+	}}}}
+	config := Config{Settings: filepath.Join(t.TempDir(), "settings.json"), Events: func(*control.HostEvent) {}}
 	read := func(g *guest) string {
-		request, _ := (&settingspb.PlayerSettingRequest{Key: "layout"}).MarshalVT()
 		response := &settingspb.SettingResponse{}
-		if err := response.UnmarshalVT(g.answer(&wasm.Call{Method: "PlayerSetting", Request: request}).GetResponse()); err != nil {
-			t.Fatal(err)
-		}
+		answerAs(t, g, "PlayerSetting", &settingspb.PlayerSettingRequest{Key: "layout"}, response)
 		return response.GetValue()
-	}
-	set := func(g *guest, value string) {
-		request, _ := (&settingspb.SetPlayerSettingRequest{Key: "layout", Value: value}).MarshalVT()
-		g.answer(&wasm.Call{Method: "SetPlayerSetting", Request: request})
 	}
 
 	// Start at the default, keep the accepted value and refuse the other.
-	first := session()
+	first := mustGuest(t, config, build)
 	if got := read(first); got != "corner" {
 		t.Fatalf("started at %q, want corner", got)
 	}
-	set(first, "center")
-	set(first, "top")
-	if got := read(session()); got != "center" {
+	for _, value := range []string{"center", "top"} {
+		answerAs(t, first, "SetPlayerSetting", &settingspb.SetPlayerSettingRequest{Key: "layout", Value: value}, &wasm.Empty{})
+	}
+	if got := read(mustGuest(t, config, build)); got != "center" {
 		t.Fatalf("the next session read %q, want center", got)
+	}
+}
+
+// TestKeptFiles reads a file as the build ships it until the mod writes its
+// own, which the next session reads. A name that leaves the mod's files is
+// refused.
+func TestKeptFiles(t *testing.T) {
+	// Ship one file, keeping the mod's own across sessions.
+	const name = "maps/areas.yaml"
+	build := &Build{Manifest: &wasm.Manifest{Slug: "hud"}, Data: fstest.MapFS{name: {Data: []byte("shipped")}}}
+	config := Config{Files: filepath.Join(t.TempDir(), "files"), Events: func(*control.HostEvent) {}}
+	first := mustGuest(t, config, build)
+	read := func(g *guest, name string) (*wasm.ReadFileResponse, string) {
+		response := &wasm.ReadFileResponse{}
+		return response, answerAs(t, g, "ReadFile", &wasm.ReadFileRequest{Path: name}, response)
+	}
+	write := func(name, text string) string {
+		return answerAs(t, first, "WriteFile", &wasm.WriteFileRequest{Path: name, Text: text}, &wasm.Empty{})
 	}
 
 	// Read the shipped file, then the written one in the next session.
-	readFile := func(g *guest, name string) (*wasm.ReadFileResponse, string) {
-		request, _ := (&wasm.ReadFileRequest{Path: name}).MarshalVT()
-		reply := g.answer(&wasm.Call{Method: "ReadFile", Request: request})
-		response := &wasm.ReadFileResponse{}
-		if err := response.UnmarshalVT(reply.GetResponse()); err != nil {
-			t.Fatal(err)
-		}
-		return response, reply.GetError()
-	}
-	writeFile := func(g *guest, name, text string) string {
-		request, _ := (&wasm.WriteFileRequest{Path: name, Text: text}).MarshalVT()
-		return g.answer(&wasm.Call{Method: "WriteFile", Request: request}).GetError()
-	}
-	if got, _ := readFile(first, "maps/areas.yaml"); got.GetText() != "shipped" {
+	if got, _ := read(first, name); got.GetText() != "shipped" {
 		t.Fatalf("read %q, want the shipped file", got.GetText())
 	}
-	if err := writeFile(first, "maps/areas.yaml", "written"); err != "" {
+	if err := write(name, "written"); err != "" {
 		t.Fatal(err)
 	}
-	if got, _ := readFile(session(), "maps/areas.yaml"); got.GetText() != "written" {
+	if got, _ := read(mustGuest(t, config, build), name); got.GetText() != "written" {
 		t.Fatalf("the next session read %q, want the written file", got.GetText())
+	}
+	raw := &wasm.ReadFileBytesResponse{}
+	if answerAs(t, first, "ReadFileBytes", &wasm.ReadFileRequest{Path: name}, raw); string(raw.GetData()) != "written" {
+		t.Fatalf("read the bytes %q, want the written file", raw.GetData())
 	}
 
 	// A missing file has no text, and a name outside the mod's files is refused.
-	if got, err := readFile(first, "missing.yaml"); err != "" || got.Text != nil {
+	if got, err := read(first, "missing.yaml"); err != "" || got.Text != nil {
 		t.Fatalf("a missing file read %v, %q", got.Text, err)
 	}
-	if err := writeFile(first, "../hud2/areas.yaml", "x"); err == "" {
+	if err := write("../hud2/areas.yaml", "x"); err == "" {
 		t.Fatal("a write outside the mod's files was accepted")
 	}
 }

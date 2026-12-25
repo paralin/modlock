@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/paralin/modlock/sandbox/hostcall"
+	"github.com/paralin/modlock/src/wasm"
 	"github.com/tetratelabs/wazero"
 )
 
@@ -68,4 +70,42 @@ func TestTwin(t *testing.T) {
 		t.Fatalf("diverged at event %d (%s), want 33 (Frame): %v", divergence.Event, divergence.Method, divergence)
 	}
 	t.Log(divergence)
+}
+
+// TestCompareCalls names the first place two builds' calls part, and compares
+// a run of server commands as a set.
+func TestCompareCalls(t *testing.T) {
+	encode := func(method string, request hostcall.Message) *wasm.Call {
+		data, _ := request.MarshalVT()
+		return &wasm.Call{Method: method, Request: data}
+	}
+	say := func(line string) *wasm.Call { return encode("Log", &wasm.LogRequest{Message: line}) }
+	run := func(command string) *wasm.Call {
+		return encode("ServerCommand", &wasm.ServerCommandRequest{Command: command})
+	}
+	for name, c := range map[string]struct {
+		reference, candidate []*wasm.Call
+		// wantReference and wantCandidate describe where they part, or are
+		// empty when the calls match.
+		wantReference, wantCandidate string
+	}{
+		"same":             {[]*wasm.Call{say("a"), run("x"), run("y")}, []*wasm.Call{say("a"), run("y"), run("x")}, "", ""},
+		"other line":       {[]*wasm.Call{say("a")}, []*wasm.Call{say("b")}, `calls Log "a"`, `calls Log "b"`},
+		"other method":     {[]*wasm.Call{say("a")}, []*wasm.Call{{Method: "Players"}}, `calls Log "a"`, "calls Players with 0 bytes "},
+		"left one out":     {[]*wasm.Call{say("a")}, nil, `calls Log "a"`, "calls nothing more"},
+		"made one more":    {nil, []*wasm.Call{say("a")}, "calls nothing more", `calls Log "a"`},
+		"other command":    {[]*wasm.Call{run("x")}, []*wasm.Call{run("y")}, "sends 1 server commands", `sends ServerCommand "y"`},
+		"command left out": {[]*wasm.Call{run("x"), run("y")}, []*wasm.Call{run("x")}, `sends ServerCommand "y"`, "sends 1 server commands without it"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			twin := &Twin{made: c.candidate}
+			for _, call := range c.reference {
+				twin.recorded = append(twin.recorded, twinCall{call: call})
+			}
+			reference, candidate, ok := twin.compare()
+			if reference != c.wantReference || candidate != c.wantCandidate || ok != (c.wantReference == "") {
+				t.Fatalf("compared as %q and %q (same: %v), want %q and %q", reference, candidate, ok, c.wantReference, c.wantCandidate)
+			}
+		})
+	}
 }
