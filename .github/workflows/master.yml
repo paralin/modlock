@@ -19,6 +19,7 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_COMPILERCHECK: content
     permissions:
       contents: write
     steps:
@@ -26,9 +27,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # ccache hits only when Zig's headers have the path of an earlier run.
+      # The action unpacks Zig into a new folder each time unless it uses the
+      # tool cache, which has one folder for each version. It copies Zig there
+      # with new file times, so ccache compares the compiler's content.
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+          use-tool-cache: true
       # Each master build saves the Windows game server's ccache entries, and
       # the Release workflow and pull requests read them. ccache caches zig cc
       # and zig c++ as they are, so abseil and protobuf compile only when they
