@@ -54,42 +54,57 @@ func Command(out *output.Printer) *cli.Command {
 			&cli.StringFlag{Name: "browser", Usage: "the Chromium `PATH` to draw in, or none to print the address instead"},
 			&cli.IntFlag{Name: "port", Usage: "the loopback `PORT` to serve on, or a free one when taken or zero"},
 		},
-		Action: func(c *cli.Context) error {
-			// Read what to draw.
-			out.Header("studio render", "")
-			options, err := readOptions(c)
-			if err != nil {
-				return err
-			}
-
-			// Draw the pictures, counting failures.
-			failed := 0
-			shots, err := Run(c.Context, out, options, func(picture Picture, result *studio.ShotResult) {
-				for _, missing := range result.GetMissing() {
-					out.Mark(output.Warning, picture.Subject+": drawn without "+missing)
-				}
-				if result.GetError() != "" {
-					failed++
-					out.Mark(output.Failure, picture.Subject+": "+result.GetError())
-					return
-				}
-				if load := result.GetLoadMs(); load != 0 {
-					out.Field("loaded", fmt.Sprintf("%s in %.1f s", picture.Subject, float64(load)/1000))
-				}
-				out.Mark(output.Done, fmt.Sprintf("%s (%.1f s)", picture.File, float64(result.GetDrawMs())/1000))
-			})
-			if err != nil {
-				return err
-			}
-
-			// Say how many there are.
-			out.Field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
-			if failed != 0 {
-				return errors.Errorf("%d shots failed", failed)
-			}
-			return nil
-		},
+		Action: func(c *cli.Context) error { return drawPictures(c, out) },
 	}
+}
+
+// drawPictures draws the pictures the command's flags describe, printing each
+// as it is saved, and fails when any of them did.
+func drawPictures(c *cli.Context, out *output.Printer) error {
+	// Read what to draw.
+	out.Header("studio render", "")
+	options, err := readOptions(c)
+	if err != nil {
+		return err
+	}
+
+	// Draw the pictures, counting failures.
+	failed := 0
+	shots, err := Run(c.Context, out, options, func(picture Picture, result *studio.ShotResult) {
+		if !printResult(out, picture, result) {
+			failed++
+		}
+	})
+	if err != nil {
+		return err
+	}
+
+	// Say how many there are.
+	out.Field("rendered", fmt.Sprintf("%d of %d shots", shots-failed, shots))
+	if failed != 0 {
+		return errors.Errorf("%d shots failed", failed)
+	}
+	return nil
+}
+
+// printResult prints how a shot of picture went and what it was drawn without,
+// and reports whether it has a file.
+func printResult(out *output.Printer, picture Picture, result *studio.ShotResult) bool {
+	// Name what is missing, even from a shot that failed.
+	for _, missing := range result.GetMissing() {
+		out.Mark(output.Warning, picture.Subject+": drawn without "+missing)
+	}
+	if result.GetError() != "" {
+		out.Mark(output.Failure, picture.Subject+": "+result.GetError())
+		return false
+	}
+
+	// Name the file, and how long it took.
+	if load := result.GetLoadMs(); load != 0 {
+		out.Field("loaded", fmt.Sprintf("%s in %.1f s", picture.Subject, float64(load)/1000))
+	}
+	out.Mark(output.Done, fmt.Sprintf("%s (%.1f s)", picture.File, float64(result.GetDrawMs())/1000))
+	return true
 }
 
 // readOptions reads the command's flags, refusing those of a model for a
