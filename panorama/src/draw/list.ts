@@ -349,7 +349,6 @@ export class Lists {
     const shown = visible(total, height, scroll.offset, viewport)
     const first = list.first ?? 0
     const rows = list.rows ?? []
-    const held = { first, end: first + rows.length }
 
     // The list clips a content panel as tall as all its rows, moved up by
     // the scroll.
@@ -385,7 +384,7 @@ export class Lists {
     )
     scroll.slots.clear()
     for (let at = shown.first; at < shown.end; at++) {
-      const row = at >= held.first && at < held.end ? rows[at - first] : null
+      const row = at >= first ? rows[at - first] : undefined
       if (!row) continue
       const slot = `${id}~${at % pool}`
       slots.push(slot)
@@ -397,16 +396,35 @@ export class Lists {
       this.drawRow(slot, at * height, height, row, template, look, nodes)
     }
 
-    // Ask for the rows the screen needs next, once per window, and tell the
-    // host each new focus.
+    // Ask for the rows the next draw needs.
+    this.report(mod, id, list, scroll, shown)
+  }
+
+  /**
+   * report asks the host for the rows a list needs next, once per window, and
+   * tells it each new focus.
+   */
+  private report(
+    mod: string,
+    id: string,
+    list: List,
+    scroll: Scroll,
+    shown: Span,
+  ): void {
+    // Keep quiet while the rows held or asked for do and the focus stays.
     if (!this.window) return
-    const ask = wanted(total, held, scroll.asked, shown)
+    const first = list.first ?? 0
+    const count = list.rows?.length ?? 0
+    const held = { first, end: first + count }
+    const ask = wanted(list.total ?? 0, held, scroll.asked, shown)
     if (ask) scroll.asked = ask
     if (!ask && scroll.focus.key === scroll.sent) return
+
+    // Name the window last asked for, or the rows held before any was.
     const span =
       scroll.asked.end > scroll.asked.first
         ? scroll.asked
-        : { first, end: first + Math.max(1, rows.length) }
+        : { first, end: first + Math.max(1, count) }
     scroll.sent = scroll.focus.key
     this.window(mod, id, span.first, span.end - span.first, scroll.sent)
   }

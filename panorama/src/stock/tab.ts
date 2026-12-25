@@ -174,11 +174,26 @@ export class Tab {
     id: number,
     ability: NonNullable<AbilityRow['abilities']>[number],
   ): void {
-    // Mark what the icon wears, then lay the picture beside the game's,
-    // hiding the game's while one is named.
+    // Mark what the icon wears, then draw its parts.
     const image = ability.image ?? ''
     const upgrades = ability.upgrades ?? 0
     mark(icon.icon, `${id} ${player} ${upgrades} ${image}`)
+    this.picture(icon, image)
+    this.cover(icon.icon, player, id)
+
+    // Draw the ring and the read-only pips by the upgrades.
+    if (icon.ring && mark(icon.ring, String(upgrades))) {
+      icon.ring.style.visibility = tierOf(upgrades) > 0 ? 'visible' : 'collapse'
+    }
+    drawReadOnlyPips(icon.pips, upgrades)
+  }
+
+  /**
+   * picture lays image beside the game's picture of a Tab icon, and hides the
+   * game's while image names one.
+   */
+  private picture(icon: TabIcon, image: string): void {
+    // Make the display's picture the first time.
     const parent = icon.own?.GetParent()
     let picture = icon.icon.FindChildTraverse(DISPLAY_IMAGE)
     if (!picture && parent) {
@@ -189,17 +204,26 @@ export class Tab {
       picture.hittest = false
       picture.visible = false
     }
+
+    // Show the image once it changes.
     if (picture && picture.GetAttributeString(DRAWN_MARK, '') !== image) {
       picture.SetAttributeString(DRAWN_MARK, image)
       picture.SetImage(image)
       picture.visible = image !== ''
       if (icon.own) icon.own.style.opacity = image !== '' ? '0' : null
     }
+  }
 
-    // Cover the icon, so the hover is the display's wherever it rests.
-    let cover = icon.icon.FindChildTraverse(DISPLAY_COVER)
+  /**
+   * cover lays a panel over a whole Tab icon, so the hover is the display's
+   * wherever it rests, and opens the game's window for ability id as player's
+   * hero holds it.
+   */
+  private cover(icon: GuardPanel, player: number, id: number): void {
+    // Make the cover the first time.
+    let cover = icon.FindChildTraverse(DISPLAY_COVER)
     if (!cover) {
-      cover = this.host.create('Panel', icon.icon, DISPLAY_COVER, {})
+      cover = this.host.create('Panel', icon, DISPLAY_COVER, {})
       cover.style.width = '100%'
       cover.style.height = '100%'
       cover.style.ignoreParentFlow = 'true'
@@ -208,26 +232,23 @@ export class Tab {
         if (!this.gate()) return
         this.host.dispatch(
           'CitadelShowAbilityDetailsTooltip',
-          icon.icon,
+          icon,
           Number(covering.GetAttributeString(ABILITY, '0')),
           Number(covering.GetAttributeString(PLAYER, '0')),
         )
       })
       cover.SetPanelEvent('onmouseout', () => {
-        this.host.dispatch('CitadelHideAbilityDetailsTooltip', icon.icon)
+        this.host.dispatch('CitadelHideAbilityDetailsTooltip', icon)
       })
+
       // Silence the icon's own hover, which would open the game's window for
       // the hero's own ability over the cover's.
-      icon.icon.SetPanelEvent('onmouseover', () => {})
+      icon.SetPanelEvent('onmouseover', () => {})
     }
+
+    // Name what its hover opens.
     cover.SetAttributeString(ABILITY, String(id))
     cover.SetAttributeString(PLAYER, String(player))
-
-    // Draw the ring and the read-only pips by the upgrades.
-    if (icon.ring && mark(icon.ring, String(upgrades))) {
-      icon.ring.style.visibility = tierOf(upgrades) > 0 ? 'visible' : 'collapse'
-    }
-    drawReadOnlyPips(icon.pips, upgrades)
   }
 
   /** look finds the top bar's teams by their type, then each team's player rows. */
