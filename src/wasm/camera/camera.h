@@ -77,6 +77,11 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
     // lead is pre_intro_camera, which the client renders through for the
     // override's first moments, or none when the view blends in.
     std::optional<uint32_t> lead;
+    // glide is the model parented to the camera. The client draws an entity
+    // between the server's ticks only when the entity, or something parented
+    // to it, has a model, and a point_camera has none: alone, it would hold
+    // still for a tick and then jump, while what it films moves evenly.
+    std::optional<uint32_t> glide;
     // held_pawn is the hero that holds the override itself, when the player
     // hold could not take it; otherwise the player hold carries it across
     // respawns.
@@ -101,6 +106,11 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // which only the request's player receives.
   std::expected<uint32_t, std::string> CreateCamera(const players::EntityCameraRequest& request,
                                                     std::string_view name);
+
+  // CreateGlide creates the model that keeps camera moving between ticks, at
+  // the request's pose, and parents it to camera.
+  std::expected<uint32_t, std::string> CreateGlide(const players::EntityCameraRequest& request,
+                                                   uint32_t camera);
 
   // Hold takes the override for the request's player: the player hold, or
   // else a hold on the hero itself, whose handle it returns.
