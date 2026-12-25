@@ -4,22 +4,18 @@ import (
 	"testing"
 
 	"github.com/paralin/modlock/src/geometry"
-	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/movement"
 	"github.com/paralin/modlock/src/wasm/players"
 )
 
-// TestMovement covers the stand-in pawns: Teleport places a pawn at
-// once, MovePlayer snaps each step the way the host does, WatchMovement
-// samples only living watched pawns, and a spectator or a dead
-// hero is left out.
-func TestMovement(t *testing.T) {
+// TestPlacePawn places a pawn by Teleport, which turns the camera too, and by
+// MovePlayer, which snaps each step the way the host does and leaves it alone.
+func TestPlacePawn(t *testing.T) {
 	r := New(human)
-	mod := "hud"
 
 	// The stand-in human starts at the origin; Teleport places them and
 	// turns the camera, and Pawn reads the new pose.
-	if err := callWorld(r, mod, "Teleport", 0, &geometry.Vec3{X: 10, Y: 20, Z: 30}, &geometry.EulerAngles{Yaw: 90}, &geometry.Vec3{X: 1}).GetError(); err != "" {
+	if err := call(r, mod, "Teleport", &movement.TeleportRequest{Position: &geometry.Vec3{X: 10, Y: 20, Z: 30}, Facing: &geometry.EulerAngles{Yaw: 90}, Velocity: &geometry.Vec3{X: 1}}).GetError(); err != "" {
 		t.Fatalf("Teleport: %s", err)
 	}
 	pawn := mustPawn(t, r, mod, 0)
@@ -34,7 +30,7 @@ func TestMovement(t *testing.T) {
 	}
 
 	// MovePlayer snaps this step and leaves the camera where Teleport turned it.
-	if err := callWorld(r, mod, "MovePlayer", 0, &geometry.Vec3{X: 40, Y: 50, Z: 0}, &geometry.EulerAngles{Yaw: 180, Pitch: 10}, &geometry.Vec3{Y: 3}).GetError(); err != "" {
+	if err := call(r, mod, "MovePlayer", &movement.MovePlayerRequest{Position: &geometry.Vec3{X: 40, Y: 50, Z: 0}, Facing: &geometry.EulerAngles{Yaw: 180, Pitch: 10}, Velocity: &geometry.Vec3{Y: 3}}).GetError(); err != "" {
 		t.Fatalf("MovePlayer: %s", err)
 	}
 	pawn = mustPawn(t, r, mod, 0)
@@ -53,73 +49,96 @@ func TestMovement(t *testing.T) {
 
 	// A Teleport without a velocity keeps the pawn moving as it was, as the
 	// game's teleport does.
-	if err := callWorld(r, mod, "Teleport", 0, &geometry.Vec3{X: 40, Y: 50}, &geometry.EulerAngles{Yaw: 90}, nil).GetError(); err != "" {
+	if err := call(r, mod, "Teleport", &movement.TeleportRequest{Position: &geometry.Vec3{X: 40, Y: 50}, Facing: &geometry.EulerAngles{Yaw: 90}}).GetError(); err != "" {
 		t.Fatalf("Teleport: %s", err)
 	}
 	if pawn = mustPawn(t, r, mod, 0); pawn.GetVelocity().GetY() != 3 {
 		t.Fatalf("Teleport without a velocity left %+v, want y 3", pawn.GetVelocity())
 	}
+}
 
-	// Frames carry no samples until WatchMovement is on, then one for the
-	// living watched pawn.
+// TestWatchMovement samples a pawn only while a mod watches it.
+func TestWatchMovement(t *testing.T) {
+	// Stand the human somewhere, unwatched.
+	r := New(human)
+	if err := call(r, mod, "Teleport", &movement.TeleportRequest{Position: &geometry.Vec3{X: 40, Y: 50}, Facing: &geometry.EulerAngles{Yaw: 90}}).GetError(); err != "" {
+		t.Fatalf("Teleport: %s", err)
+	}
 	if got := r.Movement(); len(got) != 0 {
 		t.Fatalf("unwatched samples = %d, want none", len(got))
 	}
-	if err := callWatch(r, mod, 0, true).GetError(); err != "" {
+
+	// Watch them, then stop.
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: 0, Watch: true}).GetError(); err != "" {
 		t.Fatalf("WatchMovement on: %s", err)
 	}
 	samples := r.Movement()
 	if len(samples) != 1 || samples[0].GetPlayer() != 0 || samples[0].GetPosition().GetX() != 40 || !samples[0].GetGrounded() || samples[0].GetPawn() == 0 {
 		t.Fatalf("watched samples = %+v, want slot 0 at 40,50", samples)
 	}
-	if err := callWatch(r, mod, 0, false).GetError(); err != "" {
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: 0, Watch: false}).GetError(); err != "" {
 		t.Fatalf("WatchMovement off: %s", err)
 	}
 	if got := r.Movement(); len(got) != 0 {
 		t.Fatalf("after unwatch, samples = %d, want none", len(got))
 	}
+}
 
-	// A missing slot and a spectator or dead hero are refused; a dead or
-	// spectating pawn is omitted from samples even while watched.
-	if err := callWorld(r, mod, "Teleport", 7, &geometry.Vec3{}, &geometry.EulerAngles{}, nil).GetError(); err == "" {
+// TestMoveRefusesNoPawn refuses to move a player who has no living pawn.
+func TestMoveRefusesNoPawn(t *testing.T) {
+	// Refuse a slot nobody holds, or that no server has.
+	r := New(human)
+	if err := call(r, mod, "Teleport", &movement.TeleportRequest{Player: 7}).GetError(); err == "" {
 		t.Fatal("Teleport of a missing slot was accepted")
 	}
-	if err := callWatch(r, mod, 99, true).GetError(); err == "" {
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: 99, Watch: true}).GetError(); err == "" {
 		t.Fatal("WatchMovement of an invalid slot was accepted")
 	}
+
+	// Refuse to move a spectator, who gives no samples even while watched.
 	if err := callPlayer(r, mod, "Spectate", 0).GetError(); err != "" {
 		t.Fatalf("Spectate: %s", err)
 	}
-	if err := callWorld(r, mod, "MovePlayer", 0, &geometry.Vec3{X: 1}, &geometry.EulerAngles{}, nil).GetError(); err == "" {
+	if err := call(r, mod, "MovePlayer", &movement.MovePlayerRequest{Position: &geometry.Vec3{X: 1}}).GetError(); err == "" {
 		t.Fatal("MovePlayer on a spectator was accepted")
 	}
-	if err := callWatch(r, mod, 0, true).GetError(); err != "" {
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: 0, Watch: true}).GetError(); err != "" {
 		t.Fatalf("WatchMovement on spectator: %s", err)
 	}
 	if got := r.Movement(); len(got) != 0 {
 		t.Fatalf("spectator samples = %d, want none", len(got))
 	}
 
-	// A bot can be teleported and watched alongside the human after they
-	// respawn with their stored hero.
+	// A hero brings them back, still watched.
 	if err := callSelect(r, mod, 0, 15, 2).GetError(); err != "" {
 		t.Fatalf("SelectHero after spectate: %s", err)
 	}
+	if got := r.Movement(); len(got) != 1 {
+		t.Fatalf("after SelectHero, samples = %d, want 1", len(got))
+	}
+}
+
+// TestWatchBots samples each watched, living pawn in slot order.
+func TestWatchBots(t *testing.T) {
+	// Watch the human and a bot.
+	r := New(human)
 	bot := mustAddBot(t, r, mod, &players.BotOptions{
 		Name:     "Abrams",
 		Team:     3,
 		Hero:     &players.BotOptions_HeroId{HeroId: 4},
 		Position: &geometry.Vec3{X: 5, Y: 6, Z: 7},
 	})
-	if err := callWatch(r, mod, bot, true).GetError(); err != "" {
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: bot, Watch: true}).GetError(); err != "" {
 		t.Fatalf("WatchMovement bot: %s", err)
 	}
-	if err := callWatch(r, mod, 0, true).GetError(); err != "" {
+	if err := call(r, mod, "WatchMovement", &movement.WatchMovementRequest{Player: 0, Watch: true}).GetError(); err != "" {
 		t.Fatalf("WatchMovement human: %s", err)
 	}
 	if got := r.Movement(); len(got) != 2 || got[0].GetPlayer() != 0 || got[1].GetPlayer() != bot {
 		t.Fatalf("two watched samples = %v", slotsOfSamples(got))
 	}
+
+	// Kill the bot, which leaves the human's sample.
 	if err := callPlayer(r, mod, "Kill", bot).GetError(); err != "" {
 		t.Fatalf("Kill bot: %s", err)
 	}
@@ -128,30 +147,7 @@ func TestMovement(t *testing.T) {
 	}
 }
 
-func callWorld(r *Roster, mod string, method string, slot int32, position *geometry.Vec3, facing *geometry.EulerAngles, velocity *geometry.Vec3) *wasm.Reply {
-	var request []byte
-	switch method {
-	case "Teleport":
-		msg := &movement.TeleportRequest{Player: slot, Position: position, Facing: facing}
-		if velocity != nil {
-			msg.Velocity = velocity
-		}
-		request, _ = msg.MarshalVT()
-	case "MovePlayer":
-		msg := &movement.MovePlayerRequest{Player: slot, Position: position, Facing: facing}
-		if velocity != nil {
-			msg.Velocity = velocity
-		}
-		request, _ = msg.MarshalVT()
-	}
-	return r.Answer(mod, &wasm.Call{Method: method, Request: request})
-}
-
-func callWatch(r *Roster, mod string, slot int32, watch bool) *wasm.Reply {
-	request, _ := (&movement.WatchMovementRequest{Player: slot, Watch: watch}).MarshalVT()
-	return r.Answer(mod, &wasm.Call{Method: "WatchMovement", Request: request})
-}
-
+// slotsOfSamples returns each sample's slot.
 func slotsOfSamples(samples []*movement.MovementSample) []int32 {
 	slots := make([]int32, len(samples))
 	for i, sample := range samples {

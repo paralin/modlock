@@ -67,6 +67,7 @@ type seat struct {
 // New returns a roster that seats human in slot 0. Their pawn is the game's
 // placeholder until SelectHero gives them a hero.
 func New(human *players.Connection) *Roster {
+	// Give the human the first seat, pawn and revision.
 	r := &Roster{nextPawn: firstPawn, revision: 1}
 	seated := &seat{conn: human, position: &geometry.Vec3{}}
 	seated.pawn = r.newPawn(seated)
@@ -117,46 +118,6 @@ func (r *Roster) Restore(taken Taken) {
 	for _, occupied := range taken {
 		r.seats[occupied.conn.GetPlayer()] = occupied
 		r.revision++
-	}
-}
-
-// Listener is what one mod instance has heard of a roster. A new instance
-// starts with an empty one and so hears every player join.
-type Listener struct {
-	// heard is the player in each slot as PlayerJoined last named them.
-	heard [maxSlots]*players.Connection
-	// seen is the roster revision last reported.
-	seen uint64
-}
-
-// Report tells a mod instance of a roster it has not seen: PlayersChanged with
-// every seat, then, when joins is set, PlayerLeft for each player it heard join
-// who is gone and PlayerJoined for each it has not heard. A handler may itself
-// seat or remove a bot, which changes the roster for the next report.
-func (r *Roster) Report(to *Listener, joins bool, deliver func(method string, event hostcall.Message)) {
-	// Skip a roster the instance already saw.
-	if to.seen == r.revision {
-		return
-	}
-	to.seen = r.revision
-	deliver("PlayersChanged", &players.PlayersChangedEvent{Players: r.connections()})
-	if !joins {
-		return
-	}
-
-	// Report who left before who joined, so a reused slot reads in order.
-	for slot, heard := range to.heard {
-		occupied := r.seats[slot]
-		if heard != nil && (occupied == nil || occupied.conn.GetGeneration() != heard.GetGeneration()) {
-			deliver("PlayerLeft", &players.PlayerLeftEvent{Connection: heard, Disconnected: true})
-			to.heard[slot] = nil
-		}
-	}
-	for slot, occupied := range r.occupied() {
-		if to.heard[slot] == nil {
-			to.heard[slot] = occupied.conn
-			deliver("PlayerJoined", &players.PlayerJoinedEvent{Connection: occupied.conn})
-		}
 	}
 }
 
